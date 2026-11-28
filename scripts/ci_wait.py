@@ -27,7 +27,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -443,15 +443,31 @@ def parse(argv: list) -> argparse.Namespace:
                    default=float(machine.environment().get("CI_WAIT_POLL_SECONDS", "30")))
     p.add_argument("--repo")
     args = p.parse_args(argv)
-    if not args.run and not args.workflow:
-        p.error("name a --run or a --workflow")
-    if args.workflow and not args.sha and not args.any_completed:
-        p.error("--workflow needs --sha <commit> or --any-completed")
-    if args.sha and args.any_completed:
-        p.error("--sha and --any-completed are two different questions: pick one")
-    if args.no_follow and (args.or_later or args.until_green):
-        p.error("--no-follow waits on one run only: it does not combine with --or-later / --until-green")
+    problem = usage_problem(args)
+    if problem:
+        p.error(problem)
     return args
+
+
+def usage_problem(args: argparse.Namespace) -> Optional[str]:
+    """What is wrong with the options as a whole, None when nothing is."""
+    return missing_problem(args) or conflict_problem(args)
+
+
+def missing_problem(args: argparse.Namespace) -> Optional[str]:
+    if not args.run and not args.workflow:
+        return "name a --run or a --workflow"
+    if args.workflow and not args.sha and not args.any_completed:
+        return "--workflow needs --sha <commit> or --any-completed"
+    return None
+
+
+def conflict_problem(args: argparse.Namespace) -> Optional[str]:
+    if args.sha and args.any_completed:
+        return "--sha and --any-completed are two different questions: pick one"
+    if args.no_follow and (args.or_later or args.until_green):
+        return "--no-follow waits on one run only: it does not combine with --or-later / --until-green"
+    return None
 
 
 def targets_of(args: argparse.Namespace) -> list[Target]:
