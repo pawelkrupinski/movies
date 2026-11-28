@@ -322,7 +322,7 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = s
     generation = cache.newest_generation() if args.offline else synced_generation(cache, args.remote)
     pull = cache.read(generation, "pull.json")
     metas = {u: cache.meta(u) for u in pull["blocks"]}
-    needed = needed_blocks(args, backtest_paths, metas, args.end_time or float(pull["max_time"]))
+    needed = needed_blocks(args, backtest_paths, metas, args.end_time or float(pull["max_time"]), failing_log(args))
     missing = missing_blocks(cache, generation, needed, args.offline)
     copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
     if not args.offline:
@@ -354,14 +354,19 @@ def synced_generation(cache: Cache, remote: str) -> str:
     return sync_generation(cache, remote)
 
 
-def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float) -> List[str]:
+def failing_log(args: argparse.Namespace) -> Optional[str]:
+    """The text of the failing run's log --from-log names, None without one."""
+    return open(args.from_log, encoding="utf-8", errors="replace").read() if args.from_log else None
+
+
+def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float,
+                  log_text: Optional[str]) -> List[str]:
     """The ULIDs of the blocks the rules of every backtest in `backtest_paths` need over the window."""
     needed = set()
     for path in backtest_paths:
         backtest = load_backtest(path)
         alerts = backtest.load_rules()
         records = {name: rule["expr"] for name, rule in backtest.load_recordings().items()}
-        log_text = open(args.from_log, encoding="utf-8", errors="replace").read() if args.from_log else None
         selected = select(backtest, alerts, args, log_text)
         catalogue = [] if args.no_incidents else (backtest.load_yaml(backtest.INCIDENTS, {}).get("incidents") or [])
         needed |= set(blocks_for(metas, needed_intervals(backtest, selected, alerts, records, catalogue, end, args.days)))

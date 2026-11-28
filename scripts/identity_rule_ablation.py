@@ -195,7 +195,8 @@ class Deadline(Exception):
 def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadline=lambda: False):
     """Resolve `configs` over one recording, `chunk` configurations per sbt run (each run takes the lock anew)."""
     ccs = recording_countries(pair)
-    chunks = _chunks(configs, ccs, out, chunk)
+    chunks = _chunks(configs, ccs, chunk, lambda c, cc: _exists(os.path.join(out, c["id"], f"done-{cc}")),
+                     _exists(os.path.join(out, "base")))
     for i, part in enumerate(chunks):
         if past_deadline():
             raise Deadline()
@@ -210,18 +211,28 @@ def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadlin
             raise SystemExit(f"[ablation] {recording}: sbt run failed (exit {status}), log {log}")
 
 
-def _chunks(configs: List[Dict[str, Any]], ccs: List[str], out: str, chunk: int) -> List[List[Dict[str, Any]]]:
-    """The configurations not yet resolved, `chunk` to a run; one empty run when nothing is left and no base was resolved."""
-    todo = [c for c in configs if not all(os.path.exists(os.path.join(out, c["id"], f"done-{cc}")) for cc in reach(c, ccs))]
-    return [todo[i:i + chunk] for i in range(0, len(todo), chunk)] or ([[]] if not os.path.exists(os.path.join(out, "base")) else [])
+def _exists(path: str) -> bool:
+    return os.path.exists(path)
+
+
+def _chunks(configs: List[Dict[str, Any]], ccs: List[str], chunk: int, done: Callable[[Dict[str, Any], str], bool],
+            base_done: bool) -> List[List[Dict[str, Any]]]:
+    """The configurations not yet resolved (`done` per country), `chunk` to a run; one empty run when nothing is left and
+    no base was resolved."""
+    todo = [c for c in configs if not all(done(c, cc) for cc in reach(c, ccs))]
+    return [todo[i:i + chunk] for i in range(0, len(todo), chunk)] or ([] if base_done else [[]])
+
+
+def _plan_json(part: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return {"configs": [{"id": c["id"], "rules": c["rules"], **({"countries": c["countries"]} if c["countries"] else {})}
+                        for c in part]}
 
 
 def _write_plan(out: str, i: int, part: List[Dict[str, Any]]) -> str:
     os.makedirs(out, exist_ok=True)
     plan = os.path.join(out, f"plan-{i}.json")
     with open(plan, "w", encoding="utf-8") as f:
-        json.dump({"configs": [{"id": c["id"], "rules": c["rules"], **({"countries": c["countries"]} if c["countries"] else {})}
-                               for c in part]}, f)
+        json.dump(_plan_json(part), f)
     return plan
 
 

@@ -313,16 +313,25 @@ def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any]) -> Di
     takes.sort(key=lambda t: (t["venue"], t["rawTitle"], t["film"]))  # the seed alone decides the draw
     with open(os.path.join(a.out, f"population-{cc}.jsonl"), "w", encoding="utf-8") as f:
         f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in takes)
+    rows, counts = drawn_sample(takes, a, cc, labels)
+    write_sample(os.path.join(a.out, f"sample-{cc}.tsv"), rows)
+    print(f"{cc}: {len(takes)} served takes, {counts['showtimes']} upcoming showtimes; drew {counts['drawn']}"
+          f" ({counts['certain']} certain, {counts['billings']} billings), {already_judged(rows)} already judged")
+    return counts
+
+
+def drawn_sample(takes: List[Take], a: argparse.Namespace, cc: str, labels: Dict[str, Any]) -> Tuple[List[Row], Dict[str, int]]:
+    """The seeded draw of the sorted takes, judged by the labels, and the country's counts."""
     rng = random.Random(f"{a.seed}:{cc}")
     drawn = (draw_billings if a.unit == "billing" else draw)(takes, a.n, rng)
-    rows = [sample_row(i, cc, t, pi, certain, None) for i, (t, pi, certain) in enumerate(drawn, 1)]
-    write_sample(os.path.join(a.out, f"sample-{cc}.tsv"), judge(rows, labels))
+    rows = judge([sample_row(i, cc, t, pi, certain, None) for i, (t, pi, certain) in enumerate(drawn, 1)], labels)
     counts = {"takes": len(takes), "showtimes": sum(t["showtimes"] for t in takes), "billings": len(billings(takes)),
               "drawn": len(rows), "certain": sum(1 for r in rows if r["certain"])}
-    print(f"{cc}: {len(takes)} served takes, {counts['showtimes']} upcoming showtimes; drew {len(rows)}"
-          f" ({counts['certain']} certain, {counts['billings']} billings),"
-          f" {sum(1 for r in rows if r['verdict'])} already judged")
-    return counts
+    return rows, counts
+
+
+def already_judged(rows: List[Row]) -> int:
+    return sum(1 for r in rows if r["verdict"])
 
 
 def report(files: Files, out, judgements, countries):

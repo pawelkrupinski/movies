@@ -81,10 +81,14 @@ def distinct_titles(logs: List[str]) -> List[str]:
     """Every title the logs name, once, in the order first named."""
     seen = []
     for path in logs:
-        with open(path, encoding="utf-8", errors="replace") as log:
-            named = (title.strip() for line in log for title in titles(line))
-            seen += [title for title in dict.fromkeys(named) if title and title not in seen]
+        named = (title.strip() for line in read_log(path) for title in titles(line))
+        seen += [title for title in dict.fromkeys(named) if title and title not in seen]
     return seen
+
+
+def read_log(path: str) -> List[str]:
+    with open(path, encoding="utf-8", errors="replace") as log:
+        return list(log)
 
 
 if __name__ == "__main__":
