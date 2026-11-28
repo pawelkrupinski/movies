@@ -8,6 +8,7 @@ replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's cont
   files.read_text(path) -> str                    FileNotFoundError when there is none
   files.read_text_or(path, default) -> str        `default` when there is none
   files.write_text(path, text)                    its directories made
+  files.append_text(path, text)                   at the end of the file, made when absent
   files.copy_script(source, target)               a text file copied whole, executable if it starts with `#!`
   files.replace_text(path, text, mode=None)       atomic: a reader sees the old file or the whole new one
   with files.replacing(path) as out: out.write()  the same, written piece by piece; a block that raises leaves `path` be
@@ -44,6 +45,8 @@ class Disk(Protocol):
 
     def write(self, path: str, data: bytes) -> None: ...
 
+    def append(self, path: str, data: bytes) -> None: ...                  # to the end; the file made when absent
+
     def replace(self, path: str, data: bytes, mode: Optional[int]) -> None: ...  # whole or not at all
 
     def make_directories(self, path: str) -> None: ...
@@ -72,6 +75,10 @@ class LocalDisk:
 
     def write(self, path: str, data: bytes) -> None:
         with open(path, "wb") as f:
+            f.write(data)
+
+    def append(self, path: str, data: bytes) -> None:
+        with open(path, "ab") as f:
             f.write(data)
 
     def replace(self, path: str, data: bytes, mode: Optional[int]) -> None:
@@ -124,6 +131,9 @@ class InMemoryDisk:
             raise IsADirectoryError(path)
         self.files[path] = bytes(data)
         self.stamps[path] = self.now()
+
+    def append(self, path: str, data: bytes) -> None:
+        self.write(path, self.files.get(path, b"") + data)
 
     def replace(self, path: str, data: bytes, mode: Optional[int]) -> None:
         self.write(path, data)
@@ -252,6 +262,12 @@ class Files:
         full = self.path(path)
         self.disk.make_directories(os.path.dirname(full))
         self.disk.write(full, text.encode("utf-8"))
+
+    def append_text(self, path: str, text: str) -> None:
+        """`text` at the end of the file (made, with its directories, when there is none): a log line, a step output."""
+        full = self.path(path)
+        self.disk.make_directories(os.path.dirname(full))
+        self.disk.append(full, text.encode("utf-8"))
 
     def replace_text(self, path: str, text: str, mode: Optional[int] = None) -> None:
         full = self.path(path)

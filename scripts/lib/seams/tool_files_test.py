@@ -36,6 +36,11 @@ class Contract:
             self.assertEqual("Łódź\n", self.f.read_text(self.f.path("a.txt")))
             self.assertEqual("Łódź\n", self.f.read_text("sub/../a.txt"))
 
+        def test_an_append_adds_to_the_end_and_makes_the_file_and_its_directories(self) -> None:
+            self.f.append_text("log/a.jsonl", "one\n")
+            self.f.append_text("log/a.jsonl", "two\n")
+            self.assertEqual("one\ntwo\n", self.f.read_text("log/a.jsonl"))
+
         def test_a_script_is_copied_whole_with_its_directories_and_the_text_it_had(self) -> None:
             self.f.write_text("a.py", "#!/usr/bin/env python3\nprint(1)\n")
             self.f.write_text("b.txt", "plain\n")
