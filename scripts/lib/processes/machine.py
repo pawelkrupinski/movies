@@ -11,6 +11,8 @@ signal and wait for processes only through it; their tests hand in fakes where t
   both(argv)                       a command's status, stdout and stderr
   spawn(argv)                      a command started in the background (a Popen)
   send(pid, signal) / alive(pid)   a signal to a process (or its group) / whether it exists
+  forward_signals(pid, signums)    the signals this process gets passed on to `pid`
+  home() / working_directory()     the user's home / this process's current directory
   own_pid() / waited(proc, s)      this process's pid / whether a spawned command ended within s seconds
   replace(argv)                    this process becomes the command (exec)
   spawn_group(argv, env, tty[, mask]) a command leading a process group of its own, handed the terminal (tool_bounded)
@@ -137,9 +139,11 @@ def run(argv: Sequence[str], how: Ran, text_in: Optional[str] = None) -> Tuple[i
     return (127, "") if done is None else (done.returncode, done.stdout or "")
 
 
-def spawn(argv: Sequence[str], how: Ran = Ran(), own_group: bool = False) -> "subprocess.Popen[bytes]":
-    """A command started in the background, its stdin closed; in a process group of its own with `own_group`."""
-    return subprocess.Popen(list(argv), cwd=how.cwd, env=how.env, stdin=subprocess.DEVNULL, stdout=how.out,
+def spawn(argv: Sequence[str], how: Ran = Ran(), own_group: bool = False,
+          stdin: Sink = subprocess.DEVNULL) -> "subprocess.Popen[bytes]":
+    """A command started in the background, its stdin closed (or `stdin`: None, this process's); in a process group of its
+    own with `own_group`."""
+    return subprocess.Popen(list(argv), cwd=how.cwd, env=how.env, stdin=stdin, stdout=how.out,
                             stderr=how.err, pass_fds=how.pass_fds, preexec_fn=os.setpgrp if own_group else None)
 
 
@@ -197,6 +201,20 @@ def send(pid: int, signum: int, group: bool = False) -> bool:
     return True
 
 
+def forward_signals(pid: int, signums: Sequence[int]) -> None:
+    """Each of `signums` this process gets is passed on to `pid` (a shell's `trap "kill -TERM $child" TERM INT HUP`)."""
+    for signum in signums:
+        signal.signal(signum, lambda received, _frame: send(pid, received))
+
+
+def home() -> str:
+    return os.path.expanduser("~")
+
+
+def working_directory() -> str:
+    return os.getcwd()
+
+
 def own_pid() -> int:
     return os.getpid()
 
@@ -224,7 +242,7 @@ def listing() -> List[Tuple[int, str, str]]:
     """Every process as (pid, its command line's program, its working directory): off /proc on Linux (a job image need
     not carry ps), else ps and lsof (macOS)."""
     if os.path.exists("/proc/self/cwd"):
-        return [proc_row(name) for name in os.listdir("/proc") if name.isdigit()]
+        return [process_row(name) for name in os.listdir("/proc") if name.isdigit()]
     rows: List[Tuple[int, str, str]] = []
     for line in ps("-A", "-o", "pid=", "-o", "args=").splitlines():
         words = line.split()
@@ -233,7 +251,7 @@ def listing() -> List[Tuple[int, str, str]]:
     return rows
 
 
-def proc_row(name: str) -> Tuple[int, str, str]:
+def process_row(name: str) -> Tuple[int, str, str]:
     try:
         with open(f"/proc/{name}/cmdline", "rb") as f:
             program = f.read().split(b"\0", 1)[0].decode(errors="replace")

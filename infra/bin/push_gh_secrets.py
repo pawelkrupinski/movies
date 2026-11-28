@@ -18,6 +18,7 @@ from typing import List, Mapping, NamedTuple, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from processes import machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 import secrets_map  # noqa: E402
@@ -100,6 +101,5 @@ def main(argv: Sequence[str], runner: tool_process.Runner, env: Mapping[str, str
 
 if __name__ == "__main__":
     environment = machine.environment()
-    with open(MAP) as handle:
-        table = read_rows(handle.read())
+    table = read_rows(tool_files.Files.here().read_text(MAP))
     sys.exit(main(sys.argv[1:], tool_git.shared_runner(), environment, table))

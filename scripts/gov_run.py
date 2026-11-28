@@ -29,11 +29,8 @@ from __future__ import annotations
 import os
 import platform
 import signal
-import subprocess
 import sys
-import time
 from dataclasses import dataclass, field
-from types import FrameType
 from typing import Dict, List, MutableMapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
@@ -88,13 +85,19 @@ def parse(argv: Sequence[str]) -> Optional[Call]:
     return call if call.job and call.command else None
 
 
+def toplevel(git: tool_git.Git, directory: str) -> str:
+    """The checkout this runs in: the repository's top level, else the directory itself."""
+    return git.line("rev-parse", "--show-toplevel") or directory
+
+
 def compose_gate(env: MutableMapping[str, str]) -> JvmGate:
     """THE GOVERNOR's ticket and the JVM slots: the composition root's one gate (the same one every Python tool builds)."""
-    home, system, say = os.path.expanduser("~"), platform.system(), lambda text: print(text, file=sys.stderr, flush=True)
-    git = tool_git.Git(tool_git.shared_runner(), env, os.getcwd())
-    host = Host(env, os.getpid(), system, home, lambda: git.line("rev-parse", "--show-toplevel") or os.getcwd(), say)
+    home, directory, system = machine.home(), machine.working_directory(), platform.system()
+    say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
+    git = tool_git.Git(tool_git.shared_runner(), env, directory)
+    host = Host(env, machine.own_pid(), system, home, lambda: toplevel(git, directory), say)
     governor = Governor(host, SubprocessCommands())
-    memory = MemoryGate(env, Clock(time.sleep), say, lambda: governor.bin() is not None, system)
+    memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
     slots = os.path.join(env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"), "jvm-slots")
     return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)
 
@@ -106,20 +109,19 @@ def not_run(command: Sequence[str], error: OSError) -> int:
     return NOT_FOUND if missing else NOT_EXECUTABLE
 
 
+def exit_status(code: int) -> int:
+    """A child's exit status as a shell reports it: 128 + the signal that ended it."""
+    return 128 - code if code < 0 else code
+
+
 def run_child(command: Sequence[str]) -> int:
-    """The command as a child holding descriptor 7, a TERM, INT or HUP passed on to it; its exit status (128 + signal)."""
+    """The command as a child holding descriptor 7 and this process's stdin, a TERM, INT or HUP passed on to it."""
     try:
-        child = subprocess.Popen(list(command), pass_fds=(SLOT_FD,))
+        child = machine.spawn(command, machine.Ran(pass_fds=(SLOT_FD,)), stdin=None)
     except OSError as error:
         return not_run(command, error)
-
-    def pass_on(signum: int, _frame: Optional[FrameType]) -> None:
-        machine.send(child.pid, signum)
-
-    for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(signum, pass_on)
-    code = child.wait()
-    return 128 - code if code < 0 else code
+    machine.forward_signals(child.pid, (signal.SIGTERM, signal.SIGINT, signal.SIGHUP))
+    return exit_status(child.wait())
 
 
 def exec_command(command: Sequence[str]) -> int:

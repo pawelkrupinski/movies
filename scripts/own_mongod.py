@@ -27,22 +27,42 @@ behind by a killed run holds none of its locks.
 Tests: scripts/own_mongod_test.py."""
 from __future__ import annotations
 
-import glob
 import os
-import shutil
 import signal
 import sys
 from dataclasses import dataclass
-from typing import Mapping, Optional, Sequence
+from typing import Callable, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from mongo import mongo_local, port_probe  # noqa: E402
 from processes import machine  # noqa: E402
 from seams import tool_files  # noqa: E402
 
-FALLBACK_MONGOD = "/opt/homebrew/opt/mongodb-community*/bin/mongod"
+HOMEBREW = "/opt/homebrew/opt"
 STOP_SECONDS = 30
 LOG_LINES = 20
+
+
+@dataclass(frozen=True)
+class World:
+    """What starting and ending a server touches, injected: the process table, the clock, commands and a free port."""
+    alive: Callable[[int], bool]
+    pause: Callable[[float], None]
+    ask: Callable[[Sequence[str]], str]          # a command's stdout, empty when it fails
+    spawn: Callable[[Sequence[str]], int]        # a command started detached, its pid
+    send: Callable[[int, int], bool]
+    free_port: Callable[[], str]
+
+
+def real_world() -> World:
+    def spawn(argv: Sequence[str]) -> int:
+        return machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), own_group=True).pid
+
+    def ask(argv: Sequence[str]) -> str:
+        code, out = machine.output(argv)
+        return out.strip() if code == 0 else ""
+
+    return World(machine.alive, machine.sleep, ask, spawn, machine.send, port_probe.free_port)
 
 
 @dataclass(frozen=True)
@@ -57,101 +77,119 @@ class Server:
     def uri(self) -> str:
         return f"mongodb://127.0.0.1:{self.port}/?directConnection=true"
 
-
-def find_mongod(env: Mapping[str, str]) -> Optional[str]:
-    found = shutil.which("mongod", path=env.get("PATH"))
-    if found:
-        return found
-    return next((c for c in sorted(glob.glob(FALLBACK_MONGOD)) if os.access(c, os.X_OK)), None)
+    @property
+    def log(self) -> str:
+        return os.path.join(self.data, "mongod.log")
 
 
-def log_tail(files: tool_files.Files, data: str) -> str:
-    return "\n".join(files.read_text_or(os.path.join(data, "mongod.log"), "").splitlines()[-LOG_LINES:])
+def on_path(name: str, path: str, files: tool_files.Files) -> Optional[str]:
+    """`command -v`: the first directory of `path` holding an executable of that name."""
+    return next((c for c in (os.path.join(d, name) for d in path.split(os.pathsep) if d) if files.is_file(c)), None)
 
 
-def shell(server: Server, expression: str) -> str:
-    """What mongosh evaluates `expression` to against the server ('' when it cannot be asked)."""
-    return machine.output([server.mongosh, "--quiet", server.uri, "--eval", expression])[1].strip()
+def find_mongod(env: Mapping[str, str], files: tool_files.Files) -> Optional[str]:
+    """mongod on the PATH, else Homebrew's mongodb-community*."""
+    homebrew = files.list(HOMEBREW) if files.is_dir(HOMEBREW) else []
+    candidates = (os.path.join(HOMEBREW, d, "bin", "mongod") for d in homebrew if d.startswith("mongodb-community"))
+    return on_path("mongod", env.get("PATH", ""), files) or next((c for c in candidates if files.is_file(c)), None)
 
 
-def spawn(mongod: str, mongosh: str, tag: str) -> Server:
-    data = tool_files.LocalDisk().make_scratch(f"kinowo-{tag}-mongo.")
-    port = port_probe.free_port()
+def log_tail(files: tool_files.Files, server: Server) -> str:
+    return "\n".join(files.read_text_or(server.log, "").splitlines()[-LOG_LINES:])
+
+
+class Wait:
+    """The two waits of a start, each bounded by `seconds`: for the server to answer as OURS, then to become PRIMARY."""
+
+    def __init__(self, server: Server, seconds: int, files: tool_files.Files, world: World) -> None:
+        self.server, self.seconds, self.files, self.world = server, seconds, files, world
+
+    def shell(self, expression: str) -> str:
+        """What mongosh evaluates `expression` to against the server ('' when it cannot be asked)."""
+        return self.world.ask([self.server.mongosh, "--quiet", self.server.uri, "--eval", expression])
+
+    def ours(self) -> bool:
+        """The free port is only free when it was picked: another agent's server can take it before ours binds, and a
+        bare ping would then pass against THAT server -- this run writing into another run's databases. It is ours only
+        when it serves our data directory."""
+        server = self.server
+        for _ in range(self.seconds):
+            if not self.world.alive(server.pid):
+                print(f"mongod exited on start — see {server.log}:", file=sys.stderr)
+                print(log_tail(self.files, server), file=sys.stderr)
+                return False
+            if self.shell("db.serverCmdLineOpts().parsed.storage.dbPath") == server.data:
+                return True
+            self.world.pause(1)
+        print(f"no mongod of this run's own answered on :{server.port} within {self.seconds}s (another server holds the "
+              "port?)", file=sys.stderr)
+        return False
+
+    def primary(self) -> bool:
+        """Change streams and the staging fold's transactions need a primary: without one every suite fails, far from here."""
+        server = self.server
+        self.shell(mongo_local.throwaway_replica_set_initiate(f"127.0.0.1:{server.port}"))
+        for _ in range(self.seconds):
+            if self.shell("rs.status().myState") == "1":
+                return True
+            self.world.pause(1)
+        print(f"mongod on :{server.port} did not become PRIMARY within {self.seconds}s — see {server.log}", file=sys.stderr)
+        print(log_tail(self.files, server), file=sys.stderr)
+        return False
+
+
+def spawn(mongod: str, mongosh: str, tag: str, files: tool_files.Files, world: World) -> Server:
+    data = files.disk.make_scratch(f"kinowo-{tag}-mongo.")
+    port = world.free_port()
     argv = [mongod, "--replSet", "rs0", "--bind_ip", "127.0.0.1", "--port", port, "--dbpath", data,
             "--wiredTigerCacheSizeGB", "1", "--logpath", os.path.join(data, "mongod.log")]
-    proc = machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), own_group=True)
-    return Server(mongod, mongosh, proc.pid, data, port)
+    return Server(mongod, mongosh, world.spawn(argv), data, port)
 
 
-def await_ours(server: Server, seconds: int, files: tool_files.Files) -> bool:
-    """The free port is only free when it was picked: another agent's server can take it before ours binds, and a bare
-    ping would then pass against THAT server -- this run writing into another run's databases. It is ours only when it
-    serves our data directory."""
-    for _ in range(seconds):
-        if not machine.alive(server.pid):
-            print(f"mongod exited on start — see {server.data}/mongod.log:", file=sys.stderr)
-            print(log_tail(files, server.data), file=sys.stderr)
-            return False
-        if shell(server, "db.serverCmdLineOpts().parsed.storage.dbPath") == server.data:
-            return True
-        machine.sleep(1)
-    print(f"no mongod of this run's own answered on :{server.port} within {seconds}s (another server holds the port?)",
-          file=sys.stderr)
-    return False
+def missing(env: Mapping[str, str], files: tool_files.Files) -> Optional[str]:
+    """What a start lacks (said), None when mongod and mongosh are both there."""
+    if not find_mongod(env, files):
+        return "no mongod on PATH or under /opt/homebrew/opt/mongodb-community* (brew install mongodb-community@7.0)"
+    return None if on_path("mongosh", env.get("PATH", ""), files) else "no mongosh on PATH (brew install mongosh)"
 
 
-def await_primary(server: Server, seconds: int, files: tool_files.Files) -> bool:
-    """Change streams and the staging fold's transactions need a primary: without one every suite fails, far from here."""
-    shell(server, mongo_local.throwaway_replica_set_initiate(f"127.0.0.1:{server.port}"))
-    for _ in range(seconds):
-        if shell(server, "rs.status().myState") == "1":
-            return True
-        machine.sleep(1)
-    print(f"mongod on :{server.port} did not become PRIMARY within {seconds}s — see {server.data}/mongod.log",
-          file=sys.stderr)
-    print(log_tail(files, server.data), file=sys.stderr)
-    return False
-
-
-def start(tag: str, state: str, env: Mapping[str, str], files: tool_files.Files) -> int:
-    mongod, mongosh = find_mongod(env), shutil.which("mongosh", path=env.get("PATH"))
-    if not mongod:
-        print("no mongod on PATH or under /opt/homebrew/opt/mongodb-community* (brew install mongodb-community@7.0)", file=sys.stderr)
+def start(tag: str, state: str, env: Mapping[str, str], files: tool_files.Files, world: World) -> int:
+    lacking = missing(env, files)
+    if lacking:
+        print(lacking, file=sys.stderr)
         return 1
-    if not mongosh:
-        print("no mongosh on PATH (brew install mongosh)", file=sys.stderr)
-        return 1
-    server = spawn(mongod, mongosh, tag)
+    mongod, mongosh = find_mongod(env, files) or "", on_path("mongosh", env.get("PATH", ""), files) or ""
+    server = spawn(mongod, mongosh, tag, files, world)
     files.write_text(state, f"{server.pid} {server.data} {server.port}\n")
-    seconds = int(env.get("IT_LOCAL_START_SECONDS") or 60)
-    if not (await_ours(server, seconds, files) and await_primary(server, seconds, files)):
+    waits = Wait(server, int(env.get("IT_LOCAL_START_SECONDS") or 60), files, world)
+    if not (waits.ours() and waits.primary()):
         return 1
-    version = machine.output([mongod, "--version"])[1].splitlines()[0].split()[-1]
-    print(f"==> mongod {version} of this run's own on :{server.port} ({server.data})")
+    version = (world.ask([mongod, "--version"]).splitlines() or [""])[0].split()[-1:]
+    print(f"==> mongod {''.join(version)} of this run's own on :{server.port} ({server.data})")
     return 0
 
 
-def stop(pid: int, data: str, files: tool_files.Files) -> int:
-    if pid > 0 and machine.alive(pid):
-        machine.send(pid, signal.SIGTERM)
+def stop(pid: int, data: str, files: tool_files.Files, world: World) -> int:
+    if pid > 0 and world.alive(pid):
+        world.send(pid, signal.SIGTERM)
         for _ in range(STOP_SECONDS):
-            if not machine.alive(pid):
+            if not world.alive(pid):
                 break
-            machine.sleep(1)
-        machine.send(pid, signal.SIGKILL)
+            world.pause(1)
+        world.send(pid, signal.SIGKILL)
     if data:
         files.disk.remove_tree(data)
     return 0
 
 
-def main(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files) -> int:
+def main(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files, world: World) -> int:
     if len(argv) == 3 and argv[0] == "start":
-        return start(argv[1], argv[2], env, files)
+        return start(argv[1], argv[2], env, files, world)
     if len(argv) == 3 and argv[0] == "stop":
-        return stop(int(argv[1]) if argv[1].isdigit() else 0, argv[2], files)
+        return stop(int(argv[1]) if argv[1].isdigit() else 0, argv[2], files, world)
     print("usage: own_mongod.py start <tag> <state file> | stop <pid> <data dir>", file=sys.stderr)
     return 64
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment(), tool_files.Files.here()))
+    sys.exit(main(sys.argv[1:], machine.environment(), tool_files.Files.here(), real_world()))

@@ -30,7 +30,7 @@ import os
 import signal
 import sys
 from dataclasses import dataclass
-from typing import List, Mapping, Sequence
+from typing import Callable, List, Mapping, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
@@ -45,8 +45,9 @@ BACKGROUND = 'log=$1 pidfile=$2; shift 2; nohup "$@" >>"$log" 2>&1 </dev/null & 
 class Server:
     """One state directory: where a boot's command, pid, attempt, log and port live."""
 
-    def __init__(self, files: tool_files.Files, state: str) -> None:
-        self.files, self.state = files, state
+    def __init__(self, files: tool_files.Files, state: str, pause: Callable[[float], None],
+                 clock: Callable[[], float]) -> None:
+        self.files, self.state, self.pause, self.clock = files, state, pause, clock
 
     def at(self, name: str) -> str:
         return os.path.join(self.state, name)
@@ -92,7 +93,7 @@ def relaunch(server: Server, command: Sequence[str], attempts: int, poll: float)
         return fail(server, f"FixtureServerMain exited before writing a port on all {attempt} launches")
     print(f"FixtureServerMain exited before writing a port; relaunching ({attempt + 1} of {attempts})")
     server.files.write_text(server.at("attempt"), f"{attempt + 1}\n")
-    machine.sleep(poll)
+    server.pause(poll)
     server.start(command)
     return -1
 
@@ -116,7 +117,7 @@ def step(server: Server, command: Sequence[str], limits: Limits, deadline: float
         return 0
     if not server.alive():
         return relaunch(server, command, limits.attempts, limits.poll)
-    if machine.monotonic() >= deadline:
+    if server.clock() >= deadline:
         return fail(server, f"FixtureServerMain didn't write a port within {limits.ceiling:g}s")
     return -1
 
@@ -124,10 +125,10 @@ def step(server: Server, command: Sequence[str], limits: Limits, deadline: float
 def wait_for_port(server: Server, env: Mapping[str, str]) -> int:
     limits = Limits.of(env)
     command: List[str] = server.files.read_text(server.at("cmd")).splitlines()
-    deadline = machine.monotonic() + limits.ceiling
+    deadline = server.clock() + limits.ceiling
     while (code := step(server, command, limits, deadline)) < 0:
         if server.alive():
-            machine.sleep(limits.poll)
+            server.pause(limits.poll)
     return code
 
 
@@ -142,7 +143,7 @@ def main(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files) -
     if len(argv) < 2:
         print(USAGE, file=sys.stderr)
         return 1
-    mode, server = argv[0], Server(files, argv[1])
+    mode, server = argv[0], Server(files, argv[1], machine.sleep, machine.monotonic)
     if mode == "launch":
         return launch(server, argv[2:])
     if mode == "await":

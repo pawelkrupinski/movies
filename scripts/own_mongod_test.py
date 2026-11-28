@@ -29,9 +29,9 @@ with open(opts["--logpath"], "w") as f:
     f.write("fake mongod log\\n")
 with open(os.path.join(env["STUB_STATE"], "pids"), "a") as f:
     f.write(str(os.getpid()) + "\\n")
-import time
+import signal
 while True:
-    time.sleep(1)
+    signal.pause()
 """
 MONGOSH = """
 import re

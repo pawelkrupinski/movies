@@ -25,7 +25,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import Callable, List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -109,42 +109,59 @@ def parse(argv: Sequence[str]) -> Wait:
     return wait
 
 
-def first_match(wait: Wait, files: tool_files.Files) -> Optional[str]:
-    """The first line that answers, None when none does yet."""
-    if not files.is_file(wait.file):
-        return None
-    if not (wait.fixed or wait.pattern):
-        return (files.read_text_or(wait.file, "").splitlines() or [None])[0]
-    code, out = machine.output(["grep", "-m1", "-F" if wait.fixed else "-E", "--", wait.fixed or wait.pattern, wait.file])
+def any_line(files: tool_files.Files, path: str) -> Optional[str]:
+    """The file's first line (`until [ -s f ]`), None while it has no content."""
+    lines = files.read_text_or(path, "").splitlines()
+    return lines[0] if lines else None
+
+
+def grep_argv(wait: Wait) -> List[str]:
+    return ["grep", "-m1", "-F" if wait.fixed else "-E", "--", wait.fixed or wait.pattern, wait.file]
+
+
+def first_of(code: int, out: str) -> Optional[str]:
     return out.splitlines()[0] if code == 0 and out else None
 
 
-def run(wait: Wait, files: tool_files.Files) -> int:
-    started = machine.monotonic()
+def grep_line(wait: Wait) -> Optional[str]:
+    """The first line grep -F (--contains) or grep -E (the pattern) finds; None while there is none or no file."""
+    return first_of(*machine.output(grep_argv(wait)))
+
+
+def first_match(wait: Wait, files: tool_files.Files) -> Optional[str]:
+    """The first line that answers, None when none does yet."""
+    return grep_line(wait) if wait.fixed or wait.pattern else any_line(files, wait.file)
+
+
+def run(wait: Wait, look: Callable[[], Optional[str]], alive: Callable[[int], bool],
+        pause: Callable[[float], None], clock: Callable[[], float], tail: Callable[[], str]) -> int:
+    started = clock()
     while True:
-        line = first_match(wait, files)
+        line = look()
         if line is not None:
             print(line)
             return 0
-        if wait.pid is not None and not machine.alive(wait.pid):
-            return ended(wait, files)
-        if machine.monotonic() - started >= wait.timeout:
+        if wait.pid is not None and not alive(wait.pid):
+            return ended(wait, look, tail)
+        if clock() - started >= wait.timeout:
             print(f"wait-for: no {wait.what} in {wait.file} after {wait.timeout}s", file=sys.stderr)
             return 2
-        machine.sleep(wait.poll)
+        pause(wait.poll)
 
 
-def ended(wait: Wait, files: tool_files.Files) -> int:
+def ended(wait: Wait, look: Callable[[], Optional[str]], tail: Callable[[], str]) -> int:
     """The writer is gone: one last look (it may have finished between the two checks), else exit 1 with its tail."""
-    line = first_match(wait, files)
+    line = look()
     if line is not None:
         print(line)
         return 0
     print(f"wait-for: process {wait.pid} ended with no {wait.what} in {wait.file}; its last lines:", file=sys.stderr)
-    if files.is_file(wait.file):
-        tail: List[str] = files.read_text(wait.file).splitlines()[-LAST_LINES:]
-        print("".join(f"{row}\n" for row in tail), end="", file=sys.stderr)
+    print(tail(), end="", file=sys.stderr)
     return 1
+
+
+def last_lines(files: tool_files.Files, path: str) -> str:
+    return "".join(f"{row}\n" for row in files.read_text_or(path, "").splitlines()[-LAST_LINES:])
 
 
 def main(argv: Sequence[str], files: tool_files.Files) -> int:
@@ -156,7 +173,8 @@ def main(argv: Sequence[str], files: tool_files.Files) -> int:
     except tool_cli.UsageError as error:
         print(f"{TOOL}: {error}\n{TOOL}: see {TOOL} --help", file=sys.stderr)
         return 2
-    return run(wait, files)
+    return run(wait, lambda: first_match(wait, files), machine.alive, machine.sleep, machine.monotonic,
+               lambda: last_lines(files, wait.file))
 
 
 if __name__ == "__main__":

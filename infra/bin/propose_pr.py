@@ -115,10 +115,9 @@ class Forge:
     def commit_and_push(self, patch: str, message: str) -> str:
         self.plain.text("checkout", "-q", "-B", self.call.branch)
         self.plain.text("apply", "--index", patch)
-        done = self.plain.call("-c", "user.name=ci-bot", "-c", f"user.email={BOT_EMAIL}", "commit", "-q", "-F", "-",
-                               input=message, quiet=True)
-        if done.code != 0:
-            raise tool_git.Failed(done.code, ["git", "commit"], done.stdout, done.stderr)
+        committed = self.plain.call("-c", "user.name=ci-bot", "-c", f"user.email={BOT_EMAIL}", "commit", "-q", "-F", "-",
+                                    input=message, quiet=True)
+        succeeded(committed, "commit")
         self.authed.text("push", "-q", "--force", self.remote, f"HEAD:refs/heads/{self.call.branch}")
         return (self.plain.line("rev-parse", "--short", "HEAD") or "").strip()
 
@@ -143,6 +142,12 @@ class Forge:
         if not answer.ok:
             raise Refused(f"curl: (22) The requested URL returned error: {answer.status}", 22)
         return answer
+
+
+def succeeded(done: tool_process.Captured, what: str) -> None:
+    """A git that failed is the run's failure: `git <what>: its stderr`, its exit status."""
+    if done.code != 0:
+        raise tool_git.Failed(done.code, ["git", what], done.stdout, done.stderr)
 
 
 class Summary:

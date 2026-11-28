@@ -61,8 +61,6 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
       cutShort("the doorbell's 60 s park", "1 s"),
     "worker/src/test/scala/services/tasks/TaskWorkerSpec.scala: elapsed should be < 2000L // but it did return" -> Timer,
     // ── script tests: what remains is no wait
-    s"infra/bin/propose-pr-test.sh: command sleep 0.05" ->
-      "the pause of the test's own deadline loop, which fails naming what it waited on (no shell-spec harness there)",
     s"scripts/agent-procs-test.sh: for _ in $$(seq 1 100); do kill -0 \"$$1\" 2>/dev/null || { echo no; return; }; command sleep 0.1; done" ->
       "a SPARED process must still be alive: an absence check, which a slow machine can only make vacuous, never red",
     s"scripts/ci/bounded-step-test.sh: hung=$$(step \"bash -c 'while :; do sleep 1; done' '$$work' & echo \\$$! > '$$work/child'; while :; do sleep 1; done\")" ->
@@ -81,16 +79,6 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
       "an absence check inside a stub: the first tunnel must outlive a second one's start; vacuous when slow, never red",
     s"scripts/tool-conventions-test.sh: sleep 0.1" ->
       "paces the loop feeding a pseudo-terminal until the command is done or gone (its end, not a count, stops it)",
-    s"scripts/wait-for-test.sh: ( sleep 0.3; echo \"compiling\"; echo \"exit=0 done\" ) > \"$$work/late.log\" &" ->
-      "the subject: a log written late in the background, which the tool under test (wait-for) must wait out",
-    s"scripts/wait-for-test.sh: ( sleep 0.3; echo \"LANDABLE (local)\" > \"$$work/missing.log\" ) &" ->
-      "the subject: a log that appears late, which wait-for must wait for",
-    s"scripts/wait-for-test.sh: ( echo \"[error] compile failed\"; sleep 0.2 ) > \"$$work/dead.log\" &" ->
-      "the subject: a writer that lingers after its error line, which wait-for must not wait out",
-    s"scripts/wait-for-test.sh: ( sleep 0.3; echo \"[x] DONE (a+b)\" ) > \"$$work/literal.log\" &" ->
-      "the subject: a line written late, which wait-for --contains must wait for",
-    s"scripts/wait-for-test.sh: ( sleep 0.3; printf 'first\\nsecond\\n' > \"$$work/any.log\" ) &" ->
-      "the subject: content that appears late, which wait-for with no pattern must wait for",
     s"android/scripts/store_screenshots_test.py: time.sleep(0.05)" ->
       ("the fake adb's `am start` held until the case opens its gate file (block_launch), bounded by a deadline: the " +
         "launch that must stay blocked while a second process is refused, which the case kills, not a wait it rides on"),

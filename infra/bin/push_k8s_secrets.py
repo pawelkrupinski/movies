@@ -23,6 +23,7 @@ from typing import Dict, List, Mapping, NamedTuple, Optional, Sequence, Set, Tup
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from processes import machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 import secrets_map  # noqa: E402
@@ -167,8 +168,8 @@ def main(argv: Sequence[str], rows: List[Row], vault: secrets_map.Vault, cluster
 
 if __name__ == "__main__":
     environment = machine.environment()
-    with open(environment.get("K8S_SECRETS_MAP") or os.path.join(HERE, "..", "k8s-secrets", "secrets.map")) as handle:
-        table = read_map(handle.read())
+    table = read_map(tool_files.Files.here().read_text(
+        environment.get("K8S_SECRETS_MAP") or os.path.join(HERE, "..", "k8s-secrets", "secrets.map")))
     shared = tool_git.shared_runner()
     sys.exit(main(sys.argv[1:], table, secrets_map.Vault(shared, environment),
                   Cluster(shared, environment, environment.get("K8S_SERVER_HOST") or "monitoring-1")))

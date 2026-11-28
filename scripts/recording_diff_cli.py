@@ -122,7 +122,7 @@ class Comparison:
                                     "--health-cache", os.path.join(self.ctx.cache, "recording-diff"), *self.o.forwarded)
         code = self.runner.run(tool_process.Command(argv, self.ctx.env))
         print()
-        return 0 if code == 0 else 1
+        return int(code != 0)
 
 
 def main(argv: List[str], env: MutableMapping[str, str], runner: tool_process.Runner) -> int:
