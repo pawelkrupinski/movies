@@ -113,3 +113,4 @@
 150	scripts/own-mongod.sh	
 122	scripts/mobile-release.sh	
 76	.github/scripts/fixture-server.sh	
+100	scripts/wait-for	

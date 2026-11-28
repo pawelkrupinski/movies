@@ -19,7 +19,6 @@ shell-decisions	scripts/hooks/pre-commit:<top>	12
 shell-decisions	scripts/hooks/pre-push:<top>	24
 shell-decisions	scripts/jvm-gate.sh:jvm_slot_take	14
 shell-decisions	scripts/python-venv:<top>	13
-shell-decisions	scripts/wait-for:<top>	28
 shell-function-lines	scripts/ci/bounded-step.sh:bounded_step_reap	54
 shell-nesting	infra/nix/files/heap-dumps.sh:<top>	6
 run-lines	.github/actions/convergence-publish/action.yml#action/Judge-this-recording's-per-origin-health	23
