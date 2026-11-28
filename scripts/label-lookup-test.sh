@@ -18,7 +18,7 @@ repo="$work/repo" um="$work/repo/test/resources/fixtures/identity-unmatched"
 judgements="$work/repo/test/resources/fixtures/identity-judgements.tsv"
 mkdir -p "$repo/scripts/ci" "$um" "$work/bin" "$repo/scripts/local-mirror"
 # the tool, freshness and every module they import (the identity readers, the scripts/lib adapters): sandbox_copy.py
-python3 "$REPO_ROOT/scripts/sandbox_copy.py" "$repo" scripts/label-lookup scripts/local-mirror/freshness > /dev/null
+python3 "$REPO_ROOT/scripts/sandbox_copy.py" "$repo" scripts/label-lookup scripts/local-mirror/freshness scripts/local-mirror/freshness.py > /dev/null
 spec_copy_conventions "$repo/scripts"
 
 row() { # country venue rawTitle film verdict [state scope reason evidence]
