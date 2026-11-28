@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # script-test-reads: scripts/local-mirror/mirror_test.py scripts/lib/harness/cli_harness.py
-"""The fake mongosh and ssh of mirror_test.py end on a TERM that landed before they began to wait for it.
+"""The fake mongosh and ssh of mirror_test.py end on a TERM that landed before they began to wait for it, and a case's
+tearDown signals only the processes that are still its own.
 Run: python3 scripts/local-mirror/mirror_fakes_test.py
 """
 from __future__ import annotations
@@ -36,6 +37,26 @@ class FakeTermTest(MirrorCase):
 
     def test_the_fake_ssh_ends_on_a_term_that_landed_before_its_wait(self) -> None:
         self.assertEqual(143, self.termed_before_it_waits("ssh", ["-L", f"{self.tunnel_port}:prod:27017"]))
+
+
+class TearDownTest(MirrorCase):
+    def assert_still_running(self, process: "subprocess.Popen[bytes]") -> None:
+        """Run after tearDown: a KILL it sent is delivered a moment later, so the process gets a second to show it."""
+        try:
+            process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            return
+        self.fail("tearDown KILLed a recorded pid that is not its own")
+
+    def test_a_recorded_pid_that_is_no_child_of_the_daemon_is_left_alone(self) -> None:
+        self.start()
+        self.until_tailing()
+        stranger = subprocess.Popen(["sleep", "300"], start_new_session=True)  # a pid number reused since, as far as the case knows
+        self.addCleanup(stranger.wait)
+        self.addCleanup(stranger.kill)
+        self.addCleanup(self.assert_still_running, stranger)
+        with open(self.path("ssh.pids"), "a") as recorded:
+            recorded.write(f"{stranger.pid}\n")
 
 
 if __name__ == "__main__":

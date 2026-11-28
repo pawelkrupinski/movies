@@ -311,18 +311,7 @@ class MirrorCase(cli_harness.ToolCase):
             self.fakes.script("node", f'exec {shlex.quote(NODE)} "$@"')
 
     def tearDown(self) -> None:
-        if self.daemon is not None:
-            try:
-                os.killpg(self.daemon.pid, signal.SIGKILL)
-            except OSError:
-                pass
-            self.daemon.wait()
-            self.daemon_out.close()
-        for pid in self.recorded_pids():
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
+        self.end_own_children()
         for child in self.spawned:
             child.kill()
             child.wait()
@@ -333,6 +322,27 @@ class MirrorCase(cli_harness.ToolCase):
                 pass
             server.close()
         super().tearDown()
+
+    def end_own_children(self) -> None:
+        """KILLs the daemon's process group and every recorded fake still in it. A recorded pid that has left the group
+        is no child of ours (it ended long ago and its number may be a stranger's now): never signalled."""
+        if self.daemon is not None:
+            for pid in self.recorded_pids():
+                if self.in_daemon_group(pid):
+                    os.kill(pid, signal.SIGKILL)
+            try:
+                os.killpg(self.daemon.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            self.daemon.wait()
+            self.daemon_out.close()
+
+    def in_daemon_group(self, pid: int) -> bool:
+        assert self.daemon is not None
+        try:
+            return os.getpgid(pid) == self.daemon.pid
+        except OSError:
+            return False
 
     def recorded_pids(self) -> List[int]:
         pids = [int(str(c["pid"])) for c in self.mongosh_calls()]
