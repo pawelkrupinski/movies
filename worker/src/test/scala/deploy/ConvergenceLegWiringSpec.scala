@@ -476,18 +476,19 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     val drift = RepoFile.step(leg, "Check that the incremental state ends where a whole resolve does")
     drift should include("if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift-') }}")
     drift should include("DRIFT_PINS: ${{ format('{0},{1}', inputs.drift-seed-1, inputs.drift-seed-2) }}")
-    drift should include("""row=${DRIFT_ROW#takes-drift-}; case $row in aa-pass*) row=1 ;; esac""")
-    drift should include("""DRIFT_SEED_LIST=$(python3 scripts/ci/drift_seeds.py seeds --cc "${{ inputs.code }}" --row "$row" --pins "$DRIFT_PINS")""")
+    drift should include("python3 scripts/ci/run_drift_row.py")
+    driftScript should include(""""1" if row.startswith("aa-pass") else row""")
+    driftScript should include("""os.path.join(HERE, "drift_seeds.py"), "seeds", "--cc", code, "--row"""")
     withClue("the harness's A/A row (review 2026-11-06 P5): the head twice against itself, judged as the harness's fault: ") {
       drift should include("DRIFT_TWICE: ${{ inputs.drift-twice }}")
-      drift should include("""case $DRIFT_ROW in takes-drift-aa-pass*) export DRIFT_BASE=$GITHUB_SHA DRIFT_STORE="" ;; esac""")
-      drift should include("python3 scripts/ci/harness_aa.py judge")
+      driftScript should include("""{"DRIFT_BASE": env["GITHUB_SHA"], "DRIFT_STORE": ""}""")
+      driftScript should include("""os.path.join(HERE, "harness_aa.py"), "judge"""")
     }
     withClue("the explorer's rows replay random seeds off the gate, never the gate's: ")(
-      drift should include("""DRIFT_SEED_LIST=$(python3 scripts/ci/drift_explorer.py pick --cc "${{ inputs.code }}" --count "$DRIFT_EXPLORE" """))
+      driftScript should include("""os.path.join(HERE, "drift_explorer.py"), "pick", "--cc", code, "--count"""")
     withClue("a red names its seed, in the ::error ci-why reads and the leg's commit status: ") {
-      drift should include("::error title=identity drift (${{ inputs.code }}, seed $DRIFT_SEED)::")
-      drift should include("""> "$RUNNER_TEMP/leg-verdict-why"""")
+      driftScript should include("::error title=identity drift ({code}, seed {seed})::")
+      driftScript should include(""""leg-verdict-why"""")
     }
     leg should include("name: identity-drift-${{ inputs.code }}-${{ matrix.phase }}")
     RepoFile.read("scripts/ci/identity_drift_check.py") should include("""return env["DRIFT_SEED_LIST"].replace(",", " ").split()""")

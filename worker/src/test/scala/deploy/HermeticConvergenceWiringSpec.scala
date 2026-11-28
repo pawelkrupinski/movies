@@ -234,16 +234,18 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
   it should "run in a run of its own, only on main, inside a ceiling above its budget" in {
     val bisect = RepoFile.read(".github/workflows/convergence-bisect.yml")
     RepoFile.block(bisect, "on") should include("workflow_dispatch:")
-    RepoFile.block(bisect, "plan") should include("""if [ "$branch" != main ]; then""")
+    RepoFile.block(bisect, "plan") should include("python3 scripts/ci/plan_bisect_requests.py")
+    RepoFile.read("scripts/ci/plan_bisect_requests.py") should include("""record.get("head_branch") != "main"""")
     val ceiling = """timeout-minutes:\s*(\d+)""".r.findFirstMatchIn(RepoFile.block(bisect, "bisect"))
       .map(_.group(1).toInt).getOrElse(fail("no ceiling"))
     val budget = """BUDGET_MINUTES:\s*(\d+)""".r.findFirstMatchIn(bisect).map(_.group(1).toInt)
       .getOrElse(fail("no budget"))
     ceiling should be > budget
-    RepoFile.withoutComments(bisect) should include("cp .github/scripts/convergence-bisect.sh")
+    RepoFile.withoutComments(bisect) should include("python3 scripts/ci/run_convergence_bisect.py")
+    RepoFile.read("scripts/ci/run_convergence_bisect.py") should include("\".github/scripts/convergence-bisect.sh\"")
     bisect should include("MAX_STEPS:       3")
     withClue("each step replays the checked-in (and tested) step script, copied out of the tree bisect rewrites: ") {
-      RepoFile.withoutComments(bisect) should include("""export STEP_COMMAND="$tools/convergence-bisect-step.sh"""")
+      RepoFile.read("scripts/ci/run_convergence_bisect.py") should include(""""STEP_COMMAND": files.path(tools, "convergence-bisect-step.sh")""")
       RepoFile.withoutComments(bisect) should not include "<<'STEP'"
     }
     withClue("the leg must not carry a bisect job of its own: ") {

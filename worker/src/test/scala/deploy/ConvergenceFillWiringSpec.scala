@@ -61,7 +61,8 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
 
   it should "skip what its restored tree holds, and write down what it was refused" in {
     fillScript should include("test/resources/fixtures")
-    fillScript should include("{listing} {fixtures} {out}/test/resources/fixtures {until} fill-upload-source/refused.tsv")
+    fillScript should include("{listing} {fixtures} ")
+    fillScript should include("{out}/test/resources/fixtures {until} fill-upload-source/refused.tsv")
     fillScript should include("[FILL, \"pack\", out, \"fill-upload-source/fill.tar.zst\"]")
     withClue("nothing is laid over the tree before it is published: ")(fillStep should not include "cp -a")
   }
@@ -127,7 +128,7 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
       Seq("DECODO_PROXY_USER", "DECODO_PROXY_PASS").foreach { name =>
         step should include(s"$name: $${{ inputs.mode == 'record' && secrets.$name || '' }}")
       }
-      step should include(option)
+      (step + RepoFile.read("scripts/ci/run_convergence_suite.py")) should include(option)
     }
   }
 
