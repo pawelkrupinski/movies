@@ -13,8 +13,7 @@ import sys
 from typing import Callable, List, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
