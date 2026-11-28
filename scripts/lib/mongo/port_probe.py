@@ -3,7 +3,8 @@ function through its parameters). The prod tunnel's free-port scan, the tunnel's
 reuse all ask it; each gets a `PortProbe` from its composition root -- `SocketProbe` on the real loopback, `OpenPorts`
 in a unit test, held alike by port_probe_test.py's contract suite.
 
-  probe.answers(port) -> bool      whether `port` (a string, as the tools carry ports) accepts a TCP connection"""
+  probe.answers(port) -> bool      whether `port` (a string, as the tools carry ports) accepts a TCP connection
+  free_port() -> str               a loopback port nobody holds at this moment (it may be taken before its user binds)"""
 from __future__ import annotations
 
 import socket
@@ -29,6 +30,12 @@ class SocketProbe:
                 return True
         except (OSError, ValueError):
             return False
+
+
+def free_port() -> str:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return str(probe.getsockname()[1])
 
 
 class OpenPorts:

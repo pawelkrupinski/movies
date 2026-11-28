@@ -23,7 +23,7 @@ TOOL = cli_harness.tool_path("scripts/convergence_local.py", "scripts/convergenc
 # What the tool takes with it into its tree, whichever of them exist: the shell tool and the libraries it sources, or
 # the Python tool and the modules it imports.
 LAYOUT = ["scripts/convergence-local.sh", "scripts/convergence_local.py", "scripts/tool-conventions.sh",
-          "scripts/own-mongod.sh", "scripts/lib"]
+          "scripts/own-mongod.sh", "scripts/own_mongod.py", "scripts/lib"]
 RESTORE = '''echo "restore $*" >> "$STUB/calls"
 [ ! -e "$STUB/restore-fails" ]'''
 IT_LOCAL = 'echo "it-local $*" >> "$STUB/calls"'

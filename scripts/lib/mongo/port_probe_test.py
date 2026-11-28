@@ -45,6 +45,13 @@ class Contract:
         self.assertFalse(self.probe_over("x").answers("x"))  # type: ignore[attr-defined]
 
 
+class FreePortTest(unittest.TestCase):
+    def test_a_free_port_is_a_number_nobody_answers_on(self) -> None:
+        port = port_probe.free_port()
+        self.assertTrue(port.isdigit() and 0 < int(port) < 65536)
+        self.assertFalse(port_probe.SocketProbe().answers(port))
+
+
 class SocketProbeTest(Contract, unittest.TestCase):
     def probe_over(self, taken: str) -> port_probe.PortProbe:
         return port_probe.SocketProbe()
