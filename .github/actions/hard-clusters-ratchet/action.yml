@@ -45,36 +45,9 @@ runs:
               MONGODB_URI: mongodb://127.0.0.1:27017/?directConnection=true
               GH_TOKEN: ${{ inputs.token }}
               KINOWO_HARD_CLUSTERS_CORPUS_DIR: test/resources/fixtures/corpus
-          run: |
-              set -uo pipefail
-              [ -s "${{ inputs.log }}" ] || { echo "no suite log — nothing to read"; exit 0; }
-              # `set +e` around it: the step's `bash -e` would otherwise end it before the warning below.
-              set +e
-              timeout 20m scripts/hard-clusters.sh ratchet "${{ inputs.code }}" "${{ inputs.log }}" 2>&1 | tee hard-clusters-ratchet.log
-              status=${PIPESTATUS[0]}
-              set -e
-              # A ratchet that failed (its extend or re-record red, or past 20m) leaves a half-grown fixture:
-              # the step goes red (the leg does not: continue-on-error) and offers nothing to commit.
-              if [ "$status" -ne 0 ]; then
-                  echo "::warning::hard-cluster ratchet failed (exit $status): see hard-clusters-ratchet.log above; no fixture offered"
-                  exit "$status"
-              fi
-              mkdir -p hard-clusters-out
-              git status --porcelain -- 'test/resources/fixtures/corpus/*hard-clusters*' \
-                | awk '{print $2}' | xargs -r -I{} cp {} hard-clusters-out/
-              if [ -n "$(ls -A hard-clusters-out)" ]; then
-                  {
-                      echo "### hard-cluster ratchet (${{ inputs.code }})"
-                      echo
-                      echo "The films this leg named, added to the itAll hard-cluster fixture. Download the"
-                      echo "\`hard-clusters-${{ inputs.name }}\` artifact into \`test/resources/fixtures/corpus/\`"
-                      echo "and commit it with the fix."
-                      echo
-                      echo '```'
-                      grep -E '^\s+[a-z]{2}\s' hard-clusters-ratchet.log | head -40 || true
-                      echo '```'
-                  } >> "$GITHUB_STEP_SUMMARY"
-              fi
+          # A ratchet past 20m or red leaves a half-grown fixture: the step goes red, the leg does not.
+          # scripts/ci/grow_hard_clusters_test.py
+          run: python3 scripts/ci/grow_hard_clusters.py "${{ inputs.code }}" "${{ inputs.log }}" "${{ inputs.name }}"
         - uses: actions/upload-artifact@v6
           if: always()
           with:
