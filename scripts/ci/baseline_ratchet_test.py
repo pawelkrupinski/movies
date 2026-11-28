@@ -11,7 +11,9 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRATCH_GIT = os.path.join(HERE, "..", "scratch-git.sh")
+sys.path.insert(0, HERE)
 import baseline_ratchet  # noqa: E402
 
 
@@ -36,17 +38,17 @@ class RiseOffsetByALaterFallTest(unittest.TestCase):
     """A commit that raises a row owes its trailer though a later commit of the same push falls the row back (net zero):
     the range's own growth used to gate the per-commit check, so such a rise landed with no trailer."""
 
-    def git(self, *args: str) -> str:
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
-               "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-        return subprocess.run(["git", *args], cwd=self.work, env=env, check=True, capture_output=True, text=True).stdout
+    def git(self, helper: str, *args: str) -> str:
+        """The isolating helper of scripts/scratch-git.sh (scratch_repo, scratch_git) over the scratch repository."""
+        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.work, *args],
+                              check=True, capture_output=True, text=True).stdout
 
     def commit(self, row_value: int, message: str) -> str:
         with open(os.path.join(self.work, "baseline.tsv"), "w") as f:
             f.write(f"limit\tcognitive\t10\ncognitive\ta.py:f\t{row_value}\n")
-        self.git("add", "baseline.tsv")
-        self.git("commit", "-q", "-m", message)
-        return self.git("rev-parse", "HEAD").strip()
+        self.git("scratch_git", "add", "baseline.tsv")
+        self.git("scratch_git", "commit", "-q", "-m", message)
+        return self.git("scratch_git", "rev-parse", "HEAD").strip()
 
     def refused(self, rng: str, final: int) -> tuple:
         baseline = baseline_ratchet.parse(f"limit\tcognitive\t10\ncognitive\ta.py:f\t{final}\n")
@@ -58,7 +60,7 @@ class RiseOffsetByALaterFallTest(unittest.TestCase):
     def test_a_rise_the_next_commit_falls_back_is_refused_without_its_trailer(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             self.work = work
-            self.git("init", "-q")
+            self.git("scratch_repo", "-q")
             base = self.commit(12, "base")
             self.commit(15, "raises f\n\nCo-Authored-By: x <x@x>")
             head = self.commit(12, "falls f back")
