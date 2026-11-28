@@ -20,7 +20,6 @@ shell-decisions	scripts/jvm-gate.sh:jvm_slot_take	14
 shell-decisions	scripts/python-venv:<top>	13
 shell-function-lines	scripts/ci/bounded-step.sh:bounded_step_reap	54
 shell-nesting	infra/nix/files/heap-dumps.sh:<top>	6
-run-lines	.github/actions/convergence-publish/action.yml#action/Judge-this-recording's-per-origin-health	23
 run-lines	.github/actions/free-disk/action.yml#action/step1	17
 run-lines	.github/actions/hard-clusters-ratchet/action.yml#action/Grow-the-hard-cluster-fixture-from-this-leg's-findings	26
 run-lines	.github/actions/run-page-test/action.yml#action/Run-Playwright-behaviour-specs-(blocking)	35

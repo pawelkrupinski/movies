@@ -193,6 +193,8 @@ scripts/ci/drift_explorer.py
 scripts/ci/drift_scenario.py
 scripts/ci/drift_seeds.py
 scripts/ci/fetch-verified.sh
+scripts/ci/free_disk.py
+scripts/ci/free_disk_test.py
 scripts/ci/generated-artefacts-drift.sh
 scripts/ci/harness_aa.py
 scripts/ci/identity-drift-check.sh
@@ -221,6 +223,7 @@ scripts/ci/jdk-pin.sh
 scripts/ci/jfr-every-jvm.sh
 scripts/ci/job_metrics.py
 scripts/ci/job_metrics_test.py
+scripts/ci/judge_recording_health.py
 scripts/ci/jvm-offline-env.sh
 scripts/ci/keep-previous-origins.sh
 scripts/ci/measure-lane.sh
@@ -234,6 +237,8 @@ scripts/ci/pull-pinned-image.sh
 scripts/ci/recording_health.py
 scripts/ci/release-store-prune.sh
 scripts/ci/restore_green_corpus.py
+scripts/ci/run_playwright_records.py
+scripts/ci/run_playwright_records_test.py
 scripts/ci/runner_cache.py
 scripts/ci/sbt-deps-resolve.sh
 scripts/ci/scheduled-failure-issue.sh

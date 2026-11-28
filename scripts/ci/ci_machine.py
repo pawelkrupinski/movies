@@ -6,10 +6,11 @@ not there."""
 from __future__ import annotations
 
 import datetime
+import glob as globbing
 import os
 import subprocess
 import time
-from typing import MutableMapping, Optional, Sequence
+from typing import Callable, Mapping, MutableMapping, Optional, Sequence
 
 
 def environment() -> MutableMapping[str, str]:
@@ -26,7 +27,39 @@ def today() -> datetime.date:
 
 def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
         timeout: Optional[float] = None, stdout: Optional[int] = None,
-        input_text: Optional[str] = None) -> "subprocess.CompletedProcess[str]":
+        input_text: Optional[str] = None, cwd: Optional[str] = None,
+        extra_env: Optional[Mapping[str, str]] = None) -> "subprocess.CompletedProcess[str]":
     """subprocess.run with the keywords the tools use; the output is text."""
     return subprocess.run(list(argv), capture_output=capture_output, text=True, check=check, timeout=timeout,
-                          stdout=stdout, input=input_text)
+                          stdout=stdout, input=input_text, cwd=cwd,
+                          env={**os.environ, **extra_env} if extra_env else None)
+
+
+def stream_lines(argv: Sequence[str], on_line: Callable[[str], None]) -> int:
+    """Runs a command with its stderr folded into its stdout, handing each line (without its newline) on as it comes;
+    its exit status."""
+    with subprocess.Popen(list(argv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as process:
+        for line in process.stdout or []:
+            on_line(line.rstrip("\n"))
+        return process.wait()
+
+
+def sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def glob(pattern: str) -> "list[str]":
+    """The paths matching a shell pattern, sorted."""
+    return sorted(globbing.glob(pattern))
+
+
+def available_bytes(path: str) -> int:
+    """What a user may still write on the filesystem holding `path` (df's Avail)."""
+    status = os.statvfs(path)
+    return status.f_bavail * status.f_frsize
+
+
+def spawn_detached(argv: Sequence[str]) -> None:
+    """Starts a command in a session of its own, its output discarded, and does not wait for it."""
+    subprocess.Popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)

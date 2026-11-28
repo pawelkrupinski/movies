@@ -143,41 +143,9 @@ runs:
       env:
           GH_TOKEN: ${{ inputs.token }}
           CODE: ${{ inputs.code }}
-      run: |
-          set -uo pipefail
-          # What it cannot read it cannot judge, and an unjudged recording is not a healthy one: unhealthy, so the leg
-          # fails after the publishes (a green leg that judged nothing would let a refusing night through).
-          unjudged() { echo "::error::$1 — recording health not judged, failing the recording unjudged"; echo "healthy=false" >> "$GITHUB_OUTPUT"; exit 0; }
-          # The attempt's start: a restored file keeps its archived, older mtime; one this run recorded is newer.
-          since="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)" \
-              || unjudged "cannot read this run's start time"
-          manifest="recording-health-$CODE.json"
-          previous="$RUNNER_TEMP/previous-$manifest"
-          present=$(scripts/ci/gh-optional.sh release download "$FIXTURE_RELEASE_TAG" --pattern "$manifest" --output "$previous" --clobber) \
-              || unjudged "cannot read $manifest"
-          [ "$present" = present ] || echo "no $manifest on $FIXTURE_RELEASE_TAG yet — judged against the absolute floor alone"
-          # `|| verdict=$?`: the step's shell is `bash -e`, which would end it on the verdict before it is recorded.
-          verdict=0
-          python3 scripts/ci/recording_health.py "test/resources/fixtures/enrichment-$CODE" --since "$since" \
-              --previous "$previous" --write "$manifest" --summary "$GITHUB_STEP_SUMMARY" --title "$CODE" || verdict=$?
-          # 3: the origins it flagged were refused with the residential proxy unreachable -- UNKNOWN, the proxy to fix, not
-          # the code (Record scrape fixtures #2238). Still not healthy: no baseline is published from it.
-          # 2: it could not judge the tree (unreadable, or holding nothing) — no verdict, never a healthy one: failed as unjudged.
-          # 3 is UNKNOWN for one of two reasons, read off the manifest's flags: the proxy unreachable (a red still, the proxy
-          # to fix), or an origin down for everyone -- a 5xx direct AND through the proxy (the owner, 2026-11-14, Record scrape
-          # fixtures #186: no red, its previous recording kept by the step below).
-          case "$verdict" in
-              0|1) ;;
-              3) if python3 -c 'import json,sys; sys.exit(0 if "proxy-unreachable" in json.load(open(sys.argv[1]))["flags"].values() else 1)' "$manifest"; then
-                     echo "unknown=proxy-unreachable" >> "$GITHUB_OUTPUT"
-                 else
-                     echo "unknown=origin-down" >> "$GITHUB_OUTPUT"
-                 fi ;;
-              *) echo "::error::recording_health.py could not judge $CODE's recording ($verdict) — failing it unjudged" ;;
-          esac
-          # The origins down for everyone, whatever else was flagged: their previous recording is kept either way.
-          echo "down=$(python3 -c 'import json,sys; print(" ".join(o for o, r in json.load(open(sys.argv[1])).get("flags", {}).items() if r == "origin-down"))' "$manifest" 2>/dev/null)" >> "$GITHUB_OUTPUT"
-          echo "healthy=$([ "$verdict" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      # The verdicts (0 healthy, 1 unhealthy, 3 unknown: the proxy unreachable or an origin down for everyone, anything
+      # else unjudged) and the outputs `healthy`, `unknown`, `down`: scripts/ci/judge_recording_health_test.py.
+      run: python3 scripts/ci/judge_recording_health.py
 
     # An origin DOWN FOR EVERYONE keeps its previous recording in the tree published below rather than whatever the 5-day
     # prune left of it (the owner, 2026-11-14, Record scrape fixtures #186: www.kinomuza.pl answered 503 on every route).

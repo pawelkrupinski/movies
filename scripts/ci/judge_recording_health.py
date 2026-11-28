@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""JUDGE A RECORDING'S PER-ORIGIN HEALTH (.github/actions/convergence-publish, "Judge this recording's per-origin health"; a
+`run:` block until 2026-11-28). Runs scripts/ci/recording_health.py over the enrichment tree against the last healthy
+recording's manifest and writes the step's outputs to $GITHUB_OUTPUT:
+
+  healthy  true only on verdict 0; false on everything else, a recording this step could not judge included (an unjudged
+           recording is not a healthy one, so the leg fails after the publishes rather than let a refusing night through)
+  unknown  on verdict 3 (flagged origins refused with the residential proxy unreachable, or an origin down for everyone):
+           `proxy-unreachable` when the manifest says so, else `origin-down`
+  down     the origins down for everyone, space-separated: their previous recording is kept either way
+
+  judge_recording_health.py        env: CODE, FIXTURE_RELEASE_TAG, GITHUB_REPOSITORY, GITHUB_RUN_ID, RUNNER_TEMP,
+                                   GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (+ GH_TOKEN)"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from dataclasses import dataclass
+from typing import Callable, List, Mapping, Sequence, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import ci_machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+GH_OPTIONAL = os.path.join(HERE, "gh-optional.sh")
+RECORDING_HEALTH = os.path.join(HERE, "recording_health.py")
+
+
+@dataclass(frozen=True)
+class Seams:
+    """What the step touches: a command's (status, stdout) with its stderr shown, a command streaming to the log (its
+    status), the manifest's text (None when unreadable), the step's outputs and the log."""
+    capture: Callable[[Sequence[str]], Tuple[int, str]]
+    stream: Callable[[Sequence[str]], int]
+    read_manifest: Callable[[str], "str | None"]
+    output: Callable[[str], None]
+    say: Callable[[str], None]
+
+
+def flags(manifest_text: "str | None") -> "dict[str, str] | None":
+    """The manifest's origin -> flag map; None when the manifest is unreadable or has no `flags`."""
+    try:
+        return dict(json.loads(manifest_text or "")["flags"])
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def judge(env: Mapping[str, str], seams: Seams) -> None:
+    code, manifest = env["CODE"], f"recording-health-{env['CODE']}.json"
+
+    def unjudged(why: str) -> None:
+        seams.say(f"::error::{why} — recording health not judged, failing the recording unjudged")
+        seams.output("healthy=false")
+
+    started, since = seams.capture(["gh", "api", f"repos/{env['GITHUB_REPOSITORY']}/actions/runs/{env['GITHUB_RUN_ID']}",
+                                    "--jq", ".run_started_at"])
+    if started != 0:
+        return unjudged("cannot read this run's start time")
+    previous = os.path.join(env["RUNNER_TEMP"], f"previous-{manifest}")
+    status, present = seams.capture([GH_OPTIONAL, "release", "download", env["FIXTURE_RELEASE_TAG"], "--pattern", manifest,
+                                     "--output", previous, "--clobber"])
+    if status != 0:
+        return unjudged(f"cannot read {manifest}")
+    if present.strip() != "present":
+        seams.say(f"no {manifest} on {env['FIXTURE_RELEASE_TAG']} yet — judged against the absolute floor alone")
+    verdict = seams.stream(["python3", RECORDING_HEALTH, f"test/resources/fixtures/enrichment-{code}", "--since", since.strip(),
+                            "--previous", previous, "--write", manifest, "--summary", env["GITHUB_STEP_SUMMARY"],
+                            "--title", code])
+    found = flags(seams.read_manifest(manifest))
+    if verdict == 3:
+        seams.output("unknown=" + ("proxy-unreachable" if found and "proxy-unreachable" in found.values() else "origin-down"))
+    elif verdict not in (0, 1):
+        seams.say(f"::error::recording_health.py could not judge {code}'s recording ({verdict}) — failing it unjudged")
+    seams.output("down=" + " ".join(origin for origin, reason in (found or {}).items() if reason == "origin-down"))
+    seams.output(f"healthy={'true' if verdict == 0 else 'false'}")
+
+
+def capture(argv: Sequence[str]) -> Tuple[int, str]:
+    done = ci_machine.run(argv, capture_output=True)
+    sys.stderr.write(done.stderr)
+    return done.returncode, done.stdout
+
+
+def main() -> int:
+    """The composition root: the environment, gh, recording_health.py and the files."""
+    env, files = ci_machine.environment(), Files.here()
+    judge(env, Seams(capture, lambda argv: ci_machine.run(argv).returncode,
+                     lambda path: files.read_text_or(path, "") or None,
+                     lambda line: files.append_text(env["GITHUB_OUTPUT"], line + "\n"), print))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
