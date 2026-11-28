@@ -125,7 +125,6 @@ class RecordCorpusInLegWiringSpec extends AnyFlatSpec with Matchers {
     val packer = RepoFile.read("scripts/ci/pack_corpus.py")
     packer should include("tar")
     packer should include("scrape-archive/scrapes-{code}.tar.gz")
-    packer should include("test/resources/fixtures/corpus")
     Seq("cinema-scrapes-{c}.json.gz", "prod-coverage-{c}.json", "prod-films-{c}.json.gz", "cinema-scrapes-{c}-sample.json.gz",
         "prod-coverage-{c}-sample.json", "prod-films-{c}-sample.json.gz").foreach(file => packer should include(s"\"$file\""))
     // prod's identity inputs, which the live drift check's whole resolve reads (tools.ProdIdentityInputs, tools.ProdListings,

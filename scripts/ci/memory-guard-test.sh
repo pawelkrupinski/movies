@@ -65,10 +65,11 @@ check "stop: a guard that already exited does not fail a bash -e step" "guard go
 check "stop: an idle guard is ended" "guard gone exit 0" "$(stopped idle '' | tr '\n' ' ' | sed 's/ $//')"
 check "stop: a guard that is ending the tree (a reason written) is waited for, not killed" "guard gone exit 0" \
   "$(stopped gone 'under 1024 MB available' | tr '\n' ' ' | sed 's/ $//')"
-# (scripts/ci/identity_drift_check_replay.py stops its guard in Python, stop_guard: identity_drift_check_test.py holds it)
+# (scripts/ci/identity_drift_check_replay.py and scripts/ci/run_convergence_suite.py stop their guards in Python, stop_guard:
+# identity_drift_check_test.py and run_convergence_suite_test.py hold them; the workflow's suite step no longer does it by hand)
 caller=.github/workflows/country-convergence-leg.yml
-# shellcheck disable=SC2016 # the caller's own text, `$guard` as written there
-check "$caller stops its guard through memory_guard_stop" "1 0" \
-  "$(grep -c 'memory_guard_stop "\$guard"' "$REPO_ROOT/$caller") $(grep -c 'kill "\$guard"' "$REPO_ROOT/$caller")"
+# shellcheck disable=SC2016 # the caller's own text, `$guard` as it was written there
+check "$caller leaves its guard to run_convergence_suite.py" "0 0" \
+  "$(grep -c 'memory_guard_stop' "$REPO_ROOT/$caller") $(grep -c 'kill "\$guard"' "$REPO_ROOT/$caller")"
 
 spec_summary
