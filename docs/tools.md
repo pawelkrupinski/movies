@@ -449,7 +449,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity-slice` | Reproduce one listing's identity take — matched or not, model and agreement — from a recording, in seconds | `scripts/identity-slice` | wf archive-recording, identity-run, main +2; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 45 tools | - | MIGRATE |
 | `scripts/identity-slice-coverage` | Slice answer coverage: every pinned slice decided again from its own answers, naming each missing request | `scripts/identity-slice-coverage` | hook pre-push; 1 tool | identity_slice_coverage_test.py | MIGRATE |
 | `scripts/identity-slice-refresh` | Re-pin identity slice cases on this checkout's code, in place, keeping each case's expected.tsv | `scripts/identity-slice-refresh` | skill identity-investigation; 2 tools | identity_slice_refresh_test.py | KEEP |
-| `scripts/identity-stage-works.py` | Rebuild the identity resolver's table of stage works — every opera and ballet Wikidata knows with five or more | `scripts/identity-stage-works.py` | by hand | - | Python |
+| `scripts/identity-stage-works.py` | Rebuild the identity resolver's table of stage works — every opera and ballet Wikidata knows with five or more | `scripts/identity-stage-works.py` | by hand | identity_stage_works_test.py | Python |
 | `scripts/identity-stamp-carry` | The stamp carry (project/StampCarry.scala; the owner, 2026-11-20) | `scripts/identity-stamp-carry` | hook pre-push; skill CLAUDE.md, identity-investigation; 10 tools | identity_stamp_carry_test.py | KEEP |
 | `scripts/identity-tools.sh` | What the local identity tools share (sourced): the recording cache, classpaths, countries | `bash scripts/identity-tools.sh` | wf main; skill identity-investigation; 55 tools | identity-tools-test.sh | MIGRATE |
 | `scripts/identity-what-if` | A local what-if of a resolver change over prod's current corpus, in minutes | `scripts/identity-what-if` | hook pre-push; skill CLAUDE.md, identity-investigation; 26 tools | identity_what_if_test.py | MIGRATE |
@@ -549,8 +549,9 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/identity_tooling/identity_tools.py` | WHAT THE LOCAL IDENTITY TOOLS SHARE, THE FUNCTIONS OF scripts/identity-tools.sh THAT NEED NO CALLING SHELL (scripts/lib; | `imported` | 4 tools | identity_tools_test.py | Python |
 | `scripts/lib/identity_tooling/identity_tools_refs.py` | THE COMMANDS OF scripts/lib/identity_tooling/identity_tools.py ABOUT A CI MEASURE'S COMMITS AND A RUN'S RESULTS: the commits and branches a | `imported` | 1 tool | - | Python |
 | `scripts/lib/identity_tooling/identity_what_if_record.py` | THE WHAT-IF VERDICT RECORD, AND A CONVERGENCE RUN'S TAKES (scripts/lib; identity-tools.sh's what_if_* functions and | `imported` | 1 tool | - | Python |
-| `scripts/listing-history` | One listing's identity take over time, grouped by the worker deploy that logged it | `scripts/listing-history` | skill CLAUDE.md, identity-investigation; 4 tools | listing_history_test.py | KEEP |
+| `scripts/listing-history` | One listing's identity take over time, grouped by the worker deploy that logged it | `scripts/listing-history` | skill CLAUDE.md, identity-investigation; 5 tools | listing_history_test.py | KEEP |
 | `scripts/listing_history.py` | ONE LISTING'S IDENTITY TAKE OVER TIME (scripts/listing-history). | `scripts/listing_history.py` | 6 tools | listing_history_test.py | Python |
+| `scripts/listing_history_changes.py` | The take-change lines of scripts/listing-history: a production `identity take change:` log line (VictoriaLogs JSON, or | `imported` | 1 tool | - | Python |
 | `scripts/ml-identity/cross_country_experiment.py` | Cross-country agreement, OFFLINE experiment (2026-10-19, branch experiment-cross-country; docs/identity-experiments.md). | `imported` | 1 tool | - | Python |
 | `scripts/recording-diff` | Two "Record scrape fixtures" recordings compared — "is it the code, or new data?" in seconds | `scripts/recording-diff` | skill CLAUDE.md, identity-investigation; 4 tools | recording-diff-test.sh | KEEP |
 | `scripts/recording_diff.py` | TWO RECORDINGS COMPARED: did the input change, or the code? (scripts/recording-diff) | `scripts/recording_diff.py` | 4 tools | recording_diff_test.py | Python |
@@ -661,7 +662,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 5 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 8 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (84)
+## Infra and deploy (85)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -671,10 +672,11 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/workflows/nix-stage-closures.yml` | Build every NixOS host's closure on merge, put it on the host, and activate NOTHING. | `workflow: push, workflow_dispatch, pull_request` | wf nix-update; 6 tools | - | - |
 | `.github/workflows/nix-update.yml` | Every nix dependency upgrade, weekly, as one pull request (ported from bitcashier/infra's nix-update.yaml, 2026-10-22) | `workflow: schedule, repository_dispatch, workflow_dispatch` | 4 tools | - | - |
 | `infra/bin/backtest-alerts` | Replay every alerting rule against the fleet's REAL Prometheus history, and say what it did. | `infra/bin/backtest-alerts` | wf alert-backtest; 11 tools | - | Python |
-| `infra/bin/backtest-alerts-local` | Run the alert backtest on the laptop, over a local copy of the Prometheus blocks ci-runner pulls nightly. | `infra/bin/backtest-alerts-local` | skill CLAUDE.md, agent-ops; 4 tools | backtest_alerts_local_test.py | Python |
+| `infra/bin/backtest-alerts-local` | Run the alert backtest on the laptop, over a local copy of the Prometheus blocks ci-runner pulls nightly. | `infra/bin/backtest-alerts-local` | skill CLAUDE.md, agent-ops; 5 tools | backtest_alerts_local_test.py | Python |
 | `infra/bin/backtest-alerts-replay` | Replay a red Alert backtest at two revisions, here or on ci-runner, and say whether a fix turned it green. | `infra/bin/backtest-alerts-replay` | by hand | backtest-alerts-replay-test.sh | Python |
 | `infra/bin/backtest_checks.py` | What the alert backtest asks of Prometheus, alert by alert (infra/bin/backtest-alerts; unit-tested in | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_clock.py` | The alert backtest's clock (infra/bin/backtest-alerts): the one module that reads the time or waits, handed to whoever | `imported` | 3 tools | - | Python |
+| `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_prometheus.py` | Prometheus's HTTP API for the alert backtest (infra/bin/backtest-alerts): `curl` for the transport, because only | `imported` | 4 tools | - | Python |
 | `infra/bin/backtest_replay.py` | WHERE the alert backtest's history comes from (infra/bin/backtest-alerts): production's own Prometheus (`LiveSource`), | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
