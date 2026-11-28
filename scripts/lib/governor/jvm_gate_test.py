@@ -205,6 +205,29 @@ class GrantTest(Case):
         self.assertEqual(3, self.gate(commands).width("x", "x", 8))
         self.assertEqual(calls, len(commands.calls))
 
+    def test_a_held_job_asks_its_class_job_cores_and_memory_and_is_given_back_with_its_usage(self) -> None:
+        commands = self.granting(4)
+        gate = self.gate(commands)
+        self.assertTrue(gate.hold("script-tests", "script-tests", "6", "2", as_class="measure"))
+        admit = commands.calls[-1]
+        self.assertEqual(["--class", "measure", "--mem", "2", "--label", "script-tests"], admit[admit.index("--class"):][:6])
+        self.assertEqual(["--job", "script-tests", "--cores", "6"], admit[admit.index("--job"):])
+        self.assertNotIn("KINOWO_GOV_CLASS", self.env)
+        self.assertFalse(gate.hold("again", "j"), "a process holding a ticket of its own takes no second")
+        gate.release()
+        self.assertIn("usage", [c[2] for c in commands.calls if c[1:2] == ["gov"]])
+
+    def test_a_held_job_takes_nothing_without_a_governor_riding_or_under_a_checks_hook_and_warns_when_refused(self) -> None:
+        self.granting(4)
+        self.env["KINOWO_GOVERNOR"] = "0"
+        self.assertFalse(self.gate().hold("t", "j"))
+        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOV_CPU_HELD": "1"})
+        self.assertFalse(self.gate().hold("t", "j"))
+        del self.env["KINOWO_GOV_CPU_HELD"]
+        self.assertFalse(self.gate(FakeCommands(admit=1)).hold("t", "j"))
+        self.assertEqual([f"[t] the governor ({self.env['KINOWO_GOVERNOR_BIN']} gov admit) failed: running without a ticket"],
+                         [line for line in self.said if "failed" in line])
+
     def test_a_ticket_records_the_cpu_of_its_whole_tree_not_its_width(self) -> None:
         commands = self.granting(4)
         gate = self.gate(commands)

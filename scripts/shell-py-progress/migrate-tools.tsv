@@ -114,3 +114,4 @@
 122	scripts/mobile-release.sh	
 76	.github/scripts/fixture-server.sh	
 100	scripts/wait-for	
+174	scripts/gov-run	

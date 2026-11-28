@@ -14,7 +14,6 @@ shell-decisions	infra/nix/files/registry-prune.sh:<top>	15
 shell-decisions	scripts/ci/bounded-step.sh:<top>	11
 shell-decisions	scripts/ci/bounded-step.sh:bounded_step_reap	29
 shell-decisions	scripts/floor-bash:<top>	20
-shell-decisions	scripts/gov-run:<top>	14
 shell-decisions	scripts/hooks/pre-commit:<top>	12
 shell-decisions	scripts/hooks/pre-push:<top>	24
 shell-decisions	scripts/jvm-gate.sh:jvm_slot_take	14

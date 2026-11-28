@@ -7,14 +7,13 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (299)
+## Landing and CI (300)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
 | `.github/actions/cache-restore/action.yml` | actions/cache/restore, served from the self-hosted runner's local copy of the matched entry when it has one | `uses: ./.github/actions/cache-restore` | wf precommit-check; 4 tools | - | - |
-| `.github/actions/changed-paths/action.yml` | Whether this push touched any path in a filter set — the per-JOB equivalent of `on.push.paths` | `uses: ./.github/actions/changed-paths` | wf android, ci, main +1; agentctl; 9 tools | - | - |
-| `.github/actions/changed-paths/detect.py` | The changed-paths action's detection (action.yml's `detect` step, a `run:` block until 2026-11-28): did this push | `.github/actions/changed-paths/detect.py` | 1 tool | detect_test.py | Python |
-| `.github/actions/changed-paths/matches.sh` | Does any path on stdin fall under one of the patterns in $1? Prints `true` or `false` | `.github/actions/changed-paths/matches.sh` | wf precheck-build-cache; agentctl; 11 tools | - | KEEP |
+| `.github/actions/changed-paths/action.yml` | Whether this push touched any path in a filter set — the per-JOB equivalent of `on.push.paths` | `uses: ./.github/actions/changed-paths` | wf android, ci, main +1; agentctl; 8 tools | - | - |
+| `.github/actions/changed-paths/matches.sh` | Does any path on stdin fall under one of the patterns in $1? Prints `true` or `false` | `.github/actions/changed-paths/matches.sh` | wf precheck-build-cache; agentctl; 9 tools | - | KEEP |
 | `.github/actions/coursier-launcher/action.yml` | The pinned coursier native launcher (cs-x86_64-pc-linux.gz), verified by its sha256 and served on 127.0.0.1, for scala-steward-action's `coursier-cli-url`: | `uses: ./.github/actions/coursier-launcher` | wf scala-steward | - | - |
 | `.github/actions/download-artifacts/action.yml` | Every artifact of this run matching `pattern`, each into `path/<artifact name>` -- the only match too | `uses: ./.github/actions/download-artifacts` | wf identity-capture, identity-drift-explorer, identity-family-explorer +3 | - | - |
 | `.github/actions/drop-bot-branch/action.yml` | Deletes a bot's fixed PR branch so the create-pull-request step after it pushes a fresh branch off main instead of force-pushing over a stale one | `uses: ./.github/actions/drop-bot-branch` | wf decoration-discovery, discover-cinemas, identity-capture +1 | - | - |
@@ -39,7 +38,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/actions/setup-jdk/action.yml` | Most hosted runner images do not preinstall JDK 27 (ubuntu-26.04 does: see below) | `uses: ./.github/actions/setup-jdk` | wf android, ci, country-fixture-artifact +5; 9 tools | - | - |
 | `.github/actions/setup-sbt-build/action.yml` | Install the JDK and sbt, and restore (and save) the sbt build cache | `uses: ./.github/actions/setup-sbt-build` | wf ci, coupling-exemptions, discover-cinemas +12; 5 tools | - | - |
 | `.github/actions/upstream-run/action.yml` | ONE RESOLVER FOR UPSTREAM RUNS: the run of the producing workflow that a workflow_run-triggered workflow reads | `uses: ./.github/actions/upstream-run` | wf identity-findings-report, identity-live-drift; 1 tool | - | - |
-| `.github/scripts/fixture-server.sh` | Boot FixtureServerMain in the background, wait for the port it writes, and relaunch it if it exits before writing one | `.github/scripts/fixture-server.sh` | wf ci; 4 tools | - | KEEP |
+| `.github/scripts/fixture-server.sh` | Boot FixtureServerMain in the background, wait for the port it writes, and relaunch it if it exits before writing one | `.github/scripts/fixture-server.sh` | wf ci; 5 tools | fixture_server_test.py | KEEP |
+| `.github/scripts/fixture_server.py` | Boot FixtureServerMain in the background, wait for the port it writes, and RELAUNCH it if it exits before writing one. | `.github/scripts/fixture_server.py` | 2 tools | fixture_server_test.py | Python |
 | `.github/scripts/fleetkit-access.sh` | Gives a CI job ssh access to github.com with the fleetkit deploy key | `.github/scripts/fleetkit-access.sh` | wf nix-stage-closures | fleetkit-access-test.sh | KEEP |
 | `.github/scripts/record_country_fixture.py` | Record the WHOLE country's fixture corpus into test/resources/fixtures/<dir> (default `today`) by running the real | `.github/scripts/record_country_fixture.py` | wf country-fixture-artifact | record_country_fixture_test.py | Python |
 | `.github/scripts/unpack-fixture-archive.sh` | Unpack a recorded-fixture archive, whichever compressor packed it | `.github/scripts/unpack-fixture-archive.sh` | wf country-convergence-leg; 7 tools | - | KEEP |
@@ -201,18 +201,18 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/run_metrics.py` | A run's jobs' metrics (their ci-metrics-* artifacts, joined to the API's jobs by ci_trends.py) as Report run timings | `python3 scripts/ci/run_metrics.py` | 2 tools | - | Python |
 | `scripts/ci/runner_cache.py` | A runner-local mirror of actions/cache entries, for the self-hosted runners on ci-runner. | `python3 scripts/ci/runner_cache.py` | 1 tool | runner_cache_test.py | Python |
 | `scripts/ci/runner_scheduler.py` | CI-RUNNER'S MOVIES RUNNER SCHEDULER (the owner, 2026-11-06: "make movies runs take all the ci-runner runners when | `python3 scripts/ci/runner_scheduler.py` | agentctl; 7 tools | runner_scheduler_test.py | Python |
-| `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 12 tools | - | Python |
+| `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 13 tools | - | Python |
 | `scripts/ci/runner_scheduling/charges.py` | What admission charges, pure: bitcashier's saturation and its reserve, the memory and cores free for a class, and | `imported` | skill CLAUDE.md; 8 tools | - | Python |
-| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 162 tools | - | Python |
-| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +8; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 105 tools | - | Python |
+| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 164 tools | - | Python |
+| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +8; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 106 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 92 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 44 tools | - | Python |
-| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-push; skill CLAUDE.md, identity-investigation, test-layers; 187 tools | - | Python |
+| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-push; skill CLAUDE.md, identity-investigation, test-layers; 197 tools | - | Python |
 | `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +15; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 109 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 19 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +4; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 58 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
-| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 176 tools | - | KEEP |
+| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 177 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
 | `scripts/ci/sbt-sources-key.sh` | The hash an sbt build cache is keyed by: the content of the sources a job compiles | `scripts/ci/sbt-sources-key.sh` | wf ci; 1 tool | sbt-sources-key-test.sh | KEEP |
 | `scripts/ci/sbt_guard.py` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH (scripts/ci/sbt-guard/sbt) | `scripts/ci/sbt_guard.py` | 2 tools | sbt_guard_test.py | Python |
@@ -225,7 +225,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/shard_tests.py` | TEST SHARDS: one shard of a list of sbt test lines, so N jobs run what one job ran, each class exactly once. | `scripts/ci/shard_tests.py` | wf precommit-check; 3 tools | shard_tests_test.py | Python |
 | `scripts/ci/shard_weights.py` | THE SHARD WEIGHTS, REFRESHED (scripts/ci/shard-weights-identity.tsv, which scripts/ci/shard_tests.py balances the | `scripts/ci/shard_weights.py` | 1 tool | shard_weights_test.py | Python |
 | `scripts/ci/shellcheck-action-runs.sh` | Shellcheck the `run:` blocks of composite actions (.github/actions/*/action.yml) | `scripts/ci/shellcheck-action-runs.sh` | wf ci; hook pre-push; 1 tool | shellcheck-action-runs-test.sh | KEEP |
-| `scripts/ci/stop-stray-sbt.sh` | End every JVM an earlier step left running in this build | `scripts/ci/stop-stray-sbt.sh` | wf country-convergence-leg, main; 2 tools | stop-stray-sbt-test.sh | KEEP |
+| `scripts/ci/stop-stray-sbt.sh` | End every JVM an earlier step left running in this build | `scripts/ci/stop-stray-sbt.sh` | wf country-convergence-leg, main; 3 tools | stop_stray_sbt_test.py | KEEP |
+| `scripts/ci/stop_stray_sbt.py` | stop-stray-sbt.sh: end every JVM an earlier step left running in this build, so the step about to compile (or the | `scripts/ci/stop_stray_sbt.py` | 1 tool | stop_stray_sbt_test.py | Python |
 | `scripts/ci/stress-races.sh` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets | `scripts/ci/stress-races.sh` | wf nightly-stress; 1 tool | stress_races_test.py | KEEP |
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | wf coupling-exemptions; hook post-commit, pre-push; skill CLAUDE.md; 29 tools | trailers_test.py | Python |
@@ -265,7 +266,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/fail-before` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail-before` | wf identity-run; agentctl; skill CLAUDE.md, agent-ops; 9 tools | fail_before_test.py | MIGRATE |
 | `scripts/floor-bash` | The floor bash: the oldest bash every script tool promises to run under -- macOS's /bin/bash, gnu bash 3.2.57 -- found or built, its path printed | `scripts/floor-bash` | wf tool-self-tests; hook pre-push; 3 tools | floor-bash-test.sh | KEEP |
 | `scripts/gov-parallel` | THE GOVERNED FAN-OUT for a shell: xargs -P under a governor ticket charged its width, or within the ticket it runs under | `scripts/gov-parallel` | skill CLAUDE.md; 4 tools | gov-parallel-test.sh | - |
-| `scripts/gov-run` | The governor for one command: <command> run under a governor ticket (scripts/jvm-gate.sh gov_hold, `agentctl gov`, ~/bin/AGENTCTL.md "gov") | `scripts/gov-run` | skill CLAUDE.md, agent-ops; 12 tools | gov-run-test.sh | KEEP |
+| `scripts/gov-run` | The governor for one command: <command> run under a governor ticket (scripts/jvm-gate.sh gov_hold, `agentctl gov`, ~/bin/AGENTCTL.md "gov") | `scripts/gov-run` | skill CLAUDE.md, agent-ops; 13 tools | gov_run_test.py | KEEP |
+| `scripts/gov_run.py` | The governor for one command: <command> run under a governor ticket (scripts/jvm-gate.sh gov_hold, `agentctl gov`, | `scripts/gov_run.py` | skill agent-ops; 5 tools | gov_run_test.py | Python |
 | `scripts/hooks/lint-registry-missing` | The repo-reading specs the lint registry (scripts/hooks/lint-registry.tsv) has no row for, as `<module>:<package.Spec>`, one a line | `scripts/hooks/lint-registry-missing` | 2 tools | - | KEEP |
 | `scripts/hooks/post-commit` | Post-commit: the commit rules the landing checks judge, run over the commit just made | `scripts/hooks/post-commit` | 1 tool | post-commit-test.sh | KEEP |
 | `scripts/hooks/pre-commit` | Pre-commit: no commit is made in the root checkout (the clone's main worktree) | `scripts/hooks/pre-commit` | wf precommit-check; agentctl; skill CLAUDE.md, agent-ops; 6 tools | pre-commit-test.sh | KEEP |
@@ -282,7 +284,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/governor/cpu_meter.py` | THE CPU METER (scripts/jvm-gate.sh's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the | `imported` | 5 tools | - | Python |
 | `scripts/lib/governor/gov_queue.py` | WHERE A RUN STANDS IN THE GOVERNOR'S QUEUE, said while it waits (scripts/run-script-tests; jvm_gate.JvmGate's | `imported` | 1 tool | gov_queue_test.py | Python |
 | `scripts/lib/governor/governed_kill.py` | THE KILL OF A GOVERNED RUN, judged (scripts/claude-hooks/governed-kill-guard): `run-script-tests` and `sbt-warm` | `imported` | 1 tool | governed_kill_test.py | Python |
-| `scripts/lib/governor/jvm_gate.py` | THE JVM GATE for the Python tools: scripts/jvm-gate.sh's slots, locks and governor tickets (its header says why and | `imported` | 5 tools | jvm_gate_test.py | Python |
+| `scripts/lib/governor/jvm_gate.py` | THE JVM GATE for the Python tools: scripts/jvm-gate.sh's slots, locks and governor tickets (its header says why and | `imported` | 6 tools | jvm_gate_test.py | Python |
 | `scripts/lib/governor/jvm_memory.py` | THE MEMORY GATE and the wait for a JVM slot, for the Python tools (scripts/jvm-gate.sh's memory_gate and | `imported` | 1 tool | - | Python |
 | `scripts/lib/governor/tool_pool.py` | THE GOVERNED FAN-OUT FOR A PYTHON TOOL (scripts/lib; stdlib only): a worker pool sized by the governor. | `imported` | skill CLAUDE.md; 2 tools | tool_pool_test.py | Python |
 | `scripts/lib/pre_push_hook/checks/pre_push_sbt.py` | THE SBT CHECK (scripts/hooks/pre-push's header: `sbt`): a new repo-reading spec needs its lint-registry row, and | `imported` | 1 tool | - | Python |
@@ -294,7 +296,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_floor.py` | THE FLOOR'S STATIC HALF (scripts/run-script-tests --bash / --floor with --changed): every bash file the change | `imported` | 1 tool | - | Python |
 | `scripts/py-quality-report` | The Python quality report and its ratchet (entry; the measure is scripts/py-quality/report.py) | `scripts/py-quality-report` | hook pre-push; skill CLAUDE.md; 4 tools | - | KEEP |
 | `scripts/py-quality/clones.py` | THE PYTHON CLONE GROUPS (scripts/py-quality/report.py): the clone groups (scripts/lib/code_tools/clone_groups.py) of | `imported` | wf ios; hook pre-push; skill CLAUDE.md, test-layers; 12 tools | - | Python |
-| `scripts/py-quality/functions.py` | THE PYTHON FUNCTION MEASURES (scripts/py-quality/report.py), from the source's own syntax tree (stdlib `ast`): | `imported` | wf ci; hook pre-push; skill CLAUDE.md; 30 tools | - | Python |
+| `scripts/py-quality/functions.py` | THE PYTHON FUNCTION MEASURES (scripts/py-quality/report.py), from the source's own syntax tree (stdlib `ast`): | `imported` | wf ci; hook pre-push; skill CLAUDE.md; 31 tools | - | Python |
 | `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 39 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 7 tools | - | Python |
@@ -309,7 +311,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall-report.sh` | What a stalled process group was doing, said before it is ended | `scripts/stall-report.sh` | 5 tools | - | KEEP |
 | `scripts/stall-watch.sh` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall-watch.sh` | hook pre-push; agentctl; 7 tools | stall_watch_test.py | MIGRATE |
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
-| `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 7 tools | wait-for-test.sh | KEEP |
+| `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 8 tools | wait_for_test.py | KEEP |
 
 ## Identity (250)
 
@@ -420,7 +422,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/takes_skip_gate.py` | THE TAKES SKIP GATE: whether a convergence `takes` row may leave out its takes diff -- the base's and the head's | `scripts/ci/takes_skip_gate.py` | wf convergence-daily, country-convergence-leg, identity-model-convergence +1; skill CLAUDE.md, identity-investigation; 4 tools | takes_skip_gate_test.py | Python |
 | `scripts/ci/takes_skip_shadow_report.py` | The takes skip gate shadow's tally: every skip-gate status of the newest commits, agreeing or not | `scripts/ci/takes_skip_shadow_report.py` | 1 tool | takes_skip_shadow_report_test.py | Python |
 | `scripts/convergence-findings.py` | The films a convergence leg's log names as divergent, churning or split. | `scripts/convergence-findings.py` | wf country-convergence-leg; 4 tools | convergence_findings_test.py | Python |
-| `scripts/convergence-local.sh` | Run a country's convergence leg locally against the same recorded inputs CI uses | `scripts/convergence-local.sh` | skill identity-investigation, test-layers; 4 tools | convergence_local_test.py | MIGRATE |
+| `scripts/convergence-local.sh` | Run a country's convergence leg locally against the same recorded inputs CI uses | `scripts/convergence-local.sh` | skill identity-investigation, test-layers; 3 tools | convergence_local_test.py | MIGRATE |
 | `scripts/convergence_local.py` | Run a country's convergence leg locally against the SAME recorded inputs CI uses. | `scripts/convergence_local.py` | 4 tools | convergence_local_test.py | Python |
 | `scripts/flip-timeline` | One listing's flip timeline: every projection that wrote a take of it | `scripts/flip-timeline` | skill identity-investigation; 6 tools | flip_timeline_test.py | KEEP |
 | `scripts/flip_timeline.py` | ONE LISTING'S FLIP TIMELINE (scripts/flip-timeline). | `python3 scripts/flip_timeline.py` | 7 tools | flip_timeline_test.py | Python |
@@ -454,7 +456,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity-slice-refresh` | Re-pin identity slice cases on this checkout's code, in place, keeping each case's expected.tsv | `scripts/identity-slice-refresh` | skill identity-investigation; 2 tools | identity_slice_refresh_test.py | KEEP |
 | `scripts/identity-stage-works.py` | Rebuild the identity resolver's table of stage works — every opera and ballet Wikidata knows with five or more | `scripts/identity-stage-works.py` | by hand | identity_stage_works_test.py | Python |
 | `scripts/identity-stamp-carry` | The stamp carry (project/StampCarry.scala; the owner, 2026-11-20) | `scripts/identity-stamp-carry` | hook pre-push; skill CLAUDE.md, identity-investigation; 10 tools | identity_stamp_carry_test.py | KEEP |
-| `scripts/identity-tools.sh` | What the local identity tools share (sourced): the recording cache, classpaths, countries | `bash scripts/identity-tools.sh` | wf main; skill identity-investigation; 55 tools | identity-tools-test.sh | MIGRATE |
+| `scripts/identity-tools.sh` | What the local identity tools share (sourced): the recording cache, classpaths, countries | `bash scripts/identity-tools.sh` | wf main; skill identity-investigation; 54 tools | identity-tools-test.sh | MIGRATE |
 | `scripts/identity-what-if` | A local what-if of a resolver change over prod's current corpus, in minutes | `scripts/identity-what-if` | hook pre-push; skill CLAUDE.md, identity-investigation; 26 tools | identity_what_if_test.py | MIGRATE |
 | `scripts/identity-why` | Why a listing changed film at a moment, from the identity history alone (identity_history, a month of it) | `scripts/identity-why` | skill identity-investigation; 1 tool | - | KEEP |
 | `scripts/identity_ablation_shards.py` | SHARDS OF A RULE ABLATION (scripts/identity_rule_ablation.py): which configurations a CI row bisects, where the rows' | `imported` | 1 tool | - | Python |
@@ -556,8 +558,9 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/listing_history.py` | ONE LISTING'S IDENTITY TAKE OVER TIME (scripts/listing-history). | `scripts/listing_history.py` | 6 tools | listing_history_test.py | Python |
 | `scripts/listing_history_changes.py` | The take-change lines of scripts/listing-history: a production `identity take change:` log line (VictoriaLogs JSON, or | `imported` | 1 tool | - | Python |
 | `scripts/ml-identity/cross_country_experiment.py` | Cross-country agreement, OFFLINE experiment (2026-10-19, branch experiment-cross-country; docs/identity-experiments.md). | `imported` | 1 tool | - | Python |
-| `scripts/recording-diff` | Two "Record scrape fixtures" recordings compared — "is it the code, or new data?" in seconds | `scripts/recording-diff` | skill CLAUDE.md, identity-investigation; 4 tools | recording-diff-test.sh | KEEP |
+| `scripts/recording-diff` | Two "Record scrape fixtures" recordings compared — "is it the code, or new data?" in seconds | `scripts/recording-diff` | skill CLAUDE.md, identity-investigation; 5 tools | recording_diff_test.py | KEEP |
 | `scripts/recording_diff.py` | TWO RECORDINGS COMPARED: did the input change, or the code? (scripts/recording-diff) | `scripts/recording_diff.py` | 4 tools | recording_diff_test.py | Python |
+| `scripts/recording_diff_cli.py` | Two "Record scrape fixtures" recordings compared -- "is it the code, or new data?" in seconds. | `scripts/recording_diff_cli.py` | 1 tool | recording_diff_cli_test.py | Python |
 | `scripts/recording_diff_compare.py` | WHAT THE SCRAPE DATA DID BETWEEN TWO RECORDINGS (scripts/recording_diff.py, which prints it): each venue's listings paired | `imported` | 1 tool | - | Python |
 | `scripts/reset-corpus.sh` | Full corpus reset: wipe the scrape, enrichment, staging and read-model collections so the worker rebuilds them (incidents) | `scripts/reset-corpus.sh` | 3 tools | reset_corpus_test.py | KEEP |
 | `scripts/reset_corpus.py` | Full corpus reset: wipe the scrape, enrichment, staging and read-model collections so the worker rebuilds them (incidents) | `scripts/reset_corpus.py` | 1 tool | reset_corpus_test.py | Python |
@@ -566,7 +569,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/title-trace` | Every step one raw billing goes through, in production order, to the title the resolver reads | `scripts/title-trace` | wf main; skill CLAUDE.md, identity-investigation; 7 tools | title_trace_test.py | MIGRATE |
 | `scripts/venue-replay` | One venue's listings as the code at one or two git refs reads them, from a recording — never the network | `scripts/venue-replay` | skill CLAUDE.md, identity-investigation; 7 tools | venue_replay_test.py | MIGRATE |
 
-## Mirror and data (94)
+## Mirror and data (95)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -625,20 +628,20 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/mongo-top.sh` | The busiest collections of the throwaway MongoDB a convergence leg runs against | `scripts/ci/mongo-top.sh` | wf country-convergence-leg | mongo-top-test.sh | KEEP |
 | `scripts/ci/mongo_tunnel.py` | WHERE THE PROD-MONGO TUNNEL KEEPS ITS PIECES ON A RUNNER, and the CI reader's connection string: read by the tool | `imported` | 3 tools | - | Python |
 | `scripts/ci/roster-audit.sh` | The roster-audit workflow's one step: run diagnostics.RosterAudit and turn its verdict into the job's | `scripts/ci/roster-audit.sh` | wf roster-audit | roster-audit-test.sh | KEEP |
-| `scripts/ci/start-mongo-replset.sh` | Start a throwaway MongoDB in Docker as a single-node replica set on 127.0.0.1:27017, and return once it is PRIMARY. | `scripts/ci/start-mongo-replset.sh` | wf ci, identity-capture, identity-refit +4; 7 tools | start_mongo_replset_test.py | KEEP |
+| `scripts/ci/start-mongo-replset.sh` | Start a throwaway MongoDB in Docker as a single-node replica set on 127.0.0.1:27017, and return once it is PRIMARY. | `scripts/ci/start-mongo-replset.sh` | wf ci, identity-capture, identity-refit +4; 6 tools | start_mongo_replset_test.py | KEEP |
 | `scripts/ci/start_mongo_replset.py` | Start a throwaway MongoDB in Docker as a SINGLE-NODE REPLICA SET on 127.0.0.1:27017, and return once it is PRIMARY. | `scripts/ci/start_mongo_replset.py` | 2 tools | start_mongo_replset_test.py | Python |
 | `scripts/ci/wait-for-mongo-tunnel.sh` | Open the CI end of the route to prod Mongo and return only once bytes flow through it | `scripts/ci/wait-for-mongo-tunnel.sh` | wf country-convergence-leg, identity-capture, record-scrape-fixtures; 4 tools | wait_for_mongo_tunnel_test.py | KEEP |
 | `scripts/ci/wait_for_mongo_tunnel.py` | Open the CI end of the route to prod Mongo and DO NOT RETURN until bytes actually flow through it -- then hold it | `scripts/ci/wait_for_mongo_tunnel.py` | 2 tools | wait_for_mongo_tunnel_test.py | Python |
 | `scripts/discover-cinemas/discover.py` | Discover new UK cinemas on flicks.co.uk and wire them into the catalog. | `python3 scripts/discover-cinemas/discover.py` | wf decoration-discovery, discover-cinemas, nix-stage-closures; 6 tools | discover_test.py | Python |
 | `scripts/fleet-db-finish` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet-db-finish` | 3 tools | fleet_db_finish_test.py | KEEP |
-| `scripts/lib/mongo/mongo_local.py` | THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib; | `imported` | 11 tools | - | Python |
-| `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 7 tools | port_probe_test.py | Python |
+| `scripts/lib/mongo/mongo_local.py` | THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib; | `imported` | 12 tools | - | Python |
+| `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 8 tools | port_probe_test.py | Python |
 | `scripts/lib/mongo/prod_tunnel.py` | HOW A LAPTOP REACHES PROD MONGO, for the Python tools (scripts/lib): scripts/local-mirror/prod-tunnel.sh's | `imported` | 3 tools | prod_tunnel_test.py | Python |
 | `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 26 tools | freshness_test.py | KEEP |
 | `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 26 tools | freshness_test.py | Python |
 | `scripts/local-mirror/local-mongo.sh` | The one place that knows how to make the local mirror Mongo reachable | `scripts/local-mirror/local-mongo.sh` | 1 tool | - | KEEP |
 | `scripts/local-mirror/log-path.sh` | Where the launchd agent's stdout/stderr land | `sourced` | 3 tools | - | KEEP |
-| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images, precommit-check; skill CLAUDE.md, agent-ops, identity-investigation; 71 tools | mirror_test.py | Python |
+| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images, precommit-check; skill CLAUDE.md, agent-ops, identity-investigation; 72 tools | mirror_test.py | Python |
 | `scripts/local-mirror/mirror.sh` | Keep a local mirror of prod's /debug data in sync, continuously (mirror.py beside it; this name is what service.sh and the README run) | `scripts/local-mirror/mirror.sh` | 11 tools | mirror_test.py | KEEP |
 | `scripts/local-mirror/mirror_keeper.py` | THE PROD TUNNEL'S ONE OWNER (mirror.py --keep-tunnel), a child process of the daemon: the only thing that opens, | `imported` | 1 tool | - | Python |
 | `scripts/local-mirror/mirror_settings.py` | WHAT EVERY PROCESS OF THE MIRROR DAEMON SHARES (mirror.py): its endpoints and knobs, read once from the environment | `imported` | 4 tools | - | Python |
@@ -652,7 +655,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/local-mirror/start_local_mongo.py` | Ensure the native (Homebrew) single-node replica-set Mongo that backs local dev is up on :28017. | `scripts/local-mirror/start_local_mongo.py` | 1 tool | start_local_mongo_test.py | Python |
 | `scripts/mongo-grants` | The Mongo access every database needs, checked against prod or granted | `scripts/mongo-grants` | 3 tools | mongo-grants-test.sh | KEEP |
 | `scripts/mongo_grants.py` | THE MONGO ROLES EVERY DATABASE NEEDS, CHECKED OR GRANTED ON PROD (scripts/mongo-grants). | `python3 scripts/mongo_grants.py` | 2 tools | mongo_grants_test.py | Python |
-| `scripts/own-mongod.sh` | A MongoDB of the caller's own: a single-node replica set on a free port, its data in a temporary directory, removed when the caller ends | `bash scripts/own-mongod.sh` | 2 tools | - | KEEP |
+| `scripts/own-mongod.sh` | A MongoDB of the caller's own: a single-node replica set on a free port, its data in a temporary directory, removed when the caller ends | `scripts/own-mongod.sh` | 3 tools | own_mongod_test.py | KEEP |
+| `scripts/own_mongod.py` | A MongoDB of the caller's OWN: a single-node replica set on a free port, its data in a temporary directory, removed | `scripts/own_mongod.py` | 1 tool | own_mongod_test.py | Python |
 | `scripts/poster-eval` | How strong a venue poster is as identity evidence, measured on prod's real candidate sets | `scripts/poster-eval` | skill identity-investigation; 3 tools | poster_eval_test.py | KEEP |
 | `scripts/poster_eval.py` | How strong a venue poster is as identity evidence, on prod's REAL candidate sets: the logic of scripts/poster-eval. | `python3 scripts/poster_eval.py` | 6 tools | poster_eval_test.py | Python |
 | `scripts/poster_eval_common.py` | What every part of poster_eval shares (scripts/poster_eval.py's logic, split by concept): the countries, PosterEvidence's | `imported` | 5 tools | - | Python |
@@ -665,7 +669,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 5 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 8 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (85)
+## Infra and deploy (89)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -673,7 +677,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/actions/mark-grafana-deploy/action.yml` | Posts a Grafana annotation tagged "deploy" carrying this commit's SHA and subject, so a metric regression on a dashboard lines up visually with the release | `uses: ./.github/actions/mark-grafana-deploy` | wf main | - | - |
 | `.github/actions/mark-grafana-deploy/mark.sh` | The deploy marker the action posts: inputs in GRAFANA_URL, GRAFANA_ANNOTATION_TOKEN, tier, SHA, msg (see action.yml) | `.github/actions/mark-grafana-deploy/mark.sh` | 1 tool | mark-test.sh | KEEP |
 | `.github/workflows/nix-stage-closures.yml` | Build every NixOS host's closure on merge, put it on the host, and activate NOTHING. | `workflow: push, workflow_dispatch, pull_request` | wf nix-update; 6 tools | - | - |
-| `.github/workflows/nix-update.yml` | Every nix dependency upgrade, weekly, as one pull request (ported from bitcashier/infra's nix-update.yaml, 2026-10-22) | `workflow: schedule, repository_dispatch, workflow_dispatch` | 3 tools | - | - |
+| `.github/workflows/nix-update.yml` | Every nix dependency upgrade, weekly, as one pull request (ported from bitcashier/infra's nix-update.yaml, 2026-10-22) | `workflow: schedule, repository_dispatch, workflow_dispatch` | 4 tools | - | - |
 | `infra/bin/backtest-alerts` | Replay every alerting rule against the fleet's REAL Prometheus history, and say what it did. | `infra/bin/backtest-alerts` | wf alert-backtest; 11 tools | - | Python |
 | `infra/bin/backtest-alerts-local` | Run the alert backtest on the laptop, over a local copy of the Prometheus blocks ci-runner pulls nightly. | `infra/bin/backtest-alerts-local` | skill CLAUDE.md, agent-ops; 5 tools | backtest_alerts_local_test.py | Python |
 | `infra/bin/backtest-alerts-replay` | Replay a red Alert backtest at two revisions, here or on ci-runner, and say whether a fix turned it green. | `infra/bin/backtest-alerts-replay` | by hand | backtest-alerts-replay-test.sh | Python |
@@ -701,18 +705,22 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/fleet_hosts.py` | WHERE A HOST IS, answered from the flake and from nowhere else. | `imported` | wf nix-stage-closures; 3 tools | - | Python |
 | `infra/bin/flux-rotate-deploy-keys` | rotate the kinowo cluster Flux's GitHub deploy keys (read and write) for movies-gitops, keys first, old keys last. | `infra/bin/flux-rotate-deploy-keys` | 1 tool | flux_rotate_deploy_keys_test.py | KEEP |
 | `infra/bin/flux_rotate_deploy_keys.py` | rotate the kinowo cluster Flux's GitHub deploy keys (read and write) for movies-gitops, keys first, old keys last. | `infra/bin/flux_rotate_deploy_keys.py` | 1 tool | flux_rotate_deploy_keys_test.py | Python |
-| `infra/bin/image_pins.py` | Every container image pin no other bumper owns, checked against its registry each week. | `infra/bin/image_pins.py` | wf nix-update; 3 tools | image_pins_test.py | Python |
-| `infra/bin/nix-update` | Find upgrades to the fleet flake's Nix dependencies and write them as ONE change for a pull request. | `infra/bin/nix-update` | wf mirror-pinned-images, nix-update; skill CLAUDE.md; 7 tools | nix-update-test.sh | Python |
+| `infra/bin/image_pins.py` | Every container image pin no other bumper owns, checked against its registry each week. | `infra/bin/image_pins.py` | wf nix-update; 4 tools | image_pins_test.py | Python |
+| `infra/bin/nix-update` | Find upgrades to the fleet flake's Nix dependencies and write them as ONE change for a pull request. | `infra/bin/nix-update` | wf mirror-pinned-images, nix-update; skill CLAUDE.md; 8 tools | nix-update-test.sh | Python |
 | `infra/bin/nix_path.py` | Where nix is: PATH if it has it, else the standard install locations. The ONE place infra/bin's tools | `python3 infra/bin/nix_path.py` | 6 tools | nix_path_test.py | Python |
 | `infra/bin/nix_stage_steps.py` | THE TWO DECISION STEPS OF nix-stage-closures.yml, run from infra/ (the steps' working directory): | `infra/bin/nix_stage_steps.py` | wf nix-stage-closures | nix_stage_steps_test.py | Python |
 | `infra/bin/nix_update_body.py` | THE PULL REQUEST'S BODY (infra/bin/nix-update): what the weekly upgrade found -- the pinned packages, the flake inputs | `imported` | 2 tools | - | Python |
 | `infra/bin/nix_update_mongodb.py` | The pinned package nix-update bumps itself: mongod (infra/bin/nix-update; its tests are nix-update's `--self-test`). | `imported` | 2 tools | - | Python |
 | `infra/bin/nix_update_selftest.py` | `nix-update --self-test` (infra/bin/nix-update-test.sh runs it): offline checks of the version choice, the file | `imported` | 1 tool | - | Python |
-| `infra/bin/propose-pr` | Turn a bot's patch into one pull request on a fixed branch, opened or updated in place | `infra/bin/propose-pr` | wf nix-update; 1 tool | propose_pr_test.py | KEEP |
+| `infra/bin/propose-pr` | Turn a bot's patch into one pull request on a fixed branch, opened or updated in place | `infra/bin/propose-pr` | wf nix-update; 2 tools | propose_pr_test.py | KEEP |
+| `infra/bin/propose_pr.py` | Turn a bot's patch into ONE pull request on a fixed branch, opened or updated in place. | `infra/bin/propose_pr.py` | 1 tool | propose_pr_test.py | Python |
 | `infra/bin/provision-mongodb-offbox-key` | Mint (or rotate) the ssh key monitoring-1 pulls mongo-1's dumps with -- roles/mongodb-offbox-backup.nix | `infra/bin/provision-mongodb-offbox-key` | by hand | - | KEEP |
-| `infra/bin/push-gh-secrets` | Copy vault values (operator's Touch ID `secrets`, namespace `movies`) into GitHub Actions secrets, per infra/k8s-secrets/github-secrets.map | `infra/bin/push-gh-secrets` | 1 tool | push_gh_secrets_test.py | KEEP |
-| `infra/bin/push-k8s-secrets` | Push the current vault values into the kinowo cluster's Secrets, per infra/k8s-secrets/secrets.map | `infra/bin/push-k8s-secrets` | 1 tool | push_k8s_secrets_test.py | KEEP |
+| `infra/bin/push-gh-secrets` | Copy vault values (operator's Touch ID `secrets`, namespace `movies`) into GitHub Actions secrets, per infra/k8s-secrets/github-secrets.map | `infra/bin/push-gh-secrets` | 3 tools | push_gh_secrets_test.py | KEEP |
+| `infra/bin/push-k8s-secrets` | Push the current vault values into the kinowo cluster's Secrets, per infra/k8s-secrets/secrets.map | `infra/bin/push-k8s-secrets` | 3 tools | push_k8s_secrets_test.py | KEEP |
+| `infra/bin/push_gh_secrets.py` | Copy vault values (operator's Touch ID `secrets`, namespace `movies`) into GitHub Actions secrets, | `infra/bin/push_gh_secrets.py` | 1 tool | push_gh_secrets_test.py | Python |
+| `infra/bin/push_k8s_secrets.py` | Push the current vault values into the kinowo cluster's Secrets, per infra/k8s-secrets/secrets.map. | `infra/bin/push_k8s_secrets.py` | 1 tool | push_k8s_secrets_test.py | Python |
 | `infra/bin/rolling-reboot` | Reboot this fleet's hosts one at a time, each proven serving before the next | `infra/bin/rolling-reboot` | skill CLAUDE.md, agent-ops; 1 tool | rolling-reboot-test.sh | KEEP |
+| `infra/bin/secrets_map.py` | THE VAULT AND ITS MAPS, shared by infra/bin/push-gh-secrets and infra/bin/push-k8s-secrets: a map row is | `imported` | 2 tools | - | Python |
 | `infra/bin/snapshot-label-values` | Snapshot the fleet's REAL label values for every (metric, label) an alert or panel filters on. | `infra/bin/snapshot-label-values` | 3 tools | - | Python |
 | `infra/bin/stage-nixos-closures` | Build each NixOS host's closure once and put it ON the host, WITHOUT activating it. | `infra/bin/stage-nixos-closures` | wf nix-stage-closures; 4 tools | - | Python |
 | `infra/bin/tf` | Terraform, with the credentials this root module needs taken from the operator's Touch ID vault (`secrets`), never from a file | `infra/bin/tf` | hook pre-push; 4 tools | - | KEEP |
@@ -776,12 +784,12 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/xcuitest_each_class_alone.py` | Every XCUITest class ALONE, each in its own `xcodebuild test-without-building` on the booted $DESTINATION, so none | `scripts/ci/xcuitest_each_class_alone.py` | 1 tool | xcuitest_each_class_alone_test.py | Python |
 | `scripts/ios-release.sh` | Archive, export and upload the iOS app to App Store Connect (a name for ios_release.py) | `scripts/ios-release.sh` | 3 tools | ios_release_test.py | KEEP |
 | `scripts/mobile-quality-report` | The Swift and Kotlin quality report and its ratchet (entry; the measure is scripts/ci/mobile_quality_report.py, under the pinned lizard) | `scripts/mobile-quality-report` | hook pre-push; skill CLAUDE.md; 7 tools | - | - |
-| `scripts/mobile-release.sh` | Cut a mobile release: one version, one branch, both platforms | `scripts/mobile-release.sh` | 4 tools | mobile-release-test.sh | KEEP |
+| `scripts/mobile-release.sh` | Cut a mobile release: one version, one branch, both platforms | `scripts/mobile-release.sh` | 5 tools | mobile_release_test.py | KEEP |
 | `scripts/mobile-ship.sh` | Release main's app code to the App Store and Google Play with one command | `scripts/mobile-ship.sh` | wf android; skill CLAUDE.md, agent-ops; 2 tools | - | KEEP |
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (162)
+## Dev (164)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -826,13 +834,13 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ios-simulators` | Shut down the iOS Simulators agents boot, so none stays booted for days. | `scripts/ios-simulators` | agentctl; skill test-layers | ios-simulators-test.sh | Python |
 | `scripts/ios_compile_check.py` | Compile the iOS code the ways CI does and a Mac's `swift test` does not. | `scripts/ios_compile_check.py` | 2 tools | ios_compile_check_test.py | Python |
 | `scripts/ios_release.py` | Archive, export and upload the iOS app to App Store Connect. | `scripts/ios_release.py` | 1 tool | ios_release_test.py | Python |
-| `scripts/it-local.sh` | Run the it/ layer locally against a MongoDB of this run's own | `scripts/it-local.sh` | skill agent-ops, identity-investigation, test-layers; 11 tools | it-local-test.sh | KEEP |
+| `scripts/it-local.sh` | Run the it/ layer locally against a MongoDB of this run's own | `scripts/it-local.sh` | skill agent-ops, identity-investigation, test-layers; 12 tools | it-local-test.sh | KEEP |
 | `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | skill CLAUDE.md; 10 tools | atomic_test.py | Python |
 | `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 7 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
-| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 30 tools | tool_cli_test.py | Python |
-| `scripts/lib/cli/tool_countries.py` | THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's | `imported` | wf main; 16 tools | - | Python |
+| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 32 tools | tool_cli_test.py | Python |
+| `scripts/lib/cli/tool_countries.py` | THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's | `imported` | wf main; 17 tools | - | Python |
 | `scripts/lib/code_tools/clone_groups.py` | THE CLONE GROUPS, over any language's tokens (what the quality measures share: scripts/py-quality/clones.py splits | `imported` | 4 tools | - | Python |
 | `scripts/lib/code_tools/pinned_npm_tools.py` | PINNED NODE TOOLS, installed OUTSIDE the checkout: a tool's package.json and its lock, `npm ci`'d once per lock into | `imported` | 4 tools | - | Python |
 | `scripts/lib/code_tools/production_scala.py` | THE DEPLOYED SCALA SOURCES (scripts/lib): the modules whose `src/main` ships (quality.QualityReport.ProductionModules) | `imported` | by hand | production_scala_test.py | Python |
@@ -862,7 +870,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/pre_push_hook/pre_push_reuse.py` | THE REUSE and A REMOTE PASS (scripts/hooks/pre-push's header): a passed run's key answers a re-push of the SAME | `imported` | 1 tool | - | Python |
 | `scripts/lib/pre_push_hook/pre_push_run.py` | THE PRE-PUSH HOOK'S RUN (scripts/hooks/pre-push execs `scripts/pre_push.py <hook> --run [args]`; its header says | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/pre_push_hook/pre_push_tree.py` | WHERE THE HOOK RUNS (scripts/hooks/pre-push's header; the hook's shell entry hands a push over to the PUSHING | `imported` | 1 tool | - | Python |
-| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-push; skill CLAUDE.md, identity-investigation, test-layers; 187 tools | - | Python |
+| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-push; skill CLAUDE.md, identity-investigation, test-layers; 197 tools | - | Python |
 | `scripts/lib/processes/tool_bounded.py` | BOUNDED: a command ended once it outlasts <seconds> (exit 124), else its own status -- timeout(1)'s contract without | `imported` | wf main; 11 tools | tool_bounded_test.py | Python |
 | `scripts/lib/processes/tool_python.py` | HOW A TOOL LAUNCHES A PYTHON CHILD (scripts/lib; stdlib only): isolated and writing no bytecode. | `imported` | wf main; 27 tools | tool_python_test.py | Python |
 | `scripts/lib/processes/tool_shell.py` | A FUNCTION OF A SHELL LIBRARY NOT MIGRATED YET, called from a Python tool (scripts/lib): the library sourced in a | `imported` | wf main; 20 tools | - | Python |
@@ -877,18 +885,19 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_found.py` | THE SELF-TESTS scripts/run-script-tests finds, and what each says of itself in its first 40 lines: a `# script-test: | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/select/script_tests_select.py` | WHAT A RUN OF scripts/run-script-tests SELECTS: its options, and the self-tests they pick -- by tag and filter, and | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/select/script_tests_tree.py` | THE TREE IS LEFT AS FOUND (scripts/run-script-tests): the checkout's state (`git status --porcelain --ignored`: what | `imported` | by hand | - | Python |
-| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 23 tools | tool_files_test.py | Python |
-| `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 3 tools | tool_http_test.py | Python |
+| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 28 tools | tool_files_test.py | Python |
+| `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 4 tools | tool_http_test.py | Python |
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md; 2 tools | tool_state_test.py | Python |
-| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 75 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 123 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 81 tools | tool_git_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 128 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf convergence-bisect, main; 16 tools | - | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf convergence-daily, identity-model-convergence, main; 11 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 28 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
-| `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 6 tools | - | KEEP |
+| `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
+| `scripts/mobile_release.py` | Cut a mobile release: one version, one branch, both platforms. | `scripts/mobile_release.py` | wf android; 1 tool | mobile_release_test.py | Python |
 | `scripts/mutation-check` | Mutation testing of the methods a change touches (Stryker4s; a report, never a gate; a name for mutation_check.py) | `scripts/mutation-check` | skill test-layers; 5 tools | mutation_check_test.py | KEEP |
 | `scripts/mutation_check.py` | Mutation testing of the methods a change touches (Stryker4s; a report, never a gate) | `scripts/mutation_check.py` | 2 tools | mutation_check_test.py | Python |
 | `scripts/ops/dumpheap.py` | A heap dump (or a live class histogram) of a containerised JVM, asked from the NODE as root | `python3 scripts/ops/dumpheap.py` | by hand | dumpheap_test.py | Python |
@@ -931,7 +940,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/title_markers.py` | KNOWN TITLE MARKERS and their spellings in a corpus (scripts/recording_diff.py): sneak, preview, pokaz, double bill, | `imported` | 1 tool | - | Python |
 | `scripts/title_respelling.py` | TITLE RE-SPELLINGS: how one title re-spells another (scripts/recording_diff.py, scripts/listing_history.py read it). | `imported` | 2 tools | - | Python |
 | `scripts/title_trace.py` | Every step one raw billing goes through, in production order: the ingest tidy, the venue's own title rules, the format | `python3 scripts/title_trace.py` | wf main; 2 tools | title_trace_test.py | Python |
-| `scripts/tool-conventions.sh` | What every Bash tool in this repository shares, one copy each | `bash scripts/tool-conventions.sh` | wf convergence-bisect, country-convergence-leg, main; 61 tools | tool-conventions-test.sh | MIGRATE |
+| `scripts/tool-conventions.sh` | What every Bash tool in this repository shares, one copy each | `bash scripts/tool-conventions.sh` | wf convergence-bisect, country-convergence-leg, main; 59 tools | tool-conventions-test.sh | MIGRATE |
 | `scripts/tool_catalogue.py` | The tool catalogue: docs/tools.md, generated from every tool's own one-line purpose. | `python3 scripts/tool_catalogue.py` | skill CLAUDE.md | tool_catalogue_test.py | Python |
 | `scripts/touched-tree-stub.sh` | The stub sbt for the touched-code tools' specs (mutation-check, coverage-touched) | `scripts/touched-tree-stub.sh` | 1 tool | - | KEEP |
 | `scripts/touched_methods.py` | THE METHODS A CHANGE TOUCHES, and what the refactoring tools say about each (scripts/mutation-check, | `python3 scripts/touched_methods.py` | 4 tools | touched_methods_test.py | Python |
@@ -943,6 +952,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/vault_env.py` | The Python twin of scripts/vault-env.sh: a secret from the environment, else from the Touch ID vault. | `imported` | 6 tools | vault_env_test.py | Python |
 | `scripts/venue_replay.py` | ONE venue's listings as the code at one or two git refs reads them, from a recording — never the network. Answers | `python3 scripts/venue_replay.py` | 2 tools | venue_replay_test.py | Python |
 | `scripts/venue_replay_diff.py` | scripts/venue-replay with two refs: every listing either ref alone reads, and every field the two read differently. | `imported` | 1 tool | - | Python |
+| `scripts/wait_for.py` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt | `scripts/wait_for.py` | 4 tools | wait_for_test.py | Python |
 | `scripts/zinc_orphans.py` | Delete the class files in a checkout's sbt output that its own Zinc analysis never produced. | `python3 scripts/zinc_orphans.py` | 4 tools | zinc_orphans_test.py | Python |
 | `tools/devpanel/build.sh` | Compile DevPanel into a .app bundle under build/ and (unless --no-open) launch it | `tools/devpanel/build.sh` | 1 tool | - | KEEP |
 | `tools/devpanel/scripts/devpanel.py` | DevPanel actions: one entry point per panel button. | `python3 tools/devpanel/scripts/devpanel.py` | 3 tools | - | Python |

@@ -357,4 +357,21 @@ check "jvm_usage: --meter only as its caller names it" \
   "gov usage --job testUnit --wall 100 --cpu 600 --meter tree|gov usage --job testUnit --wall 100 --cpu 50" \
   "$(paste -sd '|' "$work/usage-calls")"
 
+# gov_run <label> <job> <cores> <mem> <command...>: the command (a function too) under gov_hold's ticket, given back when
+# it ends -- so the next takes one of its own -- and its exit status the command's (scripts/gov-run's cases: gov_run_test.py)
+spec_fake_governor "$work/gov-agentctl"
+cat > "$work/probe" <<'PROBE'
+#!/usr/bin/env bash
+. "$1/scripts/jvm-gate.sh"
+if jvm_slot_riding; then echo "rides $(lock_busy "$KINOWO_JVM_SLOT_HELD" && echo held || echo free)"; else echo none; fi
+PROBE
+chmod +x "$work/probe"
+export GOV_CALLS="$work/gov-calls"; : > "$GOV_CALLS"
+( spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh"; gov_run t page-tests 5 2 "$2" "$1"; gov_run t2 x "" "" true; exit 7' \
+    _ "$REPO_ROOT" "$work/probe" ) > "$work/gov-out" 2>&1; status=$?
+check "gov_run: the command (a function too) under its own ticket, given back after: the next takes one of its own" \
+  "rides held|2|7" "$(head -1 "$work/gov-out")|$(grep -c '^gov admit' "$GOV_CALLS")|$status"
+check "...exit status the command's" "3" \
+  "$(spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh"; gov_run t j 1 1 false; gov_run t j 1 1 bash -c "exit 3"' _ "$REPO_ROOT"; echo $?)"
+
 spec_summary

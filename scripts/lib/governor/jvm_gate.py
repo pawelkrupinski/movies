@@ -307,6 +307,32 @@ class JvmGate:
         self.host.say(f"[{label}] the governor ({g} gov admit) failed: running one wide, without a ticket")
         return 1
 
+    def hold(self, label: str, job: str, cores: str = "", mem: str = "1", as_class: str = "") -> bool:
+        """A ticket for a heavy job that is no tool's JVM (jvm-gate.sh gov_hold: a script-test run, a Playwright row, an
+        alert backtest, the mirror's seed): charged `job` with `cores` (none: the job's own figure) and `mem` GB, held on
+        descriptor 7 by this process until release(), its tree's CPU metered meanwhile, so every child rides it. The wait is
+        the governor's own (a blocked `gov admit`). Whether this process now holds a ticket of its own: none without a
+        governor, riding a parent's ticket, under KINOWO_GOV_CPU_HELD or holding one already; a refused admission is
+        warned about and the job runs without."""
+        g = self.governor.bin()
+        if g is None or self.riding() or self.env.get("KINOWO_GOV_CPU_HELD") or self.slot:
+            return False
+        saved = self.env.get("KINOWO_GOV_CLASS")
+        if as_class:
+            self.env["KINOWO_GOV_CLASS"] = as_class
+        try:
+            admitted = self._ticket(label, job, mem or "1", cores)
+        finally:
+            if saved is None:
+                self.env.pop("KINOWO_GOV_CLASS", None)
+            else:
+                self.env["KINOWO_GOV_CLASS"] = saved
+        if not admitted:
+            self.host.say(f"[{label}] the governor ({g} gov admit) failed: running without a ticket")
+            return False
+        self._meter(job)
+        return True
+
     def _meter(self, job: str) -> None:
         """THE TICKET'S MEASURED CPU: from here to release() the CPU of this process's whole tree -- node, Docker's client,
         every pool worker below it -- is metered, and release() records it (`gov usage`), so the job's charge follows what it
