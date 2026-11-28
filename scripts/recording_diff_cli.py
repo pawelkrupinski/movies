@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from cli import tool_cli, tool_countries  # noqa: E402
 from identity_tooling.base.identity_context import Context, Failed  # noqa: E402
 from identity_tooling.cache.identity_tools_cache import Tools  # noqa: E402
-from processes import machine  # noqa: E402
+from processes import machine, tool_python  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -118,8 +118,8 @@ class Comparison:
             self.ctx.log(f"{cc}: not compared (above)")
             return 1
         run_a, run_b = self.o.runs
-        argv = ["python3", "-I", "-B", ENGINE, cc, dir_a, dir_b, *since, "--label-a", run_a, "--label-b", run_b,
-                "--health-cache", os.path.join(self.ctx.cache, "recording-diff"), *self.o.forwarded]
+        argv = tool_python.isolated(ENGINE, cc, dir_a, dir_b, *since, "--label-a", run_a, "--label-b", run_b,
+                                    "--health-cache", os.path.join(self.ctx.cache, "recording-diff"), *self.o.forwarded)
         code = self.runner.run(tool_process.Command(argv, self.ctx.env))
         print()
         return 0 if code == 0 else 1
