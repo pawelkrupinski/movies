@@ -461,19 +461,28 @@ REPORT_COLUMNS = ["moved", "cure", "gained-right", "right-lost", "right->wrong",
 
 
 def write_report(state: Dict[str, Any], path: str) -> None:
-    settled, fired = state["settled"], state.get("fired", {})
+    settled = state["settled"]
     movers = sorted((r for r, o in settled.items() if total(o)), key=lambda r: -settled[r]["moved"])
-    zero = sorted(r for r, o in settled.items() if not total(o))
+    zero = sorted(set(settled) - set(movers))
     harm = [r for r in movers if harm_only(settled[r])]
     lines = [f"rules settled: {len(settled)}; move takes: {len(movers)}; move none: {len(zero)}; only harm: {len(harm)}", "",
              "| rule | fired | " + " | ".join(REPORT_COLUMNS) + " |", "|" + "---|" * (len(REPORT_COLUMNS) + 2)]
-    lines += [f"| `{r}` | {fired.get(r, 0)} | " + " | ".join(str(settled[r][c]) for c in REPORT_COLUMNS) + " |" for r in movers]
-    lines += ["", "## Only harm", ""] + [f"- `{r}`: " + "; ".join(settled[r]["examples"][:3]) for r in harm]
-    lines += ["", "## Interactions", ""] + [f"- {', '.join('`' + r + '`' for r in i['rules'])}: moved {i['outcome']['moved']}"
-                                           for i in state["interactions"]]
-    lines += ["", "## Move nothing", ""] + [f"- `{r}` (fired {fired.get(r, 0)})" for r in zero]
+    lines += _report_rows(settled, state.get("fired", {}), movers)
+    lines += _report_sections(state, harm, zero)
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+
+
+def _report_rows(settled: Dict[str, Any], fired: Dict[str, int], movers: List[str]) -> List[str]:
+    return [f"| `{r}` | {fired.get(r, 0)} | " + " | ".join(str(settled[r][c]) for c in REPORT_COLUMNS) + " |" for r in movers]
+
+
+def _report_sections(state: Dict[str, Any], harm: List[str], zero: List[str]) -> List[str]:
+    settled, fired = state["settled"], state.get("fired", {})
+    return (["", "## Only harm", ""] + [f"- `{r}`: " + "; ".join(settled[r]["examples"][:3]) for r in harm]
+            + ["", "## Interactions", ""] + [f"- {', '.join('`' + r + '`' for r in i['rules'])}: moved {i['outcome']['moved']}"
+                                             for i in state["interactions"]]
+            + ["", "## Move nothing", ""] + [f"- `{r}` (fired {fired.get(r, 0)})" for r in zero])
 
 
 if __name__ == "__main__":

@@ -43,7 +43,6 @@ cognitive	scripts/rule_firing_prod.py:render	12
 cyclomatic	infra/bin/backtest-alerts-local:prepare	19
 cyclomatic	infra/bin/backtest-alerts-local:scope_arguments	12
 cyclomatic	infra/bin/backtest-alerts-replay:verdict	14
-cyclomatic	infra/nix/files/identity-regressions.py:film_net_lost	12
 cyclomatic	scripts/adopt_ci_budgets.py:adopt	12
 cyclomatic	scripts/agent_time.py:main	11
 cyclomatic	scripts/aot-class-list.py:loaded_classes	16
@@ -62,12 +61,10 @@ cyclomatic	scripts/identity_precision_sample.py:billing_of	12
 cyclomatic	scripts/identity_precision_sample.py:cmd_sample	11
 cyclomatic	scripts/identity_precision_sample.py:draw	18
 cyclomatic	scripts/identity_precision_sample.py:estimate	25
-cyclomatic	scripts/identity_rule_ablation.py:write_report	13
 cyclomatic	scripts/identity_slice_diff.py:main	12
 cyclomatic	scripts/listing_history.py:_change_line	11
 cyclomatic	scripts/listing_history.py:parse_change	15
 cyclomatic	scripts/ml-identity/cross_country_experiment.py:donors_of	13
-cyclomatic	scripts/touched_methods.py:touched	11
 cyclomatic	scripts/unmatched_census.py:census	14
 cyclomatic	scripts/unmatched_census.py:main	11
 file-lines	infra/bin/backtest-alerts-local	540

@@ -80,11 +80,15 @@ def touched(spans, lines):
     hit, loose = [], {}
     for path, changed in sorted(lines.items()):
         own = [s for s in spans if s[0] == path]
-        hit.extend(s for s in own if any(_holds(s, n) for n in changed))
+        hit.extend(_touching(own, changed))
         outside = sorted(n for n in changed if not any(_holds(s, n) for s in own))
         if outside:
             loose[path] = outside
     return hit, loose
+
+
+def _touching(own: List[Span], changed: Iterable[int]) -> List[Span]:
+    return [s for s in own if any(_holds(s, n) for n in changed)]
 
 
 def _holds(span: Span, line: int) -> bool:

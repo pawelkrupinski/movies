@@ -158,12 +158,7 @@ def _key(r):
 
 def film_net_lost(records, now, window=FILM_WINDOW):
     """{(country, tmdb): {"count", "title", "build"}} for films with a positive net loss."""
-    first, last = {}, {}
-    for r in records:
-        if now - window < r["t"] <= now:
-            k = _key(r)
-            first.setdefault(k, r)
-            last[k] = r
+    first, last = _first_and_last(records, now, window)
     net = collections.Counter()
     builds = collections.defaultdict(collections.Counter)
     titles = {}
@@ -177,6 +172,18 @@ def film_net_lost(records, now, window=FILM_WINDOW):
             net[(k[0], after)] -= 1
     return {fk: {"count": n, "title": titles[fk], "build": builds[fk].most_common(1)[0][0]}
             for fk, n in net.items() if n > 0}
+
+
+def _first_and_last(records: List[Dict[str, Any]], now: float, window: float) -> Tuple[Dict[Any, Dict[str, Any]], Dict[Any, Dict[str, Any]]]:
+    """Each listing's first and last record inside the window."""
+    first: Dict[Any, Dict[str, Any]] = {}
+    last: Dict[Any, Dict[str, Any]] = {}
+    for r in records:
+        if now - window < r["t"] <= now:
+            k = _key(r)
+            first.setdefault(k, r)
+            last[k] = r
+    return first, last
 
 
 def build_net_lost(records, now, window=BUILD_WINDOW):
