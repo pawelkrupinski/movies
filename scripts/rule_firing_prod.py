@@ -28,6 +28,7 @@ import sys
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")]
 from processes import machine  # noqa: E402
+from typing import Any, List, Tuple
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES_TSV = os.path.join(REPO, "common/src/main/resources/title-rules.tsv")
@@ -105,17 +106,20 @@ ORDER = ["DEAD IN BOTH", "DEAD IN PROD ONLY", "DEAD IN RECORDINGS ONLY", "NOT IN
 def render(rows, counted, window, others=None):
     lines = [f"rule-firing-prod: {len(rows)} title rules over {window}, {round(counted)} listings counted"]
     for cls in ORDER:
-        members = [r for r in rows if r[0] == cls]
-        lines.append(f"\n{cls} ({len(members)})")
-        if cls == "LIVE IN BOTH":
-            continue
-        for _, rule_id, kind, season, fires, rec in members:
-            lines.append(f"  {rule_id}  [{kind}{', season ' + season if season else ''}]  prod {fires}  recordings {rec or '-'}")
+        lines += class_lines(cls, [r for r in rows if r[0] == cls])
     if others is not None:
         lines.append(f"\nOTHER RULES ({len(others)}), fewest firings first")
-        for rule, fires in sorted(others.items(), key=lambda kv: (kv[1], kv[0])):
-            lines.append(f"  {rule}  prod {round(fires)}")
+        lines += [f"  {rule}  prod {round(fires)}" for rule, fires in sorted(others.items(), key=lambda kv: (kv[1], kv[0]))]
     return "\n".join(lines)
+
+
+def class_lines(cls: str, members: List[Tuple[Any, ...]]) -> List[str]:
+    """The class's heading and, but for the rules live in both, a line per rule."""
+    lines = [f"\n{cls} ({len(members)})"]
+    if cls != "LIVE IN BOTH":
+        lines += [f"  {rule_id}  [{kind}{', season ' + season if season else ''}]  prod {fires}  recordings {rec or '-'}"
+                  for _, rule_id, kind, season, fires, rec in members]
+    return lines
 
 
 def ask(query):

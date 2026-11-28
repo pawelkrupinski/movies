@@ -41,28 +41,41 @@ def attach(host_pid, payload, wait_s=10.0):
     try:
         if not os.path.exists(sock_path):
             for t in triggers:
-                try:
-                    open(t, "w").close()
-                except OSError:
-                    pass
+                touch_quietly(t)
             os.kill(host_pid, signal.SIGQUIT)
             deadline = time.monotonic() + wait_s
             while not os.path.exists(sock_path) and time.monotonic() < deadline:
                 time.sleep(0.1)
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.connect(sock_path)
-        s.sendall(payload)
-        data = b""
-        while chunk := s.recv(65536):
-            data += chunk
-        s.close()
-        return data.decode(errors="replace")
+        return converse(sock_path, payload)
     finally:
         for t in triggers:
-            try:
-                os.remove(t)
-            except OSError:
-                pass
+            remove_quietly(t)
+
+
+def touch_quietly(path: str) -> None:
+    try:
+        open(path, "w").close()
+    except OSError:
+        pass
+
+
+def remove_quietly(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def converse(sock_path: str, payload: bytes) -> str:
+    """`payload` sent over the attach listener's socket; its whole reply."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(sock_path)
+    s.sendall(payload)
+    data = b""
+    while chunk := s.recv(65536):
+        data += chunk
+    s.close()
+    return data.decode(errors="replace")
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

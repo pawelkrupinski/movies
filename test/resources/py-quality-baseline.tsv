@@ -18,8 +18,6 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-cognitive	scripts/ops/dumpheap.py:attach	13
-cognitive	scripts/rule_firing_prod.py:render	12
 cyclomatic	scripts/agent_time.py:main	11
 cyclomatic	scripts/ci_status.py:run_lines	13
 cyclomatic	scripts/ci_status.py:workflow_lines	11
