@@ -39,7 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -234,29 +234,42 @@ def verdict(args, argv, scratch):
     log_path = os.path.join(scratch, "red-run.log")
     with open(log_path, "w", encoding="utf-8") as handle:
         handle.write(log_of_run(args.from_run) if args.from_run else "")
-    scope = [x for name in args.alert for x in ("--alert", name)] + [x for g in args.group for x in ("--group", g)]
-    if args.from_run:
-        scope += ["--from-log", log_path]
+    scope = scope_flags(args, log_path)
+    revisions = resolved_revisions(args)
+    if revisions is None:
+        return 2
+    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch) if args.local
+                else remote_verdicts(args, revisions, log_path, scope))
+    if "ERROR" in verdicts.values():
+        return 2
+    print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
+    return 0 if (verdicts["base"], verdicts["head"]) == ("FAIL", "PASS") else 1
 
+
+def scope_flags(args: argparse.Namespace, log_path: str) -> List[str]:
+    scope = [x for name in args.alert for x in ("--alert", name)] + [x for g in args.group for x in ("--group", g)]
+    return scope + (["--from-log", log_path] if args.from_run else [])
+
+
+def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str]]]:
+    """[(label, sha)] of the base and head revisions, None (after saying so) when one is unknown."""
     revisions = []
     for label, rev in (("base", args.base), ("head", args.head)):
         parsed = run(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], capture_output=True, text=True)
         if parsed.returncode != 0:
             print("unknown revision %s" % rev, file=sys.stderr)
-            return 2
+            return None
         revisions.append((label, parsed.stdout.strip()))
-    if args.local:
-        verdicts = local_verdicts(args, revisions, log_path, scope, scratch)
-    else:
-        verdicts = {}
-        for (label, sha), rev in zip(revisions, (args.base, args.head)):
-            verdicts[label] = replay(args.host, rev, sha, log_path, scope)
-            print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
-                                   if verdicts[label] == "ERROR" else ""), flush=True)
-    if "ERROR" in verdicts.values():
-        return 2
-    print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
-    return 0 if (verdicts["base"], verdicts["head"]) == ("FAIL", "PASS") else 1
+    return revisions
+
+
+def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str]) -> Dict[str, str]:
+    verdicts = {}
+    for (label, sha), rev in zip(revisions, (args.base, args.head)):
+        verdicts[label] = replay(args.host, rev, sha, log_path, scope)
+        print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
+                               if verdicts[label] == "ERROR" else ""), flush=True)
+    return verdicts
 
 
 if __name__ == "__main__":

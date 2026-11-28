@@ -18,8 +18,6 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-cognitive	infra/bin/backtest-alerts-local:prepare	16
-cognitive	infra/bin/backtest-alerts-replay:verdict	14
 cognitive	scripts/adopt_ci_budgets.py:adopt	17
 cognitive	scripts/adopt_ci_budgets.py:read_figures	12
 cognitive	scripts/aot-class-list.py:loaded_classes	20
@@ -40,9 +38,6 @@ cognitive	scripts/ml-identity/cross_country_experiment.py:bucket	11
 cognitive	scripts/ml-identity/cross_country_experiment.py:donors_of	17
 cognitive	scripts/ops/dumpheap.py:attach	13
 cognitive	scripts/rule_firing_prod.py:render	12
-cyclomatic	infra/bin/backtest-alerts-local:prepare	19
-cyclomatic	infra/bin/backtest-alerts-local:scope_arguments	12
-cyclomatic	infra/bin/backtest-alerts-replay:verdict	14
 cyclomatic	scripts/adopt_ci_budgets.py:adopt	12
 cyclomatic	scripts/agent_time.py:main	11
 cyclomatic	scripts/aot-class-list.py:loaded_classes	16
@@ -67,8 +62,7 @@ cyclomatic	scripts/listing_history.py:parse_change	15
 cyclomatic	scripts/ml-identity/cross_country_experiment.py:donors_of	13
 cyclomatic	scripts/unmatched_census.py:census	14
 cyclomatic	scripts/unmatched_census.py:main	11
-file-lines	infra/bin/backtest-alerts-local	540
-pyright	infra/bin/backtest-alerts-local	139
+pyright	infra/bin/backtest-alerts-local	121
 pyright	infra/bin/backtest-alerts-replay	41
 pyright	infra/bin/fleet-ssh	13
 pyright	infra/bin/fleet_hosts.py	13

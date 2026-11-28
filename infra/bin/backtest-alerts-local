@@ -37,36 +37,30 @@ backtest tool to run; the self-test's seam), KINOWO_GOVERNOR=0 (no ticket).
 
 import argparse
 import datetime
-import hashlib
 import importlib.machinery
 import importlib.util
 import json
 import os
-import platform
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
-import urllib.request
+from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # the modules beside this script
+from backtest_local_binary import SyncError, prometheus_for  # noqa: E402
 INFRA = os.path.dirname(HERE)
 ROOT = os.path.dirname(INFRA)
 DEFAULT_REMOTE = "prometheus-snapshot:"
 DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "movies-backtest-snapshot")
 GENERATION = re.compile(r"^\d{8}T\d{6}Z$")
 ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
-NIX_CANDIDATES = ("nix", "/nix/var/nix/profiles/default/bin/nix", os.path.expanduser("~/.nix-profile/bin/nix"))
 RANGE = re.compile(r"\[(\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)(?::[^\]]*)?\]")
 OFFSET = re.compile(r"\boffset\s+(-?\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)")
 GIB = 1024 ** 3
-
-
-class SyncError(Exception):
-    """The copy could not be brought up to date; exit 2 with the reason."""
 
 
 def load_backtest(path):
@@ -306,73 +300,6 @@ def assemble(cache, generation, ulids, into):
     return into
 
 
-# ── PROMETHEUS ───────────────────────────────────────────────────────────────────────────────────
-
-
-def find_nix():
-    for candidate in NIX_CANDIDATES:
-        found = shutil.which(candidate)
-        if found:
-            return found
-    return None
-
-
-def nix_prometheus(version):
-    """The movies flake's nixpkgs prometheus, when it is `version`; else None."""
-    nix = find_nix()
-    if not nix:
-        return None
-    common = [nix, "--extra-experimental-features", "nix-command flakes"]
-    flake_version = subprocess.run(common + ["eval", "--raw", "--inputs-from", INFRA, "nixpkgs#prometheus.version"],
-                                   capture_output=True, text=True)
-    if flake_version.returncode != 0 or flake_version.stdout.strip() != version:
-        if flake_version.returncode == 0:
-            print("prometheus: the flake's nixpkgs has %s, production ran %s: using the upstream release"
-                  % (flake_version.stdout.strip(), version))
-        return None
-    built = subprocess.run(common + ["build", "--no-link", "--print-out-paths", "--inputs-from", INFRA,
-                                     "nixpkgs#prometheus"], capture_output=True, text=True)
-    if built.returncode != 0:
-        return None
-    binary = os.path.join(built.stdout.strip().splitlines()[-1], "bin", "prometheus")
-    return binary if os.access(binary, os.X_OK) else None
-
-
-def release_prometheus(version, cache_root):
-    """The upstream release of `version` for this machine, checksum-verified, kept under the cache."""
-    system = platform.system().lower()
-    arch = {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine().lower()]
-    name = "prometheus-%s.%s-%s" % (version, system, arch)
-    target = os.path.join(cache_root, "prometheus", name, "prometheus")
-    if os.access(target, os.X_OK):
-        return target
-    base = "https://github.com/prometheus/prometheus/releases/download/v%s/" % version
-    scratch = tempfile.mkdtemp(prefix=".prometheus-", dir=cache_root)
-    try:
-        archive = os.path.join(scratch, name + ".tar.gz")
-        urllib.request.urlretrieve(base + name + ".tar.gz", archive)
-        with urllib.request.urlopen(base + "sha256sums.txt") as response:
-            listing: str = response.read().decode()
-        sums = {fields[1]: fields[0] for fields in (line.split() for line in listing.splitlines()) if fields}
-        with open(archive, "rb") as handle:
-            if hashlib.sha256(handle.read()).hexdigest() != sums.get(name + ".tar.gz"):
-                raise SyncError("the downloaded %s.tar.gz does not match the release's sha256sums.txt" % name)
-        with tarfile.open(archive) as tar:
-            tar.extractall(scratch, filter="data")
-        os.makedirs(os.path.dirname(os.path.dirname(target)), exist_ok=True)
-        os.replace(os.path.join(scratch, name), os.path.dirname(target))
-        return target
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
-
-
-def prometheus_for(version, cache_root):
-    override = os.environ.get("BACKTEST_PROMETHEUS_BINARY")
-    if override:
-        return override
-    return nix_prometheus(version) or release_prometheus(version, cache_root)
-
-
 # ── THE RUN ──────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -387,22 +314,48 @@ def governed(command, label="backtest-alerts-local"):
     return [gov_run, "--job", "backtest", "--cores", "3", "--mem", "5", "--label", label, "--"] + command
 
 
-def prepare(args, backtest_paths, out=sys.stdout):
+def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = sys.stdout) -> Tuple[str, str, str]:
     """Bring the cache up to date for this run and assemble its snapshot: (snapshot directory, prometheus binary).
     `backtest_paths` are the backtest-alerts whose rules decide what is needed (a replay's base and head)."""
     started = time.time()
     cache = Cache(args.cache)
-    remote = args.remote
-    if not args.offline:
-        if not remote.endswith((":", "/")):
-            raise SyncError("the remote must end in ':' or '/', got %r" % remote)
-        check_rsync()
-        generation = sync_generation(cache, remote)
-    else:
-        generation = cache.newest_generation()
+    generation = cache.newest_generation() if args.offline else synced_generation(cache, args.remote)
     pull = cache.read(generation, "pull.json")
     metas = {u: cache.meta(u) for u in pull["blocks"]}
-    end = args.end_time or float(pull["max_time"])
+    needed = needed_blocks(args, backtest_paths, metas, args.end_time or float(pull["max_time"]))
+    missing = missing_blocks(cache, generation, needed, args.offline)
+    copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
+    if not args.offline:
+        prune(cache)
+    run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
+    snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
+    version = cache.read(generation, "buildinfo.json")["data"]["version"]
+    binary = prometheus_for(version, cache.root)
+    window = (iso(min(metas[u]["minTime"] for u in needed)), iso(max(metas[u]["maxTime"] for u in needed)))
+    print("sync: generation %s, %d block(s) (%d copied, %.2f GB), %s .. %s, in %.0f s; prometheus %s"
+          % (generation, len(needed), len(missing), copied / GIB, *window, time.time() - started, version), file=out, flush=True)
+    return run_dir, snapshot, binary
+
+
+def missing_blocks(cache: Cache, generation: str, needed: List[str], offline: bool) -> List[str]:
+    """The needed blocks the cache does not hold; an error when there are none needed, or some missing offline."""
+    if not needed:
+        raise SyncError("no block of generation %s overlaps the window" % generation)
+    missing = [u for u in needed if u not in cache.held()]
+    if missing and offline:
+        raise SyncError("--offline, and %d needed block(s) are not cached: %s" % (len(missing), ", ".join(missing)))
+    return missing
+
+
+def synced_generation(cache: Cache, remote: str) -> str:
+    if not remote.endswith((":", "/")):
+        raise SyncError("the remote must end in ':' or '/', got %r" % remote)
+    check_rsync()
+    return sync_generation(cache, remote)
+
+
+def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float) -> List[str]:
+    """The ULIDs of the blocks the rules of every backtest in `backtest_paths` need over the window."""
     needed = set()
     for path in backtest_paths:
         backtest = load_backtest(path)
@@ -411,31 +364,21 @@ def prepare(args, backtest_paths, out=sys.stdout):
         log_text = open(args.from_log, encoding="utf-8", errors="replace").read() if args.from_log else None
         selected = select(backtest, alerts, args, log_text)
         catalogue = [] if args.no_incidents else (backtest.load_yaml(backtest.INCIDENTS, {}).get("incidents") or [])
-        needed |= set(blocks_for(metas, needed_intervals(backtest, selected, alerts, records, catalogue,
-                                                          end, args.days)))
-    needed = sorted(needed)
-    if not needed:
-        raise SyncError("no block of generation %s overlaps the window" % generation)
-    missing = [u for u in needed if u not in cache.held()]
-    if missing and args.offline:
-        raise SyncError("--offline, and %d needed block(s) are not cached: %s" % (len(missing), ", ".join(missing)))
-    copied = 0
-    if missing:
-        copied = remote_bytes(remote, generation, missing, cache.incoming)
-        free = check_space(cache.root, copied, args.keep_free_gb * GIB)
-        print("sync: copying %d of %d block(s), %.2f GB (%.0f GB free)"
-              % (len(missing), len(needed), copied / GIB, free / GIB), file=out, flush=True)
-        copy_blocks(cache, remote, generation, missing)
-    if not args.offline:
-        prune(cache)
-    run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
-    snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
-    version = cache.read(generation, "buildinfo.json")["data"]["version"]
-    binary = prometheus_for(version, cache.root)
-    print("sync: generation %s, %d block(s) (%d copied, %.2f GB), %s .. %s, in %.0f s; prometheus %s"
-          % (generation, len(needed), len(missing), copied / GIB, iso(min(metas[u]["minTime"] for u in needed)),
-             iso(max(metas[u]["maxTime"] for u in needed)), time.time() - started, version), file=out, flush=True)
-    return run_dir, snapshot, binary
+        needed |= set(blocks_for(metas, needed_intervals(backtest, selected, alerts, records, catalogue, end, args.days)))
+    return sorted(needed)
+
+
+def copy_missing(remote: str, cache: Cache, generation: str, needed: List[str], missing: List[str], keep_free_gb: float,
+                 out: TextIO) -> int:
+    """Copy the blocks the cache lacks, saying so; the bytes copied."""
+    if not missing:
+        return 0
+    copied = remote_bytes(remote, generation, missing, cache.incoming)
+    free = check_space(cache.root, copied, keep_free_gb * GIB)
+    print("sync: copying %d of %d block(s), %.2f GB (%.0f GB free)"
+          % (len(missing), len(needed), copied / GIB, free / GIB), file=out, flush=True)
+    copy_blocks(cache, remote, generation, missing)
+    return copied
 
 
 def select(backtest, alerts, args, log_text):
@@ -449,19 +392,17 @@ def iso(millis):
     return datetime.datetime.fromtimestamp(millis / 1000.0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
-def scope_arguments(args):
-    scope = [x for name in args.alert or [] for x in ("--alert", name)]
-    scope += [x for group in args.group or [] for x in ("--group", group)]
+def scope_arguments(args: argparse.Namespace) -> List[str]:
+    scope = flags_of("--alert", args.alert) + flags_of("--group", args.group)
     if args.from_log:
         scope += ["--from-log", os.path.abspath(args.from_log)]
-    for flag, value in (("--days", args.days), ("--step", args.step), ("--end", args.end), ("--jobs", args.jobs)):
-        if value is not None:
-            scope += [flag, str(value)]
-    if args.no_incidents:
-        scope.append("--no-incidents")
-    if not args.write:
-        scope.append("--no-write")
-    return scope
+    scope += [x for flag, value in (("--days", args.days), ("--step", args.step), ("--end", args.end), ("--jobs", args.jobs))
+              if value is not None for x in (flag, str(value))]
+    return scope + (["--no-incidents"] if args.no_incidents else []) + ([] if args.write else ["--no-write"])
+
+
+def flags_of(flag: str, values: Optional[List[str]]) -> List[str]:
+    return [x for value in values or [] for x in (flag, value)]
 
 
 def backtest_command(tool, snapshot, binary, scope):
