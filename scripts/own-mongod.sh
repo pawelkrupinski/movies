@@ -10,6 +10,7 @@
 #   own_mongod_stop          -> stops it and removes its data; safe to call twice, and before a start. The caller's
 #                               EXIT/INT/TERM trap calls it.
 
+# shellcheck disable=SC2034 # the variables are the sourcing tool's: it reads them after own_mongod_start
 OWN_MONGOD_PID="" OWN_MONGOD_DATA="" OWN_MONGOD_PORT="" OWN_MONGOD_URI=""
 OWN_MONGOD_TOOL="$(dirname "${BASH_SOURCE[0]}")/own_mongod.py"
 
