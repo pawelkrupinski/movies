@@ -1295,6 +1295,12 @@ class UpdateSaysRisesTest(RatchetHarness):
         with open(os.path.join(self.repo, BASELINE)) as f:
             self.assertIn(raised, f.read())
 
+    def test_a_ce_rise_the_next_commit_falls_back_still_needs_its_trailer(self):
+        raised = ROWS.replace("ce\tmodels\t12", "ce\tmodels\t13")
+        self.commit({BASELINE: raised}, "raises models' ce")
+        head = self.commit({BASELINE: ROWS}, "falls it back")
+        self.assert_fails(ROWS, "no `Coupling: <why>` trailer", "raises models' ce", rng=f"{self.base}..{head}")
+
     def test_the_same_rows_exit_0(self):
         done = self.update(ROWS)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)

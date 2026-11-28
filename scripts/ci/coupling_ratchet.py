@@ -168,16 +168,16 @@ def is_rename(name: str, named: List[str], before: Rows, renamed: Renamed) -> bo
     return bool(targets) and len(named) == 1 and resolve(named[0], targets) is not None
 
 
-def unjustified(rng: str, path: str, rose: Callable[[str, str], List[str]]) -> List[str]:
+def unjustified(rng: str, path: str, rose: Callable[[str, str], List[str]], net_grew: bool = True) -> List[str]:
     """The commits of `rng` whose own step grows `path` (`rose` over its parsed texts) with no `Coupling:` trailer
     (trailers.py, THE ATTRIBUTION RULE)."""
-    return trailers.unjustified_rises(rng, path, "Coupling", rose)
+    return trailers.unjustified_rises(rng, path, "Coupling", rose, net_grew=net_grew)
 
 
 def rise_refused(rng: str, path: str, header: str, rises: List[str], rose: Callable[[str, str], List[str]]) -> bool:
     """Whether a commit of `rng` makes one of `rises` (what `path` gained) without its own `Coupling:` trailer: said, with
     the rises and the commits."""
-    found = unjustified(rng, path, rose) if rises else []
+    found = unjustified(rng, path, rose, net_grew=bool(rises))  # a step's rise counts though a later step falls it
     if not found:
         return False
     print(header)
