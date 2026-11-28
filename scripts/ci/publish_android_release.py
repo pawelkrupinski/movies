@@ -35,9 +35,13 @@ def publish(argv: Sequence[str], env: Mapping[str, str], exists: Callable[[str],
                 env["NOTES"], *staged])
 
 
+def copy_file(source: str, target: str) -> None:
+    shutil.copyfile(source, target)
+
+
 def main() -> int:
     """The composition root: the environment, the disk and the upsert script."""
-    return publish(sys.argv[1:], os.environ, os.path.isfile, shutil.copyfile,
+    return publish(sys.argv[1:], os.environ, os.path.isfile, copy_file,
                    lambda command: subprocess.run(command).returncode, print)
 
 
