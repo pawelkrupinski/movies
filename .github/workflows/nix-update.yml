@@ -7,7 +7,7 @@ name: Nix update
 # mongod -- pinned in infra/nix/modules/roles/mongodb.nix -- within its current major), builds every
 # host before and after, and writes the patch and a body with what changes on the machines;
 # infra/bin/propose-pr force-pushes branch nix-update/all and opens or updates its PR with the Sync Bot App's token.
-# The self-tests (infra/bin/nix-update-test.sh, propose-pr-test.sh) run with every other script self-test.
+# The self-tests (infra/bin/nix-update-test.sh, propose_pr_test.py) run with every other script self-test.
 # The same PR carries the container image pins no other bumper owns (infra/bin/image_pins.py, its
 # self-test infra/bin/image_pins_test.py) in this repository. movies-gitops' tag pins (kube-state-metrics,
 # Reloader, Headlamp) get that repository's own PR, branch image-pins/all, the same way; Flux, a

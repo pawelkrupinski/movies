@@ -10,9 +10,6 @@ limit	run-lines	15
 shell-lines	scripts/jvm-gate.sh	350
 shell-decisions	.github/scripts/fixture-server.sh:<top>	14
 shell-decisions	.github/workflows/country-convergence-leg.yml#convergence/Check-that-the-incremental-state-ends-where-a-whole-resolve-does:<top>	15
-shell-decisions	infra/bin/propose-pr:<top>	12
-shell-decisions	infra/bin/push-gh-secrets:<top>	14
-shell-decisions	infra/bin/push-k8s-secrets:<top>	15
 shell-decisions	infra/nix/files/heap-dumps.sh:<top>	27
 shell-decisions	infra/nix/files/registry-prune.sh:<top>	15
 shell-decisions	scripts/ci/bounded-step.sh:<top>	11

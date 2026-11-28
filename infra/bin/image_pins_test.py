@@ -243,7 +243,7 @@ class Protocol(unittest.TestCase):
         files, ksm = self.propose("image: registry.k8s.io/acme/tool:v1.0.0\n")
         self.assertEqual(ksm, "image: registry.k8s.io/acme/tool:v1.2.0\n")
         self.assertEqual(files["title"], "Image pins: kube-state-metrics v1.2.0\n")
-        # the -p1 unified diff propose-pr `git apply`s to a clean checkout of main (propose-pr-test.sh applies this form)
+        # the -p1 unified diff propose-pr `git apply`s to a clean checkout of main (propose_pr_test.py applies this form)
         self.assertEqual(files["changes.patch"], "--- a/ksm.yaml\n+++ b/ksm.yaml\n@@ -1 +1 @@\n"
                                                  "-image: registry.k8s.io/acme/tool:v1.0.0\n"
                                                  "+image: registry.k8s.io/acme/tool:v1.2.0\n")

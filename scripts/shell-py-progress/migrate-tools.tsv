@@ -105,3 +105,6 @@
 110	scripts/ci/seed-sbt-runner.sh	
 162	scripts/local-mirror/freshness	
 183	scripts/ci/machine-id.sh	
+139	infra/bin/push-gh-secrets	
+163	infra/bin/push-k8s-secrets	
+77	infra/bin/propose-pr	
