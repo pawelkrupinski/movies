@@ -56,23 +56,27 @@ def optional_download(args: List[str]) -> bool:
     return done.stdout.strip() == "present"
 
 
+def read_marker(path: str) -> str:
+    with open(path) as handle:
+        return handle.read()
+
+
+def unpack(archive: str, into: str) -> None:
+    os.makedirs(into, exist_ok=True)
+    ci_machine.run(["tar", "-xzf", archive, "-C", into], check=True)
+
+
+def exporter(github_env: str) -> Callable[[str], None]:
+    def export(line: str) -> None:
+        with open(github_env, "a") as handle:
+            handle.write(line + "\n")
+    return export
+
+
 def main() -> int:
     """The composition root: the environment, gh-optional.sh, tar and the files."""
     env = ci_machine.environment()
-
-    def read_marker(path: str) -> str:
-        with open(path) as handle:
-            return handle.read()
-
-    def unpack(archive: str, into: str) -> None:
-        os.makedirs(into, exist_ok=True)
-        ci_machine.run(["tar", "-xzf", archive, "-C", into], check=True)
-
-    def export(line: str) -> None:
-        with open(env["GITHUB_ENV"], "a") as handle:
-            handle.write(line + "\n")
-
-    restore(env, os.getcwd(), Seams(optional_download, read_marker, unpack, export, print))
+    restore(env, os.getcwd(), Seams(optional_download, read_marker, unpack, exporter(env["GITHUB_ENV"]), print))
     return 0
 
 
