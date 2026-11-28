@@ -23,7 +23,7 @@ INERT, for every kind:
   docs/**, .claude/**, a top-level *.md       read by no row's code (lint specs reading docs run in `test`)
   test/resources/fixtures/identity-judgements*  read by the convergence legs and `test`, not by these rows
   scripts/** that no row can run               a script is LIVE when its name appears in ci.yml, the composite actions
-                                               these rows use, fixture-server.sh, the e2e or page-test sources or the
+                                               these rows use, fixture-server.sh (and its Python), the e2e or page-test sources or the
                                                build, or a live script sources it
 and also:
   identity/src/test/**   for pages and browsers (not e2e: main.yml's web tier filter takes all of identity/**)
@@ -50,8 +50,8 @@ USAGE = "usage: ci-row-scope.sh pages|browsers|e2e [repo root] < changed paths |
 # composite actions and helper those rows use, the e2e and page-test sources, and the build.
 CONSUMERS = (".github/workflows/ci.yml", ".github/actions/setup-sbt-build", ".github/actions/sbt-target-cache",
              ".github/actions/setup-jdk", ".github/actions/setup-buildx", ".github/actions/run-page-test",
-             ".github/scripts/fixture-server.sh", "e2e/src", "web/src/page", "page-tests-playwright", "build.sbt",
-             "project")
+             ".github/scripts/fixture-server.sh", ".github/scripts/fixture_server.py", "e2e/src", "web/src/page",
+             "page-tests-playwright", "build.sbt", "project")
 SKIPPED_DIRECTORIES = ("node_modules", "target")
 # Only what a live script SOURCES: its comments and messages name half the toolbox, and following those made every
 # script live. What a live script runs by name is named in ci.yml or the specs too.
