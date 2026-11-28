@@ -7,13 +7,14 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (300)
+## Landing and CI (302)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
 | `.github/actions/cache-restore/action.yml` | actions/cache/restore, served from the self-hosted runner's local copy of the matched entry when it has one | `uses: ./.github/actions/cache-restore` | wf precommit-check; 4 tools | - | - |
 | `.github/actions/changed-paths/action.yml` | Whether this push touched any path in a filter set — the per-JOB equivalent of `on.push.paths` | `uses: ./.github/actions/changed-paths` | wf android, ci, main +1; agentctl; 8 tools | - | - |
-| `.github/actions/changed-paths/matches.sh` | Does any path on stdin fall under one of the patterns in $1? Prints `true` or `false` | `.github/actions/changed-paths/matches.sh` | wf precheck-build-cache; agentctl; 9 tools | - | KEEP |
+| `.github/actions/changed-paths/detect.py` | The changed-paths action's detection (action.yml's `detect` step, a `run:` block until 2026-11-28): did this push | `.github/actions/changed-paths/detect.py` | 1 tool | detect_test.py | Python |
+| `.github/actions/changed-paths/matches.sh` | Does any path on stdin fall under one of the patterns in $1? Prints `true` or `false` | `.github/actions/changed-paths/matches.sh` | wf precheck-build-cache; agentctl; 10 tools | - | KEEP |
 | `.github/actions/coursier-launcher/action.yml` | The pinned coursier native launcher (cs-x86_64-pc-linux.gz), verified by its sha256 and served on 127.0.0.1, for scala-steward-action's `coursier-cli-url`: | `uses: ./.github/actions/coursier-launcher` | wf scala-steward | - | - |
 | `.github/actions/download-artifacts/action.yml` | Every artifact of this run matching `pattern`, each into `path/<artifact name>` -- the only match too | `uses: ./.github/actions/download-artifacts` | wf identity-capture, identity-drift-explorer, identity-family-explorer +3 | - | - |
 | `.github/actions/drop-bot-branch/action.yml` | Deletes a bot's fixed PR branch so the create-pull-request step after it pushes a fresh branch off main instead of force-pushing over a stale one | `uses: ./.github/actions/drop-bot-branch` | wf decoration-discovery, discover-cinemas, identity-capture +1 | - | - |
@@ -203,7 +204,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduler.py` | CI-RUNNER'S MOVIES RUNNER SCHEDULER (the owner, 2026-11-06: "make movies runs take all the ci-runner runners when | `python3 scripts/ci/runner_scheduler.py` | agentctl; 7 tools | runner_scheduler_test.py | Python |
 | `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 13 tools | - | Python |
 | `scripts/ci/runner_scheduling/charges.py` | What admission charges, pure: bitcashier's saturation and its reserve, the memory and cores free for a class, and | `imported` | skill CLAUDE.md; 8 tools | - | Python |
-| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 164 tools | - | Python |
+| `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 166 tools | - | Python |
 | `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +8; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 106 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 92 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 44 tools | - | Python |
@@ -313,7 +314,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 8 tools | wait_for_test.py | KEEP |
 
-## Identity (250)
+## Identity (251)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
