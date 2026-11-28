@@ -56,10 +56,13 @@ def grow(argv: Sequence[str], env: Mapping[str, str], files: Files, ratchet: Cal
     return 0
 
 
+def porcelain_paths(porcelain: str) -> List[str]:
+    """The paths `git status --porcelain` reports (each line's second field)."""
+    return [line.split()[1] for line in porcelain.splitlines() if len(line.split()) > 1]
+
+
 def changed_fixtures() -> List[str]:
-    """The paths `git status --porcelain` reports for the hard-cluster fixtures (its second field)."""
-    done = ci_machine.run(["git", "status", "--porcelain", "--", FIXTURES], capture_output=True, check=True)
-    return [line.split()[1] for line in done.stdout.splitlines() if len(line.split()) > 1]
+    return porcelain_paths(ci_machine.run(["git", "status", "--porcelain", "--", FIXTURES], capture_output=True, check=True).stdout)
 
 
 def main() -> int:

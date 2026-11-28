@@ -22,7 +22,6 @@ from __future__ import annotations
 import os
 import shlex
 import signal
-import subprocess
 import sys
 from typing import Callable, List, Mapping, Optional, Protocol, Sequence
 
@@ -110,27 +109,6 @@ def run_suite(env: Mapping[str, str], files: Files, machine: Machine, say: Calla
         stop_sampling()
 
 
-class TeedSuite:
-    """sbt with both streams teed to the log and to this step's own output; `wait` is sbt's status, after the tee has drained."""
-
-    def __init__(self, argv: Sequence[str], log: str) -> None:
-        sys.stdout.flush()
-        self.sbt = subprocess.Popen(list(argv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        self.tee = subprocess.Popen(["tee", log], stdin=self.sbt.stdout)
-        self.pid = self.sbt.pid
-
-    def wait(self) -> int:
-        status = self.sbt.wait()
-        self.tee.wait()
-        return status if status >= 0 else 128 - status  # a signal's number, as a shell reports it
-
-    def poll(self) -> Optional[int]:
-        return self.sbt.poll()
-
-    def send_signal(self, sig: int) -> None:
-        self.sbt.send_signal(sig)
-
-
 class RunnerMachine:
     """The real processes."""
 
@@ -141,10 +119,10 @@ class RunnerMachine:
         return ci_machine.background(argv)
 
     def start_suite(self, argv: Sequence[str], log: str) -> Handle:
-        return TeedSuite(argv, log)
+        return ci_machine.TeedProcess(argv, log)
 
     def start_guard(self, argv: Sequence[str], label: str) -> Handle:
-        return subprocess.Popen(list(argv), env={**os.environ, "MEMORY_GUARD_LABEL": label})
+        return ci_machine.start(argv, {"MEMORY_GUARD_LABEL": label})
 
     def clock(self) -> float:
         return ci_machine.wall()

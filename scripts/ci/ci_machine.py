@@ -9,6 +9,7 @@ import datetime
 import glob as globbing
 import os
 import subprocess
+import sys
 import time
 from typing import Callable, Mapping, MutableMapping, Optional, Sequence
 
@@ -75,3 +76,30 @@ def background(argv: Sequence[str]) -> Callable[[], None]:
         process.terminate()
         process.wait()
     return stop
+
+
+def start(argv: Sequence[str], extra_env: Optional[Mapping[str, str]] = None) -> "subprocess.Popen[bytes]":
+    """Starts a command beside the caller, with the extra environment over its own, and hands back the process."""
+    return subprocess.Popen(list(argv), env={**os.environ, **extra_env} if extra_env else None)
+
+
+class TeedProcess:
+    """A command with both its streams teed to a log file and to this process's own output: `wait` is the command's
+    status (a signal's number as a shell reports it), after the tee has drained."""
+
+    def __init__(self, argv: Sequence[str], log: str) -> None:
+        sys.stdout.flush()
+        self.command = subprocess.Popen(list(argv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.tee = subprocess.Popen(["tee", log], stdin=self.command.stdout)
+        self.pid = self.command.pid
+
+    def wait(self) -> int:
+        status = self.command.wait()
+        self.tee.wait()
+        return status if status >= 0 else 128 - status
+
+    def poll(self) -> Optional[int]:
+        return self.command.poll()
+
+    def send_signal(self, sig: int) -> None:
+        self.command.send_signal(sig)

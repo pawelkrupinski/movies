@@ -72,6 +72,9 @@ class GrowTest(unittest.TestCase):
         code, files, _ = self.grow(Ratchet(["x"]), changed=[])
         self.assertEqual((0, False), (code, files.exists("/summary")))
 
+    def test_porcelain_paths_are_each_lines_second_field(self) -> None:
+        self.assertEqual(["a/b.tsv", "c.tsv"], ghc.porcelain_paths("?? a/b.tsv\n M c.tsv\n\n"))
+
     def test_the_summary_names_at_most_forty_films(self) -> None:
         text = ghc.summary("pl", "n", "".join(f"  pl\tF{i}\n" for i in range(50)))
         self.assertEqual(40, text.count("  pl\tF"))

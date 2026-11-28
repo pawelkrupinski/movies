@@ -121,18 +121,17 @@ class RecordCorpusInLegWiringSpec extends AnyFlatSpec with Matchers {
 
   // Hermetic legs, the provenance diff, identity-decorations and hard-clusters.sh all read these.
   it should "publish the corpus under the names its readers already read" in {
-    RepoFile.step(convergence, Pack) should include("tar -czf \"scrape-archive/scrapes-${{ inputs.code }}.tar.gz\"")
-    Seq("cinema-scrapes-${{ inputs.code }}.json.gz", "prod-coverage-${{ inputs.code }}.json", "prod-films-${{ inputs.code }}.json.gz",
-        "cinema-scrapes-${{ inputs.code }}-sample.json.gz", "prod-coverage-${{ inputs.code }}-sample.json",
-        "prod-films-${{ inputs.code }}-sample.json.gz").foreach { file =>
-      RepoFile.step(convergence, Pack) should include(s"\"test/resources/fixtures/corpus/$file\"")
-    }
+    RepoFile.step(convergence, Pack) should include("python3 scripts/ci/pack_corpus.py \"${{ inputs.code }}\"")
+    val packer = RepoFile.read("scripts/ci/pack_corpus.py")
+    packer should include("tar")
+    packer should include("scrape-archive/scrapes-{code}.tar.gz")
+    packer should include("test/resources/fixtures/corpus")
+    Seq("cinema-scrapes-{c}.json.gz", "prod-coverage-{c}.json", "prod-films-{c}.json.gz", "cinema-scrapes-{c}-sample.json.gz",
+        "prod-coverage-{c}-sample.json", "prod-films-{c}-sample.json.gz").foreach(file => packer should include(s"\"$file\""))
     // prod's identity inputs, which the live drift check's whole resolve reads (tools.ProdIdentityInputs, tools.ProdListings,
     // tools.ProdLookupInputs)
-    Seq("prod-pins-${{ inputs.code }}.json", "prod-family-answers-${{ inputs.code }}.json.gz",
-        "prod-listings-${{ inputs.code }}.json.gz", "prod-lookups-${{ inputs.code }}.json.gz").foreach { file =>
-      RepoFile.step(convergence, Pack) should include(s"\"$file\"")
-    }
+    Seq("prod-pins-{c}.json", "prod-family-answers-{c}.json.gz", "prod-listings-{c}.json.gz", "prod-lookups-{c}.json.gz")
+      .foreach(file => packer should include(s"\"$file\""))
     // The artifact is the one copy readers read (hermetic legs, the provenance diff, restore-country-corpus.sh);
     // a cache entry beside it had no reader and was evicted within hours anyway.
     convergence should not include("key: scrape-fixtures-")

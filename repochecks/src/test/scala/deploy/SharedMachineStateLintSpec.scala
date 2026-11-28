@@ -66,6 +66,12 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
       "commits into a scratch repository with cli_harness.isolated_env plus a fixed committer date, which scratch_git cannot set",
     "worker/src/it/scala/deploy/WorkflowScriptsRunnableIntegrationSpec.scala" ->
       "a read-only `git ls-files -s` of this checkout's index (the modes CI checks out), with every GIT_* variable dropped",
+    "scripts/ci/plan_precheck_build_test.py" ->
+      "asserts the argv a fake process table was handed (gh, then git): no git runs and no repository is built",
+    "scripts/ci/run_convergence_bisect_test.py" ->
+      "asserts the argv a recording seam was handed (`git checkout` of the fixtures, then the bisect tools): no git runs",
+    "scripts/ci/checkout_commit_test.py" ->
+      "asserts the git argv a recording seam was handed (init, fetch, checkout): no git runs and no repository is built",
     "scripts/ci/identity_family_nightly_test.py" ->
       "a fake `git` first on the tool's PATH that exits 0 (the cached commit is never fetched): no repository is built or run",
   )
