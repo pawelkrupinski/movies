@@ -105,11 +105,9 @@ class ProposePrTest(cli_harness.ToolCase):
         shutil.rmtree(self.path("checkout"), ignore_errors=True)
         self.git(self.work, "clone", "-q", "--depth", "1", f"file://{self.forge}", "checkout")
 
-    def propose(self, path: Optional[str] = None) -> cli_harness.Done:
-        env = {"GITHUB_ACTIONS": None, "GITHUB_SERVER_URL": self.api.url, "GITHUB_API_URL": self.api.url,
+    def propose(self, server: Optional[str] = None) -> cli_harness.Done:
+        env = {"GITHUB_ACTIONS": None, "GITHUB_SERVER_URL": server or self.api.url, "GITHUB_API_URL": self.api.url,
                "GITHUB_REPOSITORY": "other/repo", "PROPOSE_TOKEN": "s3cret", "GIT_CONFIG_GLOBAL": self.path("gitconfig")}
-        if path:
-            env["PATH"] = path
         return self.run_tool("-C", self.path("checkout"), "--repo", REPO, "--branch", BRANCH, self.path("out"), env=env)
 
     def remote(self, *args: str) -> str:
@@ -158,10 +156,8 @@ class ProposePrTest(cli_harness.ToolCase):
     def test_an_unreadable_branch_list_fails_the_run_and_never_overwrites_the_branch(self) -> None:
         self.assertEqual(0, self.propose().code)
         before = self.person_commits_to_the_branch()
-        real = shutil.which("git")
-        self.fakes.script("git", f'for a in "$@"; do [ "$a" = ls-remote ] && {{ echo "fatal: unable to access the forge" >&2; exit 128; }}; done\nexec "{real}" "$@"')
         self.clone_checkout()
-        done = self.propose()
+        done = self.propose(server="http://127.0.0.1:9")  # the forge down: nothing listens there
         self.assertNotEqual(0, done.code, done.output)
         self.assertEqual(before, self.remote("rev-parse", BRANCH))
 
