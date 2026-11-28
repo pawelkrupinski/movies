@@ -14,7 +14,9 @@ from typing import Callable, List, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import ci_machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 GH_OPTIONAL = os.path.join(HERE, "gh-optional.sh")
 
@@ -56,27 +58,16 @@ def optional_download(args: List[str]) -> bool:
     return done.stdout.strip() == "present"
 
 
-def read_marker(path: str) -> str:
-    with open(path) as handle:
-        return handle.read()
-
-
 def unpack(archive: str, into: str) -> None:
-    os.makedirs(into, exist_ok=True)
+    ci_machine.run(["mkdir", "-p", into], check=True)
     ci_machine.run(["tar", "-xzf", archive, "-C", into], check=True)
-
-
-def exporter(github_env: str) -> Callable[[str], None]:
-    def export(line: str) -> None:
-        with open(github_env, "a") as handle:
-            handle.write(line + "\n")
-    return export
 
 
 def main() -> int:
     """The composition root: the environment, gh-optional.sh, tar and the files."""
-    env = ci_machine.environment()
-    restore(env, os.getcwd(), Seams(optional_download, read_marker, unpack, exporter(env["GITHUB_ENV"]), print))
+    env, files = ci_machine.environment(), Files.here()
+    restore(env, os.getcwd(), Seams(optional_download, files.read_text, unpack,
+                                    lambda line: files.append_text(env["GITHUB_ENV"], line + "\n"), print))
     return 0
 
 

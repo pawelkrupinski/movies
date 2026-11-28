@@ -8,10 +8,14 @@ name, and scripts/ci/publish-rolling-release.sh upserts the release.
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
 import sys
 from typing import Callable, List, Mapping, Sequence
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import ci_machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 HINTS = {".apk": "set KINOWO_RELEASE_KEYSTORE_BASE64 (+ store/key secrets); unsigned builds won't install.",
          ".aab": "the bundleRelease step should have produced it."}
@@ -35,14 +39,12 @@ def publish(argv: Sequence[str], env: Mapping[str, str], exists: Callable[[str],
                 env["NOTES"], *staged])
 
 
-def copy_file(source: str, target: str) -> None:
-    shutil.copyfile(source, target)
-
-
 def main() -> int:
     """The composition root: the environment, the disk and the upsert script."""
-    return publish(sys.argv[1:], os.environ, os.path.isfile, copy_file,
-                   lambda command: subprocess.run(command).returncode, print)
+    files = Files.here()
+    return publish(sys.argv[1:], ci_machine.environment(), files.is_file,
+                   lambda source, target: files.disk.write(files.path(target), files.read_bytes(source)),
+                   lambda command: ci_machine.run(command).returncode, print)
 
 
 if __name__ == "__main__":
