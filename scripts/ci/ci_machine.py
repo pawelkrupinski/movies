@@ -12,6 +12,8 @@ import subprocess
 import time
 from typing import Callable, Mapping, MutableMapping, Optional, Sequence
 
+PIPE = subprocess.PIPE
+
 
 def environment() -> MutableMapping[str, str]:
     return os.environ

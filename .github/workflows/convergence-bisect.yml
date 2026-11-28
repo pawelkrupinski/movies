@@ -132,32 +132,7 @@ jobs:
                   GH_REPO: ${{ github.repository }}
                   RUN: ${{ inputs.run-id }}
                   SUITE: ${{ inputs.suite }}
-              run: |
-                  set -uo pipefail
-                  IFS=$'\t' read -r name branch sha url < <(gh api "repos/$GH_REPO/actions/runs/$RUN" \
-                      --jq '[.name, .head_branch, .head_sha, .html_url] | @tsv')
-                  if [ "$name" != "$SUITE" ]; then
-                      echo "::error::run $RUN is a '$name' run, not '$SUITE'"
-                      exit 1
-                  fi
-                  echo "head-sha=$sha" >> "$GITHUB_OUTPUT"
-                  echo "red-run=$url" >> "$GITHUB_OUTPUT"
-                  if [ "$branch" != main ]; then
-                      echo "run $RUN is on $branch, not main — nothing to bisect"
-                      printf 'requests=[]\ncountries=[]\nby-country={}\n' >> "$GITHUB_OUTPUT"
-                      exit 0
-                  fi
-                  mkdir -p requests
-                  # A red leg that filed no request has no artifact (absent); a failed download fails the step.
-                  present=$(scripts/ci/gh-optional.sh run download "$RUN" --pattern 'bisect-request-*' --dir requests)
-                  echo "bisect requests artifact: $present"
-                  requests=$(find requests -name '*.json' -exec cat {} + | jq -sc '.')
-                  echo "bisect requests: $requests"
-                  {
-                      echo "requests=${requests:-[]}"
-                      echo "countries=$(jq -c '[.[].country]' <<<"${requests:-[]}")"
-                      echo "by-country=$(jq -c 'map({(.country): .}) | add // {}' <<<"${requests:-[]}")"
-                  } >> "$GITHUB_OUTPUT"
+              run: python3 scripts/ci/plan_bisect_requests.py  # scripts/ci/plan_bisect_requests_test.py
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -235,33 +210,8 @@ jobs:
                   OMDB_API_KEY:     ${{ secrets.OMDB_API_KEY }}
                   KINOWO_CONVERGENCE_ENRICHMENT_FIXTURES: enrichment-${{ fromJson(needs.plan.outputs.by-country)[matrix.country].code }}
                   KINOWO_CONVERGENCE_HERMETIC: 'true'
-              run: |
-                  set -uo pipefail
-                  # Copied OUT of the checkout first: `git bisect` rewrites the working tree
-                  # under a running script, and bash reads a script as it goes.
-                  tools="$RUNNER_TEMP/bisect"; mkdir -p "$tools"
-                  cp .github/scripts/convergence-bisect.sh .github/scripts/convergence_bisect.py .github/scripts/convergence-bisect-step.sh .github/convergence-paths.txt "$tools/"
-                  export CONVERGENCE_PATHS_FILE="$tools/convergence-paths.txt"
-                  export FIRST_BAD_FILE="$tools/first-bad"
-                  # One replay of the sample at whatever commit bisect checked out: 0 green, 1 red, 125 untestable.
-                  export STEP_COMMAND="$tools/convergence-bisect-step.sh"
-                  git checkout -q -- test/resources
-                  # `|| found=$?`: the step's `bash -e` would end it on a failing `good=$(...)` line.
-                  found=0
-                  good=$("$tools/convergence-bisect.sh" last-green) || found=$?
-                  if [ "$found" -eq 1 ]; then
-                      echo "### Convergence bisect — $COUNTRY" >> "$GITHUB_STEP_SUMMARY"
-                      echo "No green $COUNTRY leg in the last 60 runs — nothing to bisect from." >> "$GITHUB_STEP_SUMMARY"
-                      exit 0
-                  elif [ "$found" -ne 0 ]; then
-                      # An unreadable run list is an outage, not "no green leg": fail, so it is seen.
-                      echo "::error::could not read the earlier $WORKFLOW runs to find the last green $COUNTRY leg"
-                      exit 1
-                  fi
-                  "$tools/convergence-bisect.sh" bisect "$good" "$BAD"
-                  if [ -s "$FIRST_BAD_FILE" ]; then
-                      echo "first-bad=$(cat "$FIRST_BAD_FILE")" >> "$GITHUB_OUTPUT"
-                  fi
+              # The tools are copied out of the checkout before `git bisect` rewrites it: scripts/ci/run_convergence_bisect_test.py
+              run: python3 scripts/ci/run_convergence_bisect.py
 
             # Handed to `tell` as a file: a matrix job's outputs are the last leg's alone.
             - name: Hand the first bad commit to the comment job

@@ -20,8 +20,6 @@ shell-decisions	scripts/jvm-gate.sh:jvm_slot_take	14
 shell-decisions	scripts/python-venv:<top>	13
 shell-function-lines	scripts/ci/bounded-step.sh:bounded_step_reap	54
 shell-nesting	infra/nix/files/heap-dumps.sh:<top>	6
-run-lines	.github/workflows/convergence-bisect.yml#bisect/Bisect-over-the-pipeline-commits-since-the-last-green-leg	21
-run-lines	.github/workflows/convergence-bisect.yml#plan/step3	24
 run-lines	.github/workflows/country-convergence-leg.yml#convergence/Check-out-the-commit	26
 run-lines	.github/workflows/country-convergence-leg.yml#convergence/Check-that-the-incremental-state-ends-where-a-whole-resolve-does	29
 run-lines	.github/workflows/country-convergence-leg.yml#convergence/Fill-the-gaps-the-last-leg-listed,-before-the-suite	19
