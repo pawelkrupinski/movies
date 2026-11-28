@@ -27,7 +27,7 @@ mutants=(
   'growth never fails @@ if unjustified:
             found = True @@ if unjustified:
             found = False'
-  'growth is judged on one trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose) @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose)'
+  'growth is judged on one trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose, net_grew=net_grew) @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose, net_grew=net_grew)'
   'an unrecorded fall passes (THE FALL LOCK) @@     if not down:
         return False @@     if True:
         return False'

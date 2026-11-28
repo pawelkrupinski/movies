@@ -55,7 +55,7 @@ mutants=(
             out.append(f"{key[0]} {key[1]} ({value}) added")'
   'a changed exemption limit is no loosening @@ elif old[key] != value: @@ elif False:'
   'a loosened exemption table never fails @@ rise_refused(rng, EXEMPTIONS_PATH, @@ False and rise_refused(rng, EXEMPTIONS_PATH,'
-  'the trailer is not read @@ return trailers.unjustified_rises(rng, path, "Coupling", rose) @@ return []'
+  'the trailer is not read @@ return trailers.unjustified_rises(rng, path, "Coupling", rose, net_grew=net_grew) @@ return []'
   'growth never fails @@ rise_refused(rng, BASELINE_PATH, @@ False and rise_refused(rng, BASELINE_PATH,'
   'a data bag or a data fan-out is no frozen kind @@ ,
           ("datafanout", "class", "data fan-out"), ("databag", "type", "data references")) @@ )'

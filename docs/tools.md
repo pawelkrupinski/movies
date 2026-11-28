@@ -104,7 +104,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/countries_disagree.py` | COUNTRIES DISAGREE: a title billed in two or more countries in the same week that one country takes as a film NO | `python3 scripts/ci/countries_disagree.py` | skill identity-investigation; 2 tools | countries_disagree_test.py | Python |
 | `scripts/ci/coupling_exemption_history.py` | The exemption rows commits added, and what admits them (coupling_ratchet.py, AN AGENT'S ROW ADDED): a specific why, | `imported` | 1 tool | - | Python |
 | `scripts/ci/coupling_exemption_table.py` | The coupling exemption table as the ratchet reads it (coupling_ratchet.py, its module docstring; | `imported` | 1 tool | - | Python |
-| `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 1 tool | - | Python |
+| `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_ratchet.py` | The coupling ratchet (the pre-push sbt check's coupling step) | `scripts/ci/coupling_ratchet.py` | hook pre-push; agentctl; skill CLAUDE.md; 14 tools | coupling_ratchet_test.py | Python |
 | `scripts/ci/coupling_reasons.py` | When an exemption's why is no SPECIFIC reason (coupling_ratchet.py, AN AGENT'S ROW ADDED; the exemption table's | `imported` | 4 tools | - | Python |
 | `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 2 tools | - | Python |
