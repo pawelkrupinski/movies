@@ -149,10 +149,14 @@ fcntl.flock(7, fcntl.LOCK_EX | fcntl.LOCK_NB)
 # timed wait meets it when the signal arrives between its acquire(False) and its try (ci-runner's python3; 3.15 waits on a
 # kqueue or pidfd first, and no longer does). On the PYTHONPATH as sitecustomize: in the mirror.py process whose role
 # $FAKE_TERM_IN_WAIT names (keeper, supervisor, daemon), the first wait on a probe (mongosh-at.sh) after the file exists
-# TERMs the process itself, once.
+# TERMs the process itself, once. With $FAKE_THREAD_WRITE_SECONDS, the daemon's stdout and stderr are as slow as a full
+# pipe for every thread but the main one (each write holds the stream's buffer lock that long), and its exit lingers a
+# moment first: a background thread still writing at the exit then aborts the daemon at once (Fatal Python error:
+# _enter_buffered_busy, exit -6), as on CI (2026-11-28, ~1 run in a few hundred there), instead of by chance.
 TERM_IN_WAIT = r"""
-import os, signal, subprocess, sys, threading
+import atexit, io, os, signal, subprocess, sys, threading, time
 ARMED = os.environ.get("FAKE_TERM_IN_WAIT", "")
+THREAD_WRITE = float(os.environ.get("FAKE_THREAD_WRITE_SECONDS") or 0)
 
 
 def role():
@@ -205,6 +209,36 @@ if ARMED:
         started(self, *args, **kwargs)
         self._waitpid_lock = Window(self)
     subprocess.Popen.__init__ = windowed
+
+
+class Pipe(io.RawIOBase):
+    # A full pipe, for every thread but the main one, in the daemon: its buffered writer holds the stream's lock throughout.
+    def __init__(self, fd):
+        super().__init__()
+        self.fd = fd
+
+    def writable(self):
+        return True
+
+    def fileno(self):
+        return self.fd
+
+    def write(self, data):
+        if threading.current_thread() is not threading.main_thread() and role() == "daemon":
+            time.sleep(THREAD_WRITE)
+        return os.write(self.fd, bytes(data))
+
+
+def linger():
+    # The exit's own moment (atexit runs before the interpreter finalizes): a thread that is going to write has begun.
+    if role() == "daemon":
+        time.sleep(0.5)
+
+
+if THREAD_WRITE:
+    sys.stdout = io.TextIOWrapper(io.BufferedWriter(Pipe(1)), line_buffering=True)
+    sys.stderr = io.TextIOWrapper(io.BufferedWriter(Pipe(2)), line_buffering=True, errors="backslashreplace")
+    atexit.register(linger)
 """
 
 
@@ -336,7 +370,9 @@ class MirrorCase(cli_harness.ToolCase):
     def mongosh_calls(self, kind: Optional[str] = None, db: Optional[str] = None) -> List[Dict[str, object]]:
         if not os.path.exists(self.path("mongosh.log")):
             return []
-        calls = [json.loads(line) for line in self.read("mongosh.log").splitlines() if line.strip()]
+        # whole lines only: a fake mongosh may be mid-append, its line not yet ended
+        complete = self.read("mongosh.log").split("\n")[:-1]
+        calls = [json.loads(line) for line in complete if line.strip()]
         return [c for c in calls if (kind is None or c["kind"] == kind) and (db is None or c["db"] == db)]
 
     def until_tailing(self, count: int = 1, db: Optional[str] = None) -> List[int]:
@@ -356,6 +392,12 @@ class MirrorCase(cli_harness.ToolCase):
         assert self.daemon is not None
         self.until("the daemon never ended", lambda: self.daemon is not None and self.daemon.poll() is not None)
         return int(self.daemon.returncode)
+
+
+class FixtureTest(MirrorCase):
+    def test_a_call_line_still_being_appended_is_not_read_yet(self) -> None:
+        self.write("mongosh.log", '{"kind": "tail", "db": "kinowo", "uri": "", "pid": 1}\n{"kind": "tail", "db": "kin')
+        self.assertEqual([1], [c["pid"] for c in self.mongosh_calls("tail")])
 
 
 class StartupTest(MirrorCase):

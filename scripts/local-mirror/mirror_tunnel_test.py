@@ -65,7 +65,8 @@ class TunnelTest(MirrorCase):
         tailers = self.until_tailing(2)
         assert self.daemon is not None
         os.kill(self.daemon.pid, signal.SIGTERM)
-        self.assertEqual(143, self.ended())
+        self.assertEqual(143, self.ended(), self.output())
+        self.assertNotIn("Exception in thread", self.output())
         for pid in tailers + self.ssh_pids():
             self.until(f"pid {pid} outlived the TERMed daemon", lambda: gone(pid))
 
@@ -87,7 +88,8 @@ class TermInWaitTest(MirrorCase):
     def armed(self) -> Dict[str, Optional[str]]:
         os.makedirs(self.path("site"))
         self.write("site/sitecustomize.py", TERM_IN_WAIT)
-        return {"PYTHONPATH": self.path("site"), "FAKE_TERM_IN_WAIT": self.path("term-in-wait")}
+        return {"PYTHONPATH": self.path("site"), "FAKE_TERM_IN_WAIT": self.path("term-in-wait"),
+                "FAKE_THREAD_WRITE_SECONDS": "3"}  # longer than the 1 s a finalizing flush waits for a stream's lock
 
     def term_in_wait(self, role: str) -> None:
         self.write("term-in-wait", role + "\n")
@@ -98,9 +100,9 @@ class TermInWaitTest(MirrorCase):
     def test_the_keeper_termed_mid_probe_closes_its_tunnel_and_ends(self) -> None:
         self.start(**self.armed())
         self.until_tailing()
-        self.term_in_wait("keeper")
         [ssh] = self.ssh_pids()
-        keeper = int(described(ssh).split()[1])
+        keeper = int(described(ssh).split()[1])  # read before arming: a TERMed keeper closes this ssh at once
+        self.term_in_wait("keeper")
         self.fired()
         self.until(f"the TERMed keeper kept its tunnel: {described(ssh)}", lambda: gone(ssh))
         self.until(f"the TERMed keeper never ended: {described(keeper)}", lambda: gone(keeper))
@@ -116,7 +118,8 @@ class TermInWaitTest(MirrorCase):
         self.term_in_wait("daemon")
         self.start(**self.armed())
         self.fired()
-        self.assertEqual(143, self.ended())
+        self.assertEqual(143, self.ended(), self.output())
+        self.assertNotIn("Exception in thread", self.output())  # a thread still writing it at the exit aborted it (-6)
         for pid in self.ssh_pids():
             self.until(f"pid {pid} outlived the TERMed daemon", lambda: gone(pid))
 

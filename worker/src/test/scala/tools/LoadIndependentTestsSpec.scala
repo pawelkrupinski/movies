@@ -85,6 +85,12 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     s"scripts/run_script_tests_tree_test.py: time.sleep(0.05)" ->
       ("the writer BESIDE the run (a co-agent's sbt writing target/): a background process making target/ again each " +
         "time the tree check moves it aside, until the case's stop file; the case waits on nothing it does"),
+    s"scripts/local-mirror/mirror_test.py: time.sleep(THREAD_WRITE)" ->
+      ("the fake full pipe the daemon's background threads write into (the TERM-in-wait hook): each write holds the " +
+        "stream's buffer lock past the 1 s a finalizing flush waits for it, the abort the case provokes, not a wait"),
+    s"scripts/local-mirror/mirror_test.py: time.sleep(0.5)" ->
+      ("the daemon's exit held open (atexit, the TERM-in-wait hook) so a background thread that would write is inside " +
+        "the fake full pipe when the interpreter finalizes: what makes the reverted code abort every run, not a wait"),
     s"scripts/ci/ci_timings_test.py: time.sleep(0.1)" ->
       "the pause inside the test's wait_until helper, which polls to a deadline and fails naming what it waited on",
     "scripts/lib/harness/cli_harness_test.py: wall = time.monotonic() - started" ->
