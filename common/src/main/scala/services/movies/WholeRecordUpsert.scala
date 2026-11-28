@@ -21,14 +21,20 @@ import org.mongodb.scala.{MongoCollection, ObservableFuture, SingleObservableFut
  *  @param slotsForStorage the repository's [[MovieRepository.slotsForStorage]] — what of a record's slots `movies`
  *                         keeps under the split. */
 private[movies] final class WholeRecordUpsert(
-  movies:          MongoCollection[StoredMovieDto],
-  screenings:      Option[ScreeningsRepository],
-  slots:           Option[SlotsRepository],
-  slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
-  stamps:          tools.MonotonicStampSequence,
-  writeMetrics:    RepositoryWriteMetrics,
-  logger:          play.api.Logger
+  val movies:          MongoCollection[StoredMovieDto],
+  val screenings:      Option[ScreeningsRepository],
+  val slots:           Option[SlotsRepository],
+  val slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
+  val stamps:          tools.MonotonicStampSequence,
+  val writeMetrics:    RepositoryWriteMetrics,
+  val logger:          play.api.Logger
 ) {
+
+  /** Replace the stored row `id` with `merged` when it is still the document `asRead`, never inserting: false when it
+   *  changed since (or is gone) — [[services.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
+  def replaceIfUnchanged(id: String, key: String, merged: MovieRecord, asRead: org.bson.BsonDocument): Boolean =
+    services.MongoGuard.replaceIfUnchanged(movies, services.MongoGuard.wholeUnchanged(org.mongodb.scala.bson.BsonString(id), asRead),
+      StoredMovieDto.fromDomain(id, key, merged, stamps.next()), MovieRepository.WriteTimeout, insert = false)
 
   /** Write the film `film` as `e` into `movies` and its side collections — see [[MovieRepository.upsert]]. */
   def upsert(film: FilmId, cacheKey: CacheKey, e: MovieRecord): WriteOutcome = {
