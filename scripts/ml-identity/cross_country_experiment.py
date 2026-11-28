@@ -10,6 +10,7 @@ Run: python3 -I -B scripts/ml-identity/cross_country_experiment.py <repo root> <
 import collections
 import os
 import sys
+from typing import Optional
 
 ROOT, DATA = sys.argv[1], sys.argv[2]
 sys.path.insert(0, os.path.join(ROOT, "scripts/ci"))
@@ -113,26 +114,31 @@ ambiguous = collections.Counter()
 def donors_of(l, director_only, raw_only=False):
     found = {}
     for keys in ([title_key(l["r"])], [title_key(l["o"])] if l["o"] and not raw_only else []):
-        for k in keys:
-            for m in index.get(k, []):
-                if m["cc"] != l["cc"] and m["f"] and m["backed"] and (m["backed"] == "director" or not director_only) and overlap(l, m):
-                    found.setdefault(m["f"], []).append(m)
+        for m in (m for k in keys for m in index.get(k, []) if eligible_donor(m, l, director_only)):
+            found.setdefault(m["f"], []).append(m)
         if found:
             return found
     return found
 
 
+def eligible_donor(m: X.Listing, l: X.Listing, director_only: bool) -> bool:
+    """Whether another country's backed listing `m` may donate its film to `l`."""
+    return bool(m["cc"] != l["cc"] and m["f"] and m["backed"] and (m["backed"] == "director" or not director_only)
+                and overlap(l, m))
+
+
 def bucket(old, new, ov, nv):
     kind = "fill" if old is None else ("drop" if new is None else "switch")
+    return kind, outcome(new, ov, nv)
+
+
+def outcome(new: Optional[str], ov: Optional[str], nv: Optional[str]) -> str:
+    """What a moved take did, by the verdicts on the old film (ov) and the new one (nv)."""
     if ov == "wrong":
-        return kind, ("cure" if nv == "right" or new is None else f"wrong->{nv or 'unjudged'}")
+        return "cure" if nv == "right" or new is None else f"wrong->{nv or 'unjudged'}"
     if ov == "right":
-        return kind, "right lost"
-    if nv == "wrong":
-        return kind, "new wrong"
-    if nv == "right":
-        return kind, "gained right"
-    return kind, "unjudged moved"
+        return "right lost"
+    return {"wrong": "new wrong", "right": "gained right"}.get(nv or "", "unjudged moved")
 
 
 for l in listings:

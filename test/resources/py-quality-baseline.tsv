@@ -30,8 +30,6 @@ cognitive	scripts/label-lookup:blame	15
 cognitive	scripts/linux-tree-sync.py:main	11
 cognitive	scripts/linux-tree-sync.py:prune	11
 cognitive	scripts/listing_history.py:parse_change	15
-cognitive	scripts/ml-identity/cross_country_experiment.py:bucket	11
-cognitive	scripts/ml-identity/cross_country_experiment.py:donors_of	17
 cognitive	scripts/ops/dumpheap.py:attach	13
 cognitive	scripts/rule_firing_prod.py:render	12
 cyclomatic	scripts/adopt_ci_budgets.py:adopt	12
@@ -46,7 +44,6 @@ cyclomatic	scripts/identity_boot_cost.py:compare	14
 cyclomatic	scripts/identity_slice_diff.py:main	12
 cyclomatic	scripts/listing_history.py:_change_line	11
 cyclomatic	scripts/listing_history.py:parse_change	15
-cyclomatic	scripts/ml-identity/cross_country_experiment.py:donors_of	13
 cyclomatic	scripts/unmatched_census.py:census	14
 cyclomatic	scripts/unmatched_census.py:main	11
 pyright	infra/bin/backtest-alerts-local	121
