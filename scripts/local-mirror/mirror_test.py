@@ -70,9 +70,11 @@ def answer(default):
                 return lines[0]
     return default
 def hang():
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    while True:
-        signal.pause()
+    # TERM blocked, then waited for: one that landed before this point stays pending and ends the wait at once (a handler
+    # installed before a blocking pause() loses a TERM landing in between, and the wait never ends)
+    signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    signal.sigwait({signal.SIGTERM})
+    sys.exit(143)
 if kind == "ping":
     exit(1 if os.path.exists(os.path.join(work, "ping-fails")) else 0)
 if kind == "list":
@@ -84,9 +86,15 @@ if said in ("stream", "hang"):
 exit(int(said))
 '''
 # ssh: the forward's local end listens (or fails as ExitOnForwardFailure would), and takes each probe's connection until
-# TERMed (a backlog of probes never accepted would fill, and the port stop answering)
+# TERMed (a backlog of probes never accepted would fill, and the port stop answering). TERM is blocked process-wide and
+# taken by a thread waiting for it, so one landing at any point of the setup stays pending rather than lost.
 SSH = r'''
-import signal, socket
+import signal, socket, threading
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+def end_on_term():
+    signal.sigwait({signal.SIGTERM})
+    os._exit(143)
+threading.Thread(target=end_on_term, daemon=True).start()
 work = env["FAKE_WORK"]
 with open(os.path.join(work, "ssh.pids"), "a") as f:
     f.write(f"{os.getpid()}\n")
@@ -101,7 +109,6 @@ try:
     server.listen(64)
 except OSError:
     exit(255)
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 while True:
     server.accept()[0].close()
 '''

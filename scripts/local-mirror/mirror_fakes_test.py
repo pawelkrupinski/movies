@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# script-test-reads: scripts/local-mirror/mirror_test.py scripts/lib/harness/cli_harness.py
+"""The fake mongosh and ssh of mirror_test.py end on a TERM that landed before they began to wait for it.
+Run: python3 scripts/local-mirror/mirror_fakes_test.py
+"""
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import unittest
+from typing import List
+
+from mirror_test import MirrorCase
+
+
+class FakeTermTest(MirrorCase):
+    def termed_before_it_waits(self, fake: str, args: List[str]) -> int:
+        """The exit status of `fake` started with TERM blocked and TERM already sent: the signal is pending before the
+        fake can install anything, the window of a TERM landing between its setup and its wait."""
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+        try:
+            proc = subprocess.Popen([os.path.join(self.fakes.bin, fake), *args], env=self.env(self.daemon_env()),
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        finally:
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
+        self.spawned.append(proc)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            return proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail(f"the fake {fake} outlived a TERM that landed before its wait")
+
+    def test_the_fake_mongosh_ends_on_a_term_that_landed_before_its_wait(self) -> None:
+        self.assertEqual(143, self.termed_before_it_waits("mongosh", ["--file", "tail.js"]))
+
+    def test_the_fake_ssh_ends_on_a_term_that_landed_before_its_wait(self) -> None:
+        self.assertEqual(143, self.termed_before_it_waits("ssh", ["-L", f"{self.tunnel_port}:prod:27017"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
