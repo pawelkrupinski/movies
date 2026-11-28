@@ -65,3 +65,13 @@ def spawn_detached(argv: Sequence[str]) -> None:
     """Starts a command in a session of its own, its output discarded, and does not wait for it."""
     subprocess.Popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
+
+
+def background(argv: Sequence[str]) -> Callable[[], None]:
+    """Starts a command beside the caller and hands back what ends it (its process, not a group)."""
+    process = subprocess.Popen(list(argv))
+
+    def stop() -> None:
+        process.terminate()
+        process.wait()
+    return stop

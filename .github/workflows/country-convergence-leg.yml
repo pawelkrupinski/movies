@@ -657,28 +657,7 @@ jobs:
             - name: Pack ${{ inputs.country }}'s corpus
               if: inputs.mode == 'record' && matrix.phase == 'convergence'
               shell: bash
-              run: |
-                  set -euo pipefail
-                  mkdir -p scrape-archive
-                  # prod's pins and filed family answers (ProdIdentityInputs), its model's accepted listings (ProdListings)
-                  # and the TMDB store, question memory and venue pages it read (ProdLookupInputs), for the live drift
-                  # check's whole resolve, and the listings its model keeps for their facts alone (ProdRetained), every row's
-                  # model input beside the corpus: packed when the recorder read them, which it does not fail the corpus over
-                  inputs=()
-                  for f in "prod-pins-${{ inputs.code }}.json" "prod-family-answers-${{ inputs.code }}.json.gz" \
-                      "prod-listings-${{ inputs.code }}.json.gz" "prod-lookups-${{ inputs.code }}.json.gz" \
-                      "prod-retained-${{ inputs.code }}.json.gz"; do
-                      [ ! -f "test/resources/fixtures/corpus/$f" ] || inputs+=("test/resources/fixtures/corpus/$f")
-                  done
-                  tar -czf "scrape-archive/scrapes-${{ inputs.code }}.tar.gz" \
-                      "test/resources/fixtures/corpus/cinema-scrapes-${{ inputs.code }}.json.gz" \
-                      "test/resources/fixtures/corpus/prod-coverage-${{ inputs.code }}.json" \
-                      "test/resources/fixtures/corpus/prod-films-${{ inputs.code }}.json.gz" \
-                      "test/resources/fixtures/corpus/cinema-scrapes-${{ inputs.code }}-sample.json.gz" \
-                      "test/resources/fixtures/corpus/prod-coverage-${{ inputs.code }}-sample.json" \
-                      "test/resources/fixtures/corpus/prod-films-${{ inputs.code }}-sample.json.gz" \
-                      ${inputs[@]+"${inputs[@]}"}
-                  ls -l scrape-archive/
+              run: python3 scripts/ci/pack_corpus.py "${{ inputs.code }}"  # scripts/ci/pack_corpus_test.py
 
             # Every later leg's corpus: the hermetic legs replay a pinned run's
             # `scrape-fixtures-<code>`, and the provenance diff the last green one's.
@@ -758,30 +737,10 @@ jobs:
                   DECODO_PROXY_USER: ${{ secrets.DECODO_PROXY_USER }}
                   DECODO_PROXY_PASS: ${{ secrets.DECODO_PROXY_PASS }}
                   FILL_SECONDS:     90
+              # The sbt is ended by the step itself, inside its 5 minutes: scripts/ci/run_fill_gaps_test.py
               run: |
                   . scripts/ci/bounded-step.sh
-                  set -uo pipefail
-                  . scripts/tool-conventions.sh # bounded
-                  started=$(date +%s)
-                  until=$(( $(date +%s) + FILL_SECONDS ))
-                  list="$RUNNER_TEMP/fill-refetch.tsv"
-                  count=$(.github/scripts/convergence-fill.sh gaps "${{ inputs.code }}" "$KINOWO_CONVERGENCE_PIN_CORPUS_RUN" "$list") || exit 1
-                  if [ "${count:-0}" -eq 0 ]; then
-                      echo "[fill] the last leg listed no fetchable gap of this pair — nothing to fetch"
-                      exit 0
-                  fi
-                  fixtures="$GITHUB_WORKSPACE/test/resources/fixtures"
-                  out="$RUNNER_TEMP/fill-out"
-                  # As every sbt run of a leg: the runner's whole CPU beside it, on the caller's heap ceiling.
-                  scripts/ci/cpu-sampler.sh 15 & sampler=$!; trap 'kill "$sampler"' EXIT
-                  read -ra jvm <<< "$JVM_OPTIONS"
-                  mkdir -p fill-upload-source
-                  # ENDED BY THE STEP ITSELF, inside its 5 minutes: the runner abandons a step at its timeout without
-                  # ending it, and this sbt compiled on beside the suite's in the same target/ (run #1880's germany row:
-                  # "value forCountry is not a member" of a class both had; scripts/ci/stop-stray-sbt.sh).
-                  bounded $(( started + 280 - $(date +%s) )) \
-                  sbt -J-Xmx${{ inputs.heap }} "${jvm[@]}" -J-Djdk.http.auth.tunneling.disabledSchemes= "worker/Fixtures/runMain scripts.FillMissingFixtures ${{ inputs.code }} $list $fixtures $out/test/resources/fixtures $until fill-upload-source/refused.tsv"
-                  .github/scripts/convergence-fill.sh pack "$out" fill-upload-source/fill.tar.zst
+                  python3 scripts/ci/run_fill_gaps.py "${{ inputs.code }}" "${{ inputs.heap }}"
 
             # A timed-out step's processes run on: end them before anything after it reads the workspace (bounded-step.sh).
             - name: End what a timed-out step left running
@@ -907,55 +866,16 @@ jobs:
               if: "!startsWith(matrix.phase, 'takes')"
               shell: bash
               timeout-minutes: ${{ (matrix.phase == 'convergence' || matrix.phase == 'next-day') && inputs.suite-timeout-minutes || inputs.order-suite-timeout-minutes }}
+              # The guard, the teed log, the recording's red: scripts/ci/run_convergence_suite_test.py
               run: |
                   . scripts/ci/bounded-step.sh
-                  set -o pipefail
-                  # When the suite started, for "Say whether the suite ran out of time" below.
-                  date +%s > "$RUNNER_TEMP/suite-started"
-                  # A recording's shape specs, above, wrote their JUnit XML here; the report below is this suite's.
-                  rm -rf target/test-reports/unit
-                  # This sbt the build's only writer: a JVM a timed-out step (the fill, a capture) left compiling into
-                  # the same target/ makes zinc's class files and analysis disagree, and the compile fails on members
-                  # the sources have (run #1880). Never a retry: whatever fails after this is the code's.
-                  scripts/ci/stop-stray-sbt.sh
-                  # The runner's whole CPU beside the phase log's JVM-only number (cpu-sampler.sh), and which
-                  # collections Mongo's share of it goes to (mongo-top.sh).
-                  scripts/ci/cpu-sampler.sh 15 & sampler=$!; trap 'kill "$sampler"' EXIT
-                  scripts/ci/mongo-top.sh start || true
-                  profile=()
-                  if [ "${{ inputs.profile }}" = true ]; then
-                      profile=("-J-XX:StartFlightRecording=filename=convergence.jfr,settings=profile,dumponexit=true" "-J-XX:FlightRecorderOptions=stackdepth=1024")
-                  fi
-                  read -ra jvm <<< "$JVM_OPTIONS"
-                  # Under the memory guard (scripts/ci/memory-guard.sh): it ends the suite's process tree before the
-                  # runner runs out of memory, and the step fails naming why. A US order row's runner starved 49
-                  # minutes in instead -- "lost communication with the server", the step's timeout never firing, the
-                  # job's whole log gone (Identity model convergence #1262; US rows peak at 12-14 GB of 16).
-                  guard_reason="$RUNNER_TEMP/suite-memory-guard.txt"
-                  rm -f "$guard_reason"
-                  ( sbt -J-Xmx${{ inputs.heap }} "${jvm[@]}" "${profile[@]}" -J-Djdk.http.auth.tunneling.disabledSchemes= ${{ matrix.phase == 'convergence' && inputs.command || matrix.phase == 'next-day' && inputs.next-day-command || inputs.order-command }} 2>&1 | tee convergence.log ) &
-                  suite_pid=$!
-                  MEMORY_GUARD_LABEL="${{ inputs.country }} ${{ matrix.phase }} memory guard" scripts/ci/memory-guard.sh "$suite_pid" "$guard_reason" convergence.log &
-                  guard=$!
-                  wait "$suite_pid" || suite=$?
-                  . scripts/ci/memory-guard-stop.sh
-                  memory_guard_stop "$guard" "$guard_reason"
-                  if [ -s "$guard_reason" ]; then
-                      echo "::error::the ${{ inputs.country }} ${{ matrix.phase }} suite was ended before the runner ran out of memory: $(cat "$guard_reason")"
-                      [ "${suite:-0}" != 0 ] || suite=1
-                  fi
-                  # What the leg left in Mongo — the size a RAM-backed mongod would have to hold, and where its
-                  # time went — on a red suite too, which is when it is read; then the suite's own verdict.
-                  scripts/ci/mongo-exec.sh du -sh /data/db || true
-                  scripts/ci/mongo-top.sh report || true
-                  if [ "${suite:-0}" != 0 ] && [ "$RECORDING" = true ]; then
-                      echo "failed=true" >> "$GITHUB_OUTPUT"
-                      echo "::warning::the recording's suite failed (exit $suite) -- no verdict over live fallbacks; Verify scrape recording judges the code on this recording"
-                      exit 0
-                  fi
-                  exit "${suite:-0}"
+                  python3 scripts/ci/run_convergence_suite.py
               env:
                   RECORDING:        ${{ inputs.mode == 'record' }}
+                  SUITE_LABEL:      ${{ inputs.country }} ${{ matrix.phase }}
+                  SUITE_COMMAND:    ${{ matrix.phase == 'convergence' && inputs.command || matrix.phase == 'next-day' && inputs.next-day-command || inputs.order-command }}
+                  HEAP:             ${{ inputs.heap }}
+                  PROFILE:          ${{ inputs.profile }}
                   # The spec builds this country's TitleNormalizer itself; naming the
                   # country here too means anything that reads the environment
                   # directly (`Country.fromEnv`) agrees with it rather than
@@ -1229,42 +1149,10 @@ jobs:
                   DRIFT_STORE: ${{ inputs.takes-no-store != true && inputs.takes-no-store != 'true' && 'identity-drift' || '' }}
                   # A profiled dispatch profiles a replay, never the head's stored replay of the same inputs.
                   DRIFT_FRESH: ${{ inputs.profile }}
+              # The seeds, the A/A passes and the verdict's reasons: scripts/ci/run_drift_row_test.py
               run: |
                   . scripts/ci/bounded-step.sh
-                  if [ -n "$DRIFT_EXPLORE" ]; then
-                      DRIFT_SEED_LIST=$(python3 scripts/ci/drift_explorer.py pick --cc "${{ inputs.code }}" --count "$DRIFT_EXPLORE" --salt "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DRIFT_ROW")
-                  else row=${DRIFT_ROW#takes-drift-}; case $row in aa-pass*) row=1 ;; esac
-                      DRIFT_SEED_LIST=$(python3 scripts/ci/drift_seeds.py seeds --cc "${{ inputs.code }}" --row "$row" --pins "$DRIFT_PINS")
-                  fi
-                  # THE A/A PASSES (scripts/ci/harness_aa.py, review 2026-11-06 P5): the head against ITSELF -- base = head, so
-                  # nothing is replayed at a base -- storing nothing (the takes-drift-1 row stores the head's flips), each
-                  # pass one replay of the row-1 seeds, side by side; Identity takes' `takes-drift-aa` job compares the two, red
-                  # only when they differ: the harness's own fault.
-                  case $DRIFT_ROW in takes-drift-aa-pass*) export DRIFT_BASE=$GITHUB_SHA DRIFT_STORE="" ;; esac
-                  [ -n "$DRIFT_SEED_LIST" ] \
-                      || { echo "::error title=identity drift (${{ inputs.code }})::no seed for $DRIFT_ROW from pins '$DRIFT_PINS' or drift-gate-seeds.tsv -- nothing was judged"; exit 2; }
-                  export DRIFT_SEED_LIST DRIFT_SEED="${DRIFT_SEED_LIST// /,}"
-                  # A profiled dispatch: a JFR profile of every JVM the replay starts (scripts/ci/jfr-every-jvm.sh).
-                  [ "${{ inputs.profile }}" = true ] && . scripts/ci/jfr-every-jvm.sh
-                  echo "$DRIFT_ROW (${{ inputs.code }}) replays its fixed seed(s) $DRIFT_SEED_LIST (pins '$DRIFT_PINS'; drift-gate-seeds.tsv), judged against its base"
-                  code=0; scripts/ci/identity-drift-check.sh "${{ inputs.code }}" "$RUNNER_TEMP/identity-drift" || code=$?
-                  if [[ $DRIFT_ROW == takes-drift-aa-pass* ]]; then
-                      aa=0; python3 scripts/ci/harness_aa.py judge --cc "${{ inputs.code }}" --code "$code" --verdict "$RUNNER_TEMP/identity-drift/verdict.txt" || aa=$?
-                      [ "$aa" = 0 ] || echo "harness A/A, seed $DRIFT_SEED: $(cat "$RUNNER_TEMP/identity-drift/verdict.txt" 2>/dev/null || echo 'could not run')" > "$RUNNER_TEMP/leg-verdict-why"
-                      exit "$aa"
-                  fi
-                  repro=$(cat "$RUNNER_TEMP/identity-drift/reproduce.txt" 2>/dev/null || echo "IdentityDrift ${{ inputs.code }} --seed $DRIFT_SEED")
-                  case $code in
-                      0) ;;
-                      1) verdict=$(cat "$RUNNER_TEMP/identity-drift/verdict.txt" 2>/dev/null || echo 'divergences, or flips the change adds over its base')
-                         echo "seed $DRIFT_SEED: $verdict -- reproduce: $repro" > "$RUNNER_TEMP/leg-verdict-why"
-                         echo "::error title=identity drift (${{ inputs.code }}, seed $DRIFT_SEED)::$verdict -- each named in the step log; reproduce: $repro" ;;
-                      # the check's own reason when it gave one (the memory guard's, a base that wrote nothing)
-                      *) why=$(cat "$RUNNER_TEMP/identity-drift/verdict.txt" 2>/dev/null || echo 'the drift replay could not run, so nothing was judged')
-                         echo "seed $DRIFT_SEED: $why" > "$RUNNER_TEMP/leg-verdict-why"
-                         echo "::error title=identity drift (${{ inputs.code }}, seed $DRIFT_SEED)::$why -- see the step log" ;;
-                  esac
-                  exit "$code"
+                  python3 scripts/ci/run_drift_row.py "${{ inputs.code }}" "${{ inputs.profile }}"
             # A timed-out step's processes run on: end them before anything after it reads the workspace (bounded-step.sh).
             - name: End what a timed-out step left running
               if: always()
