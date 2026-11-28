@@ -165,6 +165,7 @@ scripts/identity_fetch_recording.py
 .github/scripts/kick-convergence.sh
 .github/scripts/pack-enrichment-tree.sh
 .github/scripts/restore-enrichment-tree.sh
+.github/scripts/row-checkout-test.sh
 .github/scripts/unpack-fixture-archive.sh
 .github/workflows/ci.yml
 .github/workflows/country-convergence-leg.yml
@@ -174,6 +175,7 @@ scripts/identity_fetch_recording.py
 .github/workflows/main.yml
 scripts/ci/build-image.sh
 scripts/ci/cache-marker.sh
+scripts/ci/checkout_commit.py
 scripts/ci/ci-row-scope.sh
 scripts/ci/ci-timings
 scripts/ci/ci_trends.py
@@ -273,6 +275,7 @@ scripts/local-mirror/freshness
 scripts/local-mirror/service.sh
 scripts/read-model-snapshot-inputs.sh
 scripts/sbt-warm
+scripts/scratch-git.sh
 scripts/shell-spec.sh
 scripts/stall-report.sh
 scripts/title-trace

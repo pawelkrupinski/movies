@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
+from processes import tool_python  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 FILL = os.path.join(ROOT, ".github/scripts/convergence-fill.sh")
@@ -46,7 +47,7 @@ def fill(argv: Sequence[str], env: Mapping[str, str], files: Files, capture: Cal
     stop_sampling = background([CPU_SAMPLER, "15"])
     try:
         files.make_directories("fill-upload-source")
-        status = stream(["python3", "-I", "-B", BOUNDED, str(started + STEP_SECONDS - int(clock())), "sbt", f"-J-Xmx{heap}",
+        status = stream([*tool_python.isolated(BOUNDED, str(started + STEP_SECONDS - int(clock()))), "sbt", f"-J-Xmx{heap}",
                          *env.get("JVM_OPTIONS", "").split(), "-J-Djdk.http.auth.tunneling.disabledSchemes=",
                          f"worker/Fixtures/runMain scripts.FillMissingFixtures {code} {listing} {fixtures} "
                          f"{out}/test/resources/fixtures {until} fill-upload-source/refused.tsv"])

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The convergence row's "Check out the commit" step (.github/workflows/country-convergence-leg.yml), run as written
-# against a local origin: a fetch that hangs is ended and asked again, a branch is checked out by name, a workspace a
-# self-hosted runner left behind is emptied first, and a fetch that never succeeds fails the step.
+# The convergence row's "Check out the commit" step (.github/workflows/country-convergence-leg.yml: scripts/ci/checkout_commit.py,
+# downloaded by the step's curl), run against a local origin: a fetch that hangs is ended and asked again, a branch is
+# checked out by name, a workspace a self-hosted runner left behind is emptied first, and a fetch that never succeeds
+# fails the step.
 #
 # Why the step exists: GitHub's git server left some of a run's simultaneous depth-1 fetches silent for 5-7 minutes
 # (run 41872808505: 10 of 18 rows), which actions/checkout waits out with no bound of its own.
@@ -14,13 +15,10 @@ printf '\033[36m▸\033[0m country-convergence-leg.yml: Check out the commit\n'
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The step's `run:` block, its indentation taken off: every line after `run: |` indented deeper than `run:` itself.
-awk '
-  /^ *- name: Check out the commit$/ { in_step = 1; next }
-  in_step && /^ *run: \|$/ { match($0, /^ */); indent = RLENGTH; in_run = 1; next }
-  in_run { match($0, /^ */); if ($0 != "" && RLENGTH <= indent) exit; print substr($0, indent + 3) }
-' "$leg" > "$work/step.sh"
-check "the leg has the step" "yes" "$([ -s "$work/step.sh" ] && echo yes || echo no)"
+# The step's script, as the step runs it: a file on its own (the workflow's curl fetches it from the contents API, which a
+# local origin has no equivalent of), and the step's own curl line is held to name it.
+cp "$REPO_ROOT/scripts/ci/checkout_commit.py" "$work/step.py"
+check "the leg downloads and runs the script" yes "$([ "$(grep -c 'checkout_commit.py' "$leg")" -ge 2 ] && echo yes || echo no)"
 
 # The origin: one commit on main, served from disk as $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.
 scratch_repo "$work/src" -b main
@@ -60,7 +58,7 @@ run_step() {
   mkdir -p "$ws"
   (cd "$ws" && spec_bounded "$(command -v env)" PATH="$work/bin:$PATH" GITHUB_WORKSPACE="$ws" GITHUB_SERVER_URL="file://$work/server" \
       GITHUB_REPOSITORY=movies.git GITHUB_SHA="$sha" GITHUB_REF="$ref" CHECKOUT_TOKEN=token "$@" \
-      bash "$work/step.sh" > "$work/out" 2>&1)
+      python3 "$work/step.py" > "$work/out" 2>&1)
   echo $?
 }
 

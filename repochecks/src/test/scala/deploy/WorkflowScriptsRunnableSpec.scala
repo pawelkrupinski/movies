@@ -154,6 +154,18 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
     withClue("a run step fetching and checking out this repository is a checkout of it: ") {
       localActionsOutsideCheckout("ci.yml (own)", ownCheckout) shouldBe empty
     }
+    val scriptCheckout =
+      """    runs-on: ubuntu-22.04
+        |    steps:
+        |        - name: Check out the commit
+        |          run: |
+        |              curl -fsSL -o "$RUNNER_TEMP/checkout_commit.py" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/ci/checkout_commit.py?ref=$GITHUB_SHA"
+        |              python3 "$RUNNER_TEMP/checkout_commit.py"
+        |        - uses: ./.github/actions/report-timings
+        |""".stripMargin
+    withClue("a run step downloading and running the checkout script is a checkout of this repository: ") {
+      localActionsOutsideCheckout("ci.yml (script)", scriptCheckout) shouldBe empty
+    }
   }
 
   "the check" should "go red on a script without its executable bit, without a shebang, or missing" in {
@@ -341,12 +353,15 @@ object WorkflowScriptsRunnableSpec {
 
   /** Whether `step` checks this repository out into the workspace: actions/checkout with no `repository:` and no
    *  `path:`, or a `run:` that fetches this repository into the workspace and checks it out itself (the convergence
-   *  rows' "Check out the commit", which bounds each fetch attempt as actions/checkout cannot). */
+   *  rows' "Check out the commit", which bounds each fetch attempt as actions/checkout cannot: it downloads
+   *  `scripts/ci/checkout_commit.py` and runs it). */
   private def checksOutThisRepository(step: String): Boolean =
     (value(step, "uses").exists(_.startsWith("actions/checkout@")) && value(step, "repository").isEmpty &&
       value(step, "path").isEmpty) ||
-      (value(step, "run").nonEmpty && step.contains(OwnCheckoutRemote) && step.contains("git checkout "))
+      (value(step, "run").nonEmpty && step.contains(OwnCheckoutRemote) && step.contains("git checkout ")) ||
+      (value(step, "run").nonEmpty && step.contains(OwnCheckoutScript))
   private val OwnCheckoutRemote = "git remote add origin \"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY\""
+  private val OwnCheckoutScript = "python3 \"$RUNNER_TEMP/checkout_commit.py\""
 
   /** Whether `job`'s checkout of this repository (its last) holds the file `path`: a whole checkout holds every file; a
    *  sparse one, cone mode, everything under a listed directory and every file at the root or directly inside a listed
