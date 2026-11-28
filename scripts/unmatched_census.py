@@ -158,22 +158,32 @@ def census(country: str, dump: Json, patterns: Sequence[Pattern[str]], verdicts:
     by_film = {(verdict['country'], verdict['filmId']): verdict for verdict in verdicts}
     by_title = {(verdict['country'], verdict['title'].casefold()): verdict for verdict in verdicts if verdict['title']}
     clusters = clusters_of(dump)
-    listings_by_basis = collections.Counter()
-    for cluster in clusters.values():
-        listings_by_basis.update(cluster['bases'])
     events, others = event_tally(clusters, patterns)
     for cluster in others:
         cluster['verdict'] = verdict_for(country, cluster, by_film, by_title)
-    judged = [cluster for cluster in others if cluster['verdict']]
-    exhaustive = len(judged) == len(others)
-    other_listings = sum(cluster['listings'] for cluster in others)
+    return {**cluster_figures(dump, clusters), 'events': events, **verdict_figures(country, dump, others, watch)}
+
+
+def cluster_figures(dump: Json, clusters: Json) -> Json:
+    """The listings and clusters counted, and how each basis decided them."""
+    listings_by_basis: collections.Counter[str] = collections.Counter()
+    for cluster in clusters.values():
+        listings_by_basis.update(cluster['bases'])
     return {
         'listings': sum(cluster['listings'] for cluster in clusters.values()),
         'clusters': len(clusters),
         'all_listings': len(dump['listings']),
         'listings_by_basis': dict(listings_by_basis),
         'clusters_by_basis': dict(collections.Counter(cluster['basis'] for cluster in clusters.values())),
-        'events': events,
+    }
+
+
+def verdict_figures(country: str, dump: Json, others: List[Json], watch: List[Tuple[str, str]]) -> Json:
+    """The clusters that are no event, how many are judged, and the watched titles."""
+    judged = [cluster for cluster in others if cluster['verdict']]
+    exhaustive = len(judged) == len(others)
+    other_listings = sum(cluster['listings'] for cluster in others)
+    return {
         'other_listings': other_listings,
         'other_clusters': len(others),
         'judged_clusters': len(judged),
@@ -296,6 +306,11 @@ def census_of(arguments: argparse.Namespace, country: str, patterns: Sequence[Pa
     return census(country, dump, patterns, verdicts, watch)
 
 
+def watched_rows(path: str) -> List[Tuple[str, str]]:
+    """(country, title) of each watched title of the TSV."""
+    return [(row[0].upper(), row[1]) for row in read_rows(path) if len(row) > 1 and row[0] != 'country']
+
+
 def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--countries', default=','.join(COUNTRIES))
@@ -333,7 +348,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     countries = [country.strip().upper() for country in arguments.countries.split(',') if country.strip()]
     patterns = read_patterns(arguments.event_patterns)
     verdicts = read_verdicts(arguments.verdicts)
-    watch = [(row[0].upper(), row[1]) for row in read_rows(arguments.watch) if len(row) > 1 and row[0] != 'country']
+    watch = watched_rows(arguments.watch)
     results = {country: census_of(arguments, country, patterns, verdicts, watch) for country in countries}
     if emit_clusters(arguments, results):
         return 0

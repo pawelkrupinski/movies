@@ -9,7 +9,7 @@ Each TSV is scripts.IdentitySlice's `--out` (header: selector key venue rawTitle
 blocker runnerUp verdict explanation); the verdicts are its `verdict` column, judged by the slice itself."""
 import os
 import sys
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), part) for part in ("ci", "lib")]
 from identity_takes import OUTCOMES, outcome, table  # noqa: E402
@@ -50,18 +50,19 @@ def main(argv, files: Files):
     keys = sorted(set(base) | set(head))
     moves = [(k, base.get(k), head.get(k)) for k in keys
              if (base.get(k) or {}).get("film") != (head.get(k) or {}).get("film")]
-    tally = {}
     print(f"\n{len(keys)} listing(s) decided; {len(moves)} moved between {base_name} and {head_name}")
-    for kind in OUTCOMES:
-        of_kind = [m for m in moves if classify(m[1], m[2]) == kind]
-        tally[kind] = len(of_kind)
-        if not of_kind:
-            continue
+    tally = {kind: print_outcome(kind, [m for m in moves if classify(m[1], m[2]) == kind]) for kind in OUTCOMES}
+    print("\nTALLY " + ", ".join(f"{k} {v}" for k, v in tally.items()))
+    return 0
+
+
+def print_outcome(kind: str, of_kind: List[Tuple[Any, ...]]) -> int:
+    """The moves of one outcome kind, headed by it; how many there are."""
+    if of_kind:
         print(f"\n{kind.upper()} ({len(of_kind)}):")
         for _k, a, b in of_kind:
             print_move(a, b)
-    print("\nTALLY " + ", ".join(f"{k} {v}" for k, v in tally.items()))
-    return 0
+    return len(of_kind)
 
 
 if __name__ == "__main__":
