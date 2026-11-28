@@ -111,3 +111,4 @@
 58	scripts/ci/stop-stray-sbt.sh	
 98	scripts/recording-diff	
 150	scripts/own-mongod.sh	
+122	scripts/mobile-release.sh	

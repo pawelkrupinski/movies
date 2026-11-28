@@ -8,7 +8,7 @@
 # Nothing in the build fails when they disagree (Xcode is happy with any
 # MARKETING_VERSION), so this is the only thing standing between a bump that
 # touched one copy and two store pages that disagree. Run by the iOS workflow
-# on every PR and by scripts/mobile-release-test.sh locally.
+# on every PR and by scripts/mobile_release_test.py locally.
 #
 #   scripts/mobile-version-check.sh [mobile-version.txt] [project.pbxproj]
 #
