@@ -116,6 +116,13 @@ class LinuxTest(ScriptTestsCase):
         done = self.linux("scripts/ci", env={"NO_IMAGE": "1", "MIRROR_LOST": "no space left on device"})
         self.assertEqual((2, 1), (done.code, self.calls("^build ")))
 
+    def test_the_image_can_build_a_venv_for_a_test_that_requires_a_python_package(self) -> None:
+        # Ubuntu's python3 has no ensurepip without python3-venv, so scripts/python-venv failed in the container.
+        with open(os.path.join(ROOT, "scripts/run-script-tests")) as f:
+            recipe = re.search(r"LINUX_IMAGE_RECIPE = r'''(.*?)'''", f.read(), re.S)
+        self.assertIsNotNone(recipe)
+        self.assertIn("python3-venv", (recipe.group(1) if recipe else "").split())
+
     def test_with_no_names_the_tests_changed_origin_main_selects_and_no_docker_fails(self) -> None:
         self.git(self.tree, "update-ref", "refs/remotes/origin/main", self.base)
         self.append("scripts/a.sh", "echo edited")
