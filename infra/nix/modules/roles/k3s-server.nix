@@ -65,18 +65,11 @@ in
       '';
     };
 
-    tokenFile = lib.mkOption {
-      type = lib.types.str;
-      default = config.sops.secrets."k3s/cluster-token".path;
-      defaultText = ''config.sops.secrets."k3s/cluster-token".path'';
-      description = ''
-        Path to the shared cluster token, from sops-nix.
-
+    tokenFile = import ../../lib/k3s-token-option.nix { inherit config lib; } ''
         A PATH, NEVER A VALUE. k3s reads it at start; putting the token in the unit's environment
         would publish it to `systemctl show` and to the journal, and it is the credential that lets
         a machine join the control plane.
       '';
-    };
 
     schedulable = lib.mkOption {
       type = lib.types.bool;

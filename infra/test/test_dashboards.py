@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DASHBOARD_DIR = os.path.join(HERE, "..", "nix", "files", "monitoring", "grafana", "dashboards")
 GRAFANA_ROLE = os.path.join(HERE, "..", "nix", "modules", "roles", "grafana.nix")
 PROMETHEUS_ROLE = os.path.join(HERE, "..", "nix", "modules", "roles", "prometheus.nix")
+PROMETHEUS_TARGETS = os.path.join(HERE, "..", "nix", "modules", "roles", "prometheus-targets.nix")
 HOSTS_DIR = os.path.join(HERE, "..", "nix", "hosts")
 MONITORING_HOST = os.path.join(HOSTS_DIR, "monitoring-1", "default.nix")
 MONITORING_FILES = os.path.join(HERE, "..", "nix", "files", "monitoring")
@@ -41,6 +42,7 @@ JOB_NAME_SOURCES = [
     os.path.join(MONITORING_FILES, "prometheus.yaml"),
     os.path.join(MONITORING_FILES, "scrape-kinowo-apps.yaml"),
     PROMETHEUS_ROLE,
+    PROMETHEUS_TARGETS,
 ]
 
 # The uids roles/grafana.nix provisions. A panel pointing at anything else renders "Datasource not

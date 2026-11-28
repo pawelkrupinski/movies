@@ -30,26 +30,5 @@
   # eat the wrong disk, it fails to find any, which is the failure direction to want.
   #
   # convert-host refuses to install if this path is missing on the target or resolves to a volume.
-  disko.devices.disk.main = {
-    device = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_126548645";
-    type = "disk";
-    content = {
-      type = "gpt";
-      partitions = {
-        boot = {
-          size = "1M";
-          type = "EF02";
-        };
-
-        root = {
-          size = "100%";
-          content = {
-            type = "filesystem";
-            format = "ext4";
-            mountpoint = "/";
-          };
-        };
-      };
-    };
-  };
+  disko.devices.disk.main = import ../../lib/hetzner-main-disk.nix "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_126548645";
 }

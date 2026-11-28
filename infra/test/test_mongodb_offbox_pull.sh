@@ -192,8 +192,8 @@ fi
 # under `.partial-` and rename it only on success, or "the newest stamp directory" above is
 # sometimes a dump still being written. And the puller's key must be confined READ-ONLY to the dump
 # directory, or a compromised puller could reach mongo-1's copy -- the property the pull exists for.
-echo "mongo-1's side of the contract (roles/mongodb.nix)"
-role="$infra/nix/modules/roles/mongodb.nix"
+echo "mongo-1's side of the contract (roles/mongodb-backup.nix)"
+role="$infra/nix/modules/roles/mongodb-backup.nix"
 check "mongodump writes to a .partial- directory" "1" "$(grep -cF -- '--out="$partial"' "$role")"
 check "and renames it into place after mongodump exits" "1" "$(grep -cF 'mv "$partial" "$target"' "$role")"
 check "the puller's key runs rrsync read-only, restricted" "1" \

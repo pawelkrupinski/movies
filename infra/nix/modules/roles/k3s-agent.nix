@@ -56,19 +56,14 @@ in
       '';
     };
 
-    tokenFile = lib.mkOption {
-      type = lib.types.str;
-      default = config.sops.secrets."k3s/cluster-token".path;
-      defaultText = ''config.sops.secrets."k3s/cluster-token".path'';
-      description = ''
-        Path to the shared cluster token, from sops-nix. THE SAME SECRET NAME THE SERVER USES --
+    tokenFile = import ../../lib/k3s-token-option.nix { inherit config lib; } ''
+        THE SAME SECRET NAME THE SERVER USES --
         that is what "shared" means, and it is why both roles default to one path rather than each
         host naming its own.
 
         A PATH, NEVER A VALUE: this token is what lets a machine join the cluster, and putting it
         in the unit's environment would publish it to `systemctl show` and to the journal.
       '';
-    };
 
     nodeLabels = lib.mkOption {
       type = lib.types.listOf lib.types.str;
