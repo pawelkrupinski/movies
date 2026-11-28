@@ -57,7 +57,7 @@ failed=0
 
 # ── THE THREE LISTS THAT MUST AGREE ───────────────────────────────────────────────────────────────
 # A rule file has to be named in THREE places to actually alert: it must exist on disk, be in
-# `ruleNames` in nix/modules/roles/prometheus.nix (which INSTALLS it into /etc), and be in
+# `ruleNames` in nix/modules/roles/prometheus-targets.nix (which INSTALLS it into /etc), and be in
 # `rule_files` in nix/files/monitoring/prometheus.yaml (which makes Prometheus LOAD it).
 #
 # Miss the third and the failure is SILENT AND TOTAL: the file ships, `promtool` is perfectly happy
@@ -71,7 +71,7 @@ failed=0
 # should have to remember to run. prometheus.nix already said this guard "does not have yet and
 # should" -- this is it.
 set -o pipefail
-nix_module="$infra/nix/modules/roles/prometheus.nix"
+nix_module="$infra/nix/modules/roles/prometheus-targets.nix"
 prom_yaml="$infra/nix/files/monitoring/prometheus.yaml"
 
 # `ruleNames` entries are bare quoted names; take only the ones inside that list.
@@ -85,7 +85,7 @@ if [ "$installed" = "$loaded" ] && [ "$installed" = "$present" ]; then
 else
   echo "  FAILED the rule-file lists disagree -- an alert in only some of them never fires."
   echo "         on disk (nix/files/monitoring/rules/):"; echo "$present"   | sed 's/^/           /'
-  echo "         installed (prometheus.nix ruleNames):";  echo "$installed" | sed 's/^/           /'
+  echo "         installed (prometheus-targets.nix ruleNames):";  echo "$installed" | sed 's/^/           /'
   echo "         loaded (prometheus.yaml rule_files):";   echo "$loaded"    | sed 's/^/           /'
   failed=1
 fi

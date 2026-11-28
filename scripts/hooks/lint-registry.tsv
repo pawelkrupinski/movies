@@ -83,7 +83,7 @@ repochecks:deploy.CiPinnedImageSpec	.github/actions/* .github/workflows/* script
 repochecks:deploy.CiRowScopeSpec	.github/workflows/branch-ci.yml .github/workflows/ci.yml .github/workflows/main.yml
 repochecks:deploy.CiRowTimeoutSpec	.github/workflows/ci.yml .github/workflows/identity-rule-ablation.yml .github/workflows/identity-run.yml .github/actions/download-artifacts/*
 repochecks:deploy.CiRunnerBudgetSpec	.github/workflows/ci.yml .github/workflows/main.yml
-worker:deploy.CinemaScrapeStalenessAlertSpec	@gitops infra/nix/modules/roles/prometheus-options.nix infra/nix/files/monitoring/*
+worker:deploy.CinemaScrapeStalenessAlertSpec	@gitops infra/nix/modules/roles/prometheus-targets.nix infra/nix/files/monitoring/*
 repochecks:deploy.CompositeActionStepKeysSpec	.github/actions/*.yaml .github/actions/*.yml
 repochecks:deploy.ConvergenceBisectEmptyPlanSpec	.github/workflows/convergence-bisect.yml
 repochecks:deploy.ConvergenceBisectPermissionsSpec	.github/workflows/convergence-bisect.yml

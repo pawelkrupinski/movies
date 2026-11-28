@@ -42,7 +42,7 @@ import services.tasks.ScrapeCadence
 class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
 
   private val Rules      = "infra/nix/files/monitoring/rules/cinema-scrape.rules"
-  private val RuleNames  = "infra/nix/modules/roles/prometheus.nix"
+  private val RuleNames  = "infra/nix/modules/roles/prometheus-targets.nix"
   private val RuleFiles  = "infra/nix/files/monitoring/prometheus.yaml"
   private val OverlayDir = "infra/kubernetes/worker/overlays"
 
