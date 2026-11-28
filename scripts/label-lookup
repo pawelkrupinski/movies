@@ -105,16 +105,17 @@ def blame(git: tool_git.Git, entries: "List[Entry]") -> None:
     for e in entries:
         by_file[e.path].append(e)
     for rel, es in by_file.items():
-        args = ["blame", "--porcelain"]
+        lines = [flag for e in es for flag in ("-L", f"{e.line},{e.line}")]
+        out = git.out("blame", "--porcelain", *lines, "--", rel, timeout=120, quiet=True)
+        if out is not None:
+            attach_history(es, out)
+
+
+def attach_history(es: "List[Entry]", porcelain: str) -> None:
+    for sha, c in blame_commits(porcelain).items():
         for e in es:
-            args += ["-L", f"{e.line},{e.line}"]
-        out = git.out(*args, "--", rel, timeout=120, quiet=True)
-        if out is None:
-            continue
-        for sha, c in blame_commits(out).items():
-            for e in es:
-                if e.line in c["lines"]:
-                    e.history = history_of(sha, c)
+            if e.line in c["lines"]:
+                e.history = history_of(sha, c)
 
 
 Take = Tuple[str, str, str, str]  # (venue, rawTitle, film, basis)

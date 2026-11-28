@@ -200,15 +200,21 @@ def run(command: List[str]) -> int:
     return status if status >= 0 else 128 - status
 
 
+def idle_agent_age(udid: str, name: str, ledger: Set[str], lines: List[str], idle_hours: float) -> Optional[int]:
+    """How long an agent's booted Simulator has been up (seconds) when it has idled past `idle_hours`, else None."""
+    if not (AGENT_NAME.match(name) or udid in ledger):
+        return None
+    age, used = age_and_users(udid, lines)
+    return None if age is None or age < idle_hours * 3600 or used else age
+
+
 def sweep(idle_hours, dry_run):
     lines = processes()
     ledger = set(os.listdir(ledger_dir())) if os.path.isdir(ledger_dir()) else set()
     swept = 0
     for udid, name in booted().items():
-        if not (AGENT_NAME.match(name) or udid in ledger):
-            continue
-        age, used = age_and_users(udid, lines)
-        if age is None or age < idle_hours * 3600 or used:
+        age = idle_agent_age(udid, name, ledger, lines, idle_hours)
+        if age is None:
             continue
         if dry_run:
             print(f"ios-simulators: would shut down {name} {udid} (up {age // 3600} h)")
