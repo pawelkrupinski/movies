@@ -18,7 +18,6 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-cyclomatic	scripts/identity-stage-works.py:main	13
 cyclomatic	scripts/identity_slice_diff.py:main	12
 cyclomatic	scripts/unmatched_census.py:census	14
 cyclomatic	scripts/unmatched_census.py:main	11
