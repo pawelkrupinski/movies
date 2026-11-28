@@ -51,6 +51,7 @@ import random
 import re
 import subprocess
 import sys
+from typing import Any, Dict, List, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
@@ -62,6 +63,8 @@ from identity_judgements import COUNTRIES, label_of, labels_by_country, normalis
 EXPORT = os.path.join(HERE, "identity-precision-export.js")
 JUDGEMENTS = os.path.join(HERE, "..", "test", "resources", "fixtures", "identity-judgements.tsv")
 Z95 = 1.959964
+Take = Dict[str, Any]
+Row = Dict[str, Any]
 LINE_BREAKS = re.compile("[\t\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 SAMPLE_COLUMNS = ("draw", "country", "venue", "rawTitle", "film", "showtimes", "inclusion", "certain", "verdict",
                   "recordTitle", "recordOriginalTitle", "recordYear", "recordRuntime", "recordDirectors",
@@ -74,19 +77,32 @@ SAMPLE_COLUMNS = ("draw", "country", "venue", "rawTitle", "film", "showtimes", "
 def draw(takes, n, rng):
     """[(take, inclusion probability, certain)] of a randomised systematic PPS draw of n of `takes` (each a dict with
     "showtimes" > 0), without replacement: certainty takes first (pi = 1), then the systematic draws."""
-    rest = [t for t in takes if t["showtimes"] > 0]
-    certain = []
+    certain, rest, k, total = certainty_takes([t for t in takes if t["showtimes"] > 0], n)
+    sure = [(t, 1.0, True) for t in certain]
+    if not rest:
+        return sure
+    k = min(k, len(rest))
+    return sure + [(t, k * t["showtimes"] / total, False) for t in systematic_picks(rest, k, total, rng)]
+
+
+def certainty_takes(rest: List[Take], n: int) -> Tuple[List[Take], List[Take], int, int]:
+    """(the takes certain to be drawn -- those whose showtimes alone reach their share of the n --, the takes left to draw
+    from, how many of n are left to draw of them, their showtimes); nothing left to draw once n are certain or none remain."""
+    certain: List[Take] = []
     while True:
         k = n - len(certain)
         total = sum(t["showtimes"] for t in rest)
         if k <= 0 or not rest:
-            return [(t, 1.0, True) for t in certain]
+            return certain, [], 0, total
         big = [t for t in rest if t["showtimes"] * k >= total]
         if not big:
-            break
+            return certain, rest, k, total
         certain.extend(big)
         rest = [t for t in rest if t["showtimes"] * k < total]
-    k = min(k, len(rest))
+
+
+def systematic_picks(rest: List[Take], k: int, total: int, rng: random.Random) -> List[Take]:
+    """The k takes a randomised systematic pass over `rest` (shuffled) lands on, each by its showtimes."""
     rng.shuffle(rest)
     step = total / k
     start = rng.uniform(0, step)
@@ -96,7 +112,7 @@ def draw(takes, n, rng):
         while i < k and lo <= start + i * step < cumulative:
             picks.append(t)
             i += 1
-    return [(t, 1.0, True) for t in certain] + [(t, k * t["showtimes"] / total, False) for t in picks]
+    return picks
 
 
 def billings(takes):
@@ -148,24 +164,37 @@ def estimate(rows, population_showtimes):
     {share, low, high, takeRate, judged, wrong, unjudged, n}. Unjudged draws are left out of the drawn share (a missing-
     at-random assumption, reported beside it); a certain take's showtimes count exactly."""
     certain = [r for r in rows if r["certain"]]
-    drawn = [r for r in rows if not r["certain"]]
-    certain_total = sum(r["showtimes"] for r in certain)
-    certain_wrong = sum(r["showtimes"] for r in certain if r["verdict"] == "wrong")
-    judged = [r for r in drawn if r["verdict"] in ("right", "wrong")]
-    wrong = sum(1 for r in judged if r["verdict"] == "wrong")
-    rest = population_showtimes - certain_total
+    judged = ruled([r for r in rows if not r["certain"]])
+    certain_wrong = sum(r["showtimes"] for r in certain if is_wrong(r))
+    wrong = count_wrong(judged)
+    rest = population_showtimes - sum(r["showtimes"] for r in certain)
     p = wrong / len(judged) if judged else 0.0
     low, high = wilson(wrong, len(judged))
-    share = (certain_wrong + rest * p) / population_showtimes
-    by_take = [r for r in rows if r["verdict"] in ("right", "wrong")]
-    weights = sum(1 / r["inclusion"] for r in by_take)
-    take_rate = sum(1 / r["inclusion"] for r in by_take if r["verdict"] == "wrong") / weights if weights else 0.0
-    return {"share": share, "low": (certain_wrong + rest * low) / population_showtimes,
-            "high": (certain_wrong + rest * high) / population_showtimes, "takeRate": take_rate,
-            "n": len(rows), "judged": len(judged) + sum(1 for r in certain if r["verdict"] in ("right", "wrong")),
-            "wrong": wrong + sum(1 for r in certain if r["verdict"] == "wrong"),
-            "unjudged": sum(1 for r in rows if r["verdict"] not in ("right", "wrong")),
+    return {"share": (certain_wrong + rest * p) / population_showtimes,
+            "low": (certain_wrong + rest * low) / population_showtimes,
+            "high": (certain_wrong + rest * high) / population_showtimes, "takeRate": take_rate(ruled(rows)),
+            "n": len(rows), "judged": len(judged) + len(ruled(certain)),
+            "wrong": wrong + count_wrong(certain), "unjudged": len(rows) - len(ruled(rows)),
             "_rest": rest, "_judged": len(judged), "_certainWrong": certain_wrong}
+
+
+def ruled(rows: List[Row]) -> List[Row]:
+    """The rows whose verdict is right or wrong."""
+    return [r for r in rows if r["verdict"] in ("right", "wrong")]
+
+
+def count_wrong(rows: List[Row]) -> int:
+    return sum(1 for r in rows if is_wrong(r))
+
+
+def is_wrong(row: Row) -> bool:
+    return bool(row["verdict"] == "wrong")
+
+
+def take_rate(rows: List[Row]) -> float:
+    """The inclusion-weighted share of the ruled rows that are wrong."""
+    weights = sum(1 / r["inclusion"] for r in rows)
+    return sum(1 / r["inclusion"] for r in rows if is_wrong(r)) / weights if weights else 0.0
 
 
 def pooled(per_country, totals):
@@ -208,9 +237,14 @@ def billing_of(take):
     if "billings" not in take:
         return take.get("billing") or {}
     listing, billed = take.get("listing") or {}, take["billings"]
-    named = [b for b in billed if listing and b.get("year") == listing.get("year")
-             and sorted(b.get("directors") or []) == sorted(listing.get("directors") or [])]
+    named = [b for b in billed if listing and names_listing(b, listing)]
     return (named or billed or [{}])[0]
+
+
+def names_listing(billing: Take, listing: Take) -> bool:
+    """Whether a billing carries the listing's year and directors."""
+    return bool(billing.get("year") == listing.get("year")
+                and sorted(billing.get("directors") or []) == sorted(listing.get("directors") or []))
 
 
 def sample_row(i, cc, take, inclusion, certain, verdict):
@@ -267,23 +301,28 @@ def cmd_sample(a, files: Files):
     labels = labels_by_country(read(files, a.judgements))
     meta = {"seed": a.seed, "n": a.n, "now": a.now, "unit": a.unit, "countries": {}}
     for cc in a.countries:
-        takes = export(cc, a.now)
-        takes.sort(key=lambda t: (t["venue"], t["rawTitle"], t["film"]))  # the seed alone decides the draw
-        with open(os.path.join(a.out, f"population-{cc}.jsonl"), "w", encoding="utf-8") as f:
-            f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in takes)
-        rng = random.Random(f"{a.seed}:{cc}")
-        drawn = (draw_billings if a.unit == "billing" else draw)(takes, a.n, rng)
-        rows = [sample_row(i, cc, t, pi, certain, None) for i, (t, pi, certain) in enumerate(drawn, 1)]
-        write_sample(os.path.join(a.out, f"sample-{cc}.tsv"), judge(rows, labels))
-        meta["countries"][cc] = {"takes": len(takes), "showtimes": sum(t["showtimes"] for t in takes),
-                                 "billings": len(billings(takes)), "drawn": len(rows),
-                                 "certain": sum(1 for r in rows if r["certain"])}
-        print(f"{cc}: {len(takes)} served takes, {meta['countries'][cc]['showtimes']} upcoming showtimes; drew {len(rows)}"
-              f" ({meta['countries'][cc]['certain']} certain, {meta['countries'][cc]['billings']} billings),"
-              f" {sum(1 for r in rows if r['verdict'])} already judged")
+        meta["countries"][cc] = sample_country(a, cc, labels)
     with open(os.path.join(a.out, "sample.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=1)
     print(f"wrote {a.out}")
+
+
+def sample_country(a: argparse.Namespace, cc: str, labels: Dict[str, Any]) -> Dict[str, int]:
+    """Draw, judge and write one country's sample (and its population), saying what it drew; the country's counts."""
+    takes = export(cc, a.now)
+    takes.sort(key=lambda t: (t["venue"], t["rawTitle"], t["film"]))  # the seed alone decides the draw
+    with open(os.path.join(a.out, f"population-{cc}.jsonl"), "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in takes)
+    rng = random.Random(f"{a.seed}:{cc}")
+    drawn = (draw_billings if a.unit == "billing" else draw)(takes, a.n, rng)
+    rows = [sample_row(i, cc, t, pi, certain, None) for i, (t, pi, certain) in enumerate(drawn, 1)]
+    write_sample(os.path.join(a.out, f"sample-{cc}.tsv"), judge(rows, labels))
+    counts = {"takes": len(takes), "showtimes": sum(t["showtimes"] for t in takes), "billings": len(billings(takes)),
+              "drawn": len(rows), "certain": sum(1 for r in rows if r["certain"])}
+    print(f"{cc}: {len(takes)} served takes, {counts['showtimes']} upcoming showtimes; drew {len(rows)}"
+          f" ({counts['certain']} certain, {counts['billings']} billings),"
+          f" {sum(1 for r in rows if r['verdict'])} already judged")
+    return counts
 
 
 def report(files: Files, out, judgements, countries):

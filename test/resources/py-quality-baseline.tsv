@@ -43,10 +43,6 @@ cyclomatic	scripts/ci_wait.py:parse	11
 cyclomatic	scripts/deploy_watch.py:main	11
 cyclomatic	scripts/identity-stage-works.py:main	13
 cyclomatic	scripts/identity_boot_cost.py:compare	14
-cyclomatic	scripts/identity_precision_sample.py:billing_of	12
-cyclomatic	scripts/identity_precision_sample.py:cmd_sample	11
-cyclomatic	scripts/identity_precision_sample.py:draw	18
-cyclomatic	scripts/identity_precision_sample.py:estimate	25
 cyclomatic	scripts/identity_slice_diff.py:main	12
 cyclomatic	scripts/listing_history.py:_change_line	11
 cyclomatic	scripts/listing_history.py:parse_change	15
@@ -112,7 +108,7 @@ pyright	scripts/discover-cinemas/discover.py	28
 pyright	scripts/identity-stage-works.py	2
 pyright	scripts/identity_boot_cost.py	18
 pyright	scripts/identity_measure.py	33
-pyright	scripts/identity_precision_sample.py	84
+pyright	scripts/identity_precision_sample.py	83
 pyright	scripts/identity_rule_ablation.py	127
 pyright	scripts/identity_slice_diff.py	11
 pyright	scripts/identity_what_if.py	9
