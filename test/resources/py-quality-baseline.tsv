@@ -18,7 +18,6 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-cognitive	scripts/aot-class-list.py:loaded_classes	20
 cognitive	scripts/convergence-findings.py:main	13
 cognitive	scripts/identity_boot_cost.py:compare	19
 cognitive	scripts/ios-simulators:sweep	12
@@ -28,7 +27,6 @@ cognitive	scripts/linux-tree-sync.py:prune	11
 cognitive	scripts/ops/dumpheap.py:attach	13
 cognitive	scripts/rule_firing_prod.py:render	12
 cyclomatic	scripts/agent_time.py:main	11
-cyclomatic	scripts/aot-class-list.py:loaded_classes	16
 cyclomatic	scripts/ci_status.py:run_lines	13
 cyclomatic	scripts/ci_status.py:workflow_lines	11
 cyclomatic	scripts/ci_wait.py:parse	11
@@ -47,7 +45,7 @@ pyright	infra/bin/stage-nixos-closures	16
 pyright	infra/nix/files/identity-regressions.py	86
 pyright	scripts/adopt_ci_budgets.py	2
 pyright	scripts/agent_time.py	1
-pyright	scripts/aot-class-list.py	11
+pyright	scripts/aot-class-list.py	9
 pyright	scripts/ci/check-security-headers.py	104
 pyright	scripts/ci/ci_http_calls.py	30
 pyright	scripts/ci/convergence_paths.py	24

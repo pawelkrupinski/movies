@@ -22,44 +22,61 @@ country with no dump still gets its own. A class the list lacks still loads norm
 /data/heapdumps (docs/heap-dumps.md).
 """
 import gzip, re, struct, sys, zipfile
-from typing import List, Set
+from typing import IO, Iterator, List, Optional, Set, Tuple
 
 HIDDEN = re.compile(r'\$\$Lambda|LambdaForm\$|/0x[0-9a-f]+|\+0x|\$Proxy\d|jdk/internal/reflect/Generated|HiddenClass')
+
+def heap_id_size(f: IO[bytes], path: str) -> int:
+    """The identifier size of a heap dump's header (and the stream past it); it exits when the dump ends inside it."""
+    header = b''
+    while not header.endswith(b'\0'):
+        byte = f.read(1)
+        if not byte:                                      # EOF inside the header: read(1) is b'' for ever
+            sys.exit(f"{path}: truncated heap dump (ends inside its header)")
+        header += byte
+    id_bytes = f.read(4)
+    if len(id_bytes) < 4:
+        sys.exit(f"{path}: truncated heap dump (ends inside its header)")
+    f.read(8)
+    return struct.unpack('>I', id_bytes)[0]
+
+
+def next_head(f: IO[bytes]) -> Optional[Tuple[int, int, int]]:
+    """(tag, time offset, body length) of the next record, None when the stream ends (a truncated .gz included)."""
+    try:
+        head = f.read(9)
+    except EOFError:                                      # a truncated .gz: its class records came first
+        return None
+    return struct.unpack('>BII', head) if len(head) == 9 else None
+
+
+def class_records(f: IO[bytes], seekable: bool) -> Iterator[Tuple[int, bytes]]:
+    """(tag, body) of each STRING (0x01) and LOAD_CLASS (0x02) record, up to the heap itself, which every class precedes."""
+    seen_class = False
+    while (head := next_head(f)):
+        tag, _, length = head
+        if tag in (0x01, 0x02):
+            seen_class = seen_class or tag == 0x02
+            yield tag, f.read(length)
+        elif tag in (0x0c, 0x1c) and seen_class:
+            return
+        elif seekable:
+            f.seek(length, 1)
+        else:
+            f.read(length)
+
 
 def loaded_classes(path):
     opener = gzip.open if path.endswith('.gz') else open
     with opener(path, 'rb') as f:
-        header = b''
-        while not header.endswith(b'\0'):
-            byte = f.read(1)
-            if not byte:                                      # EOF inside the header: read(1) is b'' for ever
-                sys.exit(f"{path}: truncated heap dump (ends inside its header)")
-            header += byte
-        id_bytes = f.read(4)
-        if len(id_bytes) < 4:
-            sys.exit(f"{path}: truncated heap dump (ends inside its header)")
-        id_size = struct.unpack('>I', id_bytes)[0]
-        f.read(8)
-        read_id = (lambda b: struct.unpack('>I', b)[0]) if id_size == 4 else (lambda b: struct.unpack('>Q', b)[0])
+        id_size = heap_id_size(f, path)
+        fmt = '>I' if id_size == 4 else '>Q'
         strings, name_ids = {}, []
-        while True:
-            try:
-                head = f.read(9)
-            except EOFError:                                  # a truncated .gz: its class records came first
-                break
-            if len(head) < 9:
-                break
-            tag, _, length = struct.unpack('>BII', head)
-            if tag == 0x01:                                   # STRING: id, utf8
-                body = f.read(length)
-                strings[read_id(body[:id_size])] = body[id_size:].decode('utf-8', 'replace')
-            elif tag == 0x02:                                 # LOAD_CLASS: serial, class id, stack serial, name id
-                body = f.read(length)
-                name_ids.append(read_id(body[8 + id_size:8 + 2 * id_size]))
-            elif tag in (0x0c, 0x1c) and name_ids:           # the heap itself: every class is named by now
-                break
-            else:
-                f.seek(length, 1) if not path.endswith('.gz') else f.read(length)
+        for tag, body in class_records(f, not path.endswith('.gz')):
+            if tag == 0x01:                               # STRING: id, utf8
+                strings[struct.unpack(fmt, body[:id_size])[0]] = body[id_size:].decode('utf-8', 'replace')
+            else:                                         # LOAD_CLASS: serial, class id, stack serial, name id
+                name_ids.append(struct.unpack(fmt, body[8 + id_size:8 + 2 * id_size])[0])
     return {strings[i] for i in name_ids if i in strings}
 
 def packaged_classes(jar, prefix):
