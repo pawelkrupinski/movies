@@ -42,5 +42,26 @@ class ToolingClosureTest(unittest.TestCase):
         self.assertNotIn("scripts/tool_cli_unrelated.py", own)
 
 
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+class RealToolsClosureTest(unittest.TestCase):
+    """The checkout's own tools: every module of a split tool is hashed, and nothing outside its closure."""
+
+    def own(self, *entries: str) -> list:
+        return tooling_closure.own_files(tool_files.Files.here(), REPO, entries)
+
+    def test_the_what_if_hash_covers_every_module_split_out_of_it_and_no_test(self) -> None:
+        own = self.own("scripts/identity_what_if_cli.py", "scripts/identity_what_if.py")
+        for module in ("identity_what_if_attribution", "identity_what_if_takes", "identity_what_if_cli_verdict"):
+            self.assertIn(f"scripts/{module}.py", own)
+        self.assertEqual([], [p for p in own if p.endswith("_test.py")])
+
+    def test_the_measure_hash_ignores_the_what_if_modules(self) -> None:
+        own = self.own("scripts/identity_measure_cli.py", "scripts/identity_measure.py")
+        self.assertIn("scripts/identity_measure_cli_results.py", own)
+        self.assertEqual([], [p for p in own if "what_if" in p])
+
+
 if __name__ == "__main__":
     unittest.main()
