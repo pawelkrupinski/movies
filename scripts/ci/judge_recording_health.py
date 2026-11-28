@@ -17,15 +17,13 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-from typing import Callable, List, Mapping, Sequence, Tuple
+from typing import Callable, Mapping, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-GH_OPTIONAL = os.path.join(HERE, "gh-optional.sh")
-RECORDING_HEALTH = os.path.join(HERE, "recording_health.py")
 
 
 @dataclass(frozen=True)
@@ -59,16 +57,21 @@ def judge(env: Mapping[str, str], seams: Seams) -> None:
     if started != 0:
         return unjudged("cannot read this run's start time")
     previous = os.path.join(env["RUNNER_TEMP"], f"previous-{manifest}")
-    status, present = seams.capture([GH_OPTIONAL, "release", "download", env["FIXTURE_RELEASE_TAG"], "--pattern", manifest,
-                                     "--output", previous, "--clobber"])
+    status, present = seams.capture([os.path.join(HERE, "gh-optional.sh"), "release", "download", env["FIXTURE_RELEASE_TAG"],
+                                     "--pattern", manifest, "--output", previous, "--clobber"])
     if status != 0:
         return unjudged(f"cannot read {manifest}")
     if present.strip() != "present":
         seams.say(f"no {manifest} on {env['FIXTURE_RELEASE_TAG']} yet — judged against the absolute floor alone")
-    verdict = seams.stream(["python3", RECORDING_HEALTH, f"test/resources/fixtures/enrichment-{code}", "--since", since.strip(),
-                            "--previous", previous, "--write", manifest, "--summary", env["GITHUB_STEP_SUMMARY"],
-                            "--title", code])
-    found = flags(seams.read_manifest(manifest))
+    verdict = seams.stream(["python3", os.path.join(HERE, "recording_health.py"),
+                            f"test/resources/fixtures/enrichment-{code}", "--since", since.strip(), "--previous", previous,
+                            "--write", manifest, "--summary", env["GITHUB_STEP_SUMMARY"], "--title", code])
+    verdict_outputs(verdict, code, flags(seams.read_manifest(manifest)), seams)
+
+
+def verdict_outputs(verdict: int, code: str, found: "dict[str, str] | None", seams: Seams) -> None:
+    """3 is UNKNOWN for one of two reasons, read off the manifest's flags: the proxy unreachable (a red still, the proxy to
+    fix), or an origin down for everyone -- a 5xx direct AND through the proxy (no red: the previous recording is kept)."""
     if verdict == 3:
         seams.output("unknown=" + ("proxy-unreachable" if found and "proxy-unreachable" in found.values() else "origin-down"))
     elif verdict not in (0, 1):

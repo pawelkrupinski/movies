@@ -32,7 +32,8 @@ class PackTest(unittest.TestCase):
         self.assertEqual(["prod-pins-de.json", "prod-retained-de.json.gz"], tail)
 
     def test_the_archive_is_made_and_listed(self) -> None:
-        files, ran = Files.in_memory(), []  # type: Files, List[Sequence[str]]
+        files = Files.in_memory()
+        ran: List[Sequence[str]] = []
         self.assertEqual(0, pc.pack("pl", files, lambda argv: ran.append(argv) or 0))
         self.assertTrue(files.is_dir("scrape-archive"))
         self.assertEqual(["tar", "ls"], [argv[0] for argv in ran])

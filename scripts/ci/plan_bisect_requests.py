@@ -22,7 +22,6 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-GH_OPTIONAL = os.path.join(HERE, "gh-optional.sh")
 REQUESTS = "requests"
 
 
@@ -32,7 +31,8 @@ def compact(value: Any) -> str:
 
 def request_objects(files: Files) -> List[Any]:
     """Every JSON document of every request file, in path order."""
-    decoder, found = json.JSONDecoder(), []  # type: json.JSONDecoder, List[Any]
+    decoder = json.JSONDecoder()
+    found: List[Any] = []
     for path in (path for path in files.under(REQUESTS) if path.endswith(".json")):
         text, at = files.read_text(path), 0
         while True:
@@ -66,7 +66,8 @@ def plan(env: Mapping[str, str], run: Callable[[Sequence[str]], Tuple[int, str]]
         say(f"run {env['RUN']} is on {record.get('head_branch')}, not main — nothing to bisect")
         return lines + outputs_for([])
     files.make_directories(REQUESTS)
-    status, present = run([GH_OPTIONAL, "run", "download", env["RUN"], "--pattern", "bisect-request-*", "--dir", REQUESTS])
+    status, present = run([os.path.join(HERE, "gh-optional.sh"), "run", "download", env["RUN"], "--pattern", "bisect-request-*",
+                              "--dir", REQUESTS])
     if status != 0:
         raise SystemExit(status)
     say(f"bisect requests artifact: {present.strip()}")

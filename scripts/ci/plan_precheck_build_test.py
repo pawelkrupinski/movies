@@ -18,7 +18,8 @@ class Processes:
     """Answers by the command's first word and second word; records every call."""
 
     def __init__(self, answers: Dict[str, Tuple[int, str]]) -> None:
-        self.answers, self.calls = answers, []  # type: Dict[str, Tuple[int, str]], List[Tuple[List[str], str]]
+        self.answers = answers
+        self.calls: List[Tuple[List[str], str]] = []
 
     def __call__(self, argv: Sequence[str], stdin: str) -> Tuple[int, str]:
         self.calls.append((list(argv), stdin))

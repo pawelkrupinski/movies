@@ -18,7 +18,10 @@ ENV = {"RUNNER_TEMP": "/tmp/r", "GITHUB_WORKSPACE": "/ws", "KINOWO_CONVERGENCE_P
 class Fill:
     def __init__(self, gaps: Tuple[int, str] = (0, "3\n"), sbt: int = 0, pack: int = 0) -> None:
         self.gaps, self.sbt, self.pack = gaps, sbt, pack
-        self.files, self.streamed, self.events, self.said = Files.in_memory(), [], [], []  # type: Files, List[Sequence[str]], List[str], List[str]
+        self.files = Files.in_memory()
+        self.streamed: List[Sequence[str]] = []
+        self.events: List[str] = []
+        self.said: List[str] = []
         self.times = [1000.0, 1010.0]
 
     def run(self) -> int:

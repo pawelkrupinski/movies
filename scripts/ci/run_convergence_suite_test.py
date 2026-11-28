@@ -18,7 +18,8 @@ REASON = "/tmp/r/suite-memory-guard.txt"
 
 class Process:
     def __init__(self, pid: int, status: int = 0, on_wait: Callable[[], None] = lambda: None) -> None:
-        self.pid, self.status, self.on_wait, self.signals, self.finished = pid, status, on_wait, [], None  # type: int, int, Callable, List[int], Optional[int]
+        self.pid, self.status, self.on_wait = pid, status, on_wait
+        self.signals: List[int] = []
 
     def wait(self) -> int:
         self.on_wait()
@@ -33,10 +34,12 @@ class Process:
 
 class Fake:
     def __init__(self, suite_status: int = 0, guard_reason: str = "", stray: int = 0, **env: str) -> None:
-        self.env, self.files, self.events, self.said = {**ENV, **env}, Files.in_memory(), [], []  # type: dict, Files, List[str], List[str]
+        self.env, self.files = {**ENV, **env}, Files.in_memory()
+        self.events: List[str] = []
+        self.said: List[str] = []
         self.stray = stray
         self.guard = Process(2)
-        self.sbt = Process(1, suite_status, lambda: guard_reason and self.files.write_text(REASON, guard_reason))
+        self.sbt = Process(1, suite_status, lambda: self.files.write_text(REASON, guard_reason) if guard_reason else None)
         self.started: List[Sequence[str]] = []
 
     def run(self) -> int:

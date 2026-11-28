@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable, List, Mapping, Sequence, Tuple
+from typing import Callable, Mapping, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -55,7 +55,7 @@ def decide(env: Mapping[str, str], run: Run, files: Files, say: Callable[[str], 
     return verdict
 
 
-def process(argv: List[str], stdin: str) -> Tuple[int, str]:
+def process(argv: Sequence[str], stdin: str) -> Tuple[int, str]:
     done = ci_machine.run(argv, capture_output=True, input_text=stdin)
     return done.returncode, done.stdout
 

@@ -17,14 +17,13 @@ import sys
 from typing import Callable, Mapping, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
 from processes import tool_python  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-FILL = os.path.join(ROOT, ".github/scripts/convergence-fill.sh")
-BOUNDED = os.path.join(ROOT, "scripts/lib/processes/tool_bounded.py")
+FILL = os.path.join(os.path.dirname(os.path.dirname(HERE)), ".github/scripts/convergence-fill.sh")
+BOUNDED = os.path.join(os.path.dirname(HERE), "lib/processes/tool_bounded.py")
 CPU_SAMPLER = os.path.join(HERE, "cpu-sampler.sh")
 STEP_SECONDS = 280
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
-from typing import Callable, List, Sequence
+from typing import Callable, List, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -17,7 +17,8 @@ FIXTURE = "test/resources/fixtures/corpus/pl-hard-clusters.tsv"
 
 class Ratchet:
     def __init__(self, lines: List[str], status: int = 0) -> None:
-        self.lines, self.status, self.argv = lines, status, []  # type: List[str], int, List[str]
+        self.lines, self.status = lines, status
+        self.argv: List[str] = []
 
     def __call__(self, argv: Sequence[str], on_line: Callable[[str], None]) -> int:
         self.argv = list(argv)
@@ -27,8 +28,10 @@ class Ratchet:
 
 
 class GrowTest(unittest.TestCase):
-    def grow(self, ratchet: Ratchet, log: "str | None" = "findings", changed: "List[str] | None" = None):
-        files, said = Files.in_memory(), []  # type: Files, List[str]
+    def grow(self, ratchet: Ratchet, log: "str | None" = "findings",
+             changed: "List[str] | None" = None) -> Tuple[int, Files, List[str]]:
+        files = Files.in_memory()
+        said: List[str] = []
         if log is not None:
             files.write_text("/work/suite.log", log)
         files.write_text(FIXTURE, "rows\n")

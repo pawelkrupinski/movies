@@ -5,7 +5,7 @@ import json
 import os
 import sys
 import unittest
-from typing import Dict, List, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import judge_recording_health as jrh  # noqa: E402

@@ -14,7 +14,9 @@ Call = Tuple[List[str], Optional[str], Dict[str, str]]
 
 class Processes:
     def __init__(self, failing: Sequence[int] = ()) -> None:
-        self.failing, self.calls, self.log = set(failing), [], []  # type: set, List[Call], List[str]
+        self.failing = set(failing)
+        self.calls: List[Call] = []
+        self.log: List[str] = []
 
     def __call__(self, argv: Sequence[str], cwd: Optional[str], extra: Mapping[str, str]) -> int:
         self.calls.append((list(argv), cwd, dict(extra)))

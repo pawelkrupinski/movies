@@ -16,8 +16,11 @@ LOG = ["backtesting 3 rules", "noise", "replay window 7d", "  - rule_a: fired", 
 
 
 class BacktestTest(unittest.TestCase):
-    def run_it(self, status: int = 0, venv: Tuple[int, str] = (0, "/venv/bin\n"), lines: Sequence[str] = LOG):
-        files, said, streamed = Files.in_memory(), [], []  # type: Files, List[str], List[Sequence[str]]
+    def run_it(self, status: int = 0, venv: Tuple[int, str] = (0, "/venv/bin\n"),
+               lines: Sequence[str] = LOG) -> Tuple[int, Files, List[str], List[Sequence[str]]]:
+        files = Files.in_memory()
+        said: List[str] = []
+        streamed: List[Sequence[str]] = []
         files.write_text("/work/infra/test/alert-backtest.json", "{}")
         files.write_text("/work/infra/test/metric-names.json", "[]")
 

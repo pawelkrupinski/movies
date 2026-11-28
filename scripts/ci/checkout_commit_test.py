@@ -19,7 +19,8 @@ class Git:
     def __init__(self, fetch_statuses: Sequence[int] = (0,), **env: str) -> None:
         self.env, self.statuses = {**ENV, **env}, list(fetch_statuses)
         self.disk: Set[str] = set()
-        self.commands, self.said = [], []  # type: List[List[str]], List[str]
+        self.commands: List[List[str]] = []
+        self.said: List[str] = []
         self.times: Iterator[int] = iter(range(0, 10000, 7))
 
     def run(self) -> int:
