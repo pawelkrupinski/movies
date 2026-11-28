@@ -190,10 +190,12 @@ def sides_of(path: str) -> List[Rows]:
     return sides
 
 
-def update(current_path: str, baseline_path: str) -> int:
+def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:
+    """Write the baseline from the measured rows: the baselines it replaced (`sides_of`) and the rows it wrote."""
     with open(current_path) as f:
         measured = f.read()
-    text = with_ceilings(measured, sides_of(baseline_path))
+    sides = sides_of(baseline_path)
+    text = with_ceilings(measured, sides)
     with open(baseline_path, "w") as f:
         f.write(text)
-    return 0
+    return sides, parse(text)
