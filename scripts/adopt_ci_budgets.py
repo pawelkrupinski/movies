@@ -54,19 +54,23 @@ def read_figures(paths: list[str]) -> dict[str, Figure]:
     figures: dict[str, Figure] = {}
     for path in paths:
         with open(path, encoding="utf-8") as f:
-            for line in f:
-                cells = line.rstrip("\n").split("\t")
-                if len(cells) != 5:
-                    continue
-                name = cells[0]
-                try:
-                    actual, measured, floor, limit = (int(c) for c in cells[1:])
-                except ValueError:
-                    continue
-                if floor <= 0:
-                    continue
-                figures.setdefault(name, Figure(name, measured, floor, limit)).actuals.append(actual)
+            for row in map(figure_row, f):
+                if row:
+                    name, actual, measured, floor, limit = row
+                    figures.setdefault(name, Figure(name, measured, floor, limit)).actuals.append(actual)
     return figures
+
+
+def figure_row(line: str) -> tuple[str, int, int, int, int] | None:
+    """(name, actual, measured, floor, limit) of one TSV line; None for a malformed one or a budget with no floor."""
+    cells = line.rstrip("\n").split("\t")
+    if len(cells) != 5:
+        return None
+    try:
+        actual, measured, floor, limit = (int(c) for c in cells[1:])
+    except ValueError:
+        return None
+    return (cells[0], actual, measured, floor, limit) if floor > 0 else None
 
 
 def tsv_files(where: str) -> list[str]:
@@ -114,23 +118,26 @@ def adopt(source: str, figures: dict[str, Figure], out_of_band: bool) -> tuple[s
         if not m:
             report.append(f"NOT IN THE FILE  {name}: measured {fig.median} bytes in the run, no `bytes(\"{name}\", measured = ...)`")
             continue
-        old = m.group(2)
-        unit = old[:2] if old[:2] in ("mb", "kb") else ""
-        new = written(fig.median, unit)
-        change = f"{old} -> {new}" if new != old else f"{old} (unchanged)"
-        moved = (fig.median - as_bytes(old)) / as_bytes(old) * 100 if as_bytes(old) else 0.0
-        figs = ", ".join(written(a, unit) for a in sorted(fig.actuals))
-        if not fig.in_band and not out_of_band:
-            report.append(f"OUT OF BAND      {name}: {change} ({moved:+.1f}%; run figures {figs}): left as it is; "
-                          "a regression is fixed, a deliberate trade is adopted with --out-of-band")
-            continue
-        source = source[:m.start(2)] + new + source[m.end(2):]
-        tag = "ADOPTED         " if new != old else "SAME            "
-        report.append(f"{tag} {name}: {change} ({moved:+.1f}%; run figures {figs})")
-    for name in re.findall(r'bytes\(\s*"([^"]+)"\s*,\s*measured', source):
-        if name not in figures:
-            report.append(f"NOT MEASURED     {name}: no figure in the run (its spec's row skipped, or failed before it)")
+        source, line = adopt_one(source, m, fig, out_of_band)
+        report.append(line)
+    report += [f"NOT MEASURED     {name}: no figure in the run (its spec's row skipped, or failed before it)"
+               for name in re.findall(r'bytes\(\s*"([^"]+)"\s*,\s*measured', source) if name not in figures]
     return source, report
+
+
+def adopt_one(source: str, m: re.Match[str], fig: Figure, out_of_band: bool) -> tuple[str, str]:
+    """`source` with one budget's figure set to its CI median (left as it is when out of band), and the line saying so."""
+    name, old = fig.name, m.group(2)
+    unit = old[:2] if old[:2] in ("mb", "kb") else ""
+    new = written(fig.median, unit)
+    change = f"{old} -> {new}" if new != old else f"{old} (unchanged)"
+    moved = (fig.median - as_bytes(old)) / as_bytes(old) * 100 if as_bytes(old) else 0.0
+    figs = ", ".join(written(a, unit) for a in sorted(fig.actuals))
+    if not fig.in_band and not out_of_band:
+        return source, (f"OUT OF BAND      {name}: {change} ({moved:+.1f}%; run figures {figs}): left as it is; "
+                        "a regression is fixed, a deliberate trade is adopted with --out-of-band")
+    tag = "ADOPTED         " if new != old else "SAME            "
+    return source[:m.start(2)] + new + source[m.end(2):], f"{tag} {name}: {change} ({moved:+.1f}%; run figures {figs})"
 
 
 def main(argv: list[str]) -> int:
