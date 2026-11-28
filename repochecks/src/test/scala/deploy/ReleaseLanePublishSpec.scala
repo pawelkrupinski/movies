@@ -48,8 +48,9 @@ class ReleaseLanePublishSpec extends AnyFlatSpec with Matchers {
 
   it should "publish both rolling releases through the upserting, retrying script" in {
     for (tag <- Seq("android-latest", "android-tune-latest")) withClue(s"$tag: ") {
-      android should include (s"scripts/ci/publish-rolling-release.sh\" $tag")
+      android should include (s"scripts/ci/publish_android_release.py\" $tag")
     }
+    RepoFile.read("scripts/ci/publish_android_release.py") should include ("scripts/ci/publish-rolling-release.sh")
     for (verb <- Seq("view", "create", "upload"))
       rollingPublish should include (s"\"$$release\" $verb")
     rollingPublish should include ("--clobber")

@@ -23,9 +23,9 @@ class Fake:
     def __call__(self, argv: Sequence[str], stdin: str) -> str:
         self.calls.append(list(argv))
         self.stdins.append(stdin)
-        if argv[:2] == ["git", "cat-file"] and self.missing_base:
+        if argv[1:2] == ["cat-file"] and self.missing_base:
             raise subprocess.CalledProcessError(1, list(argv))
-        if argv[:2] == ["git", "diff"]:
+        if argv[1:2] == ["diff"]:
             return self.diff
         return self.verdict if argv[0].endswith("matches.sh") else ""
 
@@ -53,7 +53,7 @@ class DetectTest(unittest.TestCase):
     def test_a_push_diffs_and_asks_matches_sh(self) -> None:
         fake = Fake(verdict="false\n")
         self.assertEqual("false", detect.detect(self.env(), fake, self.log.append))
-        self.assertEqual(["git", "diff", "--name-only", BASE, "b" * 40], fake.calls[1])
+        self.assertEqual(["diff", "--name-only", BASE, "b" * 40], fake.calls[1][1:])
         self.assertEqual("/action/matches.sh", fake.calls[2][0])
         self.assertEqual("web/a.scala\ndocs/b.md\n", fake.stdins[2])
         self.assertEqual("web/**\n", open(fake.calls[2][1]).read())
@@ -62,7 +62,7 @@ class DetectTest(unittest.TestCase):
     def test_a_missing_base_is_fetched_treeless(self) -> None:
         fake = Fake(missing_base=True)
         detect.detect(self.env(), fake, self.log.append)
-        self.assertEqual(["git", "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", BASE], fake.calls[1])
+        self.assertEqual(["fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", BASE], fake.calls[1][1:])
 
     def test_a_failed_fetch_fails_the_job(self) -> None:
         def failing(argv: Sequence[str], stdin: str) -> str:

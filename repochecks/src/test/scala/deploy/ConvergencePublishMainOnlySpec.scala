@@ -41,7 +41,8 @@ class ConvergencePublishMainOnlySpec extends AnyFlatSpec with Matchers {
     record should include(MainOnly)
     record should include("inputs.green == 'true'")
     record should include("corpus-green-${{ inputs.code }}.txt")
-    RepoFile.read(".github/actions/convergence-setup/action.yml") should include("corpus-green-${{ inputs.code }}.txt")
+    RepoFile.read(".github/actions/convergence-setup/action.yml") should include("scripts/ci/restore_green_corpus.py")
+    RepoFile.read("scripts/ci/restore_green_corpus.py") should include("corpus-green-{code}.txt")
     val leg = RepoFile.read(".github/workflows/country-convergence-leg.yml")
     leg.split("\\n").count(_.contains("green: ${{ steps.suite.outcome == 'success' && steps.suite.outputs.failed != 'true' }}")) shouldBe 1
   }
