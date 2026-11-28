@@ -486,6 +486,7 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     }
     withClue("the explorer's rows replay random seeds off the gate, never the gate's: ")(
       driftScript should include("""os.path.join(HERE, "drift_explorer.py"), "pick", "--cc", code, "--count"""")
+    )
     withClue("a red names its seed, in the ::error ci-why reads and the leg's commit status: ") {
       driftScript should include("::error title=identity drift ({code}, seed {seed})::")
       driftScript should include(""""leg-verdict-why"""")
