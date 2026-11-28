@@ -62,29 +62,11 @@ jobs:
                   curl -fsSL "$base/sha256sums.txt" | grep " $name.tar.gz\$" | sha256sum -c -
                   tar xzf "$name.tar.gz"
                   echo "BACKTEST_PROMETHEUS_BINARY=$RUNNER_TEMP/$name/prometheus" >> "$GITHUB_ENV"
+            # The log, the two JSON files for the artifact (metric-names.json is the snapshot window's names: commit it to
+            # refresh what test_metric_names.py checks, without asking production) and the step summary:
+            # scripts/ci/run_alert_backtest_test.py
             - name: Backtest every rule
-              run: |
-                  yaml_bin="$(scripts/python-venv scripts/pyyaml-requirements.txt yaml)"
-                  set +e
-                  PATH="$yaml_bin:$PATH" infra/bin/backtest-alerts --source snapshot > "$RUNNER_TEMP/backtest.log" 2>&1
-                  status=$?
-                  set -e
-                  cat "$RUNNER_TEMP/backtest.log"
-                  cp infra/test/alert-backtest.json "$RUNNER_TEMP/alert-backtest.json"
-                  # metric-names.json from the snapshot's window (backtest-alerts refresh_metric_names): commit it to
-                  # refresh the names test_metric_names.py checks, without asking production
-                  cp infra/test/metric-names.json "$RUNNER_TEMP/metric-names.json"
-                  {
-                      echo '### Alert backtest'
-                      echo '```'
-                      grep -E '^(backtesting|replay|backtest took|ok$|FAILED|  - )' "$RUNNER_TEMP/backtest.log"
-                      echo '```'
-                      echo '### Against the checked-in baseline'
-                      echo '```'
-                      git diff --stat -- infra/test/alert-backtest.json infra/test/metric-names.json
-                      echo '```'
-                  } >> "$GITHUB_STEP_SUMMARY"
-                  exit "$status"
+              run: python3 scripts/ci/run_alert_backtest.py
             - name: Keep the result
               if: always()
               uses: actions/upload-artifact@v6
