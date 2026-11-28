@@ -20,6 +20,7 @@ import shutil
 import stat
 import subprocess
 import sys
+from typing import List, Set
 
 
 def checkout_paths(root):
@@ -85,15 +86,52 @@ def prune(dest, keep):
     """Every path under DEST the checkout lacks removed, then the directories left empty (DEST/.git kept)."""
     removed = 0
     for directory, subdirectories, names in os.walk(dest, topdown=False):
-        relative_dir = os.path.relpath(directory, dest)
-        relative_dir = "" if relative_dir == "." else relative_dir + "/"
-        for name in names + [d for d in subdirectories if os.path.islink(os.path.join(directory, d))]:
-            if relative_dir + name not in keep:
-                os.unlink(os.path.join(directory, name))
-                removed += 1
-        if directory != dest and relative_dir != ".git/" and not os.listdir(directory):
+        relative_dir = relative_prefix(directory, dest)
+        links = [d for d in subdirectories if os.path.islink(os.path.join(directory, d))]
+        for name in stale_names(names + links, relative_dir, keep):
+            os.unlink(os.path.join(directory, name))
+            removed += 1
+        if removable_directory(directory, dest, relative_dir) and not os.listdir(directory):
             os.rmdir(directory)
     return removed
+
+
+def relative_prefix(directory: str, dest: str) -> str:
+    """The directory's path under DEST with a trailing slash, "" for DEST itself."""
+    relative = os.path.relpath(directory, dest)
+    return "" if relative == "." else relative + "/"
+
+
+def stale_names(names: List[str], relative_dir: str, keep: Set[str]) -> List[str]:
+    """The names the checkout lacks."""
+    return [name for name in names if relative_dir + name not in keep]
+
+
+def removable_directory(directory: str, dest: str, relative_dir: str) -> bool:
+    """Whether an empty directory goes: any but DEST and DEST/.git."""
+    return directory != dest and relative_dir != ".git/"
+
+
+def is_real_dir(path: str) -> bool:
+    return os.path.isdir(path) and not os.path.islink(path)
+
+
+def clear_directory(path: str) -> None:
+    for name in os.listdir(path):
+        remove(os.path.join(path, name))
+
+
+def empty_git_dir(git_target: str) -> None:
+    """DEST/.git as an empty real directory (the checkout's own .git is one: the dest keeps its entries out)."""
+    if not is_real_dir(git_target):
+        remove(git_target)
+        os.mkdir(git_target)
+    clear_directory(git_target)
+
+
+def drop_git_dir(git_target: str) -> None:
+    if is_real_dir(git_target):
+        shutil.rmtree(git_target)
 
 
 def main(argv):
@@ -102,16 +140,11 @@ def main(argv):
     root, dest = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     paths = checkout_paths(root)
     os.makedirs(dest, exist_ok=True)
-    git_entry, git_target = os.path.join(root, ".git"), os.path.join(dest, ".git")
-    if os.path.isdir(git_entry):
-        if not os.path.isdir(git_target) or os.path.islink(git_target):
-            remove(git_target)
-            os.mkdir(git_target)
-        for name in os.listdir(git_target):
-            remove(os.path.join(git_target, name))
+    git_target = os.path.join(dest, ".git")
+    if os.path.isdir(os.path.join(root, ".git")):
+        empty_git_dir(git_target)
     else:
-        if os.path.isdir(git_target) and not os.path.islink(git_target):
-            shutil.rmtree(git_target)
+        drop_git_dir(git_target)
         paths.add(".git")
     copied = sum(copy_one(root, dest, relative) for relative in sorted(paths))
     removed = prune(dest, paths)
