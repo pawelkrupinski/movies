@@ -59,5 +59,17 @@ class TearDownTest(MirrorCase):
             recorded.write(f"{stranger.pid}\n")
 
 
+class SurvivorDiagnosticsTest(MirrorCase):
+    def test_a_pid_that_outlives_the_wait_is_named_with_its_role_and_command(self) -> None:
+        survivor = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(survivor.wait)
+        self.addCleanup(survivor.kill)
+        with self.assertRaises(AssertionError) as raised:
+            self.until_gone(survivor.pid, "tailer", bound=0.2)
+        message = str(raised.exception)
+        self.assertIn(f"tailer pid {survivor.pid} outlived the wait", message)
+        self.assertIn("sleep 300", message)
+
+
 if __name__ == "__main__":
     unittest.main()

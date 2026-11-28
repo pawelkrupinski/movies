@@ -378,6 +378,13 @@ class MirrorCase(cli_harness.ToolCase):
     def until(self, what: str, condition: Callable[[], bool]) -> None:
         self.assertTrue(cli_harness.wait_until(condition), f"{what}; the daemon said:\n{self.output()}")
 
+    def until_gone(self, pid: int, role: str, bound: Optional[float] = None) -> None:
+        """Waits for `pid` (a `role`: tailer, ssh, keeper...) to end; the failure names it and says what it is as it fails,
+        read after the wait, not before it."""
+        ended = cli_harness.wait_until(lambda: gone(pid), *([] if bound is None else [bound]))
+        self.assertTrue(ended, f"{role} pid {pid} outlived the wait: {described(pid).strip() or 'ended since'}; "
+                               f"the daemon said:\n{self.output()}")
+
     def until_said(self, text: str, count: int = 1) -> None:
         self.until(f"never said {text!r} {count}x", lambda: len(self.lines(text)) >= count)
 
@@ -443,7 +450,7 @@ class StartupTest(MirrorCase):
         self.assertIn("no kinowo* databases found via the tunnel — is MONGODB_URI right?", done.output)
         self.assertEqual([], os.listdir(self.path("tmp")))
         for pid in self.ssh_pids():
-            self.until(f"the keeper's ssh outlived the run: {described(pid)}", lambda: gone(pid))
+            self.until_gone(pid, "the keeper's ssh")
         port = self.tunnel_port
         [listing] = self.mongosh_calls("list")
         self.assertEqual(f"mongodb://u:p@127.0.0.1:{port}/kinowo?authSource=admin&directConnection=true"
