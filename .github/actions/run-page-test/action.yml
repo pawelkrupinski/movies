@@ -299,49 +299,7 @@ runs:
         # 41308264642); three use the rest of the 4 cores beside the JVM.
         # PlaywrightWorkerBudgetSpec.
         PW_WORKERS: ${{ inputs.browsers == 'webkit' && '3' || '' }}
-      run: |
-        cd page-tests-playwright
-        # `set -f` so the shell never glob-expands a project pattern
-        # (`webkit-iphone-se*`) against the working directory — Playwright is
-        # what resolves those.
-        set -f
-        trim() {
-            local s="$1"
-            s="${s#"${s%%[![:space:]]*}"}"
-            printf '%s' "${s%"${s##*[![:space:]]}"}"
-        }
-        status=0
-        i=0
-        while IFS=';' read -r project grep_pattern grep_invert shard; do
-            project=$(trim "$project")
-            grep_pattern=$(trim "$grep_pattern")
-            grep_invert=$(trim "$grep_invert")
-            shard=$(trim "$shard")
-            [ -z "$project" ] && continue
-            i=$((i + 1))
-
-            PROJECT_FLAGS=""
-            IFS=',' read -ra PROJS <<< "$project"
-            for p in "${PROJS[@]}"; do PROJECT_FLAGS+=" --project \"$p\""; done
-            SHARD_FLAG=""
-            [ -n "$shard" ] && SHARD_FLAG="--shard $shard"
-            GREP_FLAG=""
-            [ -n "$grep_pattern" ] && GREP_FLAG="--grep \"$grep_pattern\""
-            # Guard: an EMPTY --grep-invert is an empty regex that matches every
-            # test, so it would exclude the whole suite. Only add it when set.
-            GREP_INVERT_FLAG=""
-            [ -n "$grep_invert" ] && GREP_INVERT_FLAG="--grep-invert \"$grep_invert\""
-
-            export PLAYWRIGHT_JUNIT_OUTPUT_NAME="reports/junit-$i.xml"
-            export PLAYWRIGHT_HTML_OUTPUT_DIR="reports/html-$i"
-            echo "::group::playwright run $i — project=$project grep=$grep_pattern grep-invert=$grep_invert shard=$shard"
-            if ! eval npx playwright test $PROJECT_FLAGS $GREP_INVERT_FLAG $GREP_FLAG $SHARD_FLAG $PW_EXTRA; then
-                status=1
-                cp -R test-results "reports/test-results-$i" 2>/dev/null || true
-            fi
-            echo "::endgroup::"
-        done <<< "$PW_RUNS"
-        exit $status
+      run: python3 "$GITHUB_WORKSPACE/scripts/ci/run_playwright_records.py"  # scripts/ci/run_playwright_records_test.py
 
     - name: Run Playwright axe-core a11y audit (informational)
       if: inputs.kind == 'playwright' && contains(inputs.runs, 'chrome-desktop')
