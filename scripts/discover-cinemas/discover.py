@@ -46,6 +46,7 @@ import re
 import sys
 import urllib.request
 from dataclasses import dataclass, field
+from typing import Any, Iterable
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "data/uk/scripts"))
@@ -253,7 +254,8 @@ def partition_gone(gone_slugs, probe) -> tuple[list[str], list[str]]:
     return dead, live
 
 
-def build_plan(groups, venues, london, metas, gone_dead, gone_live) -> Plan:
+def build_plan(groups: list[dict[str, Any]], venues: list[dict[str, Any]], london: set[str], metas: list[VenueMeta],
+               gone_dead: Iterable[str], gone_live: Iterable[str]) -> Plan:
     """Pure planning step (no I/O) — decides wire vs park for each new venue.
     `groups`: roster.json's; `venues`: data/uk/venues.json; `london`: the venues
     the London page lists."""
@@ -263,35 +265,45 @@ def build_plan(groups, venues, london, metas, gone_dead, gone_live) -> Plan:
     names = {v["displayName"] for v in rows}
     vals = scraper_values(groups)
     for meta in metas:
-        if not meta.display:
-            plan.park.append(Parked(meta.slug, "could not read cinema page / display name"))
+        placed = _place(meta, venues, vals, london, taken, names)
+        if isinstance(placed, Parked):
+            plan.park.append(placed)
             continue
-        if meta.lat is None:
-            plan.park.append(Parked(meta.slug, "no coordinates on page — city unknown", meta.display))
-            continue
-        if not meta.has_sessions:
-            plan.park.append(Parked(meta.slug, "no sessions listed this week — verify it is live", meta.display))
-            continue
-        obj = pascal(meta.display)
-        if not obj or obj in taken:
-            plan.park.append(Parked(meta.slug, f"object-name collision/empty ({obj!r})", meta.display))
-            continue
-        if meta.display in names:
-            plan.park.append(Parked(meta.slug, "display-name collision: another venue's slots are stored "
-                                               "under that name", meta.display))
-            continue
-        group = nearest_group(meta.lat, meta.lon, venues, vals, london)
-        if group is None:
-            plan.park.append(Parked(meta.slug, "no wired UK venue to place it beside", meta.display))
-            continue
-        if group.london:
-            plan.park.append(Parked(meta.slug, "nearest venue is on the London page — needs manual "
-                                               "area-group assignment", meta.display))
-            continue
-        taken.add(obj)
-        names.add(meta.display)
-        plan.wire.append(Wired(meta.slug, obj, meta.display, group))
+        taken.add(placed.obj)
+        names.add(placed.display)
+        plan.wire.append(placed)
     return plan
+
+
+def _parked_before_placing(meta: VenueMeta, taken: set[str], names: set[str]) -> Parked | None:
+    """Why a venue cannot even be placed: its page, coordinates, sessions or names; None when it can."""
+    if not meta.display:
+        return Parked(meta.slug, "could not read cinema page / display name")
+    if meta.lat is None:
+        return Parked(meta.slug, "no coordinates on page — city unknown", meta.display)
+    if not meta.has_sessions:
+        return Parked(meta.slug, "no sessions listed this week — verify it is live", meta.display)
+    obj = pascal(meta.display)
+    if not obj or obj in taken:
+        return Parked(meta.slug, f"object-name collision/empty ({obj!r})", meta.display)
+    if meta.display in names:
+        return Parked(meta.slug, "display-name collision: another venue's slots are stored under that name", meta.display)
+    return None
+
+
+def _place(meta: VenueMeta, venues: list[dict[str, Any]], vals: dict[str, str], london: set[str],
+           taken: set[str], names: set[str]) -> Wired | Parked:
+    """The venue wired beside its nearest wired one, or why it is parked."""
+    parked = _parked_before_placing(meta, taken, names)
+    if parked:
+        return parked
+    assert meta.display and meta.lat is not None  # _parked_before_placing parked the others
+    group = nearest_group(meta.lat, meta.lon, venues, vals, london)
+    if group is None:
+        return Parked(meta.slug, "no wired UK venue to place it beside", meta.display)
+    if group.london:
+        return Parked(meta.slug, "nearest venue is on the London page — needs manual area-group assignment", meta.display)
+    return Wired(meta.slug, pascal(meta.display), meta.display, group)
 
 
 def apply_plan(groups: list[dict], plan: Plan) -> list[dict]:
@@ -306,34 +318,24 @@ def apply_plan(groups: list[dict], plan: Plan) -> list[dict]:
 
 
 # ── Report ──────────────────────────────────────────────────────────────────
+def _section(header: str, items: list[str]) -> list[str]:
+    return [header] + (items or ["- _none_"])
+
+
 def render_report(plan: Plan, applied: bool) -> str:
-    lines = []
-    verb = "Wired" if applied else "Would wire"
-    lines.append(f"### {verb} {len(plan.wire)} new cinema(s)")
-    for w in plan.wire:
-        lines.append(f"- **{w.display}** (`{w.slug}`) → group `{w.group.section}`, beside `{w.group.near}` "
-                     f"({w.group.km:.0f} km) — `{w.obj}`")
-    if not plan.wire:
-        lines.append("- _none_")
-    lines.append("")
-    lines.append(f"### Parked {len(plan.park)} for manual review")
-    for p in plan.park:
-        name = f"**{p.display}** " if p.display else ""
-        lines.append(f"- {name}(`{p.slug}`) — {p.reason}")
-    if not plan.park:
-        lines.append("- _none_")
-    lines.append("")
-    lines.append(f"### Retirement candidates — {len(plan.gone_dead)} slug(s) dropped from Flicks + no sessions")
-    for g in plan.gone_dead:
-        lines.append(f"- `{g}` — gone from sitemap-cinemas.xml AND no sessions this week; verify + remove if closed")
-    if not plan.gone_dead:
-        lines.append("- _none_")
+    wired = [f"- **{w.display}** (`{w.slug}`) → group `{w.group.section}`, beside `{w.group.near}` "
+             f"({w.group.km:.0f} km) — `{w.obj}`" for w in plan.wire]
+    parked = [f"- {f'**{p.display}** ' if p.display else ''}(`{p.slug}`) — {p.reason}" for p in plan.park]
+    retired = [f"- `{g}` — gone from sitemap-cinemas.xml AND no sessions this week; verify + remove if closed"
+               for g in plan.gone_dead]
+    lines = _section(f"### {'Wired' if applied else 'Would wire'} {len(plan.wire)} new cinema(s)", wired)
+    lines += [""] + _section(f"### Parked {len(plan.park)} for manual review", parked)
+    lines += [""] + _section(f"### Retirement candidates — {len(plan.gone_dead)} slug(s) dropped from Flicks + no sessions", retired)
     if plan.gone_live:
-        lines.append("")
-        lines.append(f"### Sitemap-index gaps (no action) — {len(plan.gone_live)} slug(s) still serving sessions")
-        lines.append("_Dropped from Flicks' sitemap index but their sessions endpoint still returns films — a Flicks index gap, not a closure. Left wired._")
-        for g in plan.gone_live:
-            lines.append(f"- `{g}`")
+        lines += ["", f"### Sitemap-index gaps (no action) — {len(plan.gone_live)} slug(s) still serving sessions",
+                  "_Dropped from Flicks' sitemap index but their sessions endpoint still returns films — a Flicks index gap, "
+                  "not a closure. Left wired._"]
+        lines += [f"- `{g}`" for g in plan.gone_live]
     return "\n".join(lines)
 
 
