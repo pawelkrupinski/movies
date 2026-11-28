@@ -44,7 +44,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the git checkout
 GITOPS = ROOT / "infra" / "kubernetes"  # infra/bin/fetch-gitops' checkout of movies-gitops
@@ -110,11 +110,14 @@ def choose(current, tags, tag_key):
     now = key(current, tag_key)
     if now is None:
         raise ValueError(f"the pinned tag {current!r} does not read as {tag_key}")
-    keyed = sorted(((key(t, tag_key), t) for t in set(tags)), key=lambda kt: kt[0] or ())
-    keyed = [(k, t) for k, t in keyed if k is not None]
+    keyed = sorted(((k, t) for t in set(tags) if (k := key(t, tag_key)) is not None), key=lambda kt: kt[0])
     same = [t for k, t in keyed if k[0] == now[0] and k > now]
     later = [t for k, t in keyed if k[0] > now[0]]
-    return (same[-1] if same else None), (later[-1] if later else None)
+    return _last(same), _last(later)
+
+
+def _last(tags: List[str]) -> Optional[str]:
+    return tags[-1] if tags else None
 
 
 # ---- the files -----------------------------------------------------------------------------------
@@ -172,26 +175,33 @@ class Registry:
 
     def _open(self, url, repository, method="GET", accept=None):
         for attempt in (0, 1):
-            headers = {"User-Agent": USER_AGENT}
-            if accept:
-                headers["Accept"] = accept
-            if repository in self.tokens:
-                headers["Authorization"] = f"Bearer {self.tokens[repository]}"
+            request = urllib.request.Request(url, headers=self._headers(repository, accept), method=method)
             try:
-                return urllib.request.urlopen(urllib.request.Request(url, headers=headers, method=method), timeout=60)
+                return urllib.request.urlopen(request, timeout=60)
             except urllib.error.HTTPError as e:
                 challenge = e.headers.get("WWW-Authenticate", "")
                 e.close()
                 if e.code != 401 or attempt or not challenge.lower().startswith("bearer"):
                     raise
-                params = dict(AUTH_PARAM.findall(challenge))
-                realm = params.pop("realm")
-                with urllib.request.urlopen(urllib.request.Request(
-                        realm + "?" + urllib.parse.urlencode(params), headers={"User-Agent": USER_AGENT}),
-                        timeout=60) as r:
-                    body = json.loads(r.read())
-                self.tokens[repository] = body.get("token") or body["access_token"]
+                self.tokens[repository] = self._fetch_token(challenge)
         raise AssertionError("the second attempt returns or raises")
+
+    def _headers(self, repository: str, accept: Optional[str]) -> Dict[str, str]:
+        headers = {"User-Agent": USER_AGENT}
+        if accept:
+            headers["Accept"] = accept
+        if repository in self.tokens:
+            headers["Authorization"] = f"Bearer {self.tokens[repository]}"
+        return headers
+
+    @staticmethod
+    def _fetch_token(challenge: str) -> str:
+        params = dict(AUTH_PARAM.findall(challenge))
+        realm = params.pop("realm")
+        with urllib.request.urlopen(urllib.request.Request(
+                realm + "?" + urllib.parse.urlencode(params), headers={"User-Agent": USER_AGENT}), timeout=60) as r:
+            body = json.loads(r.read())
+        return body.get("token") or body["access_token"]
 
     def tags(self, repository):
         url, out = f"{self.base}/v2/{repository}/tags/list?n=1000", []
@@ -234,44 +244,61 @@ def check(pin, root=ROOT, gitops=GITOPS, write=(), registry=None):
     `bumped` is the pin's own repository's pull request moving it; the files are rewritten only when that repository
     ("repo" or "gitops") is in `write` -- nix-update writes this checkout, `--gitops-out` movies-gitops."""
     base = pin.base(root, gitops)
+    texts, tag, digest = _read_files(pin, base)
+    registry = registry or Registry(pin.registry)
+    same, later = choose(tag, registry.tags(pin.repository), pin.tag_key)
+    row = _row(pin, base, root, tag, digest, later)
+    new_tag, new_digest, row["latest"] = _newest(pin, registry, tag, digest, same)
+    texts_to_write = texts
+    if pin.restate:
+        env = registry.image_env(pin.repository, new_digest)
+        texts_to_write = {f: restate(t, pin.restate, env) for f, t in texts.items()}
+        drifted = _drifted(pin.restate, env, texts)
+        if drifted:
+            row["latest"] = (row["latest"] or row["current"]) + f" ({', '.join(drifted)})"
+    row["action"] = _action(row["latest"], pin.policy, later)
+    if row["action"] == "bumped" and pin.root in write:
+        for f, t in texts_to_write.items():
+            (base / f).write_text(rewrite(t, pin.pattern, new_tag, new_digest))
+    return row
+
+
+def _read_files(pin: Pin, base: pathlib.Path) -> Tuple[Dict[str, str], str, Optional[str]]:
+    """({file: text}, tag, digest) of a pin's files, which must all say the same."""
     texts = {f: (base / f).read_text() for f in pin.files}
     pins = {f: read_pin(t, pin.pattern) for f, t in texts.items()}
     if len(set(pins.values())) > 1:
         raise ValueError(f"the files disagree: {pins}")
     tag, digest = next(iter(pins.values()))
-    registry = registry or Registry(pin.registry)
-    same, later = choose(tag, registry.tags(pin.repository), pin.tag_key)
-    row: dict[str, Any] = {"name": pin.name, "files": [str(base.relative_to(root) / f) if base != root else f for f in pin.files],
-           "current": tag + (f"@{digest[:19]}" if digest else ""), "latest": None, "later": later,
-           "own_files": pin.files, "action": "current", "note": pin.note, "gitops": pin.root == "gitops"}
-    new_tag, new_digest = tag, digest
+    return texts, tag, digest
+
+
+def _row(pin: Pin, base: pathlib.Path, root: pathlib.Path, tag: str, digest: Optional[str],
+         later: Optional[str]) -> Dict[str, Any]:
+    files = [f if base == root else str(base.relative_to(root) / f) for f in pin.files]
+    return {"name": pin.name, "files": files, "current": tag + (f"@{digest[:19]}" if digest else ""), "latest": None,
+            "later": later, "own_files": pin.files, "action": "current", "note": pin.note, "gitops": pin.root == "gitops"}
+
+
+def _drifted(names: Iterable[str], env: Dict[str, str], texts: Dict[str, str]) -> List[str]:
+    """`NAME=value` of each restated env a file still states otherwise than the image's config does."""
+    return [f"{name}={env[name]}" for name in names
+            if any(m.group(2) != env[name] for t in texts.values() for m in restated(name).finditer(t))]
+
+
+def _action(latest: Optional[str], policy: str, later: Optional[str]) -> str:
+    if latest:
+        return "behind" if policy == "report" else "bumped"
+    return "held" if later else "current"
+
+
+def _newest(pin: Pin, registry: Registry, tag: str, digest: Optional[str],
+            same: Optional[str]) -> Tuple[str, Optional[str], Optional[str]]:
+    """(tag, digest, label) the pin moves to: a digest pin re-reads its tag's digest, others take the newest of their major."""
     if pin.policy == "digest":
         fresh = registry.digest(pin.repository, tag)
-        if fresh != digest:
-            new_digest, row["latest"] = fresh, f"{tag}@{fresh[:19]}"
-    elif same:
-        new_tag, row["latest"] = same, same
-    if pin.restate:
-        env = registry.image_env(pin.repository, new_digest)
-        fresh_texts = {f: restate(t, pin.restate, env) for f, t in texts.items()}
-        drifted = [f"{name}={env[name]}" for name in pin.restate
-                   if any(m.group(2) != env[name] for t in texts.values() for m in restated(name).finditer(t))]
-        if drifted:
-            row["latest"] = (row["latest"] or row["current"]) + f" ({', '.join(drifted)})"
-        texts_to_write = fresh_texts
-    else:
-        texts_to_write = texts
-    if row["latest"]:
-        if pin.policy == "report":
-            row["action"] = "behind"
-        else:
-            row["action"] = "bumped"
-            if pin.root in write:
-                for f, t in texts_to_write.items():
-                    (base / f).write_text(rewrite(t, pin.pattern, new_tag, new_digest))
-    elif later:
-        row["action"] = "held"
-    return row
+        return (tag, fresh, f"{tag}@{fresh[:19]}") if fresh != digest else (tag, digest, None)
+    return (same, digest, same) if same else (tag, digest, None)
 
 
 def update(root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=None):
@@ -288,24 +315,30 @@ def update(root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=No
     return rows, failures
 
 
+def _latest(r: Dict[str, Any]) -> str:
+    return (f"**{r['latest']}**" if r["latest"] else "=") + (f" (major: {r['later']})" if r["later"] else "")
+
+
+def _ours(r: Dict[str, Any], here: str) -> bool:
+    return bool(r["gitops"] == (here == "gitops"))
+
+
+def _bumped(r: Dict[str, Any], here: str) -> str:
+    if _ours(r, here):
+        return "bumped here"
+    return f"bumped in movies-gitops' PR (`{GITOPS_BRANCH}`)" if r["gitops"] else "bumped in movies' nix-update PR"
+
+
+def _markdown_row(r: Dict[str, Any], here: str) -> str:
+    what = {"bumped": _bumped(r, here), "behind": "**bump by hand**" + (" in movies-gitops" if r["gitops"] else ""),
+            "held": "newer major only", "current": "current"}[r["action"]]
+    files = r["own_files"] if _ours(r, here) else r["files"]  # a path in the PR's own repository reads from its root
+    return f"| {r['name']} | {', '.join(f'`{f}`' for f in files)} | {r['current']} | {_latest(r)} | {what} |"
+
+
 def markdown(rows, failures, here="repo"):
     """A pull request body's section; `here` is the repository the PR is in ("repo" or "gitops")."""
-    def latest(r):
-        return (f"**{r['latest']}**" if r["latest"] else "=") + (f" (major: {r['later']})" if r["later"] else "")
-
-    def ours(r):
-        return r["gitops"] == (here == "gitops")
-
-    def bumped(r):
-        if ours(r):
-            return "bumped here"
-        return f"bumped in movies-gitops' PR (`{GITOPS_BRANCH}`)" if r["gitops"] else "bumped in movies' nix-update PR"
-    out = ["| pin | file | current | newest | |", "|---|---|---|---|---|"]
-    for r in rows:
-        what = {"bumped": bumped(r), "behind": "**bump by hand**" + (" in movies-gitops" if r["gitops"] else ""),
-                "held": "newer major only", "current": "current"}[r["action"]]
-        files = r["own_files"] if ours(r) else r["files"]  # a path in the PR's own repository reads from its root
-        out.append(f"| {r['name']} | {', '.join(f'`{f}`' for f in files)} | {r['current']} | {latest(r)} | {what} |")
+    out = ["| pin | file | current | newest | |", "|---|---|---|---|---|"] + [_markdown_row(r, here) for r in rows]
     notes = [f"- {r['name']}: {r['note']}" for r in rows if r["note"] and r["action"] in ("behind", "held", "bumped")]
     return "\n".join(out + [""] + notes + [f"- {f}" for f in failures]) + "\n"
 
@@ -345,13 +378,19 @@ def propose_gitops(out, root=ROOT, gitops=GITOPS, pins=None):
     out.mkdir(parents=True, exist_ok=True)
     # A plain unified diff, `git apply`'s -p1 form, made here rather than by `git diff`: no git environment (a hook's
     # GIT_DIR) can point it at another repository.
-    patch = "".join("".join(difflib.unified_diff(text.splitlines(True), (gitops / f).read_text().splitlines(True),
-                                                 f"a/{f}", f"b/{f}")) for f, text in before.items())
-    (out / "changes.patch").write_text(patch)
-    (out / "title").write_text("Image pins: " + ", ".join(f"{r['name']} {r['latest']}" for r in bumped) + "\n"
-                               if bumped else "Image pins: nothing to bump\n")
+    (out / "changes.patch").write_text(_patch(before, gitops))
+    (out / "title").write_text(_title(bumped))
     (out / "body.md").write_text(gitops_body(rows, failures, root))
     return failures
+
+
+def _title(bumped: List[Dict[str, Any]]) -> str:
+    return "Image pins: " + (", ".join(f"{r['name']} {r['latest']}" for r in bumped) if bumped else "nothing to bump") + "\n"
+
+
+def _patch(before: Dict[str, str], gitops: pathlib.Path) -> str:
+    return "".join("".join(difflib.unified_diff(text.splitlines(True), (gitops / f).read_text().splitlines(True),
+                                                 f"a/{f}", f"b/{f}")) for f, text in before.items())
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

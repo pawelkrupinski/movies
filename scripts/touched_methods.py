@@ -24,7 +24,9 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ElementTree
-from typing import Any, Dict, Iterator, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Match, Optional, Sequence, Tuple
+
+Span = Tuple[str, str, int, int]
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import tool_git  # noqa: E402
@@ -45,15 +47,15 @@ def changed_lines(diff_text):
     lines, path = {}, None
     for line in diff_text.splitlines():
         if line.startswith("+++ "):
-            target = line[4:]
-            path = target[2:] if target.startswith("b/") else None
-            continue
-        match = HUNK.match(line)
-        if match and path is not None:
-            start, count = int(match.group(1)), int(match.group(2) if match.group(2) is not None else 1)
-            touched = range(start, start + count) if count else (start, start + 1)
-            lines.setdefault(path, set()).update(touched)
+            path = line[6:] if line[4:].startswith("b/") else None
+        elif path is not None and (match := HUNK.match(line)):
+            lines.setdefault(path, set()).update(_hunk_lines(match))
     return lines
+
+
+def _hunk_lines(match: Match[str]) -> Iterable[int]:
+    start, count = int(match.group(1)), int(match.group(2) if match.group(2) is not None else 1)
+    return range(start, start + count) if count else (start, start + 1)
 
 
 def range_lines(repo, base, head):
@@ -78,11 +80,15 @@ def touched(spans, lines):
     hit, loose = [], {}
     for path, changed in sorted(lines.items()):
         own = [s for s in spans if s[0] == path]
-        hit.extend(s for s in own if any(s[2] <= n <= s[3] for n in changed))
-        outside = sorted(n for n in changed if not any(s[2] <= n <= s[3] for s in own))
+        hit.extend(s for s in own if any(_holds(s, n) for n in changed))
+        outside = sorted(n for n in changed if not any(_holds(s, n) for s in own))
         if outside:
             loose[path] = outside
     return hit, loose
+
+
+def _holds(span: Span, line: int) -> bool:
+    return span[2] <= line <= span[3]
 
 
 def method_of(spans, path, line):
@@ -107,16 +113,8 @@ def coverage_rows(spans, xml_paths, roots):
     can carry one module's statements), invoked when any report saw it run."""
     seen = {}
     for xml_path in xml_paths:
-        for statement in ElementTree.parse(xml_path).getroot().iter("statement"):
-            if statement.get("ignored") == "true":
-                continue
-            path = repo_relative(statement.get("source", ""), roots)
-            line = int(statement.get("line", "0"))
-            span = method_of(spans, path, line)
-            if span is None:
-                continue
-            key = (span[1], statement.get("start"), statement.get("end"))
-            seen[key] = seen.get(key, False) or int(statement.get("invocation-count", "0")) > 0
+        for key, invoked in _statements(spans, xml_path, roots):
+            seen[key] = seen.get(key, False) or invoked
     counts = {s[1]: [0, 0] for s in spans}
     for (method, _, _), invoked in seen.items():
         counts[method][0] += 1
@@ -124,24 +122,39 @@ def coverage_rows(spans, xml_paths, roots):
     return counts
 
 
+def _statements(spans: List[Span], xml_path: str, roots: Sequence[str]) -> Iterator[Tuple[Tuple[str, Optional[str], Optional[str]], bool]]:
+    """((method, start, end), invoked) of each statement of one scoverage report that lies in a touched method."""
+    for statement in ElementTree.parse(xml_path).getroot().iter("statement"):
+        span = method_of(spans, repo_relative(statement.get("source", ""), roots), int(statement.get("line", "0")))
+        if statement.get("ignored") != "true" and span is not None:
+            yield (span[1], statement.get("start"), statement.get("end")), int(statement.get("invocation-count", "0")) > 0
+
+
+def _percent(c: Sequence[int]) -> Optional[float]:
+    return 100.0 * c[1] / c[0] if c[0] else None
+
+
+def _coverage_section(title: str, part: List[Tuple[Span, List[int]]]) -> List[str]:
+    out = [title]
+    if not part:
+        out.append("(none)")
+    for span, (total, invoked) in part:
+        figure = "no statements on record" if total == 0 else f"{_percent((total, invoked)):5.1f}% ({invoked}/{total})"
+        out.append(f"{figure:>28}  {span[1]}  (lines {span[2]}-{span[3]})")
+    out.append("")
+    return out
+
+
 def coverage_report(spans, counts, below):
     """The report's lines: each touched method under the bar (or with no statement on record), least covered first,
     then the rest."""
-    def percent(c):
-        return 100.0 * c[1] / c[0] if c[0] else None
     rows = [(s, counts.get(s[1], [0, 0])) for s in spans]
-    low = sorted((r for r in rows if r[1][0] == 0 or percent(r[1]) < below), key=lambda r: (percent(r[1]) or 0.0, r[0][1]))
+    low = sorted((r for r in rows if r[1][0] == 0 or _percent(r[1]) < below), key=lambda r: (_percent(r[1]) or 0.0, r[0][1]))
     ok = [r for r in rows if r not in low]
     out = [f"# coverage-touched: {len(spans)} touched method(s), {len(low)} below {below:g}% statement coverage"]
     out.append("")
     for title, part in (("## below the bar (write pinning tests first)", low), ("## covered", ok)):
-        out.append(title)
-        if not part:
-            out.append("(none)")
-        for span, (total, invoked) in part:
-            figure = "no statements on record" if total == 0 else f"{percent((total, invoked)):5.1f}% ({invoked}/{total})"
-            out.append(f"{figure:>28}  {span[1]}  (lines {span[2]}-{span[3]})")
-        out.append("")
+        out.extend(_coverage_section(title, part))
     return out
 
 
@@ -186,16 +199,7 @@ def mutation_rows(spans, reports, roots):
 
 def mutation_report(spans, by_method, outside):
     total = {k: sum(r[k] for r in by_method.values()) for k in ("Killed", "Survived", "NoCoverage", "Other")}
-    detected = total["Killed"]
-    scored = detected + total["Survived"] + total["NoCoverage"]
-    score = f"{100.0 * detected / scored:.1f}%" if scored else "n/a"
-    out = [f"# mutation-check: {len(spans)} touched method(s), {scored} mutants: {total['Killed']} killed, "
-           f"{total['Survived']} survived, {total['NoCoverage']} not covered ({score} killed)"
-           + (f"; {total['Other']} other (compile/runtime error, ignored)" if total["Other"] else "")
-           + (f"; {outside} more in the touched files outside the touched methods, not reported" if outside else "")]
-    out.append("")
-    out.append("| method | killed | survived | no coverage |")
-    out.append("|---|---|---|---|")
+    out = [_mutation_header(len(spans), total, outside), "", "| method | killed | survived | no coverage |", "|---|---|---|---|"]
     order = sorted(spans, key=lambda s: (-(by_method[s[1]]["Survived"] + by_method[s[1]]["NoCoverage"]), s[1]))
     for span in order:
         row = by_method[span[1]]
@@ -205,10 +209,18 @@ def mutation_report(spans, by_method, outside):
     out.append("## surviving mutants (a behaviour change no test caught)" if survivors else "## no surviving mutant")
     for span, (line, kind, mutator, replacement) in survivors:
         shown = replacement.replace("\n", " ")
-        if len(shown) > 100:
-            shown = shown[:97] + "..."
+        shown = shown[:97] + "..." if len(shown) > 100 else shown
         out.append(f"- {span[0]}:{line} [{kind}] {mutator}: `{shown}`  ({span[1].split(':', 1)[1]})")
     return out
+
+
+def _mutation_header(touched_methods: int, total: Dict[str, int], outside: int) -> str:
+    scored = total["Killed"] + total["Survived"] + total["NoCoverage"]
+    score = f"{100.0 * total['Killed'] / scored:.1f}%" if scored else "n/a"
+    other = f"; {total['Other']} other (compile/runtime error, ignored)" if total["Other"] else ""
+    more = f"; {outside} more in the touched files outside the touched methods, not reported" if outside else ""
+    return (f"# mutation-check: {touched_methods} touched method(s), {scored} mutants: {total['Killed']} killed, "
+            f"{total['Survived']} survived, {total['NoCoverage']} not covered ({score} killed){other}{more}")
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

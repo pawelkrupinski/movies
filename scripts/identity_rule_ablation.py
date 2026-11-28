@@ -102,13 +102,10 @@ def batches(rules, countries_of, fired, hot_size, cold_size, prefix="b"):
         cs = countries_of(rule)
         key = (rule.split(":", 1)[0], ",".join(sorted(cs)) if cs else "*", bool(fired.get(rule)))
         groups[key].append(rule)
-    out = []
-    for (_kind, cs, hot), rs in sorted(groups.items()):
-        size = hot_size if hot else cold_size
-        for i in range(0, len(rs), size):
-            out.append({"id": f"{prefix}{len(out) + 1:03d}", "rules": rs[i:i + size],
-                        "countries": None if cs == "*" else cs.split(",")})
-    return out
+    cut = [(cs, rs[i:i + size]) for (_kind, cs, hot), rs in sorted(groups.items())
+           for size in [hot_size if hot else cold_size] for i in range(0, len(rs), size)]
+    return [{"id": f"{prefix}{n:03d}", "rules": rules_of, "countries": None if cs == "*" else cs.split(",")}
+            for n, (cs, rules_of) in enumerate(cut, 1)]
 
 
 def halves(config):
@@ -122,26 +119,26 @@ def next_round(results, configs):
     A batch that moved nothing settles each of its rules as zero; a single rule that moved settles as its outcome; a
     larger batch that moved splits in two. Two halves that both moved nothing while their parent moved are an
     INTERACTION (rules standing in for one another): settled as such, never split further."""
-    nxt, settled, interactions = [], {}, []
-    by_id = {c["id"]: c for c in configs}
+    nxt, settled = [], {}
     for c in configs:
         out = results[c["id"]]
         if total(out) == 0:
-            for r in c["rules"]:
-                settled[r] = out
+            settled.update({r: out for r in c["rules"]})
         elif len(c["rules"]) == 1:
             settled[c["rules"][0]] = out
         else:
             nxt += halves(c)
-    # a parent split last round whose two halves both moved nothing
-    for c in configs:
-        if c["id"].endswith("a") and c["id"][:-1] + "b" in by_id:
-            sib = by_id[c["id"][:-1] + "b"]
-            if total(results[c["id"]]) == 0 and total(results[sib["id"]]) == 0 and c.get("parentMoved"):
-                interactions.append((c["rules"] + sib["rules"], c["parentMoved"]))
     for n in nxt:
         n["parentMoved"] = results[n["id"][:-1]]
-    return nxt, settled, interactions
+    return nxt, settled, _interactions(results, configs)
+
+
+def _interactions(results: Dict[str, Any], configs: List[Dict[str, Any]]) -> List[Tuple[List[str], Any]]:
+    """A parent split last round whose two halves both moved nothing: [(the rules of both, what the parent moved)]."""
+    by_id = {c["id"]: c for c in configs}
+    pairs = [(c, by_id[c["id"][:-1] + "b"]) for c in configs if c["id"].endswith("a") and c["id"][:-1] + "b" in by_id]
+    return [(c["rules"] + sib["rules"], c["parentMoved"]) for c, sib in pairs
+            if total(results[c["id"]]) == 0 and total(results[sib["id"]]) == 0 and c.get("parentMoved")]
 
 
 # ── outcomes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -198,18 +195,12 @@ class Deadline(Exception):
 def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadline=lambda: False):
     """Resolve `configs` over one recording, `chunk` configurations per sbt run (each run takes the lock anew)."""
     ccs = recording_countries(pair)
-    todo = [c for c in configs if not all(os.path.exists(os.path.join(out, c["id"], f"done-{cc}"))
-                                          for cc in reach(c, ccs))]
-    chunks = [todo[i:i + chunk] for i in range(0, len(todo), chunk)] or ([[]] if not os.path.exists(os.path.join(out, "base")) else [])
+    chunks = _chunks(configs, ccs, out, chunk)
     for i, part in enumerate(chunks):
         if past_deadline():
             raise Deadline()
         wanted = sorted({cc for c in part for cc in reach(c, ccs)}) or ccs
-        os.makedirs(out, exist_ok=True)
-        plan = os.path.join(out, f"plan-{i}.json")
-        with open(plan, "w", encoding="utf-8") as f:
-            json.dump({"configs": [{"id": c["id"], "rules": c["rules"], **({"countries": c["countries"]} if c["countries"] else {})}
-                                   for c in part]}, f)
+        plan = _write_plan(out, i, part)
         command = (f"worker/IntegrationTest/runMain integration.IdentityRuleAblation --plan {plan} --out {out} "
                    f"--full {','.join(wanted)} --corpus-dir {pair}/corpus --fixtures {pair}")
         argv = gate(lock) + sbt_argv(repo, command)
@@ -217,6 +208,21 @@ def run_plan(repo, recording, pair, configs, out, lock, chunk, log, past_deadlin
         status = relay(argv, repo, log, past_deadline=past_deadline)
         if status != 0:
             raise SystemExit(f"[ablation] {recording}: sbt run failed (exit {status}), log {log}")
+
+
+def _chunks(configs: List[Dict[str, Any]], ccs: List[str], out: str, chunk: int) -> List[List[Dict[str, Any]]]:
+    """The configurations not yet resolved, `chunk` to a run; one empty run when nothing is left and no base was resolved."""
+    todo = [c for c in configs if not all(os.path.exists(os.path.join(out, c["id"], f"done-{cc}")) for cc in reach(c, ccs))]
+    return [todo[i:i + chunk] for i in range(0, len(todo), chunk)] or ([[]] if not os.path.exists(os.path.join(out, "base")) else [])
+
+
+def _write_plan(out: str, i: int, part: List[Dict[str, Any]]) -> str:
+    os.makedirs(out, exist_ok=True)
+    plan = os.path.join(out, f"plan-{i}.json")
+    with open(plan, "w", encoding="utf-8") as f:
+        json.dump({"configs": [{"id": c["id"], "rules": c["rules"], **({"countries": c["countries"]} if c["countries"] else {})}
+                               for c in part]}, f)
+    return plan
 
 
 PROGRESS = re.compile(r"^(?:\[(?:info|error)\] )?(\[ablation [^\]]*\] .*|\[[^\]]+\] FAILED: .*)$")
@@ -451,17 +457,17 @@ def resolve_rounds(a: argparse.Namespace, repo: str, recordings: Dict[str, str],
         save()
 
 
+REPORT_COLUMNS = ["moved", "cure", "gained-right", "right-lost", "right->wrong", "new-wrong", "to-right", "unjudged", "gained-unjudged"]
+
+
 def write_report(state: Dict[str, Any], path: str) -> None:
     settled, fired = state["settled"], state.get("fired", {})
     movers = sorted((r for r, o in settled.items() if total(o)), key=lambda r: -settled[r]["moved"])
     zero = sorted(r for r, o in settled.items() if not total(o))
     harm = [r for r in movers if harm_only(settled[r])]
-    cols = ["moved", "cure", "gained-right", "right-lost", "right->wrong", "new-wrong", "to-right", "unjudged", "gained-unjudged"]
     lines = [f"rules settled: {len(settled)}; move takes: {len(movers)}; move none: {len(zero)}; only harm: {len(harm)}", "",
-             "| rule | fired | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 2)]
-    for r in movers:
-        o = settled[r]
-        lines.append(f"| `{r}` | {fired.get(r, 0)} | " + " | ".join(str(o[c]) for c in cols) + " |")
+             "| rule | fired | " + " | ".join(REPORT_COLUMNS) + " |", "|" + "---|" * (len(REPORT_COLUMNS) + 2)]
+    lines += [f"| `{r}` | {fired.get(r, 0)} | " + " | ".join(str(settled[r][c]) for c in REPORT_COLUMNS) + " |" for r in movers]
     lines += ["", "## Only harm", ""] + [f"- `{r}`: " + "; ".join(settled[r]["examples"][:3]) for r in harm]
     lines += ["", "## Interactions", ""] + [f"- {', '.join('`' + r + '`' for r in i['rules'])}: moved {i['outcome']['moved']}"
                                            for i in state["interactions"]]

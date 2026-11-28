@@ -54,7 +54,7 @@ import re
 import tempfile
 import urllib.parse
 import urllib.request
-from typing import Dict, TypedDict
+from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
 FILM_WINDOW = 6 * 3600
 BUILD_WINDOW = 24 * 3600
@@ -108,18 +108,19 @@ def normalise(text):
 
 def load_judgements(path):
     """{(country, venue or "*", normalised raw title, "tmdb:<id>"): verdict} from identity-judgements.tsv."""
-    out = {}
     if not path:
-        return out
+        return {}
     with open(path, encoding="utf-8") as f:
-        for n, raw in enumerate(f):
-            if raw.startswith("#") or n == 0 and raw.startswith("country\t"):
-                continue
-            cols = raw.rstrip("\n").split("\t")
-            if len(cols) < 5 or cols[0] == "country":
-                continue
-            out[(cols[0], normalise(cols[1]) if cols[1] != "*" else "*", normalise(cols[2]), cols[3])] = cols[4]
-    return out
+        rows = (_judgement_row(raw) for raw in f)
+        return dict(row for row in rows if row)
+
+
+def _judgement_row(raw: str) -> Optional[Tuple[Tuple[str, str, str, str], str]]:
+    """((country, venue, title, film), verdict) of one judgements line, None for a comment or the header."""
+    cols = raw.rstrip("\n").split("\t")
+    if raw.startswith("#") or len(cols) < 5 or cols[0] == "country":
+        return None
+    return (cols[0], normalise(cols[1]) if cols[1] != "*" else "*", normalise(cols[2]), cols[3]), cols[4]
 
 
 def verdict(judgements, country, venue, listing, tmdb):
@@ -168,9 +169,7 @@ def film_net_lost(records, now, window=FILM_WINDOW):
     titles = {}
     for k, f in first.items():
         before, after = f.get("tmdb_before"), last[k].get("tmdb_after")
-        if before and not after:
-            if f.get("cure"):
-                continue
+        if before and not after and not f.get("cure"):
             net[(k[0], before)] += 1
             builds[(k[0], before)][last[k].get("build", "")] += 1
             titles.setdefault((k[0], before), f.get("title_before") or k[2])
@@ -189,17 +188,9 @@ def build_net_lost(records, now, window=BUILD_WINDOW):
     lost, gained = collections.defaultdict(set), collections.defaultdict(set)
     films = collections.defaultdict(collections.Counter)
     titles = {}
-    inside = sorted((r for r in records if now - window < r["t"] <= now), key=lambda r: r["t"])
-    last = {_key(r): r for r in inside}
-    once_lost = {_key(r) for r in inside if r["kind"] == "lost"}
-    retaken = {k for k in once_lost if last[k].get("tmdb_after")}
-    for r in inside:
-        if _key(r) in retaken:
-            continue
+    for r in _not_retaken(records, now, window):
         bk = (r.get("country", ""), r.get("build", ""), r.get("cause") or UNSTATED_CAUSE)
-        if r["kind"] == "lost":
-            if r.get("cure"):
-                continue
+        if r["kind"] == "lost" and not r.get("cure"):
             lost[bk].add(_key(r))
             films[bk][r.get("tmdb_before", "")] += 1
             titles.setdefault((bk, r.get("tmdb_before", "")), r.get("title_before") or r.get("listing", ""))
@@ -212,6 +203,14 @@ def build_net_lost(records, now, window=BUILD_WINDOW):
             tmdb = films[bk].most_common(1)[0][0]
             out[bk] = {"count": n, "tmdb": tmdb, "title": titles[(bk, tmdb)]}
     return out
+
+
+def _not_retaken(records: List[Dict[str, Any]], now: float, window: float) -> List[Dict[str, Any]]:
+    """The window's records, oldest first, without those of a listing that lost its film and holds one again at the end."""
+    inside = sorted((r for r in records if now - window < r["t"] <= now), key=lambda r: r["t"])
+    last = {_key(r): r for r in inside}
+    retaken = {_key(r) for r in inside if r["kind"] == "lost" and last[_key(r)].get("tmdb_after")}
+    return [r for r in inside if _key(r) not in retaken]
 
 
 def cures(records, now, window=BUILD_WINDOW):
@@ -323,16 +322,21 @@ def episodes(series_by_step, hold):
     open_, done = {}, []
     for t, firing in series_by_step:
         for k, info in firing.items():
-            if k not in open_:
-                open_[k] = [t, t, info]
-            else:
-                open_[k][1] = t
-                if info["count"] > open_[k][2]["count"]:
-                    open_[k][2] = info
+            _extend(open_, k, t, info)
         for k in [k for k in open_ if k not in firing]:
             done.append((k,) + tuple(open_.pop(k)))
     done.extend((k,) + tuple(v) for k, v in open_.items())
     return sorted([e for e in done if e[2] - e[1] >= hold], key=lambda e: e[1])
+
+
+def _extend(open_: Dict[Any, List[Any]], k: Any, t: float, info: Dict[str, Any]) -> None:
+    """The run of `k` open at t: started when it was not, else ended now with its peak the larger count."""
+    if k not in open_:
+        open_[k] = [t, t, info]
+        return
+    open_[k][1] = t
+    if info["count"] > open_[k][2]["count"]:
+        open_[k][2] = info
 
 
 def backtest(records, start, end, step):
