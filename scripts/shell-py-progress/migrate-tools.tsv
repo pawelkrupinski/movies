@@ -102,3 +102,5 @@
 111	scripts/ci/takes-skip-shadow-report.sh	
 125	scripts/ci/hook-beside.sh	
 179	scripts/review-commit	
+110	scripts/ci/seed-sbt-runner.sh	
+162	scripts/local-mirror/freshness	

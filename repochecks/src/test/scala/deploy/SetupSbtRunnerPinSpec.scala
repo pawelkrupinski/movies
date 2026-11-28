@@ -91,9 +91,9 @@ class SetupSbtRunnerPinSpec extends AnyFlatSpec with Matchers {
   }
 
   "the seed script" should "pin the same runner, with its release's sha256" in {
-    val script = RepoFile.read("scripts/ci/seed-sbt-runner.sh")
-    script should include(s"version=\"$${1:-$ImageRunner}\"")
-    script should include(s"sha256=\"$${2:-$ImageRunnerSha256}\"")
+    val script = RepoFile.read("scripts/ci/seed_sbt_runner.py")
+    script should include(s"VERSION = \"$ImageRunner\"")
+    script should include(s"SHA256 = \"$ImageRunnerSha256\"")
   }
 
   /** GitHub's release CDN dropped every connection from one hosted runner for ~4 minutes and the seed's retries ran

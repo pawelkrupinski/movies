@@ -261,7 +261,6 @@ scripts/jvm-gate.sh
 scripts/label-lookup
 scripts/local-mirror/freshness
 scripts/local-mirror/service.sh
-scripts/local-mirror/start-local-mongo.sh
 scripts/read-model-snapshot-inputs.sh
 scripts/sbt-warm
 scripts/shell-spec.sh
