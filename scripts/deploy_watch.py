@@ -44,25 +44,26 @@ class Check:
 
 
 def parse_checks(text: str) -> list[Check]:
-    checks = []
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        cols = line.split("\t")
-        if len(cols) != 5:
-            raise Usage(f"checks line {n}: want 5 tab-separated columns (name op threshold missing promql), got {len(cols)}")
-        name, op, threshold, missing, promql = (c.strip() for c in cols)
-        if op not in OPS:
-            raise Usage(f"checks line {n}: operator {op!r} is none of {' '.join(OPS)}")
-        if missing not in ("fail", "zero"):
-            raise Usage(f"checks line {n}: missing {missing!r} is neither fail nor zero")
-        try:
-            checks.append(Check(name, op, float(threshold), missing, promql))
-        except ValueError:
-            raise Usage(f"checks line {n}: threshold {threshold!r} is not a number")
+    checks = [parse_check_line(n, line) for n, line in enumerate(text.splitlines(), 1)
+              if line.strip() and not line.lstrip().startswith("#")]
     if not checks:
         raise Usage("no checks")
     return checks
+
+
+def parse_check_line(n: int, line: str) -> Check:
+    cols = line.split("\t")
+    if len(cols) != 5:
+        raise Usage(f"checks line {n}: want 5 tab-separated columns (name op threshold missing promql), got {len(cols)}")
+    name, op, threshold, missing, promql = (c.strip() for c in cols)
+    if op not in OPS:
+        raise Usage(f"checks line {n}: operator {op!r} is none of {' '.join(OPS)}")
+    if missing not in ("fail", "zero"):
+        raise Usage(f"checks line {n}: missing {missing!r} is neither fail nor zero")
+    try:
+        return Check(name, op, float(threshold), missing, promql)
+    except ValueError:
+        raise Usage(f"checks line {n}: threshold {threshold!r} is not a number")
 
 
 def load_checks(name_or_path: str) -> list[Check]:
@@ -122,23 +123,23 @@ def judge(check: Check, result: list[dict], countries: list[str],
     values = {s["metric"].get("country"): float(s["value"][1]) for s in result}
     ok, parts, unreported = True, [], set()
     for cc in countries:
-        if cc not in values and check.missing == "fail":
-            if cc not in reported:
-                unreported.add(cc)
-                parts.append(f"{cc}=not reported yet")
-                continue
-            ok = False
-            parts.append(f"{cc}=no series")
-            continue
-        value = values.get(cc, 0.0)
-        if math.isnan(value):
-            unreported.add(cc)
-            parts.append(f"{cc}=not reported yet")
-            continue
-        good = check.ok(value)
+        good, part, waiting = judge_country(check, cc, values.get(cc), cc in reported)
         ok &= good
-        parts.append(f"{cc}={value:g}" + ("" if good else f" (want {check.op} {check.threshold:g})"))
+        parts.append(part)
+        if waiting:
+            unreported.add(cc)
     return ok, " ".join(parts), unreported
+
+
+def judge_country(check: Check, cc: str, value: float | None, was_reported: bool) -> tuple[bool, str, bool]:
+    """(good, its reading, not reported yet) for one country's value, None when its series is missing."""
+    if value is None and check.missing == "fail":
+        return (True, f"{cc}=not reported yet", True) if not was_reported else (False, f"{cc}=no series", False)
+    value = 0.0 if value is None else value
+    if math.isnan(value):
+        return True, f"{cc}=not reported yet", True
+    good = check.ok(value)
+    return good, f"{cc}={value:g}" + ("" if good else f" (want {check.op} {check.threshold:g})"), False
 
 
 def stamp(clock: Callable[[], float]) -> str:
@@ -280,6 +281,12 @@ def main(argv: list[str], query: Query = prometheus_query, clock: Callable[[], f
         print("DEPLOY-WATCH: FAIL (not rolled)")
         return 1
     failed, reported, reading = read_checks(checks, args, countries, query, clock, sleep)
+    return print_verdict(checks, countries, tag, failed, reported, reading)
+
+
+def print_verdict(checks: list[Check], countries: list[str], tag: str, failed: dict[str, list[str]],
+                  reported: dict[str, set[str]], reading: int) -> int:
+    """Each check's verdict line and the overall one; the exit status (1 when any check failed)."""
     for line in verdict_lines(checks, countries, failed, reported, reading):
         print(line)
     bad = sum(1 for f in failed.values() if f)

@@ -22,8 +22,6 @@ cognitive	scripts/adopt_ci_budgets.py:adopt	17
 cognitive	scripts/adopt_ci_budgets.py:read_figures	12
 cognitive	scripts/aot-class-list.py:loaded_classes	20
 cognitive	scripts/convergence-findings.py:main	13
-cognitive	scripts/deploy_watch.py:judge	11
-cognitive	scripts/deploy_watch.py:parse_checks	13
 cognitive	scripts/identity_boot_cost.py:compare	19
 cognitive	scripts/ios-simulators:sweep	12
 cognitive	scripts/label-lookup:blame	15
@@ -37,7 +35,6 @@ cyclomatic	scripts/aot-class-list.py:loaded_classes	16
 cyclomatic	scripts/ci_status.py:run_lines	13
 cyclomatic	scripts/ci_status.py:workflow_lines	11
 cyclomatic	scripts/ci_wait.py:parse	11
-cyclomatic	scripts/deploy_watch.py:main	11
 cyclomatic	scripts/identity-stage-works.py:main	13
 cyclomatic	scripts/identity_boot_cost.py:compare	14
 cyclomatic	scripts/identity_slice_diff.py:main	12
