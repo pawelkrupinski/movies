@@ -26,6 +26,7 @@ fixture's listings by containment.
 """
 import re
 import sys
+from typing import List
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SPLIT = re.compile(r"Mixed-film split(?: deferred for|:) '([^']+)'")
@@ -71,17 +72,19 @@ def main(argv):
         sys.stderr.write(DOCSTRING)
         return 2
     code, logs = argv[1].lower(), argv[2:]
+    for title in distinct_titles(logs):
+        print(f"{code}\t{title}")
+    return 0
+
+
+def distinct_titles(logs: List[str]) -> List[str]:
+    """Every title the logs name, once, in the order first named."""
     seen = []
     for path in logs:
         with open(path, encoding="utf-8", errors="replace") as log:
-            for line in log:
-                for title in titles(line):
-                    title = title.strip()
-                    if title and title not in seen:
-                        seen.append(title)
-    for title in seen:
-        print(f"{code}\t{title}")
-    return 0
+            named = (title.strip() for line in log for title in titles(line))
+            seen += [title for title in dict.fromkeys(named) if title and title not in seen]
+    return seen
 
 
 if __name__ == "__main__":

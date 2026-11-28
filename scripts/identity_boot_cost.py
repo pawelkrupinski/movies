@@ -69,47 +69,44 @@ def read_baseline(files: Files, path: str) -> Tuple[Optional[float], Dict[str, R
     return tolerance, phases
 
 
-def per_family(row):
+def per_family(row: Row) -> Tuple[int, int]:
     families, total_bytes, nanos = row
     return (total_bytes // families, nanos // families) if families else (0, 0)
 
 
-def megabytes(n):
+def megabytes(n: int) -> str:
     return f"{n / 1048576:.2f} MB"
 
 
 def compare(totals, slices, tolerance, baseline):
     """The report's lines and whether any phase rose past the tolerance."""
-    out, failed = [], False
-    out.append(f"# identity-boot-cost: bytes and time a family, against the baseline (tolerance +{tolerance:g}%)")
-    out.append("")
-    out.append("| phase | families | bytes / family | baseline | change | time / family | verdict |")
-    out.append("|---|---|---|---|---|---|---|")
-    for phase in PHASES:
-        if phase not in totals:
-            out.append(f"| {phase} | - | - | - | - | - | MISSING from the measure |")
-            failed = True
-            continue
-        families = totals[phase][0]
-        bytes_each, nanos_each = per_family(totals[phase])
-        if phase not in baseline:
-            out.append(f"| {phase} | {families} | {megabytes(bytes_each)} | - | - | {nanos_each / 1e6:.2f} ms | NEW (no baseline row) |")
-            continue
-        base_families, base_bytes, _ = baseline[phase]
-        change = 100.0 * (bytes_each - base_bytes) / base_bytes if base_bytes else 0.0
-        rose = change > tolerance
-        failed = failed or rose
-        verdict = "ROSE past the tolerance" if rose else ("fell: `--update` records it" if change < -tolerance else "ok")
-        moved = "" if families == base_families else f" (baseline {base_families})"
-        out.append(f"| {phase} | {families}{moved} | {megabytes(bytes_each)} | {megabytes(base_bytes)} | {change:+.1f}% | "
-                   f"{nanos_each / 1e6:.2f} ms | {verdict} |")
+    out = [f"# identity-boot-cost: bytes and time a family, against the baseline (tolerance +{tolerance:g}%)", "",
+           "| phase | families | bytes / family | baseline | change | time / family | verdict |", "|---|---|---|---|---|---|---|"]
+    rows = [phase_row(phase, totals, baseline, tolerance) for phase in PHASES]
+    out += [line for line, _ in rows]
     heaviest = sorted((s for s in slices if s[0] == "boot" and s[2]), key=lambda s: -s[3] / s[2])[:5]
     if heaviest:
-        out.append("")
-        out.append("Heaviest boot re-resolves, bytes a family:")
-        for _, name, families, total_bytes, nanos in heaviest:
-            out.append(f"- {name}: {megabytes(total_bytes // families)} over {families} families, {nanos / families / 1e6:.2f} ms each")
-    return out, failed
+        out += ["", "Heaviest boot re-resolves, bytes a family:"]
+        out += [f"- {name}: {megabytes(total_bytes // families)} over {families} families, {nanos / families / 1e6:.2f} ms each"
+                for _, name, families, total_bytes, nanos in heaviest]
+    return out, any(rose for _, rose in rows)
+
+
+def phase_row(phase: str, totals: Dict[str, Row], baseline: Dict[str, Row], tolerance: float) -> Tuple[str, bool]:
+    """(the phase's table row, whether it failed: missing from the measure, or rose past the tolerance)."""
+    if phase not in totals:
+        return f"| {phase} | - | - | - | - | - | MISSING from the measure |", True
+    families = totals[phase][0]
+    bytes_each, nanos_each = per_family(totals[phase])
+    if phase not in baseline:
+        return f"| {phase} | {families} | {megabytes(bytes_each)} | - | - | {nanos_each / 1e6:.2f} ms | NEW (no baseline row) |", False
+    base_families, base_bytes, _ = baseline[phase]
+    change = 100.0 * (bytes_each - base_bytes) / base_bytes if base_bytes else 0.0
+    rose = change > tolerance
+    verdict = "ROSE past the tolerance" if rose else ("fell: `--update` records it" if change < -tolerance else "ok")
+    moved = "" if families == base_families else f" (baseline {base_families})"
+    return (f"| {phase} | {families}{moved} | {megabytes(bytes_each)} | {megabytes(base_bytes)} | {change:+.1f}% | "
+            f"{nanos_each / 1e6:.2f} ms | {verdict} |"), rose
 
 
 def baseline_text(totals, tolerance):
