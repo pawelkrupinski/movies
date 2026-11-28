@@ -10,9 +10,9 @@ import sys
 import unittest
 from typing import List, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                                "scripts", "lib"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
+import secrets_map  # noqa: E402
 
 MAP = os.path.join(cli_harness.ROOT, "infra/k8s-secrets/github-secrets.map")
 # Every vault key the map names exists, so every row would be pushed; `get` answers a value built from the key.
@@ -37,7 +37,7 @@ open(env["STUB_STDIN"], "a").write(sys.stdin.read() + "\\n")
 
 def rows() -> List[Tuple[str, str, str]]:
     with open(MAP) as f:
-        return [(w[0], w[1], w[2]) for w in (line.split() for line in f if line.strip() and not line.lstrip().startswith("#"))]
+        return [(w[0], w[1], w[2]) for w in secrets_map.map_rows(f.read())]
 
 
 class PushGhSecretsTest(cli_harness.ToolCase):

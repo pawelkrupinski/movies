@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 from processes import machine  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+import secrets_map  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KUBECONFIG = "export KUBECONFIG=/etc/rancher/k3s/k3s.yaml"
@@ -47,8 +48,11 @@ def vault_namespace(vault_key: str) -> str:
 
 
 def read_map(text: str) -> List[Row]:
-    rows = [line.split() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
-    return [Row(w[0], w[1], w[2]) for w in rows if len(w) >= 3]
+    return [Row(w[0], w[1], w[2]) for w in secrets_map.map_rows(text)]
+
+
+def vault_key_name(vault_key: str) -> str:
+    return vault_key.split(":", 1)[-1]
 
 
 def parse(argv: Sequence[str]) -> Optional[Tuple[bool, str]]:
@@ -68,25 +72,14 @@ def sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-class Vault:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
-        self.runner, self.env = runner, env
-
-    def call(self, *words: str) -> tool_process.Captured:
-        return self.runner.capture(tool_process.Command(["secrets", *words], self.env))
-
-    def keys(self, namespaces: Sequence[str]) -> Optional[Set[str]]:
-        """`<namespace>:KEY` for every key each namespace holds; None when one cannot be unlocked."""
-        held: Set[str] = set()
-        for namespace in namespaces:
-            if self.call("unlock", namespace).code != 0:
-                return None
-            held.update(f"{namespace}:{line.split()[0]}" for line in self.call("list", namespace).stdout.splitlines() if line.split())
-        return held
-
-    def value(self, vault_key: str) -> Optional[str]:
-        got = self.call("get", vault_namespace(vault_key), vault_key.split(":", 1)[-1])
-        return got.stdout.rstrip("\n") if got.code == 0 else None
+def held_keys(vault: secrets_map.Vault, namespaces: Sequence[str]) -> Optional[Set[str]]:
+    """`<namespace>:KEY` for every key each namespace holds; None when one cannot be unlocked."""
+    held: Set[str] = set()
+    for namespace in namespaces:
+        if vault.unlock(namespace) != 0:
+            return None
+        held.update(f"{namespace}:{key}" for key in vault.keys(namespace))
+    return held
 
 
 class Cluster:
@@ -116,16 +109,16 @@ class Plan:
     failed: bool
 
 
-def plan_secret(target: str, rows: List[Row], held: Set[str], current: Mapping[str, str], vault: Vault) -> Plan:
+def plan_secret(target: str, rows: List[Row], held: Set[str], current: Mapping[str, str], vault: secrets_map.Vault) -> Plan:
     changes: Dict[str, str] = {}
     for row in rows:
         if row.target != target:
             continue
-        name, vname = vault_namespace(row.vault_key), row.vault_key.split(":", 1)[-1]
+        name, vname = vault_namespace(row.vault_key), vault_key_name(row.vault_key)
         if f"{name}:{vname}" not in held:
             print(f"  {target} {row.key}: vault key {name}:{vname} not set yet -- skipped")
             continue
-        value = vault.value(row.vault_key)
+        value = vault.value(vault_namespace(row.vault_key), vault_key_name(row.vault_key))
         if value is None:
             return Plan({}, True)
         if current.get(row.key) == sha256(value):
@@ -135,7 +128,7 @@ def plan_secret(target: str, rows: List[Row], held: Set[str], current: Mapping[s
     return Plan(changes, False)
 
 
-def push_one(target: str, rows: List[Row], held: Set[str], dry: bool, vault: Vault, cluster: Cluster) -> int:
+def push_one(target: str, rows: List[Row], held: Set[str], dry: bool, vault: secrets_map.Vault, cluster: Cluster) -> int:
     namespace, name = target.rsplit("/", 1)[0], target.rsplit("/", 1)[1]
     current = cluster.hashes(namespace, name)
     if current is None:
@@ -155,13 +148,13 @@ def push_one(target: str, rows: List[Row], held: Set[str], dry: bool, vault: Vau
     return 0
 
 
-def main(argv: Sequence[str], rows: List[Row], vault: Vault, cluster: Cluster) -> int:
+def main(argv: Sequence[str], rows: List[Row], vault: secrets_map.Vault, cluster: Cluster) -> int:
     parsed = parse(argv)
     if parsed is None:
         print("usage: push-k8s-secrets [--dry-run] [namespace/secret]", file=sys.stderr)
         return 2
     dry, only = parsed
-    held = vault.keys(sorted({vault_namespace(r.vault_key) for r in rows}))
+    held = held_keys(vault, sorted({vault_namespace(r.vault_key) for r in rows}))
     if held is None:
         return 1
     for target in sorted({r.target for r in rows}):
@@ -177,5 +170,5 @@ if __name__ == "__main__":
     with open(environment.get("K8S_SECRETS_MAP") or os.path.join(HERE, "..", "k8s-secrets", "secrets.map")) as handle:
         table = read_map(handle.read())
     shared = tool_git.shared_runner()
-    sys.exit(main(sys.argv[1:], table, Vault(shared, environment),
+    sys.exit(main(sys.argv[1:], table, secrets_map.Vault(shared, environment),
                   Cluster(shared, environment, environment.get("K8S_SERVER_HOST") or "monitoring-1")))

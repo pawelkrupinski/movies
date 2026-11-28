@@ -26,7 +26,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-from typing import Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from processes import machine  # noqa: E402
@@ -56,27 +56,29 @@ class Refused(Exception):
         self.code = code
 
 
-def parse(argv: Sequence[str], env: Mapping[str, str]) -> Call:
-    repo, branch, checkout, rest = env.get("GITHUB_REPOSITORY", ""), "", ".", list(argv)
+def read_flags(argv: Sequence[str]) -> Tuple[Dict[str, str], List[str]]:
+    """The `-C` / `--repo` / `--branch` pairs, and the words left (the last of them the out dir)."""
+    flags: Dict[str, str] = {}
+    rest = list(argv)
     while len(rest) > 1:
-        flag, value = rest[0], rest[1]
-        if flag == "-C":
-            checkout = value
-        elif flag == "--repo":
-            repo = value
-        elif flag == "--branch":
-            branch = value
-        else:
+        if rest[0] not in ("-C", "--repo", "--branch"):
             raise Refused(USAGE, 2)
+        flags[rest[0]] = rest[1]
         rest = rest[2:]
+    return flags, rest
+
+
+def parse(argv: Sequence[str], env: Mapping[str, str]) -> Call:
+    flags, rest = read_flags(argv)
+    repo, branch = flags.get("--repo", env.get("GITHUB_REPOSITORY", "")), flags.get("--branch", "")
     if not rest or not branch:
         raise Refused(USAGE, 1)
     if not repo:
         raise Refused(USAGE + " (or $GITHUB_REPOSITORY)", 1)
-    for name, why in (("PROPOSE_TOKEN", "the Sync Bot App token nix-update.yml mints"), ("GITHUB_SERVER_URL", "")):
+    for name, why in (("PROPOSE_TOKEN", " (the Sync Bot App token nix-update.yml mints)"), ("GITHUB_SERVER_URL", "")):
         if not env.get(name):
-            raise Refused(f"{name} is not set" + (f" ({why})" if why else ""), 1)
-    return Call(checkout, repo, branch, os.path.abspath(rest[0]))
+            raise Refused(f"{name} is not set{why}", 1)
+    return Call(flags.get("-C", "."), repo, branch, os.path.abspath(rest[0]))
 
 
 def basic_header(token: str) -> str:
