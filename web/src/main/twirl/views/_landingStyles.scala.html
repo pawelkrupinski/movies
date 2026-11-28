@@ -1,0 +1,88 @@
+@*
+  The landing picker page stylesheet, split out of `landing` by concept.
+*@
+@()
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #e7e7f5; background: #0d0d22; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    main { width: 100%; max-width: 420px; text-align: center; }
+    h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: .25rem; }
+    .sub { color: #9a9ac0; margin-bottom: 1.5rem; }
+    .picker-search {
+      width: 100%; margin-bottom: 1rem; padding: .8rem 1rem;
+      font: inherit; font-size: 1rem; color: #e7e7f5;
+      background: #1a1a3a; border: 1px solid #2a2a5e; border-radius: 10px;
+      outline: none; transition: border-color .15s;
+    }
+    .picker-search::placeholder { color: #6f6f9c; }
+    .picker-search:focus { border-color: #3a3a7e; }
+    .picker-empty { color: #9a9ac0; font-size: .95rem; margin: .25rem 0; display: none; }
+    .picker-list { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+    .picker-item {
+      display: block; text-decoration: none; color: #e7e7f5;
+      background: #1a1a3a; border: 1px solid #2a2a5e; border-radius: 10px;
+      padding: .9rem 1.1rem; font-size: 1.05rem; font-weight: 500;
+      transition: background .15s, border-color .15s;
+      cursor: pointer; text-align: left;
+    }
+    .picker-item:hover { background: #25254e; border-color: #3a3a7e; }
+    .locating { color: #9a9ac0; font-size: .9rem; margin-top: 1.25rem; min-height: 1.2em; }
+
+    /* Country pills to the left, the locate icon (if any) trailing them —
+       same row, matching the apps' own layout. */
+    .picker-header { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+    .picker-countries { display: flex; flex-wrap: wrap; gap: .4rem; flex: 1; }
+    .picker-country-pill {
+      background: #1a1a3a; color: #cdd; border: 1px solid #2a2a5e; border-radius: 999px;
+      padding: .35rem .85rem; font-size: .85rem; cursor: pointer; text-decoration: none;
+    }
+    .picker-country-pill:hover { background: #25254e; }
+    .picker-country-pill.active { background: #3a3a7e; color: #fff; border-color: #3a3a7e; }
+    /* Icon-only, same shape as the apps' own locate control (iOS: a bare
+       `location.fill` toolbar button; Android: a 32dp round IconButton) —
+       not a labelled full-width bar. */
+    .picker-locate-btn {
+      flex: none; width: 36px; height: 36px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #1a1a3a; color: #cdd; border: 1px solid #2a2a5e; border-radius: 50%;
+      cursor: pointer;
+    }
+    .picker-locate-btn:hover { background: #25254e; color: #fff; }
+    .picker-locate-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .locate-status { color: #9a9ac0; font-size: .85rem; margin: -.5rem 0 .75rem; }
+    .picker-back-row {
+      display: flex; align-items: center; gap: .4rem; cursor: pointer;
+      color: #aad4ff; font-size: .9rem; margin-bottom: .5rem;
+    }
+    .picker-back-arrow { font-size: 1.2rem; line-height: 1; }
+    .picker-subtitle, .picker-level-title { color: #9a9ac0; font-size: .85rem; margin: -.25rem 0 .75rem; text-align: left; }
+    .picker-group-item { display: flex; align-items: center; justify-content: space-between; }
+    .picker-group-item .submenu-chevron { color: #9a9ac0; }
+    /* With no script every level stacks under its own title; with one, only the
+       level being browsed shows, titled by `#picker-subtitle` instead. */
+    .picker-level + .picker-level { margin-top: 1.5rem; }
+    .js .picker-pane:not(.picker-current), .js .picker-level:not(.picker-current), .js .picker-level-title { display: none; }
+    .js .picker-searching #picker-panes { display: none; }
+    html:not(.js) .js-only { display: none; }
+
+    /* A pane still on its way: the site has no spinner of its own to borrow, so
+       this one is drawn in the picker's own palette — its border and link blue. */
+    .picker-loading { display: flex; justify-content: center; padding: 1.5rem 0; }
+    .picker-spinner {
+      display: inline-block; width: 1.5rem; height: 1.5rem; flex: none;
+      border: 2px solid #2a2a5e; border-top-color: #aad4ff; border-radius: 50%;
+      animation: picker-spin .8s linear infinite; vertical-align: middle;
+    }
+    .locate-status .picker-spinner { width: 1rem; height: 1rem; margin-right: .4rem; }
+    /* The load error's "tap to try again": a real button (Enter/Space reach it), drawn as the status text. */
+    .locate-status-retry { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: inherit; cursor: pointer; }
+    @@keyframes picker-spin { to { transform: rotate(360deg); } }
+    @@media (prefers-reduced-motion: reduce) { .picker-spinner { animation-duration: 2.4s; } }
+    .picker-error { color: #ffb4b4; font-size: .95rem; margin: .25rem 0 1rem; cursor: pointer; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  </style>

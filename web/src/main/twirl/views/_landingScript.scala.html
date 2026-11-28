@@ -1,0 +1,492 @@
+@*
+  The picker page script (opening pane, city search, geolocation, hand-off), split out of `landing` by concept.
+*@
+@(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments, opening: models.Country, handsOff: models.Country => Boolean)
+  <script>
+    // The country this PROCESS actually serves — decides whether a picked
+    // city is a local navigation or a hand-off to another deployment. Unlike
+    // `OPENING_COUNTRY` below, this never changes with which pill is active.
+    const DEPLOYMENT_COUNTRY_CODE = "@deployment.code";
+    const DEPLOYMENT_MOUNT_PATH   = "@deployment.mountPath";
+    const DEPLOYMENT_PATH_PREFIX  = "@deployment.pathPrefix";
+    const IS_APEX = @isApex;
+    // The "named this country" marker (`LandingController.PickCityQuery`): a
+    // hand-off naming a country but no city carries it, so the far landing asks
+    // which city instead of bouncing to a cookie'd one.
+    const PICK_CITY_QUERY = "@controllers.LandingController.PickCityQuery";
+    // The pill the picker opens on, and the one pane this page carries. The
+    // apex isn't itself anybody's city site (see IS_APEX branch in
+    // `pickPickerCity`), and the country that answers it (Poland) is handed off
+    // to its own domain there, so it opens on the first country the brand
+    // domain lists.
+    const OPENING_COUNTRY = "@opening.code";
+    // Every other country's pane, by a URL naming its content version — so a
+    // repeat visit takes them from the browser's cache without asking.
+    const PICKER_PANE_URLS = {@for(c <- models.Country.switchable if c.code != opening.code && !handsOff(c)) {"@c.code":"@picker.url(c.code)",}};
+
+    // The search box's copy names what a query can ACTUALLY reach from the
+    // level currently open — "state" in the US, "nation"/"county" in the UK —
+    // never a bare "region" that would misname either. One entry per country
+    // that nests (`Country.cityGroups`) — which is every one of them now. See `landing.level.*` in
+    // the messages files for the per-language terms. Looked up live via `t()`
+    // (from `i18n.js`, loaded before this script), not pre-rendered in one
+    // language.
+    function pickerGroupLabels() {
+      return {
+        uk: { region: t('landing.level.uk.region'), subregion: t('landing.level.uk.subregion') },
+        us: { region: t('landing.level.us.region') },
+        de: { region: t('landing.level.de.region') },
+        pl: { region: t('landing.level.pl.region') },
+        es: { region: t('landing.level.es.region') },
+      };
+    }
+
+    // Fold a place name to the form people actually type it in. Two folds,
+    // because one is not enough once the list is not Polish.
+    //
+    // `fold` is the general one: lower-case, then drop every combining mark NFD
+    // exposes. That covers ó ą ć ę ń ś ź ż, í á é ú ñ, ö ü ä — everything the
+    // Polish, Spanish and German rosters carry except Ł, which has no decomposed
+    // form, and ß, which has no mark to strip.
+    function fold(s) {
+      return (s || '').toLowerCase()
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/ł/g, 'l').replace(/ß/g, 'ss');
+    }
+
+    // …and the German one, which a stripped fold gets WRONG. Nobody types
+    // "koln": the umlaut expands, and the slug agrees — `/koeln/`, `/muenchen/`,
+    // `/nuernberg/`. Stripping alone answers "koeln" with nothing. So expand
+    // the umlauts first, then fold what is left the general way.
+    function foldExpanded(s) {
+      return fold((s || '').toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'));
+    }
+
+    // A row answers to BOTH spellings, so one folded query reaches either:
+    // "Köln" is indexed as "koln koeln" and found by köln, koln and koeln alike.
+    function haystack(s) { return fold(s) + ' ' + foldExpanded(s); }
+
+    // ── Dynamic picker state ──────────────────────────────────────────────
+    //
+    // `pickerRegion`/`pickerSubregion` mirror the apps' own two nullable
+    // state fields 1:1 (`region`/`subregion` in `CityChoiceScreen.kt` /
+    // `CityGate.swift`): both null is the top level (regions, or straight to
+    // cities for a flat country), region set is the second level, both set is
+    // the third (only the UK ever reaches it). Each names one `.picker-level`
+    // of the pane, by its `data-region`/`data-subregion`.
+    let pickerCountry = OPENING_COUNTRY;
+    let pickerRegion = null;
+    let pickerSubregion = null;
+
+    // ── The panes ─────────────────────────────────────────────────────────
+    //
+    // One `.picker-pane` per country, all inside `#picker-panes`: the opening
+    // country's came with the page, the rest are fetched below and appended,
+    // hidden, as each arrives. A pane is the source of truth for what a country
+    // offers — nothing here keeps a second copy of its places.
+    function paneOf(code) {
+      const panes = document.getElementById('picker-panes').children;
+      for (let i = 0; i < panes.length; i++) if (panes[i].dataset.country === code) return panes[i];
+      return null;
+    }
+
+    // In flight, by country. A fetch that fails is forgotten, so the next thing
+    // to need that pane asks again — the retry.
+    const paneLoads = {};
+
+    function loadPane(code) {
+      const ready = paneOf(code);
+      if (ready) return Promise.resolve(ready);
+      if (!paneLoads[code]) {
+        paneLoads[code] = fetch(PICKER_PANE_URLS[code], { credentials: 'same-origin' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('picker pane ' + code + ': HTTP ' + response.status);
+            return response.text();
+          })
+          .then(function (html) {
+            // Two requests for one country can both land after a retry; the
+            // second finds the first's pane already in.
+            if (!paneOf(code)) document.getElementById('picker-panes').insertAdjacentHTML('beforeend', html);
+            const pane = paneOf(code);
+            if (!pane) throw new Error('picker pane ' + code + ': no pane in the response');
+            delete paneLoads[code];
+            return pane;
+          })
+          .catch(function (error) { delete paneLoads[code]; throw error; });
+      }
+      return paneLoads[code];
+    }
+
+    // Every pane at once, settled — what "nearest city" waits on. Never rejects:
+    // it searches whatever arrived, and says so when something did not.
+    function loadAllPanes() {
+      return Promise.all(Object.keys(PICKER_PANE_URLS).map(function (code) {
+        return loadPane(code).then(function () { return true; }, function () { return false; });
+      })).then(function (outcomes) { return outcomes.every(Boolean); });
+    }
+
+    // The search hits. Found by class, not id: whichever list is on screen
+    // borrows the id `picker-list` (see `showList`).
+    function searchResults() { return document.querySelector('#picker-dynamic .picker-results'); }
+
+    function setLoading(on) { document.getElementById('picker-loading').hidden = !on; }
+    function setLoadError(on) { document.getElementById('picker-error').hidden = !on; }
+
+    function cityOf(link) {
+      return {
+        slug: link.dataset.slug,
+        name: link.querySelector('.picker-item-label').textContent,
+        lat: parseFloat(link.dataset.lat),
+        lon: parseFloat(link.dataset.lon),
+        country: link.closest('[data-country]').dataset.country,
+      };
+    }
+
+    function citiesIn(root) {
+      return Array.prototype.map.call(root.querySelectorAll('a.picker-item[data-slug]'), cityOf);
+    }
+
+    // The places of every country handed off to its own site, as nothing but
+    // points and slugs (`LandingController.handoffPoints`): picking one goes to
+    // that city on that site.
+    function handoffPlaces() {
+      const places = [];
+      Array.prototype.forEach.call(document.querySelectorAll('#picker-countries [data-handoff]'), function (pill) {
+        (pill.dataset.points || '').split(';').filter(Boolean).forEach(function (point) {
+          const parts = point.split(',');
+          places.push({ lat: parseFloat(parts[0]), lon: parseFloat(parts[1]), slug: parts[2], country: pill.dataset.country, handoff: pill.dataset.baseUrl });
+        });
+      });
+      return places;
+    }
+
+    function markActivePill() {
+      Array.prototype.forEach.call(document.querySelectorAll('#picker-countries .picker-country-pill'), function (pill) {
+        pill.classList.toggle('active', pill.dataset.country === pickerCountry);
+      });
+    }
+
+    // Picking the country already shown is a no-op — unless its pane never
+    // came, when it is the way to ask again.
+    function pickPickerCountry(code) {
+      if (code === pickerCountry && paneOf(code)) return;
+      pickerCountry = code;
+      pickerRegion = null;
+      pickerSubregion = null;
+      clearPickerSearch();
+      markActivePill();
+      renderPickerBody();
+    }
+
+    function retryPicker() { renderPickerBody(); }
+    window.retryPicker = retryPicker;
+
+    // Pops one drill level — subregion first, then region — same one-tap-per-
+    // level back as the apps' own back button.
+    function pickerBack() {
+      if (pickerSubregion !== null) pickerSubregion = null;
+      else if (pickerRegion !== null) pickerRegion = null;
+      else return;
+      renderPickerBody();
+    }
+    window.pickerBack = pickerBack;
+
+    // The level of `pane` the drill state names — the root when nothing is
+    // drilled. Compared as data rather than through a selector, so a region
+    // name needs no escaping.
+    function levelOf(pane) {
+      const levels = pane.querySelectorAll('.picker-level');
+      for (let i = 0; i < levels.length; i++) {
+        const level = levels[i];
+        const region = level.dataset.region === undefined ? null : level.dataset.region;
+        const subregion = level.dataset.subregion === undefined ? null : level.dataset.subregion;
+        if (region === pickerRegion && subregion === pickerSubregion) return level;
+      }
+      return levels[0];
+    }
+
+    // The group term(s) a query from THIS level can still reach, deepest
+    // first — never more than the two `pickerGroupLabels` ever carries, and
+    // fewer once a level is already drilled past (once a nation is picked,
+    // "nation" no longer belongs in the box — only its counties and cities
+    // are left to search for). Empty for a flat country (no entry in
+    // `pickerGroupLabels`) or once drilled all the way to city rows.
+    function pickerSearchLevels() {
+      const groups = pickerGroupLabels()[pickerCountry];
+      if (!groups) return [];
+      if (pickerRegion === null) return groups.subregion ? [groups.region, groups.subregion] : [groups.region];
+      if (pickerSubregion === null && groups.subregion) return [groups.subregion];
+      return [];
+    }
+
+    // Fills the search box's placeholder — and its aria-label, minus the
+    // trailing ellipsis a screen reader shouldn't hear — with the copy for
+    // the CURRENT level, so a UK visitor at the root sees "nation, county or
+    // city" while one already inside a nation sees just "county or city".
+    function updatePickerSearchCopy() {
+      const levels = pickerSearchLevels();
+      const text = levels.length === 2
+        ? t('landing.searchLevels2', levels)
+        : levels.length === 1
+        ? t('landing.searchLevels1', levels)
+        : t('landing.searchCity');
+      const input = document.getElementById('picker-search');
+      input.placeholder = text;
+      input.setAttribute('aria-label', text.replace(/…$/, ''));
+    }
+
+    // Puts `pickerCountry`'s pane, at the drilled level, on screen — or, while
+    // that pane is still on its way, the spinner in its place, finishing the
+    // job once it lands (if the visitor is still waiting on that country).
+    function renderPickerBody() {
+      const backRow = document.getElementById('picker-back-row');
+      const subtitle = document.getElementById('picker-subtitle');
+      backRow.style.display = pickerRegion !== null ? 'flex' : 'none';
+      const parts = [pickerRegion, pickerSubregion].filter(Boolean);
+      subtitle.textContent = parts.join(' — ');
+      subtitle.style.display = parts.length ? '' : 'none';
+      updatePickerSearchCopy();
+      setLoadError(false);
+
+      const pane = paneOf(pickerCountry);
+      Array.prototype.forEach.call(document.querySelectorAll('#picker-panes .picker-current'), function (el) {
+        if (el !== pane) el.classList.remove('picker-current');
+      });
+      if (!pane) {
+        const code = pickerCountry;
+        document.getElementById('picker-dynamic').classList.remove('picker-searching');
+        searchResults().hidden = true;
+        setLoading(true);
+        showList(null);
+        loadPane(code).then(
+          function () { if (pickerCountry === code) renderPickerBody(); },
+          function () { if (pickerCountry === code) { setLoading(false); setLoadError(true); } });
+        return;
+      }
+      setLoading(false);
+      pane.classList.add('picker-current');
+      const level = levelOf(pane);
+      Array.prototype.forEach.call(pane.querySelectorAll('.picker-level'), function (l) {
+        l.classList.toggle('picker-current', l === level);
+      });
+      filterPicker();
+    }
+
+    // The list on screen carries `id="picker-list"` — the one the search box's
+    // `aria-controls` names — and `null` is none (a pane still loading).
+    function showList(list) {
+      const current = document.getElementById('picker-list');
+      if (current && current !== list) current.removeAttribute('id');
+      if (list) list.id = 'picker-list';
+      const rows = list ? list.querySelectorAll('.picker-item').length : -1;
+      document.getElementById('picker-empty').style.display = rows === 0 ? 'block' : 'none';
+    }
+
+    function clearPickerSearch() {
+      const input = document.getElementById('picker-search');
+      if (input) input.value = '';
+    }
+
+    // An empty box shows just the current level. A query searches the WHOLE
+    // country instead — regions, subregions and places from every level,
+    // together in one alphabetical list — so typing a county or nation name
+    // works from anywhere, not only once you've drilled down to the level it
+    // lives at. Matches are copies of the pane's own rows; a place answers to
+    // its other names too (`data-alias`). Folded (see `haystack` above).
+    function filterPicker() {
+      const dynamic = document.getElementById('picker-dynamic');
+      const results = searchResults();
+      const pane = paneOf(pickerCountry);
+      const query = fold(document.getElementById('picker-search').value.trim());
+      if (!pane) return;
+      if (query === '') {
+        dynamic.classList.remove('picker-searching');
+        results.hidden = true;
+        showList(levelOf(pane).querySelector('.picker-list'));
+        return;
+      }
+      const matches = Array.prototype.filter.call(pane.querySelectorAll('.picker-level a.picker-item'), function (row) {
+        const label = row.querySelector('.picker-item-label').textContent;
+        return haystack(label + ' ' + (row.dataset.alias || '')).indexOf(query) !== -1;
+      });
+      matches.sort(function (a, b) {
+        return fold(a.querySelector('.picker-item-label').textContent)
+          .localeCompare(fold(b.querySelector('.picker-item-label').textContent));
+      });
+      results.innerHTML = '';
+      results.dataset.country = pickerCountry;
+      matches.forEach(function (row) {
+        const item = document.createElement('li');
+        item.appendChild(row.cloneNode(true));
+        results.appendChild(item);
+      });
+      dynamic.classList.add('picker-searching');
+      results.hidden = false;
+      showList(results);
+    }
+    window.filterPicker = filterPicker;
+
+    function rememberAndGo(slug) {
+      document.cookie = 'city=' + slug + ';path=' + DEPLOYMENT_MOUNT_PATH + ';max-age=' + (60 * 60 * 24 * 365);
+      window.location.href = DEPLOYMENT_PATH_PREFIX + '/' + slug + '/';
+    }
+
+    // Is `url` served by the origin this page came from? Parsed rather than
+    // string-matched, so a trailing slash or a country path segment cannot
+    // make two addresses on one host look like two origins.
+    function sameOriginAs(url) {
+      try { return new URL(url, window.location.href).origin === window.location.origin; }
+      catch (e) { return false; }
+    }
+
+    // Where a picked city navigates when its country isn't this deployment's
+    // own (including every pick made from the apex, which is no one's city
+    // site). Same-origin countries (the Showtimes family sharing
+    // showtimes.cc) share the session cookie outright, so a plain link to
+    // the picked city keeps a signed-in visitor signed in AND lands them on
+    // the city itself. Crossing to a genuinely different origin (kinowo.net)
+    // would otherwise drop that session — `/auth/sso/start` hands it over
+    // first, with the picked city's slug riding ALONGSIDE `to` (never inside
+    // it: `to` is matched verbatim against the deployed base URLs for
+    // open-redirect safety, so a query string on it is not a deployed
+    // country). `SsoController.validatedCitySlug` re-checks that slug
+    // against the TARGET country's own cities before trusting it, then the
+    // handoff lands on the exact city rather than dropping the visitor at
+    // that country's picker. Signed OUT is not an error there: it is just
+    // the link this would have followed anyway (see `SsoController.ssoStart`),
+    // so it is always safe to route through it rather than needing to know
+    // client-side whether anyone is signed in.
+    //
+    // With no `slug` — a tap on a country handed off to its own site — it lands
+    // on that site's city list, carrying the same `pick=city` marker every
+    // other country pill does: the visitor named the country, so a `city`
+    // cookie there must not bounce them to a city they did not ask for
+    // (`LandingController`; `ssoStart` carries the marker across the hop).
+    function crossCountryUrl(baseUrl, slug) {
+      if (sameOriginAs(baseUrl)) return baseUrl + '/' + (slug ? slug + '/' : PICK_CITY_QUERY);
+      return window.location.origin + DEPLOYMENT_MOUNT_PATH +
+        'auth/sso/start?to=' + encodeURIComponent(baseUrl) +
+        (slug ? '&city=' + encodeURIComponent(slug) : '&' + PICK_CITY_QUERY.slice(1));
+    }
+
+    // A city was picked — directly, or as the "use my location" hit. On a
+    // country's own door, a city of ITS OWN navigates straight there. Any
+    // other pick — a different country's city, or ANY city picked from the
+    // apex (even one that happens to share `DEPLOYMENT_COUNTRY_CODE`, since
+    // the apex isn't itself anybody's city site) — goes through
+    // `crossCountryUrl`, which lands directly on the picked city whether or
+    // not that country shares this origin.
+    function pickPickerCity(city) {
+      if (city.handoff) { window.location.href = crossCountryUrl(city.handoff, city.slug); return; }
+      if (!IS_APEX && city.country === DEPLOYMENT_COUNTRY_CODE) { rememberAndGo(city.slug); return; }
+      const pane = paneOf(city.country);
+      if (pane) window.location.href = crossCountryUrl(pane.dataset.baseUrl, city.slug);
+    }
+
+    // One listener for every row, the copies in the search results included: a
+    // place is picked, a heading drills in (a search hit may name another
+    // region than the one open, so it carries its own). A place opened in a new
+    // tab or window is left to the browser — its link is real.
+    function onPickerRowClick(event) {
+      const row = event.target.closest('a.picker-item');
+      if (!row) return;
+      if (row.dataset.slug && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
+      event.preventDefault();
+      if (row.dataset.slug) { pickPickerCity(cityOf(row)); return; }
+      pickerRegion = row.dataset.region;
+      pickerSubregion = row.dataset.subregion === undefined ? null : row.dataset.subregion;
+      clearPickerSearch();
+      renderPickerBody();
+    }
+
+    // `onTap`, when given, is what tapping the status does — the load error's
+    // "tap to try again" asks for the panes once more. Its text is then a
+    // button, so a keyboard reaches it too; otherwise plain status text.
+    function setLocateStatus(text, busy, onTap) {
+      const status = document.getElementById('picker-locate-status');
+      const plain = status.querySelector('.locate-status-text');
+      const retry = status.querySelector('.locate-status-retry');
+      plain.textContent = onTap ? '' : text;
+      plain.hidden = !!onTap;
+      retry.textContent = onTap ? text : '';
+      retry.hidden = !onTap;
+      retry.onclick = onTap ? function () { onTap(); } : null;
+      status.querySelector('.picker-spinner').hidden = !busy;
+      status.hidden = !text;
+    }
+
+    // The picker's own manual locate button — unlike the automatic check
+    // below (scoped to `DEPLOYMENT_COUNTRY_CODE`, and skipped entirely on the
+    // apex), this searches every deployed country, mirroring the apps'
+    // `resolveNearestCityAnyCountry`, so it works from the apex too. It needs
+    // every pane for that: the spinner stays until they have all arrived or
+    // failed, and the nearest place among those that came wins — with the
+    // error said instead of "nothing nearby" when one that didn't might have
+    // held the answer.
+    function locatePickerAnywhere() {
+      if (!navigator.geolocation) return;
+      setLocateStatus(t('landing.locating'), true);
+      const panes = loadAllPanes();
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          panes.then(function (allArrived) {
+            const c = nearestCityWithinKm(citiesIn(document.getElementById('picker-panes')).concat(handoffPlaces()), pos.coords.latitude, pos.coords.longitude, 100);
+            if (c) { setLocateStatus('', false); pickPickerCity(c); }
+            else if (allArrived) setLocateStatus(t('landing.noNearby'), false);
+            else setLocateStatus(t('landing.loadError'), false, locatePickerAnywhere);
+          });
+        },
+        function () { setLocateStatus(t('landing.noNearby'), false); },
+        { timeout: 5000, maximumAge: 600000 }
+      );
+    }
+    window.locatePickerAnywhere = locatePickerAnywhere;
+
+    // Mounts the picker: one level at a time from here on, every tap handled
+    // in place — and the other countries' panes on their way at once.
+    function initPicker() {
+      document.getElementById('picker-panes').addEventListener('click', onPickerRowClick);
+      searchResults().addEventListener('click', onPickerRowClick);
+      document.getElementById('picker-countries').addEventListener('click', function (event) {
+        const pill = event.target.closest('.picker-country-pill');
+        if (!pill) return;
+        if (pill.hasAttribute('data-handoff')) {
+          // Its own site's city list, not a pane: a plain tap hands the session over on the way.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          window.location.href = crossCountryUrl(pill.dataset.baseUrl);
+          return;
+        }
+        event.preventDefault();
+        pickPickerCountry(pill.dataset.country);
+      });
+      renderPickerBody();
+      Object.keys(PICKER_PANE_URLS).forEach(function (code) { loadPane(code).catch(function () {}); });
+    }
+    initPicker();
+
+    @if(!isApex) {
+    (function () {
+      // The visitor named this country to get here (`?pick=city`), so the city
+      // is theirs to name too: no fix, and no permission prompt to take one.
+      // The server skips its own cookie bounce on the same marker.
+      if (/(^|[?&])@{controllers.LandingController.PickCityParam}=@{controllers.LandingController.PickCityValue}(&|$)/.test(location.search)) return;
+      if (!navigator.geolocation) return;
+      var note = document.getElementById('locating');
+      note.textContent = t('landing.locating');
+      var done = false;
+      var finish = function (msg) { if (!done) { done = true; note.textContent = msg || ''; } };
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (done) return;
+          var c = nearestCityWithinKm(citiesIn(paneOf(DEPLOYMENT_COUNTRY_CODE)), pos.coords.latitude, pos.coords.longitude, 100);
+          if (c) { done = true; rememberAndGo(c.slug); }
+          else { finish(t('landing.noNearby')); }
+        },
+        function () { finish(''); },
+        { timeout: 5000, maximumAge: 600000 }
+      );
+    })();
+    }
+  </script>

@@ -1,0 +1,452 @@
+@*
+  The shared stylesheet's layout and component base, split out of `_sharedStyles` by concept.
+*@
+@()
+  /* touch-action: manipulation suppresses iOS Safari's double-tap-to-zoom on
+     every tap target on the page (rapid presses on time badges, date arrows,
+     the Filtry reset, etc. register as separate clicks) while leaving
+     pinch-zoom intact. */
+  html { touch-action: manipulation; }
+  body { background: #111; color: #eee; overflow-x: hidden; }
+
+  /* ── Bootstrap 5.3.3 subset (the full stylesheet was dropped) ─────────────
+     Bootstrap used to load as a render-blocking <link> in every page <head>
+     purely for the reboot defaults + grid + the handful of utilities below.
+     These are the verbatim 5.3.3 rules for every Bootstrap class the templates
+     actually use (audited across all `*.scala.html` + `js/shared/`), inlined so
+     first paint no longer waits on a second CSS request. Copying the real
+     values means the render is unchanged. If a new template needs another
+     Bootstrap class, add its rule here — don't re-add the stylesheet. */
+  /* Reboot — global defaults the whole app silently relied on. Without these
+     it loses border-box sizing and falls back to the serif UA font. */
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 1rem; font-weight: 400; line-height: 1.5;
+    -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  }
+  h1, h2, h3, h4, h5, h6 { margin-top: 0; margin-bottom: .5rem; font-weight: 500; line-height: 1.2; }
+  p { margin-top: 0; margin-bottom: 1rem; }
+  ul, ol { margin-top: 0; margin-bottom: 1rem; }
+  a { color: #0d6efd; text-decoration: underline; }
+  img, svg { vertical-align: middle; }
+  /* Form-control reboot — MUST cover input/select/textarea, not just button:
+     older WebKit (the CI Safari engine) ignores a cascaded font-size on a
+     `<select>` unless this `font: inherit` reboot opts it in, so `#date-filter`
+     rendered at the UA 16px instead of the navbar's scaled size. Newer local
+     WebKit honours it without the reboot, which is why this only failed on CI. */
+  button, input, optgroup, select, textarea { margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; }
+  button, select { text-transform: none; }
+  button, [type="button"], [type="reset"], [type="submit"] { -webkit-appearance: button; }
+  button, [role="button"] { cursor: pointer; }
+  textarea { resize: vertical; }
+  /* Grid — the film listing (.row + .row-cols-* + gutters) and the /movie
+     two-column layout (.col-auto poster + .col details). */
+  .container, .container-fluid { width: 100%; padding-right: calc(var(--bs-gutter-x, 1.5rem) * .5); padding-left: calc(var(--bs-gutter-x, 1.5rem) * .5); margin-right: auto; margin-left: auto; }
+  @@media (min-width: 576px)  { .container { max-width: 540px; } }
+  @@media (min-width: 768px)  { .container { max-width: 720px; } }
+  @@media (min-width: 992px)  { .container { max-width: 960px; } }
+  @@media (min-width: 1200px) { .container { max-width: 1140px; } }
+  @@media (min-width: 1400px) { .container { max-width: 1320px; } }
+  .row {
+    --bs-gutter-x: 1.5rem; --bs-gutter-y: 0;
+    display: flex; flex-wrap: wrap;
+    margin-top: calc(-1 * var(--bs-gutter-y));
+    margin-right: calc(-.5 * var(--bs-gutter-x));
+    margin-left: calc(-.5 * var(--bs-gutter-x));
+  }
+  .row > * { flex-shrink: 0; width: 100%; max-width: 100%; padding-right: calc(var(--bs-gutter-x) * .5); padding-left: calc(var(--bs-gutter-x) * .5); margin-top: var(--bs-gutter-y); }
+  .col { flex: 1 0 0%; }
+  .col-auto { flex: 0 0 auto; width: auto; }
+  .row-cols-2 > * { flex: 0 0 auto; width: 50%; }
+  @@media (min-width: 576px)  { .row-cols-sm-3 > * { flex: 0 0 auto; width: 33.33333333%; } }
+  @@media (min-width: 768px)  { .row-cols-md-4 > * { flex: 0 0 auto; width: 25%; } }
+  @@media (min-width: 992px)  { .row-cols-lg-5 > * { flex: 0 0 auto; width: 20%; } }
+  @@media (min-width: 1200px) { .row-cols-xl-6 > * { flex: 0 0 auto; width: 16.66666667%; } }
+  .g-3 { --bs-gutter-x: 1rem; --bs-gutter-y: 1rem; }
+  .g-4 { --bs-gutter-x: 1.5rem; --bs-gutter-y: 1.5rem; }
+  /* Button base — the Filtry / date-arrow / Wyczyść buttons are
+     `.btn .refresh-btn .btn-sm`: `.refresh-btn` paints bg/border/colour/height,
+     the `.btn` pair supplies padding, radius, font-size and cursor. */
+  .btn { display: inline-block; padding: .375rem .75rem; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: center; text-decoration: none; vertical-align: middle; cursor: pointer; user-select: none; border: 1px solid transparent; border-radius: .375rem; }
+  .btn-sm { padding: .25rem .5rem; font-size: .875rem; border-radius: .25rem; }
+  /* Utilities — Bootstrap generates these with !important; kept so override
+     behaviour against the project's own rules is identical. */
+  .d-flex { display: flex !important; }
+  .align-items-center  { align-items: center !important; }
+  .align-items-stretch { align-items: stretch !important; }
+  .justify-content-between { justify-content: space-between !important; }
+  .gap-1 { gap: .25rem !important; }
+  .gap-3 { gap: 1rem !important; }
+  .px-1 { padding-right: .25rem !important; padding-left: .25rem !important; }
+  .px-4 { padding-right: 1.5rem !important; padding-left: 1.5rem !important; }
+  .py-3 { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+  .py-4 { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+  .py-5 { padding-top: 3rem !important; padding-bottom: 3rem !important; }
+  .mb-3 { margin-bottom: 1rem !important; }
+  .mb-4 { margin-bottom: 1.5rem !important; }
+  .mb-5 { margin-bottom: 3rem !important; }
+  .w-100 { width: 100% !important; }
+  .text-center { text-align: center !important; }
+  .text-secondary { color: #6c757d !important; }
+  .fw-bold { font-weight: 700 !important; }
+  .fs-5 { font-size: 1.25rem !important; }
+
+  /* The `--mobile-scale` / `--mobile-scale-px` variables defined in `_pillStyles` linearly
+     interpolate 0.85 → 1.0 between 320 px and 575 px viewport. */
+  /* Sticky so the filter bar stays on-screen as the user scrolls
+     through a long film grid (200+ cards on /). Was `position:
+     relative` — scrolling past the first viewport hid the navbar
+     and the only way back to the date / search controls was to
+     scroll all the way up. `z-index: 10` keeps it above film cards. */
+  /* The navbar owns its own flex layout (rather than relying solely on the
+     `.navbar .d-flex .align-items-center` classes on the element). Historically
+     this guarded against Bootstrap loading late (cold load / slow link) leaving
+     the avatar pill at its block height and off-centre — the "logged-in icon
+     misaligned" report. Bootstrap's utilities are now inlined just above (same
+     first-paint <style>), so the timing risk is gone, but keeping the navbar's
+     flex on its own rule means the row is correct regardless of class ordering.
+     `justify-content: space-between` preserves what Bootstrap's `.navbar` gave. */
+  /* `flex-wrap: nowrap` — the navbar is ONE row at every width. Items degrade
+     by priority instead of wrapping: the city title drops, then the search
+     shrinks, then the day pills shrink, then the search drops (see the mobile
+     `@@media` block below). */
+  .navbar { background: #1a1a2e; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; position: sticky; top: 0; z-index: 10; gap: .4rem; }
+  /* Pin to the unified 35 px navbar height so the logo cluster lines up
+     with the (taller) control row even when it holds no 35 px nav-tab —
+     since the Filmy tab was dropped the logo is the cluster's only child
+     on a logged-out page. */
+  .navbar-logo { flex-shrink: 0; min-height: 35px; }
+  .card {
+    background: #1e1e2e;
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+    height: 100%;
+    transition: transform .2s;
+    cursor: pointer;
+  }
+  .card:hover { transform: translateY(-4px); }
+  .poster-wrap {
+    position: relative;
+    padding-top: 148%;
+    background: #2a2a3e;
+    overflow: hidden;
+  }
+  .poster-wrap img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .no-poster {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .85rem;
+    color: #99a;
+    font-style: italic;
+    letter-spacing: .03em;
+  }
+  .card-body { padding: var(--card-body-pad, 1rem); }
+  .card-title { min-height: 2.5rem; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .3rem; overflow-wrap: break-word; }
+  .card-title a { font-size: .95rem; font-weight: 600; color: #fff; text-decoration: none; min-width: 0; }
+  .card-title a:hover { color: #aad4ff; }
+  .pill { background: #252540; border: 1px solid #3a3a6e; border-radius: 3px; padding: 0 5px; font-size: .72rem; color: #99b; white-space: nowrap; }
+  .runtime { font-size: .75rem; color: #888; }
+  .year { font-size: .75rem; color: #888; background: transparent; border: none; }
+  /* Genre pill — identical to the runtime pill so the metadata row
+     reads as a single cluster. Rendered as an <a> linking to the genre's
+     /movies browse page; strip the default link chrome so it still reads as
+     a pill, and brighten on hover to signal it's tappable. */
+  .pill.genre { font-size: .75rem; color: #888; text-decoration: none; }
+  a.pill.genre:hover { color: #aad4ff; border-color: #4a4a8e; }
+  .date-label { font-size: .7rem; color: #888; margin-bottom: var(--gap-date-cinema, .2rem); margin-top: var(--gap-ratings-date, .5rem); }
+  /* A day a search brought in that the listing was not on (`outside-day`, set by the filter pass while
+     a search shows every day): its label a shade lighter; its showtimes in `_pillStyles`. */
+  .date-group.outside-day .date-label { color: #aaa; }
+  #room-tooltip {
+    position: fixed;
+    background: #0e0e1e;
+    color: #ccc;
+    font-size: .68rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    white-space: nowrap;
+    border: 1px solid #3a3a6e;
+    pointer-events: none;
+    z-index: 20;
+    display: none;
+  }
+  /* Unified 35 px height across every navbar tappable: nav-tabs,
+     refresh-btn (Filtry / hidden-films flyout),
+     filter-select, search-input, login pill, auth menu. Tall enough
+     to tap reliably on touch (35 is a comfortable middle ground
+     between Apple HIG's 44 and the visually-compact 29 the page used
+     to ship), short enough to keep the navbar from feeling chunky
+     on desktop. `inline-flex + align-items: center` is what vertically
+     centres the content inside the box — particularly the dynamic
+     "X ukrytych" label on the hidden-films flyout, which used to
+     sit at the top of the button. */
+  /* `.refresh-btn` (Filtry icon button) + `.filter-select` (the selects inside
+     the Filtry dropdown: sort-by, from-hour, from-minute, city). A native
+     `<select>` carries OS-painted chrome (the dropdown caret, a 1-2 px
+     top/bottom inset on iOS Safari) that pushed it a hair taller than a sibling
+     `<button class="refresh-btn">` with just `min-height: 35px`. Pin both to a
+     concrete `height` + `box-sizing: border-box` so the row is uniform
+     regardless of UA. */
+  .refresh-btn { background: #3a3a6e; border: none; color: #aad4ff; white-space: nowrap; flex-shrink: 0; height: 35px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+  .refresh-btn:hover { background: #5a5a9e; color: #fff; }
+  /* Filtry trigger: a square, icon-only button (mirrors the mobile apps' funnel
+     control). The SVG inherits `currentColor`, so the icon rides the button's
+     own colour. `.filters-active` — toggled by `updateFormatButton` whenever a
+     "Wyczyść"-clearable filter is set — flips to the filled accent capsule the
+     active day-pill uses (#aad4ff on #1a1a2e), so an applied filter reads at a
+     glance exactly like iOS's `.fill`/accent swap and Android's Brand tint. */
+  .filter-icon-btn { width: 35px; padding: 0; border-radius: 8px; }
+  .filter-icon { width: 22px; height: 22px; fill: currentColor; display: block; }
+  .filter-icon-btn.filters-active { background: #aad4ff; color: #1a1a2e; }
+  .filter-icon-btn.filters-active:hover { background: #c4e1ff; color: #1a1a2e; }
+  /* Day-filter pills — the four presets as a pill row (mirrors the iOS/Android
+     day chips). The active day is a filled accent capsule; the rest are
+     transparent with accent text. The visually-hidden `#date-filter` `<select>`
+     stays the state source every filter/carousel helper reads; `syncDayPills`
+     mirrors its value onto `.active` here. */
+  /* The pill row never shrinks below its labels — pills stay readable; the row
+     fits narrow screens by scaling the pill font/padding down (mobile `@@media`
+     block), not by clipping. */
+  .day-pills { display: flex; align-items: stretch; gap: 4px; flex-shrink: 0; }
+  .day-pill {
+    appearance: none; -webkit-appearance: none; border: none; cursor: pointer;
+    background: transparent; color: #aad4ff;
+    white-space: nowrap; font-size: .875rem; font-weight: 500; line-height: 1;
+    padding: 0 .7rem; height: 35px; border-radius: 999px;
+    box-sizing: border-box; touch-action: manipulation; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  /* Gate `:hover` behind `hover: hover` so a tap on a phone doesn't park a
+     sticky dark-blue hover on the pill the user picked — which then sits there
+     next to the light-blue `.active` highlight as they swipe to other days
+     (same fix as the nav tabs below). */
+  @@media (hover: hover) and (pointer: fine) {
+    .day-pill:hover { background: #3a3a6e; color: #fff; }
+  }
+  .day-pill.active { background: #aad4ff; color: #1a1a2e; font-weight: 600; }
+  .day-pill:focus-visible { outline: none; box-shadow: 0 0 0 2px #5a5a9e; }
+  /* Hide an element visually while keeping it for assistive tech + form state —
+     the day-filter `<select>` is the model the pills and carousel read. */
+  .visually-hidden {
+    position: absolute !important; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap; border: 0;
+  }
+  .filter-select {
+    background: #3a3a6e;
+    color: #aad4ff;
+    border: none;
+    border-radius: 6px;
+    padding: .25rem .5rem;
+    font-size: .875rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    height: 35px;
+    box-sizing: border-box;
+  }
+  .filter-select:focus { outline: none; box-shadow: 0 0 0 2px #5a5a9e; }
+  .search-input {
+    background: #3a3a6e;
+    color: #eee;
+    border: none;
+    border-radius: 6px;
+    padding: .25rem .6rem;
+    font-size: .875rem;
+    width: 160px;
+    /* `max-width:100%` + `min-width:0` let the input shrink below its 160px
+       preferred width when the single navbar row tightens (priority 2 — search
+       gives way before the day pills) — see the navbar `@@media` rules. */
+    max-width: 100%;
+    min-width: 0;
+    min-height: 35px;
+  }
+  .search-input::placeholder { color: #778; }
+  .search-input:focus { outline: none; box-shadow: 0 0 0 2px #5a5a9e; width: 220px; }
+  /* The magnifier glyph only appears inside the mobile-portrait floating
+     search pill (see the `max-width:575px` block); everywhere else the
+     navbar search is the plain inline box, so keep the icon out of flow. */
+  .search-icon { display: none; }
+  /* Tablet portrait (iPad Pro 11" = 834px, iPad Air/mini, iPad Pro 12.9"
+     = 1024px) runs the DESKTOP navbar layout — one wrapping row of
+     [tabs] [search] [date] [Filtry] [auth]. At these widths the right
+     cluster already fills the row, so the 160→220px focus growth tips
+     the navbar over its width budget and `flex-wrap` shoves the date
+     stepper onto a second line the instant the search box is tapped.
+     Pin the focused width to the rest width across the tablet-portrait
+     band so focus never wraps the row; wide desktops (≥1025px) keep the
+     expansion since they have the slack to absorb it. Locked by
+     navbar-layout.spec.ts. */
+  @@media (min-width: 576px) and (max-width: 1024px) { .search-input:focus { width: 160px; } }
+  /* Below 575px search leaves the navbar row entirely (it becomes the
+     bottom-pinned floating pill defined in the portrait block), so the old
+     inline width steps + the ≤290px search-hide are gone — the row no longer
+     has to make space for it. */
+  /* Row-1 items (logo+tabs 152 px + auth 79 px = 231 px) still overflow below
+     ~290 px, so clip the logo via max-width and zero the navbar's HORIZONTAL
+     padding. Only the horizontal padding is reclaimed for width — zeroing the
+     vertical padding too would collapse the row to the 28px pill height, so the
+     active day-pill capsule sat flush against the navbar's top/bottom edges and
+     its flat pill ends read as "cut off" (the `@@media (max-width: 575px)`
+     block's `calc(.5 * --mobile-scale)` vertical padding is left to stand). */
+  @@media (max-width: 290px) {
+    nav.navbar { padding-left: 0 !important; padding-right: 0 !important; column-gap: 0 !important; row-gap: calc(.05 * var(--mobile-scale)) !important; }
+    .navbar > div:first-child { max-width: 60% !important; overflow: hidden; }
+    .navbar-auth { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40% !important; }
+    .navbar-date { max-width: 60% !important; overflow: hidden; }
+    .navbar-filtry { max-width: 40% !important; }
+  }
+
+  .hide-btn {
+    position: absolute;
+    top: 6px; right: 6px;
+    z-index: 10;
+    background: rgba(0,0,0,.55);
+    border: none;
+    color: #fff;
+    border-radius: 50%;
+    width: 26px; height: 26px;
+    font-size: .75rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dropdown-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    background: #1e1e2e;
+    border: 1px solid #3a3a6e;
+    border-radius: 8px;
+    padding: 8px;
+    z-index: 1000;
+    box-shadow: 0 4px 16px rgba(0,0,0,.5);
+    min-width: 220px;
+    max-width: calc(100vw - 1rem);
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .panel-item {
+    padding: 5px 8px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: .8rem;
+    color: #eee;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+  .panel-item:hover { background: #3a3a6e; }
+  .panel-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: .8rem;
+    color: #eee;
+    border-radius: 4px;
+  }
+  .panel-label:hover { background: #3a3a6e; }
+  /* An out-of-season venue (open-air, drive-in): its name over a muted "back in season · May–Sept". */
+  .cinema-season { display: block; font-size: .7rem; color: #9a9abf; }
+  .panel-divider { border-top: 1px solid #3a3a6e; margin: 6px 0; padding-top: 2px; }
+  /* Scrollbars inside dark popups (the Filtry dropdown and the hidden-films
+     modal list). Default OS scrollbars render light-grey-on-dark and stick
+     out against the navy palette; this re-skins them to match the existing
+     border / hover accents (`#3a3a6e` → `#5a5a9e`). Transparent track so
+     the rule works regardless of the host's bg (`#1e1e2e` for the dropdown,
+     `#1a1a2e` for the modal). `scrollbar-color` covers Firefox, the
+     `::-webkit-scrollbar*` block covers Chromium + WebKit. */
+  .dropdown-panel,
+  .hidden-modal-list { scrollbar-width: thin; scrollbar-color: #3a3a6e transparent; }
+  .dropdown-panel::-webkit-scrollbar,
+  .hidden-modal-list::-webkit-scrollbar { width: 8px; height: 8px; }
+  .dropdown-panel::-webkit-scrollbar-track,
+  .hidden-modal-list::-webkit-scrollbar-track { background: transparent; }
+  .dropdown-panel::-webkit-scrollbar-thumb,
+  .hidden-modal-list::-webkit-scrollbar-thumb { background: #3a3a6e; border-radius: 4px; }
+  .dropdown-panel::-webkit-scrollbar-thumb:hover,
+  .hidden-modal-list::-webkit-scrollbar-thumb:hover { background: #5a5a9e; }
+  .panel-section-label {
+    font-size: .65rem;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    padding: 4px 8px 2px;
+  }
+  /* Feedback for the Filtry "use my location" button — same muted grey as the
+     landing page's own `.locating` line, so "finding you" reads the same
+     whether it's the first screen or a later re-pick. */
+  .locate-city-status { color: #9a9ac0; font-size: .75rem; padding: 0 8px 4px; }
+  .submenu-row { justify-content: space-between; }
+  .submenu-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .submenu-row-count {
+    background: #5a5a9e; color: #fff; font-size: .65rem; font-weight: 600;
+    min-width: 18px; height: 18px; line-height: 18px; text-align: center;
+    border-radius: 9px; padding: 0 5px;
+  }
+  .submenu-film-count { margin-left: auto; font-size: .7rem; color: #888; }
+  .submenu-chevron {
+    display: inline-block; font-size: 1rem; color: #888;
+    transition: transform .15s ease;
+  }
+  .submenu-chevron.open { transform: rotate(90deg); }
+  .submenu-list { max-height: 40vh; overflow-y: auto; }
+  .nav-tab {
+    color: #aad4ff;
+    text-decoration: none;
+    font-size: .875rem;
+    padding: .25rem .6rem;
+    border-radius: 6px;
+    /* iOS Safari otherwise pops up the text-selection / link-context
+       sheet on long-press, even on `<a>` tabs that should activate
+       on tap-release. Disabling user-select + touch-callout makes
+       the tap unambiguous. Doesn't affect keyboard focus / a11y.
+       `-webkit-user-select` is for iOS ≤ 16. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    /* 35 px tap target with the label vertically centred. */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 35px;
+  }
+  /* Gate `:hover` behind `hover: hover` so iOS/Android don't park a sticky
+     post-tap hover on a tab the user just left. */
+  @@media (hover: hover) and (pointer: fine) {
+    .nav-tab:hover { background: #3a3a6e; color: #fff; }
+    .nav-tab-login:hover { background: #5a5a9e; color: #fff; }
+  }
+  /* ── Auth pill / dropdown / login modal ──────────────────────────────── */
+  .nav-tab-login {
+    cursor: pointer;
+    border: none;
+    /* `font: inherit` resets the browser's button font (the OS
+       caption font on most platforms) so the pill picks up the
+       navbar's typeface. The explicit `font-size: .875rem` below
+       then locks it to the same 14 px size as sibling `.nav-tab`
+       links — without it the pill would render at the navbar's
+       1 rem (16 px) default and the test in
+       `navbar-layout.spec.ts` flags the size mismatch.
+       `.nav-tab` already sets min-height: 35px + inline-flex
+       centering; login pill picks both up via the shared class. */
+    font: inherit;
+    font-size: .875rem;
+    background: #3a3a6e;
+    color: #aad4ff;
+    padding: .2rem .7rem;
+  }

@@ -1,0 +1,171 @@
+@*
+  The uptime page stylesheet, split out of `uptime` by concept.
+*@
+@()
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font: 13px/1.4 monospace; background: #0d0d0d; color: #ccc; padding: 24px; }
+    /* The title and the country switcher share one row; the row carries the
+       heading's old bottom margin so the sections below sit where they did. */
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    h1 { font-size: 16px; font-weight: 600; color: #fff; }
+    .country-switch, .country-switch-label {
+      margin-left: auto;
+      color: #ffd479; background: #1a1a1a; border: 1px solid #333;
+      padding: .25rem .7rem; border-radius: 3px; font: 12px monospace;
+    }
+    .country-switch { cursor: pointer; }
+    .country-switch:hover { background: #252525; }
+    h2 {
+      font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase;
+      letter-spacing: 1px; margin: 28px 0 10px; padding-bottom: 6px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    h3 {
+      font-size: 11px; font-weight: 600; color: #888;
+      margin: 16px 0 6px;
+    }
+    .row { display: flex; align-items: center; margin-bottom: 4px; }
+    /* The name column is a FIXED-WIDTH flex track holding the label plus its
+       client-marker chip, so the bars start at the same x in every row no matter
+       the chip. The label sizes to content so the chip sits right beside the name;
+       padding-right keeps the chip off the bars. */
+    .name {
+      width: 280px; flex-shrink: 0; color: #aaa; font-size: 12px;
+      display: flex; align-items: center; gap: 6px; padding-right: 14px;
+      position: relative;
+    }
+    .name-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    /* A cinema name linking to the page we scrape (own-site / Filmweb / chain
+       venue). Reads like the plain label until hover, then underlines. */
+    a.name-label { color: inherit; text-decoration: none; }
+    a.name-label:hover { color: #fff; text-decoration: underline; }
+    /* Triage rows show their city in an instant tooltip on name hover (the row was
+       lifted out of its city group, so there's no <h3> above it). */
+    .name[data-city]:not([data-city=""]):hover::after {
+      content: attr(data-city); position: absolute; left: 0; top: 100%; z-index: 50;
+      margin-top: 3px; padding: 2px 8px; background: #1a1a1a; border: 1px solid #333;
+      border-radius: 4px; font-size: 11px; color: #ddd; white-space: nowrap;
+      pointer-events: none;
+    }
+    .bars { display: flex; gap: 1px; overflow: hidden; }
+    .latency {
+      margin-left: 10px; flex-shrink: 0; color: #888; font-size: 11px;
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .latency .lat-total { color: #6a9b78; }
+    .bar {
+      width: 6px; height: 26px; border-radius: 1px; flex-shrink: 0;
+      cursor: default;
+    }
+    .bar.green  { background: #2ecc40; }
+    .bar.yellow { background: #f0ad4e; }
+    .bar.red    { background: #e74c3c; }
+    .bar.zero   { background: #f5f5f5; }
+    .bar.empty  { background: #5a7560; }
+    /* Served via Filmweb fallback: a gold inset ring atop whatever status colour
+       the slot has (it's still a success, so usually green). */
+    .bar.fallback { box-shadow: inset 0 0 0 1.5px #c9962b; }
+    .ov-fallback  { color: #c9962b; font-size: 11px; margin-top: 4px; }
+    /* Thin: the scrape returned screenings, but none in the next 72h — a feed that
+       stopped carrying the programme can hold a stray far-off slot and never go
+       white. An outline, not a box-shadow, so it coexists with the fallback ring. */
+    .bar.thin { outline: 1.5px dashed #b07cd8; outline-offset: -1.5px; }
+    .ov-thin  { color: #b07cd8; font-size: 11px; margin-top: 4px; }
+    .bar:hover  { opacity: 0.7; }
+    /* A cinema's deferred-detail enrichment health, subordinate to its scrape row:
+       indented, muted, with shorter bars. Same colour classes as any bar. */
+    .enrichment-row { margin-top: -1px; margin-bottom: 6px; margin-left: 18px; }
+    .enrichment-row .name { width: 262px; color: #6f6f6f; font-size: 11px; }
+    .enrichment-row .bar { height: 16px; }
+    .legend {
+      display: flex; gap: 16px; margin-top: 32px; font-size: 11px; color: #666;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+    .empty-msg { color: #444; font-size: 12px; margin: 12px 0; }
+    .collapsed-msg { color: #777; margin: 16px 0; font-style: italic; }
+    /* Client marker chip, sitting right next to the cinema name (the fixed-width
+       name column keeps the bars aligned regardless). Shared platform client names
+       which one; bespoke clients just read "Custom". */
+    .tag {
+      flex-shrink: 0; font-size: 10px; padding: 1px 6px; border-radius: 3px;
+      white-space: nowrap; border: 1px solid transparent;
+    }
+    .tag-shared { background: #16261d; color: #5fb98a; border-color: #234d3a; }
+    .tag-custom { background: #2a2233; color: #b694d6; border-color: #43395a; }
+    /* FtFW = cinema currently on Filmweb fallback; gold to echo the bar's gold ring. */
+    .tag-fallback { background: #2b2410; color: #e0b341; border-color: #4d3f18; }
+    .leading-fail h2 { color: #e74c3c; }
+    .leading-zero h2 { color: #c9c9c9; }
+    .leading-thin h2 { color: #b07cd8; }
+    /* Gone-upstream block: same collapsed <details> treatment as the fallback one
+       below, in a muted grey — these rows are red but inert, and must not read as
+       louder than the Failing section above them. */
+    .leading-gone > summary {
+      font-size: 11px; font-weight: 600; color: #7d7d7d; text-transform: uppercase;
+      letter-spacing: 1px; margin: 28px 0 10px; padding-bottom: 6px;
+      border-bottom: 1px solid #1a1a1a; cursor: pointer; list-style-position: inside;
+    }
+    .leading-gone > summary:hover { color: #a5a5a5; }
+    /* Filmweb-fallback block, folded onto the page below the triage sections.
+       Collapsed by default (a <details>); the <summary> is styled to match the
+       page's other <h2> section headers, with a click-to-expand cursor. */
+    .leading-fallback > summary {
+      font-size: 11px; font-weight: 600; color: #c9962b; text-transform: uppercase;
+      letter-spacing: 1px; margin: 28px 0 10px; padding-bottom: 6px;
+      border-bottom: 1px solid #1a1a1a; cursor: pointer; list-style-position: inside;
+    }
+    .leading-fallback[open] > summary { margin-bottom: 10px; }
+    .leading-fallback > summary:hover { color: #e0b341; }
+    .leading-fallback table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+    .leading-fallback th, .leading-fallback td { text-align: left; padding: 5px 12px 5px 0; vertical-align: top; white-space: nowrap; }
+    .leading-fallback th { color: #666; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    .leading-fallback td.cinema { color: #fff; }
+    .leading-fallback td.reason { white-space: normal; color: #999; }
+    .leading-fallback .gold { color: #c9962b; }
+    /* History shows only the most recent event, truncated at the column fold; the
+       full history (newest-first) pops INSTANTLY on hover via a CSS tooltip — the
+       native title attribute's ~1s delay was too slow. Truncation lives on the
+       inner span so the absolutely-positioned tooltip isn't clipped by the cell. */
+    .leading-fallback .hist { position: relative; max-width: 320px; }
+    .leading-fallback .hist-text {
+      display: block; color: #777; font-size: 11px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .leading-fallback .hist[data-full]:hover::after {
+      content: attr(data-full); position: absolute; left: 0; top: 100%; z-index: 50;
+      margin-top: 3px; padding: 4px 8px; background: #1a1a1a; border: 1px solid #333;
+      border-radius: 4px; font-size: 11px; color: #ddd; white-space: pre;
+      pointer-events: none;
+    }
+
+    #overlay {
+      display: none; position: fixed; z-index: 100;
+      background: #1a1a1a; border: 1px solid #333; border-radius: 6px;
+      padding: 12px 16px; min-width: 240px; max-width: 400px;
+      font: 12px/1.5 monospace; color: #ccc;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    #overlay.visible { display: block; }
+    .ov-service { font-weight: 600; color: #fff; font-size: 13px; margin-bottom: 2px; }
+    .ov-time { color: #888; font-size: 11px; margin-bottom: 8px; }
+    .ov-status { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; margin-bottom: 8px; }
+    .ov-status.green  { background: #1b3a1b; color: #2ecc40; }
+    .ov-status.yellow { background: #3a3218; color: #f0ad4e; }
+    .ov-status.red    { background: #3a1818; color: #e74c3c; }
+    .ov-status.zero   { background: #333; color: #f5f5f5; }
+    .ov-status.empty  { background: #1f3320; color: #5a7560; }
+    .ov-counts { font-size: 12px; }
+    .ov-counts span { margin-right: 12px; }
+    .ov-ok { color: #2ecc40; }
+    .ov-fail { color: #e74c3c; }
+    .ov-zero { color: #f5f5f5; }
+    .ov-errors { margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px; }
+    .ov-errors-label { color: #888; font-size: 11px; margin-bottom: 4px; }
+    .ov-error {
+      color: #e74c3c; font-size: 11px; padding: 2px 0;
+      word-break: break-all; line-height: 1.3;
+    }
+  </style>

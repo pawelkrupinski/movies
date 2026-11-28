@@ -1,0 +1,445 @@
+@*
+  The shared stylesheet's narrow-viewport rules and swipe hints, split out of `_sharedStyles`.
+*@
+@()
+  @@media (max-width: 575px) {
+    /* Every text-bearing navbar control rides `--mobile-scale` — fonts
+       and horizontal paddings shrink with the viewport so the row
+       never overflows on iPhone-mini-class widths, then climb back to
+       the desktop ceiling at the breakpoint top. Single scale knob =
+       uniform ratios between the navbar and the grid beneath it. */
+    .navbar {
+      padding: calc(.5 * var(--mobile-scale)) min(calc(.75 * var(--mobile-scale)), 2.5vw) !important;
+      gap: calc(.2 * var(--mobile-scale));
+      --navbar-fs: calc(.875 * var(--mobile-scale));
+      --navbar-px: min(calc(.6 * var(--mobile-scale)), 2.5vw);
+    }
+    .navbar-logo { gap: min(1rem, 3vw) !important; }
+    .navbar > div:first-child {
+      height: 28px;
+      /* Override the desktop 35 px floor on `.navbar-logo` — mobile pins
+         the logo cluster to 28px, and `min-height` otherwise wins over
+         `max-height` and would mis-align the row. */
+      min-height: 28px;
+      max-height: 28px;
+      overflow: visible;
+    }
+    .navbar .nav-tab,
+    .navbar .nav-tab-login,
+    .navbar .refresh-btn,
+    .navbar .auth-name {
+      font-size: var(--navbar-fs);
+      padding-left:  var(--navbar-px);
+      padding-right: var(--navbar-px);
+    }
+    /* Navbar search + date-filter selects ride the SAME
+       `--navbar-fs` as the surrounding tabs and Filtry button so
+       every row of the navbar has uniform typography. The broad
+       `input, select { font-size: 16px }` rule further down keeps
+       non-navbar inputs at the iOS auto-zoom floor; this scoped
+       override drops the navbar pair below that floor on purpose
+       — `navbar-layout.spec.ts` locks the contract in. Visual
+       uniformity won the trade-off vs the auto-zoom hop on
+       Mobile Safari focus. */
+    .navbar .search-input, .navbar .filter-select {
+      font-size:     var(--navbar-fs);
+      padding-left:  var(--navbar-px);
+      padding-right: var(--navbar-px);
+    }
+    /* Priority 1 — the city title is the first thing to go as the row tightens. */
+    .navbar-title { display: none; }
+    /* One row, ordered: [logo] [day pills] [Filtry] [auth]. Search is NOT in
+       this row on portrait phones — it floats as a frosted capsule pinned to
+       the bottom of the viewport (see `.navbar-search` below), mirroring the
+       iOS/Android apps. The day-pill row (`.navbar-date`) is `flex:1`, so it
+       stretches to fill the whole span between the logo and Filtry; its pills
+       (`flex:1 0 auto`) fan out across that span instead of packing tight.
+       Shrink priority as the row narrows is expressed through `flex-shrink`:
+       the day pills shrink their font/padding (priority 3) but never below
+       their labels (`flex-shrink:0` via `flex:1 0 auto`) so none can be clipped
+       under Filtry. */
+    .navbar-date      { order: 2; flex: 1 1 auto; min-width: 0; }
+    .navbar-filtry    { order: 3; margin-left: 0; max-width: 45%; min-width: 0; flex-shrink: 1; }
+    .navbar-auth      { order: 4; flex-shrink: 0; }
+    /* The active day-pill's highlight fills its whole rounded border box, so it
+       reads as a full-size pill rounded on all four sides. Clipping it to the
+       content box (an earlier attempt to hug the text horizontally) flattened
+       the top/bottom corners on a short label like "Dziś" — with horizontal-only
+       padding the content-box clip eats the corner radius on the left/right but
+       leaves a flat stadium top/bottom, which on a real iPhone read as a pill
+       "cut off" at the top and bottom. Keeping the default border-box clip rounds
+       all four corners at full height; the flex row already leaves a gap on both
+       ends so the active END pill doesn't jam the logo / Filtry. */
+    /* Search itself is pulled out of this row into a bottom-floating pill —
+       but ONLY in PORTRAIT (see the `(max-width:575px) and
+       (orientation:portrait)` block lower down). Narrow LANDSCAPE phones
+       (e.g. a 150%-zoomed handset at 563×260) are also ≤575px wide yet must
+       keep search inline in the compact one-row navbar, so the floating rules
+       deliberately don't live in this width-only block. */
+    /* Priority 3 — the day pills shrink their font + padding with the viewport
+       so the four-pill row stays narrow enough to fit beside the logo,
+       Filtry and auth. The row fills `.navbar-date` (`width:100%`) and each
+       pill grows to share it (`flex:1 0 auto`) — spreading the pills across
+       the bar — while `flex-shrink:0` keeps every label from being clipped. */
+    .navbar .day-pills { gap: 1px; width: 100%; }
+    .navbar .day-pill {
+      flex: 1 0 auto;
+      font-size: calc(.82 * var(--mobile-scale));
+      padding-left:  min(calc(.34 * var(--mobile-scale)), 1.3vw);
+      padding-right: min(calc(.34 * var(--mobile-scale)), 1.3vw);
+    }
+
+    /* iOS Safari auto-zooms the viewport when focus lands on an
+       input / select with font-size < 16 px. The bump keeps
+       non-navbar inputs (login modal, hidden-films modal search,
+       Filtry's from-hour / from-minute selects inside the
+       dropdown) at the iOS-safe floor. The NAVBAR search +
+       date-filter intentionally opt out via the scoped
+       `.navbar .search-input, .navbar .filter-select` rule above
+       — visual font-uniformity across the navbar won the trade-
+       off vs the auto-zoom hop on focus. */
+    input, select { font-size: 16px; }
+
+    /* Card text rides `--mobile-scale` too. The grid is 2 columns
+       below 576 px (Bootstrap's `row-cols-2`), so each card is roughly
+       viewport/2 wide — what felt right at the desktop defaults
+       (.95rem title, .72rem pills, .68rem ratings) reads cramped on a
+       ~150 px iPhone-SE card. Scaling card text by the same factor
+       as the navbar keeps the two visual zones in proportion at every
+       mobile width. */
+    .container-fluid {
+      padding-left:  min(calc(.75 * var(--mobile-scale)), 2.5vw) !important;
+      padding-right: min(calc(.75 * var(--mobile-scale)), 2.5vw) !important;
+    }
+    #film-grid { --bs-gutter-x: min(var(--mobile-scale), 3.5vw); }
+    .card-body         { padding: min(var(--mobile-scale), 4vw); }
+    .card-title a      { font-size: calc(.95 * var(--mobile-scale)); }
+    .pill              { font-size: calc(.72 * var(--mobile-scale)); padding: 0 calc(5 * var(--mobile-scale-px)); }
+    .date-label        { font-size: calc(.7 * var(--mobile-scale)); }
+    /* Showtime pills (`.badge-time` / `.badge-fmt`) + rating pills
+       (`.rating-imdb` / `.rating-meta` / `.rating-fw` / `.rating-rt`)
+       are scaled inside their own partials (`_pillStyles`,
+       `_ratingStyles`) so the `/movie` page — which loads those
+       partials directly without `_sharedStyles` — gets the same
+       shrinking as the listing pages. */
+
+    /* Pop-over chrome — Filtry dropdown, login + hidden-films modals,
+       auth menu, the anonymous-user nag toast, the showtime-pill room
+       tooltip. None of these are visible at first paint, but they all
+       open on tap and should read at the same visual scale as the
+       navbar / grid that's already on screen. Same `--mobile-scale`
+       factor → consistent typography across every layer of UI. */
+    .login-modal-title  { font-size: calc(1.2 * var(--mobile-scale)); }
+    .login-modal-sub    { font-size: calc(.85 * var(--mobile-scale)); }
+    .login-btn          {
+      font-size: calc(.95 * var(--mobile-scale));
+      padding:   calc(.65 * var(--mobile-scale)) calc(.9 * var(--mobile-scale));
+    }
+    .panel-item         { font-size: calc(.8 * var(--mobile-scale)); }
+    .panel-label        { font-size: calc(.8 * var(--mobile-scale)); }
+    .panel-section-label{ font-size: calc(.65 * var(--mobile-scale)); }
+    .auth-logout-btn    { font-size: calc(.875 * var(--mobile-scale)); }
+    .anon-nag-toast     { font-size: calc(.85 * var(--mobile-scale)); }
+    .no-poster          { font-size: calc(.85 * var(--mobile-scale)); }
+    #room-tooltip       { font-size: calc(.68 * var(--mobile-scale)); }
+
+    /* Compact 28 px control heights for portrait mobile — matches
+       the landscape-only block further down so rotating the device
+       doesn't shift the row height. Locked in by
+       `navbar-orientation-uniformity.spec.ts`. */
+    .navbar .nav-tab,
+    .navbar .nav-tab-login,
+    .navbar .refresh-btn,
+    .navbar .day-pill,
+    .navbar .filter-select,
+    .navbar .search-input,
+    .navbar .auth-menu {
+      height: 28px;
+      min-height: 28px;
+      max-height: 28px;
+      box-sizing: border-box;
+    }
+  }
+
+  @@media (max-height: 500px) and (orientation: landscape) {
+    .navbar-title { display: none; }
+
+    .navbar-date      { order: 1; margin-left: auto; }
+    .navbar-search    { order: 2; }
+    .navbar-filtry    { order: 3; margin-left: 0; }
+    .navbar-auth      { order: 4; }
+
+    .navbar {
+      flex-wrap: nowrap;
+      padding-left:  8px !important;
+      padding-right: 8px !important;
+      gap: 3px;
+    }
+    .navbar-logo { gap: 4px !important; flex-shrink: 0; min-width: 0; }
+    .navbar-logo > .d-flex { gap: 2px; }
+    .navbar-search { min-width: 0; flex-shrink: 10; overflow: hidden; }
+    .navbar-search .search-input { min-width: 0; width: 100%; }
+    .navbar-auth { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 0; }
+    .navbar .nav-tab,
+    .navbar .nav-tab-login,
+    .navbar .refresh-btn,
+    .navbar .auth-name,
+    .navbar .filter-select,
+    .navbar .day-pill,
+    .navbar .search-input {
+      font-size: calc(.8 * var(--mobile-scale));
+      padding-left:  5px;
+      padding-right: 5px;
+    }
+    .navbar .filter-select,
+    .navbar .search-input { padding-top: 0; padding-bottom: 0; }
+    .navbar-date { align-items: center; flex-shrink: 0; min-width: 0; }
+
+    .navbar-filtry { min-width: 0; flex-shrink: 0; }
+
+    .container-fluid {
+      padding-left:  8px !important;
+      padding-right: 8px !important;
+    }
+    .card-body         { padding: calc(.6 * var(--mobile-scale)); }
+    .card-title a      { font-size: calc(.95 * var(--mobile-scale)); }
+    .pill              { font-size: calc(.72 * var(--mobile-scale)); padding: 0 calc(5 * var(--mobile-scale-px)); }
+    .date-label        { font-size: calc(.7 * var(--mobile-scale)); }
+    .cinema-label      { font-size: calc(.65 * var(--mobile-scale)); }
+    .no-poster         { font-size: calc(.85 * var(--mobile-scale)); }
+    #room-tooltip      { font-size: calc(.68 * var(--mobile-scale)); }
+
+    /* Tighter card gaps — default Bootstrap gutter (1.5 rem) wastes
+       horizontal room that narrow landscape phones need for card
+       content. */
+    #film-grid { --bs-gutter-x: .5rem; }
+
+    /* Default landscape density: 4 columns. Narrow landscape phones
+       (Galaxy S10 → 760 px) can't fit 6 readable cards; 4 gives
+       ~190 px per card — enough for a 2-line title. */
+    #film-grid > .col {
+      flex: 0 0 25%;
+      max-width: 25%;
+    }
+  }
+
+  /* Wide landscape (≥ 800 px): bump to 6 columns. iPhone 17 Pro Max
+     and Pro have native landscape widths of 956 / 874 CSS px, but
+     because the templates don't set `viewport-fit=cover`, iOS Safari
+     renders the page WITHIN the Dynamic-Island safe-area —
+     `window.innerWidth` (the value media queries match against)
+     drops by ~60 px per side on Pro Max (956 → ~830) and ~40 px on
+     other Pro models. Threshold 800 captures everything from the
+     iPhone Pro / Plus class up; iPhone SE (667) and the
+     narrow-landscape 760 px test viewport correctly stay at 4 cols.
+     The Galaxy S10 narrow-landscape spec assumes this boundary. */
+  @@media (max-height: 500px) and (orientation: landscape) and (min-width: 800px) {
+    #film-grid > .col {
+      flex: 0 0 calc(100% / 6);
+      max-width: calc(100% / 6);
+    }
+  }
+
+  /* Landscape compact padding + heights. The 28 px control heights
+     also live in the `(max-width: 575px)` portrait block — both are
+     needed because a landscape phone has width > 575 px (so the
+     portrait query doesn't match) while a portrait phone has
+     height > 500 px (so this query doesn't match). The tighter
+     3 px top/bottom padding is landscape-only. */
+  @@media (max-height: 500px) and (orientation: landscape) {
+    .navbar {
+      padding-top:    3px !important;
+      padding-bottom: 3px !important;
+    }
+    .navbar .nav-tab,
+    .navbar .nav-tab-login,
+    .navbar .refresh-btn,
+    .navbar .day-pill,
+    .navbar .filter-select,
+    .navbar .search-input,
+    .navbar .auth-menu {
+      height: 28px;
+      min-height: 28px;
+      max-height: 28px;
+      box-sizing: border-box;
+    }
+  }
+
+  /* ── Day carousel (`js/shared/`) ──────────────────────────────────────────────
+     `#view-pager` is the carousel viewport; `#day-track` is a flex row of
+     full-viewport-width day columns. The real grid (`<main id="view-root">`)
+     is the centre column and is always present; `js/shared/` mounts a prev + next
+     column (each a clone of `#film-grid` filtered to that neighbouring day)
+     only for the duration of a slide, then translates `#day-track` to reveal
+     them. `overflow-x: clip` hides the off-screen columns without creating a
+     scroll container (so it can't add a phantom vertical scrollbar the way
+     `overflow-x: hidden` would).
+
+     The columns sit in NORMAL block flow inside the flex row — no inner
+     `overflow`, so all three share the page's single vertical scroll. The
+     revealed neighbour therefore lines up at the same `scrollY` offset for
+     free. While neighbours are mounted (`.day-track--armed`) the track is
+     parked at `-100vw` so the centre column stays in view; `js/shared/` sets the
+     live `translateX` inline on top of that during a drag. */
+  #view-pager { position: relative; overflow-x: clip; }
+  #day-track { display: flex; align-items: flex-start; will-change: transform; }
+  /* Each column is exactly the viewport width so a neighbour reveals from the
+     screen edge. The centre `#view-root` is `flex: 1` when alone (no clones)
+     so the page is unchanged at rest; the explicit width kicks in only once
+     the track is armed and all three columns are siblings. */
+  #day-track > .day-col,
+  #day-track > #view-root { flex: 0 0 100vw; width: 100vw; max-width: 100vw; }
+  #day-track:not(.day-track--armed) > #view-root { flex: 0 0 100%; width: 100%; max-width: 100%; }
+  /* Parked one column to the left so the centre is centred while armed. */
+  #day-track.day-track--armed { transform: translateX(-100vw); }
+  /* Claim horizontal gestures over the grid for the swipe-to-switch handler:
+     it lets the browser keep vertical scrolling but stops it treating a
+     horizontal drag as a (non-existent) horizontal scroll and cancelling the
+     pointer stream mid-swipe. `pinch-zoom` is kept in the value so two-finger
+     pinch-to-zoom on the cards still works — only single-finger HORIZONTAL pan
+     is reserved for the swipe (`pan-y pinch-zoom` = everything `manipulation`
+     allows minus `pan-x`). */
+  #view-pager .container-fluid { touch-action: pan-y pinch-zoom; }
+
+  /* First-run swipe hint (phones). `js/shared/` adds `.visible` once per day until
+     the first swipe; base state is `visibility:hidden` so it never intercepts a
+     tap and reads as hidden to assistive tech / tests. Centred near the bottom,
+     above the cards, with a soft frosted pill. (In portrait it's lifted higher
+     to clear the bottom-floating search pill — see the portrait block below.) */
+  #swipe-hint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(6px);
+    z-index: 30;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .5rem .9rem;
+    border-radius: 999px;
+    background: rgba(26, 26, 46, 0.92);
+    border: 1px solid #3a3a6e;
+    color: #e8e8f5;
+    font-size: .85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  #swipe-hint.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+  .swipe-hint-arrows {
+    color: #aad4ff;
+    font-weight: 700;
+    letter-spacing: .12em;
+  }
+  @@media (prefers-reduced-motion: reduce) {
+    #swipe-hint { transition: none; }
+  }
+
+  /* ── Filmy (/) view chrome ─────────────────────────────────────────────────
+     Lives here (shared, every page) rather than in repertoire's <head> so the
+     listing's cinema labels + card content-visibility are always styled. Inert
+     on any page without a `#film-grid > .col`. */
+  /* Off-screen film cards skip layout + paint until scrolled into view
+     (~460 px intrinsic-size keeps the scrollbar from jumping on measure). */
+  #film-grid > .col { content-visibility: auto; contain-intrinsic-size: 0 460px; }
+  /* Anti-FOUC cloak: the server renders every film for every date (no server-
+     side day filter), and `boot.js` `bootView` prunes to the selected day +
+     the viewer's locally-hidden films only on DOMContentLoaded — after first
+     paint. Without this the full unfiltered grid flashes for a frame, then
+     visibly collapses. The `grid-cloak` class is added to <html> by a blocking
+     head script (JS-only, so no-JS users still see the full unfiltered list)
+     and removed once the first `applyFilters()` pass has set final visibility. */
+  html.grid-cloak #film-grid { visibility: hidden; }
+  .cinema-label { font-size: .65rem; color: #66aadd; margin-bottom: var(--gap-cinema-pills, .1rem); margin-top: var(--gap-cinema-top, .3rem); }
+  .cinema-label-link { color: #66aadd; text-decoration: none; }
+  .cinema-label-link:hover { color: #aad4ff; text-decoration: underline; }
+  /* The per-cinema label above each card's pill row rides the shared
+     `--mobile-scale` so it tracks the card text on narrow phones. */
+  @@media (max-width: 575px) {
+    .cinema-label { font-size: calc(.65 * var(--mobile-scale)); }
+  }
+
+  /* ── Floating search pill — PORTRAIT phones only ───────────────────────────
+     The search box leaves the navbar row and floats as a frosted, translucent
+     capsule pinned to the bottom of the viewport, over the scrolling grid —
+     matching the iOS/Android apps. The same `#search-input` still drives the
+     live filter, so no JS changes. `position:fixed` lifts it out of the navbar
+     flex flow (the day pills reclaim the row) while it stays a DOM child of
+     `.navbar`.
+
+     Scoped to `(orientation: portrait)` on purpose: a narrow LANDSCAPE phone
+     (e.g. a 150%-zoomed handset at 563×260) is also ≤575px wide, but its
+     compact one-row navbar keeps search INLINE — the floating treatment must
+     not leak there. This block sits after the base `#swipe-hint` rule so its
+     bottom-offset override wins by source order. */
+  @@media (max-width: 575px) and (orientation: portrait) {
+    .navbar-search {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      /* `--keyboard-inset` is the height the iOS on-screen keyboard steals from
+         the visual viewport, fed in by `trackSearchKeyboard()` (`js/shared/`) while
+         the field is focused. `position: fixed; bottom:` is measured against the
+         LAYOUT viewport, which the keyboard does NOT shrink — so without this the
+         pill (and the text you're typing) hides BEHIND the keyboard. Adding the
+         inset lifts the pill to sit just above the keyboard; it's 0 when closed. */
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      padding: 9px 16px;
+      border-radius: 28px;
+      /* Almost entirely transparent with only a whisper of blur — the grid
+         shows straight through; the hairline border + faint shadow keep the
+         pill's edge legible. */
+      background: rgba(26, 26, 46, .14);
+      border: 1px solid rgba(255, 255, 255, .2);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+    }
+    .navbar-search .search-icon {
+      display: block;
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      color: rgba(255, 255, 255, .72);
+    }
+    /* The input fills the pill and is fully transparent — the frosted glass IS
+       its background. `.navbar-search .search-input` outranks the base
+       `.search-input` width/background and `:focus` box-shadow rules by
+       specificity, so it wins without `!important`. Height stays the shared
+       28px control pin (the `.navbar .search-input` height rule in the
+       width-only portrait block); the pill's `align-items:center` centres that
+       28px input in the taller capsule. */
+    .navbar-search .search-input,
+    .navbar-search .search-input:focus {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+      padding: 2px 0;
+      background: transparent;
+      box-shadow: none;
+      color: #fff;
+    }
+    .navbar-search .search-input::placeholder { color: rgba(255, 255, 255, .6); }
+    /* Reserve room at the end of the scroll so the floating pill never parks
+       over the last row of cards. */
+    #view-root { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    /* Lift the first-run swipe hint above the search pill so they never overlap
+       (both own the bottom-centre spot). */
+    #swipe-hint { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  }

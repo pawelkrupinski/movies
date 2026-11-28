@@ -1,0 +1,103 @@
+@*
+  The identity staging page stylesheet, split out of `identityStaging` by concept.
+*@
+@()
+  <style>
+    /* One hue per kind of data, so a listing, its venue, the film it takes and what it took before read apart. */
+    :root {
+      --bg: #0d0d0d; --panel: #121212; --text: #c8c8c8; --muted: #6f7782; --faint: #4a4f55;
+      --listing: #ece4d4;   /* a listing's billed title: warm white */
+      --venue: #a99bd0;     /* where it is billed: lavender */
+      --film: #6cc2b0;      /* the film taken now: teal */
+      --before: #d2a467;    /* what it held before: amber */
+      --differs: #ef8a72;   /* a value no other column shares: coral */
+      --why: #b8b4a6;       /* the evidence lines */
+      --question: #8fb8de;  /* what was asked: sky */
+      --link: #7f97ad;      /* links: a quiet steel blue */
+      --link-hover: #a9bfd2;
+      --country: #8fb3d6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font: 13px/1.4 monospace; background: var(--bg); color: var(--text); padding: 24px; }
+    a { color: var(--link); text-decoration: underline; text-decoration-color: rgba(127, 151, 173, 0.35); text-underline-offset: 2px; }
+    a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
+    .venue { color: var(--venue); }
+    .film { color: var(--film); }
+    h1 { font-size: 16px; font-weight: 600; color: #fff; }
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+    .sub { color: #666; font-size: 11px; margin-bottom: 18px; }
+    .sub .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #2ecc40; margin-right: 5px; vertical-align: middle; }
+    .sub.stale .dot { background: #c0392b; }
+    #countries { display: flex; flex-direction: column; gap: 18px; }
+    .country { background: var(--panel); border: 1px solid #1f1f1f; border-radius: 6px; padding: 12px; min-width: 0; }
+    .country h2 { font-size: 14px; color: #fff; display: flex; gap: 10px; align-items: baseline; }
+    .country h2 .age { font-size: 10px; color: #666; font-weight: 400; }
+    .country h2 .age.stale { color: #e07a6a; }
+    .counts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+    .pill { background: #181818; border: 1px solid #262626; border-radius: 5px; padding: 4px 9px; }
+    .pill .n { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .pill.staging .n { color: #f0ad4e; }
+    .pill.resolved .n { color: #6a9b78; }
+    .kinds { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .kind { font-size: 10px; color: #b89cd6; background: #1d1726; border-radius: 3px; padding: 1px 6px; }
+    h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #777; margin: 12px 0 4px; }
+    details { border-bottom: 1px solid #1a1a1a; }
+    summary { cursor: pointer; padding: 4px 2px; display: flex; gap: 8px; align-items: baseline; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "▸"; color: #555; }
+    details[open] > summary::before { content: "▾"; }
+    summary:hover { background: #171717; }
+    .title { color: var(--listing); flex: 1 1 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta { color: var(--muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    /* The take shrinks too: unshrinkable, a long one squeezed the listing's title to nothing. */
+    summary > .meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .progress { color: #4aa3df; }
+    .body { padding: 4px 4px 10px 18px; font-size: 12px; }
+    .body .line { margin: 2px 0; }
+    .body .label { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+    td, th { padding: 2px 6px; border-bottom: 1px solid #161616; vertical-align: top; text-align: left; }
+    th { font-size: 10px; color: #666; font-weight: 600; }
+    .q-text { word-break: break-all; color: var(--question); }
+    .o-not-attempted { color: #888; }
+    .o-failed { color: #e07a6a; }
+    .o-absent { color: #c8a45a; }
+    .o-answered { color: #6a9b78; }
+    .r-settled { color: #6a9b78; }
+    .r-regrouped { color: #b89cd6; }
+    .r-decided { color: #6a9b78; }
+    .r-joined { color: #5f6b63; }
+    details.quiet > summary .title { color: #8a8a8a; }
+    .pill.dropped .n { color: #e07a6a; }
+    .r-gained { color: #6a9b78; }
+    .r-lost { color: #d67a6a; }
+    .r-changed { color: #d6a35c; }
+    .empty { color: #555; padding: 6px 2px; }
+    .why { list-style: none; margin: 2px 0 4px; color: var(--why); }
+    .why li { margin: 1px 0; padding-left: 10px; text-indent: -10px; word-break: break-word; }
+    .why li::before { content: "· "; color: var(--faint); }
+    .why .key { display: block; padding-left: 12px; text-indent: 0; }
+    .why .key .label { display: inline-block; min-width: 5.5em; }
+    .why .key.signal { padding-left: 24px; }
+    .why .key.signal .label { min-width: 13em; }
+    .weight { font-variant-numeric: tabular-nums; }
+    .weight.for { color: #7fbf8a; }
+    .weight.against { color: #d9826e; }
+    .out { margin-left: 6px; font-size: 11px; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .search { font: inherit; font-size: 12px; color: var(--listing); background: #151515; border: 1px solid #262626; border-radius: 5px;
+      padding: 4px 9px; width: 100%; max-width: 420px; margin-bottom: 10px; }
+    .search:focus { outline: none; border-color: #5a5a8a; }
+    .filter { font: inherit; font-size: 11px; color: #aaa; background: #151515; border: 1px solid #262626; border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+    .filter:hover { border-color: #3a3a3a; }
+    .filter.on { color: #fff; background: #23232e; border-color: #5a5a8a; }
+    .cc { font-size: 10px; color: var(--country); background: #16202b; border-radius: 3px; padding: 0 5px; flex: none; }
+    .filter .n { color: #777; margin-left: 4px; font-variant-numeric: tabular-nums; }
+    .move-from { color: var(--before); }
+    table.facts { margin: 4px 0 8px; font-size: 11px; table-layout: fixed; }
+    table.facts td { word-break: break-word; }
+    table.facts td.name { color: var(--muted); width: 9em; }
+    table.facts td.differs { color: var(--differs); }
+    table.facts td.none { color: var(--faint); }
+    .listing-facts > summary { color: #777; font-size: 11px; }
+  </style>

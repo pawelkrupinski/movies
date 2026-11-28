@@ -1,0 +1,326 @@
+@*
+  The shared stylesheet's auth menu, login/hidden modals and navbar controls, split out of `_sharedStyles`.
+*@
+@()
+  /* The "logged in" pill — avatar + first name, click toggles a dropdown
+     anchored below it. Position:relative so the absolute-positioned
+     dropdown has the right anchor. */
+  .auth-menu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: #3a3a6e;
+    color: #aad4ff;
+    border-radius: 6px;
+    padding: .15rem .55rem .15rem .25rem;
+    font-size: .875rem;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    /* 28px is the MOBILE control height — make it the BASE so the pill aligns
+       with the search box even if the max-width:575px media block that pins the
+       other controls doesn't win (the avatar pill was the only control with a
+       35px base, so when that block didn't apply it stuck out taller than
+       search). Desktop bumps back to 35px in the min-width:576px block below. */
+    min-height: 28px;
+  }
+  .auth-menu:hover { background: #5a5a9e; color: #fff; }
+  /* `flex: 0 0 auto` + explicit `min-width/min-height` are load-bearing, not
+     belt-and-braces: the avatar is a flex item of `.auth-menu`
+     (display:inline-flex), and a flex item's default `min-width/min-height:auto`
+     resolves to a REPLACED element's intrinsic size — so a real (large) avatar
+     photo overrides `width/height:22px` and balloons the pill. Pinning the
+     min-size to 22px is what holds it to a 22px circle on iOS Safari. The
+     <img> avatar and the text-initial fallback are the same 22px circle, so
+     they share the size pin + round clip; each then adds only its own paint. */
+  .auth-avatar,
+  .auth-avatar-fallback {
+    width: 22px; height: 22px;
+    min-width: 22px; min-height: 22px;
+    max-width: 22px; max-height: 22px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+  }
+  .auth-avatar { object-fit: cover; display: block; }
+  .auth-avatar-fallback {
+    background: #1a1a2e; color: #ffd24a;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .7rem; font-weight: 600;
+  }
+  /* Truncate long display names with an ellipsis so the auth pill
+     can't grow without bound and force navbar wraps. On desktop a
+     14 ch cap covers compound Polish names ("Aleksandra-Anna…"); on
+     mobile (portrait + landscape) the row budget is too tight even
+     at 14 ch, so the name disappears entirely there — the avatar +
+     dropdown still surface "who am I logged in as", and the
+     remaining row width goes to search / date / Filtry. */
+  .auth-name {
+    font-size: .875rem;
+    max-width: 14ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @@media (max-width: 575px),
+         (max-height: 500px) and (orientation: landscape) {
+    .auth-name { display: none; }
+  }
+  .auth-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    background: #1e1e2e;
+    border: 1px solid #3a3a6e;
+    border-radius: 8px;
+    padding: 6px;
+    min-width: 160px;
+    display: none;
+    z-index: 50;
+  }
+  .auth-menu.open .auth-dropdown { display: block; }
+  .auth-logout-form { margin: 0; }
+  .auth-logout-btn {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #eee;
+    text-align: left;
+    padding: .4rem .6rem;
+    cursor: pointer;
+    border-radius: 6px;
+    font-size: .875rem;
+    min-height: 35px;
+    display: flex;
+    align-items: center;
+  }
+  .auth-logout-btn:hover { background: #3a3a6e; color: #fff; }
+
+  /* Every modal (login, hidden films, other cities, the full-screen poster, the
+     area picker) is a native `<dialog class="modal-dialog">` opened with
+     `showModal()`: it sits in the top layer above everything (no z-index), and
+     the browser moves focus in, makes the page behind inert and closes it on
+     Escape. The dialog itself is a transparent full-viewport layer that centres
+     its card — the UA margin/padding/border/size limits reset — and the dim is
+     its `::backdrop`, so a click on the dialog element itself landed outside
+     the card (`overlays.js` `closeDialogOnBackdrop`). */
+  dialog.modal-dialog {
+    position: fixed; inset: 0;
+    width: auto; height: auto; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0;
+    background: transparent; color: inherit;
+    align-items: center; justify-content: center;
+  }
+  dialog.modal-dialog[open] { display: flex; }
+  dialog.modal-dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog.modal-dialog:focus { outline: none; }
+  /* A modal dialog doesn't stop the page scrolling under it (a swipe on a phone
+     still moves it), so the root stops scrolling while one is open. */
+  html:has(dialog.modal-dialog[open]) { overflow: hidden; }
+  /* The city-entry area picker (`cinemas.js` `showAreaPicker`) keeps its navy dim. */
+  #area-picker-overlay::backdrop { background: rgba(5,5,20,.72); }
+
+  /* Login modal card. */
+  .login-modal {
+    background: #1a1a2e;
+    border: 1px solid #3a3a6e;
+    border-radius: 12px;
+    padding: 1.5rem 1.6rem 1.4rem;
+    max-width: 360px;
+    width: 92%;
+    position: relative;
+  }
+  .login-modal-title { font-size: 1.2rem; font-weight: 600; margin-bottom: .5rem; }
+  .login-modal-sub   { font-size: .85rem; color: #aab; margin-bottom: 1.1rem; }
+  .login-modal-close {
+    position: absolute;
+    top: .4rem; right: .55rem;
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .login-modal-close:hover { color: #fff; }
+  .login-modal-buttons { display: flex; flex-direction: column; gap: .55rem; }
+
+  /* Hidden-films modal card — same dialog as login, but the body is a
+     scrollable list of titles. Reuses `.login-modal-close` and
+     `.login-modal-title`; the card-level styling needs its own class
+     because the layout adds a list container + a footer button. */
+  .hidden-modal {
+    background: #1a1a2e;
+    border: 1px solid #3a3a6e;
+    border-radius: 12px;
+    padding: 1.4rem 1.4rem 1.1rem;
+    max-width: 420px;
+    width: 92%;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  /* Search box pinned above the list (flex-column, only the list
+     scrolls). Mirrors the navbar `.search-input` palette so the two
+     search affordances feel like the same thing. */
+  .hidden-modal-search {
+    background: #3a3a6e;
+    color: #eee;
+    border: none;
+    border-radius: 6px;
+    padding: .25rem .6rem;
+    font-size: .875rem;
+    width: 100%;
+    margin-top: .6rem;
+    min-height: 35px;
+    flex-shrink: 0;
+  }
+  .hidden-modal-search::placeholder { color: #778; }
+  .hidden-modal-search:focus { outline: none; box-shadow: 0 0 0 2px #5a5a9e; }
+  /* List body scrolls when there are more titles than fit; the bottom
+     "Wyczyść" stays pinned because the card is a flex column. */
+  .hidden-modal-list {
+    overflow-y: auto;
+    margin: .35rem -.4rem .9rem;
+    padding: 0 .4rem;
+  }
+  .hidden-modal-list .panel-item {
+    /* Inside the modal the item can use the full available width
+       (vs. the original dropdown which capped at 280 px). */
+    max-width: none;
+  }
+  .hidden-modal-actions { display: flex; gap: .55rem; }
+
+  /* The current city shown on the Filtry trigger row that navigates to the
+     `/` picker (`_navbar`'s `#city-picker-row`). The picker itself
+     (`landing.scala.html`) is a full page with its own `.picker-*` styles,
+     not a modal — the retired `_cityPickerModal`'s backdrop/card/close/
+     title/search/list/countries/pill/back-row/subtitle/empty/group-item
+     rules went with it. */
+  .city-picker-current { color: #aab; font-size: .75rem; }
+
+  /* Small count badge on the "Ukryte filmy" row inside Filtry. */
+  .hidden-row-count {
+    font-size: .7rem;
+    color: #aab;
+    background: #3a3a6e;
+    border-radius: 10px;
+    padding: 1px 8px;
+    min-width: 22px;
+    text-align: center;
+  }
+  .login-btn {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .65rem .9rem;
+    border-radius: 8px;
+    font-size: .95rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: filter .12s;
+  }
+  .login-btn:hover { filter: brightness(1.1); }
+  .login-btn-icon {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .login-btn-google   { background: #fff; color: #222; }
+  .login-btn-google .login-btn-icon   { background: #4285F4; color: #fff; }
+  .login-btn-facebook { background: #1877F2; color: #fff; }
+  .login-btn-facebook .login-btn-icon { background: #fff;     color: #1877F2; }
+
+  /* Anonymous nag toast — shown at most once per 24h when an anonymous
+     user adds their first favourite/hide of the day. Click body → opens
+     the login modal. Self-dismisses after 8s. Pinned to the viewport's
+     bottom-right so it doesn't compete with the navbar above. */
+  .anon-nag-toast {
+    position: fixed;
+    bottom: 16px; right: 16px;
+    max-width: 380px;
+    background: #1e1e2e;
+    border: 1px solid #3a3a6e;
+    border-left: 3px solid #ffd24a;
+    border-radius: 8px;
+    padding: .65rem .9rem .65rem .8rem;
+    color: #eee;
+    font-size: .85rem;
+    line-height: 1.35;
+    display: none;
+    z-index: 150;
+    box-shadow: 0 6px 18px rgba(0,0,0,.4);
+    cursor: pointer;
+  }
+  .anon-nag-toast.open { display: block; }
+  .anon-nag-toast strong { color: #ffd24a; }
+  .anon-nag-toast .anon-nag-close {
+    position: absolute;
+    top: 2px; right: 6px;
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+  .anon-nag-toast .anon-nag-close:hover { color: #fff; }
+  /* Desktop layout: tabs on the left; date-search / Filtry / auth as one
+     right-aligned cluster. `margin-left: auto` on the leftmost member
+     of the right cluster (the day pills) absorbs the empty space between
+     tabs and the cluster. Day pills + search stay visually adjacent on
+     desktop (consecutive orders, search with no left margin), with the
+     search box to the RIGHT of the pills.
+     The hidden-films entry point used to be its own navbar pill —
+     it now lives inside Filtry as a top row, so there's no
+     `.navbar-hidden` slot anymore. */
+  /* Search shrinks first (priority 2) as the single row tightens; the day
+     pills hold their labels (`flex-shrink:0` on `.day-pill`). */
+  .navbar-date      { order: 1; margin-left: auto; min-width: 0; flex-shrink: 0; }
+  .navbar-search    { order: 2; min-width: 0; flex-shrink: 8; }
+  .navbar-filtry    { order: 3; }
+  /* `display:flex; align-items:center` is load-bearing, not cosmetic: the
+     child `.auth-menu` is `display:inline-flex`, so in a plain block wrapper
+     it sits on the text baseline and the wrapper reserves line-height
+     descender space BELOW it — making `.navbar-auth` ~3px taller than the
+     28px pill, with the pill pinned to the wrapper's top. The navbar then
+     centres that too-tall wrapper, leaving the pill ~1.5px ABOVE the search
+     box's midline (invisible at 100%, obvious under pinch-zoom on Safari).
+     Flex-centring collapses the wrapper to the pill's exact height so the
+     pill shares the search box's midline. Locked by navbar-layout.spec.ts. */
+  .navbar-auth      { order: 4; display: flex; align-items: center; }
+
+  /* Priority 1: the city title ("Repertuar kinowy …") is the first thing to go
+     when the single navbar row tightens — kept only on desktop (≥992, where the
+     grid also widens to 5–6 columns) and dropped below so the search + day pills
+     keep their room. (The ≤575 block hides it too, for the mobile typographic
+     scaling that follows.) */
+  @@media (max-width: 991px) { .navbar-title { display: none; } }
+
+  @@media (min-width: 576px) {
+    .navbar { padding-top: .25rem; padding-bottom: .25rem; }
+    .container-fluid { padding-top: .75rem !important; }
+    /* Desktop control height — the avatar pill matches the 35px nav controls
+       here (its base is the 28px mobile height; see `.auth-menu` above). */
+    .auth-menu { min-height: 35px; }
+  }
+
+  /* The Debug tab is a dev-mode-only link. On mobile (both portrait
+     and landscape) it pushes the navbar over its width budget on the
+     narrow phones — and the page it links to is keyboard-shortcut
+     heavy anyway, not useful on touch. Hide on both mobile arms. */
+  @@media (max-width: 575px),
+         (max-height: 500px) and (orientation: landscape) {
+    .nav-tab-debug { display: none; }
+    .container-fluid { padding-top: .375rem !important; }
+    /* "Zaloguj" lives in the navbar on desktop only. On mobile (both
+       portrait and landscape) it's hidden here — the avatar pill still
+       surfaces in the navbar once logged in, so the only thing dropped
+       is the signed-out login button (its replacement entry point in the
+       Filtry panel, mirroring the iOS/Android apps, lands separately). */
+    .navbar .nav-tab-login { display: none; }
+  }
