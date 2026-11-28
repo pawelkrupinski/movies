@@ -15,6 +15,7 @@ signal and wait for processes only through it; their tests hand in fakes where t
   replace(argv)                    this process becomes the command (exec)
   spawn_group(argv, env, tty[, mask]) a command leading a process group of its own, handed the terminal (tool_bounded)
   piped(producer, consumer, how)   one command's stdout the next one's stdin (`a | b`): the consumer's status
+  listing()                        every process as (pid, program, working directory): /proc on Linux, ps and lsof elsewhere
   ps(...), tree_pids, cpu_centis, any_runnable, any_gone, children_flag   the process table, through `ps` on the PATH
   tree_shrank, kept_pids, pid_list, centis                                pure readings of its listings"""
 from __future__ import annotations
@@ -217,6 +218,33 @@ def alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def listing() -> List[Tuple[int, str, str]]:
+    """Every process as (pid, its command line's program, its working directory): off /proc on Linux (a job image need
+    not carry ps), else ps and lsof (macOS)."""
+    if os.path.exists("/proc/self/cwd"):
+        return [proc_row(name) for name in os.listdir("/proc") if name.isdigit()]
+    rows: List[Tuple[int, str, str]] = []
+    for line in ps("-A", "-o", "pid=", "-o", "args=").splitlines():
+        words = line.split()
+        if len(words) >= 2 and words[0].isdigit():
+            rows.append((int(words[0]), words[1], lsof_cwd(int(words[0])) if os.path.basename(words[1]) == "java" else ""))
+    return rows
+
+
+def proc_row(name: str) -> Tuple[int, str, str]:
+    try:
+        with open(f"/proc/{name}/cmdline", "rb") as f:
+            program = f.read().split(b"\0", 1)[0].decode(errors="replace")
+        return int(name), program or "?", os.readlink(f"/proc/{name}/cwd")
+    except OSError:
+        return int(name), "?", ""
+
+
+def lsof_cwd(pid: int) -> str:
+    _, found = output(["lsof", "-a", "-d", "cwd", "-p", str(pid), "-Fn"])
+    return next((line[1:] for line in found.splitlines() if line.startswith("n")), "")
 
 
 def replace(argv: Sequence[str]) -> NoReturn:

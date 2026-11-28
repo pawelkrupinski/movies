@@ -18,7 +18,7 @@ class ScriptSelfTestsWiredIntegrationSpec extends AnyFlatSpec with Matchers {
     "scripts/ci/prune-actions-caches-test.sh"                -> "ActionsCachePruneWiringSpec: the prune script's own spec",
     ".github/scripts/convergence_fill_test.py"               -> "ConvergenceFillWiringSpec: the fill's release script",
     ".github/scripts/convergence-findings-summary-test.sh"   -> "ConvergenceLegWiringSpec: the findings summary never cut by an early-closing head",
-    "scripts/ci/stop-stray-sbt-test.sh"                      -> "ConvergenceLegWiringSpec, IdentitySliceOldRefGateSpec: a timed-out step's JVMs ended",
+    "scripts/ci/stop_stray_sbt_test.py"                       -> "ConvergenceLegWiringSpec, IdentitySliceOldRefGateSpec: a timed-out step's JVMs ended",
     ".github/scripts/convergence-bisect-step-test.sh"        -> "HermeticConvergenceWiringSpec: each bisect step replays the checked-in step script",
     "scripts/ci/identity_findings_report_test.py"            -> "IdentityFindingsReportWorkflowSpec: the report reads the findings, and fails with no recording",
     "scripts/ci/sbt-sources-key-test.sh"                     -> "SbtCachePathsSpec: the cache key script's own spec",

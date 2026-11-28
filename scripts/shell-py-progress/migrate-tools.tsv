@@ -108,3 +108,4 @@
 139	infra/bin/push-gh-secrets	
 163	infra/bin/push-k8s-secrets	
 77	infra/bin/propose-pr	
+58	scripts/ci/stop-stray-sbt.sh	
