@@ -8,7 +8,6 @@ limit	shell-function-lines	50
 limit	shell-nesting	4
 limit	run-lines	15
 shell-lines	scripts/jvm-gate.sh	350
-shell-decisions	.github/workflows/country-convergence-leg.yml#convergence/Check-that-the-incremental-state-ends-where-a-whole-resolve-does:<top>	15
 shell-decisions	infra/nix/files/heap-dumps.sh:<top>	27
 shell-decisions	infra/nix/files/registry-prune.sh:<top>	15
 shell-decisions	scripts/ci/bounded-step.sh:<top>	11
