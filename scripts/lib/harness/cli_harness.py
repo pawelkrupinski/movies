@@ -318,11 +318,11 @@ class ToolCase(unittest.TestCase):
         return copied
 
     def hold_lock(self, lock: str) -> "subprocess.Popen[bytes]":
-        """Another process holding `lock`'s kernel lock, as scripts/jvm-gate.sh's jvm_lock takes it (shell-spec.sh's
+        """Another process holding `lock`'s kernel lock, as scripts/jvm-gate's `lock` takes it (shell-spec.sh's
         spec_lock_holder) -- another agent's tool mid-download, as a case sees it -- until the case ends."""
         os.makedirs(os.path.dirname(lock), exist_ok=True)
-        holder = subprocess.Popen(["bash", "-c", '. "$1"; jvm_lock "$2" || exit 1; exec sleep 600', "_",
-                                   os.path.join(ROOT, "scripts/jvm-gate.sh"), lock], env=isolated_env(os.environ),
+        holder = subprocess.Popen([sys.executable, "-B", os.path.join(ROOT, "scripts/jvm_gate_cli.py"), "lock", lock,
+                                   "--wait", "0"], env=isolated_env(os.environ),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(lambda: (holder.kill(), holder.wait()))
 
