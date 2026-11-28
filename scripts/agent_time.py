@@ -411,26 +411,35 @@ def default_tasks_dir() -> str | None:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv: List[str]) -> int:
+def parse_args(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="agent-time", description=DOCSTRING.splitlines()[0])
     parser.add_argument("tasks_dir", nargs="?", help="a session's tasks directory (default: the newest session's)")
     parser.add_argument("--agent", help="one agent's slowest steps (its id, or a prefix of it)")
     parser.add_argument("--top", type=int, default=20, help="steps --agent lists (default 20)")
     parser.add_argument("--since", help="count only the time after this ISO instant (e.g. 2026-11-19T00:00Z)")
     parser.add_argument("--longest", type=int, default=10, help="agents the summary lists (default 10)")
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+def one_agent(agents: List[Agent], args: argparse.Namespace) -> int:
+    """The timeline of the one agent --agent names; 2 when it names none or several."""
+    matching = [a for a in agents if a.id.startswith(args.agent)]
+    if len(matching) != 1:
+        print(f"agent-time: {len(matching)} agents match {args.agent}", file=sys.stderr)
+        return 2
+    print(timeline(matching[0], args.top))
+    return 0
+
+
+def main(argv: List[str]) -> int:
+    args = parse_args(argv)
     tasks_dir = args.tasks_dir or default_tasks_dir()
     if not tasks_dir or not os.path.isdir(tasks_dir):
         print(f"agent-time: no tasks directory ({tasks_dir or 'none found for this checkout'})", file=sys.stderr)
         return 2
     agents = load(tasks_dir, timestamp(args.since) if args.since else None)
     if args.agent:
-        matching = [a for a in agents if a.id.startswith(args.agent)]
-        if len(matching) != 1:
-            print(f"agent-time: {len(matching)} agents match {args.agent}", file=sys.stderr)
-            return 2
-        print(timeline(matching[0], args.top))
-        return 0
+        return one_agent(agents, args)
     if not agents:
         print(f"agent-time: no subagent transcripts in {tasks_dir}", file=sys.stderr)
         return 1
