@@ -109,3 +109,4 @@
 163	infra/bin/push-k8s-secrets	
 77	infra/bin/propose-pr	
 58	scripts/ci/stop-stray-sbt.sh	
+98	scripts/recording-diff	
