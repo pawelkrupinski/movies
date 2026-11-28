@@ -25,7 +25,8 @@ def today() -> datetime.date:
 
 
 def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
-        timeout: Optional[float] = None, stdout: Optional[int] = None) -> "subprocess.CompletedProcess[str]":
+        timeout: Optional[float] = None, stdout: Optional[int] = None,
+        input_text: Optional[str] = None) -> "subprocess.CompletedProcess[str]":
     """subprocess.run with the keywords the tools use; the output is text."""
     return subprocess.run(list(argv), capture_output=capture_output, text=True, check=check, timeout=timeout,
-                          stdout=stdout)
+                          stdout=stdout, input=input_text)
