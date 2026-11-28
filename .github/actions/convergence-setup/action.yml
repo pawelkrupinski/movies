@@ -329,24 +329,8 @@ runs:
       continue-on-error: true
       env:
           GH_TOKEN: ${{ inputs.token }}
-      run: |
-          set -uo pipefail
-          marker="corpus-green-${{ inputs.code }}.txt"
-          present=$("$GITHUB_WORKSPACE"/scripts/ci/gh-optional.sh release download "$FIXTURE_RELEASE_TAG" --pattern "$marker" --dir green-marker --clobber) || exit 1
-          [ "$present" = present ] || { echo "no $marker yet — no last-green corpus to compare against"; exit 0; }
-          read -r green recorded < "green-marker/$marker"
-          echo "last green ${{ inputs.code }} leg replayed recording run $green ($recorded)"
-          echo "KINOWO_CONVERGENCE_GREEN_CORPUS_RUN=$green" >> "$GITHUB_ENV"
-          echo "KINOWO_CONVERGENCE_GREEN_CORPUS_RECORDED_AT=$recorded" >> "$GITHUB_ENV"
-          [ "$green" = "${KINOWO_CONVERGENCE_CORPUS_RUN:-}" ] && { echo "same corpus as today"; exit 0; }
-          present=$("$GITHUB_WORKSPACE"/scripts/ci/gh-optional.sh run download "$green" --name "scrape-fixtures-${{ inputs.code }}" --dir green-archive) || exit 1
-          if [ "$present" = present ]; then
-              mkdir -p green-corpus
-              tar -xzf "green-archive/scrapes-${{ inputs.code }}.tar.gz" -C green-corpus
-              echo "KINOWO_CONVERGENCE_GREEN_CORPUS_DIR=$PWD/green-corpus/test/resources/fixtures/corpus" >> "$GITHUB_ENV"
-          else
-              echo "recording run $green's corpus is no longer downloadable — no diff"
-          fi
+          CODE: ${{ inputs.code }}
+      run: python3 "$GITHUB_WORKSPACE/scripts/ci/restore_green_corpus.py"
 
     - name: Unpack whichever fixtures are present
       if: inputs.replay == 'true'
