@@ -8,7 +8,7 @@ description: |
   whole reason the worker's deploy is path-gated at all, so the filters live here instead, one per
   tier, read by the job that owns the tier.
 
-  The matching itself is `matches.sh` next door, so it can be tested — see the note there.
+  The detection is `detect.py` and the matching itself `matches.sh`, both next door so they can be tested.
 
 inputs:
   patterns:
@@ -40,33 +40,4 @@ runs:
         BASE: ${{ inputs.base }}
         HEAD: ${{ inputs.head }}
         EVENT: ${{ github.event_name }}
-      run: |
-        set -euo pipefail
-
-        # Anything that is not a push has no "before" to diff against — a workflow_dispatch is
-        # someone asking for this build explicitly, so give them all of it. The same for the
-        # all-zeros `before` of a first push to a new branch.
-        if [ "$EVENT" != "push" ] || [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-          echo "no push base to compare against (event=$EVENT base=${BASE:-unset}) — treating everything as changed"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
-        # NO FAIL-OPEN AND NO FAIL-CLOSED HERE, deliberately: `set -e` lets a missing base commit
-        # fail the job. Failing open would restart the worker on a transient — the exact cost this
-        # gate exists to avoid — and failing closed would silently stop deploying a tier, which is
-        # how `kinowo-worker-de` once missed deploys for days. A red job is the only outcome
-        # somebody notices. A caller whose checkout is shallow has no base commit; fetch it
-        # treeless (names are all this diffs), and a fetch that fails fails the job.
-        git cat-file -e "$BASE^{commit}" 2>/dev/null \
-            || git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE"
-        printf '%s\n' "$PATTERNS" > "$RUNNER_TEMP/changed-paths-patterns"
-        git diff --name-only "$BASE" "$HEAD" > "$RUNNER_TEMP/changed-paths-files"
-
-        echo "changed paths:"
-        sed 's/^/  /' "$RUNNER_TEMP/changed-paths-files"
-
-        changed=$("$GITHUB_ACTION_PATH/matches.sh" \
-            "$RUNNER_TEMP/changed-paths-patterns" < "$RUNNER_TEMP/changed-paths-files")
-        echo "matched the filter set: $changed"
-        echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      run: python3 "$GITHUB_ACTION_PATH/detect.py"
