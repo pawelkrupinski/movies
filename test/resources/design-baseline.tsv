@@ -435,7 +435,7 @@ effect	scripts/lib/vcs/tool_dispatch.py	2
 effect	scripts/lib/vcs/tool_github.py	1
 effect	scripts/lib/vcs/tool_github.py:files	5
 effect	scripts/linux-tree-sync.py	2
-effect	scripts/linux-tree-sync.py:files	21
+effect	scripts/linux-tree-sync.py:files	20
 effect	scripts/listing_history.py	2
 effect	scripts/local-mirror/mirror.py	2
 effect	scripts/local-mirror/mirror.py:files	4
@@ -952,7 +952,6 @@ mixed	scripts/ci_sbt.py:CiSbt.view	3
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/ci_status.py:repository	3
 mixed	scripts/ci_wait.py:gh_runner.run	6
-mixed	scripts/ci_wait.py:parse	11
 mixed	scripts/ci_wait.py:resolve_sha	5
 mixed	scripts/ci_wait.py:wait_for_run	5
 mixed	scripts/class_cycles.py:read_options	8
@@ -1378,7 +1377,7 @@ mixed	scripts/lib/vcs/tool_github.py:GitHub.fetch_gzipped	3
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
 mixed	scripts/linux-tree-sync.py:copy_one	7
 mixed	scripts/linux-tree-sync.py:ensure_parent	6
-mixed	scripts/linux-tree-sync.py:prune	10
+mixed	scripts/linux-tree-sync.py:prune	7
 mixed	scripts/linux-tree-sync.py:remove	4
 mixed	scripts/listing_history.py:report	8
 mixed	scripts/listing_history.py:run_command	3
@@ -1404,7 +1403,7 @@ mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	6
 mixed	scripts/local-mirror/start_local_mongo.py:output	4
 mixed	scripts/mutation_check.py:mutated	9
 mixed	scripts/mutation_check.py:newest_report	4
-mixed	scripts/ops/dumpheap.py:attach	9
+mixed	scripts/ops/dumpheap.py:attach	6
 mixed	scripts/page_tests_local.py:PageTests.must	3
 mixed	scripts/page_tests_local.py:PageTests.row	4
 mixed	scripts/poster_eval.py:_parse	4
