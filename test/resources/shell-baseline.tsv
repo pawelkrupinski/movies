@@ -35,7 +35,6 @@ run-lines	.github/actions/free-disk/action.yml#action/step1	17
 run-lines	.github/actions/hard-clusters-ratchet/action.yml#action/Grow-the-hard-cluster-fixture-from-this-leg's-findings	26
 run-lines	.github/actions/run-page-test/action.yml#action/Run-Playwright-behaviour-specs-(blocking)	35
 run-lines	.github/workflows/alert-backtest.yml#backtest/Backtest-every-rule	19
-run-lines	.github/workflows/android.yml#build/Publish-rolling-APK-+-AAB-release	16
 run-lines	.github/workflows/convergence-bisect.yml#bisect/Bisect-over-the-pipeline-commits-since-the-last-green-leg	21
 run-lines	.github/workflows/convergence-bisect.yml#plan/step3	24
 run-lines	.github/workflows/country-convergence-leg.yml#convergence/Check-out-the-commit	26

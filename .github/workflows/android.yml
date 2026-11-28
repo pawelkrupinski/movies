@@ -397,26 +397,16 @@ jobs:
               if: success() && github.event_name != 'pull_request'
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              run: |
-                  apk=app/build/outputs/apk/release/app-release.apk
-                  aab=app/build/outputs/bundle/release/app-release.aab
-                  if [ ! -f "$apk" ]; then
-                      echo "::error::Signed $apk not found — set KINOWO_RELEASE_KEYSTORE_BASE64 (+ store/key secrets); unsigned builds won't install."
-                      exit 1
-                  fi
-                  if [ ! -f "$aab" ]; then
-                      echo "::error::Signed $aab not found — the bundleRelease step should have produced it."
-                      exit 1
-                  fi
-                  cp "$apk" "$RUNNER_TEMP/kinowo.apk"
-                  cp "$aab" "$RUNNER_TEMP/kinowo.aab"
-                  # Upsert, retrying 409/5xx/rate-limit only; a refused 403
-                  # fails fast. See the headers of publish-rolling-release.sh
-                  # and gh-release.sh for the 403s that shaped it.
-                  notes="Signed build from the latest \`main\` commit — the one this release's tag points at. \`kinowo.apk\` to sideload on Android (enable installing from unknown sources); \`kinowo.aab\` to upload to the Google Play Console."
-                  "$GITHUB_WORKSPACE/scripts/ci/publish-rolling-release.sh" android-latest \
-                      "Kinowo Android (latest)" "$notes" \
-                      "$RUNNER_TEMP/kinowo.apk" "$RUNNER_TEMP/kinowo.aab"
+                  NOTES: >-
+                      Signed build from the latest `main` commit — the one this release's tag points at. `kinowo.apk` to
+                      sideload on Android (enable installing from unknown sources); `kinowo.aab` to upload to the Google Play
+                      Console.
+              # Upsert, retrying 409/5xx/rate-limit only; a refused 403 fails fast (the headers of
+              # publish-rolling-release.sh and gh-release.sh); scripts/ci/publish_android_release_test.py
+              run: >-
+                  python3 "$GITHUB_WORKSPACE/scripts/ci/publish_android_release.py" android-latest "Kinowo Android (latest)"
+                  app/build/outputs/apk/release/app-release.apk=kinowo.apk
+                  app/build/outputs/bundle/release/app-release.aab=kinowo.aab
 
             # Same as above, for the tweak build: a signed, minified APK
             # (≈ the same size as kinowo.apk) that adds the "Kinowo Tune"
@@ -427,17 +417,14 @@ jobs:
               if: success() && github.event_name != 'pull_request'
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-              run: |
-                  apk=app/build/outputs/apk/tuneRelease/app-tuneRelease.apk
-                  if [ ! -f "$apk" ]; then
-                      echo "::error::Signed $apk not found — set KINOWO_RELEASE_KEYSTORE_BASE64 (+ store/key secrets); unsigned builds won't install."
-                      exit 1
-                  fi
-                  cp "$apk" "$RUNNER_TEMP/kinowo-tune.apk"
-                  notes="Signed APK from the latest \`main\` build — the commit this release's tag points at — WITH the on-device tweak screen — tap the \"Kinowo Tune\" launcher icon to open it. Sideload \`kinowo-tune.apk\` on Android; enable installing from unknown sources."
-                  "$GITHUB_WORKSPACE/scripts/ci/publish-rolling-release.sh" android-tune-latest \
-                      "Kinowo Android — tweak build (latest)" "$notes" \
-                      "$RUNNER_TEMP/kinowo-tune.apk"
+                  NOTES: >-
+                      Signed APK from the latest `main` build — the commit this release's tag points at — WITH the on-device
+                      tweak screen — tap the "Kinowo Tune" launcher icon to open it. Sideload `kinowo-tune.apk` on Android;
+                      enable installing from unknown sources.
+              run: >-
+                  python3 "$GITHUB_WORKSPACE/scripts/ci/publish_android_release.py" android-tune-latest
+                  "Kinowo Android — tweak build (latest)"
+                  app/build/outputs/apk/tuneRelease/app-tuneRelease.apk=kinowo-tune.apk
 
             - name: Upload test report
               uses: actions/upload-artifact@v6
