@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
+from listing_history_changes import TEXT, Change, logsql, parse_change, re2_escape, timestamp_of  # noqa: E402,F401  (the take-change lines, and the tests' names)
 from listing_mirror import MIRROR_QUERY, State, mirror_lines, trace_reason  # noqa: E402
 
 LOGS = "http://10.20.0.11:9428/select/logsql/query"
@@ -65,74 +66,8 @@ def seconds(since):
     return int(match.group(1)) * {"d": 86400, "h": 3600, "m": 60}[match.group(2)]
 
 
-def _ts(iso):
-    text = iso.replace("Z", "")
-    if "." in text:
-        head, frac = text.split(".", 1)
-        text = f"{head}.{frac[:6]}"
-    return datetime.datetime.fromisoformat(text).replace(tzinfo=datetime.timezone.utc).timestamp()
-
-
 def _clock(ts, with_seconds=True):
     return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%m-%d %H:%M:%S" if with_seconds else "%m-%d %H:%M")
-
-
-# Take-change lines
-
-@dataclass
-class Change:
-    time: float
-    kind: str
-    venue: str
-    listing: str
-    before: str
-    after: str
-    basis: str
-    build: str = ""
-    title_after: str = ""
-    confidence: str = ""
-    projection: str = ""
-    mode: str = ""
-    pod: str = ""
-    reason: str = ""
-
-    @property
-    def key(self):
-        return f"{self.venue} | {self.listing}"
-
-
-TEXT = re.compile(r"identity take change: (lost|changed|gained) (.+?) \| (.+?): (none|tmdb \d+)(?: \((.*?)\))? -> "
-                  r"(none|tmdb \d+)(?: \((.*?)\))?(?: \(([0-9a-f]+)\))?; reason (\w+)(?:: (.*))?$")
-
-
-def parse_change(line):
-    """A take-change log line (VictoriaLogs JSON): its fields when it has them, else its message (lines before 10-14)."""
-    when = _ts(line["_time"])
-    if line.get("kind") and line.get("venue"):
-        tmdb = lambda side: f"tmdb {line[f'tmdb_{side}']}" if line.get(f"tmdb_{side}") else "none"
-        return Change(when, line["kind"], line["venue"], line.get("listing", ""), tmdb("before"), tmdb("after"),
-                      line.get("basis", ""), line.get("build", ""), line.get("title_after") or "", line.get("confidence") or "",
-                      line.get("projection_id") or "", line.get("projection_mode") or "", line.get("pod") or "",
-                      line.get("reason_first") or line.get("reason_last") or "")
-    match = TEXT.search(line.get("_msg", ""))
-    if not match:
-        return None
-    kind, venue, listing, before, _, after, title_after, _, basis, reason = match.groups()
-    return Change(when, kind, venue, listing, before, after, basis, title_after=title_after or "", reason=reason or "",
-                  pod=line.get("pod") or "")
-
-
-def re2_escape(text):
-    """A literal for Go's RE2 (VictoriaLogs, and Mongo's PCRE alike): its metacharacters escaped, nothing else —
-    RE2 refuses an escaped space or letter, which Python's re.escape writes."""
-    return re.sub(r"([\\.+*?()|\[\]{}^$])", r"\\\1", text)
-
-
-def logsql(cc, venue, title, since):
-    """Take-change lines of the country whose message names a venue and a listing holding the two substrings. A regex
-    over the message, so the older text-only lines are found too; the caller keeps only the exact matches."""
-    pattern = f"(?i)identity take change: (lost|changed|gained) [^|]*{re2_escape(venue)}[^|]* \\| .*{re2_escape(title)}"
-    return (f'_time:{since} "identity take change" country:{cc} _msg:~{json.dumps(pattern, ensure_ascii=False)} | sort by (_time)')
 
 
 # Deploys
@@ -375,10 +310,14 @@ def _change_lines(changes):
 
 
 def _change_line(c):
-    detail = [f"«{c.title_after}»" if c.title_after else "", f"via {c.basis}" + (f" {c.confidence}" if c.confidence else "")]
     where = ", ".join(x for x in (c.mode, f"projection {c.projection}" if c.projection else "", f"pod {c.pod}" if c.pod else "") if x)
-    return (f"  {_clock(c.time)} {c.kind:<7} {c.key}: {c.before} → {c.after} " + " ".join(d for d in detail if d)
+    return (f"  {_clock(c.time)} {c.kind:<7} {c.key}: {c.before} → {c.after} " + _change_detail(c)
             + (f" [{where}]" if where else "") + (f"\n      reason: {c.reason[:240]}" if c.reason else ""))
+
+
+def _change_detail(c):
+    detail = [f"«{c.title_after}»" if c.title_after else "", f"via {c.basis}" + (f" {c.confidence}" if c.confidence else "")]
+    return " ".join(d for d in detail if d)
 
 
 def _film(take_line):
