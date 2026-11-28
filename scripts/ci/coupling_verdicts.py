@@ -8,7 +8,9 @@ from __future__ import annotations
 import os
 from typing import Callable, Dict, List, Tuple
 
-from coupling_rows import read_fanouts, update
+import baseline_ratchet
+from coupling_growth import frozen_growth, growth
+from coupling_rows import parse, read_fanouts, update
 from trailers import text_at as file_at
 
 VERDICTS_PATH = "test/resources/coupling-collaborators.tsv"
@@ -99,9 +101,14 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
 
 def update_all(current_path: str, baseline_path: str, fanouts_path: str, collaborators_path: str) -> int:
     """`update` (the module docstring): the baseline and, given the measured verdicts, the classification file."""
-    code = update(current_path, baseline_path)
+    before = open(baseline_path).read() if os.path.exists(baseline_path) else ""
+    old = parse(before) if before and "\n<<<<<<< " not in "\n" + before else None  # none: no file, or a conflicted one
+    update(current_path, baseline_path)
+    new = parse(open(baseline_path).read())
+    rises = growth(old, new) + frozen_growth(old, new) if old is not None else []
+    code = 1 if baseline_ratchet.say_rises("coupling_ratchet", baseline_path, rises) else 0  # the files are written all the same
     fanouts = read_fanouts(fanouts_path)
-    if code == 0 and collaborators_path and fanouts is not None:
+    if collaborators_path and fanouts is not None:
         with open(VERDICTS_PATH, "w") as f:
             f.write(verdict_file(measured_verdicts(open(collaborators_path).read(), sorted(fanouts[0]))))
     return code

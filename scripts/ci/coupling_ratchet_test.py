@@ -1049,7 +1049,7 @@ class DistanceCeilingTest(RatchetHarness):
         env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
         done = subprocess.run([sys.executable, "-I", "-B", TOOL, "update", "--current", path, "--baseline", BASELINE],
                               cwd=self.repo, env=env, capture_output=True, text=True)
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)  # 1: the split's pieces are rows it added, said
         return self.baseline()
 
     def baseline(self) -> str:
@@ -1269,6 +1269,36 @@ class CouplingRefsTest(unittest.TestCase):
                                   capture_output=True, text=True)
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(f"{SWEEPER}\tservices.movies.Dep0\n{SWEEPER}\tservices.movies.Dep1\n", done.stdout)
+
+
+class UpdateSaysRisesTest(RatchetHarness):
+    """`update` (scripts/coupling-report --update) used to write a rise like a fall and exit 0, so an agent believed it
+    clean until the push refused the missing `Coupling:` trailer: it says every rise (row, old, new), exits 1, and
+    still writes the baseline."""
+
+    def update(self, measured: str) -> subprocess.CompletedProcess:
+        path = os.path.join(self.dir.name, "measured.tsv")
+        with open(path, "w") as f:
+            f.write(measured)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+        return subprocess.run([sys.executable, "-I", "-B", TOOL, "update", "--current", path, "--baseline", BASELINE],
+                              cwd=self.repo, env=env, capture_output=True, text=True)
+
+    def test_a_raised_ce_row_is_said_and_exits_1_though_written(self):
+        recorded = [line for line in ROWS.splitlines() if line.startswith("ce\t")][0].split("\t")
+        raised = "\t".join(recorded[:2] + [str(int(recorded[2]) + 1)])
+        done = self.update(ROWS.replace("\t".join(recorded), raised))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("RISES RECORDED", done.stderr)
+        self.assertIn(f"ce {recorded[1]} raised {recorded[2]} -> {int(recorded[2]) + 1}", done.stderr)
+        with open(os.path.join(self.repo, BASELINE)) as f:
+            self.assertIn(raised, f.read())
+
+    def test_the_same_rows_exit_0(self):
+        done = self.update(ROWS)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertNotIn("RISES", done.stderr)
 
 
 if __name__ == "__main__":

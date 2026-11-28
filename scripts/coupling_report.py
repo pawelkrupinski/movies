@@ -52,7 +52,7 @@ this checkout's kept sbt server (scripts/sbt-warm).
 
 The pre-push hook's `coupling` check runs the same task and scripts/ci/coupling_ratchet.py over the pushed range.
 It measures its own checkout: run from inside another one, it refuses (scripts/own-checkout). Exit: the ratchet's
-(0 within the baseline, 1 past it; --update 0), 2 a usage error or a failed sbt task."""
+(0 within the baseline, 1 past it; --update 1 when it recorded a rise), 2 a usage error or a failed sbt task."""
 from __future__ import annotations
 
 import os
@@ -200,7 +200,7 @@ class CouplingReport:
     def update(self, rows: str, fanouts: str, collaborators: str) -> int:
         code = self.ratchet("update", "--current", rows, "--baseline", "test/resources/coupling-baseline.tsv",
                             "--fanouts", fanouts, "--collaborators", collaborators)
-        if code != 0:
+        if code not in (0, 1):  # 1: rises recorded and said; the companion files are still written
             return code
         refs = self.runner.capture(tool_process.Command(
             ["python3", RATCHET, "refs", "--current", rows, "--fanouts", fanouts], self.env, cwd=ROOT))
@@ -211,7 +211,7 @@ class CouplingReport:
             return refs.code
         print(f"{TOOL}: wrote test/resources/coupling-baseline.tsv, coupling-fanout-refs.tsv and coupling-collaborators.tsv -- a rise is committed "
               "with a `Coupling: <why>` trailer")
-        return 0
+        return code
 
     def main(self) -> int:
         os.makedirs(self.out, exist_ok=True)
