@@ -180,6 +180,12 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
   /** The suite step, in every row but the takes check's. */
   private val SuiteStep  = "Run the ${{ inputs.country }} ${{ matrix.phase }} suite"
 
+  /** The suite step's logic, a script since 2026-11-28 (scripts/ci/run_convergence_suite_test.py holds its behaviour);
+   *  the drift step's, and the fill's, likewise. */
+  private lazy val suiteScript = RepoFile.read("scripts/ci/run_convergence_suite.py")
+  private lazy val driftScript = RepoFile.read("scripts/ci/run_drift_row.py")
+  private lazy val fillScript  = RepoFile.read("scripts/ci/run_fill_gaps.py")
+
   /** No row runs the ~100-film sample (2026-10-14): it replays a slice of the corpus the suite replays in full, so it
    *  only ever failed sooner. The suite runs in every row but the identity takes check's. */
   "the single-country leg workflow" should "run no sample in any row, and the suite in every row but the takes check's" in {
@@ -196,11 +202,12 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
    *  a 10g heap). The guard ends the suite's process tree before the machine runs out, and the step fails naming why. */
   it should "run the suite under the memory guard, and fail naming the guard's reason" in {
     val suite = RepoFile.withoutComments(RepoFile.step(RepoFile.block(leg, "convergence"), SuiteStep))
-    suite should include("""scripts/ci/memory-guard.sh "$suite_pid" "$guard_reason" convergence.log &""")
-    suite should include("""wait "$suite_pid" || suite=$?""")
-    suite should include("""if [ -s "$guard_reason" ]; then""")
-    suite should include("::error::")
-    suite.indexOf("memory-guard.sh") should be < suite.indexOf("""wait "$suite_pid"""")
+    suite should include("python3 scripts/ci/run_convergence_suite.py")
+    suiteScript should include("""start_guard([os.path.join(HERE, "memory-guard.sh"), str(sbt.pid), reason, LOG]""")
+    suiteScript should include("suite = sbt.wait()")
+    suiteScript should include("if guarded:")
+    suiteScript should include("::error::")
+    suiteScript.indexOf("start_guard([") should be < suiteScript.indexOf("suite = sbt.wait()")
   }
 
   /** What every leg keeps of the sample it no longer runs: the corpus-shape specs over the recorded corpus
@@ -871,24 +878,27 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     all(blocks) should include ("scripts/ci/cpu-sampler.sh 15 &")
     // ...and the suite names which collections Mongo's share of it goes to, sampled before its databases drop.
     val suite = RepoFile.step(RepoFile.block(leg, "convergence"), "Run the ${{ inputs.country }} ${{ matrix.phase }} suite")
-    suite should include ("scripts/ci/mongo-top.sh start")
-    suite should include ("scripts/ci/mongo-top.sh report")
+    suiteScript should include ("""cpu-sampler.sh"), "15"]""")
+    suiteScript should include ("""mongo-top.sh"), "start"]""")
+    suiteScript should include ("""mongo-top.sh"), "report"]""")
     // ...on a red suite too: under the step's `bash -e`, a failing `sbt | tee` ended the script before them. The
     // pipeline runs in the background, under the memory guard, and its failure is the `wait`'s.
-    suite should include ("2>&1 | tee convergence.log ) &")
-    suite should include ("wait \"$suite_pid\" || suite=$?")
-    RepoFile.positionOf(suite, "scripts/ci/mongo-top.sh report") should be < RepoFile.positionOf(suite, "exit \"${suite:-0}\"")
+    suiteScript should include ("TeedProcess")
+    suiteScript should include ("LOG = \"convergence.log\"")
+    suiteScript should include ("suite = sbt.wait()")
+    RepoFile.positionOf(suiteScript, """mongo-top.sh"), "report"]""") should be < RepoFile.positionOf(suiteScript, "        return suite\n")
   }
 
   // A runner may abandon a step at its timeout without ending it. Run #1880's germany row: the fill's sbt, past
   // its 5 minutes, compiled on beside the suite's into one target/, and the suite failed on a member both had.
   it should "have the build to itself: no JVM a timed-out step left behind compiles beside it or under the cache save" in {
     val suite = RepoFile.step(leg, "Run the ${{ inputs.country }} ${{ matrix.phase }} suite")
-    RepoFile.positionOf(suite, "scripts/ci/stop-stray-sbt.sh") should be < RepoFile.positionOf(suite, "sbt -J-Xmx")
+    RepoFile.positionOf(suiteScript, "\"stop-stray-sbt.sh\"") should be < RepoFile.positionOf(suiteScript, "start_suite(suite_command(env)")
     // ...the fill ends its own sbt inside its step, before the runner gives up on it.
     val fill        = RepoFile.step(leg, "Fill the gaps the last leg listed, before the suite")
     val stepSeconds = """timeout-minutes:\s*(\d+)""".r.findFirstMatchIn(fill).map(_.group(1).toInt * 60)
-    fill should include("bounded $(( started + 280 - $(date +%s) )) \\\n")
+    fillScript should include("STEP_SECONDS = 280")
+    fillScript should include("started + STEP_SECONDS - int(clock())")
     stepSeconds.getOrElse(fail("the fill step names no timeout-minutes")) should be > 280
     // ...and nothing writes target/ while a cache save reads it: the takes row's own save, and the job-end one.
     RepoFile.step(leg, "Did the takes check compile worker's test and it classes?") should include(
@@ -900,11 +910,14 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
 
   "a profiled dispatch" should "record a JFR profile of the suite and upload it, and only when asked" in {
     caller should include ("profile:                       ${{ needs.preflight.outputs.profile == 'true' }}")
-    leg should include ("if [ \"${{ inputs.profile }}\" = true ]; then")
-    leg should include ("-J-XX:StartFlightRecording=filename=convergence.jfr")
+    leg should include ("PROFILE:          ${{ inputs.profile }}")
+    suiteScript should include ("""env.get("PROFILE") == "true"""")
+    suiteScript should include ("-J-XX:StartFlightRecording=filename=convergence.jfr")
     leg should include ("if: always() && inputs.profile && !startsWith(matrix.phase, 'takes')")
     // a takes or drift row: every JVM its check starts, through JDK_JAVA_OPTIONS
-    leg should include ("[ \"${{ inputs.profile }}\" = true ] && . scripts/ci/jfr-every-jvm.sh")
+    leg should include ("python3 scripts/ci/run_drift_row.py \"${{ inputs.code }}\" \"${{ inputs.profile }}\"")
+    driftScript should include ("JFR = os.path.join(HERE, \"jfr-every-jvm.sh\")")
+    driftScript should include ("if profile == \"true\"")
     leg should include ("if: always() && inputs.profile && startsWith(matrix.phase, 'takes')")
     RepoFile.read("scripts/ci/jfr-every-jvm.sh") should include ("-XX:StartFlightRecording=filename=${RUNNER_TEMP:-/tmp}/jfr/%p.jfr")
     // A hand-dispatched JVM setting reaches every sbt run through the environment, never interpolated into the script.
@@ -912,7 +925,9 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     // Every sbt run of the leg: the suite, the pre-suite fill, a recording's corpus capture and its corpus-shape report,
     // (the order comparison's, in .github/actions/order-compare, reads its own).
     leg.linesIterator.count(_.trim == "JVM_OPTIONS:      ${{ inputs.jvm-options }}") shouldBe 4
-    leg.linesIterator.count(_.trim == "read -ra jvm <<< \"$JVM_OPTIONS\"") shouldBe 4
+    leg.linesIterator.count(_.trim == "read -ra jvm <<< \"$JVM_OPTIONS\"") shouldBe 2 // the suite and the fill read it in their scripts
+    suiteScript should include ("env.get(\"JVM_OPTIONS\", \"\").split()")
+    fillScript should include ("env.get(\"JVM_OPTIONS\", \"\").split()")
     RepoFile.withoutComments(leg).linesIterator.filter(_.trim.startsWith("sbt ")).foreach { line =>
       withClue(s"$line: ")(line should include ("\"${jvm[@]}\""))
     }

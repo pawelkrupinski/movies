@@ -135,7 +135,7 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
 
   // The full suite's report names only the full suite's tests.
   it should "report only its own suite's tests" in {
-    RepoFile.step(RepoFile.block(leg, "convergence"), SuiteStep) should include("rm -rf target/test-reports/unit")
+    RepoFile.read("scripts/ci/run_convergence_suite.py") should include("[\"rm\", \"-rf\", \"target/test-reports/unit\"]")
   }
 
   // The full job holds the corpus capture's budget too, so its ceiling must clear every step ceiling -- a cancelled job

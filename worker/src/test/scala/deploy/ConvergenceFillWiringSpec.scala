@@ -25,6 +25,8 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
   private val MainOnly  = "github.ref == 'refs/heads/main'"
 
   private lazy val fillStep = RepoFile.step(leg, FillStep)
+  // The step's logic, a script since 2026-11-28 (scripts/ci/run_fill_gaps_test.py holds its behaviour).
+  private lazy val fillScript = RepoFile.read("scripts/ci/run_fill_gaps.py")
 
   "a hermetic convergence row" should "publish the gaps its tree could not answer, for the next leg's rows" in {
     rows should include(
@@ -40,8 +42,9 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
   "a hermetic convergence row" should "fetch the previous leg's gaps after setup and before its suite, alone of the rows" in {
     // A named recording (a verify run, identity-measure --recording) is replayed bare: nothing fetched over it.
     fillStep should include("if: inputs.mode == 'hermetic' && matrix.phase == 'convergence' && inputs.corpus-run == ''\n")
-    fillStep should include("convergence-fill.sh gaps")
-    fillStep should include("scripts.FillMissingFixtures")
+    fillStep should include("scripts/ci/run_fill_gaps.py")
+    fillScript should include("\"gaps\"")
+    fillScript should include("scripts.FillMissingFixtures")
     val at = RepoFile.positionOf(rows, s"- name: $FillStep")
     RepoFile.positionOf(rows, "uses: ./.github/actions/convergence-setup") should be < at
     at should be < RepoFile.positionOf(rows, s"- name: $SuiteStep")
@@ -50,16 +53,16 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
   it should "stop starting requests within 90 seconds of the step's start, and never fail the row" in {
     val seconds = """FILL_SECONDS:\s*(\d+)""".r.findFirstMatchIn(fillStep).map(_.group(1).toInt)
     seconds.getOrElse(fail("the fill step names no FILL_SECONDS")) should be <= 90
-    fillStep should include("until=$(( $(date +%s) + FILL_SECONDS ))")
-    fillStep should include("$until fill-upload-source/refused.tsv\"")
+    fillScript should include("until = started + int(env.get(\"FILL_SECONDS\")")
+    fillScript should include("{until} fill-upload-source/refused.tsv\"")
     fillStep should include("continue-on-error: true")
     """timeout-minutes:\s*(\d+)""".r.findFirstMatchIn(fillStep).map(_.group(1).toInt).getOrElse(99) should be <= 5
   }
 
   it should "skip what its restored tree holds, and write down what it was refused" in {
-    fillStep should include("""fixtures="$GITHUB_WORKSPACE/test/resources/fixtures"""")
-    fillStep should include("$list $fixtures $out/test/resources/fixtures $until fill-upload-source/refused.tsv")
-    fillStep should include("convergence-fill.sh pack \"$out\" fill-upload-source/fill.tar.zst")
+    fillScript should include("test/resources/fixtures")
+    fillScript should include("{listing} {fixtures} {out}/test/resources/fixtures {until} fill-upload-source/refused.tsv")
+    fillScript should include("[FILL, \"pack\", out, \"fill-upload-source/fill.tar.zst\"]")
     withClue("nothing is laid over the tree before it is published: ")(fillStep should not include "cp -a")
   }
 
@@ -83,7 +86,8 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
   // The suite is still hermetic: no fetching step after the fill, and nothing of the fill in the suite.
   it should "keep the suite itself off the network" in {
     RepoFile.step(leg, SuiteStep) should include("KINOWO_CONVERGENCE_HERMETIC: ${{ inputs.mode == 'hermetic' }}")
-    RepoFile.withoutComments(leg).linesIterator.count(_.contains("scripts.FillMissingFixtures")) shouldBe 1
+    RepoFile.withoutComments(leg).linesIterator.count(_.contains("scripts.FillMissingFixtures")) shouldBe 0
+    fillScript.linesIterator.count(_.contains("runMain scripts.FillMissingFixtures {code}")) shouldBe 1
   }
 
   // A TMDB gap is listed with its key masked; the fill signs it again (`FillCredentials`) — the key in the step
@@ -100,7 +104,7 @@ class ConvergenceFillWiringSpec extends AnyFlatSpec with Matchers {
   // touched first can have read the JDK's default, which answers every proxied request 407 (run 37677032787).
   it should "start the fill's JVM with Basic allowed on the proxy's tunnels" in {
     val option = "-J" + tools.ProxyTunnelAuthentication.BasicAllowed.jvmOption
-    fillStep should include(s"$option \"worker/Fixtures/runMain scripts.FillMissingFixtures")
+    fillScript should include(option)
     RepoFile.step(fill, "Fetch them until the fill's minutes run out") should include(s"$option \"worker/Fixtures/runMain")
   }
 
