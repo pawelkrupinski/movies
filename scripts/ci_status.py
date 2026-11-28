@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import os
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, Dict, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -79,13 +79,16 @@ def workflow_lines(api: CachedApi, workflows, branch, sha):
     for workflow in workflows:
         hits = [r for r in runs.get("workflow_runs", []) if matches(r, workflow)
                 and (not sha or r.get("head_sha", "").startswith(sha))]
-        hit = max(hits, key=lambda r: r.get("created_at", ""), default=None)
-        if hit is None:
-            lines.append("\t".join([workflow, "-", sha[:10] or "-", "none", "-", "-"]))
-        else:
-            lines.append("\t".join([workflow, str(hit["id"]), hit["head_sha"][:10], hit.get("status") or "-",
-                                    hit.get("conclusion") or "-", hit.get("created_at", "-")]))
+        lines.append(workflow_line(workflow, max(hits, key=lambda r: r.get("created_at", ""), default=None), sha))
     return lines
+
+
+def workflow_line(workflow: str, hit: Optional[Dict[str, Any]], sha: str) -> str:
+    """The workflow's newest matching run as a TSV line: id, sha, status, conclusion, created; `none` without one."""
+    if hit is None:
+        return "\t".join([workflow, "-", sha[:10] or "-", "none", "-", "-"])
+    return "\t".join([workflow, str(hit["id"]), hit["head_sha"][:10], hit.get("status") or "-",
+                      hit.get("conclusion") or "-", hit.get("created_at", "-")])
 
 
 def job_annotations(api: CachedApi, job_id):
@@ -102,6 +105,15 @@ def job_annotations(api: CachedApi, job_id):
     return seen
 
 
+def job_line(job: Dict[str, Any], steps: str) -> str:
+    return "\t".join([job["name"], str(job.get("id", "-")), job.get("status") or "-", job.get("conclusion") or "-",
+                      steps or "-"])
+
+
+def failed_steps(job: Dict[str, Any]) -> str:
+    return ", ".join(s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure")
+
+
 def run_lines(api: CachedApi, run_id):
     data = api.get(f"actions/runs/{run_id}/jobs?per_page=100")
     if data is None:
@@ -111,9 +123,8 @@ def run_lines(api: CachedApi, run_id):
     for job in jobs:
         if job.get("conclusion") in OK:
             continue
-        steps = ", ".join(s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure")
-        lines.append("\t".join([job["name"], str(job.get("id", "-")), job.get("status") or "-",
-                                job.get("conclusion") or "-", steps or "-"]))
+        steps = failed_steps(job)
+        lines.append(job_line(job, steps))
         if not steps and job.get("id") is not None:
             lines += job_annotations(api, job["id"])
     lines.append(f"why (reads the failed step's log): ~/bin/agentctl ci-why {run_id}")
