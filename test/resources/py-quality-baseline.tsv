@@ -21,8 +21,6 @@ limit	pyright	0
 cognitive	scripts/adopt_ci_budgets.py:adopt	17
 cognitive	scripts/adopt_ci_budgets.py:read_figures	12
 cognitive	scripts/aot-class-list.py:loaded_classes	20
-cognitive	scripts/claude-hooks/unbounded-poll-guard:fix_for	19
-cognitive	scripts/claude-hooks/unbounded-poll-guard:positions	14
 cognitive	scripts/convergence-findings.py:main	13
 cognitive	scripts/deploy_watch.py:judge	11
 cognitive	scripts/deploy_watch.py:parse_checks	13
@@ -44,9 +42,6 @@ cyclomatic	scripts/aot-class-list.py:loaded_classes	16
 cyclomatic	scripts/ci_status.py:run_lines	13
 cyclomatic	scripts/ci_status.py:workflow_lines	11
 cyclomatic	scripts/ci_wait.py:parse	11
-cyclomatic	scripts/claude-hooks/owner-decisions:pending_decisions	11
-cyclomatic	scripts/claude-hooks/unbounded-poll-guard:fix_for	23
-cyclomatic	scripts/claude-hooks/unbounded-poll-guard:positions	11
 cyclomatic	scripts/deploy_watch.py:main	11
 cyclomatic	scripts/discover-cinemas/discover.py:build_plan	12
 cyclomatic	scripts/discover-cinemas/discover.py:render_report	11
@@ -111,7 +106,7 @@ pyright	scripts/ci_status.py	16
 pyright	scripts/ci_wait.py	34
 pyright	scripts/claude-hooks/gh-run-guard	3
 pyright	scripts/claude-hooks/masked-exit-guard	2
-pyright	scripts/claude-hooks/owner-decisions	30
+pyright	scripts/claude-hooks/owner-decisions	27
 pyright	scripts/claude-hooks/root-checkout-guard	40
 pyright	scripts/claude-hooks/unbounded-poll-guard	32
 pyright	scripts/convergence-findings.py	3

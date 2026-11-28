@@ -96,17 +96,21 @@ def positions(words):
             position, prefix = word not in REDIRECTS, False
             continue
         out.append(position)
-        if not position:
-            continue
-        if word in COMMAND_START or word in TIMEOUTS:
-            prefix = word not in ("then", "do", "else", "elif", "if", "while", "until", "!", "{")
-            continue
-        if shell.ASSIGNMENT.match(word):
-            continue
-        if prefix and (word.startswith("-") or seconds(word) is not None or words[index - 1] in OPTION_VALUES):
-            continue
-        position, prefix = False, False
+        if position:
+            position, prefix = after_command_word(word, words[index - 1], prefix)
     return out
+
+
+def after_command_word(word: str, previous: str, prefix: bool) -> "Tuple[bool, bool]":
+    """(whether the next word is still where a command name may stand, whether a command prefix is open) after `word`,
+    which stood where one does."""
+    if word in COMMAND_START or word in TIMEOUTS:
+        return True, word not in ("then", "do", "else", "elif", "if", "while", "until", "!", "{")
+    if shell.ASSIGNMENT.match(word):
+        return True, prefix
+    if prefix and (word.startswith("-") or seconds(word) is not None or previous in OPTION_VALUES):
+        return True, prefix
+    return False, False
 
 
 def loop_end(words, where, start):
@@ -142,25 +146,41 @@ def has_bound(words):
 
 def fix_for(condition, region, keyword):
     """The scripts/wait-for command that replaces an `until <file check>; do sleep N; done`, or None."""
-    poll = None
-    for index, word in enumerate(region[:-1]):
-        if word == "sleep" and seconds(region[index + 1]) is not None:
-            poll = region[index + 1]
-            break
-    poll_flag = f" --poll {poll}" if poll and poll != "5" else ""
     if keyword != "until" or any(w in ("!", "&&", "||", "|", ";") for w in condition):
         return None
-    if condition[:1] in (["["], ["[["], ["test"]) and len(condition) >= 3 and condition[1] in ("-s", "-f", "-e"):
-        return f"scripts/wait-for {shlex.quote(condition[2])} --timeout 2h{poll_flag}"
-    if condition[:1] == ["grep"]:
-        options = [w for w in condition[1:] if w.startswith("-")]
-        operands = [w for w in condition[1:] if not w.startswith("-") and not shell.is_punctuation(w)]
-        if len(operands) >= 2:
-            pattern, file = operands[0], operands[1]
-            regex = any("E" in o or "e" in o for o in options) or re.search(r"[\\^$|()\[\]*+?{}]", pattern)
-            how = shlex.quote(pattern) if regex else f"--contains {shlex.quote(pattern)}"
-            return f"scripts/wait-for {shlex.quote(file)} {how} --timeout 2h{poll_flag}"
+    target = wait_target(condition)
+    if target is None:
+        return None
+    poll = poll_interval(region)
+    poll_flag = f" --poll {poll}" if poll and poll != "5" else ""
+    return f"scripts/wait-for {target} --timeout 2h{poll_flag}"
+
+
+def poll_interval(region: "List[str]") -> "Optional[str]":
+    """The first `sleep N` argument of the loop's body, as written; None when it has none."""
+    for index, word in enumerate(region[:-1]):
+        if word == "sleep" and seconds(region[index + 1]) is not None:
+            return region[index + 1]
     return None
+
+
+def wait_target(condition: "List[str]") -> "Optional[str]":
+    """What scripts/wait-for is given for a file check (`[ -s f ]`) or a `grep` the loop polls, or None."""
+    if condition[:1] in (["["], ["[["], ["test"]) and len(condition) >= 3 and condition[1] in ("-s", "-f", "-e"):
+        return shlex.quote(condition[2])
+    return grep_target(condition) if condition[:1] == ["grep"] else None
+
+
+def grep_target(condition: "List[str]") -> "Optional[str]":
+    """`<file> <how>` for a `grep [options] <pattern> <file>` the loop polls: a regex when it reads as one, else a plain text."""
+    options = [w for w in condition[1:] if w.startswith("-")]
+    operands = [w for w in condition[1:] if not w.startswith("-") and not shell.is_punctuation(w)]
+    if len(operands) < 2:
+        return None
+    pattern, file = operands[0], operands[1]
+    regex = "e" in "".join(options).lower() or re.search(r"[\\^$|()\[\]*+?{}]", pattern)
+    how = shlex.quote(pattern) if regex else f"--contains {shlex.quote(pattern)}"
+    return f"{shlex.quote(file)} {how}"
 
 
 def expand_variables(path: str, assigned: "Dict[str, str]") -> str:

@@ -33,6 +33,7 @@ import re
 import signal
 import subprocess
 import sys
+from typing import Any, Dict, List, cast
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
@@ -82,18 +83,22 @@ def snapshot_path():
     return os.path.join(machine.environment().get("AGENTCTL_STATE_ROOT") or os.path.expanduser("~/.cache/agentctl"), "state.json")
 
 
-def pending_decisions(now):
+def pending_decisions(now: float) -> "List[Dict[str, Any]]":
     """The told owner asks of agentctl's snapshot (state.json `asks`), [] when it has none, is stale or unreadable."""
+    return [a for a in told_asks(now) if a.get("q") and a.get("how")]
+
+
+def told_asks(now: float) -> "List[Dict[str, Any]]":
     try:
         with open(snapshot_path()) as f:
-            snap = json.load(f)
+            snap: "Dict[str, Any]" = json.load(f)
         fresh = max(float(snap.get(k) or 0) for k in ("tick_at", "fetched_at"))
         asks = snap.get("asks") or []
     except (OSError, ValueError, TypeError, AttributeError):
         return []
     if now - fresh > STALE_SECONDS or not isinstance(asks, list):
         return []
-    return [a for a in asks if isinstance(a, dict) and a.get("q") and a.get("how")]
+    return [cast("Dict[str, Any]", a) for a in asks if isinstance(a, dict)]
 
 
 def describe(ask):
