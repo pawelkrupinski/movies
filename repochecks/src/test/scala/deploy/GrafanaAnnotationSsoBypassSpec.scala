@@ -27,8 +27,8 @@ import org.scalatest.matchers.should.Matchers
  */
 class GrafanaAnnotationSsoBypassSpec extends AnyFlatSpec with Matchers {
 
-  private lazy val publicProxyNix = RepoFile.read("infra/nix/modules/roles/public-proxy.nix")
-  private lazy val monitoringHost = RepoFile.read("infra/nix/hosts/monitoring-1/default.nix")
+  private lazy val publicProxyNix = Seq("public-proxy.nix", "public-proxy-options.nix").map(f => RepoFile.read(s"infra/nix/modules/roles/$f")).mkString("\n")
+  private lazy val monitoringHost = RepoFile.read("infra/nix/hosts/monitoring-1/public-proxy.nix")
   private lazy val grafanaAction  = RepoFile.read(".github/actions/mark-grafana-deploy/mark.sh")
 
   /** The `"key" = { ... };` attribute block, matched by brace depth rather than

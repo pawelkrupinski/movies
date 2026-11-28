@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
  *
  * The webhook path crosses three files in two repositories that never name each other -- the
  * Receiver and its pinned Service (movies-gitops `image-automation/receiver.yaml`), the Caddy vhost
- * that publishes it (`infra/nix/hosts/monitoring-1/default.nix`), and the token's vault row
+ * that publishes it (`infra/nix/hosts/monitoring-1/public-proxy.nix`), and the token's vault row
  * (`infra/k8s-secrets/secrets.map`). Any one drifting does not fail anything visibly: Flux falls
  * back to its 5-minute poll and deploys just get slow again. So the agreement is asserted here.
  */
@@ -83,7 +83,7 @@ class FluxWebhookReceiverSpec extends AnyFlatSpec with Matchers {
     field(service, "targetPort") shouldBe Some("http-webhook")
     val upstream = s"${field(service, "clusterIP").getOrElse(fail("the Service pins no clusterIP"))}:${field(service, "port").get}"
 
-    val host = RepoFile.withoutComments(RepoFile.read("infra/nix/hosts/monitoring-1/default.nix"))
+    val host = RepoFile.withoutComments(RepoFile.read("infra/nix/hosts/monitoring-1/public-proxy.nix"))
     val vhost = "(?s)\"flux\\.kinowo\\.net\"\\s*=\\s*\\{(.*?)\\n\\s*\\};".r
       .findFirstMatchIn(host).map(_.group(1)).getOrElse(fail("no flux.kinowo.net vhost on monitoring-1"))
     vhost should include(s"""pathUpstreams."/hook" = "$upstream";""")

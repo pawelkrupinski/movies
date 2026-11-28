@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
  * Keeps every throwaway mongod CI and the local scripts start on the SAME server
  * release mongo-1 runs.
  *
- * The production server is `roles/mongodb.nix`'s package; the CI replica set and
+ * The production server is `roles/mongodb-options.nix`'s package; the CI replica set and
  * the local convergence runner are `docker run` of a `mongo:<tag>` image. Nothing tied the two
  * together, and they drifted a whole major apart: CI tested against 7.0 for the
  * month prod ran 8.2, so a query, index or aggregation stage that behaves
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class MongoServerVersionParitySpec extends AnyFlatSpec with Matchers {
 
-  private val role = "infra/nix/modules/roles/mongodb.nix"
+  private val role = "infra/nix/modules/roles/mongodb-options.nix"
 
   // CI's image is .github/pinned-images.tsv's `mongo` row (CiPinnedImageSpec), which every CI start pulls
   private val dockerStarts = Seq(

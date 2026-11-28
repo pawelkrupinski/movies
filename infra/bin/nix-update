@@ -3,7 +3,7 @@
 
 WHY THIS EXISTS. Nothing upgraded the NixOS side of this repository: Renovate is scoped to Gradle,
 scala-steward to sbt, and nixpkgs (infra/flake.lock) moved only when somebody remembered -- as did
-the one hand-pinned package, mongod (infra/nix/modules/roles/mongodb.nix), which is pinned ahead of
+the one hand-pinned package, mongod (infra/nix/modules/roles/mongodb-options.nix), which is pinned ahead of
 nixpkgs precisely so that it gets patch releases nixpkgs does not ship.
 
 WHAT IT DOES, AND WHAT IT DOES NOT. It proposes; it never merges, pushes or deploys. It applies
@@ -162,7 +162,7 @@ def host_changes(old_tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, Li
 
 
 def caught_up_note(names: List[str], bumped: List[MongodbBump]) -> str:
-    """When nixpkgs catches up with the pin, mongodb.nix says to drop the override."""
+    """When nixpkgs catches up with the pin, mongodb-options.nix says to drop the override."""
     if "mongo-1" not in names:
         return ""
     code, nixpkgs_mongo, _ = run(["nix", "eval", "--raw", ".#nixosConfigurations.mongo-1.pkgs.mongodb-ce.version"], REPO)

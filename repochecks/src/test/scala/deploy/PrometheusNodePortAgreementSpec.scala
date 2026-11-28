@@ -26,7 +26,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class PrometheusNodePortAgreementSpec extends AnyFlatSpec with Matchers {
 
-  private lazy val prometheusNix = RepoFile.read("infra/nix/modules/roles/prometheus.nix")
+  private lazy val prometheusNix = RepoFile.read("infra/nix/modules/roles/prometheus-options.nix")
 
   /** Every `nodePort:` published by a Service manifest. */
   private def publishedPorts(path: String): Set[Int] =

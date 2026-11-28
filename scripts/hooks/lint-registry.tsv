@@ -83,7 +83,7 @@ repochecks:deploy.CiPinnedImageSpec	.github/actions/* .github/workflows/* script
 repochecks:deploy.CiRowScopeSpec	.github/workflows/branch-ci.yml .github/workflows/ci.yml .github/workflows/main.yml
 repochecks:deploy.CiRowTimeoutSpec	.github/workflows/ci.yml .github/workflows/identity-rule-ablation.yml .github/workflows/identity-run.yml .github/actions/download-artifacts/*
 repochecks:deploy.CiRunnerBudgetSpec	.github/workflows/ci.yml .github/workflows/main.yml
-worker:deploy.CinemaScrapeStalenessAlertSpec	@gitops infra/nix/modules/roles/prometheus.nix infra/nix/files/monitoring/*
+worker:deploy.CinemaScrapeStalenessAlertSpec	@gitops infra/nix/modules/roles/prometheus-options.nix infra/nix/files/monitoring/*
 repochecks:deploy.CompositeActionStepKeysSpec	.github/actions/*.yaml .github/actions/*.yml
 repochecks:deploy.ConvergenceBisectEmptyPlanSpec	.github/workflows/convergence-bisect.yml
 repochecks:deploy.ConvergenceBisectPermissionsSpec	.github/workflows/convergence-bisect.yml
@@ -104,9 +104,9 @@ repochecks:deploy.E2eShardCoverageSpec	e2e/src/test/scala/services/movies/* .git
 repochecks:deploy.FixtureServerBootOverlapSpec	-	boots a fixture server: not a file lint
 repochecks:deploy.FleetDatabaseConfigSpec	@gitops @code
 repochecks:deploy.FluxImageAutomationSpec	@gitops @code
-repochecks:deploy.FluxWebhookReceiverSpec	@gitops infra/k8s-secrets/secrets.map infra/nix/hosts/monitoring-1/default.nix
+repochecks:deploy.FluxWebhookReceiverSpec	@gitops infra/k8s-secrets/secrets.map infra/nix/hosts/monitoring-1/public-proxy.nix
 repochecks:deploy.GitHubRunnerLabelSpec	.github/workflows/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each workflow alone: its runs-on labels
-repochecks:deploy.GrafanaAnnotationSsoBypassSpec	.github/actions/mark-grafana-deploy/mark.sh infra/nix/hosts/monitoring-1/default.nix infra/nix/modules/roles/public-proxy.nix
+repochecks:deploy.GrafanaAnnotationSsoBypassSpec	.github/actions/mark-grafana-deploy/mark.sh infra/nix/hosts/monitoring-1/public-proxy.nix infra/nix/modules/roles/public-proxy.nix infra/nix/modules/roles/public-proxy-options.nix
 repochecks:deploy.GrafanaCityEmptyQualifierSpec	infra/nix/files/monitoring/rules/* infra/nix/files/monitoring/grafana/alerting/alert-rules.yaml
 worker:deploy.GrafanaCorpusIntegritySpec	infra/nix/files/monitoring/grafana/alerting/alert-rules.yaml worker/src/test/resources/logback-test.xml infra/nix/files/monitoring/grafana/dashboards/*
 repochecks:deploy.GrafanaEnrichmentSourceAlertSpec	infra/nix/files/monitoring/grafana/alerting/alert-rules.yaml
@@ -143,7 +143,7 @@ repochecks:deploy.LegVerdictWiringSpec	.github/workflows/*
 repochecks:deploy.MainAfterRedCiSpec	.github/workflows/main.yml
 repochecks:deploy.MetricsPackagesSpec	*/src/main/scala/services/metrics/*
 repochecks:deploy.MongoGrantsListSpec	infra/nix/* scripts/mongo-grants.tsv
-repochecks:deploy.MongoServerVersionParitySpec	.github/workflows/* .github/pinned-images.tsv infra/nix/modules/roles/mongodb.nix scripts/ci/start-mongo-replset.sh scripts/ci/start_mongo_replset.py scripts/convergence_local.py .github/actions/convergence-setup/*
+repochecks:deploy.MongoServerVersionParitySpec	.github/workflows/* .github/pinned-images.tsv infra/nix/modules/roles/mongodb-options.nix scripts/ci/start-mongo-replset.sh scripts/ci/start_mongo_replset.py scripts/convergence_local.py .github/actions/convergence-setup/*
 repochecks:deploy.NoExitStatusReadUnderErrexitSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml @per-file	per-file (lint_per_file_check.py, 2026-11-21): each run block alone: an exit status read under -e
 repochecks:deploy.NoSettingFallbackSpec	.github/* infra/bin/* scripts/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each script or workflow alone: a defaulted setting
 repochecks:deploy.NoSilencedGhCurlSpec	*
@@ -163,7 +163,7 @@ repochecks:deploy.PerformanceBudgetArtifactsSpec	.github/actions/run-page-test/a
 repochecks:deploy.PlaywrightRunCostSpec	page-tests-playwright/playwright.config.ts
 repochecks:deploy.PlaywrightWorkerBudgetSpec	.github/actions/run-page-test/action.yml .github/workflows/ci.yml
 repochecks:deploy.PreflightWiringSpec	.github/workflows/android.yml .github/workflows/convergence-bisect.yml .github/workflows/country-convergence-leg.yml .github/workflows/identity-capture.yml .github/workflows/record-scrape-fixtures.yml .github/workflows/report-timings.yml scripts/ci/preflight.sh
-repochecks:deploy.PrometheusNodePortAgreementSpec	@gitops infra/nix/modules/roles/prometheus.nix
+repochecks:deploy.PrometheusNodePortAgreementSpec	@gitops infra/nix/modules/roles/prometheus-options.nix
 repochecks:deploy.RecordCorpusInLegWiringSpec	.github/actions/convergence-setup/action.yml .github/scripts/convergence-publish.sh .github/scripts/restore-enrichment-tree.sh .github/scripts/restore_enrichment_tree.py .github/workflows/country-convergence-leg.yml .github/workflows/record-scrape-fixtures.yml worker/src/fixtures/scala/scripts/RecordCorpusFixture.scala .github/scripts/convergence_*.py
 repochecks:deploy.RecordingPreflightWiringSpec	.github/workflows/record-scrape-fixtures.yml
 repochecks:deploy.RegistryNameSpec	.github/workflows/*

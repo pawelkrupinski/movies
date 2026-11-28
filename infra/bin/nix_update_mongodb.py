@@ -1,6 +1,6 @@
 """The pinned package nix-update bumps itself: mongod (infra/bin/nix-update; its tests are nix-update's `--self-test`).
 
-roles/mongodb.nix names the release once (`mongodbVersion = "x.y.z";`) and four tarballs, one
+roles/mongodb-options.nix names the release once (`mongodbVersion = "x.y.z";`) and four tarballs, one
 `url = "...${mongodbVersion}...";` + `hash = "sha256-...";` pair per platform. Every url is the
 file's own template with the new version put in, so the file and this script cannot disagree
 about where the bytes come from."""
@@ -63,7 +63,7 @@ def choose(current: str, available: Sequence[str]) -> Tuple[List[str], Optional[
     return same, (later[0] if later else None)
 
 
-MONGODB_FILE = "nix/modules/roles/mongodb.nix"
+MONGODB_FILE = "nix/modules/roles/mongodb-options.nix"
 # The containers MongoServerVersionParitySpec holds to the same release (paths from the checkout).
 # CI's is the `mongo` row of .github/pinned-images.tsv (tag AND digest; CiPinnedImageSpec), which
 # start_mongo_replset.py reads, its native /opt/mongodb/<tag> home included.
