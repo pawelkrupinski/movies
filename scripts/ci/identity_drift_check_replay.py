@@ -123,7 +123,7 @@ class Replayer:
 
 
 def stop_guard(guard: Handle, reason: str) -> None:
-    """memory-guard-stop.sh's memory_guard_stop: an idle guard is stopped now; one ending the tree (its reason written)
+    """An idle guard is stopped now; one ending the tree (its reason written)
     finishes its KILL pass. Either way this succeeds."""
     if not (os.path.isfile(reason) and os.path.getsize(reason) > 0) and guard.poll() is None:
         try:
