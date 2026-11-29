@@ -61,6 +61,7 @@ def gh(*args: str, capture: bool = False, retry: bool = False) -> str:
     made again up to TRIES times, RETRY_SECONDS (10) apart: GitHub's API answers a 502/504 now and then, and one such
     answer must not turn a green scheduled run red (Alert backtest #41)."""
     pause = float(ci_machine.environment().get(RETRY_SECONDS, "10"))
+    code = 1
     for attempt in range(TRIES if retry else 1):
         if attempt:
             ci_machine.sleep(pause)
@@ -68,7 +69,8 @@ def gh(*args: str, capture: bool = False, retry: bool = False) -> str:
         done = ci_machine.run(["gh", *args], stdout=subprocess.PIPE if capture else None)
         if done.returncode == 0:
             return done.stdout or ""
-    raise Failed(done.returncode)
+        code = done.returncode
+    raise Failed(code)
 
 
 class Report:
