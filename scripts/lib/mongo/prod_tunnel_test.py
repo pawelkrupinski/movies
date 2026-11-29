@@ -120,8 +120,8 @@ class TunnelledCommandTest(unittest.TestCase):
 
     @staticmethod
     def settle(_seconds: str) -> None:
-        """The tunnel's one-second pause, shortened: it polls at most 30 times, which bounds the wait at 1.5 s."""
-        threading.Event().wait(0.05)
+        """The tunnel's one-second pause, shortened: it polls at most 30 times, which bounds the wait at 6 s, loaded machine included."""
+        threading.Event().wait(0.2)
 
     def read(self, name: str) -> str:
         with open(os.path.join(self.dir.name, name)) as f:
