@@ -504,6 +504,13 @@ jobs:
             # The row's leg-verdict and identity-takes statuses.
             statuses: write
         steps:
+            # No checkout exists yet to hold the script: a sparse actions/checkout of scripts/ci (cone mode), into a directory of the
+            # workspace the script then empties with the rest. scripts/ci/checkout_commit_test.py
+            - uses: actions/checkout@v5
+              with:
+                  path: .checkout-bootstrap
+                  sparse-checkout: scripts/ci
+                  persist-credentials: false
             # The commit, fetched here rather than by actions/checkout so that a stalled fetch is asked again: GitHub's git
             # server leaves some of a run's ~50 simultaneous depth-1 fetches silent for 5-7 minutes while fetches started
             # later go through in seconds (run 41872808505: 10 of the 18 rows starting at 17:08:16 waited 303-422 s, the
@@ -516,13 +523,7 @@ jobs:
               shell: bash
               env:
                   CHECKOUT_TOKEN: ${{ github.token }}
-              # No checkout exists yet to hold the script: it is fetched from the contents API at the run's commit (retried),
-              # into the runner's temp directory the step does not empty. scripts/ci/checkout_commit_test.py
-              run: |
-                  curl -fsSL --retry 5 --retry-all-errors --max-time 60 -H "Authorization: Bearer $CHECKOUT_TOKEN" \
-                      -H "Accept: application/vnd.github.raw" -o "$RUNNER_TEMP/checkout_commit.py" \
-                      "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/contents/scripts/ci/checkout_commit.py?ref=$GITHUB_SHA"
-                  python3 "$RUNNER_TEMP/checkout_commit.py"
+              run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py
             # The job's measurements (machine, resources, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             # It starts cgroup-sampler.sh too: the job's memory and disk writes from its own cgroup, reported in the
             # row's last step -- what decides whether a country's Mongo fits on a tmpfs beside its heap.
