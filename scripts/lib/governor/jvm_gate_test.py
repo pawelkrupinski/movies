@@ -1,4 +1,4 @@
-"""scripts/lib/governor/jvm_gate.py, jvm_memory.py and cpu_meter.py: a Python lock holder and a shell one (scripts/jvm-gate.sh)
+"""scripts/lib/governor/jvm_gate.py, jvm_memory.py and cpu_meter.py: a Python lock holder and a shell one (scripts/jvm-gate.sh-legacy)
 exclude each other on the same files, a slot is held on descriptor 7 and handed off, the governor's admit is asked as
 the shell gate asks it, the memory gate waits while memory is short, and the CPU meter sums a tree's samples.
 Run: python3 scripts/lib/governor/jvm_gate_test.py"""
