@@ -10,7 +10,6 @@ import os
 import signal
 import subprocess
 import sys
-import time
 import unittest
 from typing import List, Optional
 
@@ -114,10 +113,7 @@ class OwnMongodTest(cli_harness.ToolCase):
         child = subprocess.Popen(argv, env=self.env({"STUB_STATE": self.state, "IT_LOCAL_START_SECONDS": "3"}),
                                  cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.addCleanup(lambda: child.poll() is None and child.kill())
-        for _ in range(200):
-            if os.path.exists(ready):
-                break
-            time.sleep(0.05)
+        cli_harness.wait_until(lambda: os.path.exists(ready))
         self.assertTrue(os.path.exists(ready), "the command never started")
         child.send_signal(signal.SIGTERM)
         out, _ = child.communicate(timeout=30)

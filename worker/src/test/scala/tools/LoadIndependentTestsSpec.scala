@@ -91,6 +91,9 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     s"scripts/local-mirror/mirror_test.py: time.sleep(0.5)" ->
       ("the daemon's exit held open (atexit, the TERM-in-wait hook) so a background thread that would write is inside " +
         "the fake full pipe when the interpreter finalizes: what makes the reverted code abort every run, not a wait"),
+    s"scripts/identity_slice_cli_serve_test.py: time.sleep(2)" ->
+      ("the keeper polls its JVM every 0.1 s and must NOT end while that JVM is still starting, or once it runs: the " +
+        "behaviour under test is an absence, a keeper still alive after twenty polls, which nothing can be polled for"),
     s"scripts/ci/ci_timings_test.py: time.sleep(0.1)" ->
       "the pause inside the test's wait_until helper, which polls to a deadline and fails naming what it waited on",
     "scripts/lib/harness/cli_harness_test.py: wall = time.monotonic() - started" ->
