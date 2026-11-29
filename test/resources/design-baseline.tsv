@@ -1306,7 +1306,6 @@ mixed	scripts/lib/processes/tool_bounded.py:Group.wait	6
 mixed	scripts/lib/processes/tool_bounded.py:bounded	4
 mixed	scripts/lib/processes/tool_bounded.py:finish	6
 mixed	scripts/lib/processes/tool_bounded.py:passed_on	4
-mixed	scripts/lib/processes/tool_shell.py:shell_command	3
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.candidates	9
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.copy	5
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.prune	7
