@@ -323,9 +323,7 @@
         lines.map(function (line) { return "<li>" + line + "</li>"; }).join("") + "</ul></div>";
     }
     /** A resolution's label. */
-    function change(cl) {
-      return "<span class=\"r-" + esc(cl.resolution) + "\">" + esc(cl.resolution) + "</span>";
-    }
+    function change(cl) { return "<span class=\"r-" + esc(cl.resolution) + "\">" + esc(cl.resolution) + "</span>"; }
     function isMove(cl) { return cl.resolvedAt != null && MOVES.indexOf(cl.resolution) >= 0; }
     function filmText(t) { return t.film != null ? (t.title ? t.title : "tmdb " + t.film) : "no film"; }
     /** The take a move's listings held: its film, and the decision's basis and confidence when the worker saw it (none
@@ -426,10 +424,8 @@
         (beat && beat.dropped ? "<span class=\"pill dropped\"><span class=\"n\">" + beat.dropped + "</span> events dropped</span>" : "") + "</div>";
     }
     function sectionKinds(beat) {
-      if (!beat) return "";
-      return Object.keys(beat.openByKind).sort().map(function (k) {
-        return "<span class=\"kind\">" + esc(k) + " " + beat.openByKind[k] + "</span>";
-      }).join("");
+      var kind = function (k) { return "<span class=\"kind\">" + esc(k) + " " + beat.openByKind[k] + "</span>"; };
+      return beat ? Object.keys(beat.openByKind).sort().map(kind).join("") : "";
     }
     function section(code) {
       var c = state[code], parts = split(code), beat = c.beat;

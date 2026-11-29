@@ -7,7 +7,7 @@
 // predicates live here once instead of once per pass, with `readFilters`, the state they read. A slot's `time` ("HH:MM") is the view's
 // `slotTime`, which the view reads at parse time, ahead of this bundle, and so passes in.
 
-/* global dateBounds, getCastFilter, getCountryFilter, getDirectorFilter, getDisabledCinemas, getFormatFilter,
+/* global badgeFormatMatch, dateBounds, getCastFilter, getCountryFilter, getDirectorFilter, getDisabledCinemas, getFormatFilter,
    getFromMinutes, getHidden, getSubmenuFilter, searchOriginDay */  // dates.js, filters.js, cinemas.js, hidden-films-store.js, search-day.js
 /* exported badgeAllowed, badgeFacts, cardExcluded, cardFacts, dayPredicate, markOutside, needsBadgeLoop,
    outsideSearchedDay, readFilters */

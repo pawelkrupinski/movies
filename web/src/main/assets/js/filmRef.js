@@ -43,7 +43,7 @@
 
   function fromUrl(text) {
     let url;
-    try { url = new URL(text.indexOf('://') >= 0 ? text : 'https://' + text); } catch (e) { return null; }
+    try { url = new URL(text.indexOf('://') >= 0 ? text : 'https://' + text); } catch { return null; }
     const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
     const segments = url.pathname.split('/').filter(Boolean);
     const after = (marker) => {

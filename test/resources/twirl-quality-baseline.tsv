@@ -8,7 +8,7 @@
 limit	file-lines	500
 limit	copies	0
 limit	clone-tokens	50
-file-lines	web/src/main/twirl/views/_repertoireView.scala.html	595
+file-lines	web/src/main/twirl/views/_repertoireView.scala.html	515
 copies	web/src/main/twirl/views/_countrySwitch.scala.html|web/src/main/twirl/views/_uptimeStyles.scala.html	2
 copies	web/src/main/twirl/views/_filmDetailStyles.scala.html	2
 copies	web/src/main/twirl/views/_landingScript.scala.html|web/src/main/twirl/views/_repertoireView.scala.html	6
@@ -19,7 +19,6 @@ copies	web/src/main/twirl/views/_sharedMobileStyles.scala.html	6
 copies	web/src/main/twirl/views/_uptimeStyles.scala.html|web/src/main/twirl/views/tasks.scala.html	2
 copies	web/src/main/twirl/views/admin/_identityStagingStyles.scala.html|web/src/main/twirl/views/tasks.scala.html	2
 copies	web/src/main/twirl/views/admin/envConfig.scala.html|web/src/main/twirl/views/tasks.scala.html	4
-copies	web/src/main/twirl/views/admin/identityStaging.scala.html|web/src/main/twirl/views/tasks.scala.html	4
 copies	web/src/main/twirl/views/browse.scala.html|web/src/main/twirl/views/repertoire.scala.html	2
 copies	web/src/main/twirl/views/cadence.scala.html|web/src/main/twirl/views/debug.scala.html|web/src/main/twirl/views/debugReadModel.scala.html	3
 copies	web/src/main/twirl/views/debug.scala.html|web/src/main/twirl/views/debugReadModel.scala.html	8

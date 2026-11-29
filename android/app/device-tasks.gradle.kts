@@ -2,6 +2,46 @@
 // emulator-tasks.gradle.kts, whose `extra` properties it reads, and with
 // `hasReleaseSigning` / `vaultRoute` set by build.gradle.kts).
 //
+/** adb, and the choice of which attached physical device a run targets. */
+class PhysicalDevice(private val adb: String) {
+    fun sh(vararg args: String): String {
+        val p = ProcessBuilder(adb, *args).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().use { it.readText() }
+        p.waitFor()
+        return out.trim()
+    }
+
+    fun install(serial: String, apk: java.io.File): String =
+        sh("-s", serial, "install", "-r", "-d", apk.absolutePath)
+
+    /** [override], else the one physical device attached, or a build failure saying what to do. */
+    fun pick(override: String?): String {
+        // Connected, ready devices that aren't emulators — `runOnDevice` is the
+        // physical-phone counterpart to the emulator tasks. Works over USB or
+        // over WiFi (`adb pair` + `adb connect`); adb doesn't distinguish.
+        val ready = sh("devices").lines().drop(1)
+            .filter { it.endsWith("\tdevice") }
+            .map { it.substringBefore("\t") }
+        val physical = ready.filter { !it.startsWith("emulator-") }
+        // A WiFi phone is listed TWICE: once as `host:port` and once as its mDNS
+        // service name (`adb-<serial>-<suffix>._adb-tls-connect._tcp`). One phone,
+        // two transports — so `singleOrNull()` would refuse to pick. Prefer the
+        // `host:port` form and drop the mDNS aliases; keep the aliases only when
+        // there's no addressable form at all (mDNS auto-connect with no explicit
+        // `adb connect`), so a WiFi-only device still resolves.
+        val candidates = physical.filterNot { it.contains("._tcp") }.ifEmpty { physical }
+        return override ?: candidates.singleOrNull() ?: throw GradleException(
+            if (candidates.isEmpty())
+                "No physical device found (adb sees: ${ready.joinToString(", ").ifEmpty { "nothing" }}). " +
+                    "Over USB: enable USB debugging and accept the on-device prompt. " +
+                    "Over WiFi: enable Wireless debugging, then `adb pair <ip>:<pairing-port> <code>` " +
+                    "and `adb connect <ip>:<port>`."
+            else
+                "More than one device attached (${candidates.joinToString(", ")}). Pick one with -Pserial=<serial>."
+        )
+    }
+}
+
 // ── Physical-device run (releaseFast / non-debug) ────────────────────────────
 // `./gradlew runOnDevice` — build the signed `releaseFast` APK (the public,
 // tuning-free `release` but with R8 minification OFF so it builds fast — NOT
@@ -52,49 +92,17 @@ tasks.register("runOnDevice") {
     // config-cache clean. assembleReleaseFast writes app-releaseFast.apk here.
     val apkDir = layout.buildDirectory.dir("outputs/apk/releaseFast").get().asFile
     doLast {
-        fun sh(vararg args: String): String {
-            val p = ProcessBuilder(*args).redirectErrorStream(true).start()
-            val out = p.inputStream.bufferedReader().use { it.readText() }
-            p.waitFor()
-            return out.trim()
-        }
         if (adb == null) throw GradleException(noSdk)
         if (!signed) throw GradleException(
             "`release` is unsigned (no KINOWO_RELEASE_STORE_FILE), so it can't be installed — $route."
         )
-
-        // Connected, ready devices that aren't emulators — `runOnDevice` is the
-        // physical-phone counterpart to the emulator tasks. Works over USB or
-        // over WiFi (`adb pair` + `adb connect`); adb doesn't distinguish.
-        val ready = sh(adb, "devices").lines().drop(1)
-            .filter { it.endsWith("\tdevice") }
-            .map { it.substringBefore("\t") }
-        val physical = ready.filter { !it.startsWith("emulator-") }
-        // A WiFi phone is listed TWICE: once as `host:port` and once as its mDNS
-        // service name (`adb-<serial>-<suffix>._adb-tls-connect._tcp`). One phone,
-        // two transports — so `singleOrNull()` would refuse to pick. Prefer the
-        // `host:port` form and drop the mDNS aliases; keep the aliases only when
-        // there's no addressable form at all (mDNS auto-connect with no explicit
-        // `adb connect`), so a WiFi-only device still resolves.
-        val addressable = physical.filterNot { it.contains("._tcp") }
-        val candidates = addressable.ifEmpty { physical }
-        val serial = serialOverride ?: candidates.singleOrNull() ?: throw GradleException(
-            if (candidates.isEmpty())
-                "No physical device found (adb sees: ${ready.joinToString(", ").ifEmpty { "nothing" }}). " +
-                    "Over USB: enable USB debugging and accept the on-device prompt. " +
-                    "Over WiFi: enable Wireless debugging, then `adb pair <ip>:<pairing-port> <code>` " +
-                    "and `adb connect <ip>:<port>`."
-            else
-                "More than one device attached (${candidates.joinToString(", ")}). Pick one with -Pserial=<serial>."
-        )
-
+        val phone = PhysicalDevice(adb)
+        val serial = phone.pick(serialOverride)
         val apk = apkDir.listFiles { f -> f.isFile && f.extension == "apk" }?.firstOrNull()
             ?: throw GradleException("No APK in $apkDir — did assembleReleaseFast run?")
 
-        fun install() = sh(adb, "-s", serial, "install", "-r", "-d", apk.absolutePath)
-
         logger.lifecycle("Installing ${apk.name} on $serial…")
-        var out = install()
+        var out = phone.install(serial, apk)
         if (out.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) {
             // A differently-signed pl.kinowo is already installed; Android won't
             // update across signing keys. Uninstall it and reinstall — this
@@ -103,13 +111,13 @@ tasks.register("runOnDevice") {
                 "↻ Existing $appPkg is signed with a different key — uninstalling it " +
                     "(its app data will be cleared) and reinstalling…"
             )
-            sh(adb, "-s", serial, "uninstall", appPkg)
-            out = install()
+            phone.sh("-s", serial, "uninstall", appPkg)
+            out = phone.install(serial, apk)
         }
         if (!out.contains("Success")) throw GradleException("adb install failed on $serial:\n$out")
 
         logger.lifecycle("Launching $component on $serial…")
-        sh(adb, "-s", serial, "shell", "am", "start", "-n", component)
+        phone.sh("-s", serial, "shell", "am", "start", "-n", component)
         logger.lifecycle("✓ Launched the release build on $serial.")
     }
 }
