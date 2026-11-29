@@ -1,7 +1,7 @@
 """The production snapshot identity-calibrate.sh --extract-prod reads, READ-ONLY, from every country database.
 
 Each database's movies and movie_slots (scripts/identity-calibrate/extract-prod.js, find() only) into
-<prod dir>/prod-<db>.jsonl, its row count said. Run by identity_calibrate.py under prod-tunnel.sh's prod_tunnel_run,
+<prod dir>/prod-<db>.jsonl, its row count said. Run by identity_calibrate.py under prod_tunnel.py's `run`,
 which holds the tunnel for its length and hands it the tunnel's URI as $KINOWO_CALIBRATE_URI (read by mongosh-at.sh,
 never on mongosh's command line).
 

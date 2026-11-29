@@ -55,7 +55,7 @@ class IdentityCalibrateTest(cli_harness.ToolCase):
         shutil.copy2(TOOL, self.path("tree", "scripts", os.path.basename(TOOL)))
         mirror = os.path.join(ROOT, "scripts", "local-mirror")
         os.makedirs(self.path("tree", "scripts", "local-mirror"))
-        for name in ("prod-tunnel.sh", "mongosh-at.sh", "no-app-registration.js"):
+        for name in ("mongosh-at.sh", "no-app-registration.js"):
             shutil.copy2(os.path.join(mirror, name), self.path("tree", "scripts", "local-mirror", name))
         self.write("tree/scripts/identity-calibrate/extract-prod.js", "")
         os.makedirs(self.path(UNIFIED))

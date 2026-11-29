@@ -19,7 +19,7 @@ Inputs:
   PROD      dir of the production snapshot (prod-<db>.jsonl). With --extract-prod the snapshot is (re)read from
             production first: READ-ONLY find() over movies + movie_slots of every country database
             (scripts/identity-calibrate/extract-prod.js, by identity_calibrate_extract.py), through the local prod
-            tunnel (scripts/local-mirror/prod-tunnel.sh's prod_tunnel_run) with MONGODB_URI -- exported, else the
+            tunnel (scripts/local-mirror/scripts/lib/mongo/prod_tunnel.py's `run`) with MONGODB_URI -- exported, else the
             Touch ID vault's (the tool re-runs itself under `secrets run movies MONGODB_URI`), rewritten to the tunnel.
             Without PROD no listing has a proposal to corroborate, so nothing is labelled.
   CASES     {"listingKey","tmdbId","name"} lines whose probabilities the report shows under both the naive-Bayes and
@@ -65,7 +65,7 @@ import identity_calibrate_extract  # noqa: E402
 from identity_tooling.ci import identity_jvm  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_python  # noqa: E402
-from processes import tool_shell  # noqa: E402
+from mongo import prod_tunnel  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 import vault_env  # noqa: E402
@@ -148,9 +148,9 @@ class Calibration:
             print("[vault] MONGODB_URI not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
             return 1
         reads = tool_python.isolated(identity_calibrate_extract.__file__, prod, python=sys.executable)
-        return self.runner.run(tool_shell.shell_command(
-            self.env, "scripts/local-mirror/prod-tunnel.sh", "prod_tunnel_run",
-            [TAG, self.env["MONGODB_URI"], identity_calibrate_extract.URI, *reads]))
+        argv, env = prod_tunnel.run_command(sys.executable, TAG, identity_calibrate_extract.URI, self.env["MONGODB_URI"],
+                                            reads, self.env)
+        return self.runner.run(tool_process.Command(argv, env))
 
     def calibrate(self, inputs: List[str]) -> int:
         return self.sbt("12g", ["worker/Test/runMain scripts.IdentityCalibrate", *inputs,

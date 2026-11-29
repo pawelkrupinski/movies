@@ -26,7 +26,7 @@ What a capture does (scripts.IdentityCapture, worker/src/test/scala/scripts, doe
      enrichment-<cc>-<run>.tar.*) into $KINOWO_IDENTITY_CAPTURE_WORK (default target/identity-capture),
      skipping a country whose download is already that run's;
   2. exports prod's identity_family_answers (kinowo, kinowo_<cc>) READ-ONLY over the prod tunnel
-     (scripts/local-mirror/prod-tunnel.sh's prod_tunnel_run; the URI is the Touch ID vault's MONGODB_URI, unless
+     (scripts/lib/mongo/prod_tunnel.py's `run`; the URI is the Touch ID vault's MONGODB_URI, unless
      exported, rewritten to the tunnel and never printed) — or over
      $KINOWO_IDENTITY_FAMILY_URI where the caller (CI) already holds a read-only route;
   3. runs each country's integration.UnmatchedClustersCapture in a JVM of its own, against the
@@ -56,6 +56,7 @@ sys.path.insert(0, HERE)
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
+from mongo import prod_tunnel  # noqa: E402
 import vault_env  # noqa: E402
 
 TAG = "[identity-capture]"
@@ -152,8 +153,8 @@ class Capture:
         if not self.reads_prod:
             return self.runner.run(tool_process.Command(java, self.env))
         uri = self.env.pop(PROD)
-        return self.runner.run(tool_shell.shell_command(self.env, "scripts/local-mirror/prod-tunnel.sh",
-                                                        "prod_tunnel_run", ["identity-capture", uri, FAMILY, *java]))
+        argv, env = prod_tunnel.run_command(sys.executable, "identity-capture", FAMILY, uri, java, self.env)
+        return self.runner.run(tool_process.Command(argv, env))
 
     def main(self, argv: List[str]) -> int:
         if not self.secrets(argv):

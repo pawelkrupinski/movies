@@ -75,9 +75,10 @@ prod_ops_session() {
   if [ -z "${PROD_OPS_TUNNELLED:-}" ]; then
     prod_ops_exec "$flag" env PROD_OPS_TUNNELLED=1 "$BASH" "$0" "$@"
   fi
-  # shellcheck source=scripts/local-mirror/prod-tunnel.sh
-  . "$PROD_OPS_HERE/local-mirror/prod-tunnel.sh" # mongosh_at
 }
+
+# `mongosh URI ARGS…` with the URI kept off mongosh's command line (local-mirror/mongosh-at.sh)
+mongosh_at() { "$PROD_OPS_HERE/local-mirror/mongosh-at.sh" "$@"; }
 
 as_root() { mongosh_at "$MONGO_ROOT_URI" --quiet --eval "$1"; }
 as_app() { mongosh_at "$MONGODB_URI" --quiet --eval "$1"; }
