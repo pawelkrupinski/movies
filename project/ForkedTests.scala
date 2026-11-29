@@ -15,7 +15,7 @@ import scala.jdk.CollectionConverters._
  * disconnected", an `oom-*.hprof` in target/, or a HotSpot crash with 1.4 GB of metaspace. A forked JVM ends with its
  * run and takes all of it along; the server keeps only the build.
  *
- * THE JVM SLOT (scripts/jvm-gate.sh). A forked test JVM is a child of the server, which holds the checkout's slot; it
+ * THE JVM SLOT (scripts/jvm-gate). A forked test JVM is a child of the server, which holds the checkout's slot; it
  * runs under that slot rather than taking one, which holds because the forks run ONE AT A TIME ([[forkSlots]],
  * sbt's own default made explicit) while the server waits on them: a slot is the server plus one test JVM sized for
  * the same cores (the server's `-XX:ActiveProcessorCount`, which sbt-warm sets, is passed on) with a heap capped per

@@ -1,7 +1,5 @@
 #!/bin/sh
 # Purpose: The JVM gate as a command: a JVM slot, governor ticket or lock held for a command it runs (slot, cpu, hold, lock, keep, keeper, width, route)
 # The name its callers run: scripts/jvm_gate_cli.py is the tool (its header says what it does, and why).
-# KINOWO_JVM_GATE_LEGACY=1: the frozen shell gate (scripts/jvm-gate.sh-legacy) answers slot, cpu, cpu-options, route and busy instead.
 here=$(dirname "$0")
-if [ "${KINOWO_JVM_GATE_LEGACY:-}" = 1 ] && [ -r "$here/jvm-gate.sh-legacy" ]; then exec bash "$here/jvm-gate.sh-legacy" "$@"; fi
 exec python3 "$here/jvm_gate_cli.py" "$@"

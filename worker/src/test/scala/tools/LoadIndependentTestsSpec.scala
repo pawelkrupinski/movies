@@ -67,14 +67,6 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
       HangStub,
     s"scripts/ci/bounded-step-test.sh: escaped=$$(step \"setsid bash -c 'while :; do sleep 1; done' '$$work' & echo \\$$! > '$$work/child'; while :; do sleep 1; done\")" ->
       HangStub,
-    s"scripts/jvm-gate-test.sh: until jvm_lock \"$$work/race$$round\"; do sleep 0.01; done" ->
-      "the race itself: each racer retries the lock in its own subshell, which must hold it",
-    s"scripts/jvm-gate-test.sh: echo in >> \"$$work/inside$$round\"; sleep 0.05; echo out >> \"$$work/inside$$round\"; jvm_unlock \"$$work/race$$round\" ) &" ->
-      "a critical section held open on purpose, so racers overlap: what the case provokes, not a wait",
-    s"scripts/jvm-gate-test.sh: echo \"+ $$JVM_SLOT\" >> \"$$work/slot-log\"; sleep 0.2; echo \"- $$JVM_SLOT\" >> \"$$work/slot-log\"; jvm_slot_release ) &" ->
-      "a slot held open on purpose, so racers overlap: what the case provokes, not a wait",
-    s"scripts/jvm-gate-test.sh: for _ in $$(seq 1 200); do jvm_slot_take_if_free && { echo \"took $${JVM_SLOT##*/}\"; break; }; sleep 0.05; done ) > \"$$work/got\"" ->
-      "takes the slot in its own subshell, which must hold it; the case asserts which slot it took, not when",
     s"scripts/local-mirror/prod-tunnel-test.sh: sleep 1; kill -0 $$PROD_TUNNEL_PID && echo alive >> \"'\"$$scratch\"'/b\"" ->
       "an absence check inside a stub: the first tunnel must outlive a second one's start; vacuous when slow, never red",
     s"scripts/tool-conventions-test.sh: sleep 0.1" ->

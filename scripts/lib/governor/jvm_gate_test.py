@@ -1,6 +1,6 @@
-"""scripts/lib/governor/jvm_gate.py, jvm_memory.py and cpu_meter.py: a Python lock holder and a shell one (scripts/jvm-gate.sh-legacy)
+"""scripts/lib/governor/jvm_gate.py, jvm_memory.py and cpu_meter.py: a lock holder in this process and one in another
 exclude each other on the same files, a slot is held on descriptor 7 and handed off, the governor's admit is asked as
-the shell gate asks it, the memory gate waits while memory is short, and the CPU meter sums a tree's samples.
+the gate asks it, the memory gate waits while memory is short, and the CPU meter sums a tree's samples.
 Run: python3 scripts/lib/governor/jvm_gate_test.py"""
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa:
 from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, whole  # noqa: E402
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
 
-GATE = os.path.join(cli_harness.ROOT, "scripts/jvm-gate.sh-legacy")
+LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOLD = ("import os, sys, time; sys.path.insert(0, sys.argv[1]); from governor.jvm_gate import FileLock; "
+        "print('took' if FileLock(sys.argv[2]).take(os.getpid()) else 'busy', flush=True); time.sleep(600)")
 
 
 class FakeCommands:
@@ -74,25 +76,28 @@ class Case(unittest.TestCase):
         slots = os.path.join(self.work, "slots")
         return JvmGate(host, governor, memory, SlotWait(memory, slots), slots, lambda: own_tree_meter(0.1))
 
-    def shell(self, script: str, *args: str) -> "subprocess.Popen[str]":
-        proc = subprocess.Popen(["bash", "-c", '. "$1"; shift; ' + script, "_", GATE, *args],
+    def holder(self, path: str) -> "subprocess.Popen[str]":
+        """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        proc = subprocess.Popen([sys.executable, "-I", "-c", HOLD, LIB, path],
                                 env=cli_harness.isolated_env(os.environ), stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: (proc.kill(), proc.wait()))
         return proc
 
 
 class LocksTest(Case):
-    def test_a_python_holder_and_a_shell_one_exclude_each_other(self) -> None:
+    def test_a_holder_here_and_one_in_another_process_exclude_each_other(self) -> None:
         path = os.path.join(self.work, "x.flock")
         mine = FileLock(path)
         self.assertTrue(mine.take(os.getpid()))
         self.assertEqual(f"{os.getpid()}", open(path).read().strip())
-        probe = subprocess.run(["bash", "-c", '. "$1"; lock_busy "$2" && echo held || echo free', "_", GATE, path],
-                               capture_output=True, text=True, env=cli_harness.isolated_env(os.environ))
-        self.assertEqual("held", probe.stdout.strip())
+        other = self.holder(path)
+        self.assertEqual("busy", other.stdout.readline().strip() if other.stdout else "")
+        other.kill()
+        other.wait()
         mine.give()
         self.assertEqual("", open(path).read())
-        holder = self.shell('jvm_lock "$1" && echo took && exec sleep 600', path)
+        holder = self.holder(path)
         self.assertEqual("took", holder.stdout.readline().strip() if holder.stdout else "")
         self.assertTrue(lock_busy(path))
         self.assertFalse(FileLock(path).take(os.getpid()))
@@ -110,9 +115,10 @@ class SlotsTest(Case):
         self.assertEqual(os.path.join(self.work, "slots/1.flock"), gate.slot)
         self.assertTrue(gate.riding())
         self.assertEqual(gate.slot, self.env["KINOWO_JVM_SLOT_HELD"])
-        riding = subprocess.run(["bash", "-c", '. "$1"; jvm_slot_riding && echo riding', "_", GATE], pass_fds=(SLOT_FD,),
-                                env={**cli_harness.isolated_env(os.environ), **self.env}, capture_output=True, text=True)
-        self.assertEqual("riding", riding.stdout.strip(), "a shell child rides the Python holder's slot")
+        riding = subprocess.run([sys.executable, "-I", "-c", f"import os; os.fstat({SLOT_FD}); print(os.environ['KINOWO_JVM_SLOT_HELD'])"],
+                                pass_fds=(SLOT_FD,), env={**cli_harness.isolated_env(os.environ), **self.env},
+                                capture_output=True, text=True)
+        self.assertEqual(gate.slot, riding.stdout.strip(), "a child rides the holder's slot: its descriptor and its name")
         other = self.gate()
         gate.hand_off(4242)
         self.assertEqual("4242", open(os.path.join(self.work, "slots/1.flock")).read().strip())
@@ -124,10 +130,7 @@ class SlotsTest(Case):
 
     def test_a_slot_wait_goes_ahead_past_its_deadline_while_memory_is_not_short(self) -> None:
         self.env.update({"KINOWO_JVM_SLOTS": "1", "KINOWO_JVM_SLOT_MAX_WAIT": "0"})
-        env = {**cli_harness.isolated_env(os.environ), "KINOWO_IDENTITY_CACHE": self.work, "KINOWO_JVM_SLOTS": "1"}
-        holder = subprocess.Popen(["bash", "-c", '. "$1"; jvm_slot_try && echo took && exec sleep 600', "_", GATE],
-                                  env=env, stdout=subprocess.PIPE, text=True)
-        self.addCleanup(lambda: (holder.kill(), holder.wait()))
+        holder = self.holder(os.path.join(self.work, "jvm-slots", "1.flock"))
         self.assertEqual("took", holder.stdout.readline().strip() if holder.stdout else "")
         gate = self.gate()
         gate.slot_dir = gate.slot_wait.slot_dir = os.path.join(self.work, "jvm-slots")
