@@ -414,7 +414,7 @@ effect	scripts/lib/mobile/store_screenshots_common.py	2
 effect	scripts/lib/mobile/store_screenshots_common.py:files	16
 effect	scripts/lib/mobile/store_screenshots_common.py:network	1
 effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
-effect	scripts/lib/mongo/prod_tunnel.py	1
+effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_cache.py:files	38
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	11
@@ -1289,6 +1289,7 @@ mixed	scripts/lib/mobile/store_screenshots_common.py:run_worker	6
 mixed	scripts/lib/mobile/store_screenshots_fixture.py:copy_layout	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	6
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4
+mixed	scripts/lib/mongo/prod_tunnel.py:execute	4
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:run_one	6
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:stop_watchdog	3
 mixed	scripts/lib/pre_push_hook/pre_push_gate.py:Gate.read_verdict	4
