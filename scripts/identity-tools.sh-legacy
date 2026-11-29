@@ -26,6 +26,7 @@
 # download, layout or compile of the same thing (identity_locked) has a deadline, and a lock is free the moment its
 # holder has gone.
 
+identity_repo_given=${IDENTITY_REPO:-} # the legacy command (below) keeps the repository the caller named
 IDENTITY_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IDENTITY_LIB="$IDENTITY_REPO/scripts/lib"
 # what scripts/tool-conventions's frozen library gave a sourcing tool: the cache, the repository and the gh every call runs
@@ -171,3 +172,16 @@ identity_kept_jvm_request() {
     if [ "$log" = - ]; then exec "$@"; else exec "$@" > "$log" 2>&1; fi' _ "$log" \
     python3 -I -B "$IDENTITY_LIB/identity_tooling/ci/kept_jvm_call.py" "$@"
 }
+
+# THE LEGACY COMMAND (KINOWO_IDENTITY_TOOLS_LEGACY=1, through scripts/identity-tools): run, not sourced, this file answers
+# `<command> <args...>` as the function of that name (dashes for underscores, `identity_` or not), as the command does.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  [ -z "$identity_repo_given" ] || IDENTITY_REPO=$identity_repo_given
+  fn=$(printf %s "${1:-}" | tr - _); fn=${fn#identity_}; [ $# -eq 0 ] || shift
+  case $fn in
+    java_words) printf '%s\n' "${IDENTITY_JAVA[@]}" ;;
+    log) identity_log "$@" ;;
+    push_measure_branch) identity_push_measure_branch "$@"; rc=$?; echo "$MEASURE_PUSH_ERROR"; exit "$rc" ;;
+    *) if declare -F "identity_$fn" > /dev/null; then "identity_$fn" "$@"; else "$fn" "$@"; fi ;;
+  esac
+fi

@@ -3,15 +3,5 @@
 # The name its callers run: scripts/identity_tools_cli.py is the tool (its header says what it does).
 # KINOWO_IDENTITY_TOOLS_LEGACY=1: the frozen shell library (scripts/identity-tools.sh-legacy) answers each command as its function.
 case $0 in */*) here=${0%/*} ;; *) here=. ;; esac # builtins only: a bare PATH still finds it
-if [ "${KINOWO_IDENTITY_TOOLS_LEGACY:-}" = 1 ] && [ -r "$here/identity-tools.sh-legacy" ]; then
-  command=$(printf %s "${1:-}" | tr - _); [ $# -eq 0 ] || shift
-  # shellcheck disable=SC2016 # the wrapped bash expands it
-  exec bash -c 'repo=${IDENTITY_REPO:-}; . "$1"; [ -z "$repo" ] || IDENTITY_REPO=$repo; shift; fn=${1#identity_}; shift
-    case $fn in
-      java_words) printf "%s\n" "${IDENTITY_JAVA[@]}"; exit ;;
-      log) identity_log "$@"; exit ;;
-      push_measure_branch) identity_push_measure_branch "$@"; rc=$?; echo "$MEASURE_PUSH_ERROR"; exit "$rc" ;;
-    esac
-    if declare -F "identity_$fn" > /dev/null; then "identity_$fn" "$@"; else "$fn" "$@"; fi' _ "$here/identity-tools.sh-legacy" "$command" "$@"
-fi
+if [ "${KINOWO_IDENTITY_TOOLS_LEGACY:-}" = 1 ] && [ -r "$here/identity-tools.sh-legacy" ]; then exec bash "$here/identity-tools.sh-legacy" "$@"; fi
 exec python3 -I -B "$here/identity_tools_cli.py" "$@"
