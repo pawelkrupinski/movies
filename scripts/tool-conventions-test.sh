@@ -17,8 +17,10 @@ gh_release_public() { "$CONVENTIONS" gh-release-public "$@"; }
 gh_rate_limit_wait() { "$CONVENTIONS" gh-rate-limit-wait "$@"; }
 die() { TOOL_NAME=${TOOL_NAME:-} DIE_STATUS=${DIE_STATUS:-1} "$CONVENTIONS" die "$@"; exit $?; }
 usage_error() { TOOL_NAME=${TOOL_NAME:-} "$CONVENTIONS" usage-error "$@"; exit $?; }
-# (a function exported to the cases would reach the frozen library's own bash too: they take it as text, `eval "$FUNCTIONS"`)
+# (a function exported to the cases would reach the frozen library's own bash too: they take it as text, `eval "$FUNCTIONS"`;
+# in a variable, not an argument: script(1) on Linux runs its command through dash, which reads no $'...' a multi-line word is quoted as)
 FUNCTIONS=$(declare -f bounded gh_download gh_release_public gh_rate_limit_wait die usage_error)
+export FUNCTIONS
 
 printf '\033[36m▸\033[0m tool-conventions\n'
 work="$(mktemp -d)"
@@ -34,7 +36,7 @@ lib() { # <shell line> -> its stdout and stderr, then "exit=<status>"; run with 
   local status
   rm -f "$work/stall"
   STUB="$work" PATH="$work/bin:$PATH" STALL_REPORT_FILE="$work/stall" BOUNDED_ON_TIMEOUT="$REPO_ROOT/scripts/stall-report.sh" \
-    bounded "$CASE_BOUND" bash -c 'eval "$2"; TOOL_NAME=demo; eval "$1"' _ "$1" "$FUNCTIONS" 2>&1
+    bounded "$CASE_BOUND" bash -c 'eval "$FUNCTIONS"; TOOL_NAME=demo; eval "$1"' _ "$1" 2>&1
   status=$?
   [ ! -e "$work/stall" ] || { echo "lib: stalled past ${CASE_BOUND}s: $1"; cat "$work/stall"; } >&2
   echo "exit=$status"
@@ -67,11 +69,11 @@ check "bounded with a whole number runs the command" "ok|exit=0" "$(lib 'bounded
 in_terminal() { # [ctrl-c] <shell line> -> what the terminal showed, \r dropped
   local interrupt=""; [ "$1" = ctrl-c ] && { interrupt=1; shift; }
   rm -f "$work/ready" "$work/done" "$work/shell"
-  local line='echo $$ > "$2/shell"; eval "$3"; TOOL_NAME=demo; '"$1"'; touch "$2/done"' run
+  local line='echo $$ > "$2/shell"; eval "$FUNCTIONS"; TOOL_NAME=demo; '"$1"'; touch "$2/done"' run
   if grep -q util-linux <<<"$(script -V 2>&1)"; then
-    run=(script -qec "$(printf '%q ' bash -c "$line" _ "$CONVENTIONS" "$work" "$FUNCTIONS")" /dev/null)
+    run=(script -qec "$(printf '%q ' bash -c "$line" _ "$CONVENTIONS" "$work")" /dev/null)
   else
-    run=(script -q /dev/null bash -c "$line" _ "$CONVENTIONS" "$work" "$FUNCTIONS")
+    run=(script -q /dev/null bash -c "$line" _ "$CONVENTIONS" "$work")
   fi
   { for _ in $(seq 1 $((SPEC_HANG_BOUND * 10))); do
       [ -e "$work/done" ] && break
