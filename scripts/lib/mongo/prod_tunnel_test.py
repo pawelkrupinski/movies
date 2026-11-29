@@ -9,8 +9,10 @@ import socket
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mongo import port_probe, prod_tunnel  # noqa: E402
@@ -74,6 +76,101 @@ class CommandLineTest(unittest.TestCase):
     def test_a_bad_command_line_is_a_usage_error(self) -> None:
         self.assertEqual(64, self.run_main(["uri"], {})[0])
         self.assertEqual(64, self.run_main(["uri", "--pid", "9"], {"PROD_TUNNEL_PORT": "1"})[0])
+
+
+class FilePorts:
+    """A port answers once the fake ssh has touched its file (or `taken` says it always does): no socket, no nc."""
+
+    def __init__(self, directory: str, taken: tuple = ()) -> None:
+        self.directory = directory
+        self.taken = taken
+
+    def answers(self, port: str) -> bool:
+        return port in self.taken or os.path.exists(os.path.join(self.directory, "open-" + port))
+
+
+class TunnelledCommandTest(unittest.TestCase):
+    """`run` and `with`, on a fake ssh and a fake mongosh: no network, no prod, no real forward."""
+    PROD = "mongodb://u:p@10.20.0.13:27017/kinowo?authSource=admin"
+
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.bin = os.path.join(self.dir.name, "bin")
+        os.mkdir(self.bin)
+        self.stub("ssh", f'echo "$*" >> {self.dir.name}/ssh-args\n'
+                         f'while [ "$1" != -L ]; do shift; done; touch {self.dir.name}/open-"${{2%%:*}}"\nexec sleep 30')
+        self.stub("mongosh", "exit 0")
+        patched = mock.patch.dict(os.environ, {"PATH": self.bin + os.pathsep + os.environ["PATH"]})
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def stub(self, name: str, body: str) -> None:
+        path = os.path.join(self.bin, name)
+        with open(path, "w") as f:
+            f.write("#!/bin/sh\n" + body + "\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+    def invoke(self, argv: list, env: dict, taken: tuple = ()) -> tuple:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = prod_tunnel.main(argv, FilePorts(self.dir.name, taken), {"PROD_TUNNEL_PORT": "27555", **env},
+                                    lambda _seconds: time.sleep(0.1))
+        return code, out.getvalue(), err.getvalue()
+
+    def read(self, name: str) -> str:
+        with open(os.path.join(self.dir.name, name)) as f:
+            return f.read()
+
+    def seen(self) -> list:
+        return ["sh", "-c", f'printf "%s|%s|%s" "$V" "${prod_tunnel.CALLER_URI}-gone" "$PROD_TUNNEL_PORT" > {self.dir.name}/seen; exit 3']
+
+    def test_run_gives_the_command_a_tunnel_of_its_own_and_its_status_back(self) -> None:
+        code, out, err = self.invoke(["run", "t", "V", *self.seen()], {prod_tunnel.CALLER_URI: self.PROD})
+        self.assertEqual((3, ""), (code, err))
+        self.assertIn("opening ssh tunnel to prod Mongo (root@178.105.221.61) on :27555", out)
+        self.assertEqual("mongodb://u:p@127.0.0.1:27555/kinowo?authSource=admin&directConnection=true|-gone|27555", self.read("seen"))
+        args = self.read("ssh-args")
+        self.assertIn("-L 27555:127.0.0.1:27017", args)
+        for option in ("ControlMaster=no", "ControlPath=none", "BatchMode=yes", "ExitOnForwardFailure=yes"):
+            self.assertIn("-o " + option, args)
+
+    def test_the_target_is_the_environments_when_set(self) -> None:
+        self.invoke(["run", "t", "V", "true"], {prod_tunnel.CALLER_URI: self.PROD, "KINOWO_MONGO_SSH": "root@rescue"})
+        self.assertTrue(self.read("ssh-args").rstrip().endswith("root@rescue"))
+
+    def test_an_ssh_that_exits_at_once_is_reported_with_its_code(self) -> None:
+        self.stub("ssh", "exit 255")
+        code, _out, err = self.invoke(["run", "t", "V", "true"], {prod_tunnel.CALLER_URI: self.PROD})
+        self.assertEqual(1, code)
+        self.assertIn("ssh to root@178.105.221.61 exited (code 255) before prod answered", err)
+        self.assertIn("prod Mongo unreachable", err)
+
+    def test_a_port_held_with_a_dead_backend_is_never_ssh_d_over(self) -> None:
+        self.stub("mongosh", "exit 1")
+        code, _out, err = self.invoke(["run", "t", "V", "true"], {prod_tunnel.CALLER_URI: self.PROD}, taken=("27555",))
+        self.assertEqual(1, code)
+        self.assertIn(":27555 is held by another process but prod does NOT answer through it.", err)
+        self.assertFalse(os.path.exists(os.path.join(self.dir.name, "ssh-args")))
+
+    def test_with_both_puts_both_uris_on_one_tunnel_and_its_lines_on_stderr(self) -> None:
+        root = "mongodb://r:p@10.20.0.13:27017/admin"
+        env = {"MONGODB_URI": self.PROD, "MONGO_ROOT_URI": root}
+        show = f'printf "%s %s %s" "$MONGODB_URI" "$MONGO_ROOT_URI" "$MONGODB_DB" > {self.dir.name}/seen'
+        code, out, err = self.invoke(["with", "--both", "sh", "-c", show], env)
+        self.assertEqual((0, ""), (code, out))
+        self.assertIn("opening ssh tunnel", err)
+        self.assertEqual("mongodb://u:p@127.0.0.1:27555/kinowo?authSource=admin&directConnection=true "
+                         "mongodb://r:p@127.0.0.1:27555/admin?directConnection=true kinowo", self.read("seen"))
+        self.assertEqual(1, self.read("ssh-args").count("\n"))
+
+    def test_a_command_that_is_not_there_is_a_127(self) -> None:
+        self.assertEqual(127, self.invoke(["with", "no-such-command-here"], {"MONGODB_URI": self.PROD})[0])
+
+    def test_a_missing_uri_or_command_is_a_usage_error(self) -> None:
+        self.assertEqual(64, self.invoke(["run", "t", "V", "true"], {})[0])
+        self.assertEqual(64, self.invoke(["with", "true"], {})[0])
+        self.assertEqual(64, self.invoke(["with", "--root"], {"MONGO_ROOT_URI": self.PROD})[0])
 
 
 if __name__ == "__main__":
