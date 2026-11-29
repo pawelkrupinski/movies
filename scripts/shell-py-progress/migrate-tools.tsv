@@ -7,7 +7,7 @@
 3	scripts/ci/identity-takes-check.sh	
 4	scripts/identity-measure	
 5	scripts/sbt-warm	
-6	scripts/identity-tools.sh	
+6	scripts/identity-tools.sh	scripts/identity-tools
 7	scripts/identity-what-if	
 8	scripts/identity-drift-ci	
 9	scripts/identity-slice	

@@ -1,7 +1,7 @@
 """What every part of identity-what-if (scripts/identity_what_if_cli.py) shares: the options, the environment it runs
 in and hands on, the injected runner, clock and sleeper, its log (`[identity-what-if +Ns] ...`, the seconds since it
 started) and its HARNESS ERROR, the files it keys its sides by (TOOL_FILES), and the calls it makes of the shell
-library it still shares with the other identity tools (scripts/identity-tools.sh, through scripts/lib/processes/tool_shell.py),
+library it still shares with the other identity tools (scripts/identity-tools, through scripts/lib/processes/tool_shell.py),
 of git and of scripts/identity_what_if.py."""
 from __future__ import annotations
 
@@ -22,8 +22,7 @@ from identity_what_if_cli_options import Options  # noqa: E402
 
 TOOL = "identity-what-if"
 REPO = os.path.dirname(HERE)
-IDENTITY_TOOLS = "scripts/identity-tools.sh"
-# the files the kept sides are keyed by, dropped into every ref's tree (identity-tools.sh's identity_tree): this
+# the files the kept sides are keyed by, dropped into every ref's tree (scripts/identity-tools's identity_tree): this
 # checkout's, so a ref from before the tool works
 TOOL_FILES = (
     "worker/src/test/scala/services/identity/OlderRefs.scala", "worker/src/test/scala/services/identity/WhatIfResolve.scala",
@@ -37,7 +36,7 @@ TOOL_FILES = (
 # entry points' imports (harness/tooling_closure.py), so a module split out of the tool is covered without a list edit;
 # what no import reaches (the shell entry, the shell library, the publisher the tool runs) is listed
 OWN_ENTRIES = ("scripts/identity_what_if_cli.py", "scripts/identity_what_if.py")
-OWN_EXTRA = ("scripts/identity-what-if", IDENTITY_TOOLS)
+OWN_EXTRA = ("scripts/identity-what-if", "scripts/identity-tools", "scripts/identity_tools_cli.py")
 
 
 def own_files(repo: str) -> List[str]:
@@ -53,7 +52,7 @@ class Exit(BaseException):
 
 
 def tools_hash(repo: str, files: Sequence[str]) -> str:
-    """identity-tools.sh's identity_tools_hash: each file's name and contents (nothing for a missing one), 12 hex."""
+    """scripts/identity-tools's identity_tools_hash: each file's name and contents (nothing for a missing one), 12 hex."""
     digest = hashlib.sha1()
     for name in files:
         digest.update(name.encode() + b"\n")
@@ -105,21 +104,16 @@ class Context:
     def knob(self, name: str, default: str) -> str:
         return self.env.get(name) or default
 
-    def prelude(self) -> str:
-        """Sourced identity-tools.sh logging as this tool does: its name and its seconds."""
-        return (f'IDENTITY_TOOL={TOOL}; SECONDS={self.elapsed()}; '
-                f'identity_log() {{ echo "[{TOOL} +${{SECONDS}}s] $*" >&2; }}')
-
     def shell(self, function: str, args: Sequence[str]) -> tool_process.Captured:
-        """An identity-tools.sh function: its stdout the answer, its stderr passed on."""
-        return tool_shell.shell_function(self.runner, self.env, IDENTITY_TOOLS, function, args, prelude=self.prelude())
+        """A scripts/identity-tools command: its stdout the answer, its stderr passed on."""
+        return tool_shell.identity_capture(self.runner, self.env, TOOL, function, args)
 
     def shell_logged(self, function: str, args: Sequence[str], log: str) -> int:
-        """An identity-tools.sh function, its stdout and stderr into `log`."""
+        """A scripts/identity-tools command, its stdout and stderr into `log`."""
         return self.runner.run(self.shell_command(function, args, log))
 
     def shell_command(self, function: str, args: Sequence[str], log: Optional[str] = None) -> tool_process.Command:
-        return tool_shell.shell_command(self.env, IDENTITY_TOOLS, function, args, prelude=self.prelude(), log=log)
+        return tool_shell.identity_command(self.env, TOOL, function, args, log=log)
 
     def capture(self, argv: Sequence[str], cwd: Optional[str] = None) -> tool_process.Captured:
         """`$(command)`: its stdout, its stderr passed on."""

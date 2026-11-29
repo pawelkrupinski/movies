@@ -42,7 +42,7 @@ MAX_AGE_HOURS = 48
 
 def successful_runs(workflow, repo):
     """The workflow's successful runs on main, newest first by creation time (a status-filtered listing is not in
-    creation order: identity_newest_recording in scripts/identity-tools.sh)."""
+    creation order: identity_newest_recording in scripts/identity-tools)."""
     out = gh_bounded.gh(["run", "list", "-R", repo, "--workflow", workflow, "--status", "success", "--branch", "main",
                          "-L", "50", "--json", "databaseId,createdAt"])
     runs = [(r["databaseId"], parsed(r["createdAt"])) for r in json.loads(out or "[]")]

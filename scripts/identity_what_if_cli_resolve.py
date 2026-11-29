@@ -1,8 +1,8 @@
-"""RESOLVING A SIDE (scripts/identity_what_if_cli.py): a ref's tree laid out once (identity-tools.sh's identity_tree,
+"""RESOLVING A SIDE (scripts/identity_what_if_cli.py): a ref's tree laid out once (scripts/identity-tools's identity_tree,
 this checkout's tool files dropped in) and compiled once (identity_classpath), and services.identity.WhatIfResolve run
 over it -- through the tree's KEPT JVM (one per tree and code, started when none is, its JVM slot held by its keeper:
 `--keep-served`), or a JVM of its own under a slot (--no-serve, and every whole side). Every JVM sequence that takes a
-slot is identity-tools.sh's (identity_java_slotted, identity_kept_jvm_start, identity_kept_jvm_request): a slot is a
+slot is scripts/identity-tools's (identity_java_slotted, identity_kept_jvm_start, identity_kept_jvm_request): a slot is a
 lock its process holds, never this one's."""
 from __future__ import annotations
 

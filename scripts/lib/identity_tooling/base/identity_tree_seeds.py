@@ -1,4 +1,4 @@
-"""THE NEAREST COMPILED TREE (scripts/lib; identity-tools.sh's identity_seed_distance and identity_nearest_compiled): a
+"""THE NEAREST COMPILED TREE (scripts/lib; scripts/identity-tools's identity_seed_distance and identity_nearest_compiled): a
 fresh worktree has nothing compiled, and seeded from the nearest compiled code (APFS clones, no copy) a new ref compiled
 only what it changed instead of all 1,766 sources (108 s idle and ~10 min with five agents compiling beside it,
 2026-10-15).

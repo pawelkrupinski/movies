@@ -49,7 +49,7 @@ served take beside each.
                  each side's model takes (the base's every family, the head's re-resolved ones), diffed as the measure
                  diffs its final stage
 
-HOW. Each ref's sources are laid out once under the shared cache (scripts/identity-tools.sh's identity_tree, this
+HOW. Each ref's sources are laid out once under the shared cache (scripts/identity-tools's identity_tree, this
 checkout's WhatIfResolve.scala and MemoLookups.scala dropped in, so a ref from before the tool works) and compiled once.
 The base resolves every family (services.identity.WhatIfResolve: takes, rule ids, block keys, prod's served take) in a
 JVM of its own, and the side is KEPT on disk, keyed by the base's sha, the tool files and the snapshot moment: a repeat

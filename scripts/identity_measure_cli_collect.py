@@ -1,5 +1,5 @@
 """COLLECTING a run for identity-measure (scripts/identity_measure_cli.py): its identity-takes-<cc> artifacts downloaded
-once into the shared cache (under identity-tools.sh's identity_locked: two agents collecting one run never download
+once into the shared cache (under scripts/identity-tools's locked: two agents collecting one run never download
 into, or read, the same directory at once), its takes rows' conclusions, the classification with the head's
 judgements (or the checkout's, for --run), and where its time went."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Optional
 
 from cli import tool_countries
 from processes import tool_shell
-from identity_measure_cli_context import IDENTITY_TOOLS, JUDGEMENTS, TAKES_ROW_JQ, Context, Die, say
+from identity_measure_cli_context import JUDGEMENTS, TAKES_ROW_JQ, Context, Die, say
 from identity_measure_cli_results import read_stripped
 
 # Run under the lock (scripts/tool-conventions's gh-download: bounded, a failed read asked again; absent, its 3, a
@@ -78,7 +78,7 @@ class Collector:
     def download(self, run: str) -> bool:
         script = DOWNLOAD.format(cache=shlex.quote(self.c.measured(run)), timeout=int(self.c.gh_timeout), run=run,
                                  conventions=shlex.quote(os.path.join(tool_shell.ROOT, tool_shell.CONVENTIONS)))
-        return self.c.shell(IDENTITY_TOOLS, "identity_locked", [f"measure-{run}", "eval", script]).code == 0
+        return self.c.identity("locked", [f"measure-{run}", "bash", "-c", script]).code == 0
 
     def judgements(self, commit: str, path: str, checkout: bool) -> None:
         top = (self.c.git.out("rev-parse", "--show-toplevel", quiet=True) or "").strip()

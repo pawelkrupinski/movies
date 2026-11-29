@@ -1,5 +1,5 @@
 """THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's
-KINOWO_COUNTRIES and country_flag, identity-tools.sh's identity_country_code / _name).
+KINOWO_COUNTRIES and country_flag, scripts/identity-tools's identity_country_code / _name).
 
   CODES                        ("pl", "de", "uk", "us", "es")
   code("germany") -> "de"      a country's code from its name (a job's `(germany)`); anything else passes through

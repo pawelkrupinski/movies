@@ -1,5 +1,5 @@
 """THE VERDICT RECORD (scripts/identity_what_if_cli.py): a line a country finished, under (head, base), written by
-identity-tools.sh's what_if_record_verdict (scripts/identity-measure's what-if gate reads it, scripts/identity_stamp_carry.py
+scripts/identity-tools's what_if_record_verdict (scripts/identity-measure's what-if gate reads it, scripts/identity_stamp_carry.py
 carries a stamp by it): the verdict, the takes moved (the model's and the final diff's rows), the mode (whole or
 selected, final or model-only) and the run's PUBLISHED asset -- after every country the run uploads its lines so far
 and the takes diffs behind them to the identity-what-if-verdicts release (identity_stamp_carry.py publish), best effort.
@@ -19,7 +19,7 @@ from processes import tool_python  # (scripts/lib, too)
 
 
 def record(ctx: Context, head: str, base: str, cc: str, verdict: str, *more: str) -> None:
-    """identity-tools.sh's what_if_record_verdict: <takes diff> [<takes moved> <mode> <published asset>]."""
+    """scripts/identity-tools's what_if_record_verdict: <takes diff> [<takes moved> <mode> <published asset>]."""
     ctx.shell("what_if_record_verdict", [head, base, cc, verdict, *more])
 
 

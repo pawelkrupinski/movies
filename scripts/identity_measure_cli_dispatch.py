@@ -10,7 +10,7 @@ from identity_tooling.ci import identity_dispatch
 import ci_wait
 from vcs import tool_dispatch
 from identity_measure_cli_collect import Collector
-from identity_measure_cli_context import IDENTITY_TOOLS, Context, Die, Exit, say
+from identity_measure_cli_context import Context, Die, Exit, say
 from identity_measure_cli_paths import TakePaths
 from identity_measure_cli_recordings import Recordings
 from identity_measure_cli_results import Results
@@ -31,7 +31,7 @@ def what_if_gate(c: Context) -> None:
     if why:
         say(f"WHAT-IF SKIPPED (--no-what-if): {why} -- name it in your report")
         return
-    done = c.shell(IDENTITY_TOOLS, "what_if_verdicts", [s.commit, s.base])
+    done = c.identity("what-if-verdicts", [s.commit, s.base])
     if done.code == 0:
         say(f"what-if done for {s.commit[:9]} against {s.base[:9]}: {done.stdout.strip()}")
         return

@@ -64,7 +64,7 @@ class Runner:
         if argv[0] == "git":
             sha = argv[-1]
             return 0, f"{sha}{'0' * (40 - len(sha))}\tsubject of {sha}\n"
-        if argv[0] == "bash" and "identity_newest_recording" in argv[2]:
+        if argv[0].endswith("scripts/identity-tools") and argv[1] == "newest-recording":
             return self.newest
         if argv[0].endswith("label-lookup"):
             return 0, f"label of {argv[argv.index('--title') + 1]}\n"
@@ -189,8 +189,8 @@ class ReportTest(unittest.TestCase):
     def test_replay_defaults_to_the_newest_recording_holding_the_country_s_corpus(self):
         runner = Runner(logs=[GAINED])
         run(runner, "--replay")
-        newest = [a for a in runner.calls if a[0] == "bash"]
-        self.assertEqual([(a[-2].endswith("scripts/identity-tools.sh"), a[-1]) for a in newest], [(True, "de")])
+        newest = [a for a in runner.calls if a[0].endswith("scripts/identity-tools")]
+        self.assertEqual([(a[-2], a[-1]) for a in newest], [("newest-recording", "de")])
         slices = [a for a in runner.calls if a[0].endswith("identity-slice")]
         self.assertTrue(slices and all(a[a.index("--recording") + 1] == "38498856157" for a in slices))
 

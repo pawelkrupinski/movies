@@ -102,7 +102,7 @@ scripts/ci/close_mongo_tunnel.py
 # What the legs' scripts source or read by a computed name, which the generator below cannot follow: the recording
 # tunnel's paths, the identity tools' lib (IDENTITY_SBT), the takes check's report fields and judgements.
 scripts/ci/mongo_tunnel.py
-scripts/identity-tools.sh
+scripts/identity-tools
 scripts/ci/report_fields.py
 scripts/ci/identity_judgements.py
 # ...and the Python modules the migrated convergence scripts import (an import is no path the generator reads): the
@@ -269,6 +269,7 @@ scripts/identity_slice_cli_modes.py
 scripts/identity_slice_cli_options.py
 scripts/identity_slice_cli_run.py
 scripts/identity_slice_diff.py
+scripts/identity_tools_cli.py
 scripts/jvm-gate
 scripts/label-lookup
 scripts/local-mirror/freshness

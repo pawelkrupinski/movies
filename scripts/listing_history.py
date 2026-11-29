@@ -51,7 +51,7 @@ MIRROR_NEEDS = "identity_traces,identity_model_families,identity_listings"   # a
 LOG_LIMIT = 2000
 # the identity-slice every replay runs: another checkout's when this one's tool files no longer compile at old refs
 SLICE = machine.environment().get("LISTING_HISTORY_SLICE", os.path.join(REPO, "scripts", "identity-slice"))
-TOOLS = os.path.join(REPO, "scripts", "identity-tools.sh")
+TOOLS = os.path.join(REPO, "scripts", "identity-tools")
 DEPLOY_SLACK = 600   # a pod of the previous image logs on for a few minutes while the rollout passes
 
 
@@ -340,7 +340,7 @@ def _newest_recording(args: argparse.Namespace, run: Run) -> "Tuple[str, str]":
     run that holds this country's corpus). (recording, why not) -- one of them empty."""
     if args.recording:
         return args.recording, ""
-    code, text = run(["bash", "-c", '. "$0" && identity_newest_recording "$1"', TOOLS, args.cc], timeout=300)
+    code, text = run([TOOLS, "newest-recording", args.cc], timeout=300)
     recording = text.strip() if code == 0 else ""
     return recording, "" if recording else (text.strip().splitlines() or ["no answer"])[-1]
 

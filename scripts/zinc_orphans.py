@@ -7,7 +7,7 @@ Zinc deletes only the products it recorded: a .class written into */target/scala
 there forever, and shadows the real class wherever that directory comes first on a classpath. On 2026-10-18 23:16
 IntelliJ's JPS build (whose worker main module counts src/fixtures/scala as a source root, with sbt's classes/ as its
 output) wrote ~400 fixtures classes into the root checkout's worker/target/scala-3.9.0/classes; every checkout seeded
-from that build (scripts/sbt-warm, scripts/identity-tools.sh) got them too, and a measure died on
+from that build (scripts/sbt-warm, scripts/identity-tools) got them too, and a measure died on
 NoClassDefFoundError: modules/wiring/IdentityCutoverWiring$ -- a class renamed away the day before, named by an
 orphan UnmatchedClusters$ that shadowed fixtures-classes' current one.
 

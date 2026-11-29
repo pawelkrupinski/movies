@@ -108,9 +108,7 @@ class Drift:
         """The replay in this checkout, its stdout onto this tool's and into drift.out (`| tee`), its stderr into
         drift.log."""
         ctx = self.ctx
-        command = tool_shell.shell_command(ctx.env, "scripts/identity-tools.sh", "identity_java_slotted_to",
-                                           ["identity-slice", ctx.repo, "-", ctx.path("drift.log"), *java],
-                                           prelude="IDENTITY_TOOL=identity-slice")
+        command = ctx.command("identity_java_slotted_to", ["identity-slice", ctx.repo, "-", ctx.path("drift.log"), *java])
         sys.stdout.flush()
         with open(ctx.path("drift.out"), "wb") as out:
             proc = subprocess.Popen(list(command.argv), env=dict(command.env), stdout=subprocess.PIPE)

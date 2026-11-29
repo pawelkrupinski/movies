@@ -21,7 +21,7 @@ SearchQueryMarkersSpec / CinemaSlotInvariantsSpec findings it would raise. No re
             newer than that is reached by name (services.identity.OlderRefs; scripts/identity-slice-old-ref-test.sh)
 
 One JVM per ref; the compile is cached in $KINOWO_IDENTITY_CACHE (default ~/.cache/kinowo-identity), shared with
-scripts/identity-slice. The ref's tree and classpath come from identity-tools.sh through scripts/lib/identity_tooling/ci/identity_ref_trees.py
+scripts/identity-slice. The ref's tree and classpath come from scripts/identity-tools through scripts/lib/identity_tooling/ci/identity_ref_trees.py
 until that library moves. Tested by scripts/title_trace_test.py."""
 from __future__ import annotations
 

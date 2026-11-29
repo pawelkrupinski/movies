@@ -35,7 +35,7 @@ Verdicts, one line on stdout, and the exit status:
   (1) a recording, a download or the slice failed — the message says which
 
 Every download and compile is identity-slice's, shared through $KINOWO_IDENTITY_CACHE. Run it on the laptop under
-the heavy-build throttle like any slice (it starts one JVM). The recording's run and layout are still identity-tools.sh's
+the heavy-build throttle like any slice (it starts one JVM). The recording's run and layout are still scripts/identity-tools's
 (prod_latest_run, identity_recording, through tool_shell); the --wait's ETA and backoff tool_dispatch's."""
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ class Verdict(Exception):
 
 
 def log(line: str) -> None:
-    """identity-tools.sh's identity_log."""
+    """scripts/identity-tools's identity_log."""
     print(f"[{TOOL}] {line}", file=sys.stderr, flush=True)
 
 
@@ -311,8 +311,8 @@ class Repro:
         self.github = tool_github.GitHub(runner, self.env, env.get("KINOWO_GH") or "gh")
         self.mirror = Mirror(runner, self.env, o.cc, o.mirror)
 
-    def shell(self, library: str, function: str, args: Sequence[str]) -> Optional[str]:
-        done = tool_shell.shell_function(self.runner, self.env, library, function, args)
+    def shell(self, function: str, args: Sequence[str]) -> Optional[str]:
+        done = tool_shell.identity_capture(self.runner, self.env, TOOL, function, args)
         return done.stdout.strip() if done.code == 0 else None
 
     def latest_run(self) -> Optional[str]:
@@ -327,7 +327,7 @@ class Repro:
             latest = self.latest_run() or "0"
             RecordingWait(self.github, self.env, self.clock, self.sleep).wait(int(latest))
         run = self.recording_run()
-        fixtures = self.shell("scripts/identity-tools.sh", "identity_recording", [run, self.o.cc])
+        fixtures = self.shell("recording", [run, self.o.cc])
         if fixtures is None:
             return Verdict("FAILED", f"could not lay out recording {run} ({self.o.cc})", 1)
         key = self.listing(run, fixtures)

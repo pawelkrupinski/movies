@@ -27,7 +27,7 @@
 #   MONGODB_URI                      a THROWAWAY Mongo (default the local 28017 one)
 # When the corpus or a tree is absent, both come from ONE recording: the newest successful
 # "Record scrape fixtures" run holding the first country's corpus (or KINOWO_HARD_CLUSTERS_RECORDING),
-# its corpus and enrichment trees downloaded once into the shared cache (scripts/identity-tools.sh).
+# its corpus and enrichment trees downloaded once into the shared cache (scripts/identity-tools).
 # A recording that cannot be found or downloaded stops the script, naming it.
 #
 # Commit what it changes under test/resources/fixtures/corpus/ (hard-clusters-*) with
@@ -36,10 +36,8 @@ set -euo pipefail
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"  # its own path, read for the usage after the cd
 cd "$(dirname "$0")/.."
 
-# shellcheck disable=SC2034 # read by identity-tools.sh's identity_log
-IDENTITY_TOOL=hard-clusters
-# shellcheck source=scripts/identity-tools.sh
-. scripts/identity-tools.sh
+IDENTITY_TOOL=hard-clusters # read by scripts/identity-tools's log lines
+export IDENTITY_TOOL
 
 mode=${1:-}; shift || true
 MONGODB_URI=${MONGODB_URI:-$(scripts/tool-conventions local-mongo-uri)}
@@ -55,9 +53,9 @@ trap 'rm -rf "$scratch"' EXIT
 recorded() {
     local code=$1
     if [ -z "$run" ]; then
-        run=$(identity_newest_recording "$code") || { echo "[hard-clusters] no recording to fetch the $code inputs from (above)" >&2; exit 1; }
+        run=$(scripts/identity-tools newest-recording "$code") || { echo "[hard-clusters] no recording to fetch the $code inputs from (above)" >&2; exit 1; }
     fi
-    recorded=$(identity_recording "$run" "$code") || { echo "[hard-clusters] could not fetch recording $run's $code corpus and tree (above)" >&2; exit 1; }
+    recorded=$(scripts/identity-tools recording "$run" "$code") || { echo "[hard-clusters] could not fetch recording $run's $code corpus and tree (above)" >&2; exit 1; }
 }
 
 ensure_corpus() {

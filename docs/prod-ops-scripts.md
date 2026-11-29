@@ -6,7 +6,7 @@ into a doc. Snippets drift, get pasted into the wrong shell and cannot refuse. E
 
 ## The shape
 
-1. **One header comment** (the tool's usage, read by `-h` through `usage_from_header`, `scripts/tool-conventions.sh`):
+1. **One header comment** (the tool's usage, read by `-h` through `scripts/tool-conventions usage-from-header`):
    what each mode does, when to run it, what it refuses.
 2. **`set -euo pipefail`, then source `scripts/prod-ops.sh`.** It gives you:
    - `prod_ops_mode "$@"`: exactly one of `--check` / `--apply` (else usage, exit 2); sets `PROD_OPS_MODE`.

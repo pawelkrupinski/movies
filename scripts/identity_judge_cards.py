@@ -18,7 +18,7 @@ both disagreeing → wrong; scripts.JudgeEvidence.suggest). Everything else stay
   --live          read TMDB_API_KEY from the Touch ID vault when it is not set, for the records the capture never
                   read (default: TMDB_API_KEY if set, else those records stay unknown); --offline: never ask TMDB
 
-The capture, the judgements and the classpath come from identity-tools.sh (identity_capture, identity_judgements,
+The capture, the judgements and the classpath come from scripts/identity-tools (identity_capture, identity_judgements,
 identity_classpath, IDENTITY_JAVA) through scripts/lib/identity_tooling/ci/identity_ref_trees.py until that library moves. Tested by
 scripts/identity_judge_cards_test.py."""
 from __future__ import annotations

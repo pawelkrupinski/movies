@@ -56,7 +56,7 @@ usage: scripts/identity-measure [<commit-or-branch> | --head <commit>] [--base <
 
 THE WHAT-IF GATE (the owner's "what-if first", 2026-11-05; review 2026-11-06 P3: 40% of measure runs failed or were
 cancelled). Nothing is dispatched for a head with no scripts/identity-what-if verdict for the same head and base:
-what-if writes one line a country it finished (identity-tools.sh's what_if_record_verdict, under the head and base),
+what-if writes one line a country it finished (scripts/identity-tools's what_if_record_verdict, under the head and base),
 and this looks it up (a file read, no run). Without it the tool prints the what-if command and exits 2;
 `--no-what-if "<why>"` dispatches anyway and says so. A cached, reused or footprint answer dispatches nothing, so needs none.
 

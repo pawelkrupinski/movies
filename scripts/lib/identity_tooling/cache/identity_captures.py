@@ -1,4 +1,4 @@
-"""A CAPTURE FETCHED ONCE INTO THE SHARED CACHE (scripts/lib; identity-tools.sh's identity_capture and
+"""A CAPTURE FETCHED ONCE INTO THE SHARED CACHE (scripts/lib; scripts/identity-tools's identity_capture and
 identity_judgements): the identity capture of a country, from a run's artifact or a git ref, with the judgements that
 judge it.
 

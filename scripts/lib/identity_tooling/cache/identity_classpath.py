@@ -1,4 +1,4 @@
-"""A TREE'S WORKER TEST CLASSPATH COMPILED ONCE (scripts/lib; identity-tools.sh's identity_classpath and the compile it
+"""A TREE'S WORKER TEST CLASSPATH COMPILED ONCE (scripts/lib; scripts/identity-tools's identity_classpath and the compile it
 calls): sbt run over the tree only when a source is newer than the classpath kept in it, one sbt a tree at a time, under
 a JVM slot (jvm_gate.py).
 

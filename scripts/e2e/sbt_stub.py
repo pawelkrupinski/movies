@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 
 import e2e_world
 
-# The identity tools' own `sbt -batch <tasks>` (identity-tools.sh: no client, no server): the worker's classpath, and the
+# The identity tools' own `sbt -batch <tasks>` (scripts/identity-tools: no client, no server): the worker's classpath, and the
 # stamps task, whose three digests the SCENARIO controls through the tree's own files -- each stamp's digest is a hash of the
 # paths and text under identity/src/main/scala/e2e/<stamp>/, as the build's is of the sources it digests, so a commit that
 # moves a file or edits a line moves the digest, and one that touches nothing there leaves it.

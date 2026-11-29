@@ -47,7 +47,7 @@ class Options:
     mirror: str = ""
     labels: str = ""
     emit_drift: bool = False
-    fills: str = ""  # IDENTITY_FILLS, handed to identity-tools.sh's recording functions
+    fills: str = ""  # IDENTITY_FILLS, handed to scripts/identity-tools's recording functions
 
 
 def logical_cwd(env: Mapping[str, str]) -> str:

@@ -15,14 +15,14 @@ from typing import List, Optional, Tuple
 
 import tool_process
 from processes import tool_python
-from identity_measure_cli_context import HERE, IDENTITY_TOOLS, Context, say
+from identity_measure_cli_context import HERE, Context, say
 from identity_measure_cli_paths import TakePaths
 from identity_measure_cli_results import Results
 
 TITLE_RULES = "common/src/main/scala/services/titles/rules/"
 TRACE_CHECK = "testkit/src/main/scala/services/movies/NormalizerTraceCheck.scala"
 # testkit's runtime classpath in the head's tree, compiled once (sbt only when a source is newer, under a JVM slot),
-# then the JVM every identity tool runs in (identity-tools.sh's IDENTITY_JAVA), one word a line
+# then the JVM every identity tool runs in (scripts/identity-tools java-words), one word a line
 CLASSPATH = r'''tree=$1 cp=$1/target/identity-tools/testkit-classpath log=$1/target/identity-tools/testkit-sbt.log
 if ! [ -s "$cp" ] || [ -n "$(find "$tree/geodata/src" "$tree/common/src" "$tree/identity/src" "$tree/testkit/src" "$tree/build.sbt" -newer "$cp" -name '*.s*' -print -quit 2> /dev/null)" ]; then
   mkdir -p "$(dirname "$cp")"
@@ -34,7 +34,7 @@ if ! [ -s "$cp" ] || [ -n "$(find "$tree/geodata/src" "$tree/common/src" "$tree/
     grep -E '^/[^ ]*testkit/target/' "$log" | tail -n 1 > "$cp"
     [ -s "$cp" ] || { rm -f "$cp"; echo "identity-measure: footprint: no classpath in sbt's output ($log)" >&2; false; }
   fi
-fi && head -1 "$cp" && printf '%s\n' "${IDENTITY_JAVA[@]}"'''
+fi && head -1 "$cp" && "$IDENTITY_TOOLS" java-words'''
 
 
 def rule_path(path: str) -> bool:
@@ -170,11 +170,11 @@ class Footprint:
         given = self.c.env.get("IDENTITY_MEASURE_TRACE_CHECK")
         if given:
             return [given]
-        laid = self.c.shell(IDENTITY_TOOLS, "identity_tree", [self.c.state.commit, TRACE_CHECK])
+        laid = self.c.identity("tree", [self.c.state.commit, TRACE_CHECK])
         if laid.code != 0 or not laid.stdout.strip():
             say(f"footprint: could not lay out {self.c.state.commit[:9]} -- the full measure")
             return None
-        built = self.c.shell(IDENTITY_TOOLS, "eval", [CLASSPATH.replace("$1", shlex.quote(laid.stdout.strip().split("\n")[-1]))])
+        built = self.c.bash(CLASSPATH.replace("$1", shlex.quote(laid.stdout.strip().split("\n")[-1])))
         words = built.stdout.splitlines()
         if built.code != 0 or len(words) < 2:
             return None

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Purpose: What the local identity tools share (sourced): the recording cache, classpaths, countries
+# Purpose: The retired shell identity-tools library, kept as the KINOWO_IDENTITY_TOOLS_LEGACY=1 fallback of scripts/identity-tools until five real landings have passed
+# RETIRED (the owner, phase 3.2): scripts/identity-tools is the command now; this copy is frozen and runs only when KINOWO_IDENTITY_TOOLS_LEGACY=1
+# (scripts/identity-tools <command> runs its function of that name, dashes for underscores). Delete it with the switch after five clean landings.
 # What the local identity tools (identity-slice and its --explain, identity-judge-cards, venue-replay, title-trace,
 # recording-diff, hard-clusters.sh, listing-history) share: the shared cache, a recording or a capture downloaded once
 # into it, a ref's sources laid out once, a tree's worker test classpath compiled once. Sourcing it defines functions only: the shim of

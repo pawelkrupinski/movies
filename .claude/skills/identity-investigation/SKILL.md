@@ -174,7 +174,7 @@ take, or the corpus), `--recording RUN --head REF` (a CI recording through CI's 
   verdict carries a stamp, and it costs about the base side again (ES 18 s; most resolver changes select ALL anyway).
   `--selection` keeps the narrow resolve (its verdict carries nothing); `--verify` still checks a selection.
 - **Required before a CI measure (2026-11-06).** Each country what-if finishes is recorded under (head, base)
-  (`identity-tools.sh`'s `what_if_record_verdict`; a `.` head counts as its commit only with no uncommitted edits), and
+  (`scripts/identity-tools`'s `what_if_record_verdict`; a `.` head counts as its commit only with no uncommitted edits), and
   `scripts/identity-measure` -- `identity-landing-check` through it -- refuses to push or dispatch without that record
   (a file lookup, well under a second), printing the exact `scripts/identity-what-if --base <base> --head <head> <ccs>`
   to run. Commit first, then what-if that commit (`--head <sha>`, or `.` on a clean checkout), against the base the

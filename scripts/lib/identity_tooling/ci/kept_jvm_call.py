@@ -1,4 +1,4 @@
-"""ONE REQUEST TO A KEPT JVM (scripts/lib; identity-tools.sh's kept_jvm_call): tools.KeptJvm's framing -- the args
+"""ONE REQUEST TO A KEPT JVM (scripts/lib; scripts/identity-tools's kept_jvm_call): tools.KeptJvm's framing -- the args
 NUL-separated behind their length -- on its unix socket, the answer on stdout as it streams.
 
   python3 -I -B scripts/lib/identity_tooling/ci/kept_jvm_call.py <socket> <args...>

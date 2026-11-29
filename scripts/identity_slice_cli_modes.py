@@ -137,7 +137,7 @@ class Modes:
         return self.ctx.env.get("KINOWO_REPO") or "pawelkrupinski/movies"
 
     def gh(self, bound: str, default: str, *args: str) -> Optional[str]:
-        """identity-tools.sh's identity_gh: gh, ended once it outlasts its bound; None when it failed."""
+        """scripts/identity-tools's identity_gh: gh, ended once it outlasts its bound; None when it failed."""
         done = self.ctx.capture([self.ctx.knob("KINOWO_GH", "gh"), *args], timeout=float(self.ctx.knob(bound, default)))
         return done.stdout if done.code == 0 else None
 

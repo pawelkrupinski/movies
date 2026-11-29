@@ -8,7 +8,7 @@
 # usage: takes-skip-proof.sh --out <differ.tsv> <trace.jsonl.gz>     env: TAKES_SKIP_PROOF_ROOT (default: this checkout)
 set -uo pipefail
 root=${TAKES_SKIP_PROOF_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-# identity-tools.sh's IDENTITY_SBT and IDENTITY_JAVA, its locale flags and all: a title read under another default locale
+# scripts/identity-tools's IDENTITY_SBT and IDENTITY_JAVA, its locale flags and all: a title read under another default locale
 # can read otherwise (not sourced: it reaches the laptop tooling, none of which this needs)
 locale=(-Duser.language=en -Duser.country=US)
 sbt_cmd=(sbt "${locale[@]/#/-J}")

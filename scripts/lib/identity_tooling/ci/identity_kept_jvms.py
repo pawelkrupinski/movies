@@ -1,7 +1,7 @@
 """The kept JVMs of the identity tools in Python (identity-what-if's and identity-slice's): each a JVM started once and
 asked again over a unix socket, its files `<key>.pid`, `.sock`, `.tree`, `.log`, `.keeper.log` in one directory of the
 shared cache -- and the file and process helpers their callers share. What starts a kept JVM and holds its JVM slot is
-scripts/identity-tools.sh's (identity_kept_jvm_start, identity_kept_jvm_keep), through scripts/lib/processes/tool_shell.py.
+scripts/identity-tools's (identity_kept_jvm_start, identity_kept_jvm_keep), through scripts/lib/processes/tool_shell.py.
 
   KeptJvmFiles(runner, env, log, directory, pattern)  the directory's JVMs, each told by `pattern` in its command line
   read(path), remove(*paths), is_socket(path), alive(pid), tail_to_stderr(path, n)"""
@@ -105,7 +105,7 @@ class KeptJvmFiles:
 
     def start(self, shell: Callable[[str, Sequence[str]], object], label: str, tree: str, key: str, keeper: str,
               java: Sequence[str]) -> str:
-        """A kept JVM of <tree> started under <key> (identity-tools.sh's identity_kept_jvm_start, its JVM slot handed
+        """A kept JVM of <tree> started under <key> (scripts/identity-tools's identity_kept_jvm_start, its JVM slot handed
         to `<keeper> --keep-served <pid>`), its tree noted beside it: the JVM's pid."""
         shell("identity_kept_jvm_start", [label, tree, self.path(key, ".log"), self.path(key, ".pid"),
                                           self.path(key, ".keeper.log"), keeper, *java])

@@ -20,7 +20,7 @@ current code — <cc>.inputs, stamped by each capture, names the same recording 
 the code deciding them (scripts.IdentityCapture.DecisionInputs) — and captures otherwise.
 
 What a capture does (scripts.IdentityCapture, worker/src/test/scala/scripts, does the work):
-  1. finds the newest successful "Record scrape fixtures" run (identity-tools.sh's identity_newest_recording, passed
+  1. finds the newest successful "Record scrape fixtures" run (scripts/identity-tools's newest-recording, passed
      on as $KINOWO_IDENTITY_NEWEST_RECORDING) and fetches its corpora (artifact
      scrape-fixtures-<cc>) and the enrichment trees recorded with them (release convergence-fixtures,
      enrichment-<cc>-<run>.tar.*) into $KINOWO_IDENTITY_CAPTURE_WORK (default target/identity-capture),
@@ -114,8 +114,7 @@ class Capture:
         leaves it unset: the JVM keeps the downloads it has and fails a country with none."""
         if self.o.dry:
             return
-        done = tool_shell.shell_function(self.runner, self.env, "scripts/identity-tools.sh",
-                                         "identity_newest_recording", [])
+        done = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "newest-recording", [])
         if done.code == 0:
             self.env[NEWEST] = done.stdout.strip()
         else:
@@ -132,8 +131,7 @@ class Capture:
             self.env, log=log))
         if compiled != 0:
             return self.failed(log, "sbt failed to compile the integration classpath (log above)")
-        line = tool_shell.shell_function(self.runner, self.env, "scripts/identity-tools.sh", "identity_classpath_line",
-                                         [log]).stdout.strip()
+        line = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "classpath-line", [log]).stdout.strip()
         with open(os.path.join(self.work, "classpath"), "w") as f:
             f.write(line + "\n" if line else "")
         classes = [entry for entry in line.split(":") if CAPTURE_CLASSES.search(entry)]

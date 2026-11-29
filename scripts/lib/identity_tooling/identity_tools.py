@@ -1,4 +1,4 @@
-"""WHAT THE LOCAL IDENTITY TOOLS SHARE, THE FUNCTIONS OF scripts/identity-tools.sh THAT NEED NO CALLING SHELL (scripts/lib;
+"""WHAT THE LOCAL IDENTITY TOOLS SHARE, THE FUNCTIONS OF scripts/identity-tools THAT NEED NO CALLING SHELL (scripts/lib;
 identity-slice and its --explain, identity-judge-cards, venue-replay, title-trace, recording-diff, hard-clusters.sh and
 listing-history, through the shim's functions of the same names): the shared cache, a recording or a capture downloaded
 once into it, a ref's sources laid out once, a tree's worker test classpath compiled once.

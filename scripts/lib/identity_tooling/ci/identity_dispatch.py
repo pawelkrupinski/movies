@@ -1,4 +1,4 @@
-"""A COMMIT MEASURED ON CI, the steps the identity tools share (scripts/lib; identity-tools.sh's identity_measure_branch,
+"""A COMMIT MEASURED ON CI, the steps the identity tools share (scripts/lib; scripts/identity-tools's identity_measure_branch,
 identity_main_ci_over and identity_push_measure_branch, and the retired identity_dispatch_measure and
 identity_record_dispatch, whose rules these are): the commit pushed to a fresh `measure/<user>/<short sha>[-<tag>]-<random>` branch (the pre-push hook checks
 nothing on a measure/ ref, and the run deletes it as its last job), a workflow dispatched on it, its run found by the
@@ -11,7 +11,7 @@ pushed commit and recorded as this machine's (agentctl dispatch record: a branch
                                          git fails
     .main_ci_fetched_over(remote, commit, prefix) the same after fetching <remote>/main; raises DispatchFailed
     .push(remote, commit, branch)        None pushed, else the remote's reason; one measure/ push of this machine at a
-                                         time (identity-tools.sh's lock, which the shell tools share: kept there)
+                                         time (scripts/identity-tools's lock, which the shell tools share: kept there)
     .dispatch(workflow, branch, push, purpose, args) the run id, or raises DispatchFailed saying why"""
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ import tool_git
 import tool_process
 from processes import tool_shell
 
-IDENTITY_TOOLS = "scripts/identity-tools.sh"
 
 
 class DispatchFailed(Exception):
@@ -75,8 +74,7 @@ class MeasureCi:
         return push
 
     def push(self, remote: str, commit: str, branch: str) -> Optional[str]:
-        done = tool_shell.shell_function(self.runner, self.env, IDENTITY_TOOLS, "identity_push_measure_branch",
-                                         [remote, commit, branch], then='echo "$MEASURE_PUSH_ERROR"')
+        done = tool_shell.identity_capture(self.runner, self.env, "identity", "push-measure-branch", [remote, commit, branch])
         return None if done.code == 0 else done.stdout.strip()
 
     def dispatch(self, workflow: str, branch: str, push: str, purpose: str, args: Sequence[str]) -> str:

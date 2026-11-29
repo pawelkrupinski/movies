@@ -1,4 +1,4 @@
-"""A RECORDING DOWNLOADED ONCE INTO THE SHARED CACHE (scripts/lib; identity-tools.sh's identity_recording,
+"""A RECORDING DOWNLOADED ONCE INTO THE SHARED CACHE (scripts/lib; scripts/identity-tools's identity_recording,
 identity_recording_cached, identity_newest_recording and identity_recording_run): a "Record scrape fixtures" run's
 corpus/ and enrichment-<cc>/ (with `corpus`: the scrape corpus alone), fetched by scripts/identity-fetch-recording.sh,
 one download of a run's country at a time across agents. With IDENTITY_FILLS (the fill assets a hermetic leg laid over

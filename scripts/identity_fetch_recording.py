@@ -15,7 +15,7 @@ and scripts/convergence-local.sh fetch only the newest (or pinned) recording, in
                  answers that leg read. A named fill the release does not hold fails the fetch.
 
 Each country's corpus is laid out LAST, its cinema-scrapes-<cc>.json.gz moved in by a rename: that file
-there means the country is laid out whole (identity_recorded in scripts/identity-tools.sh, which
+there means the country is laid out whole (identity_recorded in scripts/identity-tools, which
 calls this one download at a time). Every gh download goes through scripts/tool-conventions's gh-download: bounded
 (KINOWO_IDENTITY_DOWNLOAD_TIMEOUT seconds, default 1800) and a failed read asked again (GH_DOWNLOAD_ATTEMPTS).
 

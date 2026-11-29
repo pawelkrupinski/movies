@@ -197,7 +197,7 @@ class WhatIfCase(cli_harness.ToolCase):
             f.write(f"key\tprod\tbasis\n{KEY}\t{final}\t-\n")
 
     def verdict_lines(self, head: str, base: str) -> List[str]:
-        """The verdict record's lines of (head, base) (identity-tools.sh's what_if_verdicts_file)."""
+        """The verdict record's lines of (head, base) (scripts/identity-tools's what_if_verdicts_file)."""
         f = self.path("cache/what-if-verdicts", f"{self.c[head]}-{self.c[base]}.tsv")
         return open(f).read().splitlines() if os.path.exists(f) else []
 

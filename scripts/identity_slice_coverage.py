@@ -19,7 +19,7 @@ main red twice that way (#2180, the Halstead and Keswick cases).
 Runs in this checkout's warm sbt (scripts/sbt-warm; IDENTITY_SLICE_COVERAGE_SBT names another, for its test): ~30 s
 over the ~110 slices once compiled (~2.5 min on a loaded laptop). The pre-push hook's identity area runs it before the area's specs
 (scripts/hooks/local-tests.txt's `identity first` line), so every missing answer is named before a push, not by main.
-The recordings come from identity-tools.sh (identity_recording_cached, identity_recording) through scripts/lib/processes/tool_shell.py
+The recordings come from scripts/identity-tools (identity_recording_cached, identity_recording) through scripts/lib/processes/tool_shell.py
 until that library moves. Tested by scripts/identity_slice_coverage_test.py."""
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ class Coverage:
                 say(f"could not download recording {key} ({cc})")
 
     def identity(self, function: str, key: str, cc: str, quiet: bool = False) -> int:
-        command = tool_shell.shell_command(self.env, "scripts/identity-tools.sh", function, [key, cc])
+        command = tool_shell.identity_command(self.env, TOOL, function, [key, cc])
         if quiet:
             return self.runner.capture(command).code
         return self.runner.capture(tool_process.Command(command.argv, command.env, stderr_through=True)).code

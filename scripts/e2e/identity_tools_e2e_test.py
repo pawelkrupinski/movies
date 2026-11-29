@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """END TO END: scripts/identity-slice --explain and scripts/identity-what-if over a pure move, in a worktree of a clone of this
 checkout (the tools as the working tree has them; scripts/e2e/e2e_world.py), with a tiny capture of two listings. Each ref
-is laid out whole from git by identity-tools.sh, its classpath made by the stub sbt (scripts/e2e/sbt_stub.py), and the JVM is
+is laid out whole from git by scripts/identity-tools, its classpath made by the stub sbt (scripts/e2e/sbt_stub.py), and the JVM is
 a stub `java` at the process boundary: its IdentityExplain reads the capture it is handed and takes a listing when the
 ref's own rules file (identity/src/main/scala/e2e/rules/threshold.txt) lets its score through -- so what it prints is
 the ref's code deciding the capture's listings. NO mirror, recording download or real JVM is reached.

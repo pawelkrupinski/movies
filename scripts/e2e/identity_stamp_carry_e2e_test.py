@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """END TO END: scripts/identity-stamp-carry (`propose`, `verify`), in a worktree of a clone of this checkout (the tools as the
 working tree has them; scripts/e2e/e2e_world.py). The stamps are made by the real `identity-stamp-carry stamps` -- the
-ref laid out whole by identity-tools.sh from git, the real sbt command line run in it -- over the stub sbt of
+ref laid out whole by scripts/identity-tools from git, the real sbt command line run in it -- over the stub sbt of
 scripts/e2e/sbt_stub.py, which answers the stamps task with digests the commits control (the hash of the paths and text
 under identity/src/main/scala/e2e/<stamp>/). The real pure-move-check judges each range, the real git holds the history.
 

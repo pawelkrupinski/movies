@@ -1,6 +1,6 @@
-"""WHAT THE LOCAL IDENTITY TOOLS' CACHE FUNCTIONS SHARE (scripts/lib; identity-tools.sh's variables, identity_log,
+"""WHAT THE LOCAL IDENTITY TOOLS' CACHE FUNCTIONS SHARE (scripts/lib; scripts/identity-tools's variables, identity_log,
 identity_gh and identity_put): the repository, the shared cache, the gh and git a call reads through, and a file
-written whole or not at all. Every function of scripts/identity-tools.sh that moved to Python takes one `Context`.
+written whole or not at all. Every function of scripts/identity-tools that moved to Python takes one `Context`.
 
   Context.from_environment(env, repo)  the repository and the settings the shim passes (KINOWO_IDENTITY_CACHE,
                                        KINOWO_GH, KINOWO_GH_REPO, IDENTITY_TOOL, IDENTITY_FILLS, the bounds)

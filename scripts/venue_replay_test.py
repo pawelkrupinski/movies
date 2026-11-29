@@ -16,7 +16,7 @@ from identity_tool_fixture import cli_harness, tool_repo
 TOOL_FILES = ("worker/src/test/scala/scripts/VenueReplay.scala", "worker/src/fixtures/scala/tools/RecordedCorpus.scala",
               "worker/src/fixtures/scala/tools/CinemaSlotInvariants.scala",
               "worker/src/fixtures/scala/tools/SearchQueryMarkers.scala")
-SCRIPTS = ("venue-replay", "venue_replay.py", "venue-replay-tool-files.txt", "venue-replay-prod.js", "identity-tools.sh",
+SCRIPTS = ("venue-replay", "venue_replay.py", "venue-replay-tool-files.txt", "venue-replay-prod.js", "identity-tools", "identity_tools_cli.py",
            "tool-conventions", "tool_conventions_cli.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "venue_replay_diff.py")
 FIXTURES = "cache/recordings/777/pair/test/resources/fixtures"
 # java records its arguments and writes the listings the base and head refs read; JAVA_EXIT ends it so

@@ -36,7 +36,7 @@ two recordings is `scripts/recording-diff <runA> <runB> --country cc --venue S`;
 rule by rule, `scripts/title-trace` (each moved title prints its line).
 
 The tool's files dropped into each ref (as identity-slice does): VenueReplay and the recording reader it opens a
-recording with. The trees, classpath and recording come from identity-tools.sh through scripts/lib/identity_tooling/ci/identity_ref_trees.py
+recording with. The trees, classpath and recording come from scripts/identity-tools through scripts/lib/identity_tooling/ci/identity_ref_trees.py
 until that library moves. Tested by scripts/venue_replay_test.py."""
 from __future__ import annotations
 

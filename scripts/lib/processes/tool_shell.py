@@ -1,15 +1,12 @@
-"""A SHELL TOOL'S COMMAND, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh
-download, the local Mongo's URI) run with the arguments given, its status the call's -- and, until identity-tools.sh moves
-too, a FUNCTION of a shell library sourced in a bash of its own. Its stdout is the answer; its stderr is passed on.
+"""THE SHELL TOOLS' COMMANDS, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh
+download, the local Mongo's URI) or of scripts/identity-tools (the recording cache, a ref's tree, the JVM sequences) run
+with the arguments given, its status the call's. Its stdout is the answer; its stderr is passed on.
 
-  tool_command(env, script, command, args, log=PATH)   `<script> <command> <args>` as a Command (scripts/tool-conventions)
+  tool_command(env, script, command, args, log=PATH)   `<script> <command> <args>` as a Command
   tool_capture(runner, env, script, command, args)     the same, run: its stdout, its stderr passed on
+  identity_command(env, tool, command, args, log=PATH) a command of scripts/identity-tools, IDENTITY_TOOL=<tool>
+  identity_capture(runner, env, tool, command, args)   the same, run
 
-  shell_function(runner, env, "scripts/tool-conventions.sh", "gh_download", [...]) -> Captured
-  shell_function(..., then='echo "$MEASURE_PUSH_ERROR"')  a line run after the function, the function's status kept
-  shell_function(..., prelude='IDENTITY_TOOL=x')  a line run after sourcing, before the function (a variable, a log)
-  shell_command(env, library, function, args, log=PATH)  the same call as a Command, for a runner's `run` (its output
-                                                         into a log) or a process started in the background
   download_run(runner, env, timeout, run, pattern, directory) -> whether gh_download laid the run's artifacts
                                                                   matching `pattern` into `directory`"""
 from __future__ import annotations
@@ -20,6 +17,7 @@ from typing import Mapping, Optional, Sequence
 import tool_process
 
 CONVENTIONS = "scripts/tool-conventions"
+IDENTITY_TOOLS = "scripts/identity-tools"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
@@ -33,15 +31,15 @@ def tool_capture(runner: tool_process.Runner, env: Mapping[str, str], script: st
     return tool_process.capture_loudly(runner, tool_command(env, script, command, args))
 
 
-def shell_command(env: Mapping[str, str], library: str, function: str, args: Sequence[str], then: str = "",
-                  prelude: str = "", log: Optional[str] = None) -> tool_process.Command:
-    script = f'. "$1" || exit 2; shift; {prelude or ":"}; {function} "$@"; rc=$?; {then or ":"}; exit "$rc"'
-    return tool_process.Command(["bash", "-c", script, function, os.path.join(ROOT, library), *args], env, log=log)
+def identity_command(env: Mapping[str, str], tool: str, command: str, args: Sequence[str],
+                     log: Optional[str] = None) -> tool_process.Command:
+    """A command of scripts/identity-tools, run as `tool` (its log lines say so)."""
+    return tool_command({**env, "IDENTITY_TOOL": tool}, IDENTITY_TOOLS, command, args, log)
 
 
-def shell_function(runner: tool_process.Runner, env: Mapping[str, str], library: str, function: str,
-                   args: Sequence[str], then: str = "", prelude: str = "") -> tool_process.Captured:
-    return tool_process.capture_loudly(runner, shell_command(env, library, function, args, then, prelude))
+def identity_capture(runner: tool_process.Runner, env: Mapping[str, str], tool: str, command: str,
+                     args: Sequence[str]) -> tool_process.Captured:
+    return tool_process.capture_loudly(runner, identity_command(env, tool, command, args))
 
 
 def download_run(runner: tool_process.Runner, env: Mapping[str, str], timeout: float, run: str, pattern: str,

@@ -21,7 +21,7 @@ import tool_git  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 
-# the what-if records a what-if row stands on, committed with it (<head>-<base>.tsv, identity-tools.sh's format)
+# the what-if records a what-if row stands on, committed with it (<head>-<base>.tsv, scripts/identity-tools's format)
 VERDICTS = "test/resources/identity-what-if-verdicts"
 COUNTRIES = ("pl", "de", "uk", "es", "us")  # a what-if row needs a verdict of each
 
@@ -32,7 +32,7 @@ def identity_cache() -> str:
 
 
 def cached_verdict(head: str, base: str) -> str:
-    """identity-what-if's record under (head, base) on THIS machine (identity-tools.sh's what_if_record_verdict), "" for
+    """identity-what-if's record under (head, base) on THIS machine (scripts/identity-tools's what_if_record_verdict), "" for
     none: what `propose` and `auto` read, and copy beside the rows they write (VERDICTS)."""
     path = os.path.join(identity_cache(), "what-if-verdicts", f"{head}-{base}.tsv")
     if not os.path.isfile(path):

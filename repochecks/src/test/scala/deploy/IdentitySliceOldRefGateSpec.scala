@@ -61,7 +61,8 @@ class IdentitySliceOldRefGateSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "cover the scripts that lay the ref out and the check itself" in {
-    for (f <- tools ++ Seq("scripts/identity-tools.sh", "scripts/tool-conventions",
+    for (f <- tools ++ Seq("scripts/identity-tools", "scripts/identity_tools_cli.py",
+                  "scripts/lib/identity_tooling/ci/identity_gate_commands.py", "scripts/tool-conventions",
                   "scripts/tool_conventions_cli.py", "scripts/lib/cli/tool_conventions.py",
                   "scripts/identity-slice-old-ref-test.sh", Workflow))
       withClue(f) { patterns.exists(covers(_, f)) shouldBe true }

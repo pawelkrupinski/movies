@@ -6,7 +6,7 @@ judged): the candidate slices PopulationMonotonicitySpec wrote to <candidates di
 judged head against base. Nothing to do (and no sbt) when no slice is a candidate -- the usual case: every slice's
 flips are the known rows. The base's rows are kept per base commit and slice under
 $KINOWO_IDENTITY_CACHE/population-walk/<sha>/ (a slice's data is the head's, so its key holds the slice's tree hash):
-a second push on the same base walks nothing again. The base's tree and classpath are identity-tools.sh's (laid out
+a second push on the same base walks nothing again. The base's tree and classpath are scripts/identity-tools's (laid out
 once, compiled seeded from the nearest compiled tree: only what the change touched recompiles), through
 scripts/lib/identity_tooling/ci/identity_ref_trees.py.
 A slice THE CHANGE BRINGS (its data or its `population` rows differ from the base's: population_walk_diff.py brought)

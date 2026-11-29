@@ -121,6 +121,8 @@ adapter	py	scripts/jvm_gate_cli.py	process env clock files
 adapter	py	scripts/gate_run.py	process env
 # what every Bash tool shares, as a command: it reads the header it is asked for (files) and the environment its callers set
 adapter	py	scripts/tool_conventions_cli.py	files env
+# what the local identity tools share, as a command: the JVM sequences it execs under scripts/jvm-gate (process, env) and the push's reason file (files)
+adapter	py	scripts/identity_tools_cli.py	process env files
 adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
 adapter	js	web/src/main/assets/js/shared/clock.js	clock

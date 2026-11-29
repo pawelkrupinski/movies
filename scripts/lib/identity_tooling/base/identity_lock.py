@@ -1,4 +1,4 @@
-"""THE MACHINE-WIDE LOCK OF A DOWNLOAD, A LAYOUT OR A COMPILE (scripts/lib; identity-tools.sh's identity_locked): one
+"""THE MACHINE-WIDE LOCK OF A DOWNLOAD, A LAYOUT OR A COMPILE (scripts/lib; scripts/identity-tools's identity_locked): one
 agent at a time runs under a name in the shared cache, on the JVM gate's kernel lock (jvm_gate.FileLock), so it is free
 the moment its holder has gone, killed or not. A live holder is waited for at most KINOWO_IDENTITY_LOCK_WAIT seconds
 (3600), then this fails naming the lock and its holder.

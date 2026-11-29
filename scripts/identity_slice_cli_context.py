@@ -1,7 +1,7 @@
 """What every part of identity-slice (scripts/identity_slice_cli.py) shares: the options, the environment it runs in and
 hands on, the injected runner, its log (`[identity-slice] ...`), the files it drops into every ref (TOOL_FILES:
 scripts/identity-slice-tool-files.txt), and the calls it makes of the shell library it shares with the other identity
-tools (scripts/identity-tools.sh, through scripts/lib/processes/tool_shell.py: a ref laid out, a tree compiled, a recording or a
+tools (scripts/identity-tools, through scripts/lib/processes/tool_shell.py: a ref laid out, a tree compiled, a recording or a
 capture fetched, a JVM run under a JVM slot) and of git."""
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from processes import tool_shell  # noqa: E402
 from identity_slice_cli_options import TOOL, Options  # noqa: E402
 
 REPO = os.path.dirname(HERE)
-IDENTITY_TOOLS = "scripts/identity-tools.sh"
 LABEL = "identity-slice"  # what the JVM gate and the governor name this tool's JVMs by
 
 
@@ -69,12 +68,12 @@ class Context:
     def knob(self, name: str, default: str) -> str:
         return self.env.get(name) or default
 
-    def command(self, function: str, args: Sequence[str], library: str = IDENTITY_TOOLS) -> tool_process.Command:
-        return tool_shell.shell_command(self.env, library, function, args, prelude=f"IDENTITY_TOOL={TOOL}")
+    def command(self, function: str, args: Sequence[str]) -> tool_process.Command:
+        return tool_shell.identity_command(self.env, TOOL, function, args)
 
-    def shell(self, function: str, args: Sequence[str], library: str = IDENTITY_TOOLS) -> tool_process.Captured:
+    def shell(self, function: str, args: Sequence[str]) -> tool_process.Captured:
         """`$(function args)`: its stdout the answer, its stderr this tool's as it comes."""
-        return self.runner.capture(dataclasses.replace(self.command(function, args, library), stderr_through=True))
+        return self.runner.capture(dataclasses.replace(self.command(function, args), stderr_through=True))
 
     def conventions(self, command: str, args: Sequence[str]) -> tool_process.Captured:
         """A command of scripts/tool-conventions: its stdout the answer, its stderr this tool's as it comes."""

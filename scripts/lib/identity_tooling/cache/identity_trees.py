@@ -1,4 +1,4 @@
-"""A REF'S SOURCES LAID OUT ONCE UNDER THE CACHE (scripts/lib; identity-tools.sh's identity_tree and the layout it
+"""A REF'S SOURCES LAID OUT ONCE UNDER THE CACHE (scripts/lib; scripts/identity-tools's identity_tree and the layout it
 calls): a compiled-once copy of the ref's sources, each named tool file (a path relative to the repository) dropped in
 from this checkout -- the tool's own code, so a ref from before the tool works.
 

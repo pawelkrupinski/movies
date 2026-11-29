@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """scripts/ci/population-walk-diff, black-box: the population walk's base side for the pre-push hook's identity check.
-The tool runs in a scratch checkout (the tool, the judge beside it, a stub scripts/identity-tools.sh whose
-identity_tree / identity_classpath / IDENTITY_JAVA answer from the test, and a fake `java` standing in for
+The tool runs in a scratch checkout (the tool, the judge beside it, a stub scripts/identity-tools whose
+tree / classpath / java-words answer from the test, and a fake `java` standing in for
 PopulationMonotonicitySpec): nothing to do when no slice is a candidate, a slice the change brings is never walked, a
 walk's rows are kept per base and slice and a failed walk is not, and a base that cannot be laid out, compiled or walked
 is judged on the known rows alone. The same cases hold the shell tool and its Python rewrite (cli_harness.tool_path)."""
@@ -23,11 +23,13 @@ SLICE = "drift-slices/pl/a"
 FIXTURE = f"test/resources/fixtures/{SLICE}"
 CANDIDATE = f"slice\t{SLICE}\nhead\tVenue\tTitle\tflip: A > B > A\n"
 WALK = f"{SLICE}\tVenue\tTitle\tA > B > A\n"
-STUB = '''
-IDENTITY_CACHE=$KINOWO_IDENTITY_CACHE
-IDENTITY_JAVA=(java)
-identity_tree() { echo "identity_tree $*" >> "$STUB_LOG"; [ -z "${TREE_FAILS:-}" ] || return 1; echo "$STUB_TREE"; }
-identity_classpath() { echo "identity_classpath $*" >> "$STUB_LOG"; [ -z "${CLASSPATH_FAILS:-}" ] || return 1; echo the-classpath; }
+STUB = '''#!/bin/sh
+command=${1#identity_}; shift
+case $command in
+  tree) echo "identity_tree $*" >> "$STUB_LOG"; [ -z "${TREE_FAILS:-}" ] || exit 1; echo "$STUB_TREE" ;;
+  classpath) echo "identity_classpath $*" >> "$STUB_LOG"; [ -z "${CLASSPATH_FAILS:-}" ] || exit 1; echo the-classpath ;;
+  java-words) echo java ;;
+esac
 '''
 JAVA = '''
 if env.get("JAVA_FAILS"):
@@ -45,7 +47,7 @@ class PopulationWalkBaseTest(cli_harness.ToolCase):
         self.copy_scripts("checkout")
         self.tool = self.path("checkout", "scripts", "ci", os.path.basename(TOOL))
         shutil.copy2(TOOL, self.tool)
-        self.write("checkout/scripts/identity-tools.sh", STUB)
+        os.chmod(self.write("checkout/scripts/identity-tools", STUB), 0o755)
         self.write(f"checkout/{FIXTURE}/slice.json", "{}\n")
         self.sha = self.commit_tree(self.repo_dir, "base")
         self.fakes.program("java", JAVA)

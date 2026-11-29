@@ -20,7 +20,7 @@ ROOT = os.path.dirname(HERE)
 # is covered without an edit here; what no import reaches (the shell entry and library) and the shared lib, ci and
 # workflow files it keys on are listed
 ENTRIES = ["scripts/identity_measure_cli.py", "scripts/identity_measure.py"]
-TOOLING = ["scripts/identity-measure", "scripts/identity-tools.sh",
+TOOLING = ["scripts/identity-measure", "scripts/identity-tools", "scripts/identity_tools_cli.py",
            "scripts/tool-conventions", "scripts/tool_conventions_cli.py", "scripts/ci/identity_takes.py", "scripts/ci/identity_takes_diff.py",
            "scripts/lib/tool_process.py", "scripts/lib/vcs/tool_github.py", "scripts/lib/tool_git.py",
            "scripts/lib/vcs/tool_dispatch.py", "scripts/lib/identity_tooling/ci/identity_dispatch.py",

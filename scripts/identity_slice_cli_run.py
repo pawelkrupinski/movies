@@ -1,7 +1,7 @@
 """DECIDING A SLICE AT A REF (scripts/identity_slice_cli.py): a tree's scripts.IdentitySlice run over the recording --
 through the ref's KEPT JVM with --serve (one per tree, ref, country, recording and filed answers, started when none is,
 its JVM slot held by its keeper beside it: `--keep-served`), else in a JVM of its own under a JVM slot. Every JVM
-sequence that takes a slot is identity-tools.sh's (identity_java_slotted_to, identity_kept_jvm_start,
+sequence that takes a slot is scripts/identity-tools's (identity_java_slotted_to, identity_kept_jvm_start,
 identity_kept_jvm_request): a slot is a lock its process holds, never this one's."""
 from __future__ import annotations
 

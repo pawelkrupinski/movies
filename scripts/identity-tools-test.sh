@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# identity-tools.sh (what the local identity tools share): a capture fetched once into the shared cache from a run's
+# scripts/identity-tools (what the local identity tools share; KINOWO_IDENTITY_TOOLS_LEGACY=1 runs this file over the frozen scripts/identity-tools.sh-legacy): a capture fetched once into the shared cache from a run's
 # artifacts or a git ref, a tree's classpath compiled only when a source is newer, the newest recording holding a
 # country, a recording or a ref's tree laid out once under a kernel lock a killed holder cannot strand, and no gh unbounded or
 # failure read as an answer.
@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # the repository being pushed
 . "$REPO_ROOT/scripts/scratch-git.sh"
 
-printf '\033[36m▸\033[0m identity-tools.sh\n'
+printf '\033[36m▸\033[0m identity-tools\n'
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -49,7 +49,7 @@ echo "labels-here" > "$repo/test/resources/fixtures/identity-judgements.tsv"
 
 tools() {
   KINOWO_JVM_GATE_FOLLOW_MAIN=0 STUB="$work" PATH="$work/bin:$PATH" KINOWO_IDENTITY_CACHE="$work/cache" GH_DOWNLOAD_BACKOFF=0 spec_bounded bash -c \
-    '. "$1"; IDENTITY_REPO="$2"; shift 2; "$@"' _ "$REPO_ROOT/scripts/identity-tools.sh" "$repo" "$@" 2> "$work/err"
+    'IDENTITY_REPO="$2"; export IDENTITY_REPO; tool=$1; shift 2; exec "$tool" "$@"' _ "$REPO_ROOT/scripts/identity-tools" "$repo" "$@" 2> "$work/err"
 }
 
 check "no source is this checkout's capture" "$repo/test/resources/fixtures/identity-unmatched" "$(tools identity_capture "" pl)"
@@ -200,7 +200,7 @@ done
 if [ "$found" = yes ] && kill -0 "$holder"; then echo same; else echo "holder <$holder> is no ancestor of the command ($PPID)"; fi
 HOLDER
 check "a held lock names the holder running the command, under set -u" "same 0" \
-  "$(out=$(KINOWO_IDENTITY_CACHE="$work/cache" bash -c 'set -u; . "$1"; identity_locked held sh "$2"' _ "$REPO_ROOT/scripts/identity-tools.sh" "$work/holder" 2>&1); echo "$out $?")"
+  "$(out=$(KINOWO_IDENTITY_CACHE="$work/cache" "$REPO_ROOT/scripts/identity-tools" locked held sh "$work/holder" 2>&1); echo "$out $?")"
 check "...and lets it go, its pid cleared" "free " \
   "$(spec_lock_state "$work/cache/locks/held.flock") $(cat "$work/cache/locks/held.flock")"
 
@@ -223,8 +223,8 @@ esac
 SLOWGIT
 chmod +x "$work/slow-git/git"
 slow=$(KINOWO_JVM_GATE_FOLLOW_MAIN=0 KINOWO_IDENTITY_CACHE="$work/cache-slow" REAL_GIT="$(command -v git)" \
-  PATH="$work/slow-git:$PATH" spec_bounded bash -c 'set -o pipefail; . "$1"; IDENTITY_REPO="$2"; identity_tree HEAD' \
-  _ "$REPO_ROOT/scripts/identity-tools.sh" "$repo" 2> "$work/err-slow")
+  PATH="$work/slow-git:$PATH" spec_bounded bash -c 'set -o pipefail; IDENTITY_REPO="$2"; export IDENTITY_REPO; "$1" tree HEAD' \
+  _ "$REPO_ROOT/scripts/identity-tools" "$repo" 2> "$work/err-slow")
 check "a ref is laid out whole under pipefail though git archive writes on past tar's end" "build" \
   "$(cat "$slow/build.sbt" 2>/dev/null || cat "$work/err-slow")"
 rm -rf "$work/cache-slow"
@@ -258,7 +258,7 @@ STUB
 check "a run's artifact holding no capture of the country fails" "1" "$(tools identity_capture 987655 uk > /dev/null; echo $?)"
 check "a run's capture that cannot be downloaded fails" "1" "$(tools identity_capture 987656 pl > /dev/null; echo $?)"
 
-# scripts/tool-conventions, which identity-tools.sh calls for `bounded`: what every Bash tool shares (tested here, beside
+# scripts/tool-conventions, which scripts/identity-tools calls for `bounded`: what every Bash tool shares (tested here, beside
 # its first user, rather than in a self-test of its own).
 printf '\033[36m▸\033[0m tool-conventions\n'
 conventions="$REPO_ROOT/scripts/tool-conventions"
@@ -291,13 +291,6 @@ check "usage-from-header prints the header comment, unprefixed" "Do one thing.| 
 printf '#!/usr/bin/env bash\n# Starts on line two.\nset -uo pipefail\n' > "$work/tool2"
 check "...from line two when the header starts there" "Starts on line two." \
   "$("$conventions" usage-from-header "$work/tool2")"
-check "identity-tools.sh's cache defaults under the home, exported to what a tool starts" "/h/.cache/kinowo-identity" \
-  "$(env -u KINOWO_IDENTITY_CACHE HOME=/h bash -c '. "$1"; bash -c "echo \$KINOWO_IDENTITY_CACHE"' _ "$REPO_ROOT/scripts/identity-tools.sh")"
-check "...and is the one it reads" "/h/.cache/kinowo-identity" \
-  "$(env -u KINOWO_IDENTITY_CACHE HOME=/h bash -c '. "$1"; echo "$IDENTITY_CACHE"' _ "$REPO_ROOT/scripts/identity-tools.sh")"
-
-check "identity_country_code and identity_country_name are inverses over the five" "pl de uk us es|poland germany united-kingdom united-states spain" \
-  "$(bash -c '. "$1"; for n in poland germany united-kingdom united-states spain; do identity_country_code $n; done | paste -sd" " -; for c in pl de uk us es; do identity_country_name $c; done | paste -sd" " -' _ "$REPO_ROOT/scripts/identity-tools.sh" | paste -sd'|' -)"
 ov="$work/overlay"
 scratch_repo "$ov" -b main
 ov_commit() { scratch_git "$ov" add -A && scratch_git "$ov" -c user.email=t@t -c user.name=t commit -qm "$1"; }
@@ -306,7 +299,7 @@ ov_commit old && scratch_git "$ov" branch old
 echo new > "$ov/.github/w.yml" && echo new > "$ov/scripts/ci/y.sh" && rm "$ov/scripts/ci/x.sh" && echo main > "$ov/code.txt"
 ov_commit new && scratch_git "$ov" update-ref refs/remotes/r/main HEAD
 over=$(cd "$ov" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t \
-  GIT_COMMITTER_EMAIL=t@t bash -c '. "$1"; identity_main_ci_over r old drift' _ "$REPO_ROOT/scripts/identity-tools.sh")
+  GIT_COMMITTER_EMAIL=t@t "$REPO_ROOT/scripts/identity-tools" main-ci-over r old drift)
 check "identity_main_ci_over: the commit's own code under main's .github/ and scripts/ci/, a child of the commit" \
   "own new new|drift: r/main's CI over" \
   "$(scratch_git "$ov" show "$over:code.txt") $(scratch_git "$ov" show "$over:.github/w.yml") $(scratch_git "$ov" show "$over:scripts/ci/y.sh")|$(scratch_git "$ov" log -1 --format=%s "$over" | cut -c1-23)"
@@ -315,9 +308,9 @@ check "...main's scripts/ci/ whole: a file main dropped is gone" "absent" \
 check "...its parent the commit" "true" "$([ "$(scratch_git "$ov" rev-parse "$over^")" = "$(scratch_git "$ov" rev-parse old)" ] && echo true || echo false)"
 
 check "identity_measure_branch: measure/<user>/<short sha>-<tag>-<random>" "true" \
-  "$(bash -c '. "$1"; identity_measure_branch 0123456789abcdef drift' _ "$REPO_ROOT/scripts/identity-tools.sh" | grep -qE '^measure/[A-Za-z0-9._-]+/012345678-drift-[0-9a-f]{6}$' && echo true || echo false)"
+  "$("$REPO_ROOT/scripts/identity-tools" measure-branch 0123456789abcdef drift | grep -qE '^measure/[A-Za-z0-9._-]+/012345678-drift-[0-9a-f]{6}$' && echo true || echo false)"
 # kept_jvm_call: one request to a kept JVM (tools.KeptJvm's framing), its answer streamed, its exit code returned
-check "kept_jvm_call: nothing listening is 111" "111" "$(bash -c '. "$1"; kept_jvm_call "$2/none.sock" a; echo $?' _ "$REPO_ROOT/scripts/identity-tools.sh" "$work" 2> /dev/null)"
+check "kept_jvm_call: nothing listening is 111" "111" "$("$REPO_ROOT/scripts/identity-tools" kept-jvm-call "$work/none.sock" a 2> /dev/null; echo $?)"
 sock="$work/kept.sock"
 python3 -I -B - "$sock" <<'PY' &
 import os, socket, struct, sys
@@ -333,11 +326,11 @@ PY
 server=$!
 wait_until "the stub JVM listens on its socket" '[ -S "$sock" ]'
 check "...a request's args reach the JVM, its answer streams back and its exit code is returned" "got de --out /x two words|7" \
-  "$(bash -c '. "$1"; kept_jvm_call "$2" de --out /x "two words"; echo "|$?"' _ "$REPO_ROOT/scripts/identity-tools.sh" "$sock" 2> /dev/null | tr -d '\n')"
+  "$({ "$REPO_ROOT/scripts/identity-tools" kept-jvm-call "$sock" de --out /x "two words"; echo "|$?"; } 2> /dev/null | tr -d '\n')"
 wait "$server" 2> /dev/null
 
 printf '\033[36m▸\033[0m the what-if verdict record\n'
-wi() { KINOWO_IDENTITY_CACHE="$work/wi-cache" bash -c 'set -u; . "$1"; shift; "$@"' _ "$REPO_ROOT/scripts/identity-tools.sh" "$@"; }
+wi() { KINOWO_IDENTITY_CACHE="$work/wi-cache" "$REPO_ROOT/scripts/identity-tools" "$@"; }
 check "none recorded for a head and base: the lookup fails" "1" "$(wi what_if_verdicts h1 b1 > /dev/null; echo $?)"
 wi what_if_record_verdict h1 b1 pl "done" /x/takes-diff-pl.tsv
 wi what_if_record_verdict h1 b1 de verify-failed /x/takes-diff-de.tsv

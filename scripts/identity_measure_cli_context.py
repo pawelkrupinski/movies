@@ -20,7 +20,6 @@ from identity_measure_cli_options import Options  # noqa: E402
 
 TOOL = "identity-measure"
 JUDGEMENTS = "test/resources/fixtures/identity-judgements.tsv"
-IDENTITY_TOOLS = "scripts/identity-tools.sh"
 # A takes row's job is named `leg (<country>) / takes (<country>)` (the reusable leg's job inside the leg's matrix
 # job; `<country> / takes` before it): takes_country is the country of a takes row's name, nothing for any other job.
 TAKES_ROW_JQ = 'def takes_country: capture("^(leg \\\\()?(?<country>[a-z-]+)\\\\)? / takes( \\\\([a-z-]+\\\\))?$").country;'
@@ -101,8 +100,15 @@ class Context:
         say(f"commit {self.oneline(self.state.commit)}")
         say(f"base   {self.oneline(self.state.base)}")
 
-    def shell(self, library: str, function: str, args: Sequence[str]) -> tool_process.Captured:
-        return tool_shell.shell_function(self.runner, self.env, library, function, args)
+    def identity(self, command: str, args: Sequence[str]) -> tool_process.Captured:
+        """A command of scripts/identity-tools: its stdout the answer, its stderr passed on."""
+        return tool_shell.identity_capture(self.runner, self.env, TOOL, command, args)
+
+    def bash(self, script: str) -> tool_process.Captured:
+        """`$(script)` in a bash of its own, scripts/jvm-gate and scripts/identity-tools there as IDENTITY_GATE and IDENTITY_TOOLS."""
+        env = {**self.env, "IDENTITY_GATE": os.path.join(tool_shell.ROOT, "scripts/jvm-gate"),
+               "IDENTITY_TOOLS": os.path.join(tool_shell.ROOT, tool_shell.IDENTITY_TOOLS)}
+        return tool_process.capture_loudly(self.runner, tool_process.Command(["bash", "-c", script], env))
 
     def conventions(self, command: str, args: Sequence[str]) -> tool_process.Captured:
         """A command of scripts/tool-conventions: its stdout the answer, its stderr passed on."""

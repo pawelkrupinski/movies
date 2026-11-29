@@ -16,7 +16,7 @@ from typing import Dict, List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 
-SCRIPTS = ("identity-judge-cards", "identity_judge_cards.py", "identity-tools.sh", "tool-conventions", "tool_conventions_cli.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py",
+SCRIPTS = ("identity-judge-cards", "identity_judge_cards.py", "identity-tools", "identity_tools_cli.py", "tool-conventions", "tool_conventions_cli.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py",
            "vault-env.sh")
 SBT = '''[ -z "${SBT_FAILS:-}" ] || { echo "[error] compile failed"; exit 1; }
 echo "$PWD/worker/target/scala-3.x/test-classes:/lib/a.jar"'''

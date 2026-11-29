@@ -305,7 +305,7 @@ class ToolCase(unittest.TestCase):
         scripts = os.path.join(ROOT, "scripts")
         for sub in ("", "ci", "lib/**"):
             # the tools' modules and shell, and jvm-gate and tool-conventions, the commands every tool runs
-            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate", "tool-conventions") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
+            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate", "tool-conventions", "identity-tools") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
                 target = self.path(relative, "scripts", os.path.relpath(f, scripts))
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copy2(f, target)

@@ -1,4 +1,4 @@
-"""THE COMMITS AND BRANCHES A CI MEASURE RUNS ON (scripts/lib; identity-tools.sh's identity_main_ci_over,
+"""THE COMMITS AND BRANCHES A CI MEASURE RUNS ON (scripts/lib; scripts/identity-tools's identity_main_ci_over,
 identity_measure_branch and identity_push_measure_branch).
 
   main_ci_over(env, remote, commit, prefix) -> a commit whose tree is <commit>'s with <remote>/main's .github/ and

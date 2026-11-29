@@ -176,7 +176,6 @@ scripts/identity-slice	MIGRATE
 scripts/identity-slice-coverage	MIGRATE
 scripts/identity-slice-refresh	KEEP
 scripts/identity-stamp-carry	KEEP
-scripts/identity-tools.sh	MIGRATE
 scripts/identity-what-if	MIGRATE
 scripts/identity-why	KEEP
 scripts/install-hooks.sh	KEEP
