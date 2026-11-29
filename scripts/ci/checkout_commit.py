@@ -8,8 +8,8 @@ third runs under the job's own ceiling. Everything actions/checkout left that a 
 branch checked out by name (a ref that is no branch: the commit, detached), and the token a later `git fetch` / `git push`
 authenticates with. A self-hosted runner's workspace outlives the job: it starts from nothing, as actions/checkout does.
 
-THE BOOTSTRAP: there is no checkout yet, so the step first downloads THIS file at the run's commit from the contents API (curl,
-retried) into $RUNNER_TEMP, outside the workspace this empties. It imports nothing of the repository (no ci_machine, no Files: it is
+THE BOOTSTRAP: there is no checkout yet, so a sparse actions/checkout first takes scripts/ci (cone mode, THIS file among it) at the run's commit into
+.checkout-bootstrap/ of the workspace, which this empties with the rest once it runs. It imports nothing of the repository (no ci_machine, no Files: it is
 its own adapter, test/resources/design-rules.tsv). Tested by checkout_commit_test.py (the logic, on recorded processes)
 and .github/scripts/row-checkout-test.sh (this file against a local origin whose fetches hang).
 

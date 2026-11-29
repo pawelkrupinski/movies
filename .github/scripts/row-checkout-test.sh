@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The convergence row's "Check out the commit" step (.github/workflows/country-convergence-leg.yml: scripts/ci/checkout_commit.py,
-# downloaded by the step's curl), run against a local origin: a fetch that hangs is ended and asked again, a branch is
+# fetched by a sparse actions/checkout), run against a local origin: a fetch that hangs is ended and asked again, a branch is
 # checked out by name, a workspace a self-hosted runner left behind is emptied first, and a fetch that never succeeds
 # fails the step.
 #
@@ -15,10 +15,11 @@ printf '\033[36m▸\033[0m country-convergence-leg.yml: Check out the commit\n'
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The step's script, as the step runs it: a file on its own (the workflow's curl fetches it from the contents API, which a
-# local origin has no equivalent of), and the step's own curl line is held to name it.
+# The step's script, as the step runs it: a file on its own (the workflow gets it from a sparse actions/checkout of
+# scripts/ci, which a local origin has no equivalent of), and the leg is held to do exactly that, with no curl of the API.
 cp "$REPO_ROOT/scripts/ci/checkout_commit.py" "$work/step.py"
-check "the leg downloads and runs the script" yes "$([ "$(grep -c 'checkout_commit.py' "$leg")" -ge 2 ] && echo yes || echo no)"
+check "the leg runs the script from a sparse checkout of it" "1 1 1" "$(grep -c 'sparse-checkout: scripts/ci$' "$leg") $(grep -c 'run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py$' "$leg") $(grep -c 'path: .checkout-bootstrap$' "$leg")"
+check "  ...and no longer fetches it from the contents API" 0 "$(grep -c 'contents/scripts/ci/checkout_commit.py' "$leg")"
 
 # The origin: one commit on main, served from disk as $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.
 scratch_repo "$work/src" -b main
