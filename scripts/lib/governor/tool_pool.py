@@ -28,6 +28,7 @@ from typing import Optional
 from processes import machine
 from governor.cpu_meter import CpuMeter, own_tree_meter
 
+# sandbox-runs: scripts/jvm-gate scripts/jvm_gate_cli.py
 WIDTH_ENV = "AGENTCTL_GOV_WIDTH"
 GATE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "jvm-gate")
 # the helper: `jvm-gate width`, its width on stdout, then it holds the ticket (descriptor 7) until stdin ends -- after the

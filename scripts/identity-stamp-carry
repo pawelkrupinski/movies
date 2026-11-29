@@ -82,5 +82,9 @@ make_stamps() {
   done
   mv "$kept.part" "$kept"
 }
-identity_locked "stamps-$(basename "$tree")" make_stamps "$@" || exit 2
+# the locked command runs in a bash of its own (scripts/jvm-gate lock), so it takes its two functions and variables along
+tools_lib=$(cd "$(dirname "$0")" && pwd)/identity-tools.sh
+export tree kept tools_lib
+# shellcheck disable=SC2016 # the locked bash expands its own "$@"
+identity_locked "stamps-$(basename "$tree")" bash -c '. "$tools_lib"; '"$(declare -f fresh make_stamps)"$'\n''make_stamps "$@"' _ "$@" || exit 2
 cat "$kept"

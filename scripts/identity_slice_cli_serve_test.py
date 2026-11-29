@@ -13,8 +13,8 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import unittest
-from typing import Set
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_slice_cli_fixture import SliceCase, children, count, keeper_of  # noqa: E402
@@ -139,26 +139,18 @@ class SlotTest(SliceCase):
         keeper = subprocess.Popen([self.tool, "--keep-served", str(jvm.pid)], env=self.tool_env(),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(lambda: (keeper.kill(), keeper.wait()))
-        # a poll of the JVM not yet exec'd has passed (the keeper sleeps between polls), and the keeper lives on
-        polled = self.polls_passed(keeper.pid, set(), 1)
+        # the keeper polls every 0.1 s (KINOWO_IDENTITY_SLICE_KEEPER_POLL): twenty polls of the JVM not yet exec'd pass, and
+        # the keeper lives on
+        time.sleep(2)
+        self.assertIsNone(keeper.poll(), "the keeper ended while its JVM was still starting")
         open(go, "w").close()
         self.assertTrue(cli_harness.wait_until(lambda: b"scripts.IdentitySlice" in self.args_of(jvm.pid)))
-        # two polls begun after the JVM was seen exec'd: the second's look at it came after the exec
-        self.polls_passed(keeper.pid, polled | children(keeper.pid, "sleep"), 2)
+        # polls begun after the JVM was seen exec'd: it is the JVM now, and the keeper holds on while it runs
+        time.sleep(2)
         self.assertIsNone(keeper.poll(), "the keeper ended while its JVM runs")
         jvm.kill()
         jvm.wait()
         self.assertTrue(cli_harness.wait_until(lambda: keeper.poll() is not None), "the keeper outlived its JVM")
-
-    def polls_passed(self, keeper: int, before: Set[int], polls: int) -> Set[int]:
-        """Awaits `polls` polls of the keeper's besides those of `before`, each a `sleep` between two looks at the JVM."""
-        seen: Set[int] = set()
-
-        def new_polls() -> bool:
-            seen.update(children(keeper, "sleep"))
-            return len(seen - before) >= polls
-        self.assertTrue(cli_harness.wait_until(new_polls), "the keeper stopped polling")
-        return before | seen
 
     @staticmethod
     def args_of(pid: int) -> bytes:

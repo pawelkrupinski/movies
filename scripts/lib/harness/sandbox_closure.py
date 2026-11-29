@@ -26,6 +26,8 @@ class Tree(Protocol):
 
     def copy_script(self, source: str, target: str) -> None: ...
 
+RUNS = "# sandbox-runs:"  # a file naming the commands it runs (no import reaches them): `# sandbox-runs: scripts/jvm-gate ...`
+
 SEARCH = ("scripts/lib", "scripts/ci", "scripts", "scripts/design-rules")
 
 
@@ -65,6 +67,9 @@ def closure(read: Callable[[str], str], is_file: Callable[[str], bool], tools: I
             continue
         order.append(path)
         text = read(path)
+        for line in text.splitlines():
+            if line.startswith(RUNS):
+                todo.extend(line[len(RUNS):].split())
         if path.endswith(".py") or python_shebang(text):
             for name in sorted(imported_names(text)):
                 todo.extend(found(is_file, path, name)[:1])
