@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { androidSigningEnv, runSigned, withAndroidSigning } from "../../src/mobile-release/signing.js";
-import { fakeVault, signingFilesIn } from "./fakes.js";
+import { androidAppGradle, fakeVault, signingFilesIn } from "./fakes.js";
 
 let dir: string;
 beforeEach(() => {
@@ -58,10 +58,10 @@ describe("runSigned (scripts/android-signed)", () => {
   });
 });
 
-/** build.gradle.kts reads the env vars the vault route exports by these very names (the file fallbacks it once had: gradle-signing.test.ts). */
+/** build.gradle.kts (with the scripts it applies) reads the env vars the vault route exports by these very names (the file fallbacks it once had: gradle-signing.test.ts). */
 describe("android/app/build.gradle.kts and the vault route", () => {
   it("reads every env var the vault route exports", async () => {
-    const gradle = readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "android", "app", "build.gradle.kts"), "utf8");
+    const gradle = androidAppGradle();
     const names = Object.keys(await androidSigningEnv(fakeVault, join(dir, "signing")));
     expect(names.filter((name) => !gradle.includes(`"${name}"`))).toEqual([]);
   });

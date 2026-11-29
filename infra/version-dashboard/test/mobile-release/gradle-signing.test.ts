@@ -1,13 +1,12 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { androidAppGradle } from "./fakes.js";
 
 /**
  * Signing comes ONLY from the vault: the Gradle build reads the env vars `androidSigningEnv` exports
  * and nothing else -- no gitignored keystore or Play key file beside it to fall back on.
  */
 describe("android/app/build.gradle.kts signs from the vault only", () => {
-  const gradle = readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "android", "app", "build.gradle.kts"), "utf8");
+  const gradle = androidAppGradle();
   const FILE_FALLBACK = /keystore\.properties|play-credentials\.json/;
 
   it("reads no signing or Play credentials file of its own", () => {
