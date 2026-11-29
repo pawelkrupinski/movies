@@ -196,6 +196,13 @@ def start(tag: str, state: str, env: Mapping[str, str], files: tool_files.Files,
     return 0 if launch(tag, env, files, world, noted) else 1
 
 
+def served(server: Server, command: Sequence[str], env: Mapping[str, str]) -> int:
+    """The command run with the server's variables."""
+    child = {**env, "OWN_MONGOD_URI": server.uri, "OWN_MONGOD_PORT": server.port, "OWN_MONGOD_DATA": server.data,
+             "OWN_MONGOD_PID": str(server.pid)}
+    return gate_run.run_child("own-mongod", command, env=child)
+
+
 def run(tag: str, command: Sequence[str], env: MutableMapping[str, str], files: tool_files.Files, world: World) -> int:
     """The command with the server's variables, the server ended after it: a failed start ends it too."""
     spawned: List[Server] = []
@@ -203,9 +210,7 @@ def run(tag: str, command: Sequence[str], env: MutableMapping[str, str], files: 
         server = launch(tag, env, files, world, spawned.append)
         if server is None:
             return 1
-        child = {**env, "OWN_MONGOD_URI": server.uri, "OWN_MONGOD_PORT": server.port, "OWN_MONGOD_DATA": server.data,
-                 "OWN_MONGOD_PID": str(server.pid)}
-        return gate_run.run_child("own-mongod", command, env=child)
+        return served(server, command, env)
     finally:
         for server in spawned:
             stop(server.pid, server.data, files, world)

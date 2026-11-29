@@ -304,14 +304,11 @@ class ToolCase(unittest.TestCase):
         <relative>/scripts/: what a tool copied into a scratch repository runs from there."""
         scripts = os.path.join(ROOT, "scripts")
         for sub in ("", "ci", "lib/**"):
-            for f in (glob.glob(os.path.join(scripts, sub, "*.py"), recursive=True)
-                      + glob.glob(os.path.join(scripts, sub, "*.sh"), recursive=True)):
+            # the tools' modules and shell, and jvm-gate, the gate every tool runs its JVM under
+            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
                 target = self.path(relative, "scripts", os.path.relpath(f, scripts))
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copy2(f, target)
-        gate = self.path(relative, "scripts", "jvm-gate")  # the gate every tool runs its JVM under: an extension-less file
-        os.makedirs(os.path.dirname(gate), exist_ok=True)
-        shutil.copy2(os.path.join(scripts, "jvm-gate"), gate)
 
     def sandbox(self, relative: str, *tools: str) -> List[str]:
         """THE ONE WAY TO BUILD A SANDBOX: `tools` (paths from the repository root) AND every repository module they

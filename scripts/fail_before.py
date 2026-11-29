@@ -203,6 +203,11 @@ class Proof:
     def short(self, rev: str) -> str:
         return (self.git.out("rev-parse", "--short", rev) or "").strip()
 
+    def governor_route(self) -> str:
+        """Where the gate would run a whole-module testUnit now: `ci` or `local` (scripts/jvm-gate route)."""
+        gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jvm-gate")
+        return self.runner.capture(tool_process.Command([gate, "route", "testUnit"], self.env)).stdout.strip()
+
     def route(self) -> str:
         route = self.options.route
         if route == "ci" and not self.sbt_command:
@@ -210,9 +215,7 @@ class Proof:
                        f"this is not: {self.command_line}")
         if route != "auto":
             return route
-        gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jvm-gate")
-        held = self.runner.capture(tool_process.Command([gate, "route", "testUnit"], self.env))
-        if self.sbt_command and held.stdout.strip() == "ci":
+        if self.sbt_command and self.governor_route() == "ci":
             print("fail-before: the governor would hold two local runs now and ci-runner's measure lane is free: both run "
                   "there (--local runs here)", file=sys.stderr)
             return "ci"
