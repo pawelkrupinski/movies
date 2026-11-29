@@ -184,6 +184,14 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
     ).get) shouldBe empty
   }
 
+  it should "read a file of the bootstrap checkout as the repository file it is" in {
+    val script = Script("ci.yml (job)", "python3 .checkout-bootstrap/scripts/ci/step.py\n.checkout-bootstrap/scripts/ci/run.sh", None)
+    val modes  = Map("scripts/ci/step.py" -> "100644", "scripts/ci/run.sh" -> "100755")
+    problems(modes, script, _ => Some("#!/usr/bin/env bash")) shouldBe empty
+    problems(Map("scripts/ci/run.sh" -> "100755"), script, _ => Some("#!/usr/bin/env bash")) shouldBe Seq(
+      "ci.yml (job): line 1 reads .checkout-bootstrap/scripts/ci/step.py, which is not in the index")
+  }
+
   "ShellCommands" should "find what a script runs and reads, from where" in {
     val script =
       """set -euo pipefail
@@ -262,6 +270,10 @@ object WorkflowScriptsRunnableSpec {
       value.drop(1).dropRight(1).replace("\\\"", "\"").replace("\\\\", "\\")
     else value
 
+  /** Where a convergence row's sparse bootstrap checkout lays the repository down (country-convergence-leg.yml): a file
+   *  there is the repository's file of the same path. */
+  private val BootstrapCheckout = ".checkout-bootstrap/"
+
   private val Shebang = """#!\s*/\S+(\s+\S+)*""".r
 
   private def firstLineOnDisk(path: String): Option[String] =
@@ -278,12 +290,13 @@ object WorkflowScriptsRunnableSpec {
   ): Seq[String] = script.references.flatMap { (_, ref) =>
     val verb = if (ref.use == Use.Run) "runs" else "reads"
     val at   = s"${script.from}: line ${ref.line} $verb ${ref.path}"
-    modes.get(ref.path) match {
+    val repoPath = ref.path.stripPrefix(BootstrapCheckout)
+    modes.get(repoPath) match {
       case None                                   => Some(s"$at, which is not in the index")
       case Some(_) if ref.use == Use.Read         => None
       case Some(mode) if mode != "100755"         => Some(s"$at, mode $mode in the index (not 100755)")
       case Some(_) =>
-        firstLine(ref.path) match {
+        firstLine(repoPath) match {
           case Some(Shebang(_*)) => None
           case Some(other) if other.startsWith("#!") && other.endsWith("\r") => Some(s"$at, whose shebang ends in a CR")
           case other                             => Some(s"$at, whose first line is no shebang: ${other.getOrElse("")}")
