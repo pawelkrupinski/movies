@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Purpose: The one place that knows how a laptop reaches prod Mongo
+# Purpose: FROZEN shell of the prod tunnel, kept behind KINOWO_PROD_TUNNEL_LEGACY=1 while its Python (scripts/lib/mongo/prod_tunnel.py) proves itself
+# FROZEN (2026-11-29): the tunnel migrated to scripts/lib/mongo/prod_tunnel.py (its `run` and `with` commands); prod-tunnel.sh sources
+# this only when KINOWO_PROD_TUNNEL_LEGACY=1. Delete it, with the gate in prod-tunnel.sh, once 5 real uses of the Python
+# (with-prod-mongo.sh, identity-capture, identity-calibrate) have passed. Nothing below changes.
+#
 #
 # The one place that knows HOW a laptop reaches prod Mongo. Sourced by every
 # local shell script whose source is prod (../reset-corpus.sh, ../with-prod-mongo.sh,

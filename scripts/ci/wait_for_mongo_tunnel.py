@@ -16,7 +16,7 @@ relays one connection to an address baked into the host's own closure. The runne
 destination, cannot get a shell, and cannot forward anything. The shape that falls out of it: one ssh session PER TCP
 CONNECTION, so the local listener is a `socat ... fork` that spawns a fresh relay per connect rather than a single
 long-lived tunnel process. (Prod Mongo moved off Fly's `flyctl proxy 27017 --app kinowo-mongo` onto mongo-1; that app
-is STOPPED, the trap scripts/local-mirror/prod-tunnel.sh documents for the laptop side of the move.)
+is STOPPED, the trap scripts/lib/mongo/prod_tunnel.py's header (and prod-tunnel.sh-legacy) documents for the laptop side of the move.)
 
 THE READINESS PROBE SPEAKS MONGO. `nc -z` succeeds the instant something binds the local port, well before there is a
 usable upstream -- three convergence legs once spent eight minutes failing against a tunnel that had reported itself

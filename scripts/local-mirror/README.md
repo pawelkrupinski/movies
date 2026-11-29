@@ -141,11 +141,11 @@ digest) in one go, under Node (`nodb.js`) when there is no mongosh; CI runs it b
    `MONGODB_URI`, comes from the Touch ID vault — when it is not in the
    environment, `mirror.sh` re-runs itself under `secrets run movies MONGODB_URI`
    (one Touch ID) and rewrites the vault's in-cluster address to the tunnel
-   (`prod_tunnel_uri` in `prod-tunnel.sh`). There is no `.env.local` any more.
+   (`tunnel_uri` in `scripts/lib/mongo/prod_tunnel.py`). There is no `.env.local` any more.
 
 3. **Check you can reach prod Mongo over ssh.** The tunnel is an ssh local
-   forward, opened by `scripts/local-mirror/prod-tunnel.sh` — the single
-   definition every prod-sourced local script shares. It must work
+   forward, opened by `scripts/lib/mongo/prod_tunnel.py` — the single
+   definition every prod-reaching local tool shares. It must work
    NON-INTERACTIVELY, because launchd has no terminal to answer a passphrase
    prompt with:
 
@@ -443,9 +443,10 @@ is why nothing downstream changed: `seed.js`, `tail.js`, `staleness.js`,
 work here anyway — the mirror's steady state is `tail.js` holding a **change
 stream** open for days, which is a live cursor, not a dump.
 
-All of it lives in **`prod-tunnel.sh`**, sourced by the shell tools that reach
-prod (`../reset-corpus.sh`, `../with-prod-mongo.sh`, …), and in its Python twin
-**`scripts/lib/mongo/prod_tunnel.py`**, which the daemon (`mirror.py`) uses — repoint both together.
+All of it lives in **`scripts/lib/mongo/prod_tunnel.py`**: the daemon (`mirror.py`) uses it as a library, the shell and Python
+tools through its `run` and `with` commands (`../with-prod-mongo.sh`, `identity_capture.py`, `identity_calibrate.py`).
+`prod-tunnel.sh` keeps only the URI rewrite and `mongosh_at` for shell; the old shell forward is frozen as
+`prod-tunnel.sh-legacy`, behind `KINOWO_PROD_TUNNEL_LEGACY=1`, until five real uses of the Python have passed.
 Before, those scripts carried their own copies of the same `nc -z || flyctl proxy`
 block, and a move like this had to find every one of them — the copy that got
 missed would go on dialling a stopped machine and fail like a network blip
@@ -506,8 +507,8 @@ scripts/local-mirror/mirror_tunnel_test.py
 
 It covers the tunnel too: that a dead backend does not read as healthy, that a
 tunnel held by another process is never adopted or killed, and that the ssh
-target defaults to `mongo-1` and is overridable (and `prod-tunnel-test.sh` the
-same for the shell library).
+target defaults to `mongo-1` and is overridable (and `prod_tunnel_test.py` the
+same for the `run` / `with` commands, `prod-tunnel-test.sh` for the frozen shell).
 
 Wrapping every fallible step is not enough on its own: it makes a supervisor
 *likely* to survive, and the parent's `wait` still cannot tell a dead one from a

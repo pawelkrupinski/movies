@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # prod-tunnel.sh gives every caller a forward of its own on a free local port, so one script closing its tunnel never
 # cuts another's. ssh, nc and mongosh are stubs: no network, no prod, no real forward.
+# The forward is the frozen shell's (KINOWO_PROD_TUNNEL_LEGACY=1); the Python one is held by scripts/lib/mongo/prod_tunnel_test.py.
 # Run: bash scripts/local-mirror/prod-tunnel-test.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,6 +29,7 @@ printf '#!/bin/sh\nexit 0\n' > "$scratch/bin/mongosh"
 chmod +x "$scratch/bin"/*
 export PATH="$scratch/bin:$PATH"
 unset PROD_TUNNEL_PORT KINOWO_MONGO_SSH
+export KINOWO_PROD_TUNNEL_LEGACY=1
 
 in_tunnel() { bash -c '. "'"$HERE"'/prod-tunnel.sh"; '"$1"; }
 

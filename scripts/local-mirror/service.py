@@ -22,7 +22,7 @@ and then restarts mirror.sh itself, the variable inherited. The value is held on
 never written into the plist, the log, or any file.
 
 Prereqs (one-time): key-based ssh to the prod Mongo host working NON-INTERACTIVELY -- `ssh -o BatchMode=yes
-root@<host> true` must succeed, because launchd has no terminal to answer a passphrase prompt with (see prod-tunnel.sh).
+root@<host> true` must succeed, because launchd has no terminal to answer a passphrase prompt with (see prod_tunnel.py).
 
 A pause is a `sleep` child (the self-test's own `sleep` first on the PATH stands in for it). Exit: 0, or 1 on an
 unknown command (usage) and when the vault said no; a failing `launchctl bootstrap` / `enable` fails install with its
