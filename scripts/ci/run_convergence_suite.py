@@ -67,7 +67,7 @@ def suite_command(env: Mapping[str, str]) -> List[str]:
 
 def stop_guard(guard: Handle, reason_written: bool) -> None:
     """An idle guard is stopped now, not a sample later; one ending the tree (its reason written) finishes its KILL pass. Either
-    way this succeeds (the guard exits by itself once its target is gone: memory-guard-stop.sh)."""
+    way this succeeds (the guard exits by itself once its target is gone)."""
     if not reason_written and guard.poll() is None:
         try:
             guard.send_signal(signal.SIGTERM)

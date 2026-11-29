@@ -96,7 +96,6 @@ scripts/ci/keep-previous-origins.sh	KEEP
 scripts/ci/leg-verdict.sh	KEEP
 scripts/ci/machine-id.sh	KEEP
 scripts/ci/measure-lane.sh	KEEP
-scripts/ci/memory-guard-stop.sh	KEEP
 scripts/ci/memory-guard.sh	KEEP
 scripts/ci/mirror-pinned-images.sh	KEEP
 scripts/ci/mongo-exec.sh	KEEP
