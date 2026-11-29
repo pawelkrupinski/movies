@@ -35,7 +35,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import Dict, List, MutableMapping, Sequence
+from typing import Dict, List, MutableMapping, NoReturn, Sequence
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(SCRIPTS, "lib"))
@@ -76,7 +76,7 @@ def cpu_option() -> str:
     return subprocess.run([GATE, "cpu-options"], capture_output=True, text=True, check=False).stdout.strip()
 
 
-def execute(argv: List[str], env: Dict[str, str]) -> int:
+def execute(argv: List[str], env: MutableMapping[str, str]) -> NoReturn:
     os.execvpe(argv[0], argv, env)
 
 
@@ -144,7 +144,7 @@ def pushed(args: Sequence[str], env: MutableMapping[str, str]) -> int:
 class Sequences:
     """The argv of each JVM sequence: scripts/jvm-gate wrapping the command (this process then becomes it)."""
 
-    def __init__(self, mine: Dict[str, str], env: Dict[str, str]) -> None:
+    def __init__(self, mine: Dict[str, str], env: MutableMapping[str, str]) -> None:
         self.mine, self.env = mine, env
         self.cli = os.path.abspath(__file__)
 
@@ -180,13 +180,12 @@ class Sequences:
 SEQUENCES = {"locked": 2, "java-slotted": 3, "java-slotted-to": 4, "kept-jvm-start": 6, "kept-jvm-request": 4}
 
 
-def sequence(command: str, args: Sequence[str], mine: Dict[str, str], env: Dict[str, str]) -> int:
+def sequence(command: str, args: Sequence[str], mine: Dict[str, str], env: MutableMapping[str, str]) -> int:
     """The JVM sequence the command names, this process becoming scripts/jvm-gate wrapping it (its status the call's)."""
     if len(args) < SEQUENCES.get(command, 1 << 30):
         sys.stderr.write(f"identity-tools: no command {command}, or too few arguments (see the header)\n")
         return 64
     execute(getattr(Sequences(mine, env), command.replace("-", "_"))(args), env)
-    return 0
 
 
 if __name__ == "__main__":
