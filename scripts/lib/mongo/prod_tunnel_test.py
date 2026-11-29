@@ -9,7 +9,7 @@ import socket
 import stat
 import sys
 import tempfile
-import time
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -115,8 +115,13 @@ class TunnelledCommandTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             code = prod_tunnel.main(argv, FilePorts(self.dir.name, taken), {"PROD_TUNNEL_PORT": "27555", **env},
-                                    lambda _seconds: time.sleep(0.1))
+                                    self.settle)
         return code, out.getvalue(), err.getvalue()
+
+    @staticmethod
+    def settle(_seconds: str) -> None:
+        """The tunnel's one-second pause, shortened: it polls at most 30 times, which bounds the wait at 1.5 s."""
+        threading.Event().wait(0.05)
 
     def read(self, name: str) -> str:
         with open(os.path.join(self.dir.name, name)) as f:
