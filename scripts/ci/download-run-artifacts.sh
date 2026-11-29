@@ -13,10 +13,9 @@
 set -uo pipefail
 pattern=${1:?usage: download-run-artifacts.sh <pattern> <dir>}
 dest=${2:?usage: download-run-artifacts.sh <pattern> <dir>}
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../tool-conventions.sh" # gh_download
+conventions="$(dirname "${BASH_SOURCE[0]}")/../tool-conventions"
 mkdir -p "$dest" || exit 1
-gh_download "${DOWNLOAD_ARTIFACTS_TIMEOUT:-300}" run download "${GITHUB_RUN_ID:?}" -R "${GITHUB_REPOSITORY:?}" \
+"$conventions" gh-download "${DOWNLOAD_ARTIFACTS_TIMEOUT:-300}" run download "${GITHUB_RUN_ID:?}" -R "${GITHUB_REPOSITORY:?}" \
   --pattern "$pattern" --dir "$dest"
 case $? in
   0) ;;

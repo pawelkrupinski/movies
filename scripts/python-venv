@@ -18,8 +18,10 @@
 # on stderr; 2 on a usage error.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$here/tool-conventions.sh"
-case "${1:-}" in -h|--help) usage_from_header; exit 0 ;; esac
+conventions="$here/tool-conventions"
+die() { TOOL_NAME=$(basename "$0") "$conventions" die "$@"; exit 1; }
+usage_error() { TOOL_NAME=$(basename "$0") "$conventions" usage-error "$@"; exit 2; }
+case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; esac
 [ $# -eq 2 ] || usage_error "usage: python-venv <requirements.txt> <module>"
 lock="$1"; module="$2"
 [ -f "$lock" ] || usage_error "no requirements file: $lock"
@@ -42,7 +44,7 @@ build="$(mktemp -d "$venvs/.build.XXXXXX")"
 trap 'rm -rf "$build"' EXIT
 echo "python-venv: building the pinned $module venv (once) at $venv" >&2
 "$python" -m venv "$build/venv" >"$build/log" 2>&1 \
-    && bounded 600 "$build/venv/bin/python3" -m pip install --quiet --disable-pip-version-check -r "$lock" >>"$build/log" 2>&1 \
+    && "$conventions" bounded 600 "$build/venv/bin/python3" -m pip install --quiet --disable-pip-version-check -r "$lock" >>"$build/log" 2>&1 \
     && "$build/venv/bin/python3" -c "import $module" >>"$build/log" 2>&1 \
     || { tail -20 "$build/log" >&2; die "could not build the $module venv (python $version, $lock): fix the error above and run $rerun again"; }
 rm -rf "$venv" 2>/dev/null || true

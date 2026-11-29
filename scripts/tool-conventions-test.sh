@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
-# tool-conventions.sh (what every Bash tool shares): `die` a runtime failure (1, or the status a tool's contract names
-# in DIE_STATUS) and `usage_error` a caller's mistake (2); one country flag, `--country cc[,cc]` repeatable and
-# `--countries a,b` alike; and `gh_download`, every gh download bounded, retried on a failed read, never on an absent
-# one, which it tells apart.
+# scripts/tool-conventions (what every Bash tool shares): `die` a runtime failure (1, or the status a tool's contract
+# names in DIE_STATUS) and `usage-error` a caller's mistake (2); `bounded`; and `gh-download`, every gh download bounded,
+# retried on a failed read, never on an absent one, which it tells apart. The cases call the command through the
+# functions the old sourced library had (the shell lines below are unchanged), so the same file holds the frozen
+# library too: KINOWO_TOOL_CONVENTIONS_LEGACY=1 bash scripts/tool-conventions-test.sh.
 # Run: bash scripts/tool-conventions-test.sh
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$REPO_ROOT/scripts/shell-spec.sh"
-. "$REPO_ROOT/scripts/tool-conventions.sh" # bounded: a parse loop that never ends fails here in seconds
+# the command, as the functions every case below calls (exported: the cases run in a bash of their own)
+CONVENTIONS="$REPO_ROOT/scripts/tool-conventions"
+export CONVENTIONS
+bounded() { "$CONVENTIONS" bounded "$@"; } # a case that never ends fails here in seconds
+gh_download() { "$CONVENTIONS" gh-download "$@"; }
+gh_release_public() { "$CONVENTIONS" gh-release-public "$@"; }
+gh_rate_limit_wait() { "$CONVENTIONS" gh-rate-limit-wait "$@"; }
+die() { TOOL_NAME=${TOOL_NAME:-} DIE_STATUS=${DIE_STATUS:-1} "$CONVENTIONS" die "$@"; exit $?; }
+usage_error() { TOOL_NAME=${TOOL_NAME:-} "$CONVENTIONS" usage-error "$@"; exit $?; }
+# (a function exported to the cases would reach the frozen library's own bash too: they take it as text, `eval "$FUNCTIONS"`)
+FUNCTIONS=$(declare -f bounded gh_download gh_release_public gh_rate_limit_wait die usage_error)
 
-printf '\033[36m▸\033[0m tool-conventions.sh\n'
+printf '\033[36m▸\033[0m tool-conventions\n'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
@@ -23,7 +34,7 @@ lib() { # <shell line> -> its stdout and stderr, then "exit=<status>"; run with 
   local status
   rm -f "$work/stall"
   STUB="$work" PATH="$work/bin:$PATH" STALL_REPORT_FILE="$work/stall" BOUNDED_ON_TIMEOUT="$REPO_ROOT/scripts/stall-report.sh" \
-    bounded "$CASE_BOUND" bash -c '. "$1"; TOOL_NAME=demo; eval "$2"' _ "$REPO_ROOT/scripts/tool-conventions.sh" "$1" 2>&1
+    bounded "$CASE_BOUND" bash -c 'eval "$2"; TOOL_NAME=demo; eval "$1"' _ "$1" "$FUNCTIONS" 2>&1
   status=$?
   [ ! -e "$work/stall" ] || { echo "lib: stalled past ${CASE_BOUND}s: $1"; cat "$work/stall"; } >&2
   echo "exit=$status"
@@ -36,44 +47,6 @@ check "...a tool whose contract names another status for 'no verdict' sets it on
 check "usage_error: the caller's mistake exits 2, pointing at --help" "demo: unknown option -x|demo: see demo --help|exit=2" \
   "$(lib 'usage_error unknown option -x' | paste -sd'|' -)"
 check "...whatever DIE_STATUS says" "exit=2" "$(lib 'DIE_STATUS=1; usage_error bad' | tail -1)"
-check "...the tool's name defaults to the script's own" "my-tool: x" \
-  "$(printf '. %q\nusage_error x\n' "$REPO_ROOT/scripts/tool-conventions.sh" > "$work/my-tool"; bash "$work/my-tool" 2>&1 | sed -n 1p)"
-
-# ── the country flag ──────────────────────────────────────────────────────────────────────────────
-# a tool's argument loop, as every tool taking countries writes it
-# shellcheck disable=SC2016
-parse='while [ $# -gt 0 ]; do case "$1" in
-  --country|--countries|--country=*|--countries=*) country_flag "$@"; shift "$COUNTRY_FLAG_ARGS" ;;
-  *) rest+=("$1"); shift ;; esac; done; echo "$(selected_countries_csv) rest=${rest[*]:-}"'
-countries() { lib "rest=(); set -- $*; $parse" | paste -sd'|' -; }
-check "no flag: every country, in the one order" "pl,de,uk,us,es rest=x|exit=0" "$(countries x)"
-check "--countries a,b" "uk,de rest=x|exit=0" "$(countries --countries uk,de x)"
-check "--country, repeatable" "uk,de rest=x|exit=0" "$(countries --country uk x --country de)"
-check "--country a,b (a list too)" "uk,de rest=|exit=0" "$(countries --country uk,de)"
-check "--country=… and --countries=…, upper case and repeats folded" "de,pl rest=|exit=0" "$(countries --country=DE --countries=pl,de)"
-check "a code no tool knows is a usage error" "demo: unknown country xx (one of pl,de,uk,us,es)|demo: see demo --help|exit=2" \
-  "$(countries --countries pl,xx)"
-check "a value naming no code (a lone comma) is a usage error, not every country" \
-  "demo: --country names no country code (one of pl,de,uk,us,es)|demo: see demo --help|exit=2" "$(countries --country ,)"
-mkdir -p "$work/glob" && touch "$work/glob/pl"
-check "a glob is no country code, never the files it matches (here: pl)" "demo: unknown country * (one of pl,de,uk,us,es)|demo: see demo --help|exit=2" \
-  "$(cd "$work/glob" && countries --country "'*'")"
-check "a flag without its value is a usage error" "demo: --country needs a country code (one of pl,de,uk,us,es)|demo: see demo --help|exit=2" \
-  "$(countries --country)"
-
-# ── a flag's value ────────────────────────────────────────────────────────────────────────────────
-# shellcheck disable=SC2016
-valued='while [ $# -gt 0 ]; do case "$1" in --out) flag_value "$@"; out=$2; shift 2 ;; *) shift ;; esac; done; echo "out=$out"'
-check "flag_value: a flag with its value passes it on" "out=dir|exit=0" "$(lib "set -- --out dir; $valued" | paste -sd'|' -)"
-check "...an empty value is still a value" "out=|exit=0" "$(lib "set -- --out ''; $valued" | paste -sd'|' -)"
-check "...the last argument, with no value after it, is a usage error (never a shift 2 that fails and loops)" \
-  "demo: --out needs a value|demo: see demo --help|exit=2" "$(lib "set -- --out; $valued" | paste -sd'|' -)"
-
-mkdir -p "$work/here/sub"
-check "path_flag: a relative path made absolute against the caller's directory" "$(cd "$work/here" && pwd)/sub/f|exit=0" \
-  "$(cd "$work/here" && lib 'path_flag --out sub/f' | paste -sd'|' -)"
-check "...a directory that is not there is a usage error, never /<name>" "demo: --out nope/f: no directory nope|demo: see demo --help|exit=2" \
-  "$(cd "$work/here" && lib 'path_flag --out nope/f' | paste -sd'|' -)"
 
 # ── bounded's argument ────────────────────────────────────────────────────────────────────────────
 # A zero or garbage bound used to cancel perl's alarm: an env override of 0 meant "no bound", not an error.
@@ -94,11 +67,11 @@ check "bounded with a whole number runs the command" "ok|exit=0" "$(lib 'bounded
 in_terminal() { # [ctrl-c] <shell line> -> what the terminal showed, \r dropped
   local interrupt=""; [ "$1" = ctrl-c ] && { interrupt=1; shift; }
   rm -f "$work/ready" "$work/done" "$work/shell"
-  local line='echo $$ > "$2/shell"; . "$1"; TOOL_NAME=demo; '"$1"'; touch "$2/done"' run
+  local line='echo $$ > "$2/shell"; eval "$3"; TOOL_NAME=demo; '"$1"'; touch "$2/done"' run
   if grep -q util-linux <<<"$(script -V 2>&1)"; then
-    run=(script -qec "$(printf '%q ' bash -c "$line" _ "$REPO_ROOT/scripts/tool-conventions.sh" "$work")" /dev/null)
+    run=(script -qec "$(printf '%q ' bash -c "$line" _ "$CONVENTIONS" "$work" "$FUNCTIONS")" /dev/null)
   else
-    run=(script -q /dev/null bash -c "$line" _ "$REPO_ROOT/scripts/tool-conventions.sh" "$work")
+    run=(script -q /dev/null bash -c "$line" _ "$CONVENTIONS" "$work" "$FUNCTIONS")
   fi
   { for _ in $(seq 1 $((SPEC_HANG_BOUND * 10))); do
       [ -e "$work/done" ] && break

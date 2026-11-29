@@ -117,7 +117,7 @@ jobs:
         steps:
             - uses: actions/checkout@v5
               with:
-                  # Not scripts/ci alone: gh-optional.sh sources ../tool-conventions.sh (gh_download).
+                  # Not scripts/ci alone: gh-optional.sh runs ../tool-conventions (gh-download).
                   sparse-checkout: |
                       scripts
                       .github/actions/job-telemetry

@@ -234,7 +234,6 @@ scripts/tag-mobile-release.sh	KEEP
 scripts/timezonefinder-python	KEEP
 scripts/timezonefinder-python-stub.sh	KEEP
 scripts/title-trace	MIGRATE
-scripts/tool-conventions.sh	MIGRATE
 scripts/touched-tree-stub.sh	KEEP
 scripts/unit-changed	KEEP
 scripts/vault-env.sh	KEEP

@@ -104,6 +104,10 @@ class Context:
     def shell(self, library: str, function: str, args: Sequence[str]) -> tool_process.Captured:
         return tool_shell.shell_function(self.runner, self.env, library, function, args)
 
+    def conventions(self, command: str, args: Sequence[str]) -> tool_process.Captured:
+        """A command of scripts/tool-conventions: its stdout the answer, its stderr passed on."""
+        return tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, command, args)
+
     def judgements_into(self, commit: str, path: str) -> bool:
         """The commit's judgements into `path`, else the remote main's (said)."""
         if self.show_into(f"{commit}:{JUDGEMENTS}", path):

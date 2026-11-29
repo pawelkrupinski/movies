@@ -20,7 +20,6 @@
 # LISTING_HISTORY_SLICE names another identity-slice for --replay (one whose tool files still compile at old refs).
 # The logic and its tests: scripts/listing_history.py, scripts/listing_history_test.py.
 set -euo pipefail
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "$0")/tool-conventions.sh" # usage_from_header
-case "${1:-}" in -h|--help) usage_from_header; exit 0 ;; "") usage_from_header >&2; exit 2 ;; esac
+conventions="$(dirname "$0")/tool-conventions"
+case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; "") "$conventions" usage-from-header "$0" >&2; exit 2 ;; esac
 exec python3 -I -B "$(dirname "$0")/listing_history.py" "$@"

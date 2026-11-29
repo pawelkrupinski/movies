@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
-from processes.tool_shell import shell_function  # noqa: E402
+from processes.tool_shell import CONVENTIONS, tool_capture  # noqa: E402
 
 USAGE = "usage: restore-enrichment-tree.sh <code> <mode> <stage dir>"
 ABSENT = 3
@@ -58,7 +58,7 @@ class Restore:
         bounds each attempt (RESTORE_TREE_DOWNLOAD_TIMEOUT seconds, 1200) and asks a failed read again: one GitHub 5xx
         used to fail the leg's setup."""
         args = [self.timeout, "release", "download", tag, "--pattern", self.asset, "--dir", self.archives, "--clobber"]
-        done = shell_function(self.runner, env, "scripts/tool-conventions.sh", "gh_download", args)
+        done = tool_capture(self.runner, env, CONVENTIONS, "gh-download", args)
         sys.stdout.write(done.stdout)
         sys.stdout.flush()
         return done.code

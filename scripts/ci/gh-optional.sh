@@ -18,11 +18,10 @@
 # Tested by scripts/ci/gh-optional-test.sh against a stub `gh`.
 set -uo pipefail
 
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../tool-conventions.sh" # gh_download
+conventions="$(dirname "${BASH_SOURCE[0]}")/../tool-conventions"
 
 # gh's own stdout goes to stderr, so this script's stdout carries only the verdict.
-gh_download "${GH_OPTIONAL_TIMEOUT:-1800}" "$@" >&2
+"$conventions" gh-download "${GH_OPTIONAL_TIMEOUT:-1800}" "$@" >&2
 case $? in
   0) echo present; exit 0 ;;
   3) echo absent; exit 0 ;;

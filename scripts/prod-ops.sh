@@ -26,8 +26,7 @@
 #
 # Rules the helpers cannot enforce: every phase is idempotent (a second --apply changes nothing and says so);
 # --check changes nothing; a destructive flag names exactly what it destroys and re-checks the name where it acts.
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "${BASH_SOURCE[0]}")/tool-conventions.sh" # usage_from_header
+conventions="$(dirname "${BASH_SOURCE[0]}")/tool-conventions"
 
 PROD_OPS_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROD_OPS_TOOL="${PROD_OPS_TOOL:-prod-ops}"
@@ -41,9 +40,9 @@ last_line() { tail -n 1; }
 
 prod_ops_mode() {
   case "${1:-}" in
-    -h|--help) usage_from_header; exit 0 ;;
-    --check|--apply) [ $# -eq 1 ] || { usage_from_header >&2; exit 2; } ;;
-    *) usage_from_header >&2; exit 2 ;;
+    -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;;
+    --check|--apply) [ $# -eq 1 ] || { "$conventions" usage-from-header "$0" >&2; exit 2; } ;;
+    *) "$conventions" usage-from-header "$0" >&2; exit 2 ;;
   esac
   # shellcheck disable=SC2034 # read by the tool that called this
   PROD_OPS_MODE="${1#--}"

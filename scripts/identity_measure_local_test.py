@@ -21,7 +21,7 @@ from typing import Dict, List, Optional, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 
-TOOL_SCRIPTS = ("identity-measure-local", "identity_measure_local.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "tool-conventions.sh")
+TOOL_SCRIPTS = ("identity-measure-local", "identity_measure_local.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "tool-conventions", "tool_conventions_cli.py")
 # it-local.sh: logs each sbt command, and writes what each would ("--out DIR --full CC", "--measure --out DIR")
 IT_LOCAL = r'''#!/usr/bin/env bash
 for command in "$@"; do

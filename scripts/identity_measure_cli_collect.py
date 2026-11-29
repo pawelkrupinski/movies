@@ -12,15 +12,16 @@ import shutil
 from typing import Optional
 
 from cli import tool_countries
+from processes import tool_shell
 from identity_measure_cli_context import IDENTITY_TOOLS, JUDGEMENTS, TAKES_ROW_JQ, Context, Die, say
 from identity_measure_cli_results import read_stripped
 
-# Run under the lock, in identity-tools.sh's shell (gh_download: bounded, a failed read asked again; absent, its 3, a
+# Run under the lock (scripts/tool-conventions's gh-download: bounded, a failed read asked again; absent, its 3, a
 # run without takes; a failed read, 1, no answer).
 DOWNLOAD = '''c={cache}; dl="$c/artifacts"
 if [ -f "$c/downloaded" ]; then :; else
   rm -rf "$dl"; mkdir -p "$dl"
-  gh_download {timeout} run download {run} --pattern 'identity-takes-*' --dir "$dl"
+  {conventions} gh-download {timeout} run download {run} --pattern 'identity-takes-*' --dir "$dl"
   case $? in
     0) touch "$c/downloaded" ;;
     3) echo "identity-measure: run {run}: no identity-takes artifact to download (a run from before the takes rows uploaded theirs?)" >&2 ;;
@@ -75,7 +76,8 @@ class Collector:
             json.dump(conclusions, f)
 
     def download(self, run: str) -> bool:
-        script = DOWNLOAD.format(cache=shlex.quote(self.c.measured(run)), timeout=int(self.c.gh_timeout), run=run)
+        script = DOWNLOAD.format(cache=shlex.quote(self.c.measured(run)), timeout=int(self.c.gh_timeout), run=run,
+                                 conventions=shlex.quote(os.path.join(tool_shell.ROOT, tool_shell.CONVENTIONS)))
         return self.c.shell(IDENTITY_TOOLS, "identity_locked", [f"measure-{run}", "eval", script]).code == 0
 
     def judgements(self, commit: str, path: str, checkout: bool) -> None:

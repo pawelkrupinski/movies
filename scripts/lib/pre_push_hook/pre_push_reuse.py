@@ -33,7 +33,7 @@ def hook_digest(repo: Repo, files: Files, hook: str) -> Optional[str]:
     """The hook, the shell it sources and its Python (scripts/hooks/pre-push-files.txt), hashed as one text."""
     scripts = hook.rsplit("/", 2)[0]
     listed = files.read_text_or(f"{scripts}/hooks/pre-push-files.txt", "")
-    names = [hook, f"{scripts}/hooks-path.sh", f"{scripts}/tool-conventions.sh"] + [
+    names = [hook, f"{scripts}/hooks-path.sh"] + [
         f"{scripts}/{line[len('scripts/'):]}" for line in listed.split("\n") if line.startswith("scripts/")]
     try:
         text = "".join(files.read_text(name) for name in names)

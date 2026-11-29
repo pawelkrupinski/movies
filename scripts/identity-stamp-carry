@@ -33,10 +33,8 @@
 # or stores): scripts/identity_stamp_carry.py; its tests: scripts/identity_stamp_carry_test.py.
 # Exit 0 done, 1 refused, 2 usage or undecidable.
 set -euo pipefail
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "$0")/tool-conventions.sh"
 case "${1:-}" in
-  -h|--help|"") usage_from_header; exit 0 ;;
+  -h|--help|"") "$(dirname "$0")/tool-conventions" usage-from-header "$0"; exit 0 ;;
   stamps) ;;
   *) exec python3 -I -B "$(dirname "$0")/identity_stamp_carry.py" "$@" ;;
 esac

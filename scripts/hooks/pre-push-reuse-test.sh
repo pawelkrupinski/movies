@@ -109,7 +109,7 @@ mkdir -p "$reuse/hook/scripts/hooks"
 cp "$REPO_ROOT/scripts/hooks-path.sh" "$reuse/hook/scripts/"; spec_copy_conventions "$reuse/hook/scripts"; spec_copy_hook_files "$reuse/hook/scripts"
 cp "$REPO_ROOT/scripts/hooks/pre-push" "$reuse/hook/scripts/hooks/pre-push"; echo "# one more byte" >> "$reuse/hook/scripts/hooks/pre-push"
 check "a hook that differs runs everything" "0 8" "$(HOOK="$reuse/hook/scripts/hooks/pre-push" reuse_push "$rbase..$docs_only")"
-echo "# and a helper" >> "$reuse/hook/scripts/tool-conventions.sh"
+echo "# and a helper" >> "$reuse/hook/scripts/hooks-path.sh"
 check "...as does a helper it sources" "0 9" "$(HOOK="$reuse/hook/scripts/hooks/pre-push" reuse_push "$rbase..$docs_only")"
 failing="$(commit_paths "a change whose checks fail" -- scripts/z.sh)"
 check "a failed run stores nothing: the same tree runs again" "1 10 0 11" \
@@ -120,7 +120,6 @@ check "a failed run stores nothing: the same tree runs again" "1 10 0 11" \
 cp "$REPO_ROOT/scripts/hooks/pre-push" "$reuse/hook/scripts/hooks/pre-push"
 sed 's/^\(    tree = \)repo\.git_out(.*{v\.head}^{{tree}}").*/\1"mutant"/' "$REPO_ROOT/scripts/lib/pre_push_hook/pre_push_reuse.py" \
   > "$reuse/hook/scripts/lib/pre_push_hook/pre_push_reuse.py"
-cp "$REPO_ROOT/scripts/tool-conventions.sh" "$reuse/hook/scripts/"
 check "the mutant differs from the hook in the tree's key only" "1" \
   "$(diff "$REPO_ROOT/scripts/lib/pre_push_hook/pre_push_reuse.py" "$reuse/hook/scripts/lib/pre_push_hook/pre_push_reuse.py" | grep -c '^>  *tree = "mutant"$')"
 HOOK="$reuse/hook/scripts/hooks/pre-push" reuse_push "$rbase..$docs_only" >/dev/null # the same paths as the next push

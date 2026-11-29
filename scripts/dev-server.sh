@@ -58,16 +58,15 @@
 # a few sources' recompile.
 set -euo pipefail
 . "$(dirname "$0")/vault-env.sh"
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "$0")/tool-conventions.sh" # local_mongo_port / local_mongo_uri
+conventions="$(dirname "$0")/tool-conventions"
 ensure_vault_env TMDB_API_KEY -- "$BASH" "$0" "$@" || echo "[dev-server] booting without TMDB_API_KEY: no live TMDB posters on /debug/review" >&2
 cd "$(dirname "$0")/.."
-export MONGODB_URI="${MONGODB_URI:-$(local_mongo_uri)}"
+export MONGODB_URI="${MONGODB_URI:-$("$conventions" local-mongo-uri)}"
 export MONGODB_DB="${MONGODB_DB:-kinowo_local}"
-export MONGODB_MOVIES_MIRROR_URI="${MONGODB_MOVIES_MIRROR_URI:-$(local_mongo_uri kinowo_prod_mirror)}"
+export MONGODB_MOVIES_MIRROR_URI="${MONGODB_MOVIES_MIRROR_URI:-$("$conventions" local-mongo-uri kinowo_prod_mirror)}"
 default_share_card_dir="$HOME/.cache/kinowo/share-cards/{cc}"
 export KINOWO_SHARE_CARD_DIR="${KINOWO_SHARE_CARD_DIR:-$default_share_card_dir}"
-if [ -z "${DEV_SERVER_MONGO_UP:-}" ] && ! (echo >"/dev/tcp/127.0.0.1/$(local_mongo_port)") 2>/dev/null; then
+if [ -z "${DEV_SERVER_MONGO_UP:-}" ] && ! (echo >"/dev/tcp/127.0.0.1/$("$conventions" local-mongo-port)") 2>/dev/null; then
   scripts/local-mirror/start-local-mongo.sh >&2
 fi
 scripts/ci/sbt-invalidate-exporters.sh >&2

@@ -304,8 +304,8 @@ class ToolCase(unittest.TestCase):
         <relative>/scripts/: what a tool copied into a scratch repository runs from there."""
         scripts = os.path.join(ROOT, "scripts")
         for sub in ("", "ci", "lib/**"):
-            # the tools' modules and shell, and jvm-gate, the gate every tool runs its JVM under
-            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
+            # the tools' modules and shell, and jvm-gate and tool-conventions, the commands every tool runs
+            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate", "tool-conventions") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
                 target = self.path(relative, "scripts", os.path.relpath(f, scripts))
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copy2(f, target)

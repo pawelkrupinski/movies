@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from harness import cli_harness  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/precommit_share.py", "scripts/ci/precommit-share.sh")
-COPIED = ("scripts/hooks/pre-push", "scripts/hooks/local-tests.txt", "scripts/hooks-path.sh", "scripts/tool-conventions.sh",
+COPIED = ("scripts/hooks/pre-push", "scripts/hooks/local-tests.txt", "scripts/hooks-path.sh",
           "scripts/ci/commit_rules.py", "scripts/ci/ci-row-scope.sh", "scripts/ci/ci_row_scope.py",
           "scripts/ci/precommit-share.sh", "scripts/ci/precommit_share.py", "build.sbt",
           "scripts/hooks/pre-push-files.txt") + tuple(

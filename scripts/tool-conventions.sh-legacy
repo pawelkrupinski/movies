@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Purpose: What every Bash tool in this repository shares, one copy each
+# Purpose: The retired shell conventions library, kept as the KINOWO_TOOL_CONVENTIONS_LEGACY=1 fallback of scripts/tool-conventions until five real landings have passed
+# RETIRED (the owner, phase 3.2): scripts/tool-conventions is the command now; this copy is frozen and runs only when KINOWO_TOOL_CONVENTIONS_LEGACY=1
+# (scripts/tool-conventions <command> runs its function of that name, dashes for underscores). Delete it with the switch after five clean landings.
 # What every Bash tool in this repository shares, one copy each: a bounded command that works on stock macOS, the usage
 # text read from a tool's own header, how a tool fails, its country flag, a bounded and retried gh download, the
 # country codes, and the shared identity cache's path. Sourcing it defines

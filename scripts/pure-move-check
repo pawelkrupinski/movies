@@ -10,7 +10,6 @@
 # What it normalises, what counts as a reference edit and what is a name risk: scripts/pure_move_check.py; its tests:
 # scripts/pure_move_check_test.py.
 set -euo pipefail
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "$0")/tool-conventions.sh" # usage_from_header
-case "${1:-}" in -h|--help) usage_from_header; exit 0 ;; esac
+conventions="$(dirname "$0")/tool-conventions"
+case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; esac
 exec python3 -I -B "$(dirname "$0")/pure_move_check.py" "$@"

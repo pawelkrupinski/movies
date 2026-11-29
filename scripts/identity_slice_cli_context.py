@@ -76,6 +76,11 @@ class Context:
         """`$(function args)`: its stdout the answer, its stderr this tool's as it comes."""
         return self.runner.capture(dataclasses.replace(self.command(function, args, library), stderr_through=True))
 
+    def conventions(self, command: str, args: Sequence[str]) -> tool_process.Captured:
+        """A command of scripts/tool-conventions: its stdout the answer, its stderr this tool's as it comes."""
+        return self.runner.capture(dataclasses.replace(
+            tool_shell.tool_command(self.env, tool_shell.CONVENTIONS, command, args), stderr_through=True))
+
     def shell_run(self, function: str, args: Sequence[str]) -> int:
         return self.runner.run(self.command(function, args))
 

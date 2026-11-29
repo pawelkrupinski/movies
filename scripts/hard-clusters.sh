@@ -42,7 +42,7 @@ IDENTITY_TOOL=hard-clusters
 . scripts/identity-tools.sh
 
 mode=${1:-}; shift || true
-MONGODB_URI=${MONGODB_URI:-$(local_mongo_uri)}
+MONGODB_URI=${MONGODB_URI:-$(scripts/tool-conventions local-mongo-uri)}
 export MONGODB_URI
 corpus_dir=${KINOWO_HARD_CLUSTERS_CORPUS_DIR:-test/resources/fixtures/corpus}
 fixture_root=${KINOWO_FIXTURE_ROOT:-test/resources/fixtures}

@@ -68,7 +68,7 @@ check "...said, and its server stopped" "1 stopped" "$(grep -c 'did not become P
 . "$REPO_ROOT/scripts/scratch-git.sh"
 tree="$SCRATCH/tree"; scratch_repo "$tree"
 mkdir -p "$tree/scripts/lib" "$tree/worker/target/scala-3.x" "$tree/project/target"
-for f in it-local.sh own_mongod.py gate_run.py sbt-warm tool-conventions.sh stall-watch \
+for f in it-local.sh own_mongod.py gate_run.py sbt-warm tool-conventions tool_conventions_cli.py stall-watch \
   stall_watch.py zinc_orphans.py; do
   cp "$REPO_ROOT/scripts/$f" "$tree/scripts/$f"
 done

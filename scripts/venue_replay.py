@@ -151,8 +151,8 @@ class Replay:
         if fresh != 0:
             self.refs.log("the freshness check WARNed (above): read prod's rows below with it in mind")
         db = "kinowo" if cc == "pl" else f"kinowo_{cc}"
-        uri = tool_shell.shell_function(self.runner, self.env, "scripts/tool-conventions.sh", "local_mongo_uri",
-                                        [f"{db}_prod_mirror"]).stdout.strip()
+        uri = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "local-mongo-uri",
+                                       [f"{db}_prod_mirror"]).stdout.strip()
         seconds = self.env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"
         # bounded: a mongod that stops answering must not hold the tool forever
         read = self.runner.capture(tool_process.Command(

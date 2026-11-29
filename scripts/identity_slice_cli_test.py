@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/identity-explain scripts/tool-conventions.sh scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/zinc_orphans.py scripts/lib/*.py scripts/ci/identity_*.py scripts/ci/population_walk_diff.py
+# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/identity-explain scripts/tool-conventions scripts/tool_conventions_cli.py scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/zinc_orphans.py scripts/lib/*.py scripts/ci/identity_*.py scripts/ci/population_walk_diff.py
 """scripts/identity-slice, black-box: a log line read into its listing and build, each ref laid out once with the tool's
 files dropped in and run on ONE recording, the two refs' takes diffed and tallied against the labels, a ref the clone
 does not hold refused by name; the keys this checkout's code, a ref's code and a slice's results are kept under; a new

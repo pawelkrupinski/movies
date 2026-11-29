@@ -64,7 +64,7 @@ class Measure:
         s.countries = ",".join(o.countries or tool_countries.CODES)
         s.named = ",".join(o.countries)
         if s.recording == "prod-latest":  # the freshest complete nightly recording, by the first country's marker
-            done = self.c.shell("scripts/tool-conventions.sh", "prod_latest_run", [s.countries.split(",")[0]])
+            done = self.c.conventions("prod-latest-run", [s.countries.split(",")[0]])
             if done.code != 0:
                 raise Exit(2)
             s.recording = done.stdout.strip()

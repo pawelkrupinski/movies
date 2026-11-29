@@ -312,7 +312,9 @@ jobs:
                       scripts/lib/cli/tool_cli.py
                       scripts/lib/processes/tool_shell.py
                       scripts/identity-tools.sh
-                      scripts/tool-conventions.sh
+                      scripts/tool-conventions
+                      scripts/tool_conventions_cli.py
+                      scripts/lib/cli/tool_conventions.py
                       scripts/tool-conventions-files.txt
                       scripts/lib/processes/tool_bounded.py
                       scripts/lib/processes/machine.py

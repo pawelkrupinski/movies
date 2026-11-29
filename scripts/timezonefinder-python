@@ -14,8 +14,8 @@
 # Exit 0 with the directory; 1 when the venv cannot be built, the pip log's tail on stderr.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$here/tool-conventions.sh"
-case "${1:-}" in -h|--help) usage_from_header; exit 0 ;; "") ;; *) usage_error "no arguments expected: $1" ;; esac
+conventions="$here/tool-conventions"
+case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; "") ;; *) TOOL_NAME=$(basename "$0") "$conventions" usage-error "no arguments expected: $1"; exit 2 ;; esac
 KINOWO_PYTHON_VENVS="${KINOWO_TIMEZONEFINDER_VENVS:-${XDG_CACHE_HOME:-$HOME/.cache}/kinowo-timezonefinder}" \
     PYTHON_VENV_RERUN=scripts/timezonefinder-python \
     exec "$here/python-venv" "$here/timezonefinder-requirements.txt" timezonefinder

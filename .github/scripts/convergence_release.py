@@ -18,7 +18,7 @@ import tool_process  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GH_OPTIONAL = os.path.join(ROOT, "scripts/ci/gh-optional.sh")
 GH_RELEASE = os.path.join(ROOT, "scripts/ci/gh-release.sh")
-TOOL_CONVENTIONS = os.path.join(ROOT, "scripts/tool-conventions.sh")  # a release write, retried on GitHub's transient answers
+TOOL_CONVENTIONS = os.path.join(ROOT, "scripts/tool-conventions")  # a release write, retried on GitHub's transient answers
 
 
 class Exit(Exception):
@@ -63,10 +63,10 @@ class GitHub(tool_github.GitHub):
         return done.stdout.strip() == "present"
 
     def gh_download(self, seconds: int, args: Sequence[str], env: Mapping[str, str], quiet: bool = False) -> int:
-        """tool-conventions.sh's gh_download (its one classifier of absent against failed, its retries): 0 downloaded,
+        """scripts/tool-conventions's gh-download (its one classifier of absent against failed, its retries): 0 downloaded,
         3 absent, else failed. gh's messages pass to stderr (dropped when quiet), its stdout too."""
         done = self.runner.capture(tool_process.Command(
-            ["bash", "-c", '. "$1"; shift; gh_download "$@" >&2', "_", TOOL_CONVENTIONS, str(seconds), *args], env))
+            ["sh", "-c", 'exec "$@" >&2', "sh", TOOL_CONVENTIONS, "gh-download", str(seconds), *args], env))
         if done.stderr and not quiet:
             sys.stderr.write(done.stderr)
             sys.stderr.flush()

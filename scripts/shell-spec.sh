@@ -87,12 +87,12 @@ spec_governed() {
 SPEC_HANG_BOUND=${SPEC_HANG_BOUND:-600} # what a failing case waits; lower it to watch a broken bound fail quickly
 _spec_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# spec_bounded <executable> [args...] -> its status, or 124 once it outlasts SPEC_HANG_BOUND (tool-conventions.sh's
+# spec_bounded <executable> [args...] -> its status, or 124 once it outlasts SPEC_HANG_BOUND (scripts/tool-conventions's
 # bounded: its whole process group ended). An executable, not a shell function: bounded execs it.
-spec_bounded() { ( . "$_spec_dir/tool-conventions.sh" && bounded "$SPEC_HANG_BOUND" "$@" ); }
+spec_bounded() { "$_spec_dir/tool-conventions" bounded "$SPEC_HANG_BOUND" "$@"; }
 
-# spec_copy_conventions <scripts dir> -> tool-conventions.sh and the scripts/lib files its shims run
-# (tool-conventions-files.txt) copied into <scripts dir>, a scratch tree's scripts/: a tool sourcing the shim finds them.
+# spec_copy_conventions <scripts dir> -> scripts/tool-conventions and the files it runs
+# (tool-conventions-files.txt) copied into <scripts dir>, a scratch tree's scripts/: a tool calling it finds them.
 # spec_copy_hook_files <scripts dir> -> the Python selection scripts/hooks/pre-push runs (scripts/hooks/pre-push-files.txt),
 # copied under <scripts dir> as a scratch tree copying the hook needs it
 spec_copy_hook_files() {

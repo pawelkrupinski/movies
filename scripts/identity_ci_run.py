@@ -154,8 +154,8 @@ class CiRun:
     def resolve_recording(self) -> None:
         """prod-latest: the freshest complete nightly recording, resolved once, by the first country's marker."""
         if self.o.recording == "prod-latest":
-            done = tool_shell.shell_function(self.runner, self.env, "scripts/tool-conventions.sh", "prod_latest_run",
-                                             [self.o.countries.split(",")[0]])
+            done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "prod-latest-run",
+                                           [self.o.countries.split(",")[0]])
             if done.code != 0:
                 raise Die("")
             self.o.recording = done.stdout.strip()

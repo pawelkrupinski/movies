@@ -31,7 +31,7 @@ SPANS = f"{SOURCE}\t{SOURCE}:Genres.parse\t4\t5\n{SOURCE}\t{SOURCE}:Genres.label
 # What a scratch copy of the tools holds (each file there, of either version): the tools, their libraries, the
 # overlay laid over the worktree, and the stub sbt
 COPIED = ("scripts/coverage-touched", "scripts/mutation-check", "scripts/coverage_touched.py",
-          "scripts/mutation_check.py", "scripts/touched-tree.sh", "scripts/tool-conventions.sh",
+          "scripts/mutation_check.py", "scripts/touched-tree.sh", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
           "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", "project/refactor-tools.sbt",
           "refactor-tools.sbt", "project/AnalysisUnits.scala", "project/TouchedSpecs.scala",
           "project/UsedNamesAccess.scala")

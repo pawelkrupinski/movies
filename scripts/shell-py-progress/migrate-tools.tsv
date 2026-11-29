@@ -13,7 +13,7 @@
 9	scripts/identity-slice	
 10	scripts/ci/identity-drift-check.sh	
 11	scripts/identity-landing-check	
-12	scripts/tool-conventions.sh	
+12	scripts/tool-conventions.sh	scripts/tool-conventions
 13	.github/scripts/convergence-setup.sh	
 14	scripts/ci/order-compare.sh	
 15	scripts/fail-before	

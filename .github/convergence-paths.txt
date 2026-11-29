@@ -282,6 +282,7 @@ scripts/title-trace
 scripts/title-trace-tool-files.txt
 scripts/title_trace.py
 scripts/title_trace_test.py
+scripts/tool-conventions
 scripts/tool-conventions-files.txt
-scripts/tool-conventions.sh
+scripts/tool_conventions_cli.py
 # END GENERATED

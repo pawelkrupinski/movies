@@ -315,12 +315,16 @@ class Repro:
         done = tool_shell.shell_function(self.runner, self.env, library, function, args)
         return done.stdout.strip() if done.code == 0 else None
 
+    def latest_run(self) -> Optional[str]:
+        done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "prod-latest-run", [self.o.cc])
+        return done.stdout.strip() if done.code == 0 else None
+
     def sleep(self, seconds: int) -> None:
         self.runner.run(tool_process.Command(["sleep", str(seconds)], self.env))
 
     def main(self) -> Verdict:
         if self.o.wait:
-            latest = self.shell("scripts/tool-conventions.sh", "prod_latest_run", [self.o.cc]) or "0"
+            latest = self.latest_run() or "0"
             RecordingWait(self.github, self.env, self.clock, self.sleep).wait(int(latest))
         run = self.recording_run()
         fixtures = self.shell("scripts/identity-tools.sh", "identity_recording", [run, self.o.cc])
@@ -332,7 +336,7 @@ class Repro:
     def recording_run(self) -> str:
         if self.o.recording != "prod-latest":
             return self.o.recording
-        run = self.shell("scripts/tool-conventions.sh", "prod_latest_run", [self.o.cc])
+        run = self.latest_run()
         if run is None:
             raise Verdict("FAILED", f"no {self.o.recording} recording for {self.o.cc} (above)", 1)
         log(f"prod-latest {self.o.cc} recording: run {run}")

@@ -31,8 +31,7 @@
 # Warm: ~5 s an evaluation, ~3 s coverage. The lesson behind it: docs/design/poster-evidence-evaluation.md.
 # The logic and its tests: scripts/poster_eval.py, scripts/poster_eval_test.py.
 set -euo pipefail
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "$0")/tool-conventions.sh" # usage_from_header
-case "${1:-}" in -h|--help) usage_from_header; exit 0 ;; esac
+conventions="$(dirname "$0")/tool-conventions"
+case "${1:-}" in -h|--help) "$conventions" usage-from-header "$0"; exit 0 ;; esac
 # not -I: numpy lives in the user site-packages (pip install --user numpy)
 exec python3 "$(dirname "$0")/poster_eval.py" "$@"

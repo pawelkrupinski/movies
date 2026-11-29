@@ -21,7 +21,7 @@ ROOT = os.path.dirname(HERE)
 # workflow files it keys on are listed
 ENTRIES = ["scripts/identity_measure_cli.py", "scripts/identity_measure.py"]
 TOOLING = ["scripts/identity-measure", "scripts/identity-tools.sh",
-           "scripts/tool-conventions.sh", "scripts/ci/identity_takes.py", "scripts/ci/identity_takes_diff.py",
+           "scripts/tool-conventions", "scripts/tool_conventions_cli.py", "scripts/ci/identity_takes.py", "scripts/ci/identity_takes_diff.py",
            "scripts/lib/tool_process.py", "scripts/lib/vcs/tool_github.py", "scripts/lib/tool_git.py",
            "scripts/lib/vcs/tool_dispatch.py", "scripts/lib/identity_tooling/ci/identity_dispatch.py",
            "scripts/lib/processes/tool_shell.py", "scripts/ci/dispatch-takes.sh", ".github/workflows/identity-takes.yml",

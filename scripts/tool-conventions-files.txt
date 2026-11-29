@@ -1,6 +1,8 @@
-# What a tree that copies scripts/tool-conventions.sh copies beside it (its shims run these), one path a line from
+# What a tree that copies scripts/tool-conventions copies beside it (the command runs these), one path a line from
 # the repository root. A test that lays out a scratch tree reads this list rather than naming them itself.
-scripts/tool-conventions.sh
+scripts/tool-conventions
+scripts/tool_conventions_cli.py
+scripts/lib/cli/tool_conventions.py
 scripts/lib/processes/tool_bounded.py
 scripts/lib/processes/machine.py
 scripts/lib/vcs/gh_download.py

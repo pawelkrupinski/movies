@@ -1,0 +1,10 @@
+#!/bin/sh
+# Purpose: What every Bash tool shares as a command: usage text, a bounded command, a retried gh download, the local Mongo's URI, a failure's line
+# The name its callers run: scripts/tool_conventions_cli.py is the tool (its header says what it does).
+# KINOWO_TOOL_CONVENTIONS_LEGACY=1: the frozen shell library (scripts/tool-conventions.sh-legacy) answers each command as its function.
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac # builtins only: a bare PATH (stock macOS's) still finds it
+if [ "${KINOWO_TOOL_CONVENTIONS_LEGACY:-}" = 1 ] && [ -r "$here/tool-conventions.sh-legacy" ]; then
+  command=$(printf %s "${1:-}" | tr - _); [ $# -eq 0 ] || shift
+  exec bash -c '. "$1"; shift; "$@"' _ "$here/tool-conventions.sh-legacy" "$command" "$@"
+fi
+exec python3 -I -B "$here/tool_conventions_cli.py" "$@"

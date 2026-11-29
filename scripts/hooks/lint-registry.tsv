@@ -128,7 +128,7 @@ repochecks:deploy.IdentityFamilyExplorerWorkflowSpec	.github/gating-checks.tsv .
 repochecks:deploy.IdentityFindingsReportWorkflowSpec	.github/workflows/identity-findings-report.yml .github/workflows/record-scrape-fixtures.yml scripts/ci/identity_findings_report.py scripts/lib/pre_push_hook/pre_push_gate.py test/resources/fixtures/identity-judgements.tsv
 repochecks:deploy.IdentityModelConvergenceWiringSpec	.github/actions/convergence-setup/action.yml .github/convergence-paths.txt .github/workflows/country-convergence-leg.yml .github/workflows/identity-model-convergence.yml .github/workflows/main.yml build.sbt
 repochecks:deploy.IdentityRefitWorkflowSpec	.github/workflows/identity-refit.yml
-repochecks:deploy.IdentitySliceOldRefGateSpec	.github/workflows/main.yml scripts/identity-slice scripts/identity-slice-tool-files.txt scripts/identity_slice_cli*.py scripts/identity-slice-old-ref-test.sh scripts/title-trace scripts/title-trace-tool-files.txt scripts/title_trace.py scripts/identity-tools.sh scripts/tool-conventions.sh
+repochecks:deploy.IdentitySliceOldRefGateSpec	.github/workflows/main.yml scripts/identity-slice scripts/identity-slice-tool-files.txt scripts/identity_slice_cli*.py scripts/identity-slice-old-ref-test.sh scripts/title-trace scripts/title-trace-tool-files.txt scripts/title_trace.py scripts/identity-tools.sh scripts/tool-conventions scripts/tool_conventions_cli.py scripts/lib/cli/tool_conventions.py
 repochecks:deploy.IdentityTakesWiringSpec	.claude/skills/* .github/scripts/* .github/workflows/* scripts/*
 repochecks:deploy.ImagePathGateSpec	project/*.java project/*.scala .github/workflows/main.yml build.sbt web/src/test/resources/installed-build/cities-7fdc618ca.tsv infra/jvm/*.options infra/nix/files/heap-dumps.sh scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala common/src/main/* test/resources/* Dockerfile	each image's inputs, derived from the build, against main.yml's publish filters
 repochecks:deploy.IosLaunchEnvironmentDebugOnlySpec	ios/Kinowo/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each Swift file alone: environment reads outside #if DEBUG
@@ -196,7 +196,7 @@ worker:deploy.WorkerRolloutStaggerSpec	@gitops worker/src/test/resources/logback
 worker:deploy.WorkerScrapeCadenceConfigSpec	@gitops infra/nix/files/monitoring/grafana/dashboards/*
 repochecks:deploy.WorkflowConcurrencyConventionSpec	.github/workflows/*
 repochecks:deploy.WorkflowPlanSpec	.github/workflows/* scripts/ci/bounded-step.sh
-repochecks:deploy.WorkflowScriptsRunnableSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml android/gradlew .github/convergence-paths.txt scripts/ci/* scripts/ci/ci-row-scope.sh scripts/hooks/pre-push scripts/tool-conventions.sh
+repochecks:deploy.WorkflowScriptsRunnableSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml android/gradlew .github/convergence-paths.txt scripts/ci/* scripts/ci/ci-row-scope.sh scripts/hooks/pre-push scripts/tool-conventions
 worker:scripts.ToolCommandLinesSpec	.claude/skills/* .github/* scrapers/src/fixtures/* scripts/* worker/src/test/* test/resources/fixtures/*
 worker:services.enrichment.NoTraktIntegrationSpec	*/src/main/scala/*
 worker:services.enrichment.ImdbSourcesReplaySpec	test/resources/fixtures/imdb-sources-replay.txt test/resources/fixtures/omdb/* worker/src/test/resources/logback-test.xml test/resources/fixtures/imdb/*

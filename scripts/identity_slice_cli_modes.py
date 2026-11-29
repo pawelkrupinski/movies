@@ -164,7 +164,7 @@ class Modes:
         self.deployed_worker()
 
     def mongo_uri(self) -> str:
-        return self.ctx.shell("local_mongo_uri", [], "scripts/tool-conventions.sh").stdout.rstrip("\n")
+        return self.ctx.conventions("local-mongo-uri", []).stdout.rstrip("\n")
 
     def deployed_worker(self) -> None:
         """Whose code wrote that state: the worker build prod runs (the deploy moves `deployed-worker` once it is live)."""

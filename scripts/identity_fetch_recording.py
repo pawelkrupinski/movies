@@ -16,7 +16,7 @@ and scripts/convergence-local.sh fetch only the newest (or pinned) recording, in
 
 Each country's corpus is laid out LAST, its cinema-scrapes-<cc>.json.gz moved in by a rename: that file
 there means the country is laid out whole (identity_recorded in scripts/identity-tools.sh, which
-calls this one download at a time). Every gh download goes through tool-conventions.sh's gh_download: bounded
+calls this one download at a time). Every gh download goes through scripts/tool-conventions's gh-download: bounded
 (KINOWO_IDENTITY_DOWNLOAD_TIMEOUT seconds, default 1800) and a failed read asked again (GH_DOWNLOAD_ATTEMPTS).
 
 Needs `gh` signed in. KINOWO_REPO (default pawelkrupinski/movies) and FIXTURE_RELEASE_TAG (default
@@ -102,8 +102,8 @@ class Fetch:
 
     def download(self, *args: str, to_stdout: bool = False) -> int:
         """gh_download's status; what gh says on stdout goes to stderr (`>&2`, a release read's) unless `to_stdout`."""
-        done = tool_shell.shell_function(self.runner, self.env, "scripts/tool-conventions.sh", "gh_download",
-                                         [self.limit, *args])
+        done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "gh-download",
+                                       [self.limit, *args])
         (sys.stdout if to_stdout else sys.stderr).write(done.stdout)
         return done.code
 

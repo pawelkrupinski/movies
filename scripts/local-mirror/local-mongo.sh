@@ -24,10 +24,9 @@
 #
 # The log tag is $TUNNEL_TAG, which every caller already sets for prod-tunnel.sh —
 # reusing it is what removes the only difference the three copies had.
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../tool-conventions.sh" # local_mongo_port
+conventions="$(dirname "${BASH_SOURCE[0]}")/../tool-conventions"
 ensure_local_mongo() {
-  local port; port="$(local_mongo_port)"
+  local port; port="$("$conventions" local-mongo-port)"
   nc -z -w2 127.0.0.1 "$port" 2>/dev/null && return 0
   echo "[${TUNNEL_TAG:-local-mongo}] local Mongo not reachable on :$port — (re)starting"
   "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/start-local-mongo.sh" || return 1

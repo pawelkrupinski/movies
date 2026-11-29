@@ -1,7 +1,9 @@
-"""A FUNCTION OF A SHELL LIBRARY NOT MIGRATED YET, called from a Python tool (scripts/lib): the library sourced in a
-bash of its own and the function run with the arguments given, its status the call's -- so a Python tool keeps the one
-implementation the shell tools still share (tool-conventions.sh's gh_download, identity-tools.sh's measure-branch push
-and its machine-wide lock) until that library moves too. Its stdout is the answer; its stderr is passed on.
+"""A SHELL TOOL'S COMMAND, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh
+download, the local Mongo's URI) run with the arguments given, its status the call's -- and, until identity-tools.sh moves
+too, a FUNCTION of a shell library sourced in a bash of its own. Its stdout is the answer; its stderr is passed on.
+
+  tool_command(env, script, command, args, log=PATH)   `<script> <command> <args>` as a Command (scripts/tool-conventions)
+  tool_capture(runner, env, script, command, args)     the same, run: its stdout, its stderr passed on
 
   shell_function(runner, env, "scripts/tool-conventions.sh", "gh_download", [...]) -> Captured
   shell_function(..., then='echo "$MEASURE_PUSH_ERROR"')  a line run after the function, the function's status kept
@@ -17,7 +19,18 @@ from typing import Mapping, Optional, Sequence
 
 import tool_process
 
+CONVENTIONS = "scripts/tool-conventions"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def tool_command(env: Mapping[str, str], script: str, command: str, args: Sequence[str],
+                 log: Optional[str] = None) -> tool_process.Command:
+    return tool_process.Command([os.path.join(ROOT, script), command, *args], env, log=log)
+
+
+def tool_capture(runner: tool_process.Runner, env: Mapping[str, str], script: str, command: str,
+                 args: Sequence[str]) -> tool_process.Captured:
+    return tool_process.capture_loudly(runner, tool_command(env, script, command, args))
 
 
 def shell_command(env: Mapping[str, str], library: str, function: str, args: Sequence[str], then: str = "",
@@ -33,7 +46,7 @@ def shell_function(runner: tool_process.Runner, env: Mapping[str, str], library:
 
 def download_run(runner: tool_process.Runner, env: Mapping[str, str], timeout: float, run: str, pattern: str,
                  directory: str) -> bool:
-    """`gh run download <run> --pattern <pattern> --dir <directory>` through tool-conventions.sh's gh_download
+    """`gh run download <run> --pattern <pattern> --dir <directory>` through scripts/tool-conventions's gh-download
     (bounded, a failed read asked again, absent told from failed)."""
-    return shell_function(runner, env, "scripts/tool-conventions.sh", "gh_download", [
+    return tool_capture(runner, env, CONVENTIONS, "gh-download", [
         str(int(timeout)), "run", "download", run, "--pattern", pattern, "--dir", directory]).code == 0

@@ -20,14 +20,18 @@
 #        at a time on this machine; on a failure MEASURE_PUSH_ERROR says why, in the remote's words
 #
 # Each fails (non-zero, said on stderr) when what it needs cannot be read — gh unreachable, a download cut short — and
-# never hands back a stale or partial copy instead. Every gh call is bounded (tool-conventions.sh's `bounded`); a wait for another agent's
+# never hands back a stale or partial copy instead. Every gh call is bounded (scripts/tool-conventions's `bounded`); a wait for another agent's
 # download, layout or compile of the same thing (identity_locked) has a deadline, and a lock is free the moment its
 # holder has gone.
 
 IDENTITY_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IDENTITY_LIB="$IDENTITY_REPO/scripts/lib"
-# shellcheck source=scripts/tool-conventions.sh
-. "$(dirname "${BASH_SOURCE[0]}")/tool-conventions.sh"
+# what scripts/tool-conventions's frozen library gave a sourcing tool: the cache, the repository and the gh every call runs
+KINOWO_IDENTITY_CACHE=${KINOWO_IDENTITY_CACHE:-$HOME/.cache/kinowo-identity}
+export KINOWO_IDENTITY_CACHE
+KINOWO_GH_REPO=${KINOWO_REPO:-pawelkrupinski/movies}
+KINOWO_GH=${KINOWO_GH:-gh}
+bounded() { "$(dirname "${BASH_SOURCE[0]}")/tool-conventions" bounded "$@"; }
 # THE JVM GATE is a command (scripts/jvm-gate): a slot, ticket or lock is held by it for the command it runs, never by
 # this shell, so nothing here sources a gate library
 IDENTITY_GATE="$(dirname "${BASH_SOURCE[0]}")/jvm-gate"

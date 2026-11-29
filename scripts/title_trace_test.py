@@ -33,7 +33,7 @@ class TitleTraceTest(cli_harness.ToolCase):
     def setUp(self) -> None:
         super().setUp()
         repo = tool_repo(self, ("title-trace", "title_trace.py", "title-trace-tool-files.txt", "identity-tools.sh",
-                                "tool-conventions.sh", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py"), TRACED, "rule a\n", "rule b\n")
+                                "tool-conventions", "tool_conventions_cli.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py"), TRACED, "rule a\n", "rule b\n")
         self.checkout, self.base = repo.checkout, repo.base
         self.fakes.script("java", JAVA)
 
