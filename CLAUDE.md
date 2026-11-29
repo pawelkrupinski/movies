@@ -245,8 +245,8 @@ D is measured only where abstractions exist (Scala, TypeScript, Python `Protocol
 plain browser JS has none: cycles and layers hold it); a JS callback passed inline is no inner def; a Python tool's
 `main()` and a page's `init()` are the composition root (module-level code does no IO), and web JS's one page-state
 object made in `init()` and passed on is no singleton; `args` / `kwargs` (and `self`, `e`, `i`, `j`, which never
-name a module, type or top-level function) are allowed idioms; Python is typed by strict pyright, JS gets no typing
-lane; identity stamps, zinc/TASTy and point-free `map` are Scala-only, and shell (being migrated) only takes
+name a module, type or top-level function) are allowed idioms; Python is typed by strict pyright (agentctl's too, same pin and rules:
+`docs/type-checker-choice.md`), JS gets no typing lane; identity stamps, zinc/TASTy and point-free `map` are Scala-only, and shell (being migrated) only takes
 shellcheck and bash 3.2.
 
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
