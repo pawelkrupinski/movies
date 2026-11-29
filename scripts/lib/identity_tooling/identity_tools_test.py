@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import stat
 import sys
 import tempfile
@@ -13,7 +14,7 @@ import unittest
 from typing import Dict
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from identity_tooling import identity_measure_refs  # noqa: E402
+from identity_tooling import identity_measure_refs, identity_tools  # noqa: E402
 from identity_tooling.base import identity_older_refs  # noqa: E402
 from identity_tooling import identity_what_if_record  # noqa: E402
 from identity_tooling.cache.identity_classpath import classpath_line  # noqa: E402
@@ -148,6 +149,18 @@ class IdentityToolsTest(unittest.TestCase):
         self.assertRegex(filled.key("500"), r"^500-fills-\d+$")
         self.assertEqual(filled.key("500"), reordered.key("500"))
         self.assertTrue(re.match(r"^.*/recordings/500-fills-\d+/pair/test/resources/fixtures$", filled.fixtures("500")))
+
+
+class SignalTest(unittest.TestCase):
+    def test_a_second_signal_does_not_interrupt_the_cleanup_of_the_first(self) -> None:
+        for signum in identity_tools.ENDING:
+            self.addCleanup(signal.signal, signum, signal.getsignal(signum))
+            signal.signal(signum, identity_tools.ended_by)
+        with self.assertRaises(SystemExit) as first:
+            os.kill(os.getpid(), signal.SIGTERM)
+        self.assertEqual(128 + signal.SIGTERM, first.exception.code)
+        os.kill(os.getpid(), signal.SIGHUP)  # inside the unwinding: ignored, not raised
+        os.kill(os.getpid(), signal.SIGTERM)
 
 
 if __name__ == "__main__":

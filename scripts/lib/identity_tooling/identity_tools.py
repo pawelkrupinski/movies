@@ -56,8 +56,15 @@ COMMANDS: Dict[str, Handler] = {
 }
 
 
+ENDING = (signal.SIGTERM, signal.SIGHUP)
+
+
 def ended_by(signum: int, _frame: object) -> None:
-    """A signal ends this process the way an exit does, so what it holds (a lock, a download directory) is given back."""
+    """A signal ends this process the way an exit does, so what it holds (a lock, a download directory) is given back.
+    Only the first counts: the same TERM reaches this process by the group and again forwarded by the wrappers above
+    it, and a second raise inside the first one's cleanup left a half-removed download directory behind."""
+    for ending in ENDING:
+        signal.signal(ending, signal.SIG_IGN)
     raise SystemExit(128 + signum)
 
 
@@ -81,7 +88,7 @@ def main(argv: List[str]) -> int:
     if not argv:
         sys.stderr.write("usage: identity_tools.py <command> <args...> (see the header)\n")
         return 64
-    for signum in (signal.SIGTERM, signal.SIGHUP):
+    for signum in ENDING:
         signal.signal(signum, ended_by)
     answer = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)  # what a child writes to stdout is stderr, as the shell's `>&2` was: stdout is the answer only

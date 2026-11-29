@@ -15,17 +15,17 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from processes import machine  # noqa: E402
 
-REAL_RUN = subprocess.run
+REAL_POPEN = subprocess.Popen
 
 
 def refusing(refusals: List[int]) -> Any:
-    """subprocess.run raising OSError(errno) for each of `refusals` in turn, then running the command."""
+    """subprocess.Popen raising OSError(errno) for each of `refusals` in turn, then running the command."""
     left = list(refusals)
 
     def run(*args: Any, **kwargs: Any) -> Any:
         if left:
             raise OSError(left.pop(0), "refused")
-        return REAL_RUN(*args, **kwargs)
+        return REAL_POPEN(*args, **kwargs)
     return run
 
 
@@ -36,18 +36,18 @@ class StartTest(unittest.TestCase):
         self.addCleanup(paused.stop)
 
     def refused(self, refusals: List[int]) -> Any:
-        patched = mock.patch.object(machine.subprocess, "run", side_effect=refusing(refusals))
+        patched = mock.patch.object(machine.subprocess, "Popen", side_effect=refusing(refusals))
         self.addCleanup(patched.stop)
         return patched.start()
 
     def test_each_transient_refusal_is_started_again(self) -> None:
         for refusal in (errno.EAGAIN, errno.ENFILE, errno.EMFILE, errno.ENOMEM):
             with self.subTest(errno.errorcode[refusal]):
-                with mock.patch.object(machine.subprocess, "run", side_effect=refusing([refusal, refusal])):
+                with mock.patch.object(machine.subprocess, "Popen", side_effect=refusing([refusal, refusal])):
                     self.assertEqual((0, "toplevel\n"), machine.output(["echo", "toplevel"]))
-                with mock.patch.object(machine.subprocess, "run", side_effect=refusing([refusal])):
+                with mock.patch.object(machine.subprocess, "Popen", side_effect=refusing([refusal])):
                     self.assertEqual(3, machine.status(["sh", "-c", "exit 3"]))
-                with mock.patch.object(machine.subprocess, "run", side_effect=refusing([refusal])):
+                with mock.patch.object(machine.subprocess, "Popen", side_effect=refusing([refusal])):
                     self.assertEqual((0, "out\n", "err\n"), machine.both(["sh", "-c", "echo out; echo err >&2"]))
 
     def test_a_refusal_that_never_clears_is_127_after_the_tries(self) -> None:

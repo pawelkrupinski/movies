@@ -28,7 +28,7 @@ import signal
 import subprocess
 import time
 from dataclasses import dataclass
-from typing import IO, Callable, Dict, List, MutableMapping, NoReturn, Optional, Sequence, Set, Tuple, Union
+from typing import IO, Any, Callable, Dict, List, MutableMapping, NoReturn, Optional, Sequence, Set, Tuple, Union
 
 Sink = Union[int, IO[str], IO[bytes], None]
 QUIET: Sink = subprocess.DEVNULL  # a Sink dropping what is written to it
@@ -79,6 +79,27 @@ def completed(start: Callable[[], "subprocess.CompletedProcess[str]"]
     return None
 
 
+def run_child(argv: Sequence[str], timeout: Optional[float] = None, input: Optional[str] = None,
+              **popen: Any) -> "subprocess.CompletedProcess[str]":
+    """subprocess.run, except that an exception out of the wait (a signal handler's SystemExit) kills the child and
+    propagates WITHOUT waiting for it. A handler raising between Popen's `_waitpid_lock.acquire` and its `try` leaves
+    the lock held, and run's cleanup `wait()` then blocks on it for ever: 2026-11-29, identity_slice_cli_modes_test left
+    its download's lock held and the directory behind, the tool's TERM landing in that window."""
+    if input is not None:
+        popen["stdin"] = subprocess.PIPE
+    process = subprocess.Popen(list(argv), text=True, **popen)
+    try:
+        out, err = process.communicate(input, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.communicate()
+        raise
+    except BaseException:
+        process.kill()
+        raise
+    return subprocess.CompletedProcess(process.args, process.returncode, out, err)
+
+
 def output(argv: Sequence[str], text_in: Optional[str] = None, cwd: Optional[str] = None,
            env: Optional[MutableMapping[str, str]] = None) -> Tuple[int, str]:
     """(status, stdout) of a command, its stderr dropped; 127 and nothing when it cannot be run."""
@@ -97,16 +118,16 @@ def errors(argv: Sequence[str], cwd: Optional[str] = None, env: Optional[Mutable
            out: Sink = subprocess.DEVNULL) -> Tuple[int, str]:
     """(status, stderr) of a command, its stdout dropped (or where `out` says: None, this process's); 127 and nothing
     when it cannot be run."""
-    done = completed(lambda: subprocess.run(list(argv), cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                                            stderr=subprocess.PIPE, text=True))
+    done = completed(lambda: run_child(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                       stderr=subprocess.PIPE))
     return (127, "") if done is None else (done.returncode, done.stderr)
 
 
 def both(argv: Sequence[str], cwd: Optional[str] = None,
          env: Optional[MutableMapping[str, str]] = None) -> Tuple[int, str, str]:
     """(status, stdout, stderr) of a command, its stdin closed; 127 and nothing when it cannot be run."""
-    done = completed(lambda: subprocess.run(list(argv), cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+    done = completed(lambda: run_child(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE))
     return (127, "", "") if done is None else (done.returncode, done.stdout, done.stderr)
 
 
@@ -131,8 +152,8 @@ class Ran:
 def run(argv: Sequence[str], how: Ran, text_in: Optional[str] = None) -> Tuple[int, str]:
     """(status, stdout when piped) of a command: 124 past its bound, 127 when it cannot be run."""
     try:
-        done = completed(lambda: subprocess.run(
-            list(argv), input=text_in, text=True, cwd=how.cwd, env=how.env, stdout=how.out, stderr=how.err,
+        done = completed(lambda: run_child(
+            argv, input=text_in, cwd=how.cwd, env=how.env, stdout=how.out, stderr=how.err,
             stdin=None if text_in is not None else subprocess.DEVNULL, pass_fds=how.pass_fds, timeout=how.timeout))
     except subprocess.TimeoutExpired:
         return 124, ""
