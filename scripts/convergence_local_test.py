@@ -23,7 +23,7 @@ TOOL = cli_harness.tool_path("scripts/convergence_local.py", "scripts/convergenc
 # What the tool takes with it into its tree, whichever of them exist: the shell tool and the libraries it sources, or
 # the Python tool and the modules it imports.
 LAYOUT = ["scripts/convergence-local.sh", "scripts/convergence_local.py", "scripts/tool-conventions.sh",
-          "scripts/own-mongod.sh", "scripts/own_mongod.py", "scripts/lib"]
+          "scripts/own_mongod.py", "scripts/lib"]
 RESTORE = '''echo "restore $*" >> "$STUB/calls"
 [ ! -e "$STUB/restore-fails" ]'''
 IT_LOCAL = 'echo "it-local $*" >> "$STUB/calls"'
@@ -150,7 +150,7 @@ class ConvergenceLocalTest(cli_harness.ToolCase):
                          [c for c in self.calls() if c.startswith("docker")])
         self.assertEqual(f"mongodb://127.0.0.1:{NO_FALLBACK}/?directConnection=true", self.sbt_env("MONGODB_URI"))
         self.assertIn("sbt convergenceSpain", self.calls())
-        # majority acknowledged on apply, not on a journal sync (scripts/own-mongod.sh)
+        # majority acknowledged on apply, not on a journal sync (scripts/own_mongod.py)
         self.assertIn("rs.initiate({_id: 'rs0', writeConcernMajorityJournalDefault: false, members: [{_id: 0, host: "
                       "'127.0.0.1:27017'}]})", self.read("initiate"))
 

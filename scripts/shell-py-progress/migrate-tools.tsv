@@ -110,7 +110,7 @@
 77	infra/bin/propose-pr	
 58	scripts/ci/stop-stray-sbt.sh	
 98	scripts/recording-diff	
-150	scripts/own-mongod.sh	
+150	scripts/own-mongod.sh	scripts/own_mongod.py
 122	scripts/mobile-release.sh	
 76	.github/scripts/fixture-server.sh	
 100	scripts/wait-for	

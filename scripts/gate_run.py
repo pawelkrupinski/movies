@@ -4,8 +4,8 @@ descriptor by the wrapper and inherited by the command and everything it starts,
 all ended -- killed or not -- and never by a shell that sourced a library. Every Python tool builds the gate here.
 
   compose_gate(env)               the JvmGate over the real machine: its governor, memory gate and slot directory
-  run_child(tool, command, keep)  the command as a child holding descriptor 7 (when open) and the `keep` descriptors, this
-                                  process's stdin, a TERM, INT or HUP passed on to it: its status as a shell reports it
+  run_child(tool, command, keep, env)  the command as a child holding descriptor 7 (when open) and the `keep` descriptors, this
+                                  process's stdin, its `env` (default: this process's), a TERM, INT or HUP passed on to it: its status as a shell reports it
   exec_command(tool, command)     this process becomes the command (no ticket of its own to hold)
   exit_status(code)               a child's status as a shell reports it: 128 + the signal that ended it"""
 from __future__ import annotations
@@ -14,7 +14,7 @@ import os
 import platform
 import signal
 import sys
-from typing import MutableMapping, Sequence
+from typing import MutableMapping, Optional, Sequence
 
 from governor.jvm_gate import SLOT_FD, Governor, Host, JvmGate, SubprocessCommands, descriptor_open
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
@@ -53,12 +53,13 @@ def exit_status(code: int) -> int:
     return 128 - code if code < 0 else code
 
 
-def run_child(tool: str, command: Sequence[str], keep: Sequence[int] = ()) -> int:
+def run_child(tool: str, command: Sequence[str], keep: Sequence[int] = (),
+              env: Optional[MutableMapping[str, str]] = None) -> int:
     """The command as a child holding descriptor 7 (when this process has it open) and `keep`, and this process's stdin,
-    a TERM, INT or HUP passed on to it."""
+    a TERM, INT or HUP passed on to it; `env` its environment (this process's by default)."""
     held = tuple(fd for fd in (SLOT_FD, *keep) if descriptor_open(fd))
     try:
-        child = machine.spawn(command, machine.Ran(pass_fds=held), stdin=None)
+        child = machine.spawn(command, machine.Ran(env=env, pass_fds=held), stdin=None)
     except OSError as error:
         return not_run(tool, command, error)
     machine.forward_signals(child.pid, (signal.SIGTERM, signal.SIGINT, signal.SIGHUP))

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """A MongoDB of the caller's OWN: a single-node replica set on a free port, its data in a temporary directory, removed
-when the caller ends. scripts/own-mongod.sh is the shell library a caller SOURCES (scripts/it-local.sh: `own_mongod_start
-<tag>` sets OWN_MONGOD_URI, OWN_MONGOD_PORT, OWN_MONGOD_DATA and OWN_MONGOD_PID; `own_mongod_stop` ends it); this is what
-those two functions run:
+when the caller ends:
 
+  own_mongod.py run <tag> -- <command...>  starts it detached, says `==> mongod <version> of this run's own on :<port>
+                                           (<dir>)`, runs <command> with OWN_MONGOD_URI (mongodb://127.0.0.1:<port>/?
+                                           directConnection=true), OWN_MONGOD_PORT, OWN_MONGOD_DATA and OWN_MONGOD_PID in
+                                           its environment, then ends the server and removes its data -- however the command
+                                           ends (a TERM, INT or HUP is passed on to it first). Exit: the command's; 1 when
+                                           the server is not OURS and PRIMARY (said on stderr: no mongod or mongosh
+                                           installed, the server gone or not ours, never PRIMARY), the server ended too.
   own_mongod.py start <tag> <state file>   starts it detached, writes `<pid> <data dir> <port>` into <state file> at once
                                            (so a start that fails after it still leaves its server and directory for
-                                           `stop`), says `==> mongod <version> of this run's own on :<port> (<dir>)` and
-                                           exits 0 when the server is OURS and PRIMARY; else says why (stderr) and exits 1:
-                                           no mongod or mongosh installed, the server gone or not ours, never PRIMARY.
+                                           `stop`), says the same line and exits 0 when the server is OURS and PRIMARY
   own_mongod.py stop <pid> <data dir>      ends it (TERM, KILL after 30 s) and removes its data; safe on a server gone
 
 Why not the shared mongod on :28017: every agent on this Mac writes to it at once -- another itAll, an identity shadow
@@ -29,11 +32,13 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Callable, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import gate_run  # noqa: E402
 from mongo import mongo_local, port_probe  # noqa: E402
 from processes import machine  # noqa: E402
 from seams import tool_files  # noqa: E402
@@ -55,14 +60,22 @@ class World:
 
 
 def real_world() -> World:
+    started: Dict[int, "subprocess.Popen[bytes]"] = {}
+
     def spawn(argv: Sequence[str]) -> int:
-        return machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), own_group=True).pid
+        server = machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), own_group=True)
+        started[server.pid] = server
+        return server.pid
+
+    def alive(pid: int) -> bool:
+        """A server this process started is reaped once it ends (`run` ends it in the process that started it)."""
+        return started[pid].poll() is None if pid in started else machine.alive(pid)
 
     def ask(argv: Sequence[str]) -> str:
         code, out = machine.output(argv)
         return out.strip() if code == 0 else ""
 
-    return World(machine.alive, machine.sleep, ask, spawn, machine.send, port_probe.free_port)
+    return World(alive, machine.sleep, ask, spawn, machine.send, port_probe.free_port)
 
 
 @dataclass(frozen=True)
@@ -153,20 +166,43 @@ def missing(env: Mapping[str, str], files: tool_files.Files) -> Optional[str]:
     return None if on_path("mongosh", env.get("PATH", ""), files) else "no mongosh on PATH (brew install mongosh)"
 
 
-def start(tag: str, state: str, env: Mapping[str, str], files: tool_files.Files, world: World) -> int:
+def launch(tag: str, env: Mapping[str, str], files: tool_files.Files, world: World,
+           noted: Callable[[Server], None]) -> Optional[Server]:
+    """A server of this run's own, OURS and PRIMARY, said; None (said why) otherwise. `noted` is told of the server as
+    soon as it is spawned, so a start that fails after it still leaves its server and directory for the caller's stop."""
     lacking = missing(env, files)
     if lacking:
         print(lacking, file=sys.stderr)
-        return 1
+        return None
     mongod, mongosh = find_mongod(env, files) or "", on_path("mongosh", env.get("PATH", ""), files) or ""
     server = spawn(mongod, mongosh, tag, files, world)
-    files.write_text(state, f"{server.pid} {server.data} {server.port}\n")
+    noted(server)
     waits = Wait(server, int(env.get("IT_LOCAL_START_SECONDS") or 60), files, world)
     if not (waits.ours() and waits.primary()):
-        return 1
+        return None
     version = (world.ask([mongod, "--version"]).splitlines() or [""])[0].split()[-1:]
     print(f"==> mongod {''.join(version)} of this run's own on :{server.port} ({server.data})")
-    return 0
+    return server
+
+
+def start(tag: str, state: str, env: Mapping[str, str], files: tool_files.Files, world: World) -> int:
+    noted = lambda server: files.write_text(state, f"{server.pid} {server.data} {server.port}\n")  # noqa: E731
+    return 0 if launch(tag, env, files, world, noted) else 1
+
+
+def run(tag: str, command: Sequence[str], env: MutableMapping[str, str], files: tool_files.Files, world: World) -> int:
+    """The command with the server's variables, the server ended after it: a failed start ends it too."""
+    spawned: List[Server] = []
+    try:
+        server = launch(tag, env, files, world, spawned.append)
+        if server is None:
+            return 1
+        child = {**env, "OWN_MONGOD_URI": server.uri, "OWN_MONGOD_PORT": server.port, "OWN_MONGOD_DATA": server.data,
+                 "OWN_MONGOD_PID": str(server.pid)}
+        return gate_run.run_child("own-mongod", command, env=child)
+    finally:
+        for server in spawned:
+            stop(server.pid, server.data, files, world)
 
 
 def stop(pid: int, data: str, files: tool_files.Files, world: World) -> int:
@@ -182,12 +218,14 @@ def stop(pid: int, data: str, files: tool_files.Files, world: World) -> int:
     return 0
 
 
-def main(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files, world: World) -> int:
+def main(argv: Sequence[str], env: MutableMapping[str, str], files: tool_files.Files, world: World) -> int:
+    if len(argv) >= 4 and argv[0] == "run" and argv[2] == "--":
+        return run(argv[1], argv[3:], env, files, world)
     if len(argv) == 3 and argv[0] == "start":
         return start(argv[1], argv[2], env, files, world)
     if len(argv) == 3 and argv[0] == "stop":
         return stop(int(argv[1]) if argv[1].isdigit() else 0, argv[2], files, world)
-    print("usage: own_mongod.py start <tag> <state file> | stop <pid> <data dir>", file=sys.stderr)
+    print("usage: own_mongod.py run <tag> -- <command...> | start <tag> <state file> | stop <pid> <data dir>", file=sys.stderr)
     return 64
 
 

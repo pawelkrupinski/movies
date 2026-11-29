@@ -204,7 +204,6 @@ scripts/mobile-version-check.sh	KEEP
 scripts/mongo-grants	KEEP
 scripts/mutation-check	KEEP
 scripts/own-checkout	KEEP
-scripts/own-mongod.sh	KEEP
 scripts/page-tests-local	KEEP
 scripts/poster-eval	KEEP
 scripts/prod-ops-fixture.sh	KEEP

@@ -1,5 +1,5 @@
 """THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib;
-tool-conventions.sh's local_mongo_port / local_mongo_uri, own-mongod.sh's throwaway_replica_set_initiate): its port
+tool-conventions.sh's local_mongo_port / local_mongo_uri, own_mongod.py's throwaway_replica_set_initiate): its port
 (LOCAL_MIRROR_PORT, default 28017), its URI (a direct connection) and the
 mongosh expression that initiates a throwaway single-node replica set; and the prod mirror's database of a country."""
 from __future__ import annotations
@@ -30,6 +30,6 @@ def mirror_database(cc: str) -> str:
 def throwaway_replica_set_initiate(member: str) -> str:
     """The mongosh expression initiating a throwaway single-node set rs0 on `member` (host:port), majority acknowledged
     on apply, not on a journal sync: a dropDatabase always waits for majority, and with the journal default on a single
-    node's majority is its journal fsync, which a loaded Mac starves past that wait (scripts/own-mongod.sh)."""
+    node's majority is its journal fsync, which a loaded Mac starves past that wait (scripts/own_mongod.py)."""
     return ("rs.initiate({_id: 'rs0', writeConcernMajorityJournalDefault: false, members: [{_id: 0, host: '"
             + member + "'}]})")
