@@ -261,6 +261,7 @@
   </div>
   <div class="notice" id="empty" hidden></div>
 </div>
+<script src="@routes.Assets.versioned("js/filmRef.js")"></script>
 <script>
   (function () {
     var bar = document.querySelector('.bar');
@@ -295,46 +296,6 @@
       });
       cards.forEach(applyFilter);
       refresh();
-    }
-
-    // A pasted link or id as the server's FilmRef.parse reads it — a preview only; the server decides.
-    var SOURCES = ['tmdb', 'imdb', 'filmweb', 'wikidata', 'rt', 'letterboxd', 'metacritic'];
-    function formed(text) {
-      var i = text.indexOf(':');
-      if (i < 0) return null;
-      var source = text.slice(0, i).toLowerCase(), id = text.slice(i + 1).trim();
-      if (SOURCES.indexOf(source) < 0 || !id) return null;
-      if (source === 'tmdb') return /^\d+$/.test(id) ? 'tmdb:' + parseInt(id, 10) : null;
-      if (source === 'imdb') return /^tt\d{5,}$/.test(id) ? 'imdb:' + id : null;
-      if (source === 'wikidata') return /^Q\d+$/.test(id) ? 'wikidata:' + id : null;
-      if (source === 'filmweb') return /^\d+$/.test(id) ? 'filmweb:' + id.replace(/^0+(?=\d)/, '') : null;
-      return source + ':' + id;
-    }
-    function fromUrl(text) {
-      var url;
-      try { url = new URL(text.indexOf('://') >= 0 ? text : 'https://' + text); } catch (e) { return null; }
-      var host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
-      var segments = url.pathname.split('/').filter(Boolean);
-      function after(marker) { var i = segments.indexOf(marker); return i >= 0 && i + 1 < segments.length ? segments[i + 1] : null; }
-      function ends(domain) { return host.slice(-domain.length) === domain; }
-      var s, m;
-      if (ends('themoviedb.org')) return (s = after('movie')) && (m = /^(\d+)/.exec(s)) ? 'tmdb:' + parseInt(m[1], 10) : null;
-      if (ends('imdb.com')) return (s = after('title')) && /^tt\d{5,}$/.test(s) ? 'imdb:' + s : null;
-      if (ends('filmweb.pl')) return (s = after('film')) && (m = /-(\d+)$/.exec(s)) ? 'filmweb:' + m[1] : null;
-      if (ends('wikidata.org')) return (s = after('wiki') || after('entity')) && /^Q\d+$/.test(s) ? 'wikidata:' + s : null;
-      if (ends('rottentomatoes.com')) return (s = after('m')) ? 'rt:' + s : null;
-      if (ends('letterboxd.com')) return (s = after('film')) ? 'letterboxd:' + s : null;
-      if (ends('metacritic.com')) return (s = after('movie')) ? 'metacritic:' + s : null;
-      return null;
-    }
-    function parseRef(input) {
-      var text = String(input || '').trim();
-      if (!text) return null;
-      if (/^tt\d{5,}$/.test(text)) return 'imdb:' + text;
-      if (/^Q\d+$/.test(text)) return 'wikidata:' + text;
-      if (/^\d+$/.test(text)) return 'tmdb:' + parseInt(text, 10);
-      if (text.indexOf('://') >= 0 || /^(www\.)?[a-z0-9.-]+\.[a-z]{2,}\/.*/.test(text)) return fromUrl(text);
-      return formed(text);
     }
 
     function post(url, body) {
@@ -408,7 +369,7 @@
     document.addEventListener('input', function (e) {
       var form = e.target.closest('form.own');
       if (!form) return;
-      var ref = parseRef(e.target.value);
+      var ref = FilmRef.parseRef(e.target.value);
       form.querySelector('.hint').textContent = !e.target.value.trim() ? '' : ref ? 'Reads as ' + ref : 'Not a link or id I recognise.';
     });
     // A card's full reasoning is read only when its "Why" is opened: the list stays one read of the decisions.

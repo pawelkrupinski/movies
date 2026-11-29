@@ -110,26 +110,30 @@
 
     function buildOverrideCell(oc, row) {
       oc.innerHTML = "";
-      if (row.override != null) {
-        const span = document.createElement("span");
-        span.className = "ovr"; span.textContent = withHuman(row.override, row.overrideHuman);
-        const edit = document.createElement("button");
-        edit.textContent = "edit"; edit.style.marginLeft = "8px";
-        edit.onclick = () => showEditor(oc, row, row.override);
-        const reset = document.createElement("button");
-        reset.className = "reset"; reset.textContent = "reset"; reset.style.marginLeft = "6px";
-        reset.onclick = () => doReset(row.key);
-        oc.appendChild(span); oc.appendChild(edit); oc.appendChild(reset);
-      } else {
-        // Unset: a button instead of a value; clicking reveals the textbox.
-        const setb = document.createElement("button");
-        setb.textContent = "Set / Override";
-        const seed = row.override != null ? row.override
-          : (row.apps && row.apps[0] && row.apps[0].current != null ? row.apps[0].current
-          : (row.default != null ? row.default : ""));
-        setb.onclick = () => showEditor(oc, row, seed);
-        oc.appendChild(setb);
-      }
+      if (row.override != null) appendOverride(oc, row);
+      else appendSetButton(oc, row);
+    }
+
+    function appendOverride(oc, row) {
+      const span = document.createElement("span");
+      span.className = "ovr"; span.textContent = withHuman(row.override, row.overrideHuman);
+      const edit = document.createElement("button");
+      edit.textContent = "edit"; edit.style.marginLeft = "8px";
+      edit.onclick = () => showEditor(oc, row, row.override);
+      const reset = document.createElement("button");
+      reset.className = "reset"; reset.textContent = "reset"; reset.style.marginLeft = "6px";
+      reset.onclick = () => doReset(row.key);
+      oc.appendChild(span); oc.appendChild(edit); oc.appendChild(reset);
+    }
+
+    // Unset: a button instead of a value; clicking reveals the textbox, seeded with what the first app runs now.
+    function appendSetButton(oc, row) {
+      const setb = document.createElement("button");
+      setb.textContent = "Set / Override";
+      const current = row.apps && row.apps[0] ? row.apps[0].current : null;
+      const seed = current != null ? current : (row.default != null ? row.default : "");
+      setb.onclick = () => showEditor(oc, row, seed);
+      oc.appendChild(setb);
     }
 
     function showEditor(oc, row, seed) {

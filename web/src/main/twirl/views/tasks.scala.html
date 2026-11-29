@@ -125,6 +125,7 @@
     <tbody id="rows"></tbody>
   </table>
 
+  <script src="@routes.Assets.versioned("js/adminText.js")"></script>
   <script>
     "use strict";
     var POLL_MS = 5000;
@@ -133,21 +134,9 @@
     var lastSnap = null;     // last payload from the server
     var serverSkewMs = 0;    // (clientNow - serverNow) at last fetch, to tick ages locally
 
-    function esc(s) {
-      return String(s).replace(/[&<>"]/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
-      });
-    }
+    var esc = escapeHtml;
 
-    function fmtAge(ms) {
-      if (ms < 0) ms = 0;
-      var s = Math.floor(ms / 1000);
-      if (s < 60) return s + "s";
-      var m = Math.floor(s / 60);
-      if (m < 60) return m + "m " + (s % 60) + "s";
-      var h = Math.floor(m / 60);
-      return h + "h " + (m % 60) + "m";
-    }
+    function fmtAge(ms) { return ageText(ms, true); }
 
     function ageClass(ms) {
       if (ms > 6 * 60 * 60 * 1000) return "age-bad";   // older than the 6h detail TTL — likely stuck

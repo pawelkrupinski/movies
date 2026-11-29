@@ -1695,7 +1695,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
   // Every script under `assets/js/` is either one every city page loads — `i18n.js`
   // or one the bundle lists — or one only its own page does; so a script added there
   // and never listed, or a listed script that is gone, shows up here.
-  private val PageSpecificScripts = Set("debugTable.js", "viewportInfo.js")
+  private val PageSpecificScripts = Set("adminText.js", "debugTable.js", "filmRef.js", "viewportInfo.js")
   private def scriptsEveryCityPageLoads: Seq[String] = {
     val scripts = testsupport.SourceTrees("web/src/main/assets/js")
     scripts.files(".js").map(scripts.path.relativize(_).toString)

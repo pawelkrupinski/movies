@@ -177,6 +177,25 @@
     // bar already renders grey for it. Keeps the payload to real activity only.
     var EMPTY_BUCKET = {status:'empty', successes:0, failures:0, zeroes:0, errors:[], fallback:false, thin:false};
 
+    function barOverlayHtml(service, slot, d) {
+      return '<div class="ov-service">' + esc(service) + '</div>'
+        + '<div class="ov-time">' + esc(slot.dateLabel) + ', ' + esc(slot.timeFrom) + ' – ' + esc(slot.timeTo) + '</div>'
+        + '<div class="ov-status ' + d.status + '">' + statusLabels[d.status] + '</div>'
+        + (d.fallback ? '<div class="ov-fallback">↳ served via Filmweb</div>' : '')
+        + (d.thin ? '<div class="ov-thin">↳ screenings, but nothing in the next 72h</div>' : '')
+        + '<div class="ov-counts"><span class="ov-ok">' + d.successes + ' ok</span>'
+        + '<span class="ov-fail">' + d.failures + ' failed</span>'
+        + (d.zeroes ? '<span class="ov-zero">' + d.zeroes + ' empty</span>' : '')
+        + '</div>'
+        + barErrorsHtml(d.errors);
+    }
+    function barErrorsHtml(errors) {
+      if (!errors || errors.length === 0) return '';
+      return '<div class="ov-errors"><div class="ov-errors-label">Errors:</div>'
+        + errors.map(function(e) { return '<div class="ov-error">' + esc(e) + '</div>'; }).join('')
+        + '</div>';
+    }
+
     // ONE delegated hover for every bar — per-bar listeners on ~70k bars were most
     // of the page's own load time. `mouseover` bubbles; a bar is a leaf, so the
     // event's target is the bar itself.
@@ -188,21 +207,7 @@
       var slot = barSlots[ts] || {timeFrom:'', timeTo:'', dateLabel:''};
       var d = (barDetail[service] && barDetail[service][ts]) || EMPTY_BUCKET;
 
-      var html = '<div class="ov-service">' + esc(service) + '</div>'
-        + '<div class="ov-time">' + esc(slot.dateLabel) + ', ' + esc(slot.timeFrom) + ' – ' + esc(slot.timeTo) + '</div>'
-        + '<div class="ov-status ' + d.status + '">' + statusLabels[d.status] + '</div>'
-        + (d.fallback ? '<div class="ov-fallback">↳ served via Filmweb</div>' : '')
-        + (d.thin ? '<div class="ov-thin">↳ screenings, but nothing in the next 72h</div>' : '')
-        + '<div class="ov-counts"><span class="ov-ok">' + d.successes + ' ok</span>'
-        + '<span class="ov-fail">' + d.failures + ' failed</span>'
-        + (d.zeroes ? '<span class="ov-zero">' + d.zeroes + ' empty</span>' : '')
-        + '</div>';
-      if (d.errors && d.errors.length > 0) {
-        html += '<div class="ov-errors"><div class="ov-errors-label">Errors:</div>';
-        d.errors.forEach(function(e) { html += '<div class="ov-error">' + esc(e) + '</div>'; });
-        html += '</div>';
-      }
-      overlay.innerHTML = html;
+      overlay.innerHTML = barOverlayHtml(service, slot, d);
       overlay.classList.add('visible');
       positionOverlay(ev);
     }
@@ -283,50 +288,54 @@
     function applyUpdate(d) {
       var rows = rowsByService[d.service];
       if (!rows) return;   // a service with no rendered row appears only on reload
-      var timestamp = String(d.bucketTs);
       recordUpdate(d);
-      rows.forEach(function(row) {
-        var barsDiv = row.querySelector('.bars');
-        var bar = barsDiv.querySelector('.bar[data-ts="' + timestamp + '"]');
-        if (bar) {
-          bar.className = barClass(d);
-        } else {
-          // A live frame only arrives for a bucket that HAD activity, so a
-          // service idle for a few slots (a cinema on ~hourly cadence, a quiet
-          // enrichment window) would otherwise append its next active bar straight
-          // after the last one — dropping the empty in-between slots and
-          // collapsing the live tail to one bar per hour (self-healing only on a
-          // full-render reload). Backfill the skipped slots as "no data" bars so
-          // the appended timeline keeps the same 15-min grid the server render
-          // emits. Bounded to one window so a long-backgrounded tab reconnecting
-          // on a far-future bucket can't spin. A later out-of-order frame for a
-          // backfilled slot matches the querySelector above and upgrades it.
-          var last = barsDiv.lastElementChild;
-          var newTs = Number(d.bucketTs);
-          if (last && last.dataset.ts && newTs < Number(last.dataset.ts)) {
-            // Older than the newest bar (a reconnect replaying a backlog): it
-            // goes at its own slot — or, older than a full row's first bar,
-            // nowhere, taking its detail with it.
-            var later = barsDiv.firstElementChild;
-            while (later && Number(later.dataset.ts) < newTs) later = later.nextElementSibling;
-            if (later === barsDiv.firstElementChild && barsDiv.children.length >= @UptimeMonitor.MaxBuckets) {
-              delete barDetail[d.service][timestamp];
-              return;
-            }
-            barsDiv.insertBefore(makeBar(newTs, barClass(d)), later);
-            return;
-          }
-          if (last && last.dataset.ts) {
-            var t = Number(last.dataset.ts) + BUCKET_MS;
-            var floor = newTs - @UptimeMonitor.MaxBuckets * BUCKET_MS;
-            if (t < floor) t = floor;
-            for (; t < newTs; t += BUCKET_MS) barsDiv.appendChild(makeBar(t, 'bar empty'));
-          }
-          barsDiv.appendChild(makeBar(newTs, barClass(d)));
-          while (barsDiv.children.length > @UptimeMonitor.MaxBuckets) forgetBar(d.service, barsDiv.firstElementChild);
-        }
-      });
+      rows.forEach(function(row) { upsertBar(row.querySelector('.bars'), d); });
       forgetSlotsBefore(Number(d.bucketTs) - @UptimeMonitor.MaxBuckets * BUCKET_MS);
+    }
+
+    function upsertBar(barsDiv, d) {
+      var bar = barsDiv.querySelector('.bar[data-ts="' + String(d.bucketTs) + '"]');
+      if (bar) {
+        bar.className = barClass(d);
+        return;
+      }
+      // A live frame only arrives for a bucket that HAD activity, so a
+      // service idle for a few slots (a cinema on ~hourly cadence, a quiet
+      // enrichment window) would otherwise append its next active bar straight
+      // after the last one — dropping the empty in-between slots and
+      // collapsing the live tail to one bar per hour (self-healing only on a
+      // full-render reload). Backfill the skipped slots as "no data" bars so
+      // the appended timeline keeps the same 15-min grid the server render
+      // emits. Bounded to one window so a long-backgrounded tab reconnecting
+      // on a far-future bucket can't spin. A later out-of-order frame for a
+      // backfilled slot matches the querySelector above and upgrades it.
+      var last = barsDiv.lastElementChild;
+      var lastTs = last && last.dataset.ts ? Number(last.dataset.ts) : null;
+      var newTs = Number(d.bucketTs);
+      if (lastTs !== null && newTs < lastTs) insertReplayedBar(barsDiv, d, newTs);
+      else appendLiveBar(barsDiv, d, newTs, lastTs);
+    }
+
+    // Older than the newest bar (a reconnect replaying a backlog): it goes at
+    // its own slot — or, older than a full row's first bar, nowhere, taking its
+    // detail with it.
+    function insertReplayedBar(barsDiv, d, newTs) {
+      var later = barsDiv.firstElementChild;
+      while (later && Number(later.dataset.ts) < newTs) later = later.nextElementSibling;
+      if (later === barsDiv.firstElementChild && barsDiv.children.length >= @UptimeMonitor.MaxBuckets) {
+        delete barDetail[d.service][String(d.bucketTs)];
+        return;
+      }
+      barsDiv.insertBefore(makeBar(newTs, barClass(d)), later);
+    }
+
+    function appendLiveBar(barsDiv, d, newTs, lastTs) {
+      if (lastTs !== null) {
+        var floor = newTs - @UptimeMonitor.MaxBuckets * BUCKET_MS;
+        for (var t = Math.max(lastTs + BUCKET_MS, floor); t < newTs; t += BUCKET_MS) barsDiv.appendChild(makeBar(t, 'bar empty'));
+      }
+      barsDiv.appendChild(makeBar(newTs, barClass(d)));
+      while (barsDiv.children.length > @UptimeMonitor.MaxBuckets) forgetBar(d.service, barsDiv.firstElementChild);
     }
 
     // A bar that slides off its row takes its hover detail with it, and a slot

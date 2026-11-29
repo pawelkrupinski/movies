@@ -108,6 +108,7 @@ window.dismissAppBanner = function () {
 set(SNOOZE, String(Date.now() + SNOOZE_MS));
 hide();
 };
+function decide() {
 var forced = /[?&]forceAppBanner=1(&|$)/.test(location.search);
 var snoozedUntil = parseInt(get(SNOOZE) || '0', 10);
 var snoozed = Date.now() < snoozedUntil;
@@ -122,21 +123,19 @@ today: today, shownDay: shownDay, isMobile: isMobile, intervalDays: intervalDays
 dueByInterval: dueByInterval, snoozed: snoozed, forced: forced, willShow: willShow,
 snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null
 });
-if (!willShow) return;
-set(DAY, today);
+return { forced: forced, willShow: willShow, today: today };
+}
+function showStoreBadges() {
 var ua = navigator.userAgent;
 var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 var isAndroid = /Android/.test(ua);
 if (isIOS || !isAndroid) document.getElementById('app-banner-ios').style.display = 'inline-flex';
 if (!isIOS) document.getElementById('app-banner-android').style.display = 'inline-flex';
-banner.classList.add('visible');
+}
 function reserve() {
 document.documentElement.style.setProperty('--app-banner-h', banner.offsetHeight + 'px');
 }
-reserve();
-document.body.classList.add('has-app-banner');
-if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
-if (!forced && 'getInstalledRelatedApps' in navigator) {
+function hideWhenInstalled() {
 navigator.getInstalledRelatedApps().then(function (apps) {
 if (apps.some(function (a) { return a.platform === 'play' && a.id === 'net.pawel.kinowo'; })) {
 console.log('[app-banner] suppressed: app already installed');
@@ -144,6 +143,15 @@ hide(true);
 }
 }, function () { });
 }
+var decision = decide();
+if (!decision.willShow) return;
+set(DAY, decision.today);
+showStoreBadges();
+banner.classList.add('visible');
+reserve();
+document.body.classList.add('has-app-banner');
+if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
+if (!decision.forced && 'getInstalledRelatedApps' in navigator) hideWhenInstalled();
 })();</script>
  
 
@@ -7482,13 +7490,11 @@ hide(true);
 
 
 <script>(function () {
-var groups = document.querySelectorAll('.cinema-group');
-for (var i = 0; i < groups.length; i++) {
-var group = groups[i];
+function hydrateGroup(group) {
 var label = group.querySelector('.cinema-label');
 if (label) group.dataset.cinema = label.textContent.replace(/\s*↗\s*$/, '').trim();
 var prefix = group.dataset.u;
-if (prefix === undefined) continue;
+if (prefix === undefined) return;
 var pills = group.querySelectorAll('a[data-s]');
 for (var j = 0; j < pills.length; j++) {
 var pill = pills[j];
@@ -7498,10 +7504,7 @@ pill.target = '_blank';
 pill.rel = 'nofollow';
 }
 }
-var pages = new Map();
-var links = document.querySelectorAll('.cinema-label > a');
-for (var k = 0; k < links.length; k++) {
-var link = links[k];
+function completePage(link, pages) {
 var day = link.closest('.date-group');
 var film = day ? day.parentElement : null;
 var name = link.closest('.cinema-group').dataset.cinema;
@@ -7515,6 +7518,11 @@ link.target = '_blank';
 link.rel = 'nofollow';
 }
 }
+var groups = document.querySelectorAll('.cinema-group');
+for (var i = 0; i < groups.length; i++) hydrateGroup(groups[i]);
+var pages = new Map();
+var links = document.querySelectorAll('.cinema-label > a');
+for (var k = 0; k < links.length; k++) completePage(links[k], pages);
 })();</script>
 
 
@@ -7544,25 +7552,13 @@ visible: null,
 visibleCount: 0,
 badges: [...cg.querySelectorAll('.badge-time')].map(b => ({
 element: b,
-...badgeFacts(b, cg.dataset.cinema),
+...badgeFacts(b, cg.dataset.cinema, slotTime(b)),
 visible: null
 }))
 }))
 }))
 };
 });
-}
-function cardFacts(col) {
-return {
-title: col.dataset.title.toLowerCase(),
-rawTitle: col.dataset.title,
-searchTitles: (col.dataset.searchTitles || '').toLowerCase().split('|').filter(Boolean),
-rating: parseFloat(col.dataset.rating) || 0,
-countries: new Set((col.dataset.countries || '').split('|').filter(Boolean)),
-genres: new Set((col.dataset.genres || '').split('|').filter(Boolean)),
-directors: new Set((col.dataset.director || '').split(',').map(s => s.trim()).filter(Boolean)),
-cast: new Set((col.dataset.cast || '').split(',').map(s => s.trim()).filter(Boolean))
-};
 }
 function slotTime(badge) {
 const first = badge.firstChild;
@@ -7572,73 +7568,6 @@ if (!twelve) return text;
 const hour = parseInt(twelve[1], 10) % 12 + (twelve[3] === 'P' ? 12 : 0);
 return String(hour).padStart(2, '0') + ':' + twelve[2];
 }
-function badgeFacts(badge, cinema) {
-const time = slotTime(badge);
-const colon = time.indexOf(':');
-const room = badge.dataset.room || '';
-return {
-time: time,
-timeMin: colon > 0
-? parseInt(time.slice(0, colon), 10) * 60 + parseInt(time.slice(colon + 1), 10)
-: -1,
-formats: new Set((badge.dataset.format || '').split(' ').filter(Boolean)),
-roomKey: room ? (cinema + '|' + room) : ''
-};
-}
-function readFilters() {
-const fmtTokens = getFormatFilter();
-const fromMin = getFromMinutes();
-const roomList = getSubmenuFilter('room');
-return {
-query: (document.getElementById('search-input')?.value || '').trim().toLowerCase(),
-outsideDay: outsideSearchedDay(),
-hidden: new Set(getHidden()),
-disabled: new Set(getDisabledCinemas()),
-fmtTokens: fmtTokens,
-hasFmt: fmtTokens.length > 0,
-fromMin: fromMin,
-hasFrom: fromMin !== null,
-roomSet: roomList !== null ? new Set(roomList) : null,
-countries: getCountryFilter(),
-genres: getSubmenuFilter('genre'),
-directors: getDirectorFilter(),
-cast: getCastFilter()
-};
-}
-function missesAll(filter, has) { return filter !== null && !filter.some(has); }
-function cardExcluded(state, card) {
-return state.hidden.has(card.rawTitle)
-|| (state.query && !card.title.includes(state.query) && !card.searchTitles.some(t => t.includes(state.query)))
-|| missesAll(state.countries, c => card.countries.has(c))
-|| missesAll(state.genres, g => card.genres.has(g))
-|| missesAll(state.directors, d => card.directors.has(d))
-|| missesAll(state.cast, a => card.cast.has(a));
-}
-function badgeAllowed(state, badge) {
-return (!state.hasFmt || badgeFormatMatch(badge.formats, state.fmtTokens))
-&& (!state.hasFrom || badge.timeMin < 0 || badge.timeMin >= state.fromMin)
-&& (state.roomSet === null || (badge.roomKey && state.roomSet.has(badge.roomKey)));
-}
-function needsBadgeLoop(state) {
-return state.hasFmt || state.hasFrom || state.roomSet !== null;
-}
-function dayPredicate(value) {
-const { today, tomorrow, in7Days } = dateBounds();
-if (value === 'today') return d => d === today;
-if (value === 'tomorrow') return d => d === tomorrow;
-if (value === 'week') return d => d >= today && d <= in7Days;
-if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return d => d === value;
-return _ => true;
-}
-function outsideSearchedDay() {
-const origin = typeof searchOriginDay === 'function' ? searchOriginDay() : null;
-if (origin === null) return null;
-const keep = dayPredicate(origin);
-return d => !keep(d);
-}
-function markOutside(element, outside) {
-if (element.classList.contains('outside-day') !== outside) element.classList.toggle('outside-day', outside);
-}
 function setVisible(node, want) {
 if (node.visible !== want) {
 node.element.style.display = want ? '' : 'none';
@@ -7646,6 +7575,59 @@ node.visible = want;
 }
 }
 let _prevVisibleOrder = [];
+function earlierSlot(current, candidate) {
+return candidate && (!current || candidate < current) ? candidate : current;
+}
+function filterBadges(state, perBadge, group, cg) {
+const kept = perBadge ? filterEachBadge(state, group, cg) : keepAllBadges(group, cg);
+cg.visibleCount = kept.count;
+return kept;
+}
+function filterEachBadge(state, group, cg) {
+let count = 0, firstTime = null;
+for (const badge of cg.badges) {
+const ok = badgeAllowed(state, badge);
+setVisible(badge, ok);
+if (!ok) continue;
+count++;
+if (!firstTime) firstTime = group.date + 'T' + badge.time;
+}
+return { count, firstTime };
+}
+function keepAllBadges(group, cg) {
+for (const badge of cg.badges) setVisible(badge, true);
+const count = cg.badges.length;
+return { count, firstTime: count > 0 ? group.date + 'T' + cg.badges[0].time : null };
+}
+function filterDay(state, perBadge, group) {
+let visible = false, earliest = null;
+for (const cg of group.cinemaGroups) {
+if (state.disabled.has(cg.cinema)) { setVisible(cg, false); continue; }
+const { count, firstTime } = filterBadges(state, perBadge, group, cg);
+setVisible(cg, count > 0);
+if (count > 0) visible = true;
+if (count > 0) earliest = earlierSlot(earliest, firstTime);
+}
+return { visible, earliest };
+}
+function filterCardDay(state, perBadge, dateOk, outside, group) {
+if (!dateOk(group.date)) { setVisible(group, false); markOutside(group.element, false); return { visible: false, earliest: null }; }
+const day = filterDay(state, perBadge, group);
+setVisible(group, day.visible);
+markOutside(group.element, !!outside && day.visible && outside(group.date));
+return day;
+}
+function filterCard(state, perBadge, dateOk, outside, col) {
+if (cardExcluded(state, col)) { setVisible(col, false); return null; }
+let visible = false, earliest = null;
+for (const group of col.groups) {
+const day = filterCardDay(state, perBadge, dateOk, outside, group);
+visible = visible || day.visible;
+earliest = earlierSlot(earliest, day.earliest);
+}
+setVisible(col, visible);
+return visible ? earliest : null;
+}
 function applyFilters() {
 if (!INDEX) return;
 syncDateToURL();
@@ -7658,55 +7640,8 @@ const perBadge = needsBadgeLoop(state);
 let visibleCount = 0;
 const earlyMap = new Array(INDEX.length);
 for (let i = 0; i < INDEX.length; i++) {
-const col = INDEX[i];
-if (cardExcluded(state, col)) {
-setVisible(col, false);
-earlyMap[i] = null;
-continue;
-}
-let colVisible = false, colEarliest = null;
-for (const group of col.groups) {
-if (!dateOk(group.date)) { setVisible(group, false); markOutside(group.element, false); continue; }
-let groupVisible = false;
-for (const cg of group.cinemaGroups) {
-if (state.disabled.has(cg.cinema)) { setVisible(cg, false); continue; }
-let cgVisibleCount = 0, cgFirstTime = null;
-if (perBadge) {
-for (const badge of cg.badges) {
-const ok = badgeAllowed(state, badge);
-setVisible(badge, ok);
-if (ok) {
-cgVisibleCount++;
-if (!cgFirstTime) cgFirstTime = group.date + 'T' + badge.time;
-}
-}
-} else {
-for (const badge of cg.badges) setVisible(badge, true);
-cgVisibleCount = cg.badges.length;
-if (cg.badges.length > 0) cgFirstTime = group.date + 'T' + cg.badges[0].time;
-}
-cg.visibleCount = cgVisibleCount;
-if (cgVisibleCount > 0) {
-setVisible(cg, true);
-groupVisible = true;
-if (cgFirstTime && (!colEarliest || cgFirstTime < colEarliest))
-colEarliest = cgFirstTime;
-} else {
-setVisible(cg, false);
-}
-}
-setVisible(group, groupVisible);
-markOutside(group.element, !!outside && groupVisible && outside(group.date));
-if (groupVisible) colVisible = true;
-}
-if (colVisible) {
-setVisible(col, true);
-visibleCount++;
-earlyMap[i] = colEarliest;
-} else {
-setVisible(col, false);
-earlyMap[i] = null;
-}
+earlyMap[i] = filterCard(state, perBadge, dateOk, outside, INDEX[i]);
+if (INDEX[i].visible) visibleCount++;
 }
 sortByEarliestVisible(earlyMap);
 for (const col of INDEX) if (col.visible) foldShowings(col.more, col.groups, true);
@@ -7736,6 +7671,47 @@ const frag = document.createDocumentFragment();
 for (const i of visible) frag.appendChild(INDEX[i].element);
 grid.appendChild(frag);
 }
+function previewCinema(state, group, cg) {
+let count = 0, earliest = null;
+cg.querySelectorAll('.badge-time').forEach(b => {
+const badge = badgeFacts(b, cg.dataset.cinema, slotTime(b));
+const ok = badgeAllowed(state, badge);
+b.style.display = ok ? '' : 'none';
+if (!ok) return;
+count++;
+const key = group.dataset.date + 'T' + badge.time;
+if (earliest === null || key < earliest) earliest = key;
+});
+cg.style.display = count > 0 ? '' : 'none';
+return { count, earliest };
+}
+function previewDay(state, dateOk, outside, group) {
+let visible = false, earliest = null;
+if (dateOk(group.dataset.date)) {
+group.querySelectorAll('.cinema-group[data-cinema]').forEach(cg => {
+if (state.disabled.has(cg.dataset.cinema)) { cg.style.display = 'none'; return; }
+const cinema = previewCinema(state, group, cg);
+if (cinema.count === 0) return;
+visible = true;
+if (earliest === null || cinema.earliest < earliest) earliest = cinema.earliest;
+});
+}
+group.style.display = visible ? '' : 'none';
+markOutside(group, !!outside && visible && outside(group.dataset.date));
+return { visible, earliest };
+}
+function previewCard(state, dateOk, outside, col, card) {
+let visible = false, earliest = null;
+if (!cardExcluded(state, card)) {
+col.querySelectorAll('.date-group[data-date]').forEach(group => {
+const day = previewDay(state, dateOk, outside, group);
+if (!day.visible) return;
+visible = true;
+if (earliest === null || day.earliest < earliest) earliest = day.earliest;
+});
+}
+return { visible, earliest };
+}
 function applyFiltersForDay(gridEl, dayValue) {
 if (!gridEl) return;
 const state = readFilters();
@@ -7743,42 +7719,12 @@ const dateOk = dayPredicate(dayValue);
 const outside = dayValue === 'anytime' ? state.outsideDay : null;
 const sortBy = getSortBy();
 const visible = [];
-const cols = [...gridEl.querySelectorAll('.col[data-title]')];
-cols.forEach((col, pos) => {
+[...gridEl.querySelectorAll('.col[data-title]')].forEach((col, pos) => {
 const idx = col.dataset.idx !== undefined ? parseInt(col.dataset.idx, 10) : pos;
 const card = cardFacts(col);
-let colVisible = false;
-let colEarliest = null;
-if (!cardExcluded(state, card)) {
-col.querySelectorAll('.date-group[data-date]').forEach(group => {
-let groupVisible = false;
-if (dateOk(group.dataset.date)) {
-group.querySelectorAll('.cinema-group[data-cinema]').forEach(cg => {
-if (state.disabled.has(cg.dataset.cinema)) { cg.style.display = 'none'; return; }
-let cgVisible = 0;
-cg.querySelectorAll('.badge-time').forEach(b => {
-const badge = badgeFacts(b, cg.dataset.cinema);
-const ok = badgeAllowed(state, badge);
-b.style.display = ok ? '' : 'none';
-if (ok) {
-cgVisible++;
-const key = group.dataset.date + 'T' + badge.time;
-if (colEarliest === null || key < colEarliest) colEarliest = key;
-}
-});
-cg.style.display = cgVisible > 0 ? '' : 'none';
-if (cgVisible > 0) groupVisible = true;
-});
-}
-group.style.display = groupVisible ? '' : 'none';
-markOutside(group, !!outside && groupVisible && outside(group.dataset.date));
-if (groupVisible) colVisible = true;
-});
-}
-col.style.display = colVisible ? '' : 'none';
-if (colVisible) {
-visible.push({ element: col, earliest: colEarliest || '', rating: card.rating, idx });
-}
+const shown = previewCard(state, dateOk, outside, col, card);
+col.style.display = shown.visible ? '' : 'none';
+if (shown.visible) visible.push({ element: col, earliest: shown.earliest || '', rating: card.rating, idx });
 });
 visible.sort((a, b) => compareCards(sortBy, a, b));
 const frag = document.createDocumentFragment();
@@ -7796,6 +7742,11 @@ if (isNaN(dayFrom) || colon < 0) return Infinity;
 return dayFrom + (parseInt(time.slice(0, colon), 10) * 60 + parseInt(time.slice(colon + 1), 10)) * 60000;
 }
 function sweepExpired(nowMs) {
+const swept = removeLapsedBadges(nowMs);
+if (swept.removed > 0) removeEmptyAncestors();
+return swept;
+}
+function removeLapsedBadges(nowMs) {
 let removed = 0, next = Infinity;
 for (const day of document.querySelectorAll('.date-group')) {
 const dayFrom = parseInt(day.dataset.expiresFrom, 10);
@@ -7805,15 +7756,15 @@ if (at <= nowMs) { badge.remove(); removed++; }
 else if (at < next) next = at;
 }
 }
-if (removed > 0) {
+return { removed, next };
+}
+function removeEmptyAncestors() {
 for (const cinemaGroup of document.querySelectorAll('.cinema-group[data-cinema]'))
 if (!cinemaGroup.querySelector('.badge-time')) cinemaGroup.remove();
 for (const group of document.querySelectorAll('.date-group[data-date]'))
 if (!group.querySelector('.badge-time')) group.remove();
 for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
 if (!col.querySelector('.badge-time')) col.remove();
-}
-return { removed, next };
 }
 function sweepAndReindex() {
 const sweep = sweepExpired(showtimeNow());

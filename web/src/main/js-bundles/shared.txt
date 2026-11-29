@@ -31,6 +31,7 @@ js/shared/hidden-films.js
 js/shared/cinemas.js
 js/shared/film-cards.js
 js/shared/showings.js
+js/shared/filter-facts.js
 js/shared/auth.js
 js/shared/dates.js
 js/shared/filter-url.js

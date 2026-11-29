@@ -20,13 +20,11 @@
 @_minified(minifier) {
 <script>
   (function () {
-    var groups = document.querySelectorAll('.cinema-group');
-    for (var i = 0; i < groups.length; i++) {
-      var group = groups[i];
+    function hydrateGroup(group) {
       var label = group.querySelector('.cinema-label');
       if (label) group.dataset.cinema = label.textContent.replace(/\s*↗\s*$/, '').trim();
       var prefix = group.dataset.u;
-      if (prefix === undefined) continue;
+      if (prefix === undefined) return;
       var pills = group.querySelectorAll('a[data-s]');
       for (var j = 0; j < pills.length; j++) {
         var pill = pills[j];
@@ -36,12 +34,8 @@
         pill.rel = 'nofollow';
       }
     }
-    // Per film: a cinema's first listing carries its page, later days borrow it.
-    // Document order is date order, so the carrier is always met first.
-    var pages = new Map();
-    var links = document.querySelectorAll('.cinema-label > a');
-    for (var k = 0; k < links.length; k++) {
-      var link  = links[k];
+    // A cinema's first listing carries its page; a later day's label borrows it.
+    function completePage(link, pages) {
       var day   = link.closest('.date-group');
       var film  = day ? day.parentElement : null;
       var name  = link.closest('.cinema-group').dataset.cinema;
@@ -55,6 +49,12 @@
         link.rel = 'nofollow';
       }
     }
+    var groups = document.querySelectorAll('.cinema-group');
+    for (var i = 0; i < groups.length; i++) hydrateGroup(groups[i]);
+    // Per film: document order is date order, so the carrier is always met first.
+    var pages = new Map();
+    var links = document.querySelectorAll('.cinema-label > a');
+    for (var k = 0; k < links.length; k++) completePage(links[k], pages);
   })();
 </script>
 }

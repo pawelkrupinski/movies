@@ -69,7 +69,7 @@
           visibleCount: 0,   // its badges the last pass left on — what `foldShowings` counts
           badges:  [...cg.querySelectorAll('.badge-time')].map(b => ({
             element: b,
-            ...badgeFacts(b, cg.dataset.cinema),
+            ...badgeFacts(b, cg.dataset.cinema, slotTime(b)),
             visible: null
           }))
         }))
@@ -78,31 +78,8 @@
     });
   }
 
-  // ── What a filter pass decides from ───────────────────────────────────────
-  //
-  // Two passes run over this grid: `applyFilters` on the live DOM (reading the
-  // INDEX above) and `applyFiltersForDay` on a throwaway clone, previewing the
-  // neighbouring day mid-swipe. They must reach the SAME verdict — the preview
-  // is what the release commits — so the facts, the state and the three
-  // predicates live here once instead of once per pass.
-
-  // Per-card facts, parsed off the DOM. `buildIndex` caches them for the live
-  // grid; the preview parses them per pass (it has no index to cache in).
-  function cardFacts(col) {
-    return {
-      title:     col.dataset.title.toLowerCase(),
-      rawTitle:  col.dataset.title,
-      // The original title and its romanisation (`SearchTitles`, server-side): what the
-      // search matches besides the title.
-      searchTitles: (col.dataset.searchTitles || '').toLowerCase().split('|').filter(Boolean),
-      // Sort key: the server-computed weighted rating average (0 when unrated).
-      rating:    parseFloat(col.dataset.rating) || 0,
-      countries: new Set((col.dataset.countries || '').split('|').filter(Boolean)),
-      genres:    new Set((col.dataset.genres    || '').split('|').filter(Boolean)),
-      directors: new Set((col.dataset.director || '').split(',').map(s => s.trim()).filter(Boolean)),
-      cast:      new Set((col.dataset.cast     || '').split(',').map(s => s.trim()).filter(Boolean))
-    };
-  }
+  // What a filter pass decides from (`cardFacts`, `badgeFacts`, the predicates): `js/shared/filter-facts.js`,
+  // shared by both passes. A slot's time is read here (`slotTime`), which expiry needs at parse time.
 
   // A pill's clock time is the text it opens with (`ShowingsMarkup` carries no
   // `data-time`: on a 52k-pill page the duplicate was ~1 MB), as "HH:MM" — a US
@@ -115,102 +92,6 @@
     if (!twelve) return text;
     const hour = parseInt(twelve[1], 10) % 12 + (twelve[3] === 'P' ? 12 : 0);
     return String(hour).padStart(2, '0') + ':' + twelve[2];
-  }
-
-  // Per-slot facts. Re-reading dataset.format / re-parsing "HH:MM" on every
-  // pass adds up over ~1500 badges, and none of it ever changes.
-  function badgeFacts(badge, cinema) {
-    const time  = slotTime(badge);
-    const colon = time.indexOf(':');
-    const room  = badge.dataset.room || '';
-    return {
-      time:    time,
-      timeMin: colon > 0
-        ? parseInt(time.slice(0, colon), 10) * 60 + parseInt(time.slice(colon + 1), 10)
-        : -1,
-      formats: new Set((badge.dataset.format || '').split(' ').filter(Boolean)),
-      // Pre-composed so the inner loop doesn't pay a string-concat per badge per
-      // pass. Empty when the badge carries no `data-room` — those fall out of
-      // view as soon as any room is picked (the filter is an include-list and
-      // can't include "no room").
-      roomKey: room ? (cinema + '|' + room) : ''
-    };
-  }
-
-  // Everything the user has chosen, read once per pass.
-  function readFilters() {
-    const fmtTokens = getFormatFilter();
-    const fromMin   = getFromMinutes();
-    const roomList  = getSubmenuFilter('room');
-    return {
-      query:     (document.getElementById('search-input')?.value || '').trim().toLowerCase(),
-      // While a search shows every day, the days it brought in that the listing was not on
-      // (`searchOriginDay`, `search-day.js`) are drawn lighter; null when nothing is.
-      outsideDay: outsideSearchedDay(),
-      hidden:    new Set(getHidden()),
-      disabled:  new Set(getDisabledCinemas()),
-      fmtTokens: fmtTokens,
-      hasFmt:    fmtTokens.length > 0,
-      fromMin:   fromMin,
-      hasFrom:   fromMin !== null,
-      roomSet:   roomList !== null ? new Set(roomList) : null,
-      countries: getCountryFilter(),
-      genres:    getSubmenuFilter('genre'),
-      directors: getDirectorFilter(),
-      cast:      getCastFilter()
-    };
-  }
-
-  // An unset submenu filter (null) constrains nothing; a set one is an
-  // include-list the card has to intersect.
-  function missesAll(filter, has) { return filter !== null && !filter.some(has); }
-
-  // Decided per CARD — the whole card goes when it fails, without either pass
-  // looking at a single showtime.
-  function cardExcluded(state, card) {
-    return state.hidden.has(card.rawTitle)
-      || (state.query && !card.title.includes(state.query) && !card.searchTitles.some(t => t.includes(state.query)))
-      || missesAll(state.countries, c => card.countries.has(c))
-      || missesAll(state.genres,    g => card.genres.has(g))
-      || missesAll(state.directors, d => card.directors.has(d))
-      || missesAll(state.cast,      a => card.cast.has(a));
-  }
-
-  // Decided per SLOT. Skippable wholesale when no badge-level filter is on —
-  // see `needsBadgeLoop`, which is most passes.
-  function badgeAllowed(state, badge) {
-    return (!state.hasFmt  || badgeFormatMatch(badge.formats, state.fmtTokens))
-        && (!state.hasFrom || badge.timeMin < 0 || badge.timeMin >= state.fromMin)
-        && (state.roomSet === null || (badge.roomKey && state.roomSet.has(badge.roomKey)));
-  }
-
-  function needsBadgeLoop(state) {
-    return state.hasFmt || state.hasFrom || state.roomSet !== null;
-  }
-
-  // Decided per DAY. `value` is a `#date-filter` option (today/tomorrow/week/
-  // anytime) or an explicit YYYY-MM-DD.
-  function dayPredicate(value) {
-    const { today, tomorrow, in7Days } = dateBounds();
-    if (value === 'today')    return d => d === today;
-    if (value === 'tomorrow') return d => d === tomorrow;
-    if (value === 'week')     return d => d >= today && d <= in7Days;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return d => d === value;
-    return _ => true;
-  }
-
-  // The days a search added: those outside the day the listing showed when the search began,
-  // while the search still shows every day. `null` when no day is to be drawn lighter.
-  function outsideSearchedDay() {
-    const origin = typeof searchOriginDay === 'function' ? searchOriginDay() : null;
-    if (origin === null) return null;
-    const keep = dayPredicate(origin);
-    return d => !keep(d);
-  }
-
-  // A day group outside the searched-from day, drawn lighter (only while the grid shows every day).
-  function markOutside(element, outside) {
-    if (element.classList.contains('outside-day') !== outside) element.classList.toggle('outside-day', outside);
   }
 
   // ── Master filter ─────────────────────────────────────────────────────────
@@ -232,6 +113,75 @@
   // to decide when the rebuild is a no-op.
   let _prevVisibleOrder = [];
 
+  // The earlier of two "<date>T<HH:MM>" slots; null stands for none.
+  function earlierSlot(current, candidate) {
+    return candidate && (!current || candidate < current) ? candidate : current;
+  }
+
+  // One cinema's slots, set on or off by the badge filters. Returns how many stay on and
+  // the earliest of them as "<date>T<HH:MM>" (null when none does).
+  function filterBadges(state, perBadge, group, cg) {
+    const kept = perBadge ? filterEachBadge(state, group, cg) : keepAllBadges(group, cg);
+    cg.visibleCount = kept.count;
+    return kept;
+  }
+
+  function filterEachBadge(state, group, cg) {
+    let count = 0, firstTime = null;
+    for (const badge of cg.badges) {
+      const ok = badgeAllowed(state, badge);
+      setVisible(badge, ok);
+      if (!ok) continue;
+      count++;
+      if (!firstTime) firstTime = group.date + 'T' + badge.time;
+    }
+    return { count, firstTime };
+  }
+
+  // Fast-path: no filter constraints, every badge in this cinema-group is on.
+  function keepAllBadges(group, cg) {
+    for (const badge of cg.badges) setVisible(badge, true);
+    const count = cg.badges.length;
+    return { count, firstTime: count > 0 ? group.date + 'T' + cg.badges[0].time : null };
+  }
+
+  // One day of a card: shows the cinemas that keep a slot. Returns whether the day stays and
+  // its earliest slot.
+  function filterDay(state, perBadge, group) {
+    let visible = false, earliest = null;
+    for (const cg of group.cinemaGroups) {
+      if (state.disabled.has(cg.cinema)) { setVisible(cg, false); continue; }
+      const { count, firstTime } = filterBadges(state, perBadge, group, cg);
+      setVisible(cg, count > 0);
+      if (count > 0) visible = true;
+      if (count > 0) earliest = earlierSlot(earliest, firstTime);
+    }
+    return { visible, earliest };
+  }
+
+  // A card's day: out of the date filter it goes; otherwise it stays when a cinema keeps a slot.
+  function filterCardDay(state, perBadge, dateOk, outside, group) {
+    if (!dateOk(group.date)) { setVisible(group, false); markOutside(group.element, false); return { visible: false, earliest: null }; }
+    const day = filterDay(state, perBadge, group);
+    setVisible(group, day.visible);
+    markOutside(group.element, !!outside && day.visible && outside(group.date));
+    return day;
+  }
+
+  // One card: shown when any of its days stays. Returns its earliest slot, which the sort
+  // keys on (null when the card is hidden).
+  function filterCard(state, perBadge, dateOk, outside, col) {
+    if (cardExcluded(state, col)) { setVisible(col, false); return null; }
+    let visible = false, earliest = null;
+    for (const group of col.groups) {
+      const day = filterCardDay(state, perBadge, dateOk, outside, group);
+      visible = visible || day.visible;
+      earliest = earlierSlot(earliest, day.earliest);
+    }
+    setVisible(col, visible);
+    return visible ? earliest : null;
+  }
+
   function applyFilters() {
     if (!INDEX) return;
     // Only the day select rides the URL in real time — every other filter
@@ -250,62 +200,8 @@
     const earlyMap = new Array(INDEX.length);
 
     for (let i = 0; i < INDEX.length; i++) {
-      const col = INDEX[i];
-      if (cardExcluded(state, col)) {
-        setVisible(col, false);
-        earlyMap[i] = null;
-        continue;
-      }
-      let colVisible = false, colEarliest = null;
-
-      for (const group of col.groups) {
-        if (!dateOk(group.date)) { setVisible(group, false); markOutside(group.element, false); continue; }
-
-        let groupVisible = false;
-        for (const cg of group.cinemaGroups) {
-          if (state.disabled.has(cg.cinema)) { setVisible(cg, false); continue; }
-
-          let cgVisibleCount = 0, cgFirstTime = null;
-          if (perBadge) {
-            for (const badge of cg.badges) {
-              const ok = badgeAllowed(state, badge);
-              setVisible(badge, ok);
-              if (ok) {
-                cgVisibleCount++;
-                if (!cgFirstTime) cgFirstTime = group.date + 'T' + badge.time;
-              }
-            }
-          } else {
-            // Fast-path: no filter constraints, every badge in this cinema-group is on.
-            for (const badge of cg.badges) setVisible(badge, true);
-            cgVisibleCount = cg.badges.length;
-            if (cg.badges.length > 0) cgFirstTime = group.date + 'T' + cg.badges[0].time;
-          }
-
-          cg.visibleCount = cgVisibleCount;
-          if (cgVisibleCount > 0) {
-            setVisible(cg, true);
-            groupVisible = true;
-            if (cgFirstTime && (!colEarliest || cgFirstTime < colEarliest))
-              colEarliest = cgFirstTime;
-          } else {
-            setVisible(cg, false);
-          }
-        }
-
-        setVisible(group, groupVisible);
-        markOutside(group.element, !!outside && groupVisible && outside(group.date));
-        if (groupVisible) colVisible = true;
-      }
-
-      if (colVisible) {
-        setVisible(col, true);
-        visibleCount++;
-        earlyMap[i] = colEarliest;
-      } else {
-        setVisible(col, false);
-        earlyMap[i] = null;
-      }
+      earlyMap[i] = filterCard(state, perBadge, dateOk, outside, INDEX[i]);
+      if (INDEX[i].visible) visibleCount++;
     }
 
     sortByEarliestVisible(earlyMap);
@@ -360,6 +256,53 @@
     grid.appendChild(frag);
   }
 
+  // The per-day preview's cinema: slots set straight on the clone's elements. Returns how many
+  // stay on and the earliest as "<date>T<HH:MM>".
+  function previewCinema(state, group, cg) {
+    let count = 0, earliest = null;
+    cg.querySelectorAll('.badge-time').forEach(b => {
+      const badge = badgeFacts(b, cg.dataset.cinema, slotTime(b));
+      const ok = badgeAllowed(state, badge);
+      b.style.display = ok ? '' : 'none';
+      if (!ok) return;
+      count++;
+      const key = group.dataset.date + 'T' + badge.time;
+      if (earliest === null || key < earliest) earliest = key;
+    });
+    cg.style.display = count > 0 ? '' : 'none';
+    return { count, earliest };
+  }
+
+  function previewDay(state, dateOk, outside, group) {
+    let visible = false, earliest = null;
+    if (dateOk(group.dataset.date)) {
+      group.querySelectorAll('.cinema-group[data-cinema]').forEach(cg => {
+        if (state.disabled.has(cg.dataset.cinema)) { cg.style.display = 'none'; return; }
+        const cinema = previewCinema(state, group, cg);
+        if (cinema.count === 0) return;
+        visible = true;
+        if (earliest === null || cinema.earliest < earliest) earliest = cinema.earliest;
+      });
+    }
+    group.style.display = visible ? '' : 'none';
+    markOutside(group, !!outside && visible && outside(group.dataset.date));
+    return { visible, earliest };
+  }
+
+  // A clone's card: whether any day stays, and the earliest visible slot for the sort.
+  function previewCard(state, dateOk, outside, col, card) {
+    let visible = false, earliest = null;   // earliest visible "<date>T<HH:MM>"
+    if (!cardExcluded(state, card)) {
+      col.querySelectorAll('.date-group[data-date]').forEach(group => {
+        const day = previewDay(state, dateOk, outside, group);
+        if (!day.visible) return;
+        visible = true;
+        if (earliest === null || day.earliest < earliest) earliest = day.earliest;
+      });
+    }
+    return { visible, earliest };
+  }
+
   // ── Per-day filter for carousel neighbour columns ──────────────────────────
   //
   // The day carousel (`js/shared/`) reveals the prev/next day's grid by cloning
@@ -384,46 +327,16 @@
     // Visible cards with their commit sort key: earliest visible showtime
     // ("<date>T<HH:MM>", matching applyFilters) + rating + original DOM index.
     const visible = [];
-    const cols = [...gridEl.querySelectorAll('.col[data-title]')];
-    cols.forEach((col, pos) => {
+    [...gridEl.querySelectorAll('.col[data-title]')].forEach((col, pos) => {
       // Tiebreak on the ORIGINAL server position (stamped by buildIndex),
       // never the clone's current DOM order — the clone is cloned from the
       // live grid, already reordered to the previously-shown day. Falling
       // back to `pos` only if the stamp is somehow absent.
       const idx  = col.dataset.idx !== undefined ? parseInt(col.dataset.idx, 10) : pos;
       const card = cardFacts(col);
-      let colVisible = false;
-      let colEarliest = null;   // earliest visible "<date>T<HH:MM>" for the sort
-      if (!cardExcluded(state, card)) {
-        col.querySelectorAll('.date-group[data-date]').forEach(group => {
-          let groupVisible = false;
-          if (dateOk(group.dataset.date)) {
-            group.querySelectorAll('.cinema-group[data-cinema]').forEach(cg => {
-              if (state.disabled.has(cg.dataset.cinema)) { cg.style.display = 'none'; return; }
-              let cgVisible = 0;
-              cg.querySelectorAll('.badge-time').forEach(b => {
-                const badge = badgeFacts(b, cg.dataset.cinema);
-                const ok = badgeAllowed(state, badge);
-                b.style.display = ok ? '' : 'none';
-                if (ok) {
-                  cgVisible++;
-                  const key = group.dataset.date + 'T' + badge.time;
-                  if (colEarliest === null || key < colEarliest) colEarliest = key;
-                }
-              });
-              cg.style.display = cgVisible > 0 ? '' : 'none';
-              if (cgVisible > 0) groupVisible = true;
-            });
-          }
-          group.style.display = groupVisible ? '' : 'none';
-          markOutside(group, !!outside && groupVisible && outside(group.dataset.date));
-          if (groupVisible) colVisible = true;
-        });
-      }
-      col.style.display = colVisible ? '' : 'none';
-      if (colVisible) {
-        visible.push({ element: col, earliest: colEarliest || '', rating: card.rating, idx });
-      }
+      const shown = previewCard(state, dateOk, outside, col, card);
+      col.style.display = shown.visible ? '' : 'none';
+      if (shown.visible) visible.push({ element: col, earliest: shown.earliest || '', rating: card.rating, idx });
     });
 
     // Re-order into the order the commit lands on — the same comparator
@@ -480,6 +393,12 @@
   // lapse among what stays — it runs over every pill each time the page comes
   // back into view. Returns how many went, and when the next one goes.
   function sweepExpired(nowMs) {
+    const swept = removeLapsedBadges(nowMs);
+    if (swept.removed > 0) removeEmptyAncestors();
+    return swept;
+  }
+
+  function removeLapsedBadges(nowMs) {
     let removed = 0, next = Infinity;
     for (const day of document.querySelectorAll('.date-group')) {
       const dayFrom = parseInt(day.dataset.expiresFrom, 10);
@@ -489,17 +408,18 @@
         else if (at < next) next = at;
       }
     }
-    if (removed > 0) {
-      // Cascade upwards: a cinema with no slots left, a day with no cinemas, and
-      // finally a film with nothing left to show all go with their last child.
-      for (const cinemaGroup of document.querySelectorAll('.cinema-group[data-cinema]'))
-        if (!cinemaGroup.querySelector('.badge-time')) cinemaGroup.remove();
-      for (const group of document.querySelectorAll('.date-group[data-date]'))
-        if (!group.querySelector('.badge-time')) group.remove();
-      for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
-        if (!col.querySelector('.badge-time')) col.remove();
-    }
     return { removed, next };
+  }
+
+  // Cascade upwards: a cinema with no slots left, a day with no cinemas, and
+  // finally a film with nothing left to show all go with their last child.
+  function removeEmptyAncestors() {
+    for (const cinemaGroup of document.querySelectorAll('.cinema-group[data-cinema]'))
+      if (!cinemaGroup.querySelector('.badge-time')) cinemaGroup.remove();
+    for (const group of document.querySelectorAll('.date-group[data-date]'))
+      if (!group.querySelector('.badge-time')) group.remove();
+    for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
+      if (!col.querySelector('.badge-time')) col.remove();
   }
 
   function sweepAndReindex() {

@@ -90,33 +90,37 @@
     hide();
   };
 
-  var forced        = /[?&]forceAppBanner=1(&|$)/.test(location.search);
-  var snoozedUntil  = parseInt(get(SNOOZE) || '0', 10);
-  var snoozed       = Date.now() < snoozedUntil;
-  var today         = new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone });
-  var shownDay      = get(DAY);
-  var isMobile      = matchMedia('(pointer: coarse)').matches;
-  var intervalDays  = isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
-  var dueByInterval = !shownDay || daysBetween(shownDay, today) >= intervalDays;
-  var willShow      = forced || (!snoozed && dueByInterval);
-  console.log('[app-banner]', {
-    today: today, shownDay: shownDay, isMobile: isMobile, intervalDays: intervalDays,
-    dueByInterval: dueByInterval, snoozed: snoozed, forced: forced, willShow: willShow,
-    snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null
-  });
-  if (!willShow) return;
-  set(DAY, today);
+  // Whether this visit shows the banner: forced by the URL, or not snoozed by the ✕
+  // and due again after the interval for this kind of device.
+  function decide() {
+    var forced        = /[?&]forceAppBanner=1(&|$)/.test(location.search);
+    var snoozedUntil  = parseInt(get(SNOOZE) || '0', 10);
+    var snoozed       = Date.now() < snoozedUntil;
+    var today         = new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone });
+    var shownDay      = get(DAY);
+    var isMobile      = matchMedia('(pointer: coarse)').matches;
+    var intervalDays  = isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
+    var dueByInterval = !shownDay || daysBetween(shownDay, today) >= intervalDays;
+    var willShow      = forced || (!snoozed && dueByInterval);
+    console.log('[app-banner]', {
+      today: today, shownDay: shownDay, isMobile: isMobile, intervalDays: intervalDays,
+      dueByInterval: dueByInterval, snoozed: snoozed, forced: forced, willShow: willShow,
+      snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null
+    });
+    return { forced: forced, willShow: willShow, today: today };
+  }
 
   // iPadOS has reported a plain desktop-Mac UA (no "iPad" token) since
   // iPadOS 13's "Request Desktop Website" default — Macintosh + a touch
   // screen is the standard way to tell it apart from an actual Mac. Can't
   // tell (desktop, an unrecognised UA) → offer both rather than guess wrong.
-  var ua = navigator.userAgent;
-  var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  var isAndroid = /Android/.test(ua);
-  if (isIOS || !isAndroid) document.getElementById('app-banner-ios').style.display = 'inline-flex';
-  if (!isIOS) document.getElementById('app-banner-android').style.display = 'inline-flex';
-  banner.classList.add('visible');
+  function showStoreBadges() {
+    var ua = navigator.userAgent;
+    var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var isAndroid = /Android/.test(ua);
+    if (isIOS || !isAndroid) document.getElementById('app-banner-ios').style.display = 'inline-flex';
+    if (!isIOS) document.getElementById('app-banner-android').style.display = 'inline-flex';
+  }
 
   // The page is pushed down by the banner's real height, not a constant: the
   // copy varies per locale and can wrap on a narrow phone. Measured now (a
@@ -125,11 +129,8 @@
   function reserve() {
     document.documentElement.style.setProperty('--app-banner-h', banner.offsetHeight + 'px');
   }
-  reserve();
-  document.body.classList.add('has-app-banner');
-  if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
 
-  if (!forced && 'getInstalledRelatedApps' in navigator) {
+  function hideWhenInstalled() {
     navigator.getInstalledRelatedApps().then(function (apps) {
       if (apps.some(function (a) { return a.platform === 'play' && a.id === 'net.pawel.kinowo'; })) {
         console.log('[app-banner] suppressed: app already installed');
@@ -137,5 +138,15 @@
       }
     }, function () { /* a detection error must never hide the nudge */ });
   }
+
+  var decision = decide();
+  if (!decision.willShow) return;
+  set(DAY, decision.today);
+  showStoreBadges();
+  banner.classList.add('visible');
+  reserve();
+  document.body.classList.add('has-app-banner');
+  if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
+  if (!decision.forced && 'getInstalledRelatedApps' in navigator) hideWhenInstalled();
 })();
 </script>

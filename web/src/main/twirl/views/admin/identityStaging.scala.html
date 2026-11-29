@@ -21,6 +21,7 @@
   <div class="filters" id="filters"></div>
   <div id="countries"></div>
 
+  <script src="@routes.Assets.versioned("js/adminText.js")"></script>
   <script>
     "use strict";
     var POLL_MS = @pollMillis;
@@ -74,20 +75,8 @@
       return !had ? none : query.trim() && !Object.keys(picked).length ? "no title matching “" + esc(query.trim()) + "”" : "none of the picked types";
     }
 
-    function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
-      });
-    }
-    function dur(ms) {
-      if (ms < 0) ms = 0;
-      var s = Math.floor(ms / 1000);
-      if (s < 60) return s + "s";
-      var m = Math.floor(s / 60);
-      if (m < 60) return m + "m";
-      var h = Math.floor(m / 60);
-      return h + "h " + (m % 60) + "m";
-    }
+    function esc(s) { return escapeHtml(s == null ? "" : s); }
+    function dur(ms) { return ageText(ms, false); }
     function serverNow() { return Date.now() - skew; }
 
     function apply(data) {
@@ -156,12 +145,17 @@
     function keyFields(text) {
       var at = text.search(/(Native|Published)\(.*\)$/);
       if (at < 0) return null;
-      var kind = text.slice(at).match(/^(Native|Published)/)[1], inner = text.slice(at + kind.length + 1, -1), m;
-      if (kind === "Native" && (m = inner.match(/^(.*?),((?:https?:\/\/)[^,]*),(.*)$/) || inner.match(/^([^,]*),([^,]*),(.*)$/)))
-        return { at: at, fields: [["venue", m[1]], [/^https?:/.test(m[2]) ? "page" : "id", m[2]], ["title", m[3]]] };
-      if (kind === "Published" && (m = inner.match(/^(.*?),(.*),(?:Some\((\d+)\)|None),\w*\((.*)\)$/)))
-        return { at: at, fields: [["venue", m[1]], ["title", m[2]]].concat(m[3] ? [["year", m[3]]] : [], m[4] ? [["directors", m[4]]] : []) };
-      return null;
+      var kind = text.slice(at).match(/^(Native|Published)/)[1], inner = text.slice(at + kind.length + 1, -1);
+      var fields = kind === "Native" ? nativeKeyFields(inner) : publishedKeyFields(inner);
+      return fields && { at: at, fields: fields };
+    }
+    function nativeKeyFields(inner) {
+      var m = inner.match(/^(.*?),((?:https?:\/\/)[^,]*),(.*)$/) || inner.match(/^([^,]*),([^,]*),(.*)$/);
+      return m && [["venue", m[1]], [/^https?:/.test(m[2]) ? "page" : "id", m[2]], ["title", m[3]]];
+    }
+    function publishedKeyFields(inner) {
+      var m = inner.match(/^(.*?),(.*),(?:Some\((\d+)\)|None),\w*\((.*)\)$/);
+      return m && [["venue", m[1]], ["title", m[2]]].concat(m[3] ? [["year", m[3]]] : [], m[4] ? [["directors", m[4]]] : []);
     }
     /** A link out, opened beside the page. */
     function out(url, text) { return "<a href=\"" + esc(url) + "\" target=\"_blank\" rel=\"noopener\">" + esc(text) + "</a>"; }
@@ -262,26 +256,40 @@
     /** Everything the take was decided on: the first listing's facts beside the films' (before and now, for a move), each
      *  listing's trace against them, and the other listings' facts. */
     function evidence(cl, moved) {
+      var facts = factsTable(evidenceColumns(cl, moved), true);
+      return (facts ? "<div class=\"line\"><span class=\"label\">facts</span>" + facts + "</div>" : "") +
+        listingTraces(cl, moved) + otherListingsFacts(cl);
+    }
+    function evidenceColumns(cl, moved) {
       var first = cl.listings[0];
       var columns = [];
-      if (first && moved && first.formerly && first.formerly.length) columns.push({ head: "listing before", facts: first.formerly });
-      if (first) columns.push({ head: moved && first.formerly && first.formerly.length ? "listing now" : "listing", facts: first.facts });
+      var formerly = first && moved && first.formerly && first.formerly.length;
+      if (formerly) columns.push({ head: "listing before", facts: first.formerly });
+      if (first) columns.push({ head: formerly ? "listing now" : "listing", facts: first.facts });
       if (moved && cl.before) columns.push({ head: filmHead(cl.before, "before"), facts: cl.before.filmFacts });
       columns.push({ head: filmHead(cl.take, moved ? "now" : "film"), facts: cl.take.filmFacts });
-      var html = factsTable(columns, true);
-      html = html ? "<div class=\"line\"><span class=\"label\">facts</span>" + html + "</div>" : "";
-      var nodesOf = function (t) { var m = {}; ((t && t.nodes) || []).forEach(function (n) { m[n.venue + "|" + n.rawTitle] = n.facts; }); return m; };
-      var now = nodesOf(cl.take), then = nodesOf(moved ? cl.before : null);
-      cl.listings.forEach(function (l) {
+      return columns;
+    }
+    /** A take's traced facts by "venue|raw title": what the resolver saw of each listing. */
+    function nodeFacts(t) {
+      var m = {};
+      ((t && t.nodes) || []).forEach(function (n) { m[n.venue + "|" + n.rawTitle] = n.facts; });
+      return m;
+    }
+    function listingTraces(cl, moved) {
+      var now = nodeFacts(cl.take), then = nodeFacts(moved ? cl.before : null);
+      return cl.listings.map(function (l) {
         var k = l.venue + "|" + l.rawTitle;
-        if (!now[k] && !then[k]) return;
+        if (!now[k] && !then[k]) return "";
         var cols = moved ? [{ head: "before", facts: then[k] }, { head: "now", facts: now[k] }] : [{ head: "trace", facts: now[k] }];
-        html += "<div class=\"line trace\"><span class=\"label\">trace · " + atVenue(l) + "</span>" + factsTable(cols, moved) + "</div>";
-      });
+        return "<div class=\"line trace\"><span class=\"label\">trace · " + atVenue(l) + "</span>" + factsTable(cols, moved) + "</div>";
+      }).join("");
+    }
+    function otherListingsFacts(cl) {
       var others = cl.listings.slice(1).filter(function (l) { return l.facts && l.facts.length; });
-      if (others.length) html += "<details class=\"listing-facts\"><summary>the other " + others.length + " listings' facts</summary>" +
+      if (!others.length) return "";
+      return "<details class=\"listing-facts\"><summary>the other " + others.length + " listings' facts</summary>" +
         others.map(function (l) { return factsTable([{ head: l.rawTitle + " @@ " + l.venue, facts: l.facts }], false); }).join("") + "</details>";
-      return html;
     }
     function factOf(facts, name) { var f = (facts || []).filter(function (x) { return x.name === name; })[0]; return f ? f.value : null; }
     /** What a move's facts say changed: what set the projection off, each listing's facts its venue re-published, and
@@ -328,25 +336,31 @@
       return filmText(b) + (b.film != null && b.title ? " (tmdb " + b.film + ")" : "") +
         (b.basis === "unknown" ? " · its decision not seen" : " · " + b.basis + (b.film != null ? " " + Math.round(b.confidence * 100) + "%" : ""));
     }
+    /** The line under a row's summary: how far a waiting cluster is, or what a decided one did and how long it waited. */
+    function rowMeta(cl) {
+      if (cl.resolvedAt == null) {
+        return "<span class=\"progress\">" + cl.attempted + "/" + cl.questionCount + " attempted</span>" +
+          (cl.modelGaps ? " · " + cl.modelGaps + " gaps" : "") + (cl.onTmdb ? " · tmdb" : "") + " · waiting " + dur(serverNow() - cl.since);
+      }
+      var answered = cl.questions.filter(function (q) { return q.outcome === "answered"; }).length;
+      return change(cl) + " " + dur(serverNow() - cl.resolvedAt) + " ago" +
+        (cl.resolvedAt > cl.since ? " · waited " + dur(cl.resolvedAt - cl.since) : "") +
+        (cl.questionCount ? " · " + answered + " answered, " + (cl.questionCount - answered) + " left out" : "");
+    }
+    /** The summary's right side: the resolution, the film a move left, and the take. */
+    function summaryMeta(cl) {
+      return (cl.resolvedAt == null ? "" : change(cl) + " · ") +
+        (isMove(cl) ? "<span class=\"move-from\">" + esc(cl.before ? filmText(cl.before) : beforeText(cl)) + "</span> → " : "") +
+        "<span class=\"film\">" + esc(takeText(cl.take)) + "</span>";
+    }
     function row(code, cl, tagged) {
       var id = code + "|" + cl.key;
-      var meta;
-      if (cl.resolvedAt == null) {
-        meta = "<span class=\"progress\">" + cl.attempted + "/" + cl.questionCount + " attempted</span>" +
-          (cl.modelGaps ? " · " + cl.modelGaps + " gaps" : "") + (cl.onTmdb ? " · tmdb" : "") + " · waiting " + dur(serverNow() - cl.since);
-      } else {
-        var answered = cl.questions.filter(function (q) { return q.outcome === "answered"; }).length;
-        meta = change(cl) + " " + dur(serverNow() - cl.resolvedAt) + " ago" +
-          (cl.resolvedAt > cl.since ? " · waited " + dur(cl.resolvedAt - cl.since) : "") +
-          (cl.questionCount ? " · " + answered + " answered, " + (cl.questionCount - answered) + " left out" : "");
-      }
       // a listing joining a match already on the site: most of the activity, listed quietly
       var quiet = cl.resolution === "joined" ? " quiet" : "";
-      return "<details class=\"cluster" + quiet + "\" data-id=\"" + esc(id) + "\"" + (open[id] ? " open" : "") + "><summary>" + (tagged ? "<span class=\"cc\">" + esc(code) + "</span>" : "") + "<span class=\"title\">" +
-        headline(cl) + "</span><span class=\"meta\">" + (cl.resolvedAt == null ? "" : change(cl) + " · ") +
-        (isMove(cl) ? "<span class=\"move-from\">" + esc(cl.before ? filmText(cl.before) : beforeText(cl)) + "</span> → " : "") + "<span class=\"film\">" + esc(takeText(cl.take)) + "</span>" +
-        "</span></summary>" +
-        "<div class=\"body line meta\">" + meta + "</div>" + body(cl) + "</details>";
+      return "<details class=\"cluster" + quiet + "\" data-id=\"" + esc(id) + "\"" + (open[id] ? " open" : "") + "><summary>" +
+        (tagged ? "<span class=\"cc\">" + esc(code) + "</span>" : "") + "<span class=\"title\">" + headline(cl) + "</span>" +
+        "<span class=\"meta\">" + summaryMeta(cl) + "</span></summary>" +
+        "<div class=\"body line meta\">" + rowMeta(cl) + "</div>" + body(cl) + "</details>";
     }
 
     function render() {
@@ -399,21 +413,28 @@
           (listedResolved.length > SHOWN ? "<div class=\"empty\">… and " + (listedResolved.length - SHOWN) + " older</div>" : "") :
           "<div class=\"empty\">" + emptyText(resolved.length, "none lately") + "</div>");
     }
-    function section(code) {
-      var c = state[code], parts = split(code);
-      var beat = c.beat;
+    function sectionHead(c, beat) {
       var age = beat ? serverNow() - beat.at : null;
-      var head = "<h2>" + esc(c.name) + " <span class=\"age" + (age != null && age > STALE_MS ? " stale" : "") + "\">" +
+      return "<h2>" + esc(c.name) + " <span class=\"age" + (age != null && age > STALE_MS ? " stale" : "") + "\">" +
         (beat ? "published " + dur(age) + " ago" : "no snapshot yet") + "</span></h2>";
-      var counts = "<div class=\"counts\"><span class=\"pill staging\"><span class=\"n\">" + (beat ? beat.staging : parts.staging.length) +
+    }
+    function sectionCounts(beat, parts) {
+      return "<div class=\"counts\"><span class=\"pill staging\"><span class=\"n\">" + (beat ? beat.staging : parts.staging.length) +
         "</span> staging" + (beat && beat.shown < beat.staging ? " (" + beat.shown + " shown)" : "") + "</span>" +
         "<span class=\"pill resolved\"><span class=\"n\">" + parts.resolved.length + "</span> decided or changed</span>" +
         "<span class=\"pill\"><span class=\"n\">" + (beat ? beat.modelGaps : 0) + "</span> model gaps</span>" +
         (beat && beat.dropped ? "<span class=\"pill dropped\"><span class=\"n\">" + beat.dropped + "</span> events dropped</span>" : "") + "</div>";
-      var kinds = beat ? Object.keys(beat.openByKind).sort().map(function (k) {
+    }
+    function sectionKinds(beat) {
+      if (!beat) return "";
+      return Object.keys(beat.openByKind).sort().map(function (k) {
         return "<span class=\"kind\">" + esc(k) + " " + beat.openByKind[k] + "</span>";
-      }).join("") : "";
-      return "<section class=\"country\" data-country=\"" + esc(code) + "\">" + head + counts + "<div class=\"kinds\">" + kinds + "</div>" +
+      }).join("");
+    }
+    function section(code) {
+      var c = state[code], parts = split(code), beat = c.beat;
+      return "<section class=\"country\" data-country=\"" + esc(code) + "\">" + sectionHead(c, beat) + sectionCounts(beat, parts) +
+        "<div class=\"kinds\">" + sectionKinds(beat) + "</div>" +
         lists(parts.staging.sort(byWait), parts.resolved.sort(byNewest), false) + "</section>";
     }
     /** Every country's rows in one list: the waits oldest first, the decisions and changes newest first, each tagged. */

@@ -197,20 +197,40 @@
   // /movie → /movie bounces don't qualify (they'd just send the user to
   // another film page they didn't ask for); we keep the homepage
   // fallback in that case.
-  (function () {
+  function sameOriginReferrer() {
     var ref = document.referrer;
-    if (!ref) return;
+    if (!ref) return null;
     var url;
-    try { url = new URL(ref); } catch (e) { return; }
-    if (url.origin !== window.location.origin) return;
-    // Strip THIS city's `/{country}/{city}` prefix so the path test below keys
-    // on the in-city path. A referrer from another city keeps its own prefix,
-    // misses the test and reads "Wstecz" — which is what we want: the SSR
-    // label names this city, not the one the arrow would return to.
+    try { url = new URL(ref); } catch (e) { return null; }
+    return url.origin === window.location.origin ? url : null;
+  }
+
+  // Strip THIS city's `/{country}/{city}` prefix so the path test below keys
+  // on the in-city path. A referrer from another city keeps its own prefix,
+  // misses the test and reads "Wstecz" — which is what we want: the SSR
+  // label names this city, not the one the arrow would return to.
+  function pathWithinCity(pathname) {
     var cityPrefix = '@{city.country.pathPrefix}/@city.slug';
-    var p = url.pathname;
-    if (p === cityPrefix || p === cityPrefix + '/') p = '/';
-    else if (p.indexOf(cityPrefix + '/') === 0)     p = p.slice(cityPrefix.length);
+    if (pathname === cityPrefix || pathname === cityPrefix + '/') return '/';
+    if (pathname.indexOf(cityPrefix + '/') === 0) return pathname.slice(cityPrefix.length);
+    return pathname;
+  }
+
+  // A translated "Wstecz"/"Back" label, unlike the city-name branch, has
+  // to keep tracking a client-side language switch — this runs ahead of
+  // `js/shared/`'s deferred boot, so marking it here (rather than in the
+  // static SSR markup, where the DEFAULT label is the city name, not this
+  // string) is what makes `applyLanguage`'s later sweep find it.
+  function setBackLabel(labEl, isListing, label) {
+    labEl.textContent = label;
+    if (isListing) labEl.removeAttribute('data-i18n');
+    else labEl.setAttribute('data-i18n', 'back.back');
+  }
+
+  function rewriteBackLink() {
+    var url = sameOriginReferrer();
+    if (!url) return;
+    var p = pathWithinCity(url.pathname);
     // Skip /movie → /movie bounces but NOT /movies — `/movies` is the main
     // listing (aliases `/{city}/`), not the per-film detail page.
     if (p === '/movie') return;
@@ -230,17 +250,9 @@
 
     var link  = document.getElementById('back-link');
     if (link)  link.setAttribute('href', url.pathname + url.search + url.hash);
-    if (labEl) {
-      labEl.textContent = label;
-      // A translated "Wstecz"/"Back" label, unlike the city-name branch, has
-      // to keep tracking a client-side language switch — this runs ahead of
-      // `js/shared/`'s deferred boot, so marking it here (rather than in the
-      // static SSR markup, where the DEFAULT label is the city name, not this
-      // string) is what makes `applyLanguage`'s later sweep find it.
-      if (isListing) labEl.removeAttribute('data-i18n');
-      else labEl.setAttribute('data-i18n', 'back.back');
-    }
-  })();
+    if (labEl) setBackLabel(labEl, isListing, label);
+  }
+  rewriteBackLink();
 </script>
 }
 
