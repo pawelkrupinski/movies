@@ -17,8 +17,11 @@ TOOL = cli_harness.tool_path("scripts/ci/scheduled_failure_issue.py", "scripts/c
 GH = r"""
 if argv[:2] == ["issue", "list"]:
     if env.get("STUB_LIST_FAILS"):
-        err("HTTP 502")
-        sys.exit(1)
+        tried = int(open("list-tries").read()) if os.path.exists("list-tries") else 0
+        open("list-tries", "w").write(str(tried + 1))
+        if tried < int(env["STUB_LIST_FAILS"]):
+            err("HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)")
+            sys.exit(1)
     search = argv[argv.index("--search") + 1]
     title = search[1:-len('" in:title')]
     found = [{"number": 99, "title": "Re: " + title}]
@@ -26,6 +29,7 @@ if argv[:2] == ["issue", "list"]:
         found.append({"number": int(env["STUB_OPEN_ISSUE"]), "title": title})
     out(json.dumps(found))
 """
+NO_WAIT = {"SCHEDULED_ISSUE_RETRY_SECONDS": "0"}
 TITLE = "Scheduled workflow failing: OG cards"
 
 
@@ -111,10 +115,18 @@ class ScheduledFailureIssueTest(cli_harness.ToolCase):
         self.assertIn("run url", done.stderr)
         self.assertEqual([], self.fakes.calls("gh"))
 
-    def test_an_issue_list_that_fails_fails_the_report_opening_nothing(self) -> None:
-        done = self.run_tool("failed", "OG cards", "https://run/1", env={"STUB_LIST_FAILS": "1"})
+    def test_an_issue_list_that_keeps_failing_fails_the_report_after_three_tries_opening_nothing(self) -> None:
+        done = self.run_tool("failed", "OG cards", "https://run/1", env={"STUB_LIST_FAILS": "99", **NO_WAIT})
         self.assertEqual(1, done.code)
-        self.assertEqual([["issue", "list"]], [call[:2] for call in self.fakes.calls("gh")])
+        self.assertEqual([["issue", "list"]] * 3, [call[:2] for call in self.fakes.calls("gh")])
+
+    def test_a_transient_gateway_timeout_on_the_issue_list_is_tried_again(self) -> None:
+        # Alert backtest #41 (2026-11-29): a green backtest, its report step red on one HTTP 504 from GitHub's GraphQL
+        self.fakes.clear()
+        done = self.run_tool("recovered", "OG cards", "https://run/5",
+                             env={"STUB_LIST_FAILS": "2", "STUB_OPEN_ISSUE": "7", "GH_REPO": "o/r", **NO_WAIT})
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual([["issue", "list"]] * 3 + [["issue", "close"]], [call[:2] for call in self.fakes.calls("gh")])
 
 
 if __name__ == "__main__":
