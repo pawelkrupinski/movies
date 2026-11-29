@@ -92,3 +92,16 @@ def refusals(value: str, grown: List[Grown], sides: Tuple[Modules, Modules],
         out += credit(key, x, found, sides, collaborating,
                       (fanouts[0].get(key, 0), fanouts[1].get(key, 0)))
     return out
+
+
+def refusals_any(values: List[str], grown: List[Grown], sides: Tuple[Modules, Modules],
+                 collaborating: Tuple[Set[str], Set[str]], fanouts: Tuple[Dict[str, int], Dict[str, int]]) -> List[str]:
+    """Every rise of a commit carrying several `split of` trailers that none of them excuses: each rise is judged on
+    its own and passes when ANY one split credits it (each split's own conditions unchanged); a refused rise says why
+    every split refused it."""
+    out: List[str] = []
+    for row in grown:
+        verdicts = [refusals(value, [row], sides, collaborating, fanouts) for value in values]
+        if all(verdicts):
+            out += [why for verdict in verdicts for why in verdict]
+    return out

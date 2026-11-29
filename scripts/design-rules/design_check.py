@@ -134,12 +134,12 @@ def measured_side(git: tool_git.Git, asked: Set[str], rules: rules_table.Rules) 
 
 def split_check_for(git: tool_git.Git, asked: Set[str]):  # -> baseline_ratchet.Spec's split_check
     """The split credit (splits.py) over both sides of a `split of` commit, measured from its trees."""
-    def check(sha: str, value: str, grown: List[baseline_ratchet.Grown]) -> List[str]:
+    def check(sha: str, values: List[str], grown: List[baseline_ratchet.Grown]) -> List[str]:
         rules = rules_table.load(git.root)
         held = {extractors.language_of(key) for _kind, key, _old, _new in grown} & asked
         with revision_tree(git, f"{sha}^") as before, revision_tree(git, sha) as after:
             base, head = measured_side(before, held, rules), measured_side(after, held, rules)
-        return splits.refusals(value, grown, (base[0], head[0]), (base[1], head[1]), (base[2], head[2]))
+        return splits.refusals_any(values, grown, (base[0], head[0]), (base[1], head[1]), (base[2], head[2]))
     return check
 
 

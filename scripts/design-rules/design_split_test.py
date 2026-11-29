@@ -109,6 +109,36 @@ class SplitCreditTest(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("scripts/user.py gained scripts/lib/net.py, no piece of scripts/lib/core.py", done.stdout)
 
+    def two_importers(self) -> str:
+        """setUp's pair, and a second (core2 / gitrepo2 / user2), both importers at the limit: the new base."""
+        with open(os.path.join(self.root, "test/resources/design-rules.tsv"), "a") as f:
+            f.write("adapter\tpy\tscripts/lib/gitrepo2.py\tprocess\n")
+        self.base = self.commit({"scripts/lib/core2.py": CORE_BEFORE.replace("run_git", "run_git2").replace("HOME", "HOME2"),
+                                 "scripts/user2.py": user("core2", calls="    core2.run_git2(core2.HOME2)\n    core2.keep(2)\n")},
+                                "second pair")
+        return self.base
+
+    def second_split(self, extra_calls: str = "", *extra: str) -> dict:
+        return {"scripts/lib/core2.py": CORE_AFTER, "scripts/lib/gitrepo2.py": GITREPO.replace("run_git", "run_git2").replace("HOME", "HOME2"),
+                "scripts/user2.py": user("core2", "gitrepo2", *extra, calls="    gitrepo2.run_git2(gitrepo2.HOME2)\n    core2.keep(2)\n" + extra_calls)}
+
+    def two_splits(self, extra_calls: str = "", *extra: str) -> str:
+        files = {"scripts/lib/core.py": CORE_AFTER, "scripts/lib/gitrepo.py": GITREPO,
+                 "scripts/user.py": user("core", "gitrepo", calls=CALLS), **self.second_split(extra_calls, *extra)}
+        return self.commit(files, "split both\n\nCoupling: split of scripts/lib/core.py into scripts/lib/gitrepo.py\n"
+                           f"Coupling: split of scripts/lib/core2.py into scripts/lib/gitrepo2.py\n{CO}\n")
+
+    def test_two_splits_in_one_commit_each_excuse_their_own_importer(self) -> None:
+        self.two_importers()
+        done = self.check(self.two_splits())
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_rise_neither_of_two_splits_excuses_is_still_refused(self) -> None:
+        self.two_importers()
+        done = self.check(self.two_splits("    net.get(3)\n", "net"))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("scripts/user2.py gained scripts/lib/net.py", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
