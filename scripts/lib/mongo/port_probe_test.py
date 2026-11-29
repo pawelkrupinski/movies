@@ -4,6 +4,7 @@ listens on and one that is no number do not."""
 from __future__ import annotations
 
 import os
+import shutil
 import socket
 import sys
 import unittest
@@ -48,6 +49,12 @@ class Contract:
 class SocketProbeTest(Contract, unittest.TestCase):
     def probe_over(self, taken: str) -> port_probe.PortProbe:
         return port_probe.SocketProbe()
+
+
+@unittest.skipUnless(shutil.which("nc"), "no nc on PATH")
+class NcProbeTest(Contract, unittest.TestCase):
+    def probe_over(self, taken: str) -> port_probe.PortProbe:
+        return port_probe.NcProbe()
 
 
 class OpenPortsTest(Contract, unittest.TestCase):

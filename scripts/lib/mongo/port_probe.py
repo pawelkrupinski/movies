@@ -1,6 +1,6 @@
 """WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a
 function through its parameters). The prod tunnel's free-port scan, the tunnel's own liveness and the local Mongo's
-reuse all ask it; each gets a `PortProbe` from its composition root -- `SocketProbe` on the real loopback, `OpenPorts`
+reuse all ask it; each gets a `PortProbe` from its composition root -- `SocketProbe` on the real loopback (`NcProbe`, the same question put to `nc`), `OpenPorts`
 in a unit test, held alike by port_probe_test.py's contract suite.
 
   probe.answers(port) -> bool      whether `port` (a string, as the tools carry ports) accepts a TCP connection
@@ -8,6 +8,7 @@ in a unit test, held alike by port_probe_test.py's contract suite.
 from __future__ import annotations
 
 import socket
+import subprocess
 from typing import AbstractSet, Protocol
 
 
@@ -30,6 +31,18 @@ class SocketProbe:
                 return True
         except (OSError, ValueError):
             return False
+
+
+class NcProbe:
+    """`nc -z -w2` on the loopback: the probe the shell tunnel used, kept for the tools whose black-box tests fake `nc`
+    on PATH (with-prod-mongo.sh, identity-capture, identity-calibrate). A port that is no number answers nothing."""
+
+    def answers(self, port: str) -> bool:
+        if not port.isdigit():
+            return False
+        done = subprocess.run(["nc", "-z", "-w2", "127.0.0.1", port], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        return done.returncode == 0
 
 
 def free_port() -> str:
