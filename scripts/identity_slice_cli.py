@@ -62,7 +62,7 @@ into a hermetic slice; each ref's code decides the slice again.
                 filed answers, and the labels about its listings) and read back by every checkout asking it again
   --serve       keep a JVM per (ref, recording, country) with the recording opened and the ref's index loaded, and send
                 the batch to it: no JVM start or corpus load per call. Each kept JVM holds one of the machine's JVM
-                slots (scripts/jvm-gate.sh) for its whole life, through a keeper process beside it; a call reaching a
+                slots (scripts/jvm-gate) for its whole life, through a keeper process beside it; a call reaching a
                 live one takes none. It stops after $KINOWO_IDENTITY_SLICE_IDLE_MINUTES (default 10) minutes without
                 a request -- never during one -- freeing the slot; `scripts/identity-slice --stop-served` stops
                 every kept one now

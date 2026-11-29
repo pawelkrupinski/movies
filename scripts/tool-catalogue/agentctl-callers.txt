@@ -33,7 +33,7 @@ scripts/identity-drift-ci
 scripts/identity-measure
 scripts/identity-slice
 scripts/ios-simulators
-scripts/jvm-gate.sh
+scripts/jvm-gate
 scripts/land-before-queue
 scripts/land-precheck
 scripts/pure-move-check

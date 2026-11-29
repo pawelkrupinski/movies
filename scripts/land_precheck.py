@@ -15,7 +15,7 @@ Three steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
           the stranded-trailer rule runs too. Not the red gate: a red main makes a change WAIT, not fail.
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
-          landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate.sh)
+          landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
 A rebase or rules FAIL ends the precheck there: the lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt.
 NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
@@ -220,7 +220,7 @@ class Precheck:
                                                            stderr_through=True))
         if not planned.stdout.strip():
             return self.report("lints", "SKIP", since)
-        # a landing check's JVM to the governor, which evicts an idle kept server for it (scripts/jvm-gate.sh)
+        # a landing check's JVM to the governor, which evicts an idle kept server for it (scripts/jvm-gate)
         env["KINOWO_GOV_CLASS"] = env.get("KINOWO_GOV_CLASS", "check")
         code, text = self.logged("lints", ["scripts/sbt-warm", lint_command(planned.stdout)], env,
                                  self.bound("PRECHECK_LINT_SECONDS", "300"))

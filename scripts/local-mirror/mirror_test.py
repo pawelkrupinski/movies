@@ -136,7 +136,7 @@ if os.path.exists(table):
     with open(table) as f:
         out(f.read(), end="")
 '''
-# agentctl: a governor charging cores (it answers the `gov probe` jvm-gate.sh's governor_bin reads); `gov admit` waits while
+# agentctl: a governor charging cores (it answers the `gov probe` the JVM gate's governor_bin reads); `gov admit` waits while
 # $GOV_HOLD names a file not there yet (a starved laptop), then takes the ticket's lock on the descriptor it was given
 GOVERNOR = r'''
 import fcntl, select, time

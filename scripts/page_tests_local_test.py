@@ -41,12 +41,12 @@ with open(env["WORK"] + "/npx.log", "a") as f:
 if env.get("NPX_FAILS") and env["NPX_FAILS"] in " ".join(argv):
     exit(1)
 '''
-# agentctl's governor (what jvm-gate.sh greps for: def cmd_gov, def gov_route): `gov admit` (logged as every fake's call); while $GOV_HOLD is not
+# agentctl's governor (what the JVM gate greps for: def cmd_gov, def gov_route): `gov admit` (logged as every fake's call); while $GOV_HOLD is not
 # there yet (a starved laptop) it says so (<GOV_HOLD>.waiting) and blocks on <GOV_HOLD>.fifo until admitted, then takes
 # the ticket's lock on descriptor 7, as the real one does
 AGENTCTL = '''
 import fcntl
-if argv[:2] == ["gov", "probe"]:  # the probe jvm-gate.sh's governor_bin reads, as the real one answers it
+if argv[:2] == ["gov", "probe"]:  # the probe the JVM gate's governor_bin reads, as the real one answers it
     print("agentctl governor: admit cores route width")
     exit(0)
 hold = env.get("GOV_HOLD")

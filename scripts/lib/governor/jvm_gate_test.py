@@ -17,7 +17,7 @@ from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa:
 from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, whole  # noqa: E402
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
 
-GATE = os.path.join(cli_harness.ROOT, "scripts/jvm-gate.sh")
+GATE = os.path.join(cli_harness.ROOT, "scripts/jvm-gate.sh-legacy")
 
 
 class FakeCommands:

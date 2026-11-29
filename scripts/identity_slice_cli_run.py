@@ -57,7 +57,7 @@ class Slicer:
             if not is_socket(sock) or not alive(read(self.kept.path(key, ".pid")) or "0"):
                 if not self.start(tree, ref, key, sock):
                     return 1
-            # this request's cores (jvm-gate.sh): the keeper holds only the memory
+            # this request's cores (the JVM gate): the keeper holds only the memory
             argv = self.ctx.command("identity_kept_jvm_request", [LABEL, "slice", "-", sock, "--labels", o.labels,
                                                                   "--out", out, *args]).argv
             rc = self.ctx.run(argv, stdout)

@@ -1,11 +1,11 @@
-"""THE JVM GATE for the Python tools: scripts/jvm-gate.sh's slots, locks and governor tickets (its header says why and
+"""THE JVM GATE for the Python tools: scripts/jvm-gate's slots, locks and governor tickets (its header says why and
 how), the same kernel locks on the same files, so a shell holder and a Python one exclude each other while the shell
 tools still source the shell gate. A ticket or slot is held on DESCRIPTOR 7, as there: a shell tool this process runs
 with descriptor 7 open rides it (KINOWO_JVM_SLOT_HELD names it), and a Python tool started under a shell holder rides
 the shell's. Every collaborator is injected (the environment, the commands it runs, the clock, where it speaks); the
 composition root is the tool's main().
 
-  FileLock(path, fd).take() / .give()   jvm-gate.sh's lock_take / lock_give: a kernel lock on `path`, held on `fd`
+  FileLock(path, fd).take() / .give()   the JVM gate's lock_take / lock_give: a kernel lock on `path`, held on `fd`
                                         (any free one when None), the holder's pid written in
   lock_busy(path)                       0 there: whether some process holds `path`'s lock
   Governor                              `agentctl gov` (probe, admit, route, usage): governor_bin, governor_has
@@ -67,7 +67,7 @@ def write_pid(path: str, pid: Optional[int]) -> None:
 
 
 class FileLock:
-    """A kernel lock on a file (jvm-gate.sh's THE LOCKS): free the moment every holder of its descriptor has ended."""
+    """A kernel lock on a file (the JVM gate's THE LOCKS): free the moment every holder of its descriptor has ended."""
 
     def __init__(self, path: str, fd: Optional[int] = None) -> None:
         self.path, self.want, self.fd = path, fd, -1
@@ -176,7 +176,7 @@ class Governor:
 
 
 def gov_job(env: MutableMapping[str, str], label: str) -> str:
-    """The job a ticket for `label` is charged cores for (jvm-gate.sh gov_job)."""
+    """The job a ticket for `label` is charged cores for (the JVM gate gov_job)."""
     if env.get("KINOWO_GOV_JOB"):
         return env["KINOWO_GOV_JOB"]
     for prefix, job in (("identity-what-if", "what-if"), ("identity-slice", "slice"), ("identity-measure", "measure"),
@@ -204,7 +204,7 @@ def whole(cores: str) -> int:
 
 
 class JvmGate:
-    """One process's JVM slot or governor ticket, on descriptor 7 (jvm-gate.sh's JVM_SLOT)."""
+    """One process's JVM slot or governor ticket, on descriptor 7 (the JVM gate's JVM_SLOT)."""
 
     def __init__(self, host: Host, governor: Governor, memory: MemoryGate, slot_wait: SlotWait, slot_dir: str,
                  own_tree_meter: Optional[Callable[[], CpuMeter]] = None) -> None:
@@ -291,7 +291,7 @@ class JvmGate:
         return self.governor.bin() is not None
 
     def width(self, label: str, job: str, want: int, mem: str = "1", fixed: bool = False) -> int:
-        """THE GOVERNED FAN-OUT's width (jvm-gate.sh gov_width): under a ticket already at most its width, taking none;
+        """THE GOVERNED FAN-OUT's width (the JVM gate gov_width): under a ticket already at most its width, taking none;
         else a ticket charged `want` cores -- with a governor that grants, asked --min-cores 1 (unless `fixed`: a pool
         with a time bound) and as wide as it granted --, held until release(); one wide when the governor fails."""
         want = max(1, want)
@@ -308,7 +308,7 @@ class JvmGate:
         return 1
 
     def hold(self, label: str, job: str, cores: str = "", mem: str = "1", as_class: str = "") -> bool:
-        """A ticket for a heavy job that is no tool's JVM (jvm-gate.sh gov_hold: a script-test run, a Playwright row, an
+        """A ticket for a heavy job that is no tool's JVM (the JVM gate gov_hold: a script-test run, a Playwright row, an
         alert backtest, the mirror's seed): charged `job` with `cores` (none: the job's own figure) and `mem` GB, held on
         descriptor 7 by this process until release(), its tree's CPU metered meanwhile, so every child rides it. The wait is
         the governor's own (a blocked `gov admit`). Whether this process now holds a ticket of its own: none without a
@@ -342,7 +342,7 @@ class JvmGate:
         self.metered = (meter, job, machine.monotonic())
 
     def cpu_take(self, label: str, job: str) -> None:
-        """A cores-only ticket for one call into a kept JVM (jvm-gate.sh jvm_cpu_take)."""
+        """A cores-only ticket for one call into a kept JVM (the JVM gate jvm_cpu_take)."""
         g = self.governor.bin()
         if g is None or not self.governor.has("cores") or self.riding() or self.env.get("KINOWO_GOV_CPU_HELD"):
             return
@@ -400,7 +400,7 @@ class JvmGate:
         return False
 
     def slot_take(self, label: str = "tool") -> None:
-        """The memory gate, then a slot (or the governor's ticket): waiting for one as jvm-gate.sh jvm_slot_take."""
+        """The memory gate, then a slot (or the governor's ticket): waiting for one as the JVM gate jvm_slot_take."""
         if self.riding():
             return
         if self.governor.bin() is not None:

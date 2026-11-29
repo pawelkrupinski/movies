@@ -152,7 +152,7 @@ header of `scripts/hooks/pre-push`. Run it without pushing: `scripts/hooks/pre-p
   `scripts/sbt-warm --serve '<command>'` — it keeps the checkout's server (and so its slot) in use until stopped, so
   stop it when done.
 - **One JVM, one slot:** sbt-warm, identity-slice and identity-measure-local share the machine-wide JVM slots
-  (`KINOWO_JVM_SLOTS`, default 4; `scripts/jvm-gate.sh`) and size their JVMs for 4 cores. A kept sbt server and an
+  (`KINOWO_JVM_SLOTS`, default 4; `scripts/jvm-gate`) and size their JVMs for 4 cores. A kept sbt server and an
   `identity-slice --serve` JVM each hold a slot for their whole life, idle or not (held by a keeper process beside
   them, `jvm_slot_keeper_start`); commands run in them take none, and each stops after 10 idle minutes. So an idle one
   of yours can queue another agent: `scripts/sbt-warm --stop` when you are done with a worktree
@@ -168,7 +168,7 @@ header of `scripts/hooks/pre-push`. Run it without pushing: `scripts/hooks/pre-p
   `KINOWO_SBT_WARM_ROUTE`) decide. `scripts/fail-before` routes its two runs the same way (`--ci` / `--local`,
   `KINOWO_FAIL_BEFORE_ROUTE`). A testOnly, a compile, a check's or a red fix's run stays local.
   A heavy job that is no JVM goes through it the same way: `scripts/gov-run [--class C] --job J [--cores N] [--mem GB]
-  -- <command...>` (or jvm-gate.sh's `gov_hold` / `gov_run` inside a script) waits for admission -- the governor's own
+  -- <command...>` (or the JVM gate's `gov_hold` / `gov_run` inside a script) waits for admission -- the governor's own
   wait -- and runs the command holding the ticket, which a gated child rides; off the Mac, with `KINOWO_GOVERNOR=0`, in
   a check's hook or under a parent's ticket it runs at once. `run-script-tests`, `page-tests-local`'s Playwright rows,
   `backtest-alerts-local` and the mirror's seed take theirs themselves.

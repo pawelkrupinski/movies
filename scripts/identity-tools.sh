@@ -121,7 +121,7 @@ identity_put() {
 IDENTITY_LOCALE=(-Duser.language=en -Duser.country=US)
 # shellcheck disable=SC2034 # read by the scripts sourcing this
 IDENTITY_JAVA=(java -Xmx6g "${IDENTITY_LOCALE[@]}" -Djava.awt.headless=true --sun-misc-unsafe-memory-access=allow)
-# sized for a share of the cores on a Mac agents share (scripts/jvm-gate.sh): none, or one option
+# sized for a share of the cores on a Mac agents share (scripts/jvm-gate): none, or one option
 identity_cpus=$("$IDENTITY_GATE" cpu-options); [ -z "$identity_cpus" ] || IDENTITY_JAVA+=("$identity_cpus")
 # shellcheck disable=SC2034 # read by the scripts sourcing this
 IDENTITY_SBT=(sbt "${IDENTITY_LOCALE[@]/#/-J}")

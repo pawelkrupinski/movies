@@ -89,7 +89,7 @@ side takes as pending, and the diff would read every one as a move.
 Exit 0 done (CLEAN or BLOCKING is printed per country), 1 --verify found a take the selection missed, 2 usage / a
 side failed / HARNESS ERROR (mirror not ready, re-seeded during the run, answers failed, or a head of the base's very
 tree -- a control -- moving any take: 2026-11-19, lane E2's control moved the same 462 US takes as its change). Every JVM takes a slot of
-scripts/jvm-gate.sh."""
+scripts/jvm-gate."""
 from __future__ import annotations
 
 import os

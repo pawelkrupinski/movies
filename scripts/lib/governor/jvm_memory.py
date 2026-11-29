@@ -1,4 +1,4 @@
-"""THE MEMORY GATE and the wait for a JVM slot, for the Python tools (scripts/jvm-gate.sh's memory_gate and
+"""THE MEMORY GATE and the wait for a JVM slot, for the Python tools (scripts/jvm-gate's memory_gate and
 jvm_slot_take loop; its header says why): a tool waits while memory is both paged out past KINOWO_MEMORY_GATE_GB and
 short of free RAM (KINOWO_MEMORY_GATE_FREE_GB), and then for one of the machine's slots -- saying so once, then every
 KINOWO_MEMORY_GATE_STATUS_SECONDS, in the shell gate's words. KINOWO_MEMORY_GATE_PROBE / _FREE_PROBE (a shell command
@@ -159,7 +159,7 @@ def holders(slot_dir: str, slots: int) -> List[str]:
 
 
 def holder_what(pid: str) -> str:
-    """What a slot's holder is, as jvm-gate.sh jvm_slot_holders says it ("sbt-warm --keep, movies-wt/x"), or gone."""
+    """What a slot's holder is, as the JVM gate jvm_slot_holders says it ("sbt-warm --keep, movies-wt/x"), or gone."""
     args = command_out(["ps", "-o", "args=", "-p", pid]).strip()
     if not args:
         return "gone"
@@ -174,7 +174,7 @@ def holder_what(pid: str) -> str:
 
 
 class SlotWait:
-    """The wait for one of KINOWO_JVM_SLOTS slots (jvm-gate.sh jvm_slot_take's loop, after the memory gate)."""
+    """The wait for one of KINOWO_JVM_SLOTS slots (the JVM gate jvm_slot_take's loop, after the memory gate)."""
 
     def __init__(self, memory: MemoryGate, slot_dir: str) -> None:
         self.memory, self.slot_dir = memory, slot_dir

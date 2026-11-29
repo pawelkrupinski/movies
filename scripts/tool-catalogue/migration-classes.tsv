@@ -185,7 +185,6 @@ scripts/ios-compile-check.sh	KEEP
 scripts/ios-release.sh	KEEP
 scripts/it-local.sh	KEEP
 scripts/js-quality-report	KEEP
-scripts/jvm-gate.sh	MIGRATE
 scripts/land-before-queue	KEEP
 scripts/land-precheck	MIGRATE
 scripts/listing-history	KEEP

@@ -54,7 +54,7 @@
 # THE SERVER is sbt's own (`sbt --client`, one per checkout directory; each call logs the checkout and server it uses).
 # Its state: $KINOWO_SBT_WARM_STATE (default ~/.cache/kinowo-sbt-warm); every call also reaps removed checkouts' servers.
 #
-# ONE JVM, ONE SLOT: a kept server holds one of the machine's JVM slots (scripts/jvm-gate.sh) for its whole life, idle or
+# ONE JVM, ONE SLOT: a kept server holds one of the machine's JVM slots (scripts/jvm-gate) for its whole life, idle or
 # not, and the commands run in it take none. Servers started with the slot's descriptor closed held none, yet each grew
 # to its -Xmx4g heap: ~10 worktrees' idle servers were up to 40 GB nobody counted, and on 2026-10-19 the Mac reached a
 # load of ~100 with 29 of 30 GB of swap used. The slot is held by THE KEEPER, a small process beside the server (this

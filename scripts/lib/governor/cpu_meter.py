@@ -1,4 +1,4 @@
-"""THE CPU METER (scripts/jvm-gate.sh's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the
+"""THE CPU METER (scripts/jvm-gate's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the
 processes a lister names and of all their descendants, sampled every KINOWO_CPU_METER_POLL seconds (2) while a call
 runs, a process that ended counted to its last sample. Sampled, not `ps -S`: macOS's ps adds no exited child's CPU to
 its parent's, so a server's forked test JVMs went uncounted (2026-11-25). The sampler is a daemon thread of the caller:

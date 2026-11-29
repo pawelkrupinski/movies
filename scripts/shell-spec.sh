@@ -41,7 +41,7 @@ spec_lock_state() {
   "$(dirname "${BASH_SOURCE[0]}")/jvm-gate" busy "$1" || true
 }
 
-# A GOVERNOR OF THE SPEC'S OWN (~/bin/agentctl gov, scripts/jvm-gate.sh gov_hold): a spec proving a tool waits for
+# A GOVERNOR OF THE SPEC'S OWN (~/bin/agentctl gov, scripts/jvm-gate gov_hold): a spec proving a tool waits for
 # admission, runs under its ticket and lets a child ride it.
 # spec_fake_governor <file> -> an agentctl at <file> whose `gov admit` records its arguments in $GOV_CALLS, then -- while
 # $GOV_HOLD names a file not there yet (a starved laptop) -- writes <GOV_HOLD>.waiting and blocks until it appears, then

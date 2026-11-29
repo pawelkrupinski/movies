@@ -26,7 +26,7 @@ SERVER_ARGS = " ".join(("java", "-jar", "/fake/sbt-launch.jar", "--detach-stdio"
 # the stub is sbt --client (@S@: the case's scratch directory)
 STUB = r"""#!/usr/bin/env bash
 printf "%s|%s\n" "$(pwd -P)" "$*" >> "@S@/sbt-calls"
-# ...and which of the lock descriptors (scripts/jvm-gate.sh) it inherited: the server it starts must hold none
+# ...and which of the lock descriptors (scripts/jvm-gate) it inherited: the server it starts must hold none
 printf "%s|%s|%s\n" "${SBT_OPTS:-}" "${KINOWO_JVM_SLOT_HELD:-}" "$(for fd in 5 6 7 8 9; do { : >&$fd; } 2>/dev/null && printf 'fd%s ' $fd; done)" >> "@S@/sbt-env"
 active=project/target/active.json
 [ -f "$active" ] || { mkdir -p project/target; echo "{\"uri\":\"local://$(pwd -P)/sock\"}" > "$active"; }

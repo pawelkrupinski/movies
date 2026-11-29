@@ -16,7 +16,7 @@ from sbt_warm_fixture import SbtWarmCase, lock_state
 from harness import cli_harness
 
 AGENTCTL = '''#!/usr/bin/env bash
-# its probe answers as the real one's does (jvm-gate.sh governor_bin)
+# its probe answers as the real one's does (the JVM gate governor_bin)
 [ "$1 $2" = "gov probe" ] && { echo "agentctl governor: admit cores route width"; exit 0; }
 echo "$*" >> "@S@/gov-calls"
 [ "$1 $2" = "gov route" ] && { echo "${ROUTE:-local}: stub" >&2; [ "${ROUTE:-local}" = ci ]; exit; }

@@ -269,6 +269,7 @@ scripts/identity_slice_cli_modes.py
 scripts/identity_slice_cli_options.py
 scripts/identity_slice_cli_run.py
 scripts/identity_slice_diff.py
+scripts/jvm-gate
 scripts/label-lookup
 scripts/local-mirror/freshness
 scripts/local-mirror/service.sh

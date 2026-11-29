@@ -20,7 +20,7 @@
 16	scripts/local-mirror/mirror.sh	
 17	.github/scripts/convergence-publish.sh	
 18	scripts/identity-capture.sh	
-19	scripts/jvm-gate.sh	
+19	scripts/jvm-gate.sh	scripts/jvm-gate
 20	infra/bin/check	
 21	scripts/stall-watch.sh	scripts/stall-watch
 22	scripts/identity-ci-run	

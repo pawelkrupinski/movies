@@ -118,7 +118,7 @@
 # with PYTHONDONTWRITEBYTECODE=1: an import's __pycache__ is no test's to leave. `python3 -I` ignores that variable (-I
 # implies -E), so every launch passes -B beside it (scripts/lib/processes/tool_python.py; its test refuses one without).
 #
-# THE GOVERNOR. A run (and --linux's container, and its image build) holds a governor ticket on the Mac (jvm_gate.py's JvmGate.width, jvm-gate.sh's
+# THE GOVERNOR. A run (and --linux's container, and its image build) holds a governor ticket on the Mac (jvm_gate.py's JvmGate.width, the JVM gate's
 # gov_width, `agentctl gov`), charged its parallelism (--jobs, or fewer tests): while the laptop is starved it waits for
 # admission, then starts by itself (the owner, 2026-11-19). None under a ticket already (AGENTCTL_GOV_WIDTH: a check's
 # hook, whose width caps --jobs), off the Mac, with KINOWO_GOVERNOR=0, or riding a parent's. The tests themselves run

@@ -4,7 +4,7 @@
 """scripts/identity-slice --serve, black-box: the batch goes to the ref's kept JVM -- started once, then reused, which
 writes the takes the diff reads -- and --emit-case through it; --stop-served stops only what is still a kept JVM; an
 edit's kept JVM retires the one of the checkout's older state; one that never listens is stopped at its deadline. ONE
-JVM, ONE SLOT: a kept JVM holds one of the machine's JVM slots (scripts/jvm-gate.sh) for its whole life through a keeper
+JVM, ONE SLOT: a kept JVM holds one of the machine's JVM slots (scripts/jvm-gate) for its whole life through a keeper
 beside it, which waits out the JVM's start and ends with it. Ported from identity-slice-test.sh; unchanged across the
 swap to Python."""
 from __future__ import annotations

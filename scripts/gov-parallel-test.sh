@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/gov-parallel (THE GOVERNED FAN-OUT for a shell, jvm-gate.sh gov_width) against a stub governor that admits one
+# scripts/gov-parallel (THE GOVERNED FAN-OUT for a shell, the JVM gate gov_width) against a stub governor that admits one
 # ticket at a time: a second fan-out waits while the first holds its cores and starts by itself once they are given
 # back; a fan-out inside one (its commands see AGENTCTL_GOV_WIDTH=1) takes no ticket and never waits on its parent;
 # under a ticket of width W it runs at most W wide; ungoverned (KINOWO_GOVERNOR=0) as asked; a refusing governor one wide.
