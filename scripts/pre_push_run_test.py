@@ -20,6 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from pre_push_fixture import GREEN, RED, PushCase, lines, plain  # noqa: E402
 from harness.cli_harness import Done  # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from pre_push_hook.plan import pre_push_known_red  # noqa: E402
+
 # every check a path selects, with a path selecting it (the plan test holds the selection itself)
 SELECTING = {
     "judgements": "test/resources/fixtures/identity-judgements.tsv", "allowlists": ".github/allow-lists.txt",
@@ -356,6 +359,16 @@ class SbtTest(PushCase):
         self.assertIn(f"identity: the plan alone, to {plan} (PREPUSH_IDENTITY_PLAN): nothing run", done.stdout)
         self.assertEqual("# no test-impact selection (sbt identityImpact failed) -- every identity test\n"
                          "worker/testOnly services.identity.*\n", self.read("identity.plan"))
+
+
+class KnownRedTempPathTest(unittest.TestCase):
+    """A temp directory that itself sits under a `/tmp/` path segment (a CI checkout's $TMPDIR inside the tree)."""
+
+    def test_the_hosts_temp_root_is_one_word_whatever_path_it_sits_in(self):
+        base = "pre-push baseline c0ffee\n! pre-push full log: /tmp/tmp.x/snapshot.log\n! pre-push snapshot FAILED (4s)\n"
+        root = "/home/runner/work/_temp/hook/tools-e2e-a1b2/tmp"
+        mine = f"! pre-push full log: {root}/tmp.NMgBH4cshs/snapshot.log"
+        self.assertTrue(pre_push_known_red.known_red("snapshot", mine, base, [root]))
 
 
 class StdinTest(PushCase):

@@ -26,9 +26,10 @@ def untemp(line: str, root: str) -> str:
 
 
 def normalized(line: str, roots: List[str]) -> str:
-    line = TEMP.sub("<tmp>", STAMP.sub("", line))
-    for root in roots:
+    line = STAMP.sub("", line)
+    for root in roots:  # this host's own temp roots first: one that sits under a `/tmp/` segment is whole, not its tail
         line = untemp(line, root)
+    line = TEMP.sub("<tmp>", line)
     line = re.sub(r"[0-9]+(\.[0-9]+)?", "N", re.sub(r"[0-9a-f]{7,40}", "H", line.lower()))
     return re.sub(r"[ \t\n\r\f\v]+", " ", line).strip(" ")[:160]
 
