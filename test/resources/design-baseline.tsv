@@ -344,7 +344,6 @@ effect	scripts/identity_refit_checks.py:files	4
 effect	scripts/identity_repro.py:files	4
 effect	scripts/identity_rule_ablation.py	2
 effect	scripts/identity_rule_ablation.py:files	19
-effect	scripts/identity_slice_cli.py	1
 effect	scripts/identity_slice_cli_context.py:files	2
 effect	scripts/identity_slice_cli_drift.py	1
 effect	scripts/identity_slice_cli_drift.py:files	6
@@ -395,7 +394,7 @@ effect	scripts/lib/code_tools/touched_tree.py	2
 effect	scripts/lib/code_tools/touched_tree.py:files	13
 effect	scripts/lib/governor/jvm_gate.py:files	7
 effect	scripts/lib/governor/jvm_memory.py:files	1
-effect	scripts/lib/harness/cli_harness.py:files	19
+effect	scripts/lib/harness/cli_harness.py:files	18
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
 effect	scripts/lib/identity_tooling/base/identity_older_refs.py:files	9
 effect	scripts/lib/identity_tooling/base/identity_tree_seeds.py:files	3
