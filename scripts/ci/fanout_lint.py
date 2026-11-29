@@ -2,11 +2,11 @@
 # Purpose: The fan-out lint: a parallel runner in movies' scripts starts only through the governed fan-out (gov-parallel, tool_pool), or its allow row says why
 """THE FAN-OUT LINT (the owner, 2026-11-25: "fix structurally"; a guard so it stays fixed). Load 103 on 18 cores while
 `agentctl gov status` said 0 admitted: the mutation tests' `xargs -P 4`, run beside eight others, held no ticket. Every
-parallel runner sizes itself through THE GOVERNED FAN-OUT (scripts/jvm-gate.sh gov_width): `scripts/gov-parallel` for
+parallel runner sizes itself through THE GOVERNED FAN-OUT (scripts/jvm-gate width): `scripts/gov-parallel` for
 `xargs -P`, `scripts/lib/governor/tool_pool.py` governed_workers for a Python pool, run-script-tests' own pool. This refuses,
 in every tool under the roots below:
 
-- an `xargs ... -P N` (or --max-procs) anywhere but scripts/gov-parallel;
+- an `xargs ... -P N` (or --max-procs) anywhere but scripts/gov-parallel (scripts/gov_parallel.py);
 - a ThreadPoolExecutor, ProcessPoolExecutor, multiprocessing pool or pytest `-n auto` that is not sized by
   governed_workers( in its own statement (the same `with`, or the `with governed_workers(...) as width:` just above
   it) -- unless the file has a row in scripts/ci/fanout-allow.tsv (<path> TAB <why>, 30+ characters: a network-bound
@@ -28,7 +28,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 ROOTS = ("scripts/", ".github/scripts/", ".github/actions/", "infra/bin/", "infra/nix/files/", "android/scripts/",
          "ios/scripts/")
-HELPERS = {"scripts/gov-parallel", "scripts/lib/governor/tool_pool.py", "scripts/ci/fanout_lint.py",
+HELPERS = {"scripts/gov-parallel", "scripts/gov_parallel.py", "scripts/lib/governor/tool_pool.py", "scripts/ci/fanout_lint.py",
            "scripts/ci/fanout_lint_test.py"}
 ALLOW = "scripts/ci/fanout-allow.tsv"
 XARGS = re.compile(r"\bxargs\b[^|;&]*?(\s-P\s*\S|\s--max-procs)")

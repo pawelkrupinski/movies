@@ -5,11 +5,11 @@
 
 The owner, 2026-11-25 ("fix structurally"): load 103 on 18 cores while `agentctl gov status` said 0 admitted -- the
 mutation tests' pools, run beside eight others by run-script-tests, held no ticket. The width comes from the ONE place
-movies sizes a fan-out, scripts/jvm-gate.sh gov_width (scripts/gov-parallel is the same for `xargs -P`):
+movies sizes a fan-out, scripts/jvm-gate width (scripts/gov-parallel is the same for `xargs -P`):
 
 - under a ticket already ($AGENTCTL_GOV_WIDTH: a check's hook, run-script-tests' test, a gov-run with cores): none
   taken -- a nested pool never waits on its parent -- and at most that wide;
-- else a ticket charged `want` cores, held by a helper shell (descriptor 7) until the pool ends, however it ends (its
+- else a ticket charged `want` cores, held by a `jvm-gate width` helper (descriptor 7) until the pool ends, however it ends (its
   stdin closes with this process); the governor's own wait first, while the laptop is starved;
 - no governor (Linux CI, KINOWO_GOVERNOR=0): `want` wide; the governor failing: one wide, warned.
 
@@ -29,11 +29,9 @@ from processes import machine
 from governor.cpu_meter import CpuMeter, own_tree_meter
 
 WIDTH_ENV = "AGENTCTL_GOV_WIDTH"
-GATE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "jvm-gate.sh")
-# the helper: gov_width, its width on stdout, then it holds the ticket (descriptor 7) until stdin ends -- after the pool's
-# measured "<wall> <cpu>" line, which it records with the ticket's job (the tree's real CPU, `gov usage`)
-HOLD = ('. "$1"; gov_width "$2" "$2" "$3" 1; echo "$GOV_WIDTH"; '
-        'if read -r wall cpu && [ -n "$JVM_SLOT" ]; then jvm_usage "$2" "$wall" "$cpu" tree; fi; exec cat > /dev/null')
+GATE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "jvm-gate")
+# the helper: `jvm-gate width`, its width on stdout, then it holds the ticket (descriptor 7) until stdin ends -- after the
+# pool's measured "<wall> <cpu>" line, which it records with the ticket's job (the tree's real CPU, `gov usage`)
 
 
 class governed_workers:  # noqa: N801  (a context manager read as a call: `with governed_workers(job, n) as width`)
@@ -48,7 +46,7 @@ class governed_workers:  # noqa: N801  (a context manager read as a call: `with 
 
     def __enter__(self) -> int:
         self.saved = os.environ.get(WIDTH_ENV)
-        self.holder = subprocess.Popen(["bash", "-c", HOLD, "tool_pool", GATE, self.job, str(self.want)],
+        self.holder = subprocess.Popen([GATE, "width", self.job, self.job, str(self.want)],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         line = self.holder.stdout.readline().strip() if self.holder.stdout else ""
         os.environ[WIDTH_ENV] = "1"
