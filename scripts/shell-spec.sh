@@ -14,7 +14,7 @@
 #   spec_summary            # prints the tally and exits non-zero on any failure
 #   spec_bounded / spec_still_running   # a case proving a bound cuts off a hung command (HUNG STUBS, below)
 
-# The JVM gate (scripts/jvm-gate.sh) reads the real Mac's paging and takes machine-wide slots, which a spec's stubbed
+# The JVM gate (scripts/jvm-gate) reads the real Mac's paging and takes machine-wide slots, which a spec's stubbed
 # JVM starts have no business waiting on, and sizes JVMs for a share of the cores, which a spec's command lines would
 # then vary by: all off in every spec unless it asks for it (jvm-gate-test.sh does). So is the governor (~/bin/agentctl
 # gov), whose tickets and evictions are the real Mac's.
@@ -27,11 +27,10 @@ export GH_DOWNLOAD_PUBLIC=${GH_DOWNLOAD_PUBLIC:-0}
 export KINOWO_JVM_GATE_FOLLOW_MAIN=${KINOWO_JVM_GATE_FOLLOW_MAIN:-0}
 
 # spec_lock_holder <file> -> SPEC_LOCK_HOLDER: the pid of a background process (this shell's child) holding <file>'s
-# kernel lock (scripts/jvm-gate.sh), set once it holds it -- another agent's tool mid-download, as a spec sees it
+# kernel lock (scripts/jvm-gate), set once it holds it -- another agent's tool mid-download, as a spec sees it
 spec_lock_holder() {
   local _
-  # shellcheck disable=SC2016 # the child's own $1, $2
-  bash -c '. "$1"; jvm_lock "$2" || exit 1; exec sleep 600' _ "$(dirname "${BASH_SOURCE[0]}")/jvm-gate.sh" "$1" > /dev/null 2>&1 &
+  "$(dirname "${BASH_SOURCE[0]}")/jvm-gate" lock "$1" --wait 0 > /dev/null 2>&1 &
   SPEC_LOCK_HOLDER=$!
   for _ in $(seq 1 200); do [ "$(cat "$1" 2>/dev/null)" = "$SPEC_LOCK_HOLDER" ] && return 0; sleep 0.05; done
   return 1
@@ -39,8 +38,7 @@ spec_lock_holder() {
 
 # spec_lock_state <file> -> "held" while some process holds <file>'s kernel lock, else "free"
 spec_lock_state() {
-  # shellcheck disable=SC2016 # the child's own $1, $2
-  bash -c '. "$1"; if lock_busy "$2"; then echo held; else echo free; fi' _ "$(dirname "${BASH_SOURCE[0]}")/jvm-gate.sh" "$1"
+  "$(dirname "${BASH_SOURCE[0]}")/jvm-gate" busy "$1" || true
 }
 
 # A GOVERNOR OF THE SPEC'S OWN (~/bin/agentctl gov, scripts/jvm-gate.sh gov_hold): a spec proving a tool waits for
@@ -51,7 +49,7 @@ spec_lock_state() {
 spec_fake_governor() {
   cat > "$1" <<'STUB'
 #!/usr/bin/env bash
-# an agentctl whose governor charges cores: its probe answers as the real one's does (jvm-gate.sh governor_bin)
+# an agentctl whose governor charges cores: its probe answers as the real one's does (the gate's governor probe)
 [ "$1 $2" = "gov probe" ] && { echo "agentctl governor: ${GOV_FEATURES:-admit cores route width}"; exit 0; }
 printf '%s\n' "$*" >> "$GOV_CALLS"
 # THE GRANTED WIDTH: with GOV_GRANT, a pool asking --min-cores is granted that many cores (its ticket record's)

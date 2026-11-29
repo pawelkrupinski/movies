@@ -297,7 +297,6 @@ class SliceCase(cli_harness.ToolCase):
     @staticmethod
     def lock_state(lock: str) -> str:
         """`held` while some process holds `lock`'s kernel lock, else `free` (shell-spec.sh's spec_lock_state)."""
-        done = subprocess.run(["bash", "-c", '. "$1"; if lock_busy "$2"; then echo held; else echo free; fi', "_",
-                               os.path.join(ROOT, "scripts/jvm-gate.sh"), lock],
+        done = subprocess.run([os.path.join(ROOT, "scripts/jvm-gate"), "busy", lock],
                               env=cli_harness.isolated_env(os.environ), capture_output=True, text=True)
         return done.stdout.strip()

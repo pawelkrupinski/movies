@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/local-mirror/mirror* scripts/local-mirror/*.js scripts/local-mirror/prod-tunnel.sh scripts/local-mirror/local-mongo.sh scripts/local-mirror/log-path.sh scripts/local-mirror/mongosh-at.sh scripts/lib/mongo/prod_tunnel.py scripts/lib/mongo/mongo_local.py scripts/jvm-gate.sh scripts/vault-env.sh
+# script-test-reads: scripts/local-mirror/mirror* scripts/local-mirror/*.js scripts/local-mirror/prod-tunnel.sh scripts/local-mirror/local-mongo.sh scripts/local-mirror/log-path.sh scripts/local-mirror/mongosh-at.sh scripts/lib/mongo/prod_tunnel.py scripts/lib/mongo/mongo_local.py scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/vault-env.sh
 """scripts/local-mirror/mirror.sh (the local prod mirror's daemon: one prod tunnel keeper, one supervised tailer a
 database), black-box, in three files that run side by side: this one (the vault re-exec, how the source URI is tuned, which
 databases it mirrors, the staleness gate, the collection-list digest and the code-change watch), mirror_supervision_test.py

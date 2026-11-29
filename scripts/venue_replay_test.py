@@ -17,7 +17,7 @@ TOOL_FILES = ("worker/src/test/scala/scripts/VenueReplay.scala", "worker/src/fix
               "worker/src/fixtures/scala/tools/CinemaSlotInvariants.scala",
               "worker/src/fixtures/scala/tools/SearchQueryMarkers.scala")
 SCRIPTS = ("venue-replay", "venue_replay.py", "venue-replay-tool-files.txt", "venue-replay-prod.js", "identity-tools.sh",
-           "tool-conventions.sh", "jvm-gate.sh", "venue_replay_diff.py")
+           "tool-conventions.sh", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "venue_replay_diff.py")
 FIXTURES = "cache/recordings/777/pair/test/resources/fixtures"
 # java records its arguments and writes the listings the base and head refs read; JAVA_EXIT ends it so
 JAVA = '''echo "java $PWD $*" >> "$STUB/calls"

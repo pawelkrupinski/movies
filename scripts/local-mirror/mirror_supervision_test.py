@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/local-mirror/mirror* scripts/local-mirror/*.js scripts/local-mirror/prod-tunnel.sh scripts/local-mirror/local-mongo.sh scripts/local-mirror/log-path.sh scripts/local-mirror/mongosh-at.sh scripts/lib/mongo/prod_tunnel.py scripts/lib/mongo/mongo_local.py scripts/jvm-gate.sh scripts/vault-env.sh
+# script-test-reads: scripts/local-mirror/mirror* scripts/local-mirror/*.js scripts/local-mirror/prod-tunnel.sh scripts/local-mirror/local-mongo.sh scripts/local-mirror/log-path.sh scripts/local-mirror/mongosh-at.sh scripts/lib/mongo/prod_tunnel.py scripts/lib/mongo/mongo_local.py scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/vault-env.sh
 """scripts/local-mirror/mirror.sh black-box (see mirror_test.py): the supervised tailer ending, failing, drifting or hanging.
 Run: python3 scripts/local-mirror/mirror_supervision_test.py
 """

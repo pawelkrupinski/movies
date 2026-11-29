@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Purpose: The JVM gate (sourced): JVM slots, locks and governor tickets for the tools that start heavy JVMs
+# Purpose: The retired shell JVM gate, kept as the KINOWO_JVM_GATE_LEGACY=1 fallback of scripts/jvm-gate until five real landings have passed
+# RETIRED (the owner, phase 3.2): scripts/jvm-gate is the gate now; this copy is frozen and runs only when KINOWO_JVM_GATE_LEGACY=1
+# (scripts/jvm-gate slot|cpu|cpu-options|route|busy run its functions, below). Delete it with the switch after five clean landings.
 # THE JVM GATE: how the tools that start heavy JVMs (sbt-warm's commands and servers, identity-slice's runs and its
 # classpath compile, identity-measure-local's resolves) share one Mac. On 2026-10-18 eighteen agents' JVMs held ~70 GB
 # of heaps on a 36 GB Mac (51.7 of 52 GB of swap used, ~18 GB compressed), and once memory drained, seven JVMs each
@@ -550,10 +552,26 @@ if [ "${KINOWO_JVM_GATE_FOLLOW_MAIN:-1}" != 0 ] && [ -z "${_JVM_GATE_FOLLOWING:-
   _jvm_gate_here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
   _jvm_gate_root=$(git -C "$_jvm_gate_here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
     _jvm_gate_root=$(cd "$(dirname "$_jvm_gate_root")" && pwd -P) &&
-    [ "$_jvm_gate_root/scripts" != "$_jvm_gate_here" ] && [ -r "$_jvm_gate_root/scripts/jvm-gate.sh" ] &&
+    [ "$_jvm_gate_root/scripts" != "$_jvm_gate_here" ] && [ -r "$_jvm_gate_root/scripts/jvm-gate.sh-legacy" ] &&
     { _JVM_GATE_FOLLOWING=1
       # shellcheck source=/dev/null
-      . "$_jvm_gate_root/scripts/jvm-gate.sh"
+      . "$_jvm_gate_root/scripts/jvm-gate.sh-legacy"
       unset _JVM_GATE_FOLLOWING; }
   unset _jvm_gate_here _jvm_gate_root
+fi
+
+# THE LEGACY COMMAND (KINOWO_JVM_GATE_LEGACY=1, through scripts/jvm-gate): the wrapper's slot, cpu, cpu-options, route and
+# busy over the functions above, when this file is run rather than sourced.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  _legacy_run() { local rc; "$@"; rc=$?; jvm_slot_release; return "$rc"; }
+  case "${1:-}" in
+    slot) [ "${3:-}" = -- ] && [ $# -ge 4 ] || { echo "usage: jvm-gate slot <label> -- <command...>" >&2; exit 64; }
+          jvm_slot_take "$2"; shift 3; _legacy_run "$@"; exit $? ;;
+    cpu) [ "${4:-}" = -- ] && [ $# -ge 5 ] || { echo "usage: jvm-gate cpu <label> <job> -- <command...>" >&2; exit 64; }
+         jvm_cpu_take "$2" "$3"; shift 4; _legacy_run "$@"; exit $? ;;
+    cpu-options) jvm_cpu_options; exit 0 ;;
+    route) jvm_route "$2"; exit 0 ;;
+    busy) if lock_busy "$2"; then echo held; exit 0; else echo free; exit 1; fi ;;
+    *) echo "jvm-gate: KINOWO_JVM_GATE_LEGACY=1 serves slot, cpu, cpu-options, route and busy only" >&2; exit 64 ;;
+  esac
 fi

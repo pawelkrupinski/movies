@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# jvm-gate.sh: a JVM start waits while too much memory is paged out (the reading stubbed), then for one of the
+# jvm-gate.sh-legacy (the frozen shell gate, KINOWO_JVM_GATE_LEGACY=1's fallback; scripts/jvm_gate_cli_test.py holds the wrapper): a JVM start waits while too much memory is paged out (the reading stubbed), then for one of the
 # machine's slots; a child rides its parent's slot; a slot (a kernel lock) is free the moment its holder is killed, and
 # held by one process at a time however many race for it; neither goes ahead on time alone while memory is short (the
 # memory deadline only when set, the slot deadline only when memory is fine), and a riding child waits on neither; a
@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$REPO_ROOT/scripts/shell-spec.sh"
 # this checkout's gate, not the root checkout's (local main's) a worktree's copy would otherwise follow
 export KINOWO_JVM_GATE_FOLLOW_MAIN=0
-. "$REPO_ROOT/scripts/jvm-gate.sh"
+. "$REPO_ROOT/scripts/jvm-gate.sh-legacy"
 
 printf '\033[36m▸\033[0m jvm-gate\n'
 work="$(mktemp -d)"
@@ -69,7 +69,7 @@ check "nothing readable (Linux CI): starts at once" "0|" "$status|$(cat "$work/e
 probe_cmd=$KINOWO_MEMORY_GATE_PROBE; unset KINOWO_MEMORY_GATE_PROBE; export KINOWO_MEMORY_GATE=0 KINOWO_IDENTITY_CACHE="$work/cache" KINOWO_JVM_SLOTS=2 KINOWO_JVM_SLOT_POLL=0.05
 slots="$work/cache/jvm-slots"
 ( jvm_slot_take t; echo "$JVM_SLOT $KINOWO_JVM_SLOT_HELD" > "$work/held"; cat "$slots/1.flock" > "$work/pid1"; echo $$ > "$work/me"
-  bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh"; jvm_slot_take child; echo "${JVM_SLOT:-rode}"' > "$work/child"
+  bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh-legacy"; jvm_slot_take child; echo "${JVM_SLOT:-rode}"' > "$work/child"
   lock_busy "$slots/1.flock" && echo held > "$work/during"
   jvm_slot_release; lock_busy "$slots/1.flock" && echo held > "$work/after" || echo free > "$work/after" )
 check "a free slot is taken, held by this process, and named to its children" "$slots/1.flock $slots/1.flock yes held" \
@@ -78,14 +78,14 @@ check "...a child tool rides it rather than waiting on its own parent" "rode" "$
 # a child riding its parent's slot never waits on memory either: the memory it would wait for is its parent's JVM's
 ( jvm_slot_take t
   KINOWO_MEMORY_GATE=1 KINOWO_MEMORY_GATE_PROBE='echo 99' KINOWO_MEMORY_GATE_FREE_PROBE='echo 0' KINOWO_MEMORY_GATE_MAX_WAIT=1 \
-    bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh"; memory_gate child; jvm_slot_take child' 2> "$work/child-err"
+    bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh-legacy"; memory_gate child; jvm_slot_take child' 2> "$work/child-err"
   jvm_slot_release )
 check "...nor on memory, short as it is (no deadlock against its own parent)" "" "$(cat "$work/child-err")"
 check "...and it is given back on release" "free" "$(cat "$work/after")"
-# a process started with the lock descriptors closed (an sbt server, a kept JVM: jvm-gate.sh) still has the name in its
+# a process started with the lock descriptors closed (an sbt server, a kept JVM: jvm-gate.sh-legacy) still has the name in its
 # environment, but holds no slot: it takes one of its own rather than riding one it does not hold
 ( jvm_slot_take t
-  bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh"; jvm_slot_take outliving; echo "${JVM_SLOT:-rode}"' 7>&- > "$work/outliving"
+  bash -c '. "'"$REPO_ROOT"'/scripts/jvm-gate.sh-legacy"; jvm_slot_take outliving; echo "${JVM_SLOT:-rode}"' 7>&- > "$work/outliving"
   jvm_slot_release )
 check "...a child started with the slot's descriptor closed rides nothing: it takes a slot of its own" "$slots/2.flock" \
   "$(cat "$work/outliving")"
@@ -218,7 +218,7 @@ printf '#!/bin/sh\nexit 2\n' > "$work/old-agentctl"; chmod +x "$work/old-agentct
 KINOWO_GOVERNOR_BIN="$work/old-agentctl" KINOWO_JVM_GATE_OS=Darwin governor_bin || echo old-none >> "$work/got"
 check "...KINOWO_GOVERNOR=0 keeps the slots; on Linux (CI) there is no governor; nor with an agentctl without one" "1.flock|linux-none|old-none|0" \
   "$(paste -sd'|' "$work/got")|$(wc -l < "$GOV_CALLS" | tr -d ' ')"
-# 2026-11-22: agentctl's split moved `def cmd_gov` from gov.py to govcmd.py, and jvm-gate.sh, which grepped for it,
+# 2026-11-22: agentctl's split moved `def cmd_gov` from gov.py to govcmd.py, and jvm-gate.sh-legacy, which grepped for it,
 # took no ticket for three days. Its source is no contract: an agentctl governs when its probe says so, wherever its
 # code lives, and one whose source names the governor but answers no probe is warned about, never trusted.
 mkdir -p "$work/split/lib/agentctl" "$work/moved/lib/agentctl"
@@ -228,9 +228,9 @@ printf '#!/bin/sh\nexit 0\n' > "$work/split/agentctl"
 printf 'def cmd_gov(a):\n    pass\ndef gov_route(): pass\n' > "$work/split/lib/agentctl/gov.py"
 chmod +x "$work/split/agentctl" "$work/moved/agentctl"
 check "...an agentctl governs by its probe, wherever its code moved" "$work/moved/agentctl" \
-  "$(env -u KINOWO_GOVERNOR_FEATURES KINOWO_GOVERNOR=1 KINOWO_GOVERNOR_BIN="$work/moved/agentctl" KINOWO_JVM_GATE_OS=Darwin bash -c '. "$1"; governor_bin' _ "$REPO_ROOT/scripts/jvm-gate.sh")"
+  "$(env -u KINOWO_GOVERNOR_FEATURES KINOWO_GOVERNOR=1 KINOWO_GOVERNOR_BIN="$work/moved/agentctl" KINOWO_JVM_GATE_OS=Darwin bash -c '. "$1"; governor_bin' _ "$REPO_ROOT/scripts/jvm-gate.sh-legacy")"
 out=$(env -u KINOWO_GOVERNOR_FEATURES KINOWO_GOVERNOR=1 KINOWO_GOVERNOR_BIN="$work/split/agentctl" KINOWO_JVM_GATE_OS=Darwin \
-  bash -c '. "$1"; governor_bin || echo none' _ "$REPO_ROOT/scripts/jvm-gate.sh" 2>&1)
+  bash -c '. "$1"; governor_bin || echo none' _ "$REPO_ROOT/scripts/jvm-gate.sh-legacy" 2>&1)
 check "...one whose source names the governor but answers no probe has none, and says so" "none 1" \
   "$(printf '%s\n' "$out" | tail -1) $(printf '%s\n' "$out" | grep -c 'answers no `gov probe`')"
 
@@ -287,16 +287,16 @@ check "...on Linux (CI's runner, the JVM's alone) and with KINOWO_JVM_CPUS=0: le
 # --- a worktree follows local main's gate
 . "$REPO_ROOT/scripts/scratch-git.sh"
 root="$work/root"; mkdir -p "$root/scripts"
-cp "$REPO_ROOT/scripts/jvm-gate.sh" "$root/scripts/"
+cp "$REPO_ROOT/scripts/jvm-gate.sh-legacy" "$root/scripts/"
 scratch_git "$root" init -q && scratch_git "$root" add -A && scratch_git "$root" -c user.email=t@t -c user.name=t commit -qm gate
 scratch_git "$root" worktree add -q -b old "$work/wt"
-printf '\njvm_cpu_options() { echo from-main; }\n' >> "$root/scripts/jvm-gate.sh"
+printf '\njvm_cpu_options() { echo from-main; }\n' >> "$root/scripts/jvm-gate.sh-legacy"
 check "a worktree's gate re-reads the root checkout's (local main's): a fix there reaches running agents" "from-main" \
-  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=1 bash -c '. "$1/scripts/jvm-gate.sh"; jvm_cpu_options' _ "$work/wt")"
+  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=1 bash -c '. "$1/scripts/jvm-gate.sh-legacy"; jvm_cpu_options' _ "$work/wt")"
 check "...KINOWO_JVM_GATE_FOLLOW_MAIN=0 keeps the worktree's own" "" \
-  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=0 KINOWO_JVM_GATE_OS=Linux bash -c '. "$1/scripts/jvm-gate.sh"; jvm_cpu_options' _ "$work/wt")"
+  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=0 KINOWO_JVM_GATE_OS=Linux bash -c '. "$1/scripts/jvm-gate.sh-legacy"; jvm_cpu_options' _ "$work/wt")"
 check "...and the root checkout's own gate is read once, not again" "from-main" \
-  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=1 bash -c '. "$1/scripts/jvm-gate.sh"; jvm_cpu_options' _ "$root")"
+  "$(KINOWO_JVM_GATE_FOLLOW_MAIN=1 bash -c '. "$1/scripts/jvm-gate.sh-legacy"; jvm_cpu_options' _ "$root")"
 
 # who holds the slots, readably: a kept sbt server named by its tool and checkout, a pid no longer running as gone
 mkdir -p "$work/holders/projects/movies-wt/foo/scripts" "$work/holderslots"
@@ -306,7 +306,7 @@ chmod +x "$work/holders/projects/movies-wt/foo/scripts/sbt-warm"
 echo "$kept" > "$work/holderslots/1.flock"; echo 999999 > "$work/holderslots/2.flock"
 check "jvm_slot_holders: each holder's tool and checkout, a gone one said" \
   "pid $kept (sbt-warm --keep, movies-wt/foo); pid 999999 (gone)" \
-  "$(bash -c '. "$1"; jvm_slot_holders "$2" 2' _ "$REPO_ROOT/scripts/jvm-gate.sh" "$work/holderslots")"
+  "$(bash -c '. "$1"; jvm_slot_holders "$2" 2' _ "$REPO_ROOT/scripts/jvm-gate.sh-legacy" "$work/holderslots")"
 kill "$kept" 2> /dev/null
 
 # THE CPU METER: a server's process tree's CPU over a call, its exited forks included (macOS's ps -S adds none: every
@@ -362,16 +362,16 @@ check "jvm_usage: --meter only as its caller names it" \
 spec_fake_governor "$work/gov-agentctl"
 cat > "$work/probe" <<'PROBE'
 #!/usr/bin/env bash
-. "$1/scripts/jvm-gate.sh"
+. "$1/scripts/jvm-gate.sh-legacy"
 if jvm_slot_riding; then echo "rides $(lock_busy "$KINOWO_JVM_SLOT_HELD" && echo held || echo free)"; else echo none; fi
 PROBE
 chmod +x "$work/probe"
 export GOV_CALLS="$work/gov-calls"; : > "$GOV_CALLS"
-( spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh"; gov_run t page-tests 5 2 "$2" "$1"; gov_run t2 x "" "" true; exit 7' \
+( spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh-legacy"; gov_run t page-tests 5 2 "$2" "$1"; gov_run t2 x "" "" true; exit 7' \
     _ "$REPO_ROOT" "$work/probe" ) > "$work/gov-out" 2>&1; status=$?
 check "gov_run: the command (a function too) under its own ticket, given back after: the next takes one of its own" \
   "rides held|2|7" "$(head -1 "$work/gov-out")|$(grep -c '^gov admit' "$GOV_CALLS")|$status"
 check "...exit status the command's" "3" \
-  "$(spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh"; gov_run t j 1 1 false; gov_run t j 1 1 bash -c "exit 3"' _ "$REPO_ROOT"; echo $?)"
+  "$(spec_governed "$work/gov-agentctl" bash -c '. "$1/scripts/jvm-gate.sh-legacy"; gov_run t j 1 1 false; gov_run t j 1 1 bash -c "exit 3"' _ "$REPO_ROOT"; echo $?)"
 
 spec_summary

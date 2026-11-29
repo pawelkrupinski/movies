@@ -172,10 +172,9 @@ class Supervisor:
         return TAIL
 
     def reseed_or_wait(self) -> bool:
-        """A seed under a governor ticket (jvm-gate.sh gov_run: 1 core, 1 GB); a failure is a cycle to retry."""
-        seed = subprocess.Popen(["bash", "-c", '. "$1" || exit 2; shift; gov_run "$@"', "gov_run",
-                                 os.path.join(os.path.dirname(mirror_settings.HERE), "jvm-gate.sh"),
-                                 f"mirror seed {self.db}", "mirror-seed", "1", "1",
+        """A seed under a governor ticket (scripts/gov-run: 1 core, 1 GB); a failure is a cycle to retry."""
+        seed = subprocess.Popen([os.path.join(os.path.dirname(mirror_settings.HERE), "gov-run"),
+                                 "--label", f"mirror seed {self.db}", "--job", "mirror-seed", "--cores", "1", "--mem", "1", "--",
                                  *self.settings.mongosh("--quiet", "--eval", self.settings.db_vars(self.db),
                                                         "--file", here("mirror-targets.js"),
                                                         "--file", here("seed.js"))],

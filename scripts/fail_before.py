@@ -34,7 +34,7 @@ run there as `sbt -batch "<a>; <b>"`). The proof is as strong as the local one: 
 "Run the command" step, the sbt command's own exit (a test or compile failure fails; passing passes), and a run that
 gives none -- a setup step failed, cancelled, timed out -- is no verdict (exit 2), never a "fails before". --local
 runs here. Neither: KINOWO_FAIL_BEFORE_ROUTE (auto | local | ci), auto by default -- on CI when the command can go
-there, the laptop's governor would hold its two runs now and the measure lane is free (scripts/jvm-gate.sh
+there, the laptop's governor would hold its two runs now and the measure lane is free (scripts/jvm-gate route
 jvm_route: `agentctl gov route`), else here. The local runs stay local inside (KINOWO_SBT_WARM_ROUTE=local).
 KINOWO_CI_SBT names scripts/ci-sbt (the tests' seam).
 
@@ -62,7 +62,6 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from processes import tool_shell  # noqa: E402
 
 PURPOSE = "Proves the commit gate: a test that fails before the change and passes after it"
 USAGE = "usage: scripts/fail-before [<commit>] [--files <glob>]... [--ci | --local] -- <test command...>"
@@ -211,7 +210,8 @@ class Proof:
                        f"this is not: {self.command_line}")
         if route != "auto":
             return route
-        held = tool_shell.shell_function(self.runner, self.env, "scripts/jvm-gate.sh", "jvm_route", ["testUnit"])
+        gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jvm-gate")
+        held = self.runner.capture(tool_process.Command([gate, "route", "testUnit"], self.env))
         if self.sbt_command and held.stdout.strip() == "ci":
             print("fail-before: the governor would hold two local runs now and ci-runner's measure lane is free: both run "
                   "there (--local runs here)", file=sys.stderr)

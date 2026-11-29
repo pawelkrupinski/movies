@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/identity-explain scripts/tool-conventions.sh scripts/jvm-gate.sh scripts/lib/*.py scripts/ci/population_walk_diff.py
+# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/identity-explain scripts/tool-conventions.sh scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/lib/*.py scripts/ci/population_walk_diff.py
 """scripts/identity-slice's other modes, black-box: --faithfulness RUN reads the leg's artifact and log through a
 bounded gh (a hung gh fails the call, a throttled read is asked again, a download cut short leaves nothing behind) and
 --faithfulness capture slices the capture's agreement takes; --prod-mirror reads prod's state from the LOCAL mirror only

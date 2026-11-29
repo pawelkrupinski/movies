@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/tool-conventions.sh scripts/jvm-gate.sh scripts/lib/*.py
+# script-test-reads: scripts/identity-slice scripts/identity_slice*.py scripts/identity-slice-tool-files.txt scripts/identity-tools.sh scripts/tool-conventions.sh scripts/jvm-gate scripts/jvm_gate_cli.py scripts/gate_run.py scripts/gov_run.py scripts/lib/*.py
 # script-test-stress: served JVMs and layouts shared between concurrent calls (Order independence #94)
 """scripts/identity-slice --serve, black-box: the batch goes to the ref's kept JVM -- started once, then reused, which
 writes the takes the diff reads -- and --emit-case through it; --stop-served stops only what is still a kept JVM; an
