@@ -45,7 +45,7 @@ check "any Scala source runs the sbt lints" "sbt" "$(plan web/src/main/scala/con
 # what a repo-reading self-test declares it reads (run-script-tests' READS) runs the self-tests, which select it: a spec
 # for lint-registry-test.sh, a .py anywhere for python_floor_lint_test.py, a workflow for the workflow lints (#259-263)
 check "a Scala spec runs the self-tests reading every spec, and the sbt lints" "scripttests sbt" "$(plan worker/src/test/scala/tools/FooSpec.scala)"
-check "a Python file outside the script roots runs the self-tests reading every .py" "scripttests" "$(plan tools/devpanel/x.py)"
+check "a Python file outside the script roots runs the self-tests reading every .py" "catalogue scripttests" "$(plan tools/devpanel/x.py)"
 check "an alerting rule file runs the dashboard tests and the metric-alert lint" "dashboards metricalerts" \
   "$(plan infra/nix/files/monitoring/rules/k3s.rules)"
 check "the metric catalogue (a new registration) runs the metric-alert lint" "metricalerts" \
@@ -55,16 +55,16 @@ check "a metrics source runs the metric-alert lint and the sbt lints" "metricale
   "$(plan web/src/main/scala/services/metrics/web/WebCacheMetrics.scala)"
 check "a Grafana dashboard runs the dashboard tests and the metric-coverage lint" "dashboards sbt" \
   "$(plan infra/nix/files/monitoring/grafana/dashboards/apps/kinowo-http.json)"
-check "a workflow runs the gating-checks registry lint, the schedules check, the workflow lints' self-tests, actionlint, and the silenced-read lint" "newchecks schedules shellgate scripttests actionlint sbt" "$(plan .github/workflows/ci.yml)"
+check "a workflow runs the gating-checks registry lint, the schedules check, the workflow lints' self-tests, actionlint, and the silenced-read lint" "newchecks schedules shellgate catalogue scripttests actionlint sbt" "$(plan .github/workflows/ci.yml)"
 check "the external scheduler's generated schedule runs the schedules check" "schedules" "$(plan infra/nix/files/scheduled-workflows.json)"
-check "a composite action runs the shell gate, actionlint (its run blocks' shellcheck), the self-tests, and the lint specs" "shellgate scripttests actionlint sbt" \
+check "a composite action runs the shell gate, actionlint (its run blocks' shellcheck), the self-tests, and the lint specs" "shellgate catalogue scripttests actionlint sbt" \
   "$(plan .github/actions/convergence-setup/action.yml)"
 check "the local-tests list selects shellcheck by its directory (which skips it) and the lint specs" "scripttests shellcheck sbt" "$(plan scripts/hooks/local-tests.txt)"
-check "a shell script runs the shell gate, its self-tests, shellcheck, and the lint specs" "shellgate scripttests shellcheck sbt" "$(plan scripts/ci/order-seed.sh)"
+check "a shell script runs the shell gate, its self-tests, shellcheck, and the lint specs" "shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/ci/order-seed.sh)"
 # a tool with no extension is shellchecked by its shell shebang: 50 under scripts/ (sbt-warm, gitops-specs, ...) never
 # were, and sbt-warm's new SC2046 (d56231908, 2026-11-17) landed unseen
-check "a bash tool with no extension runs shellcheck too" "shellgate scripttests shellcheck sbt" "$(plan scripts/gov-run)"
-check "...but not a Python tool with no extension (the Python quality ratchet does; the shell gate sees a migration drop its rows)" "pyquality shellgate scripttests sbt" "$(plan scripts/identity-ratchet-report)"
+check "a bash tool with no extension runs shellcheck too" "shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/gov-run)"
+check "...but not a Python tool with no extension (the Python quality ratchet does; the shell gate sees a migration drop its rows)" "pyquality shellgate catalogue scripttests sbt" "$(plan scripts/identity-ratchet-report)"
 check "the gating-checks registry runs its lint, and the lint specs" "newchecks sbt" "$(plan .github/gating-checks.tsv)"
 # THE HEAVY ROWS: Main's integration-test rows and e2e (corpus), in the landing check only (PREPUSH_HEAVY_ROWS=1); e2e (rest)
 # runs after landing, on Main (the owner, 2026-11-17, "B1")
@@ -85,24 +85,24 @@ check "...an HTTP fetcher left in common the identity row too, as any common sou
 check "...a base helper the identity row too: the resolver reads base's text folds" "itrest itidentity" "$(heavy base/src/main/scala/tools/TextNormalization.scala)"
 check "...a docs change none" "" "$(heavy docs/landing-process.md)"
 check "...a script no row runs none" "" "$(heavy scripts/ci/order-seed.sh)"
-check "the hook itself runs shellcheck and the self-tests, its own among them" "newchecks shellgate scripttests shellcheck sbt" "$(plan scripts/hooks/pre-push)"
-check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate scripttests shellcheck sbt shellgate scripttests shellcheck sbt" \
+check "the hook itself runs shellcheck and the self-tests, its own among them" "newchecks shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/hooks/pre-push)"
+check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate catalogue scripttests shellcheck sbt shellgate catalogue scripttests shellcheck sbt" \
   "$(plan scripts/hooks-path.sh) $(plan scripts/install-hooks.sh)"
 check "an iOS view runs the Swift ratchet and the iOS compile check" "mobilequality ios" "$(plan ios/Kinowo/Views/FilmCard.swift)"
 check "an Android-only change runs only the Kotlin ratchet" "mobilequality" "$(plan android/app/src/main/java/pl/kinowo/ui/X.kt)"
-check "a mobile or fleet script runs the shell gate and the self-tests" "shellgate scripttests shellcheck|shellgate scripttests shellcheck ios|shellgate scripttests" \
+check "a mobile or fleet script runs the shell gate and the self-tests" "shellgate catalogue scripttests shellcheck|shellgate catalogue scripttests shellcheck ios|shellgate scripttests" \
   "$(plan android/scripts/store-graphics.sh)|$(plan ios/scripts/x.sh)|$(plan infra/bin/x)"
 check "the Swift and Kotlin ratchets' baselines and measure run them" "mobilequality|mobilequality|mobilequality" \
   "$(plan test/resources/swift-quality-baseline.tsv)|$(plan test/resources/kotlin-quality-baseline.tsv)|$(plan scripts/ci/mobile_quality_measure.py | tr ' ' '\n' | grep -x mobilequality)"
 check "the shell gate's baseline and keeps run it" "shellgate|shellgate" \
   "$(plan test/resources/shell-baseline.tsv)|$(plan test/resources/shell-keeps.tsv)"
-check "a roster generator runs the drift check and its self-tests" "drift scripttests" "$(plan data/uk/scripts/build_pages.py)"
+check "a roster generator runs the drift check and its self-tests" "drift catalogue scripttests" "$(plan data/uk/scripts/build_pages.py)"
 check "a Nix file and a Terraform file run the declarative-config ratchet" "configquality|configquality" \
   "$(plan infra/nix/modules/fleet/default.nix)|$(plan infra/terraform/outputs.tf)"
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
   "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
 check "docs run nothing" "" "$(plan docs/readme.md README.md)"
-check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality shellgate snapshot scripttests actionlint shellcheck sbt" \
+check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"
 
 check "the drift check's Python modules run the drift guards" "driftguards" \
@@ -138,7 +138,7 @@ check "an identity and a page change run the identity area alone" "driftguards e
 check "a web controller is neither area: the basic sbt check only" "sbt" "$(plan web/src/main/scala/controllers/MovieController.scala)"
 check "a worker source outside identity is neither area (the drift guards: a drift fix may be worker code)" "driftguards sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
 check "docs run nothing, no area" "" "$(plan docs/landing-process.md docs/design/x.md)"
-check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality scripttests sbt judgements pyquality scripttests sbt judgements pyquality scripttests sbt" \
+check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt" \
   "$(plan scripts/ci/identity_judgements_lint.py) $(plan scripts/ci/identity_judgements.py) $(plan scripts/ci/identity_takes.py)"
 check "an unmatched-cluster capture runs the identity area's tests, not the lint" "driftguards sbt identity" "$(plan test/resources/fixtures/identity-unmatched/pl.json.gz)"
 # WHAT THE IDENTITY SPECS READ BESIDE THE RESOLVER (2026-11-19, identity-impact-check hook: NO AREA): the capture readers

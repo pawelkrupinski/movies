@@ -8,11 +8,12 @@ import re
 from dataclasses import dataclass
 from typing import Callable, List, Sequence, Set, Tuple
 
+import tool_catalogue_inputs
 from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
-         "mobilequality", "configquality", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "scripttests", "actionlint", "shellcheck", "sbt",
+         "mobilequality", "configquality", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
 
 
@@ -106,6 +107,8 @@ RULES: Sequence[Tuple[str, Rule]] = (
     ("sbt", lambda p, t: paths_of.read_by_lint_specs(p) or p in t.registry_files),
     ("metricalerts", lambda p, t: matches(p, EXPORTERS) and t.exports_metrics(p)),
     ("scripttests", lambda p, t: matches(p, t.script_test_reads)),
+    # every file docs/tools.md is rendered from, by the catalogue's own definition of one (a hand list drifted)
+    ("catalogue", lambda p, t: tool_catalogue_inputs.is_input(p, t.first_line)),
     ("allowlists", lambda p, t: p in t.allow_lists),
     ("shellcheck", lambda p, t: paths_of.is_shell_path(p, t.first_line)),
     # a shell tool, or an extension-less one that may have been (a migration drops its frozen rows: a fall to record)

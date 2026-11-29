@@ -27,7 +27,7 @@ SELECTING = {
     "eslint": "package.json", "jsquality": "infra/version-dashboard/src/a.ts", "pyquality": "pyrightconfig.json",
     "drift": "android/app/src/main/java/pl/kinowo/model/City.kt", "snapshot": "test/resources/fixtures/08-06-2026/a",
     "dashboards": "infra/test/test_dashboards.py", "metricalerts": "test/resources/metrics-without-alerts.tsv",
-    "scripttests": "data/a.tsv", "actionlint": ".github/workflows/x.yml", "shellcheck": "scripts/x.sh",
+    "scripttests": "data/a.tsv", "catalogue": "docs/tools.md", "actionlint": ".github/workflows/x.yml", "shellcheck": "scripts/x.sh",
     "sbt": "Dockerfile", "flipbacklog": "test/resources/fixtures/drift-gate-seeds.tsv",
     "stampcarry": "test/resources/identity-stamp-carry.tsv", "identity": "identity/src/main/scala/A.scala",
     "driftguards": "worker/src/main/scala/A.scala", "ios": "ios/A.swift",
@@ -85,9 +85,9 @@ class ListTest(PushCase):
         head = self.change("tools", {"scripts/x.sh": "#!/bin/sh\n", "ios/A.swift": "x"})
         done = self.hook("--checks-only", f"{self.base}..{head}", env={"PREPUSH_LIST": "1", "PREPUSH_ONLY": "sbt ios"})
         self.assertEqual(["sbt", "ios"], lines(done.stdout), done.output)
-        self.assertIn("left to the landing check's other job(s): mobilequality shellgate scripttests shellcheck", done.stderr)
+        self.assertIn("left to the landing check's other job(s): mobilequality shellgate catalogue scripttests shellcheck", done.stderr)
         done = self.hook("--checks-only", f"{self.base}..{head}", env={"PREPUSH_LIST": "1", "PREPUSH_ELSEWHERE": "sbt"})
-        self.assertEqual(["mobilequality", "shellgate", "scripttests", "shellcheck", "ios"], lines(done.stdout), done.output)
+        self.assertEqual(["mobilequality", "shellgate", "catalogue", "scripttests", "shellcheck", "ios"], lines(done.stdout), done.output)
 
 
 class GateTest(PushCase):
@@ -330,7 +330,7 @@ class SbtTest(PushCase):
         head = self.change("an identity change", {"identity/src/main/scala/A.scala": "x",
                                                   "scripts/sbt-warm": FAKE_SBT_WARM})
         done = self.hook("--range", f"{self.base}..{head}", env={
-            "STUB_WARM_ARGS": warm, "PREPUSH_SKIP": "redgate driftguards scripttests shellcheck pyquality"})
+            "STUB_WARM_ARGS": warm, "PREPUSH_SKIP": "redgate driftguards catalogue scripttests shellcheck pyquality"})
         self.assertEqual(0, done.code, done.output)
         called = lines(self.read("warm.args"))
         self.assertIn("Test/compile; e2e/testOnly services.movies.FilmScheduleEndToEndSpec; "
@@ -351,7 +351,7 @@ class SbtTest(PushCase):
                                                   "scripts/sbt-warm": FAKE_SBT_WARM})
         done = self.hook("--range", f"{self.base}..{head}", env={
             "STUB_WARM_ARGS": self.path("warm.args"), "PREPUSH_IDENTITY_PLAN": plan,
-            "PREPUSH_SKIP": "redgate driftguards scripttests shellcheck pyquality sbt"})
+            "PREPUSH_SKIP": "redgate driftguards catalogue scripttests shellcheck pyquality sbt"})
         self.assertEqual(0, done.code, done.output)
         self.assertIn(f"identity: the plan alone, to {plan} (PREPUSH_IDENTITY_PLAN): nothing run", done.stdout)
         self.assertEqual("# no test-impact selection (sbt identityImpact failed) -- every identity test\n"

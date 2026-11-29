@@ -30,16 +30,15 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-CATALOGUE = "docs/tools.md"
-DATA_DIR = "scripts/tool-catalogue"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_catalogue_inputs as inputs  # noqa: E402
+from tool_catalogue_inputs import CATALOGUE, DATA_DIR, caller_kind, is_test  # noqa: E402
+
 AGENTCTL_CALLERS = DATA_DIR + "/agentctl-callers.txt"
 MIGRATION_CLASSES = DATA_DIR + "/migration-classes.tsv"
 ACRONYMS = frozenset({"CI", "OS", "UK", "US", "ID", "IO", "JVM", "API", "URL", "SSH", "DNS", "TLS", "GC"})
 HOST_FILES = "infra/nix/files/"  # deployed into the hosts' closures: read, never edited (header_sentence)
 PURPOSE_LINE = re.compile(r"^\s*#\s*Purpose:\s*(\S.*?)\s*$")
-TOOL_ROOTS = ("scripts/", ".github/scripts/", ".github/actions/", "infra/bin/", "infra/nix/", "infra/test/",
-              "android/scripts/", "ios/scripts/", "tools/")
-SKIPPED_PARTS = ("/src/", "/node_modules/", "/fixtures/", "/testdata/", "/__pycache__/")
 TOKEN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 # (area, path pattern) -- the first match wins
@@ -79,26 +78,8 @@ def first_line(root: str, path: str) -> str:
         return ""
 
 
-def is_test(path: str) -> bool:
-    base = os.path.basename(path)
-    return (base.endswith(("-test.sh", "_test.py", "-test-lib.sh")) or base.startswith("test_")
-            or base in ("__init__.py", "conftest.py"))
-
-
 def is_tool(root: str, path: str) -> bool:
-    if path.startswith(".github/workflows/"):
-        return path.endswith((".yml", ".yaml"))
-    if any(part in "/" + path for part in SKIPPED_PARTS) or is_test(path):
-        return False
-    in_root = path.startswith(TOOL_ROOTS) or re.match(r"^[^/]+\.sh$|^data/[^/]+/scripts/|^[^/]+/scripts/", path)
-    if not in_root:
-        return False
-    base = os.path.basename(path)
-    if base in ("action.yml", "action.yaml"):
-        return path.startswith(".github/actions/")
-    if base.endswith((".py", ".sh")):
-        return True
-    return "." not in base and first_line(root, path).startswith("#!")
+    return inputs.is_tool(path, lambda p: first_line(root, p))
 
 
 def discover(root: str) -> List[str]:
@@ -264,16 +245,6 @@ def reference_keys(path: str) -> List[str]:
     if base.endswith(".py"):
         keys.append(base[:-3])
     return keys
-
-
-def caller_kind(path: str) -> Optional[str]:
-    if path.startswith(".github/workflows/"):
-        return "wf"
-    if path.startswith("scripts/hooks/") and not is_test(path) and not path.endswith((".tsv", ".txt")):
-        return "hook"
-    if path == "CLAUDE.md" or path.startswith(".claude/skills/"):
-        return "skill"
-    return None
 
 
 class CallerIndex:

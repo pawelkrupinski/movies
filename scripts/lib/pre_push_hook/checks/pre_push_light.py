@@ -447,6 +447,16 @@ def configquality(c: Check) -> int:
     return int(c.run(["scripts/config-quality-report", "--check", *c.range_args()], out=STDERR) != 0)
 
 
+def catalogue(c: Check) -> int:
+    # docs/tools.md is rendered from every tool, workflow, hook and skill (the header's `catalogue`)
+    if not c.need("catalogue", "python3", PYTHON_FIX):
+        return 1
+    if not c.holds("-f", "scripts/tool_catalogue.py"):
+        c.say.warn("catalogue: this tree has no scripts/tool_catalogue.py: nothing to check")
+        return 0
+    return c.run(["python3", "scripts/tool_catalogue.py", "--check"])
+
+
 def shellgate(c: Check) -> int:
     # THE SHELL MIGRATION GATE: a shell tool past a limit is migrated to Python, never admitted
     if not c.need("shellgate", "python3", PYTHON_FIX):
@@ -474,6 +484,7 @@ CHECKS: Dict[str, Light] = {
     "newchecks": python_tool("newchecks", "scripts/ci/gating_checks.py", "lint"),
     # THE EXTERNAL SCHEDULER'S SCHEDULE IS THE WORKFLOWS' OWN CRONS (the header's `schedules`)
     "schedules": python_tool("schedules", "infra/nix/files/scheduled_dispatch.py", "check"),
+    "catalogue": catalogue,
     "allowlists": commit_rules("allowlists"), "driftguards": commit_rules("driftguards"),
     "puremove": puremove, "stampcarry": stampcarry, "judgements": judgements, "ios": ios,
     "mobilequality": mobilequality, "configquality": configquality, "shellgate": shellgate,

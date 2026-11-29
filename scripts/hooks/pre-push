@@ -108,6 +108,10 @@
 #                 metrics source (`*/src/main/*etrics*`), a fleet exporter (an infra/nix *.sh/*.nix or scripts/ci/*.py
 #                 echoing `# TYPE kinowo_`) or the TSV. Its PyYAML comes from the pinned venv scripts/python-venv builds
 #                 once (about a second)
+#   `catalogue`   scripts/tool_catalogue.py --check (about 2 s), on a change to any file docs/tools.md is rendered from -- a tool,
+#                 a workflow, a git hook, CLAUDE.md, a skill, scripts/tool-catalogue/ or the page itself: the paths are the
+#                 catalogue's own definition (scripts/lib/tool_catalogue_inputs.py), not a list. The page went stale on
+#                 main twice on 2026-11-29 with only the self-test (selected by a hand list of globs) to catch it
 #   `scripttests` scripts/run-script-tests --changed <base>, on any change under the script-test roots (scripts/,
 #                 .github/scripts|actions, android/scripts, ios/scripts, infra/bin, data) or matching a glob a self-test
 #                 declares it reads (`run-script-tests --reads`: every workflow, .py and Scala spec): only the self-tests

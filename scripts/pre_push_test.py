@@ -48,24 +48,24 @@ class PlanTest(PlanCase):
 
     def test_the_shell_tools_by_shebang(self):
         # the shell gate reads every extension-less tool: a shell one, or one migrated from shell (its rows gone)
-        self.assertPlans(["shellgate", "scripttests", "shellcheck", "sbt"], ["scripts/a-tool"])
-        self.assertPlans(["pyquality", "shellgate", "scripttests", "sbt"], ["scripts/a-python-tool"])
+        self.assertPlans(["shellgate", "catalogue", "scripttests", "shellcheck", "sbt"], ["scripts/a-tool"])
+        self.assertPlans(["pyquality", "shellgate", "catalogue", "scripttests", "sbt"], ["scripts/a-python-tool"])
         self.assertPlans(["shellgate", "scripttests", "sbt"], ["scripts/a-data-file"])
-        self.assertPlans(["pyquality", "scripttests", "sbt"], ["scripts/x.py"])
+        self.assertPlans(["pyquality", "catalogue", "scripttests", "sbt"], ["scripts/x.py"])
         self.assertPlans(["scripttests", "sbt"], ["scripts/x_test.py"])  # a self-test is reported, never held
 
     def test_python_tools_outside_scripts(self):
-        self.assertPlans(["pyquality", "scripttests"], ["infra/bin/x.py"])
+        self.assertPlans(["pyquality", "catalogue", "scripttests"], ["infra/bin/x.py"])
         self.assertPlans(["pyquality"], ["pyrightconfig.json"])
 
     def test_the_workflows(self):
-        self.assertPlans(["newchecks", "schedules", "shellgate", "actionlint", "sbt"], [".github/workflows/x.yml"])
-        self.assertPlans(["shellgate", "scripttests", "actionlint", "sbt"], [".github/actions/a/action.yml"])
+        self.assertPlans(["newchecks", "schedules", "shellgate", "catalogue", "actionlint", "sbt"], [".github/workflows/x.yml"])
+        self.assertPlans(["shellgate", "catalogue", "scripttests", "actionlint", "sbt"], [".github/actions/a/action.yml"])
         self.assertPlans(["newchecks", "sbt"], [".github/gating-checks.tsv"])
         self.assertPlans(["schedules"], ["infra/nix/files/scheduled-workflows.json"])
 
     def test_the_hook_itself(self):
-        self.assertPlans(["newchecks", "shellgate", "scripttests", "shellcheck", "sbt"], ["scripts/hooks/pre-push"])
+        self.assertPlans(["newchecks", "shellgate", "catalogue", "scripttests", "shellcheck", "sbt"], ["scripts/hooks/pre-push"])
 
     def test_a_registry_file_alone_runs_the_sbt_check(self):
         self.assertPlans(["sbt"], ["Dockerfile"])
@@ -94,8 +94,17 @@ class PlanTest(PlanCase):
     def test_the_monitoring(self):
         self.assertPlans(["dashboards", "sbt"], ["infra/nix/files/monitoring/grafana/dashboards/a.json"])
         self.assertPlans(["dashboards", "metricalerts"], ["infra/nix/files/monitoring/rules/a.rules"])
-        self.assertPlans(["shellgate", "metricalerts", "shellcheck", "sbt"], ["infra/nix/files/exporter.sh"])
-        self.assertPlans(["shellgate", "shellcheck", "sbt"], ["infra/nix/files/quiet.sh"])
+        self.assertPlans(["shellgate", "metricalerts", "catalogue", "shellcheck", "sbt"], ["infra/nix/files/exporter.sh"])
+        self.assertPlans(["shellgate", "catalogue", "shellcheck", "sbt"], ["infra/nix/files/quiet.sh"])
+
+    def test_the_tool_catalogue_by_what_it_is_rendered_from(self):
+        # docs/tools.md went stale on main twice (2026-11-29): the check follows the catalogue's own inputs, not a list
+        for path in ["docs/tools.md", "scripts/tool-catalogue/migration-classes.tsv", "scripts/tool-catalogue/agentctl-callers.txt",
+                     ".claude/skills/agent-ops/SKILL.md", "CLAUDE.md", "data/uk/scripts/refresh.sh", "infra/test/x.py",
+                     "tools/x.sh", "scripts/a-tool"]:
+            self.assertIn("catalogue", self.plan("--plan", [path]), path)
+        for path in ["docs/README.md", "scripts/x_test.py", "scripts/a-data-file", "scripts/hooks/lint-registry.tsv"]:
+            self.assertNotIn("catalogue", self.plan("--plan", [path]), path)
 
     def test_ios(self):
         self.assertPlans(["mobilequality", "ios"], ["ios/Kinowo/A.swift"])
@@ -112,7 +121,7 @@ class PlanTest(PlanCase):
 
     def test_several_paths_select_each_check_once_in_run_order(self):
         self.assertPlans(["judgements", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "mobilequality",
-                          "shellgate", "scripttests", "actionlint", "shellcheck", "sbt", "identity", "ios"],
+                          "shellgate", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt", "identity", "ios"],
                          ["ios/A.swift", "web/src/main/assets/js/a.js", "scripts/a-tool", ".github/workflows/x.yml",
                           "test/resources/fixtures/identity-judgements.tsv"])
 
@@ -123,7 +132,7 @@ class PlanTest(PlanCase):
         self.assertPlans(["driftguards", "sbt", "identity", "itrest", "itidentity"],
                          ["identity/src/main/scala/A.scala"], heavy)
         self.assertPlans(["driftguards", "sbt", "itrest", "itidentity"], ["worker/src/main/scala/A.scala"], heavy)
-        self.assertPlans(["newchecks", "schedules", "shellgate", "actionlint", "sbt"], [".github/workflows/x.yml"], heavy)
+        self.assertPlans(["newchecks", "schedules", "shellgate", "catalogue", "actionlint", "sbt"], [".github/workflows/x.yml"], heavy)
         self.assertPlans(["sbt"], ["web/src/main/scala/A.scala"])
 
 
