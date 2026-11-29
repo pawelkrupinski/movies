@@ -32,17 +32,15 @@ from dataclasses import dataclass, field
 from typing import Dict, List, MutableMapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from gate_run import compose_gate, exec_command, run_child  # noqa: E402
+from gate_run import compose_gate, refused, run_holding, usage_text  # noqa: E402
 from processes import machine  # noqa: E402
 
 TOOL = "gov-run"
-EX_USAGE = 64
 VALUED = ("--class", "--job", "--cores", "--mem", "--label")
 
 
 def usage() -> str:
-    body = (__doc__ or "").split("\nThe wait is the governor's own")[0]
-    return body.split("\n\n", 1)[1].lstrip("\n").rstrip("\n") + "\n"
+    return usage_text(__doc__ or "", "\nThe wait is the governor's own")
 
 
 @dataclass
@@ -84,15 +82,10 @@ def parse(argv: Sequence[str]) -> Optional[Call]:
 def main(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
     call = parse(argv)
     if call is None:
-        print(usage(), end="", file=sys.stderr)
-        return EX_USAGE
+        return refused(usage())
     gate = compose_gate(env)
-    if not gate.hold(call.label or call.job, call.job, call.cores, call.mem, call.as_class):
-        return exec_command(TOOL, call.command)
-    try:
-        return run_child(TOOL, call.command)
-    finally:
-        gate.release()
+    held = gate.hold(call.label or call.job, call.job, call.cores, call.mem, call.as_class)
+    return run_holding(TOOL, gate, held, call.command)
 
 
 if __name__ == "__main__":

@@ -21,16 +21,14 @@ import sys
 from typing import List, MutableMapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from gate_run import compose_gate, exec_command, run_child  # noqa: E402
+from gate_run import compose_gate, refused, run_holding, usage_text  # noqa: E402
 from processes import machine  # noqa: E402
 
 TOOL = "gov-parallel"
-EX_USAGE = 64
 
 
 def usage() -> str:
-    body = (__doc__ or "").split("\n\n", 1)[1].split("\nUnder a ticket already")[0]
-    return body.strip("\n") + "\n"
+    return usage_text(__doc__ or "", "\nUnder a ticket already")
 
 
 def parse(argv: Sequence[str]) -> Optional[Tuple[str, int, List[str]]]:
@@ -51,19 +49,13 @@ def parse(argv: Sequence[str]) -> Optional[Tuple[str, int, List[str]]]:
 def main(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
     call = parse(argv)
     if call is None:
-        print(usage(), end="", file=sys.stderr)
-        return EX_USAGE
+        return refused(usage())
     job, want, rest = call
     gate = compose_gate(env)
     width = gate.width(job, job, want, "1")
     env["AGENTCTL_GOV_WIDTH"] = "1"
     command = ["xargs", "-P", str(width), *rest]
-    if not gate.slot:
-        return exec_command(TOOL, command)
-    try:
-        return run_child(TOOL, command)
-    finally:
-        gate.release()
+    return run_holding(TOOL, gate, bool(gate.slot), command)
 
 
 if __name__ == "__main__":

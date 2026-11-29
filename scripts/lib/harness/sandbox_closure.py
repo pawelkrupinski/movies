@@ -57,22 +57,29 @@ def found(is_file: Callable[[str], bool], importer: str, name: str) -> List[str]
     return [c for c in dict.fromkeys(candidates) if is_file(c) and not c.endswith("_test.py")]
 
 
+def named_runs(text: str) -> List[str]:
+    """The commands a file says it runs (its `# sandbox-runs:` lines)."""
+    return [word for line in text.splitlines() if line.startswith(RUNS) for word in line[len(RUNS):].split()]
+
+
+def reached(is_file: Callable[[str], bool], path: str, text: str) -> List[str]:
+    """What `path` (its source `text`) reaches: the first file each Python import names, and the commands it runs."""
+    imports: List[str] = []
+    if path.endswith(".py") or python_shebang(text):
+        for name in sorted(imported_names(text)):
+            imports.extend(found(is_file, path, name)[:1])
+    return [*named_runs(text), *imports]
+
+
 def closure(read: Callable[[str], str], is_file: Callable[[str], bool], tools: Iterable[str]) -> List[str]:
     """`tools` (paths from the repository root) and every repository module their Python imports reach."""
     order: List[str] = []
     todo = list(tools)
     while todo:
         path = todo.pop(0)
-        if path in order:
-            continue
-        order.append(path)
-        text = read(path)
-        for line in text.splitlines():
-            if line.startswith(RUNS):
-                todo.extend(line[len(RUNS):].split())
-        if path.endswith(".py") or python_shebang(text):
-            for name in sorted(imported_names(text)):
-                todo.extend(found(is_file, path, name)[:1])
+        if path not in order:
+            order.append(path)
+            todo.extend(reached(is_file, path, read(path)))
     return order
 
 

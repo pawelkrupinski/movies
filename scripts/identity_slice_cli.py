@@ -108,6 +108,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
+import gate_run  # noqa: E402
 import tool_process  # noqa: E402
 from identity_slice_cli_context import REPO, TOOL_FILES, Context, Exit, say  # noqa: E402
 from identity_slice_cli_flow import Flow  # noqa: E402
@@ -116,18 +117,12 @@ from identity_slice_cli_options import TOOL, Options, Parser, Usage  # noqa: E40
 from identity_slice_cli_run import KEPT_PATTERN, Slicer  # noqa: E402
 
 ME = os.path.realpath(__file__)
-JVM_GATE = os.path.join(os.path.dirname(ME), "jvm-gate")
 HELP = __doc__ or ""
 
 
 def keep_served(pid: str, env: Dict[str, str]) -> NoReturn:
-    """THE KEEPER of a kept JVM (`--keep-served <pid>`, started with the JVM slot's descriptor open: `jvm-gate keep`):
-    this process becomes `jvm-gate keeper`, holding that slot for the JVM's whole life, idle or not -- taking one as soon as
-    one is free when it started without -- and ending once the JVM has (its idle exit, --stop-served, a crash), which frees
-    the slot. It says in its log which JVM it keeps and whether it holds a slot, and when that JVM is gone. Its command
-    line keeps `--keep-served <pid>`."""
-    argv = [JVM_GATE, "keeper", pid, KEPT_PATTERN, "--tool", TOOL, "--says", "--keep-served", pid]
-    os.execvpe(argv[0], argv, env)
+    """THE KEEPER of a kept JVM (`--keep-served <pid>`): gate_run.become_keeper, which holds the JVM slot it was handed."""
+    gate_run.become_keeper(pid, KEPT_PATTERN, TOOL, env, says=True)
 
 
 def compiles(argv: List[str], ctx: Context) -> int:

@@ -188,11 +188,16 @@ check "a live holder is waited for until the deadline, then this fails naming th
   "$(KINOWO_IDENTITY_LOCK_WAIT=2 tools identity_recording 504 pl > /dev/null; echo $?) $(grep -c "gave up after .*held by pid $live; .*recording-504-pl" "$work/err")"
 kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
 
-# The lock names its holder: the subshell running the command, a live pid -- also under macOS's /bin/bash 3.2 and set -u
-# (no $BASHPID there).
+# The lock names its holder: scripts/jvm-gate, the live process that runs the command, so an ancestor of the command at
+# any depth -- also under macOS's /bin/bash 3.2 and set -u.
 cat > "$work/holder" <<'HOLDER'
 holder=$(cat "$KINOWO_IDENTITY_CACHE/locks/held.flock")
-if [ "$holder" = "$PPID" ] && kill -0 "$holder"; then echo same; else echo "holder <$holder>, runner $PPID"; fi
+ancestor=$PPID found=no
+while [ "$ancestor" -gt 1 ]; do
+  [ "$ancestor" = "$holder" ] && found=yes
+  ancestor=$(ps -o ppid= -p "$ancestor" | tr -d ' ')
+done
+if [ "$found" = yes ] && kill -0 "$holder"; then echo same; else echo "holder <$holder> is no ancestor of the command ($PPID)"; fi
 HOLDER
 check "a held lock names the holder running the command, under set -u" "same 0" \
   "$(out=$(KINOWO_IDENTITY_CACHE="$work/cache" bash -c 'set -u; . "$1"; identity_locked held sh "$2"' _ "$REPO_ROOT/scripts/identity-tools.sh" "$work/holder" 2>&1); echo "$out $?")"

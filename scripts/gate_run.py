@@ -14,7 +14,7 @@ import os
 import platform
 import signal
 import sys
-from typing import MutableMapping, Optional, Sequence
+from typing import Dict, MutableMapping, NoReturn, Optional, Sequence
 
 from governor.jvm_gate import SLOT_FD, Governor, Host, JvmGate, SubprocessCommands, descriptor_open
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
@@ -72,3 +72,38 @@ def exec_command(tool: str, command: Sequence[str]) -> int:
     except OSError as error:
         return not_run(tool, command, error)
     return 0
+
+
+JVM_GATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jvm-gate")
+
+
+def run_holding(tool: str, gate: JvmGate, held: bool, command: Sequence[str]) -> int:
+    """The command under the ticket this process now `held`, given back after; with none, this process becomes it."""
+    if not held:
+        return exec_command(tool, command)
+    try:
+        return run_child(tool, command)
+    finally:
+        gate.release()
+
+
+def become_keeper(pid: str, pattern: str, tool: str, env: Dict[str, str], says: bool = False) -> NoReturn:
+    """THE KEEPER of the kept JVM `pid` (`--keep-served <pid>`, started with the JVM slot's descriptor open): this process
+    becomes `jvm-gate keeper`, holding that slot for the JVM's whole life and ending once the JVM has. Its command line
+    keeps `--keep-served <pid>`; `says`: its log names the JVM it keeps, the slot it holds and when that JVM is gone."""
+    argv = [JVM_GATE, "keeper", pid, pattern, "--tool", tool, *(["--says"] if says else []), "--keep-served", pid]
+    os.execvpe(argv[0], argv, env)
+
+
+EX_USAGE = 64
+
+
+def usage_text(doc: str, ends_before: str) -> str:
+    """A tool's usage: its header after the first paragraph, up to the line starting `ends_before`."""
+    return doc.split("\n\n", 1)[1].split(ends_before)[0].strip("\n") + "\n"
+
+
+def refused(usage: str) -> int:
+    """A line that is no call: the usage on stderr, the usage status."""
+    print(usage, end="", file=sys.stderr)
+    return EX_USAGE

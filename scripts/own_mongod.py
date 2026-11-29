@@ -59,23 +59,29 @@ class World:
     free_port: Callable[[], str]
 
 
-def real_world() -> World:
-    started: Dict[int, "subprocess.Popen[bytes]"] = {}
+class Started:
+    """The servers this process started: reaped once they end (`run` ends its server in the process that started it)."""
 
-    def spawn(argv: Sequence[str]) -> int:
+    def __init__(self) -> None:
+        self.by_pid: Dict[int, "subprocess.Popen[bytes]"] = {}
+
+    def spawn(self, argv: Sequence[str]) -> int:
         server = machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), own_group=True)
-        started[server.pid] = server
+        self.by_pid[server.pid] = server
         return server.pid
 
-    def alive(pid: int) -> bool:
-        """A server this process started is reaped once it ends (`run` ends it in the process that started it)."""
-        return started[pid].poll() is None if pid in started else machine.alive(pid)
+    def alive(self, pid: int) -> bool:
+        return self.by_pid[pid].poll() is None if pid in self.by_pid else machine.alive(pid)
 
-    def ask(argv: Sequence[str]) -> str:
-        code, out = machine.output(argv)
-        return out.strip() if code == 0 else ""
 
-    return World(alive, machine.sleep, ask, spawn, machine.send, port_probe.free_port)
+def ask(argv: Sequence[str]) -> str:
+    code, out = machine.output(argv)
+    return out.strip() if code == 0 else ""
+
+
+def real_world() -> World:
+    started = Started()
+    return World(started.alive, machine.sleep, ask, started.spawn, machine.send, port_probe.free_port)
 
 
 @dataclass(frozen=True)
