@@ -79,7 +79,7 @@ class Case(unittest.TestCase):
     def holder(self, path: str) -> "subprocess.Popen[str]":
         """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        proc = subprocess.Popen([sys.executable, "-I", "-c", HOLD, LIB, path],
+        proc = subprocess.Popen([sys.executable, "-I", "-B", "-c", HOLD, LIB, path],
                                 env=cli_harness.isolated_env(os.environ), stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: (proc.kill(), proc.wait()))
         return proc
@@ -115,7 +115,7 @@ class SlotsTest(Case):
         self.assertEqual(os.path.join(self.work, "slots/1.flock"), gate.slot)
         self.assertTrue(gate.riding())
         self.assertEqual(gate.slot, self.env["KINOWO_JVM_SLOT_HELD"])
-        riding = subprocess.run([sys.executable, "-I", "-c", f"import os; os.fstat({SLOT_FD}); print(os.environ['KINOWO_JVM_SLOT_HELD'])"],
+        riding = subprocess.run([sys.executable, "-I", "-B", "-c", f"import os; os.fstat({SLOT_FD}); print(os.environ['KINOWO_JVM_SLOT_HELD'])"],
                                 pass_fds=(SLOT_FD,), env={**cli_harness.isolated_env(os.environ), **self.env},
                                 capture_output=True, text=True)
         self.assertEqual(gate.slot, riding.stdout.strip(), "a child rides the holder's slot: its descriptor and its name")
