@@ -38,7 +38,8 @@ class OrderPhasesTest(cli_harness.ToolCase):
 
     def phases(self, ref: str, sha: str, files: str = "", gh: str = "", repo: Optional[str] = "o/r",
                paths: Optional[str] = None) -> cli_harness.Done:
-        env = {"GH_REPO": repo, "ORDER_PHASES_TIMEOUT": "2", "STUB_FILES": files, "STUB_GH": gh, "ORDER_PATHS": paths}
+        env = {"GH_REPO": repo, # only a read that hangs is cut off, so the bound is short for it alone: a stub gh slowed by a loaded machine must still answer
+               "ORDER_PHASES_TIMEOUT": "2" if gh == "hang" else "30", "STUB_FILES": files, "STUB_GH": gh, "ORDER_PATHS": paths}
         return self.run_tool(ref, sha, env=env)
 
     def assertPhases(self, expected: str, done: cli_harness.Done) -> None:
