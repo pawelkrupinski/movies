@@ -16,9 +16,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # The step's script, as the step runs it: a file on its own (the workflow gets it from a sparse actions/checkout of
-# scripts/ci, which a local origin has no equivalent of), and the leg is held to do exactly that, with no curl of the API.
+# scripts, which a local origin has no equivalent of), and the leg is held to do exactly that, with no curl of the API.
 cp "$REPO_ROOT/scripts/ci/checkout_commit.py" "$work/step.py"
-check "the leg runs the script from a sparse checkout of it" "1 1 1" "$(grep -c 'sparse-checkout: scripts/ci$' "$leg") $(grep -c 'run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py$' "$leg") $(grep -c 'path: .checkout-bootstrap$' "$leg")"
+check "the leg runs the script from a sparse checkout of it" "1 1 1" "$(grep -c '^ *scripts$' "$leg") $(grep -c 'run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py$' "$leg") $(grep -c 'path: .checkout-bootstrap$' "$leg")"
 check "  ...and no longer fetches it from the contents API" 0 "$(grep -c 'contents/scripts/ci/checkout_commit.py' "$leg")"
 
 # The origin: one commit on main, served from disk as $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.

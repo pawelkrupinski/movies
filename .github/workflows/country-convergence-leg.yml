@@ -504,12 +504,15 @@ jobs:
             # The row's leg-verdict and identity-takes statuses.
             statuses: write
         steps:
-            # No checkout exists yet to hold the script: a sparse actions/checkout of scripts/ci (cone mode), into a directory of the
+            # No checkout exists yet to hold the script: a sparse actions/checkout of scripts (cone mode, as the other sparse jobs; every import of the script is there; the telemetry action's directory too, which
+            # JobTelemetryCoverageSpec asks of every sparse checkout), into a directory of the
             # workspace the script then empties with the rest. scripts/ci/checkout_commit_test.py
             - uses: actions/checkout@v5
               with:
                   path: .checkout-bootstrap
-                  sparse-checkout: scripts/ci
+                  sparse-checkout: |
+                      scripts
+                      .github/actions/job-telemetry
                   persist-credentials: false
             # The commit, fetched here rather than by actions/checkout so that a stalled fetch is asked again: GitHub's git
             # server leaves some of a run's ~50 simultaneous depth-1 fetches silent for 5-7 minutes while fetches started
