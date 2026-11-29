@@ -381,7 +381,7 @@ if command -v shellcheck >/dev/null; then
   mkdir -p "$repo/scripts/hooks"
   scratch_repo "$repo"
   cp "$REPO_ROOT/scripts/hooks/pre-push" "$REPO_ROOT/scripts/hooks/lint-registry.tsv" "$REPO_ROOT/scripts/hooks/lint-registry-missing" "$repo/scripts/hooks/"; cp "$REPO_ROOT/scripts/hooks-path.sh" "$repo/scripts/hooks-path.sh"; spec_copy_conventions "$repo/scripts"; spec_copy_hook_files "$repo/scripts"
-  for f in sbt-warm jvm-gate.sh stall-watch.sh stall_watch.py zinc_orphans.py; do
+  for f in sbt-warm jvm-gate.sh stall-watch stall_watch.py zinc_orphans.py; do
     cp "$REPO_ROOT/scripts/$f" "$repo/scripts/$f"
   done
   mkdir -p "$repo/scripts/lib"; cp -R "$REPO_ROOT"/scripts/lib/. "$repo/scripts/lib/"   # sbt-warm's Python modules

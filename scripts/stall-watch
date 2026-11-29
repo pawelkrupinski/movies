@@ -1,0 +1,15 @@
+#!/bin/sh
+# Purpose: A no-progress bound: a step is ended once it has made no progress for N seconds
+# The name its callers run: scripts/stall_watch.py is the tool (its header says what it does, and why), run on the first
+# python3 of PATH that answers a probe, so the watchdog never runs on the interpreter a watched check may be stuck in (a
+# python3 shadowed on PATH that hangs hung the watchdog with the check it was there to end: Tool self-tests #600).
+# KINOWO_STALL_WATCH_LEGACY=1: the frozen shell watchdog (scripts/stall-watch.sh-legacy) runs instead.
+here=$(dirname "$0")
+if [ "${KINOWO_STALL_WATCH_LEGACY:-}" = 1 ] && [ -r "$here/stall-watch.sh-legacy" ]; then exec bash "$here/stall-watch.sh-legacy" "$@"; fi
+IFS=:
+for dir in $PATH; do
+  py="${dir:-.}/python3"
+  [ -x "$py" ] && [ "$("$py" -c 'print("stall-watch")' 2> /dev/null < /dev/null)" = stall-watch ] && exec "$py" -I -B "$here/stall_watch.py" "$@"
+done
+echo "stall-watch: no python3 on PATH answers" >&2
+exit 2

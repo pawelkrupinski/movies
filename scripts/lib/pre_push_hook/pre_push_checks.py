@@ -2,7 +2,7 @@
 (pre_push_registry): `Processes` starts each as `scripts/pre_push.py <hook> --check <name> <state>`, a process of its
 own at the checked tree after the run's state as JSON (the changed paths, ranges, shas, temp dir, ...), so the
 watchdog's marks and the known-red output capture work for it. Each runs under the stall watchdog
-(scripts/stall-watch.sh) and is said as the shell hook said it: `▸ pre-push <c> ok (Ns)`, `! pre-push <c> FAILED
+(scripts/stall-watch) and is said as the shell hook said it: `▸ pre-push <c> ok (Ns)`, `! pre-push <c> FAILED
 (Ns)`, `pre-push STALLED: <c> ...` (agentctl land parses them)."""
 from __future__ import annotations
 

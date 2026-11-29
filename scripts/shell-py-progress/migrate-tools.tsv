@@ -22,7 +22,7 @@
 18	scripts/identity-capture.sh	
 19	scripts/jvm-gate.sh	
 20	infra/bin/check	
-21	scripts/stall-watch.sh	
+21	scripts/stall-watch.sh	scripts/stall-watch
 22	scripts/identity-ci-run	
 23	.github/scripts/convergence-fill.sh	
 26	scripts/ci/dispatch.sh	

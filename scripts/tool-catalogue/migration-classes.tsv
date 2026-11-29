@@ -232,7 +232,6 @@ scripts/seeded-order.sh	KEEP
 scripts/shell-spec.sh	KEEP
 scripts/source-refresh	KEEP
 scripts/stall-report.sh	KEEP
-scripts/stall-watch.sh	MIGRATE
 scripts/store-screenshots-common.sh	MIGRATE
 scripts/tag-mobile-release.sh	KEEP
 scripts/timezonefinder-python	KEEP

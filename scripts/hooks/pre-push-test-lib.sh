@@ -17,7 +17,7 @@ unset PREPUSH_ONLY PREPUSH_ELSEWHERE PREPUSH_HEAVY_ROWS
 # next case instead of its checks. Reuse is off here, and on only in its own cases, with a cache of their own.
 export PREPUSH_NO_REUSE=1
 unset PREPUSH_REUSE_DIR
-# run by the hook's scripttests check, it inherits the hook's stall marks (stall-watch.sh): its own stalls are no stall of
+# run by the hook's scripttests check, it inherits the hook's stall marks (stall-watch): its own stalls are no stall of
 # that check
 unset KINOWO_STALL_FILE KINOWO_PROGRESS_FILE
 # ...and the landing precheck's GitOps mark (scripts/land-precheck exports PREPUSH_GITOPS=1 once it fetched the

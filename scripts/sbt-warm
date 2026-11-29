@@ -110,7 +110,7 @@
 #   * NO PROGRESS: a call whose server (with its forked JVMs) and client use no CPU for $KINOWO_SBT_WARM_STALL_SECONDS
 #     (600) -- a command queued behind one that never ends, a dead server's socket, a deadlock -- writes the server's
 #     thread dump to $State/<key>.stall-<time>.txt, stops it and runs the command once more in a fresh one; stalled
-#     again, it fails: exit 75, `sbt-warm STALLED: <command> ...` (scripts/stall-watch.sh: THE STALL SIGNAL). A call
+#     again, it fails: exit 75, `sbt-warm STALLED: <command> ...` (scripts/stall-watch: THE STALL SIGNAL). A call
 #     making progress touches $KINOWO_PROGRESS_FILE when set. A --serve call is never bounded: it serves, idle.
 #
 # ONE BUILDER PER target/: a plain `sbt -batch` in the same checkout while the server lives would compile into the same

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from harness import cli_harness  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/stall_watch.py", "scripts/stall-watch.sh")
-SHELL_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-watch.sh")
+SHELL_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-watch")
 FAST = {"KINOWO_STALL_POLL_SECONDS": "1"}
 # a root that touches `$1` eight times, 0.75 s apart (six seconds of progress, a bound of three), says it finished,
 # and then waits on nothing

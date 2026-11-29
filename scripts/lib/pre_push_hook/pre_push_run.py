@@ -290,9 +290,9 @@ class Run:
         self.state["tree"] = self.tree or ""
         self.starter.cwd = cwd
         scripts = os.path.realpath(f"{os.path.dirname(self.hook)}/..")
-        watch = f"{scripts}/stall-watch.sh"
+        watch = f"{scripts}/stall-watch"
         loop = running.Loop(self.starter, self.say, self.files, cwd, self.env, self.tmp,
-                            watch if self.files.is_file(watch) else f"{self.repo.cwd}/scripts/stall-watch.sh",
+                            watch if self.files.is_file(watch) else f"{self.repo.cwd}/scripts/stall-watch",
                             self.env.get("PREPUSH_STALL_SECONDS", "1200"),
                             self.files.read_text_or(self.baseline, "") if self.baseline else "", self.base_commit,
                             self.temp_roots())

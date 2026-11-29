@@ -19,7 +19,7 @@ from seams.tool_files import Files, LocalDisk  # noqa: E402
 ROOT = cli_harness.ROOT
 HOOK = "scripts/hooks/pre-push"
 # What the hook runs from its own tree, copied into every scratch checkout (globs from the repository root)
-COPIED = ["scripts/hooks/*", "scripts/hooks-path.sh", "scripts/stall-watch.sh", "scripts/stall_watch.py", "scripts/lib/**/*.py",
+COPIED = ["scripts/hooks/*", "scripts/hooks-path.sh", "scripts/stall-watch", "scripts/stall_watch.py", "scripts/lib/**/*.py",
           "scripts/pre_push.py", "scripts/identity-tools.sh", "scripts/identity_tools*.py"]
 
 REGISTRY = "\n".join([

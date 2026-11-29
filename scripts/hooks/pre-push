@@ -271,7 +271,7 @@
 # skips the path checks (THE REUSE, below; the key kept in ~/.cache/kinowo-prepush). Anything different runs them all.
 # PREPUSH_NO_REUSE=1 runs them regardless.
 #
-# NO STEP HANGS: each check runs under a no-progress bound (scripts/stall-watch.sh): no CPU in the hook's processes, no
+# NO STEP HANGS: each check runs under a no-progress bound (scripts/stall-watch): no CPU in the hook's processes, no
 # log written in its temp dir and no progress from scripts/sbt-warm (KINOWO_PROGRESS_FILE: a kept sbt server's work is
 # no CPU of the hook's) for $PREPUSH_STALL_SECONDS (1200) ends the check's processes and fails it with
 # `pre-push STALLED: <check>`, and the hook with exit 75 -- THE STALL SIGNAL, which scripts/sbt-warm gives too (its
