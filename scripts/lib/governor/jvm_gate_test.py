@@ -18,8 +18,8 @@ from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_jo
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
 
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOLD = ("import os, sys, time; sys.path.insert(0, sys.argv[1]); from governor.jvm_gate import FileLock; "
-        "print('took' if FileLock(sys.argv[2]).take(os.getpid()) else 'busy', flush=True); time.sleep(600)")
+HOLD = ("import os, sys; sys.path.insert(0, sys.argv[1]); from governor.jvm_gate import FileLock; "
+        "print('took' if FileLock(sys.argv[2]).take(os.getpid()) else 'busy', flush=True); sys.stdin.read()")
 
 
 class FakeCommands:
@@ -80,7 +80,7 @@ class Case(unittest.TestCase):
         """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
         proc = subprocess.Popen([sys.executable, "-I", "-B", "-c", HOLD, LIB, path],
-                                env=cli_harness.isolated_env(os.environ), stdout=subprocess.PIPE, text=True)
+                                env=cli_harness.isolated_env(os.environ), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: (proc.kill(), proc.wait()))
         return proc
 
