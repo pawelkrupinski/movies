@@ -104,20 +104,20 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
-from processes import tool_shell  # noqa: E402
-from identity_what_if_cli_context import IDENTITY_TOOLS, TOOL, Context, Exit  # noqa: E402
+from identity_what_if_cli_context import TOOL, Context, Exit  # noqa: E402
 from identity_what_if_cli_flow import WhatIf  # noqa: E402
 from identity_what_if_cli_options import Help, Options, Usage, parse  # noqa: E402
 from identity_what_if_cli_resolve import KEPT_PATTERN, KeptJvms  # noqa: E402
 
 ME = os.path.realpath(__file__)
+JVM_GATE = os.path.join(os.path.dirname(ME), "jvm-gate")
 
 
 def keep_served(pid: str, env: Dict[str, str]) -> NoReturn:
-    """THE KEEPER of a kept JVM: this process becomes identity-tools.sh's identity_kept_jvm_keep, holding the JVM slot
-    it was handed on descriptor 7 (jvm-gate.sh's jvm_slot_keeper_start) for the JVM's whole life."""
-    command = tool_shell.shell_command(env, IDENTITY_TOOLS, "identity_kept_jvm_keep", [pid, KEPT_PATTERN])
-    os.execvpe(command.argv[0], list(command.argv), dict(command.env))
+    """THE KEEPER of a kept JVM: this process becomes `jvm-gate keeper`, holding the JVM slot it was handed on descriptor 7
+    (`jvm-gate keep`) for the JVM's whole life."""
+    argv = [JVM_GATE, "keeper", pid, KEPT_PATTERN, "--tool", TOOL, "--keep-served", pid]
+    os.execvpe(argv[0], argv, env)
 
 
 def start(command: tool_process.Command) -> "subprocess.Popen[bytes]":

@@ -27,11 +27,10 @@ CLASSPATH = r'''tree=$1 cp=$1/target/identity-tools/testkit-classpath log=$1/tar
 if ! [ -s "$cp" ] || [ -n "$(find "$tree/geodata/src" "$tree/common/src" "$tree/identity/src" "$tree/testkit/src" "$tree/build.sbt" -newer "$cp" -name '*.s*' -print -quit 2> /dev/null)" ]; then
   mkdir -p "$(dirname "$cp")"
   echo "identity-measure: footprint: compiling the head's title rules in $tree" >&2
-  jvm_slot_take identity-measure
-  if ! (cd "$tree" && sbt $(jvm_cpu_options | sed 's/^/-J/') -batch "testkit/compile" "export testkit/Runtime/fullClasspath") > "$log" 2>&1; then
-    jvm_slot_release; tail -20 "$log" >&2; echo "identity-measure: footprint: the head's compile failed ($log)" >&2; false
+  if ! "$IDENTITY_GATE" slot identity-measure -- bash -c 'cd "$1" && log=$2 && shift 2 && exec sbt "$@" > "$log" 2>&1' _ "$tree" "$log" \
+      $("$IDENTITY_GATE" cpu-options | sed 's/^/-J/') -batch "testkit/compile" "export testkit/Runtime/fullClasspath"; then
+    tail -20 "$log" >&2; echo "identity-measure: footprint: the head's compile failed ($log)" >&2; false
   else
-    jvm_slot_release
     grep -E '^/[^ ]*testkit/target/' "$log" | tail -n 1 > "$cp"
     [ -s "$cp" ] || { rm -f "$cp"; echo "identity-measure: footprint: no classpath in sbt's output ($log)" >&2; false; }
   fi

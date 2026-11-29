@@ -63,12 +63,12 @@ make_stamps() {
   mkdir -p "$(dirname "$kept")"
   : > "$kept.started"
   identity_log "building the identity stamps of $2 in $tree"
-  jvm_slot_take "$IDENTITY_TOOL"
-  # shellcheck disable=SC2046 # jvm_cpu_options: none, or one option
-  if ! (cd "$tree" && sbt $(jvm_cpu_options | sed 's/^/-J/') -batch "identity/Compile/managedResources") > "$log" 2>&1; then
-    jvm_slot_release; tail -30 "$log" >&2; identity_log "the build failed in $tree (log: $log)"; return 1
+  # under a JVM slot (scripts/jvm-gate slot); its waiting messages stay on this stderr, sbt's output goes to the log
+  # shellcheck disable=SC2046,SC2016 # cpu-options: none, or one option; the wrapped bash expands its own variables
+  if ! "$IDENTITY_GATE" slot "$IDENTITY_TOOL" -- bash -c 'cd "$1" && log=$2 && shift 2 && exec sbt "$@" > "$log" 2>&1' _ "$tree" "$log" \
+      $("$IDENTITY_GATE" cpu-options | sed 's/^/-J/') -batch "identity/Compile/managedResources"; then
+    tail -30 "$log" >&2; identity_log "the build failed in $tree (log: $log)"; return 1
   fi
-  jvm_slot_release
   # the stamps this build wrote (it writes them every run): a tree seeded from another Scala version's build holds that
   # one's stale copies beside them
   dir=$(find "$tree/identity/target" -path '*resource_managed/main/services/identity/identity-rules-version.txt' -newer "$kept.started" -print -quit)

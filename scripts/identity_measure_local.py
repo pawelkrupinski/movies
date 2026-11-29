@@ -24,7 +24,7 @@ $KINOWO_IDENTITY_CACHE/measure-local/<recording>/<sha>/whole/ (each country's du
 country set) with the ref's worktree beside them, and <out>/<sha> links to them for reading. A ref another run is
 resolving is waited for (<sha>.flock's lock, held over its worktree, its build and its writes), not resolved twice
 (agents measuring against one base resolved it five times over on 2026-10-18), and each resolve
-holds one of the machine's JVM slots with its sbt sized for KINOWO_JVM_CPUS cores (scripts/jvm-gate.sh). --live-gaps
+holds one of the machine's JVM slots with its sbt sized for KINOWO_JVM_CPUS cores (scripts/jvm-gate). --live-gaps
 answers change with time, so those resolves stay in <out>.
 
 CONCURRENT RUNS ARE SAFE (2026-10-21: three heavy slots, one base..head measured on several recordings at once, and
@@ -47,7 +47,7 @@ it"; the model rows bound what is served.
 What it does not do that CI does: read the base from the commit statuses, reuse a stored base, run the corpus-shape
 specs. A FALLBACK ONLY (the user, 2026-10-21: heavy work runs on CI): measure with scripts/identity-measure
 (--recording RUN for the same recording), and run this only for what that cannot do, under the machine's JVM
-slots (scripts/jvm-gate.sh's jvm_slot_take, in the session's bash). scripts/identity-measure is the verdict of record.
+slots (scripts/jvm-gate slot, around the session's bash). scripts/identity-measure is the verdict of record.
 AND ITS REPLAY IS NOT CI'S ON A MAC: a recording's tree holds paths that differ only by case (PL 528: 450+, e.g.
 suggestion/l/Lalka.json beside lalka.json), and a case-insensitive APFS keeps one of each pair -- 528 PL resolved here
 left 568 searches unanswered that CI answers, and took one listing to another film (2026-10-21)."""
@@ -82,12 +82,11 @@ BLIND_SPOT = ("identity-measure-local: the final stage replays the checked-in ca
 
 DUMP = "worker/IntegrationTest/runMain integration.IdentityResolveDump"
 RATCHET = "worker/IntegrationTest/runMain scripts.UnmatchedClustersRatchet"
-# the session: a JVM slot taken, the compile seeded from the newest local build, the commands in one it-local.sh session
-SESSION = '''. "$1" || exit 2; tree=$2; log=$3; shift 3
-jvm_slot_take identity-measure-local
+# the session, run under a JVM slot (scripts/jvm-gate slot): the compile seeded from the newest local build, the commands in
+# one it-local.sh session; its status is the commands'
+SESSION = '''gate=$1 tree=$2 log=$3; shift 3
 [ -x "$tree/scripts/sbt-warm" ] && ( cd "$tree" && scripts/sbt-warm --seed ) > "$log" 2>&1
-( cd "$tree" && SBT_OPTS="${SBT_OPTS:-} $(jvm_cpu_options)" scripts/it-local.sh "$@" ) >> "$log" 2>&1
-rc=$?; jvm_slot_release; exit "$rc"'''
+( cd "$tree" && SBT_OPTS="${SBT_OPTS:-} $("$gate" cpu-options)" scripts/it-local.sh "$@" ) >> "$log" 2>&1'''
 EXCEPTION = re.compile(r"([A-Za-z_$][A-Za-z0-9_$]*\.)+[A-Za-z0-9_$]*(Exception|Error)(: |$)|\[ratchet\] no takes written")
 
 
@@ -217,9 +216,9 @@ class Resolver:
         if not os.path.isdir(tree) and m.runner.run(tool_process.Command(
                 ["git", "-C", m.repo, "worktree", "add", "--detach", "--quiet", tree, sha], m.env)) != 0:
             return False
-        started = machine.monotonic()
+        started, gate = machine.monotonic(), os.path.join(m.repo, "scripts", "jvm-gate")
         status = m.runner.run(tool_process.Command(
-            ["bash", "-c", SESSION, TOOL, os.path.join(m.repo, "scripts", "jvm-gate.sh"), tree, log, *commands], m.env))
+            [gate, "slot", TOOL, "--", "bash", "-c", SESSION, TOOL, gate, tree, log, *commands], m.env))
         say(f"{TOOL}: {sha} resolved in {int(machine.monotonic() - started)}s (exit {status}, log {log})")
         if status == 0:
             self.keep(sha)

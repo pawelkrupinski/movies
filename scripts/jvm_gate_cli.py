@@ -18,7 +18,7 @@ descriptors) -- and never held by a shell that sourced a library.
   scripts/jvm-gate keep <label> --tree D --log L --pid-file P --keeper-log K --keeper C [--dir R] -- <java...>
                                                           a KEPT JVM started in D, its slot handed to `C --keep-served
                                                           <pid>` (the keeper), run in R
-  scripts/jvm-gate keeper <pid> <pattern> [--tool T] [--says]
+  scripts/jvm-gate keeper <pid> <pattern> [--tool T] [--says] [--keep-served <pid>]
                                                           THE KEEPER's loop (scripts/lib/governor/kept_keeper.py)
   scripts/jvm-gate width <label> <job> <want>            the width a pool may run, its ticket held until stdin ends
                                                           (a "<wall> <cpu>" line first is recorded for the job)
@@ -164,7 +164,7 @@ def keep(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str]) -> i
 
 
 def keeper(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str]) -> int:
-    read = split(argv, ("--tool",), ("--says",))
+    read = split(argv, ("--tool", "--keep-served"), ("--says",))  # --keep-served <pid>: the keeper's name in a process listing
     if read is None or len(read[0]) != 2 or not read[0][0].isdigit():
         return usage()
     pid, pattern, tool = int(read[0][0]), read[0][1], read[1].get("--tool", "identity")

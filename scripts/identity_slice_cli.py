@@ -109,28 +109,25 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
-from processes import tool_shell  # noqa: E402
-from identity_slice_cli_context import IDENTITY_TOOLS, REPO, TOOL_FILES, Context, Exit, say  # noqa: E402
+from identity_slice_cli_context import REPO, TOOL_FILES, Context, Exit, say  # noqa: E402
 from identity_slice_cli_flow import Flow  # noqa: E402
 from identity_slice_cli_keys import Keys  # noqa: E402
 from identity_slice_cli_options import TOOL, Options, Parser, Usage  # noqa: E402
 from identity_slice_cli_run import KEPT_PATTERN, Slicer  # noqa: E402
 
 ME = os.path.realpath(__file__)
+JVM_GATE = os.path.join(os.path.dirname(ME), "jvm-gate")
 HELP = __doc__ or ""
-# THE KEEPER's first and last lines in its log: which JVM it keeps, and whether it started holding a JVM slot
-KEEPER_SAYS = ('IDENTITY_TOOL=identity-slice; shift; identity_log "keeper of kept JVM $1: pid $$, $(jvm_slot_riding && '
-               'echo "holding JVM slot ${KINOWO_JVM_SLOT_HELD##*/}" || echo "no JVM slot yet")"')
 
 
 def keep_served(pid: str, env: Dict[str, str]) -> NoReturn:
-    """THE KEEPER of a kept JVM (`--keep-served <pid>`, started with the JVM slot's descriptor open: jvm-gate.sh's
-    jvm_slot_keeper_start): this process becomes identity-tools.sh's identity_kept_jvm_keep, holding that slot for the
-    JVM's whole life, idle or not -- taking one as soon as one is free when it started without -- and ending once the
-    JVM has (its idle exit, --stop-served, a crash), which frees the slot. Its command line keeps `--keep-served <pid>`."""
-    command = tool_shell.shell_command(env, IDENTITY_TOOLS, "identity_kept_jvm_keep", ["--keep-served", pid, KEPT_PATTERN],
-                                       prelude=KEEPER_SAYS, then='identity_log "kept JVM $1 gone: done"')
-    os.execvpe(command.argv[0], list(command.argv), dict(command.env))
+    """THE KEEPER of a kept JVM (`--keep-served <pid>`, started with the JVM slot's descriptor open: `jvm-gate keep`):
+    this process becomes `jvm-gate keeper`, holding that slot for the JVM's whole life, idle or not -- taking one as soon as
+    one is free when it started without -- and ending once the JVM has (its idle exit, --stop-served, a crash), which frees
+    the slot. It says in its log which JVM it keeps and whether it holds a slot, and when that JVM is gone. Its command
+    line keeps `--keep-served <pid>`."""
+    argv = [JVM_GATE, "keeper", pid, KEPT_PATTERN, "--tool", TOOL, "--says", "--keep-served", pid]
+    os.execvpe(argv[0], argv, env)
 
 
 def compiles(argv: List[str], ctx: Context) -> int:
