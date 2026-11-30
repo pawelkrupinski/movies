@@ -3,7 +3,7 @@ plugins {
     // AGP 9 ships built-in Kotlin support, so the standalone
     // `org.jetbrains.kotlin.android` plugin is gone — AGP pulls KGP itself, and
     // the compose/serialization compiler plugins below pin it to 2.4.21.
-    id("com.android.application") version "9.5.1" apply false
+    id("com.android.application") version "9.5.3" apply false
     // The :baselineprofile module (Baseline Profile generator + startup
     // Macrobenchmark) is a `com.android.test` module targeting :app.
     id("com.android.test") version "9.5.1" apply false
