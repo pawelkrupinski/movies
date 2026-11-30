@@ -23,7 +23,7 @@ import platform
 import random
 import subprocess
 from dataclasses import dataclass
-from typing import Callable, Dict, List, MutableMapping, Optional, Protocol, Sequence, Tuple, cast
+from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Tuple, cast
 
 from processes import machine
 from governor import cpu_meter
@@ -475,6 +475,11 @@ class JvmGate:
             self.governor.usage(g, job, wall, cpu, meter)
 
 
+def slot_directory(env: Mapping[str, str], home: str, cache: Optional[str] = None) -> str:
+    """The JVM slots' directory: in `cache`, else KINOWO_IDENTITY_CACHE, else ~/.cache/kinowo-identity."""
+    return os.path.join(cache or env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"), "jvm-slots")
+
+
 def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Callable[[str], None],
                  cache: Optional[str] = None) -> JvmGate:
     """THE GOVERNOR's ticket and the JVM slots over the real machine: `root` the checkout (asked when needed), `say`
@@ -484,6 +489,5 @@ def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Ca
     host = Host(env, machine.own_pid(), system, home, root, say)
     governor = Governor(host, SubprocessCommands())
     memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
-    slots = os.path.join(cache or env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"),
-                         "jvm-slots")
+    slots = slot_directory(env, home, cache)
     return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)

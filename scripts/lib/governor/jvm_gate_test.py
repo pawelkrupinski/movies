@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import cli_harness  # noqa: E402
 from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
-from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, whole  # noqa: E402
+from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, slot_directory, whole  # noqa: E402
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 
@@ -303,6 +303,14 @@ class MemoryTest(Case):
         gate.memory.wait("t")
         self.assertTrue(self.said[0].startswith("[t] memory gate: 30 GB paged out, 0 GB free (over KINOWO_MEMORY_GATE_GB=20"))
         self.assertEqual("[t] memory gate: open after 2s", self.said[-1])
+
+
+class SlotDirectoryTest(unittest.TestCase):
+    def test_the_slots_live_in_the_given_cache_else_the_environments_else_home(self) -> None:
+        env = {"KINOWO_IDENTITY_CACHE": "/env-cache"}
+        self.assertEqual("/given/jvm-slots", slot_directory(env, "/home", "/given"))
+        self.assertEqual("/env-cache/jvm-slots", slot_directory(env, "/home"))
+        self.assertEqual("/home/.cache/kinowo-identity/jvm-slots", slot_directory({}, "/home"))
 
 
 class MeterTest(unittest.TestCase):
