@@ -63,7 +63,7 @@ pyright	scripts/ci/upstream_run.py	33
 pyright	scripts/ci/workflow_steps.py	4
 pyright	scripts/ci/xcresult_annotations.py	22
 pyright	scripts/ci/xcresult_junit.py	25
-pyright	scripts/ci_status.py	16
+pyright	scripts/ci_status.py	11
 pyright	scripts/ci_wait.py	34
 pyright	scripts/claude-hooks/gh-run-guard	3
 pyright	scripts/claude-hooks/masked-exit-guard	2

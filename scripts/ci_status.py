@@ -7,7 +7,7 @@ import datetime
 import hashlib
 import os
 import sys
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -95,13 +95,13 @@ def workflow_line(workflow: str, hit: Optional[Dict[str, Any]], sha: str) -> str
                       hit.get("conclusion") or "-", hit.get("created_at", "-")])
 
 
-def job_annotations(api: CachedApi, job_id):
+def job_annotations(api: CachedApi, job_id: int) -> List[str]:
     """A job that did not succeed with no failed step (cancelled before a step ran, or never given a runner) has no log to
     read: its cause is in its check run's annotations. iOS #526 (run 43903912001): ui-tests (macos-latest) sat 15 min
     with no runner and was cancelled, the cause only in "The job was not acquired by Runner of type hosted even after
     multiple attempts" -- and ci-why, reading logs, called it UNCLEAR. Each distinct annotation once, indented."""
     data = api.get(f"check-runs/{job_id}/annotations")
-    seen = []
+    seen: List[str] = []
     for annotation in data if isinstance(data, list) else []:
         line = f"  {annotation.get('annotation_level') or '-'}: {(annotation.get('message') or '').strip()}"
         if line not in seen:
@@ -123,7 +123,7 @@ def runs_query(job: Dict[str, Any]) -> str:
     return f"actions/runs?created={created:%Y-%m-%dT%H:%M:%SZ}..{queue_end(job)}&per_page=100"
 
 
-def runs_in_queue(job: Dict[str, Any], runs):
+def runs_in_queue(job: Dict[str, Any], runs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Those not already finished when the job was queued (a run without updated_at is kept)."""
     return [r for r in runs if (r.get("updated_at") or "9999") >= job["created_at"]]
 
@@ -135,7 +135,7 @@ def held_the_label(job: Dict[str, Any], other: Dict[str, Any]) -> bool:
     return other["started_at"] < queue_end(job) and queue_end(other) > job["created_at"]
 
 
-def no_runner_line(job: Dict[str, Any], others, repository: str) -> str:
+def no_runner_line(job: Dict[str, Any], others: List[Dict[str, Any]], repository: str) -> str:
     """Why a hosted job got no runner, as far as this repository says: its own jobs on the label during the queue
     (Tool self-tests #750, run 46443667165: 17 min queued, then "not acquired"; the cause had to be looked up by hand)."""
     label = ",".join(job.get("labels") or []) or "-"
@@ -157,7 +157,7 @@ def label_peers_line(api: CachedApi, job: Dict[str, Any]) -> str:
     return no_runner_line(job, jobs, api.repository)
 
 
-def stepless_job_lines(api: CachedApi, job: Dict[str, Any]):
+def stepless_job_lines(api: CachedApi, job: Dict[str, Any]) -> List[str]:
     """A job with no failed step: its annotations, and for one never given a hosted runner, who held its label."""
     annotations = job_annotations(api, job["id"])
     if job.get("created_at") and any(NO_RUNNER in a for a in annotations):
@@ -174,7 +174,7 @@ def failed_steps(job: Dict[str, Any]) -> str:
     return ", ".join(s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure")
 
 
-def run_lines(api: CachedApi, run_id):
+def run_lines(api: CachedApi, run_id: str) -> Optional[List[str]]:
     data = api.get(f"actions/runs/{run_id}/jobs?per_page=100")
     if data is None:
         return None
