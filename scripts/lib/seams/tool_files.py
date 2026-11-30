@@ -164,15 +164,21 @@ class InMemoryDisk:
             raise FileNotFoundError(path)
         return self.stamps[path]
 
-    def rename(self, source: str, target: str) -> None:
+    def refused_rename(self, source: str, target: str) -> Optional[OSError]:
+        """What rename(2) raises for this rename, None when it may go ahead."""
         kind, onto = self.kind(source), self.kind(target)
         if kind is None or os.path.dirname(target) not in self.directories:
-            raise FileNotFoundError(source)
-        if onto is not None and onto != kind:  # rename(2): a file never lands on a directory, nor one on a file
-            raise IsADirectoryError(target) if onto == "directory" else NotADirectoryError(target)
-        if onto == "directory" and any(os.path.dirname(p) == target for p in [*self.files, *self.directories]):
-            raise OSError(f"{target} is not empty")
-        if onto == "file":  # replaced, as rename(2) replaces it
+            return FileNotFoundError(source)
+        if onto is not None and onto != kind:  # a file never lands on a directory, nor one on a file
+            return IsADirectoryError(target) if onto == "directory" else NotADirectoryError(target)
+        filled = onto == "directory" and any(os.path.dirname(p) == target for p in [*self.files, *self.directories])
+        return OSError(f"{target} is not empty") if filled else None
+
+    def rename(self, source: str, target: str) -> None:
+        refused = self.refused_rename(source, target)
+        if refused is not None:
+            raise refused
+        if self.kind(target) == "file":  # replaced, as rename(2) replaces it
             self.remove(target)
         self.files = {moved(p, source, target): data for p, data in self.files.items()}
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
