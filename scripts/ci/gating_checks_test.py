@@ -123,6 +123,17 @@ class Lint(unittest.TestCase):
         self.write("scripts/lib/pre_push_hook/pre_push_gate.py", HOOK.replace('"identity-takes.yml")', '"identity-takes.yml", "recording.yml")'))
         self.assertIn("recording.yml gates pushes", " ".join(g.lint(self.root)))
 
+    def test_a_hook_whose_gate_list_cannot_be_read_is_refused_not_passed(self):
+        # an annotated GATING_WORKFLOW_FILES read as "no gate workflow", so no row was ever required of any
+        self.write("scripts/lib/pre_push_hook/pre_push_gate.py",
+                   'GATING_WORKFLOW_FILES: Tuple[str, ...] = ("main.yml", "identity-takes.yml")\n')
+        self.write(".github/gating-checks.tsv", REGISTRY.replace("workflow\tidentity-takes.yml\t-\tunproven", "#"))
+        self.assertIn("GATING_WORKFLOW_FILES", " ".join(g.lint(self.root)))
+
+    def test_a_hook_whose_gate_list_has_another_shape_is_a_problem(self):
+        self.write("scripts/lib/pre_push_hook/pre_push_gate.py", 'GATING_WORKFLOW_FILES = list(WORKFLOWS)\n')
+        self.assertIn("no GATING_WORKFLOW_FILES", " ".join(g.lint(self.root)))
+
     def test_a_new_gate_workflow_lands_unproven_with_its_owner_and_reports(self):
         # Identity takes (2026-11-08): its row and its jobs' rows unproven until its first green run on main
         self.assertEqual(g.lint(self.root), [])

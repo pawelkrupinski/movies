@@ -150,7 +150,7 @@ def hook_gate_files(root: str) -> list[str]:
         text = open(os.path.join(root, GATE)).read()
     except OSError:
         return list(GATE_WORKFLOWS)
-    m = re.search(r"^GATING_WORKFLOW_FILES = \(([^)]*)\)", text, re.M)
+    m = re.search(r"^GATING_WORKFLOW_FILES\b[^=\n]*=\s*\(([^)]*)\)", text, re.M)
     return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
 
@@ -178,7 +178,10 @@ def _row_problems(rows: list[Row]) -> list[str]:
 
 
 def _gate_workflow_problems(root: str, rows: list[Row]) -> list[str]:
-    """A gate workflow lands with its row `unproven` (owner and why) and reports until its first green run proves it."""
+    """A gate workflow lands with its row `unproven` (owner and why) and reports until its first green run proves it. A
+    hook whose list cannot be read is a problem, never "no gate workflow" (that passed every registry)."""
+    if not hook_gate_files(root):
+        return [f"{GATE}: no GATING_WORKFLOW_FILES = (\"...\", ...) line to read the gate workflows from"]
     return [f"{file} gates pushes (the hook's GATING_WORKFLOW_FILES, scripts/lib/pre_push_hook/pre_push_gate.py) but "
             "has no `workflow` row (proven, or `unproven` with its owner until its first green run)"
             for file in hook_gate_files(root)
