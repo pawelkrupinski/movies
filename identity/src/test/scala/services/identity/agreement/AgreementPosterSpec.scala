@@ -209,12 +209,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   // the cluster decided without it, the poster asked still — and its hash, once filed, is read.
   it should "decide without a candidate's poster once its hashing was attempted, and read the hash once it is filed" in {
     val listing = lalka()
-    var films: Map[Int, Seq[PosterHash]] = Map(1001 -> Seq(near(3)))
+    val posters = new FilingPosters(shown, Map(1001 -> Seq(near(3))))
     var failed = false
-    val posters = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(Some(shown))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
-    }
     val voting = AgreementStageFixture(silent, table, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
       new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, posters = posters, tmdb = Some(table),
       attempted = { case Question.Poster(PosterQuestion.Film(1002)) => failed; case _ => false })
@@ -223,7 +219,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     failed = true
     decided(1).film shouldBe Some(1001)                                   // its hashing failed: decided on 1001's alone
     voting.wanted should contain (Question.Poster(PosterQuestion.Film(1002)))
-    films = films + (1002 -> Seq(near(2)))                                // hashed at last, as near: no poster speaks for one
+    posters.filed(1002, Seq(near(2)))                                     // hashed at last, as near: no poster speaks for one
     decided(2).film shouldBe None
   }
   // every take of an apply reads its posters through the apply's memo, as a correction does: a poster's document read and

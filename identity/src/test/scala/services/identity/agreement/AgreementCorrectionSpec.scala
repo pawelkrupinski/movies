@@ -107,18 +107,14 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "hand the same decision back while nothing it read is filed again, and decide again once an answer it read is" in {
-    var films  = Map(1001 -> Seq(far))
-    val posters = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(Some(shown))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
-    }
+    val posters = new FilingPosters(shown, Map(1001 -> Seq(far)))
     var filed = Set.empty[String]
     val s = stage(takingHas, posters, changes = _ => Some(filed))
     val first = decided(s)
     first.basis shouldBe ResolverDecision.Basis.OwnMatch
     s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(1002))
     // a filing it never read decides nothing again
-    films = films + (1002 -> Seq(near(3)))
+    posters.filed(1002, Seq(near(3)))
     filed = Set("imdb|title|Something else")
     decided(s, version = 2).basis shouldBe ResolverDecision.Basis.OwnMatch
     // the poster it waited on, filed
@@ -268,17 +264,13 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "read a correction waiting on an answer once that answer is filed, past the apply's budget" in {
     // waiting, it decided nothing, and the take was served as the model took it: left for a later apply's budget, the
     // correction then came at an apply none of its inputs moved at (the drift replay's UK "Cosi Fan Tutte", run 3656)
-    var films   = Map(1001 -> Seq(far))
-    val posters = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(Some(shown))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
-    }
+    val posters = new FilingPosters(shown, Map(1001 -> Seq(far)))
     var filed = Set.empty[String]
     val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
       clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(filed), posters = posters, tmdb = Some(table()), correctionsPerApply = 0)
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(1002))
-    films = films + (1002 -> Seq(near(3)))
+    posters.filed(1002, Seq(near(3)))
     filed = Set("poster|film|1002")
     val taken = decided(s, version = 2)
     (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(1002)))

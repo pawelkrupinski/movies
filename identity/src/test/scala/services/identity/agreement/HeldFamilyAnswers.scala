@@ -38,6 +38,15 @@ final class HeldPosters(venues: Map[String, Option[PosterHash]], films: Map[Int,
   override def fresh(question: PosterQuestion): Boolean  = !stale(question)
 }
 
+/** Every venue poster hashed as `shown`, and the films' posters hashed as they are `filed`: a film not filed yet is not
+ *  hashed yet. */
+final class FilingPosters(shown: PosterHash, initial: Map[Int, Seq[PosterHash]]) extends PosterAnswers {
+  private var films = initial
+  def filed(tmdbId: Int, hashes: Seq[PosterHash]): Unit = films = films + (tmdbId -> hashes)
+  def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(Some(shown))
+  def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.get(tmdbId).fold[Answer[Seq[PosterHash]]](Answer.Unknown)(Answer.Known(_))
+}
+
 /** No venue detail page anywhere: the families' answers are all a resolve reads. */
 object NoVenueDetails extends IdentityLookups {
   def hasDetail(listing: Listing): Boolean                     = false
