@@ -177,6 +177,31 @@ class GovernorTest(Case):
         self.env["KINOWO_JVM_CPUS"] = "0"
         self.assertEqual("", self.gate().cpu_options())
 
+    def test_a_process_riding_its_parents_ticket_still_rides_it_after_a_hand_off_or_a_release(self) -> None:
+        """sbt-warm under a parent's ticket hands its (absent) slot to its keeper, then takes its command's cores: the
+        shell gate's hand-off and release did nothing without a slot of this process's own, so it still rode the
+        parent's ticket and took none -- never a second one, its descriptor 7 dup2'd over the parent's."""
+        agentctl = os.path.join(self.work, "agentctl")
+        with open(agentctl, "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(agentctl, 0o755)
+        parents = os.path.join(self.work, "parents-ticket.lock")
+        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOVERNOR_BIN": agentctl, "AGENTCTL_GOV_DIR": self.work,
+                         "KINOWO_JVM_SLOT_HELD": parents})
+        inherited = os.open(parents, os.O_WRONLY | os.O_CREAT, 0o644)
+        os.dup2(inherited, SLOT_FD)
+        os.close(inherited)
+        commands = FakeCommands()
+        gate = self.gate(commands)
+        self.assertTrue(gate.riding())
+        gate.hand_off(4242)
+        gate.cpu_take("sbt-warm testOnly", "testOnly")
+        gate.release()
+        self.assertTrue(gate.riding(), "still riding the parent's ticket")
+        self.assertEqual(parents, self.env.get("KINOWO_JVM_SLOT_HELD"))
+        self.assertEqual([], [c for c in commands.calls if "admit" in c], "no second ticket under the parent's")
+        self.assertEqual(os.stat(parents).st_ino, os.fstat(SLOT_FD).st_ino, "descriptor 7 is still the parent's ticket")
+
 
 class GrantTest(Case):
     def granting(self, cores: int) -> FakeCommands:

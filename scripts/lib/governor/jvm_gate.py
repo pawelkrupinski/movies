@@ -421,9 +421,9 @@ class JvmGate:
             meter, job, started = self.metered
             self.metered = None
             self.usage(job, int(machine.monotonic() - started), meter.stop(), "tree")
-        if self.lock is not None:
+        if self.lock is not None:  # none: nothing of this process's own to give, a parent's ticket still ridden
             self.lock.give()
-        self._forget()
+            self._forget()
 
     def _forget(self) -> None:
         self.lock, self.slot = None, ""
@@ -431,10 +431,10 @@ class JvmGate:
 
     def hand_off(self, pid: int) -> None:
         """The slot now belongs to `pid` (started with descriptor 7 open): its pid written in, this descriptor closed."""
-        if self.lock is not None:
+        if self.lock is not None:  # none (riding a parent's ticket, or none taken): nothing to hand off, as the shell's
             write_pid(self.lock.path, pid)
             self.lock.close()
-        self._forget()
+            self._forget()
 
     def keeper_start(self, directory: str, log: str, argv: Sequence[str], held: Sequence[int]) -> int:
         """The KEEPER of a long-lived JVM: `argv` started in `directory`, detached (a process group of its own, nohup,
