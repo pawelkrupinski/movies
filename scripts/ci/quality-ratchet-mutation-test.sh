@@ -6,7 +6,7 @@
 # without a why). Each mutant is applied by exact text; a mutant
 # whose text is no longer in the tool exactly once fails this test too (the tool changed: re-aim the mutant at the new
 # check). A mutant named `trailers.py: ...` or `baseline_ratchet.py: ...` mutates the module the tool imports (the
-# attribution rule, the rename credit live there), each
+# attribution rule, and the violations, growth, limits and rename credit live there), each
 # mutant in a directory of its own beside its own copy of that module. Row parsing is the engine's
 # (baseline_ratchet.parse_rows), mutated by js-quality-ratchet-mutation-test.sh.
 set -uo pipefail
@@ -19,12 +19,12 @@ trap 'rm -rf "$work"' EXIT
 
 # <name> @@ <exact text in the tool> @@ <what replaces it>
 mutants=(
-  'a frozen row rising passes @@ if key in base and value > base[key]: @@ if False:'
-  'a new key past the limit passes @@ elif key not in base and value > limit and not moved_from @@ elif False and not moved_from'
-  'the measure'"'"'s limit is not compared @@ if limit_of(current, kind) > limit else [] @@ if False else []'
-  'a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
-  'a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'
-  'an added or raised row is no growth @@ if value > before.get(key, allowed_new) and not @@ if False and not'
+  'baseline_ratchet.py: a frozen row rising passes @@ if value > base[key]: @@ if False:'
+  'baseline_ratchet.py: a new key past the limit passes @@ elif value > limit and not moved_from( @@ elif False and not moved_from('
+  'baseline_ratchet.py: the measure'"'"'s limit is not compared @@ if limit_of(current, kind) > limit: @@ if False:'
+  'baseline_ratchet.py: a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
+  'baseline_ratchet.py: a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'
+  'baseline_ratchet.py: an added or raised row is no growth @@ if value > before.get(key, allowed) and not carried( @@ if False and not carried('
   'trailers.py: the trailer is not read @@ return bool(value.strip()) @@ return True'
   'trailers.py: any trailer counts @@ repository(repo).trailer_values(sha, key) @@ [v for _k, v in repository(repo).trailers(sha)]'
   'trailers.py: any commit of the range justifies a rise @@ if own and not carries(sha, key, repo) @@ if own and not any(carries(s, key, repo) for s in changed)'
@@ -39,7 +39,7 @@ mutants=(
                 return None @@             if path not in renames:
                 return path.replace("a/src/main/scala/", "b/src/main/scala/x/")'
   'baseline_ratchet.py: a move may change the method name @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and (moved_key(old, renames) or "").partition(":")[0] == key.partition(":")[0] and was >= value), None)'
-  'a move is growth @@ and not (key not in before and moved_from(key, value, before, after, renames)): @@ :'
+  'baseline_ratchet.py: a move is growth @@  and not carried(key, value, before, after, renames)] @@ ]'
   'a declared table holding logic passes @@         if key in data:
             continue @@         if True:
             continue'
@@ -64,11 +64,11 @@ for m in "${mutants[@]}"; do
   mkdir -p "$work/mutants/$i"
   # the tool and the modules it imports, side by side
   cp "$tool" "$REPO_ROOT/scripts/ci/trailers.py" "$REPO_ROOT/scripts/ci/coupling_reasons.py" \
-     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$work/mutants/$i/"
+     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$REPO_ROOT/scripts/ci/coupling_rows.py" "$work/mutants/$i/"
   target="$work/mutants/$i/quality_ratchet.py"
   case "$name" in
     "trailers.py: "*) target="$work/mutants/$i/trailers.py" ;;
-    "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine's rename credit (moved_from, Renames)
+    "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine: violations, growth, limits, the rename credit
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'
 import sys
