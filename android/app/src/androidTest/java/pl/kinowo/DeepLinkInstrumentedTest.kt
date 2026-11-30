@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
  * test fails on that code and passes now. Hermetic (a fake [RepertoireApi], no
  * network) so it's deterministic on a Test Lab Redmi.
  *
- * Run on a Redmi via `android/scripts/firebase-test.sh`, or locally with
+ * Run on a Redmi via `android/scripts/firebase_test_lab.py`, or locally with
  * `./gradlew app:connectedDebugAndroidTest --tests pl.kinowo.DeepLinkInstrumentedTest`.
  */
 @RunWith(AndroidJUnit4::class)
