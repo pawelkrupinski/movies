@@ -134,6 +134,12 @@ class JvmGateCliTest(cli_harness.ToolCase):
                              env=self.environment(KINOWO_JVM_SLOTS="0"))
         self.assertEqual((7, False), (done.code, os.path.exists(self.slots)), done.output)
 
+    def test_cpu_options_prints_nothing_when_the_jvm_takes_no_option(self) -> None:
+        # a caller prefixes each line with sbt's -J: an empty line was an empty java argument, read as the main class
+        # (the stamp carry's build on Linux ci-runner: "Could not find or load main class ")
+        done = self.run_tool("cpu-options", env=self.environment(KINOWO_JVM_CPUS="0"))
+        self.assertEqual((0, ""), (done.code, done.stdout), done.output)
+
     def test_a_lock_is_held_for_the_command_free_after_it_and_a_second_waits_its_turn(self) -> None:
         lock = self.path("locks", "tree.flock")
         first = self.start("lock", lock, "--name", "tree", "--", sys.executable, self.sleeper, self.path("pid"))

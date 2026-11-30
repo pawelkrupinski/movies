@@ -217,7 +217,9 @@ def main(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
                 "keeper": lambda: keeper(rest, gate, env), "width": lambda: width(rest, gate),
                 "route": lambda: route(rest, gate)}
     if command == "cpu-options":
-        print(gate.cpu_options())
+        options = gate.cpu_options()
+        if options:  # none is no line at all: a caller makes each line one JVM argument
+            print(options)
         return 0
     return handlers[command]() if command in handlers else usage()
 
