@@ -143,6 +143,16 @@ adapter	py	infra/bin/backtest_clock.py	clock
 # the identity projection's and the lookup fill's trigger: it schedules runs on an executor by the clock (when a run is due is
 # EventBursts' pure arithmetic, outside it)
 adapter	scala	identity/src/main/scala/services/identity/vocabulary/EventTrigger.scala	clock process
+# the Mongo leaves: each reads or writes Mongo through the driver and turns its answers (error codes, failed pages, absent
+# collections) into the outcome its callers dispatch on; what it DECIDES from what it read is outside it
+# (IndexSettlement, TtlIndexDecision) and its callers' (the paging's `onBatch`)
+adapter	scala	common/src/main/scala/tools/MongoIndex.scala	storage
+adapter	scala	common/src/main/scala/tools/MongoTtlIndex.scala	storage
+adapter	scala	common/src/main/scala/tools/KeysetScan.scala	process
+adapter	scala	common/src/main/scala/services/movies/MoviesKeysetPages.scala	storage
+adapter	scala	common/src/main/scala/services/movies/MongoMovieReads.scala	storage
+# the identity model's TMDB and IMDb questions answered from the store's documents: the port's implementation over TmdbStore
+adapter	scala	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	storage
 #
 # Distance D: where abstractions exist (the owner, 2026-11-26): the Python library packages and the TypeScript
 # dashboard. Plain browser JS (web/src/main/assets/js) has none, so D measures nothing there: cycles and layers hold it.

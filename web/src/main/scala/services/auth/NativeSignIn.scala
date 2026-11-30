@@ -16,10 +16,7 @@ final case class NativeSignIn(
 ) {
 
   def profile(credential: String, fullName: Option[String], redirectUri: Option[String]): OauthProfile =
-    redirectUri.filter(_ => codeOnRedirect) match {
-      case Some(uri) => configured(code).exchangeCode(credential, uri)
-      case None      => configured(token)(credential, fullName)
-    }
+    redirectUri.filter(_ => codeOnRedirect).fold(configured(token)(credential, fullName))(configured(code).exchangeCode(credential, _))
 
   private def configured[A](part: Option[A]): A = part.getOrElse(throw new RuntimeException(s"$label not configured"))
 }

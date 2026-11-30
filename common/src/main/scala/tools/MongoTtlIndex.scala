@@ -70,21 +70,21 @@ object MongoTtlIndex extends Logging {
     // of the same name — the gauge would fall to zero and the alert clear itself while the
     // index was still wrong. That is the exact false negative this metric exists to prevent.
     val key = collection.namespace.getFullName
-    currentIndex(collection, field) match {
+    TtlIndexDecision.decide(currentIndex(collection, field), wantedSeconds) match {
       // A read that FAILED says nothing about the index. Taken as "none", it went on to a
       // create the existing index then rejected, and RECORDED a mismatch — an alert about an
       // index that may well be right. Leave the gauge as it is; the next boot looks again.
-      case Failure(exception) =>
-        logger.warn(s"$label: $name TTL index on `$field` could not be read, so it is left as it is: ${exception.getMessage}")
+      case TtlIndexDecision.Unreadable(exception) =>
+        warnUnreadable(label, name, field, exception)
 
-      case Success(Some((_, actual))) if actual == wantedSeconds =>
+      case TtlIndexDecision.Agrees =>
         mismatches.resolved(key)
 
-      case Success(Some((index, actual))) =>
+      case TtlIndexDecision.Disagrees(index, actual) =>
         logger.warn(s"$label: $name TTL index on `$field` expires after ${actual}s, want ${wantedSeconds}s — rebuilding it.")
         rebuild(collection, field, index, wantedSeconds, label, mismatches)
 
-      case Success(None) =>
+      case TtlIndexDecision.Absent =>
         create(collection, field, wantedSeconds).map { _ =>
           // SYMMETRY, so a namespace cannot stay counted after it is healthy again. Every
           // branch that ends with the index correct clears the entry; every branch that ends
@@ -123,14 +123,14 @@ object MongoTtlIndex extends Logging {
     label:         String
   ): Unit = {
     val name = collection.namespace.getCollectionName
-    currentExpiry(collection, field) match {
-      case Failure(exception) =>
-        logger.warn(s"$label: $name TTL index on `$field` could not be read, so it is left as it is: ${exception.getMessage}")
-      case Success(Some(actual)) if actual == wantedSeconds => ()
-      case Success(Some(actual)) =>
+    TtlIndexDecision.decide(currentIndex(collection, field), wantedSeconds) match {
+      case TtlIndexDecision.Unreadable(exception) =>
+        warnUnreadable(label, name, field, exception)
+      case TtlIndexDecision.Agrees => ()
+      case TtlIndexDecision.Disagrees(_, actual) =>
         logger.warn(s"$label: $name TTL index on `$field` expires after ${actual}s, want ${wantedSeconds}s — " +
           "leaving it to the process that owns this collection, which rebuilds it and reports if it cannot.")
-      case Success(None) =>
+      case TtlIndexDecision.Absent =>
         create(collection, field, wantedSeconds).recover { case exception =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
           // cold collection the owner creates the index on its own next construction.
@@ -139,6 +139,9 @@ object MongoTtlIndex extends Logging {
       ()
     }
   }
+
+  private def warnUnreadable(label: String, name: String, field: String, exception: Throwable): Unit =
+    logger.warn(s"$label: $name TTL index on `$field` could not be read, so it is left as it is: ${exception.getMessage}")
 
   /** Build the TTL index, reporting nothing: the two callers read a failure differently and
    *  each says so itself. Shared because they differ only in what they do when an index is
@@ -155,15 +158,7 @@ object MongoTtlIndex extends Logging {
   /** The existing single-field TTL index on `field`: its name and `expireAfterSeconds`. None when
    *  there is no such index, and a Failure when the indexes could not be read. */
   private def currentIndex(collection: MongoCollection[Document], field: String): Try[Option[(String, Long)]] =
-    Try {
-      Await.result(collection.listIndexes().toFuture(), 10.seconds).flatMap { index =>
-        for {
-          keys    <- index.get("key").collect { case keys: org.bson.BsonDocument => keys } if keys.size == 1 && keys.containsKey(field)
-          name    <- index.get("name").collect { case name: org.bson.BsonString => name.getValue }
-          seconds <- index.get("expireAfterSeconds").collect { case seconds: org.bson.BsonNumber => seconds.longValue() }
-        } yield name -> seconds
-      }.headOption
-    }
+    Try(TtlIndexDecision.ttlIndexOn(Await.result(collection.listIndexes().toFuture(), 10.seconds), field))
 
   /** The `expireAfterSeconds` of [[currentIndex]]. */
   private def currentExpiry(collection: MongoCollection[Document], field: String): Try[Option[Long]] =
@@ -197,23 +192,17 @@ object MongoTtlIndex extends Logging {
       // By the name read: the read accepts any single-field index on `field`, and one whose key spec
       // is not the ascending one (descending, say) is "not found" when dropped by that spec.
       Await.result(collection.dropIndex(index).toFuture(), 10.seconds)
-      Await.result(collection.createIndex(
-        Indexes.ascending(field),
-        new JIndexOptions().expireAfter(wantedSeconds, TimeUnit.SECONDS)
-      ).toFuture(), 10.seconds)
+      create(collection, field, wantedSeconds).get
     } match {
       case Failure(exception) =>
         logger.warn(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
         mismatches.record(key)
       case Success(_) =>
-        currentExpiry(collection, field) match {
-          case Success(Some(actual)) if actual == wantedSeconds =>
+        TtlIndexDecision.readBackMismatch(currentExpiry(collection, field), wantedSeconds) match {
+          case None =>
             logger.info(s"$label: $name TTL index on `$field` now expires after ${wantedSeconds}s.")
             mismatches.resolved(key)
-          // Unreadable counts as a mismatch HERE, unlike at the start: this process has just
-          // dropped the index, so "could not look" may well mean "there is none".
-          case other =>
-            val readBack = other.fold(e => s"UNREADABLE (${e.getMessage})", _.fold("ABSENT")(_.toString))
+          case Some(readBack) =>
             logger.warn(s"$label: $name TTL index on `$field` reads back as $readBack " +
               s"after a rebuild to ${wantedSeconds}s — the collection may now have NO TTL index and will grow.")
             mismatches.record(key)

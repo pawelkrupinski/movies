@@ -1,7 +1,5 @@
 package tools
 
-import java.util.concurrent.TimeUnit
-
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -9,7 +7,7 @@ import scala.util.{Failure, Success, Try}
 
 import com.mongodb.MongoCommandException
 import org.bson.conversions.Bson
-import org.bson.{BsonArray, BsonDocument, BsonInt64, BsonNumber, BsonValue}
+import org.bson.{BsonArray, BsonDocument}
 import org.mongodb.scala.bson.collection.immutable.Document as ImmutableDocument
 import org.mongodb.scala.model.IndexOptions
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
@@ -83,13 +81,13 @@ object MongoIndex extends Logging {
    *  wanted, else the first) and settle the wanted one against it. */
   private def reconcile(database: MongoDatabase, collection: String, ns: String,
                         keys: BsonDocument, options: IndexOptions, label: String): Outcome = {
-    val wantedName = Option(options.getName).getOrElse(defaultName(keys))
+    val wantedName = Option(options.getName).getOrElse(IndexSettlement.defaultName(keys))
     Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout).map(_.toBsonDocument)) match {
       case Failure(exception) =>
         logger.warn(s"$label: index `$wantedName` on $ns conflicts with an existing one, which could not be read: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
       case Success(indexes) =>
-        onSameKeys(indexes, keys, wantedName) match {
+        IndexSettlement.onSameKeys(indexes, keys, wantedName) match {
           case Some(existing) => settleAgainst(existing, database, collection, ns, wantedName, options, label)
           case None =>
             val reason = s"an index named `$wantedName` exists on other keys"
@@ -99,30 +97,15 @@ object MongoIndex extends Logging {
     }
   }
 
-  /** Of `indexes`, the one on `keys` named `name`, else the first on `keys`. */
-  private def onSameKeys(indexes: Seq[BsonDocument], keys: BsonDocument, name: String): Option[BsonDocument] = {
-    val wantedKeys = normalisedKeys(keys)
-    val sameKeys = indexes.filter(index => Option(index.get("key")).collect { case key: BsonDocument => normalisedKeys(key) }.contains(wantedKeys))
-    sameKeys.find(_.getString("name").getValue == name).orElse(sameKeys.headOption)
-  }
-
-  /** The wanted index against the `existing` one on its keys: the same spec under another name is present (85), a
-   *  plain one where unique is wanted is converted in place, and anything else is left serving for an operator. */
+  /** The wanted index against the `existing` one on its keys ([[IndexSettlement.settle]]): the same spec under another name is
+   *  present (85), a plain one where unique is wanted is converted in place, and anything else is left serving for an operator. */
   private def settleAgainst(existing: BsonDocument, database: MongoDatabase, collection: String, ns: String,
-                            wantedName: String, options: IndexOptions, label: String): Outcome = {
-    val existingUnique = existing.getBoolean("unique", org.bson.BsonBoolean.FALSE).getValue
-    if (comparable(existing) != wantedComparable(options)) {
-      val reason = s"the existing index ${existing.toJson} differs in more than uniqueness"
-      logger.error(s"$label: cannot build `$wantedName` on $ns in place — $reason; the old index is kept. Rebuild it by hand.")
-      Outcome.NotInPlace(reason)
-    } else if (existingUnique == options.isUnique) Outcome.Present
-    else if (options.isUnique) convertToUnique(database, collection, ns, existing.getString("name").getValue, label)
-    else {
-      val reason = s"the existing index ${existing.toJson} is unique and a plain one is wanted"
-      logger.error(s"$label: cannot build `$wantedName` on $ns — $reason; the unique index is kept.")
-      Outcome.NotInPlace(reason)
+                            wantedName: String, options: IndexOptions, label: String): Outcome =
+    IndexSettlement.settle(existing, wantedName, options, ns, label) match {
+      case IndexSettlement.Keep                 => Outcome.Present
+      case IndexSettlement.Convert(index)       => convertToUnique(database, collection, ns, index, label)
+      case IndexSettlement.Refuse(reason, line) => logger.error(line); Outcome.NotInPlace(reason)
     }
-  }
 
   /** Drop the index named `name` from `collection` when it is there — one a reordered or renamed
    *  successor superseded, which Mongo otherwise keeps maintaining on every write for nothing. Call
@@ -200,39 +183,4 @@ object MongoIndex extends Logging {
         Outcome.NotInPlace(exception.getMessage)
     }
   }
-
-  /** Mongo's own default name: `field_1_other_-1`. */
-  private def defaultName(keys: BsonDocument): String =
-    keys.entrySet.asScala.map(entry => s"${entry.getKey}_${render(entry.getValue)}").mkString("_")
-
-  private def render(value: BsonValue): String = value match {
-    case number: BsonNumber if number.isInt32 || number.isInt64 => number.longValue.toString
-    case number: BsonNumber                                     => number.doubleValue.toString
-    case other if other.isString                                => other.asString.getValue
-    case other                                                  => other.toString
-  }
-
-  /** The options an index spec carries that matter here, uniqueness aside. */
-  private val Ignored = Set("v", "key", "name", "ns", "background", "unique", "prepareUnique")
-
-  private def comparable(index: BsonDocument): Map[String, BsonValue] =
-    index.entrySet.asScala.collect {
-      case entry if !Ignored(entry.getKey) => entry.getKey -> normalised(entry.getValue)
-    }.toMap.filterNot { case (key, value) => key == "sparse" && value == org.bson.BsonBoolean.FALSE }
-
-  private def wantedComparable(options: IndexOptions): Map[String, BsonValue] =
-    Seq(
-      Option.when(options.isSparse)("sparse" -> (org.bson.BsonBoolean.TRUE: BsonValue)),
-      Option(options.getPartialFilterExpression).map(filter => "partialFilterExpression" -> (filter.toBsonDocument: BsonValue)),
-      Option(options.getExpireAfter(TimeUnit.SECONDS)).map(seconds => "expireAfterSeconds" -> normalised(new BsonInt64(seconds)))
-    ).flatten.toMap
-
-  /** A whole number in whichever BSON width it was stored: `1`, `1L` and `1.0` alike. */
-  private def normalised(value: BsonValue): BsonValue = value match {
-    case number: BsonNumber if number.doubleValue == number.longValue.toDouble => new BsonInt64(number.longValue)
-    case other                                                                 => other
-  }
-
-  private def normalisedKeys(keys: BsonDocument): Seq[(String, BsonValue)] =
-    keys.entrySet.asScala.toSeq.map(entry => entry.getKey -> normalised(entry.getValue))
 }
