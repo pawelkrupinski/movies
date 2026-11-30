@@ -562,7 +562,6 @@ mixed	android/scripts/store_screenshots_device.py:boot_pool	6
 mixed	android/scripts/store_screenshots_device.py:build_apk	3
 mixed	android/scripts/store_screenshots_ui.py:Screen.wait_frame	5
 mixed	common/src/main/scala/services/DatabaseOwner.scala:DatabaseOwner.claim	7
-mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.tagService	3
 mixed	common/src/main/scala/services/UptimeMonitor.scala:UptimeMonitor.ensureIndexes	4
 mixed	common/src/main/scala/services/facebook/FacebookFetches.scala:MongoFacebookFetches.record	3
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.rereadAndDispatch	4
