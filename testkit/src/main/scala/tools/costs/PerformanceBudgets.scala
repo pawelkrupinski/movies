@@ -156,4 +156,10 @@ object PerformanceBudgets {
   /** `ShareCardPostersSpec`: refusing an 8000×12000 progressive JPEG before decoding it, which would
    *  take hundreds of megabytes of raster. */
   val GiantProgressivePosterRefusal = ceiling("refusing a giant progressive JPEG", limit = mb(4))
+
+  /** `AgreementStageSpec`: an agreement apply over 150 clusters whose verdicts stand, the version moved by a filing that
+   *  reached none of them. 2026-11-30: 7.2 MB (48 KB a cluster) while every apply parsed each standing cluster's
+   *  billing again for the posters it shows and the piece it names; 0.66 MB (4.4 KB) once both were kept with the
+   *  model's decision. The ceiling sits between the two, past a laptop's spread. */
+  val AgreementStandingClusters = ceiling("agreement apply over 150 standing clusters", limit = kb(15 * 150))
 }

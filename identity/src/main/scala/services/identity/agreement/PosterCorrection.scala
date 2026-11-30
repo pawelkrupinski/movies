@@ -70,7 +70,7 @@ private[agreement] final class PosterCorrection(evidence: AgreementEvidence, can
       val showing = digested.listings.filter(listing => PosterEvidence.shows(listing) && listing.poster.exists(far)).distinctBy(_.poster)
       val films   = titledFilms(showing)
       films.foreach(film => reads(Dependency.Asked(Question.Poster(PosterQuestion.Film(film)))) = 0L)
-      posterDistances(digested.id, digested.digest, showing, Some(model), asked, (_, _, _) => films, reading.posters)
+      posterDistances(digested.id, digested.digest, showing, showing, Some(model), asked, (_, _, _) => films, reading.posters)
         .map(found => PosterEvidence.veto(Some(model), found)) match {
         case Answer.Known(None) if pending => Answer.Unknown
         case read                          => read

@@ -48,7 +48,9 @@ object PosterEvidence {
       !ListingShape.stagesAWork(listing) && !ListingShape.billsSeveral(listing)
 
   /** The posters `listings` show, by URL. */
-  def urls(listings: Seq[Listing]): Seq[String] = listings.filter(shows).flatMap(_.poster).distinct.sorted
+  def urls(listings: Seq[Listing]): Seq[String] = urlsShown(listings.filter(shows))
+  /** The posters of `showing`, listings each of which [[shows]] its poster, by URL: [[urls]] for a caller that kept them. */
+  def urlsShown(showing: Seq[Listing]): Seq[String] = showing.flatMap(_.poster).distinct.sorted
 
   /** The nearest any of `film`'s posters comes to any of `venue`, if both hold one. */
   def nearest(venue: Seq[PosterHash], film: Seq[PosterHash]): Option[Int] =

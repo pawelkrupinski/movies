@@ -527,6 +527,27 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(model, listingOf, version = 2).decisions.head should be theSameInstanceAs first
   }
 
+  // prod 2026-11-30: a scoped tick's agreement phase took every kept verdict again, parsing each cluster's billings for
+  // the posters they show and the pieces they name — the most of the 200-330 MB each tick allocated (DE, UK). A
+  // filing elsewhere moves the version; the clusters it reached none of stand, and are read off what was kept. Here
+  // ~48 KB a standing cluster before (its billing parsed for posters and pieces), ~4.4 KB after.
+  it should "parse no stood cluster's billing again on an apply a filing elsewhere moved the version of" in {
+    val venues   = models.Cinema.all.filter(c => models.City.forCinema(c).exists(_.country == models.Country.Poland)).take(150)
+    val listings = venues.map(listing(_, "Klondike - Frauen heilen die Welt"))
+    val model    = ModelResolution.of(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)
+    val of       = listings.map(l => l.key -> l).toMap.get
+    val stage    = AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver,
+      tmdbOf = imdb => Answer.Known(Option.when(imdb == "tt16315948")(913760)), new InMemoryAgreementVerdicts,
+      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set("filmweb|title|another film")))
+    val first    = stage.apply(model, of, version = 1)
+    first.decisions.map(_.explanation.last).distinct.map(_.contains("one piece of the billing")) shouldBe Seq(true)
+    var version  = 1L
+    val bytes    = tools.costs.AllocationMeter.median() { version += 1; stage.apply(model, of, version) }
+    stage.apply(model, of, version + 1).decisions shouldBe first.decisions
+    info(tools.costs.PerformanceBudgets.AgreementStandingClusters.render(bytes))
+    tools.costs.PerformanceBudgets.AgreementStandingClusters.check(bytes)
+  }
+
   it should "come to the same decisions without reading an answer, handed the same decisions while nothing was filed" in {
     var reads = 0
     val counting = agreeing().map { case (family, answers) => family -> new FamilyAnswers {

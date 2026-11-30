@@ -113,18 +113,18 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  is unanswered: the search is a question already, and the posters its answer leads to are asked once it is
    *  (ModelInputGate's askLedTo); the id and digest key only the cluster's cache, unread. */
   private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question]): Unit =
-    posterDistances("", 0L, Seq(listing), also = None, asked,
+    posterDistances("", 0L, Seq(listing), Seq(listing).filter(PosterEvidence.shows), also = None, asked,
       candidates = (_, _, alone) => looked.flatMap(searchedFilms(alone, _)).getOrElse(Nil), hashes = sources.posters)
 
   /** The nearest each of the cluster's candidates (and `also`, the film the families agree on) comes to each of its
    *  venue posters — none where no listing shows one; `Unknown`, each poster not hashed yet noted in `asked`, while one
    *  is not. A candidate numbering another edition than a listing showing a poster is not compared
    *  ([[PosterEvidence.editionsApart]]). */
-  private[agreement] def posterDistances(id: String, digest: Long, listings: Seq[Listing], also: Option[Int],
+  private[agreement] def posterDistances(id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing], also: Option[Int],
                               asked: mutable.Set[Question],
                               candidates: (String, Long, Seq[Listing]) => Seq[Int] = candidatesOf,
                               hashes: PosterAnswers): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val urls = PosterEvidence.urls(listings)
+    val urls = PosterEvidence.urlsShown(showing)
     if (urls.isEmpty || !evidence.hasTmdb) Answer.Known(Nil)
     else {
       val venue = urls.map(url => url -> posterRead(PosterQuestion.Venue(url), hashes.venue(url), None, hashes, asked))
@@ -132,7 +132,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
       else {
         val shown: Seq[PosterHash] = venue.flatMap(_._2.answered.flatten)
         if (shown.isEmpty) Answer.Known(Nil)
-        else filmDistances(id, digest, listings, also, shown, asked, candidates, hashes)
+        else filmDistances(id, digest, listings, showing, also, shown, asked, candidates, hashes)
       }
     }
   }
@@ -140,10 +140,10 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   /** The nearest each candidate of the cluster (and `also`) comes to each venue poster `shown` — a candidate numbering
    *  another edition than a listing showing a poster left out; `Unknown`, each poster not hashed yet noted in `asked`,
    *  while one is not. */
-  private def filmDistances(id: String, digest: Long, listings: Seq[Listing], also: Option[Int], shown: Seq[PosterHash],
+  private def filmDistances(id: String, digest: Long, listings: Seq[Listing], shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash],
                             asked: mutable.Set[Question], candidates: (String, Long, Seq[Listing]) => Seq[Int],
                             hashes: PosterAnswers): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val showing = listings.filter(listing => PosterEvidence.shows(listing) && listing.poster.isDefined)
+    val showing = shows.filter(_.poster.isDefined)
     def apart(film: Int) = looked.flatMap(_.film(film).answered.flatten).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
     val films  = (candidates(id, digest, listings).filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
     val filmHashes = films.map(film => film -> posterRead(PosterQuestion.Film(film), hashes.film(film), Nil, hashes, asked))

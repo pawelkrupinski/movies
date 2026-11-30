@@ -81,10 +81,12 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  ([[ClusterVerdicts.verdictOf]]), and that verdict's take ([[AgreementTakes.verdictTake]]) — the decision as the model
    *  left it while there is none. What its take asks is noted in `pass`. */
   private def unmatched(decision: ResolverDecision, listingOf: ListingKey => Option[Listing], pass: AgreementPass): ResolverDecision = {
-    val AgreementEvidence.Cluster(id, listings, digest) = caches.clusterOf(decision, pass.keys.get(decision), listingOf)
+    val cluster = caches.clusterOf(decision, pass.keys.get(decision), listingOf)
+    import cluster.{id, listings, digest}
     pass.seen += id
     pass.shapes += digest
-    takes.verdictTake(decision, id, digest, listings, clusterVerdicts.verdictOf(decision, id, listings, digest, pass), pass)
+    takes.verdictTake(decision, cluster, caches.showing(decision, listings), clusterVerdicts.verdictOf(decision, id, listings, digest, pass),
+      pass, verdict => caches.pieceOf(decision, verdict, listings)(takes.pieceOf))
   }
 
   /** The questions `listing`'s OWN facts lead the stage to ask -- its titles' and directors' searches and the records

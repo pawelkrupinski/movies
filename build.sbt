@@ -361,12 +361,14 @@ lazy val common = (project in file("common"))
   .settings(noApiDocs)
 
 // The hand-stepped time doubles, the polling helper, the recording tick recorder, the one-country title normalizer, the property specs' base,
-// the split booking-URL row shapes, the stored-rows repository, the source-tree declaration and the refactor equivalence check (tools.Equivalence) live ONCE, in testkit, beside every other shared fake. common's
+// the split booking-URL row shapes, the stored-rows repository, the source-tree declaration, the refactor equivalence check (tools.Equivalence) and
+// the allocation meter with the budgets it is held to (tools.costs) live ONCE, in testkit, beside every other shared fake. common's
 // and identity's own specs need them too, but neither can depend on testkit (testkit depends on both), so those sources
 // are compiled into their test configs as well. A test classpath is never on another module's, so the compilations
 // never meet.
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
-  "tools/SpecTimeouts", "tools/Answered", "tools/costs/CpuMeter", "tools/RecordingTickRecorder", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
+  "tools/SpecTimeouts", "tools/Answered", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/PerformanceBudget",
+  "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
   "testsupport/SourceTrees", "tools/Equivalence").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"

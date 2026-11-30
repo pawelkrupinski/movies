@@ -34,22 +34,29 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   /** Forget the pending takes of every cluster but those `seen`. */
   def forgetAllBut(seen: collection.Set[String]): Unit = takeWaits --= takeWaits.keySet.toSet -- seen
 
+  /** Why the film the families agree on in `verdict` is none of `listings`' ([[AgreedTake.pieceOf]]): a function of the
+   *  two alone, which the pipeline keeps per model decision ([[DecisionCaches.pieceOf]]). */
+  def pieceOf(verdict: StoredVerdict, listings: Seq[Listing]): Option[String] = agreed.pieceOf(verdict, listings)
+
   /** The film the first selected fill rule takes for a cluster the families agreed on nothing for, filed with their
    *  verdict ([[ClusterVerdicts]]): the fill take's rule ([[FillTake.filledOf]]). */
   val filledOf = fills.filledOf
 
-  /** What the cluster `id` (its sorted `listings` digesting to `digest`), a model no-match, is taken as on the families'
-   *  `verdict` — the decision as the model left it while there is none. What its take asks — its posters, its finds — is
-   *  kept apart, so a take pending on them names them ([[takeWaits]]), and noted in `pass`. */
-  def verdictTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: Option[StoredVerdict],
-                  pass: AgreementPass): ResolverDecision = {
+  /** What `cluster` (its key, its sorted listings and their digest; `showing`, those whose poster speaks for its film),
+   *  a model no-match, is taken as on the families' `verdict` — the decision as the model left it while there is none.
+   *  What its take asks — its posters, its finds — is kept apart, so a take pending on them names them
+   *  ([[takeWaits]]), and noted in `pass`. */
+  def verdictTake(decision: ResolverDecision, cluster: AgreementEvidence.Cluster, showing: Seq[Listing], verdict: Option[StoredVerdict],
+                  pass: AgreementPass, pieceOf: StoredVerdict => Option[String]): ResolverDecision = {
+    import cluster.{id, digest, listings}
     val asking = mutable.Set.empty[Question]
     takeWaits -= id
     // the venue posters' distances to the cluster's candidates and to the film the families agree on, read through the
     // apply's memo, as a correction's are: each poster decoded once an apply, not once a take
-    val distances: AgreementTakes.Distances = also => candidates.posterDistances(id, digest, listings, also, asking, hashes = pass.reading.posters)
+    val distances: AgreementTakes.Distances = also => candidates.posterDistances(id, digest, listings, showing, also, asking,
+      hashes = pass.reading.posters)
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
-    val took = verdict.fold(decision)(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pass))
+    val took = verdict.fold(decision)(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pieceOf(v), pass))
     pass.asked ++= asking
     took
   }
@@ -57,9 +64,9 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   /** The take of the families' verdict on `cluster` ([[verdictTake]]): the film they agree on, unless its billing names it
    *  as one piece beside another thing, a venue poster vetoes it, the venue's synopsis refuses it, or an answer it waits
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
-  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, pass: AgreementPass): ResolverDecision = {
+  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String], pass: AgreementPass): ResolverDecision = {
     val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking) = cluster
-    agreed.pieceOf(v, listings).fold(agreed.agreedTake(decision, id, digest, listings, v, asking, distances) match {
+    piece.fold(agreed.agreedTake(decision, id, digest, listings, v, asking, distances) match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) if this.agreed.yieldsToBroadcast(listings) =>

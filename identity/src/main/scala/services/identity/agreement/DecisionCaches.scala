@@ -5,9 +5,11 @@ import services.identity.NonFilmEvents
 import services.identity.measures.{Listing, PosterEvidence, Resolution, ResolverDecision}
 
 /** What the pipeline read of each model decision, kept while the model hands that same object over ([[AgreementPipeline]]):
- *  what it was taken as ([[reused]]), its cluster's listings and their digest ([[clusterOf]]), and whether it is an event
- *  no film database holds ([[eventOf]]). The model hands over a new decision when one of its listings or a fact it reads
- *  moves, so a quiet tick reads no listing again. Each venue detail page a listing's digest reads comes from
+ *  what it was taken as ([[reused]]), its cluster's listings and their digest ([[clusterOf]]), whether it is an event
+ *  no film database holds ([[eventOf]]), its listings showing a poster ([[showing]]) and the piece of its billing its
+ *  verdict's agreed film is ([[pieceOf]]). The
+ *  model hands over a new decision when one of its listings or a fact it reads moves, so a quiet tick reads no listing
+ *  again. Each venue detail page a listing's digest reads comes from
  *  `evidence` ([[AgreementEvidence.detailMark]]). */
 private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
   /** Each model decision the pipeline took, with what it took it as: handed back as that same object while neither moved,
@@ -42,7 +44,7 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
       val listings = AgreementEvidence.sortedListings(decision, listingOf)
       val fresh    = AgreementEvidence.Cluster(key, listings,
         AgreementStage.digest(Seq(digestOf(listings).toString, decision.leaning.toString, decision.candidate.toString,
-          PosterEvidence.urls(listings).mkString("\u0001"))))
+          PosterEvidence.urlsShown(showing(decision, listings)).mkString("\u0001"))))
       digested.put(decision, fresh); fresh
     }
 
@@ -51,6 +53,30 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
     AgreementStage.digest(listings.map(l => l.sortKey + l.screenedSeason.fold("")(season => s"\u0002$season") +
       (if (l.names.isEmpty) "" else s"\u0003${l.names.##}") +
       evidence.detailMark(l)))
+
+  /** Each model decision's billing piece ([[AgreementTakes.pieceOf]]), with the verdict and listings it was read of — a
+   *  function of those two alone, kept while the decision is the same object: each apply read every kept verdict's
+   *  billing again (DE 2026-11-30: a quarter of a scoped tick's allocation). */
+  private val pieces = new java.util.IdentityHashMap[ResolverDecision, (StoredVerdict, Seq[Listing], Option[String])]()
+
+  /** `read`'s piece of `verdict` over `listings`, the decision's — read again only once either is another object. */
+  def pieceOf(decision: ResolverDecision, verdict: StoredVerdict, listings: Seq[Listing])(read: (StoredVerdict, Seq[Listing]) => Option[String]): Option[String] =
+    Option(pieces.get(decision)).collect { case (v, of, piece) if (v eq verdict) && (of eq listings) => piece }.getOrElse {
+      val piece = read(verdict, listings)
+      pieces.put(decision, (verdict, listings, piece)); piece
+    }
+
+  /** Each model decision's listings whose poster speaks for their film ([[PosterEvidence.shows]]: a billing parse of
+   *  each), with the listings they were read of, kept while the decision is the same object: every take read them
+   *  again, two or three times an apply (DE 2026-11-30: a fifth of a scoped tick's allocation). */
+  private val shown = new java.util.IdentityHashMap[ResolverDecision, (Seq[Listing], Seq[Listing])]()
+
+  /** `listings`, the decision's, that show a poster — read again only once they are another object. */
+  def showing(decision: ResolverDecision, listings: Seq[Listing]): Seq[Listing] =
+    Option(shown.get(decision)).collect { case (of, showing) if of eq listings => showing }.getOrElse {
+      val showing = listings.filter(PosterEvidence.shows)
+      shown.put(decision, (listings, showing)); showing
+    }
 
   /** Forget the listings read for `decisions`: each read again. */
   def forgetRead(decisions: Iterable[ResolverDecision]): Unit = decisions.foreach(digested.remove)
@@ -64,5 +90,7 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
     takenAs.keySet.retainAll(current)   // the model's decisions this resolution no longer holds
     digested.keySet.retainAll(current)
     events.keySet.retainAll(current)
+    pieces.keySet.retainAll(current)
+    shown.keySet.retainAll(current)
   }
 }
