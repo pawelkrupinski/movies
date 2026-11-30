@@ -10,6 +10,12 @@ package quality
  * injected clock) -- placed on its source line, the adapters' and composition roots' left out. A method holds the
  * sites on its lines (its lambdas and nested defs are its own, as MethodMeasures folds them). A `main` is a composition
  * root, never mixed.
+ *
+ * THE DOUBLE CLOCK READ (CLAUDE.md, "Read once"; docs/design/compute-then-commit.md): a production method holding two
+ * or more sites whose path to IO ends in a wall-clock read ([[ClockReads]]: an injected `Clock`'s `instant` or `millis`,
+ * a `now`, `System.currentTimeMillis`) reads the time twice in one unit of work -- a `clock-reads` row,
+ * `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, whatever its complexity. A monotonic read (`nanoTime`, a
+ * stopwatch) measures a duration and is no such read; two reads on one line count once (sites are a line's).
  */
 object MixedMethods {
 
@@ -46,6 +52,27 @@ object MixedMethods {
       else Some(Mixed(key, path, m.method.startLine, m.method.cyclomatic, held.keys.minBy(_.line)))
     }.sortBy(_.key)
   }
+
+  /** The IO calls that read the wall clock: what a unit of work reads once. */
+  val ClockReads: Seq[String] = Seq("java.time.Clock#instant", "java.time.Clock#millis", "java.time.InstantSource#instant",
+    "java.time.InstantSource#millis", "java.lang.System#currentTimeMillis")
+
+  /** Whether a site's path to IO ends in a wall-clock read: a [[ClockReads]] call or a `java.time` type's `now`. */
+  def readsClock(site: Site): Boolean = {
+    val io = site.reaches.split(" -> ").last.stripSuffix("()")
+    ClockReads.contains(io) || io.startsWith("java.time.") && io.endsWith("#now")
+  }
+
+  /** Every method reading the wall clock on two lines or more, by key, with how many (a site on the lines of two is the
+   *  innermost one's); a `main` is a composition root, left out. */
+  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
+    sites.filter(readsClock).flatMap { site =>
+      measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
+        .minByOption(_.method.lines).filter(_.method.name != "main").map(_.key)
+    }.groupMapReduce(identity)(_ => 1)(_ + _).toSeq.filter(_._2 >= 2).sorted
+
+  /** The double clock reads' rows: the limit (one read a method), then a row a method reading more. */
+  def clockReadRows(reads: Seq[(String, Int)]): Seq[String] = "limit\tclock-reads\t1" +: reads.map { case (k, n) => s"clock-reads\t$k\t$n" }
 
   /** The ratchet's rows: the limit (every mixed method needs a row), then one row a mixed method. */
   def rows(mixed: Seq[Mixed]): Seq[String] = "limit\tmixed\t0" +: mixed.map(m => s"mixed\t${m.key}\t${m.cyclomatic}")

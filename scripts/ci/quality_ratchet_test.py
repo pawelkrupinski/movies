@@ -40,6 +40,8 @@ limit\tclone-tokens\t50
 copies\ta/src/main/scala/A.scala|a/src/main/scala/B.scala\t2
 limit\tmixed\t0
 mixed\ta/src/main/scala/A.scala:A.f\t12
+limit\tclock-reads\t1
+clock-reads\ta/src/main/scala/A.scala:A.f\t2
 """
 
 
@@ -267,6 +269,12 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(mixed, "MIXED GREW", "B.scala:B.g")
         bare = self.commit({MIXED: mixed}, "a decision beside its IO")
         self.assert_fails(mixed, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
+
+    def test_a_new_double_clock_read_fails_and_its_row_lands_only_under_design(self):
+        twice = rows("clock-reads\ta/src/main/scala/B.scala:B.g\t2")
+        self.assert_fails(twice, "MIXED GREW", "clock-reads a/src/main/scala/B.scala:B.g")
+        bare = self.commit({MIXED: twice}, "a second read of the clock")
+        self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
     def test_a_mixed_row_with_the_design_trailer_passes(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")

@@ -27,6 +27,8 @@ import scala.jdk.CollectionConverters.*
  *
  *   mixed       a method performing an effect and deciding (MixedMethods: `--effects`, `sbt effectSites`' output), its
  *               cyclomatic complexity; limit 0 -- every mixed method is a row
+ *   clock-reads a method reading the wall clock on two lines or more (MixedMethods.clockReads, the same sites), how
+ *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once")
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>]]
@@ -67,7 +69,9 @@ object QualityReport {
         (measure(sources), clones.get)
       } finally cpd.shutdown()
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
-    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) })
+    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReads(measured, effectSites(effects)))
+    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
+      clockReads.toSeq.flatMap(MixedMethods.clockReadRows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
@@ -78,10 +82,13 @@ object QualityReport {
 
   /** The mixed methods of the effect sites file `effects`, and the design rules table's `mixed-cyclomatic` limit. */
   private def mixedOf(root: Path, measured: Map[String, Seq[Measured]], effects: String): (Seq[MixedMethods.Mixed], Int) = {
-    def lines(p: Path): Seq[String] = Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toSeq
-    val limit = MixedMethods.threshold(lines(root.resolve("test/resources/design-rules.tsv")))
-    (MixedMethods.of(measured, MixedMethods.sites(lines(Paths.get(effects))), limit), limit)
+    val limit = MixedMethods.threshold(linesOf(root.resolve("test/resources/design-rules.tsv")))
+    (MixedMethods.of(measured, effectSites(effects), limit), limit)
   }
+
+  private def linesOf(p: Path): Seq[String] = Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toSeq
+  /** The effect sites file `effects` (`sbt effectSites`' output). */
+  private def effectSites(effects: String): Seq[MixedMethods.Site] = MixedMethods.sites(linesOf(Paths.get(effects)))
 
   /** Every production Scala source under `root`, sorted by path. */
   def productionSources(root: Path): Seq[SourceFile] =

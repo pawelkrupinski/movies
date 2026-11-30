@@ -182,6 +182,10 @@ the push unless its commit carries `Design: <why>`.
     roots (`modules.*`, `AppLoader`, a `main`) are not sites.
   - `quality.MixedMethods` joins the sites with each method's cyclomatic number, computed by the quality module's
     scalameta measure. The rows go to `test/resources/scala-mixed-baseline.tsv`.
+  - The same sites measure read once: a method holding two or more sites whose path ends in a wall-clock read (an
+    injected `Clock`'s `instant` or `millis`, a `java.time` type's `now`, `System.currentTimeMillis`) is a
+    `clock-reads <path>:<Owner.method>` row of the same baseline, whatever its complexity, under the same `Design:`
+    trailer (`limit clock-reads 1`). A monotonic read (`nanoTime`, a stopwatch) is a duration, not counted.
   - `scripts/quality-report --out DIR` keeps `mixed-ranked.tsv`: every mixed method by module, most complex first,
     with the path by which it reaches IO. That file is the work list.
 

@@ -75,4 +75,35 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       s"worker\t2\t$path:MixedRefresher.refresh\t$path:4\t3\ta.Stamps#now -> java.time.Clock#instant (line 5)")
     MixedMethods.shortened("a -> b -> c -> d") shouldBe "a -> b -> ... -> d"
   }
+
+  "a double clock read" should "be a method reading the wall clock on two lines, whatever its complexity; a duration's reads none" in {
+    val twice = "common/src/main/scala/a/Window.scala"
+    val text =
+      """package a
+        |
+        |final class Window(clock: java.time.Clock, stopwatch: Stopwatch) {
+        |  def label(): String = {
+        |    val today = java.time.LocalDate.now(clock)
+        |    s"$today ${java.time.Year.now(clock)}"
+        |  }
+        |  def once(): String = java.time.LocalDate.now(clock).toString
+        |  def timed(): Long = {
+        |    val start = stopwatch.nanos()
+        |    stopwatch.nanos() - start
+        |  }
+        |}
+        |""".stripMargin
+    val reads = Seq(MixedMethods.Site(twice, 5, "a.Window#label", "java.time.LocalDate#now"),
+      MixedMethods.Site(twice, 6, "a.Window#label", "a.Years#of -> java.time.Clock#instant"),
+      MixedMethods.Site(twice, 8, "a.Window#once", "java.time.LocalDate#now"),
+      MixedMethods.Site(twice, 10, "a.Window#timed", "a.Stopwatch#nanos -> java.lang.System#nanoTime"),
+      MixedMethods.Site(twice, 11, "a.Window#timed", "a.Stopwatch#nanos -> java.lang.System#nanoTime"))
+    val found = MixedMethods.clockReads(QualityReport.measure(Seq(QualityReport.SourceFile(twice, text))), reads)
+    found shouldBe Seq(s"$twice:Window.label" -> 2)
+    MixedMethods.clockReadRows(found) shouldBe Seq("limit\tclock-reads\t1", s"clock-reads\t$twice:Window.label\t2")
+  }
+
+  it should "leave out a composition root's main" in {
+    MixedMethods.clockReads(measured, Seq(23, 24).map(site)) shouldBe empty
+  }
 }
