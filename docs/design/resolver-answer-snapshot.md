@@ -1,0 +1,294 @@
+# Deciding over an answer snapshot (design, 2026-11-30)
+
+The owner decided on 2026-11-30 to plan this as a design project: the identity resolver stops asking its lookups while
+it decides, and decides over a frozen snapshot of answers instead. The owner also asked what problem this solves. This
+page answers that first, with evidence, then gives the design, how to prove it equivalent, and the stages.
+
+Status: design only. Nothing here is implemented. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
+
+## 1. The problem, with evidence
+
+### How the resolver reads answers today
+
+A decision reads its inputs through `IdentityLookups` (search answers, film records with their release day, cast and
+overview, venue detail pages) and, in the agreement stage, through `FamilyAnswerStore` (family sources, posters,
+catalogue). In the worker, the lookups are a chain of wrappers:
+
+- `TrackedLookups` names each question to `ObservationReads` while it is asked, prefetches on `identityPrefetchPool`,
+  keeps a thread-local holding per prefetch, and shares an ask in flight between threads (`once`).
+- `StoredFirstLookups` answers from the store, and on a gap asks TMDB or IMDb live, files the answer and reads it back.
+- `StoredTmdbLookups` reads Mongo, from a prefetch's batched holding when there is one, else one document at a time.
+
+Stage A of a resolve already gathers its questions up front (`CandidateGeneration`: pages, then queries, then the
+records of every hit, A1 in `IdentityResolver`). But several of those reads are lazy: `records`, `recorded` and
+`context` are `lazy val`s, and `candidateOf` reads a record live through `filedSince`. They run the first time a
+decision touches them, which is in the middle of `ClusterVoting`, `Families`, `FamilyScope` or `ConstraintEdges`. Three
+more readers keep their own copies: `LiveCorpus` (the corpus context every region resolve reads), each region's
+`CandidateGeneration`, and the agreement stage (`AgreementEvidence`, `FamilyLookups`, `AgreementPass.Read`).
+
+### (a) Answers can change during one decision: REAL, rare, seen in production and on Main
+
+A single `CandidateGeneration` memoizes each answer it reads (`answers`, `details`, `held`), so one resolve's stage A
+reads one version of each question. A model batch has three readers, though, and they read at different moments:
+
+1. **The corpus context against the region.** `LiveCorpus` read an answer at link or refresh time. The region resolve
+   reads the same question again (`CandidateGeneration.ask`, `filedSince`). If a filing lands in between, the decision
+   combines two versions: the context's ranked answers and records, and the region's own hits.
+2. **A live ask inside a decision.** On a store gap, `StoredFirstLookups.storedFirst` fetches from TMDB, files the
+   answer and reads it back while the resolve runs. Whether it asks at all depends on `QuestionMemory`'s backoff, which
+   depends on the clock (`asks.due`). The filing changes the store that other regions, running at the same time, are
+   reading.
+3. **A prefetch against an ask one by one.** `StoredTmdbLookups` serves a prefetched document as it was when it was
+   batch-read, and reads anything else when it is asked. A record whose two responses are filed separately can be
+   prefetched half-filed. The comment in `StoredTmdbLookups.film` covers this case.
+4. **The agreement stage re-reads to compare.** `AgreementEvidence.reread` and `digestNow` read `FamilyAnswerStore`
+   again to check a receipt. `AgreementPass.Read` memoizes posters and programmes for one apply, but not `titled`,
+   `directedBy` or `fresh`.
+
+The evidence that this happens and costs takes:
+
+- **Main #2712, #2716, #2717** (fixed by ade4be4d81 and 2349b62c12, 2026-11-20). In `HardClusterConvergence`'s UK outage
+  pass, a model drain fell inside the recovery fill round. A family's resolve asked a film's record for itself
+  (`CandidateGeneration.records`, via `CopiedTitleDenial`) and got it live. Meanwhile `LiveCorpus.records` kept the
+  `Unknown` it had read before, and the filing was excused from waking it. So the two readers held two versions of the
+  same record, permanently. 359 UK records stayed gaps, the fill re-asked 718 responses every round, and Odeon Cabot
+  Circus's "Catching Fire (2026)" took the wrong film. It failed 1 run in 8.
+- **KINOWO-35** (worker-uk, 2026-11-16, fixed by ce2c3d9c93). A release on one thread cleared the holding another
+  thread's prefetch was loading. The drain threw, and the model rebuilt from its store.
+- **bd250e9980** (2026-11-05). Two regions asked one question at once. The second ask's `ObservationReads.asking`
+  forgot the keys the first had read, so a later change to them woke nothing.
+
+Each fix was local: a wake rule, a holding swap, an in-flight share. The cause is the same in all three: when an answer
+is read depends on how the decision runs.
+
+**The drift backlog and slices are not explained by this.** The 6 open rows of `identity-flip-backlog.tsv` are the
+Ratzeburg Grinch family (5 rows: `ClusterVoting.familyMajority` near 50/50, which is a rule-side contest) and the UK
+"PFF: Hen" population walk. Both are population or rule shapes, not answer timing. The drift harness cannot show this
+problem by construction: its `Gate` releases answers only between steps, each release with its event. The prototype
+(section 5) confirms it. Over all 35 slices, 0 of 111,104 reads inside a resolve saw a different version from the
+context's earlier read of the same question, and no resolve read two versions of one answer. So the problem lives
+where production differs from the harness: concurrent filings, live asks, and threads.
+
+### (b) The same question asked several times in one resolve: NOT a real problem
+
+Measured over all 35 drift slices, seed 1 (section 5): 142,555 asks inside 4,062 resolves, about 35 a resolve. Only
+3,006 of them (2.1%) repeat a question within the same resolve. All the repeats are searches, at most 14 times for one
+question. Records and pages never repeat, because the memos hold. The repeats are the three readers above, each with
+its own memo (`CandidateGeneration.ask`, a `LiveCorpus` link, `AgreementEvidence.candidates`). Across the model's life
+the counts are much larger: each question is asked in 19.8 resolves on average (at most 264), and outside resolves
+75,691 asks cover 5,846 questions. But that is re-resolution, which is by design, and the prefetch and memo layers
+already absorb its cost. A snapshot removes the cross-layer repeats as a side effect. It is not a reason to do this
+work.
+
+### (c) Decisions cannot be replayed without the lookup machinery: PARTLY real
+
+Replay works today, but it takes a large set of tools: `RecordingLookups` and `LookupLedger` to learn what a family
+read, `FamilyIndex.ReplayLookups` to answer from it, `ReadSetClosureSpec` to prove the recording missed no read,
+`MemoLookups`, the drift harness's `Gate`, `FillingLookups`, `StubIdentityLookups`, `ProdLookupInputs` and
+`WhatIfAnswers`. 82 test, it and fixture sources use `IdentityLookups`. A decision's inputs are never a value you can
+hold. They are whatever the wrapper chain answered while it ran, so every replay rebuilds that chain.
+`FamilyIndex.Recorded` (members, context reads, and `answers: Map[Dependency, Answer]`) is already a snapshot in all
+but name, built after the fact.
+
+### (d) The mixed rows: REAL, and countable
+
+`scripts/quality-report --out` was run at 977f8584e, and every identity row's effect chain was classified from
+`effects.tsv`. Of the 107 identity `mixed` rows:
+
+| Reaches IO through | Rows | Where |
+|---|---:|---|
+| `IdentityLookups` (TMDB, IMDb, venue pages) | 52 | the resolver core: `ClusterVoting` 7, `ConstraintEdges` 5, `SourceCannotLinks` 4, `Families` 3, `ResolverDecisions` 3, `ClusterDecisionFacts` 3, `FamilyScope` 2, `Deciding` 2, ... |
+| `FamilyAnswerStore` and the agreement's answers | 30 | `AgreementEvidence` 7, `AgreementCandidates` 6, `ClusterVerdicts`, `Catalogue`, `FamilyVerdicts`, `VenueListings`, `PosterCorrection`, ... |
+| the clock | 14 | slots, projection indexing, verdict stamps |
+| other stores, executors and triggers | 11 | `VerdictIndex` (5), staging, film-id counters, `Regions`, `EventTrigger` |
+
+So 82 rows are answer reads, which confirms the brief's "about 80". The 52 resolver-core rows reach IO through only
+four entry points: the lazy `CandidateGeneration.records`, `recorded` and `context` (each a chain that ends in
+`TrackedLookups.prefetch`'s `invokeAll`), `candidateOf → filedSince`, and `pagePending` / `detailOf`. A decision
+method is "mixed" because the first touch of a lazy value does IO, not because the method itself fetches anything.
+
+### (e) The prefetch executor's complexity: REAL, and the source of three bugs
+
+`TrackedLookups` is 125 lines of thread-locals, an in-flight map with `CompletableFuture`s, a lock around the inner
+prefetch, and per-kind stopwatches. `StoredTmdbLookups.prefetch` and its `Holding` add another 100 or so, and
+`ObservationReads.asking` attributes store reads to a question through dynamic scope. All of this exists to recover
+batching that the call shape loses: a decision asks one question at a time, so the adapter must guess the batch ahead
+(`prefetch`) and serve the asks that follow. Three concurrency fixes in three weeks (bd250e9980, ce2c3d9c93,
+2349b62c12 with ade4be4d81) were in this layer.
+
+### Ranking
+
+1. **(a) answers moving under a decision.** Rare, but it produced a wrong take, 359 permanent gaps and a production
+   crash. Fixes so far have been case by case.
+2. **(e) the prefetch machinery.** It has the same root cause and has been the place where those bugs lived.
+3. **(d) 82 mixed rows.** Real and measurable, though the measure follows from (a) and (e) more than it causes harm on
+   its own.
+4. **(c) testability.** Partly solved today, at the price of a set of wrappers.
+5. **(b) repeated questions.** Not a problem: 2.1% within a resolve, all searches, already memoized.
+
+## 2. The design
+
+### Question rounds
+
+A decision is a pure function of a value: `decide(listings, inputs, snapshot): Outcome`. The orchestrator runs
+compute-then-commit (`docs/design/compute-then-commit.md`) in rounds:
+
+1. **Gather.** A pure function lists the questions the next step needs: `questions(listings, snapshot): Set[Question]`.
+2. **Fetch.** One adapter call answers all of them: `AnswerSource.fetch(questions): AnswerSnapshot`. This call does the
+   batching, parallelism, live asks on gaps, the question memory's backoff, and the attribution of store document keys
+   to each question. It is the only effect.
+3. **Decide.** Purely, over the merged snapshot.
+4. **Repeat** when deciding needs questions the snapshot does not hold. A read outside the snapshot returns `Missing`,
+   which is distinct from `Unknown` ("asked, no answer yet"). The decide step records it, and the orchestrator fetches
+   those questions and decides again. The round count is bounded (4 for the resolver core: pages, searches, records,
+   records reached through the context; more for the agreement's family walks) and counted as a metric. A miss after
+   the last round fails a spec and is counted in production.
+
+For the resolver core, the rounds are the ones `CandidateGeneration` already runs: pages (with `hasDetail`), then
+searches, then the records of every hit. The change is that these become eager rounds before any decision, not lazy
+values touched in the middle of one. `filedSince` becomes the fourth round: the records of a region's own hits that the
+context does not hold, a set that is known before deciding.
+
+### What the snapshot holds
+
+`AnswerSnapshot` is an immutable map keyed by the `Dependency` kinds identity-no-drift already uses. Every value is an
+`Answer` (`Known`, `Unknown` or `Failed`), and the snapshot also carries the read ledger:
+
+| Key | Value | Read today by |
+|---|---|---|
+| `Lookup(Tmdb, Answer, Candidate(query))` | the hits | `CandidateGeneration.ask`, `LiveCorpus.link` |
+| `Lookup(Tmdb, Answer/Release/Cast/Overview, FilmRecord(id))` | record, day, cast, overview | `records`, `filedSince`, `AgreementEvidence` |
+| `Lookup(Venues, Answer, VenuePage(key))` and the page's presence | detail facts | `detailOf`, `pagePending`, `LiveCorpus.derive` |
+| `Answer(family question)` | family hits, records, showings | `FamilyLookups`, `AgreementEvidence.familyAnswer` |
+| posters, catalogue | hashes, links | `AgreementPass.Read`, `Catalogue` |
+| `Attempted(question)`, given up | `Known(bool)` | `QuestionMemory` via `StoredFirstLookups` |
+| `Year` | `Known(year)` | the clock |
+| ledger: question → store keys read | strings | `ObservationReads.asking` today |
+
+It also records where it was taken: the answer feed's position when the fetch began. Every filing after that position
+reaches the model as an event, which the next batch handles.
+
+### Incremental state and caches
+
+The incremental model works in batches (`IncrementalResolver.batch(seen, gone, answered)`). Each batch gets one
+snapshot, shared by the `LiveCorpus` refresh and every region resolved in the batch, on every thread. This one rule
+closes the #2717 class structurally: the corpus and the region cannot hold two versions, because both read the same
+value.
+
+- **`LiveCorpus`** stays as it is: a cache of a pure function of the listings and the answers, so `LiveCorpusSpec`'s
+  equality with `CorpusContext.of` still holds. It reads the batch's snapshot instead of calling the lookups.
+- **The per-resolve memos** (`answers`, `details`, `held`, `records`), the prefetch holdings, `MemoLookups` and
+  `AgreementPass.Read` become the snapshot, and are deleted.
+- **`ObservationReads`** is filed in the commit step, from the snapshot's ledger and the read set each family's decision
+  reports. That is data, not a thread's dynamic scope, so the `asking` race in bd250e9980 cannot happen.
+- **Memory.** One snapshot is alive per batch, and it is dropped after commit. A take-up streams its regions in slices
+  of one round set each, as the prefetch does today, because holding documents too long once cost UK's take-up 72% of
+  its time in full GCs (857aa5ac76).
+- **The agreement stage** follows the same shape for each apply: questions, then fetch, then decide over
+  `AgreementSnapshot`, then commit verdicts, waits and wanted questions. Its budgets (`fresh`, `backfill`) are not
+  answers. They stay incremental state, audited as now.
+
+### Effect on drift and the differential gate
+
+- **No-drift principle.** Inputs or caches only: the snapshot is the inputs made into a value. A receipt becomes the
+  snapshot restricted to a family's read set, digested by `Dependency.digest`, so recording and comparing still go
+  through one function.
+- **The differential gate does not change.** Head and base each replay their fixed seeds. The `Gate` that withholds a
+  share of answers becomes an `AnswerSource` that withholds the same share at fetch, drawn per question id
+  (`Share.filed`), so the scenario guard compares the same draws. A head asking one more question still draws only
+  that question's number.
+- **The harness gets closer to production, not further.** Production's batches will read one version, as the
+  harness's already do. The gap that let #2712 through (concurrent filings that the harness never makes) closes on the
+  production side.
+- **Replay can use the same snapshot.** A drift slice is "every answer the incremental sequence reads", which is a
+  union of batch snapshots. `FamilyIndex.Recorded` and `replayAlone` take an `AnswerSnapshot` directly, and
+  `RecordingLookups`, `LookupLedger` and `ReplayLookups` go. A new option follows: the worker could log each batch's
+  snapshot digest beside its take changes, so a production flip found by `scripts/flip-timeline` can be cut as a slice
+  of exactly the answers that batch read, not of the mirror's later state.
+
+## 3. Equivalence plan and risks
+
+Every stage moves no take on the harness's inputs, where answers do not change mid-batch. A stage that moves a take is
+wrong. Per stage:
+
+- **Unit and spec layers:** `IncrementalWholeEquivalenceSpec`, `LateInputEquivalenceSpec`,
+  `ScopedProjectionEquivalenceSpec`, `LiveCorpusSpec`, `IdentityResolverCasesSpec`, `IdentityResolverPropertiesSpec`,
+  `FamilyIndexCompletenessSpec`, `ReadSetClosureSpec`, `DependencyIndexSpec`, `NoDecisionKeyedByMutableIdSpec` and the
+  teeth tests. `Mutation.LazyLookups` is restated as "a question gathered conditionally on another's answer" and must
+  still be caught.
+- **A new spec, `OneVersionPerBatchSpec`:** an `AnswerSource` whose answer to a question changes after the first fetch
+  (a filing mid-batch, as in #2717). It asserts that every reader in a batch sees one version and that the filing wakes
+  the next batch. It must fail at the base, which makes it the stage's fail-before test.
+- **`tools.Equivalence.assertEquivalent`:** the frozen copy of the lazy path against the snapshot path, over
+  `FamilyIndex`'s recorded families, byte for byte, with a deliberately broken reading caught first.
+- **Drift slices:** `IdentityDriftSlicesSpec`, all 35 slices on 12 seeds, plus `PopulationMonotonicitySpec`.
+- **What-if, all five countries:** `scripts/identity-what-if de pl uk us es` from the stage's head, expecting 0 moved
+  model takes. That is minutes a country against the mirror.
+- **Drift seeds and convergence:** `scripts/identity-drift-ci` on the gate seeds of `drift-gate-seeds.tsv`, and
+  `scripts/identity-measure --full` (convergence, the takes rows, `HardClusterConvergence` including the UK outage
+  pass that #2712 failed). Main runs these after landing too.
+- **A/A:** stage 5 touches the drift harness, so its push runs the `takes-drift-aa` and `takes-aa` rows.
+
+Risks:
+
+- **Over-fetch.** Laziness avoided some reads: a region resolve never builds `records`, and reads the context's. Eager
+  rounds must gather the same set (the region's own hits minus the context's), not every hit. Measure it with
+  `TrackedLookups.render`'s counts before and after, per take-up.
+- **More fetch rounds.** A question the gather function misses costs a round, not a wrong answer. The miss counter
+  shows it, and specs assert 0 misses on the fixture corpus.
+- **Live asks move earlier.** They move from inside a decision into the fetch step, with the same `QuestionMemory`
+  backoff. A take-up then asks all its gaps before deciding, where today some asks happen only if a decision touches
+  them. Bound it with the live-ask budget the fill already has.
+- **Agreement re-read semantics.** `reread` compares a receipt against the store now. Against a snapshot it compares
+  against the batch's fetch, which is the same thing one fetch earlier. The validation counts
+  (`FullValidationEvery`) must not change.
+- **The scope is large.** 82 rows across about 30 classes. Stages keep each push reviewable.
+
+## 4. Staged migration
+
+Each stage lands on its own, green, with the checks above. The stages run in this order:
+
+| Stage | What | Lands as | Estimate |
+|---|---|---|---|
+| 0 | A permanent counter, the section 5 probe made production-safe: asks, repeats and versions per batch, as gauges (`kinowo_identity_batch_reads`). It gives prod's numbers for (a) and (b), which the harness cannot. | metrics plus a spec | 1 day |
+| 1 | `AnswerSnapshot` and `AnswerSource` values. Make `CandidateGeneration`'s rounds eager, with `filedSince` as round 4, behind an `IdentityLookups` adapter over the snapshot that is lenient (a miss is asked and counted). Resolver core only. The ~52 lookup rows fall. | refactor, 0 moved takes | 3 days |
+| 2 | One snapshot per model batch, shared by `LiveCorpus` and the regions. Replace `TrackedLookups`' prefetch, in-flight and thread-local machinery with the fetch adapter. File `ObservationReads` from the ledger at commit. Carries `OneVersionPerBatchSpec`. | the structural fix of (a) and (e) | 4 days |
+| 3 | Strict mode: decision classes take `AnswerSnapshot`, not `IdentityLookups`. A miss fails specs. Remove `Mutation.LazyLookups` in favour of the restated teeth test. | refactor | 2 days |
+| 4 | The agreement stage per apply: `AgreementSnapshot` over family answers, posters and catalogue. `AgreementPass.Read` and the `reread` store calls go. The ~30 answer rows fall. | refactor | 5 days |
+| 5 | The harness: `Gate`, `MemoLookups`, `RecordingLookups`, `LookupLedger` and `FamilyIndex.ReplayLookups` become `AnswerSource` and `AnswerSnapshot`. Drift slices stored as snapshots. Optionally, batch snapshot digests in prod's take-change log. | harness change with the A/A rows | 3 days |
+
+Stage 1 goes first: it is the smallest, it moves the most rows, and it builds the types every later stage uses. Stage
+2 is the one that fixes the problem in section 1, so it follows directly. Stage 0 can run in parallel with stage 1.
+
+Total: about 18 agent-days. Each stage also needs a what-if over five countries (about 10 minutes) and a
+convergence measure on CI (1 to 4 hours of runner time), with Main's runs after each landing.
+
+## 5. Prototype measurement (2026-11-30)
+
+A temporary probe, not committed, measured the drift slices at 977f8584e. These were the changes:
+
+- `ResolveStages` marked a resolve's start, and `IdentityResolver.run` marked its end, in a thread-local.
+- `IdentityDrift.memo` wrapped the replay's lookups in a counting `ForwardingIdentityLookups`. For each ask it recorded
+  the question, the answer's hash, the asking site (the first `services.identity` frame), and whether a resolve frame
+  (`ResolverRun`, `ResolveStages`, `CandidateGeneration`) was on the stack.
+- A driver ran `IdentityDrift.SliceRun(dir).run(Seq(1), 15)` over every slice under
+  `test/resources/fixtures/drift-slices/` (35 slices, 64 s).
+
+| Measure | Value |
+|---|---:|
+| resolves that asked anything | 4,062 |
+| asks inside resolves | 142,555 (35 a resolve) |
+| ...of which repeat a question within the same resolve | 3,006 (2.1%), all searches, at most 14 for one question |
+| resolves that read two versions of one answer | 0 |
+| in-resolve reads with an earlier outside read of the same question | 111,104, of a different version: 0 |
+| asks outside resolves (the corpus context, the agreement stage) | 75,691 over 5,846 questions |
+| resolves asking each question, over the replay | mean 19.8, max 264 |
+
+The largest ask sites were: `AgreementEvidence.film` 29,094 and `.detail` 25,365 (both inside the agreement's family
+resolves), `CandidateGeneration.records` 24,337, `.detailOf` 21,698, `.ask` 18,251, `AgreementEvidence.reread` 21,559
+(14,127 records and 7,432 searches), and `LiveCorpus` links 28,220.
+
+The probe answers the harness-side questions only. On the harness's inputs, the lazy path already reads one version.
+That is why every stage must move no take there. It also shows what the harness cannot measure: production's
+concurrent filings. Stage 0 measures those.

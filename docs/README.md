@@ -38,6 +38,10 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 - [design/compute-then-commit.md](design/compute-then-commit.md) — the rule that effects live only in adapters and
   business logic is pure (read, decide, write), with three worked examples (a refresher, a batch plan, a claim) and
   how the `mixed` rows are measured in every language (Scala: `sbt effectSites` + `quality.MixedMethods`).
+- [design/resolver-answer-snapshot.md](design/resolver-answer-snapshot.md) — the identity resolver deciding over a
+  frozen answer snapshot instead of lazy lookups: the problem with evidence (answers moving under a decision, Main
+  #2712/#2716/#2717; 82 of 107 identity `mixed` rows; the prefetch machinery's bugs; repeats measured at 2.1%), question
+  rounds, equivalence plan and six staged steps (design, 2026-11-30).
 - [design/mongo-store-abstraction.md](design/mongo-store-abstraction.md) — one keyed store (`tools.KeyedStore`) over
   Mongo and memory: segregated reader/writer/once/bulk/counter interfaces, TTL and counter semantics, migration order.
 - [design/identity-resolver.md](design/identity-resolver.md) — the identity resolver: §1–18 historical design and
