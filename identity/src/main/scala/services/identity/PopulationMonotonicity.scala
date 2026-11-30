@@ -112,7 +112,7 @@ object PopulationMonotonicity {
    *  the corpus beside them). */
   final class Subsets(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
     val generation  = new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations, lazyLookups = false)
-    private val without = new Without.Index(generation.nodes)
+    private val without = new Without.Index(generation)
     def resolve(family: Set[ListingKey], present: Seq[Listing]): Resolution =
       IdentityResolver.resolveWith(present, lookups, normalizer, inputs.calibration, IdentityResolver.Mutation.None, inputs.pins,
         inputs.decorations, Some(without(generation.context, family -- present.map(_.key))))
@@ -160,7 +160,7 @@ object PopulationMonotonicity {
     val started    = stopwatch.start()
     val all        = listings.sorted.distinctBy(_.key)
     val subsets    = new Subsets(all, lookups, normalizer, inputs)
-    val nodeOf     = subsets.generation.nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
+    val nodeOf     = subsets.generation.nodeOfListing
     val families   = all.groupBy(l => whole.familyOf.getOrElse(l.key, -1)).toSeq.filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => focus(l.key)) }.sortBy(_._1)
     val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)
     // a family is walked only when it starts inside the budget; none when it does not
@@ -209,10 +209,10 @@ object PopulationMonotonicity {
    */
   object Without {
     /** The corpus's nodes, indexed for [[Without]]: each title key's entries by listing, and each listing's node. */
-    final class Index(nodes: Seq[EvidenceNode]) {
+    final class Index(generation: CandidateGeneration) {
       private[PopulationMonotonicity] val groups: Map[String, Seq[(ListingKey, (String, MeasuredListing))]] =
-        nodes.flatMap(node => node.listings.map(l => CorpusContext.titleOf(node) -> (l.key, Backer.of(l) -> node.evidence.measured))).groupMap(_._1)(_._2)
-      private[PopulationMonotonicity] val nodeOf: Map[ListingKey, EvidenceNode] = nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
+        generation.nodes.flatMap(node => node.listings.map(l => CorpusContext.titleOf(node) -> (l.key, Backer.of(l) -> node.evidence.measured))).groupMap(_._1)(_._2)
+      private[PopulationMonotonicity] val nodeOf: Map[ListingKey, EvidenceNode] = generation.nodeOfListing
       def apply(context: CorpusContext, absent: Set[ListingKey]): CorpusContext =
         if (absent.isEmpty) context else new Without(context, absent, this)
     }

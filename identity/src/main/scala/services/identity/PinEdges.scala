@@ -7,9 +7,7 @@ import services.identity.vocabulary.{FamilyClosure, ResolverEdge}
 /** The pins' own edges between a family's nodes ([[ConstraintEdges]]), and which derived edges they leave standing. */
 private[identity] final class PinEdges(scoring: CandidateScoring) {
   import scoring.pins
-  import scoring.generation.{nodeById, nodes}
-
-  private val nodeOfListing: Map[ListingKey, EvidenceNode] = nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
+  import scoring.generation.{nodeById, nodeOfListing}
 
   /** The pins' own edges between `members`, each node's film given by `filmOf`. */
   def of(members: Seq[EvidenceNode], filmOf: String => Option[Int]): Seq[ResolverEdge] = {

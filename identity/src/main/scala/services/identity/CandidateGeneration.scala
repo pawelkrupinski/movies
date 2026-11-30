@@ -2,6 +2,7 @@ package services.identity
 
 import scala.collection.mutable
 
+import models.ListingKey
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, FallbackIds, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PinConstraints, TitleDecorations}
 import services.titles.TitleForms
@@ -33,6 +34,8 @@ private[identity] final class CandidateGeneration(ordered: Seq[Listing], lookups
     .map(group => new EvidenceNode(group.head._2, group.map(_._1).sorted))
     .sortBy(_.id)
   val nodeById = nodes.map(node => node.id -> node).toMap
+  /** Each listing's node. */
+  lazy val nodeOfListing: Map[ListingKey, EvidenceNode] = nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
 
   val queriesOf: Map[String, Seq[CandidateQuery]] = nodes.map(node => node.id -> CandidateQueries.of(node.evidence)).toMap
   val answers = mutable.HashMap.empty[CandidateQuery, Answer[Seq[Hit]]]
