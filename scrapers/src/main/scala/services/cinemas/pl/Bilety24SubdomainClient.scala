@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.util.Try
 
 import models.*
-import services.cinemas.common.{CinemaScraper, ListingPages, ScrapeHorizon}
+import services.cinemas.common.{ListingPages, ScrapeHorizon, SingleSiteScraper}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -39,10 +39,9 @@ class Bilety24SubdomainClient(
   override val cinema: Cinema,
   today:        => LocalDate,
   titles:       TitleNormalizer
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(repertuarUrl)
-  override def sourceUrl: Option[String] = Some(repertuarUrl)
+  protected def siteUrl: String = repertuarUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val sep = if (repertuarUrl.contains("?")) "&" else "?"

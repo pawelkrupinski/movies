@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
-import services.cinemas.common.{AgeRating, CinemaScraper, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies, SingleSiteScraper}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -63,14 +63,13 @@ class TicketsolveClient(
   client: String,
   override val cinema: Cinema,
   today:  => LocalDate
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import TicketsolveClient._
 
   private val feedUrl = TicketsolveClient.feedUrl(client)
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(feedUrl)
-  override def sourceUrl: Option[String] = Some(feedUrl)
+  protected def siteUrl: String = feedUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = parse(HttpRead.page(http, feedUrl), cinema, today)
 }

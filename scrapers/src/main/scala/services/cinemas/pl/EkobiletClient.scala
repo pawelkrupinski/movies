@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.Whitespace.collapsedSpaces
@@ -66,14 +66,13 @@ class EkobiletClient(
   slug:   String,
   override val cinema: Cinema,
   today:  => LocalDate
-) extends ChunkedCinemaScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
 
   import EkobiletClient._
 
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
   // The venue's public landing page — the same URL fetch() reads its listing from.
-  override def sourceUrl: Option[String] = Some(s"$BaseUrl/$slug")
+  protected def siteUrl: String = s"$BaseUrl/$slug"
 
   // Each venue is standalone (no chain), so the dedup/freshness scope is the
   // cinema's own slug. (Two venues never share a film's detail page — the URL is

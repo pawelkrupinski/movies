@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import models.*
 import services.cinemas.common.ScrapeImages
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter}
+import services.cinemas.common.{OnlyMovieEventsFilter, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -24,10 +24,9 @@ import tools.{HttpFetch, HttpRead}
  * to tell it apart, the same risk [[KinoZaciszeClient]] guards against.
  */
 class KinoNowaFalaClient(http: HttpFetch, override val cinema: Cinema = KinoNowaFalaGizycko)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoNowaFalaClient.RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(KinoNowaFalaClient.RepertoireUrl)
+  protected def siteUrl: String = KinoNowaFalaClient.RepertoireUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     KinoNowaFalaClient.parse(HttpRead.page(http, KinoNowaFalaClient.RepertoireUrl), cinema)

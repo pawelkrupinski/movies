@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{CinemaScraper, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -19,7 +19,7 @@ import tools.{HttpFetch, HttpRead}
  * carries an absolute `data-showtime-date` (YYYYMMDD) + time + biletyna link).
  * Everything needed is on the one page — no detail fetches.
  */
-class SwitClient(http: HttpFetch) extends CinemaScraper {
+class SwitClient(http: HttpFetch) extends SingleSiteScraper {
 
   val cinema: Cinema = KinoSwit
 
@@ -29,8 +29,7 @@ class SwitClient(http: HttpFetch) extends CinemaScraper {
   private val DirectorPat = """(?i)reżyseria:\s*([^•|<]+)""".r
   private val DetailLinkPat = """window\.location='([^']+)'""".r
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ListingUrl)
-  override def sourceUrl: Option[String] = Some(ListingUrl)
+  protected def siteUrl: String = ListingUrl
 
   def fetch(): Seq[CinemaMovie] =
     Jsoup.parse(HttpRead.page(http, ListingUrl)).select("div.cks-movie-card").asScala.toSeq.flatMap(parseCard)

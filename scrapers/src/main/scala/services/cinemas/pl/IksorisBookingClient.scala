@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{CinemaScraper, SlotsToMovies, BookedScreening, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{SlotsToMovies, BookedScreening, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -69,10 +69,9 @@ final case class IksorisBookingPage(origin: IksorisOrigin, eventGroup: Int = 1) 
  * only opens a film's page about a week ahead, so the listing is short but
  * complete for what can be booked.
  */
-class IksorisBookingClient(http: HttpFetch, page: IksorisBookingPage, override val cinema: Cinema) extends CinemaScraper {
+class IksorisBookingClient(http: HttpFetch, page: IksorisBookingPage, override val cinema: Cinema) extends SingleSiteScraper {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(page.origin.value)
-  override def sourceUrl: Option[String] = Some(page.url)
+  protected def siteUrl: String = page.url
 
   def fetch(): Seq[CinemaMovie] = IksorisBookingClient.parse(HttpRead.page(http, page.url), page, cinema)
 }

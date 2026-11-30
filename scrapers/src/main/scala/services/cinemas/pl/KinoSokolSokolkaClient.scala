@@ -11,7 +11,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{CinemaScraper, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -39,12 +39,11 @@ import tools.{HttpFetch, HttpRead}
  * so the non-movie title filter is mixed in.
  */
 class KinoSokolSokolkaClient(http: HttpFetch, override val cinema: Cinema = KinoSokolSokolka)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import KinoSokolSokolkaClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val series = parseGrid(HttpRead.page(http, RepertoireUrl))

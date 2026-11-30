@@ -10,7 +10,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
@@ -34,10 +34,9 @@ import tools.{HttpFetch, HttpRead}
  * Titles are shouted (`LALKA`) and run through [[ScraperParse.sentenceCase]].
  */
 class KinoParczewClient(http: HttpFetch, override val cinema: Cinema = KinoParczew)
-    extends CinemaScraper {
+    extends SingleSiteScraper {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoParczewClient.HomeUrl)
-  override def sourceUrl: Option[String] = Some(KinoParczewClient.HomeUrl)
+  protected def siteUrl: String = KinoParczewClient.HomeUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val filmUrls = KinoParczewClient.filmLinks(HttpRead.page(http, KinoParczewClient.HomeUrl))

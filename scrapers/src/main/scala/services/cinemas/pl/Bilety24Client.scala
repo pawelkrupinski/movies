@@ -6,9 +6,9 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, FilmDetail, VenueCredits}
+import services.cinemas.common.{ChunkedCinemaScraper, FilmDetail, VenueCredits}
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -31,12 +31,11 @@ class Bilety24Client(
   override val cinema: Cinema,
   listingPath: String = "/repertuar/",
   titles:      TitleNormalizer
-) extends ChunkedCinemaScraper {
+) extends ChunkedCinemaScraper with SingleSiteScraper {
 
   private val EventLinkPat = """/wydarzenie/\?id=(\d+)""".r
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
-  override def sourceUrl: Option[String] = Some(baseUrl)
+  protected def siteUrl: String = baseUrl
 
   /** The repertoire page links one `/wydarzenie/?id=N` per event = one chunk per
    *  event. */

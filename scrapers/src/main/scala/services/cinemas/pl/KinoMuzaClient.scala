@@ -8,15 +8,15 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
 class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
                      titles: TitleNormalizer)
-  extends CinemaScraper with DetailEnricher with OnlyMovieEventsFilter {
+  extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
 
   val cinema: Cinema = KinoMuza
   private val RepertoireUrl = "https://www.kinomuza.pl/repertuar/"
@@ -39,8 +39,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
   // cinemas this detail is display-only — the listing already carries the TMDB
   // hints (director/year) — so `defersTmdbResolution = false` keeps TMDB
   // resolution immediate rather than waiting on the detail fetch.
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = parseHtml(HttpRead.page(http, RepertoireUrl))
 

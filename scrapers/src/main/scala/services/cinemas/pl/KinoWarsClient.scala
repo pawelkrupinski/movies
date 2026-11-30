@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -44,12 +44,11 @@ import tools.{HttpFetch, HttpRead}
  * listing ("Królowe życia - spektakl") are left to [[NonMovieEventClassifier]]
  * at the scrape seam.
  */
-class KinoWarsClient(http: HttpFetch, override val cinema: Cinema = KinoWars) extends CinemaScraper with DetailEnricher {
+class KinoWarsClient(http: HttpFetch, override val cinema: Cinema = KinoWars) extends SingleSiteScraper with DetailEnricher {
 
   import KinoWarsClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   // A standalone venue: its own slug is the dedup/freshness scope.
   override def detailGroup: String = cinema.slug

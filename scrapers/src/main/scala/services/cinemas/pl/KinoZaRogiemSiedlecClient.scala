@@ -7,8 +7,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -41,7 +41,7 @@ class KinoZaRogiemSiedlecClient(
   http:             HttpFetch,
   override val cinema: Cinema = KinoZaRogiemSiedlec,
   today:            => LocalDate
-) extends CinemaScraper with DetailEnricher {
+) extends SingleSiteScraper with DetailEnricher {
 
   import KinoZaRogiemSiedlecClient._
 
@@ -51,8 +51,7 @@ class KinoZaRogiemSiedlecClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(parseDetail)
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val slots = fetchPages(http).flatMap(parsePage(_, today))

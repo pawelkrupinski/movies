@@ -7,8 +7,8 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -37,10 +37,9 @@ import tools.{HttpFetch, HttpRead}
  * Previously scraped from Filmweb, which had silently gone empty for the venue.
  */
 class KinoChatkaZakaClient(http: HttpFetch, override val cinema: Cinema = KinoChatkaZaka)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoChatkaZakaClient.CalendarUrl)
-  override def sourceUrl: Option[String] = Some(KinoChatkaZakaClient.CalendarUrl)
+  protected def siteUrl: String = KinoChatkaZakaClient.CalendarUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val pairs = KinoChatkaZakaClient.parseList(HttpRead.page(http, KinoChatkaZakaClient.CalendarUrl)).flatMap { entry =>

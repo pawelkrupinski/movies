@@ -9,8 +9,8 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ScrapeClock, ScrapeDates}
-import services.cinemas.common.{CinemaScraper, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -43,12 +43,11 @@ class KinoPromienClient(
   http:        HttpFetch,
   override val cinema: Cinema = KinoPromien,
   today:       => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoPromienClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val detailUrls = filmUrls(HttpRead.page(http, RepertoireUrl))

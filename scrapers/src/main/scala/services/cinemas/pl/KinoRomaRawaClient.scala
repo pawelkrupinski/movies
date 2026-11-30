@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, CinemaScraper, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{AgeRating, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -38,12 +38,11 @@ class KinoRomaRawaClient(
   http:  HttpFetch,
   override val cinema: Cinema = KinoRomaRawa,
   today: => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoRomaRawaClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(PlanUrl)
+  protected def siteUrl: String = PlanUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val day = today

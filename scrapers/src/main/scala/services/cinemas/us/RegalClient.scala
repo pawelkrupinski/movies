@@ -4,8 +4,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import models.{Cinema, CinemaMovie, RegalChain, Source}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DetailEnricher, DetailFetchOutcome,
-  FilmDetail, ScrapeHorizon, ListingFeed}
+import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome,
+  FilmDetail, ScrapeHorizon, ListingFeed, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -64,7 +64,7 @@ class RegalClient(
   theatreCode: String,
   override val cinema: Cinema,
   today:       => LocalDate
-) extends ChunkedCinemaScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
 
   import RegalClient._
 
@@ -72,7 +72,6 @@ class RegalClient(
    *  construction so every call builds the same URL. */
   private val batch: Seq[String] = RegalVenues.batchFor(theatreCode)
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
   override def listingFeed: ListingFeed = ListingFeed.Chain
 
   /** The venue's public page. Regal's canonical URL is
@@ -80,7 +79,7 @@ class RegalClient(
    *  code (verified 2026-08-30: the code alone 404s), so there is no link to
    *  offer without a second per-venue slug table that could drift from the
    *  roster. The chain's theatre finder is the honest stable destination. */
-  override def sourceUrl: Option[String] = Some(s"$BaseUrl/theatres")
+  protected def siteUrl: String = s"$BaseUrl/theatres"
 
   /** Regal's listing carries only a film's TITLE, so runtime / certificate /
    *  synopsis / cast / director all come from the separate `/api/Movies` fetch

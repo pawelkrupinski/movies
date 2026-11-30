@@ -10,9 +10,9 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
+import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -42,13 +42,12 @@ class AlternatywyClient(
   http:  HttpFetch,
   today: => LocalDate,
   titles: TitleNormalizer
-) extends CinemaScraper with OnlyMovieEventsFilter with DetailEnricher {
+) extends SingleSiteScraper with OnlyMovieEventsFilter with DetailEnricher {
   import AlternatywyClient._
 
   val cinema: Cinema = KinoAlternatywy
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   // The listing carries only the title + poster, so the film resolves from the
   // title without waiting for its page; the detail page adds synopsis, director, and

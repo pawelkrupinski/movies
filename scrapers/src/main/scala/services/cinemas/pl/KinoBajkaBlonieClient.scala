@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.Json
-import services.cinemas.common.{AgeRating, CinemaScraper, ScrapeHorizon, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -42,12 +42,11 @@ class KinoBajkaBlonieClient(
   http:  HttpFetch,
   override val cinema: Cinema = KinoBajkaBlonie,
   today: => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoBajkaBlonieClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(HomeUrl)
-  override def sourceUrl: Option[String] = Some(HomeUrl)
+  protected def siteUrl: String = HomeUrl
 
   // The two listings propagate their failures (a red scrape, not a white one); a
   // single film page or film-dates POST that fails drops only that film (and

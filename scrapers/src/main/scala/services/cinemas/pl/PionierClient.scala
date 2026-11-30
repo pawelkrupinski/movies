@@ -8,8 +8,8 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
-import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -47,12 +47,11 @@ import tools.{HttpFetch, HttpRead}
  */
 class PionierClient(http: HttpFetch, override val cinema: Cinema = KinoPionier
 )
-    extends CinemaScraper with DetailEnricher {
+    extends SingleSiteScraper with DetailEnricher {
 
   import PionierClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(PageUrl)
+  protected def siteUrl: String = PageUrl
 
   override val detailGroup: String = "kino-pionier"
 

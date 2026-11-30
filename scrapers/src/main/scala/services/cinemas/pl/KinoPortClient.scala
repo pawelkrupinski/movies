@@ -10,8 +10,8 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.{JsValue, Json}
-import services.cinemas.common.{ScrapeClock, ScrapeDates}
-import services.cinemas.common.{CinemaScraper, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -77,12 +77,11 @@ class KinoPortClient(
   http:  HttpFetch,
   override val cinema: Cinema,
   today: => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoPortClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(ProgrammePageUrl)
+  protected def siteUrl: String = ProgrammePageUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[JsValue]].flatMap { post =>

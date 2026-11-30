@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, CinemaScraper, ListingPages, ScrapeClock, ScrapeImages, ScraperParse}
+import services.cinemas.common.{AgeRating, ListingPages, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -46,12 +46,11 @@ import tools.{HttpFetch, HttpRead}
  *
  * The site exposes no release year, country or original title.
  */
-class KinoGwiazdaKetrzynClient(http: HttpFetch, override val cinema: Cinema = KinoGwiazdaKetrzyn) extends CinemaScraper {
+class KinoGwiazdaKetrzynClient(http: HttpFetch, override val cinema: Cinema = KinoGwiazdaKetrzyn) extends SingleSiteScraper {
 
   import KinoGwiazdaKetrzynClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   // A failed listing propagates: swallowed, it would read as a venue with no
   // screenings — a white scrape instead of a red one. The film pages load side by

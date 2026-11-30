@@ -5,9 +5,9 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -49,11 +49,10 @@ import tools.{HttpFetch, HttpRead}
 class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override val cinema: Cinema,
                               titles: TitleNormalizer
 )
-    extends CinemaScraper with DetailEnricher {
+    extends SingleSiteScraper with DetailEnricher {
 
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(organizerUrl)
-  override def sourceUrl: Option[String] = Some(organizerUrl)
+  protected def siteUrl: String = organizerUrl
   // bilety24 routes an organiser page by its trailing id alone — any slug in
   // front of it serves the same venue — so the id is the listing's identity.
   override def sourceKey: Option[String] =

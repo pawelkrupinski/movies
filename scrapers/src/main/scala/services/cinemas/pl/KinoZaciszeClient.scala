@@ -8,8 +8,8 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeImages}
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{ScrapeClock, ScrapeImages, SingleSiteScraper}
+import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -35,10 +35,9 @@ import tools.{HttpFetch, HttpRead}
  * (concerts, kabaret, stand-up) while keeping broadcasts and art docs.
  */
 class KinoZaciszeClient(http: HttpFetch, override val cinema: Cinema = KinoZacisze)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoZaciszeClient.RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(KinoZaciszeClient.RepertoireUrl)
+  protected def siteUrl: String = KinoZaciszeClient.RepertoireUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     KinoZaciszeClient.parse(HttpRead.page(http, KinoZaciszeClient.RepertoireUrl), cinema)

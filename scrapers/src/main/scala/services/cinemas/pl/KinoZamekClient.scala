@@ -8,9 +8,9 @@ import scala.util.{Success, Try}
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ListingPages}
+import services.cinemas.common.{OnlyMovieEventsFilter, ListingPages}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -82,15 +82,13 @@ class KinoZamekClient(
   http:                HttpFetch,
   override val cinema: Cinema,
   today:               => LocalDate
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import KinoZamekClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-
   // The castle's own kino category — films by construction, unlike the retired
   // MSI portal that mixed in concerts and workshops.
-  override def sourceUrl: Option[String] = Some(ListingUrl)
+  protected def siteUrl: String = ListingUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val urls = eventUrls(HttpRead.page(http, ListingUrl))

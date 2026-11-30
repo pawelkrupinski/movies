@@ -11,7 +11,7 @@ import scala.util.{Failure, Success, Try}
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{CinemaScraper, ListingPages, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingPages, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -55,12 +55,11 @@ class BfiSouthbankClient(
   http:  HttpFetch,
   override val cinema: Cinema,
   today: => LocalDate
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import BfiSouthbankClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(s"$BaseUrl/whats-on")
+  protected def siteUrl: String = s"$BaseUrl/whats-on"
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val day   = today

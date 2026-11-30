@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -45,10 +45,9 @@ class VisualTicketClient(
   baseUrl:    String,
   override val cinema: Cinema,
   locationId: Int = VisualTicketClient.AnyLocation
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
-  override def sourceUrl: Option[String] = Some(baseUrl)
+  protected def siteUrl: String = baseUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     VisualTicketClient.parse(HttpRead.page(http, s"$baseUrl/"), cinema, locationId, baseUrl)

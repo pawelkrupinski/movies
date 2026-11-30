@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.concurrent.duration.*
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, ListingFeed}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, ListingFeed, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -76,17 +76,15 @@ class AlamoDrafthouseClient(
   // spans six zones, so the catalog asks it in the venue's own rather than letting a
   // worker in Europe decide.
   today:     => LocalDate
-) extends CinemaScraper with DetailEnricher {
+) extends SingleSiteScraper with DetailEnricher {
 
   import AlamoDrafthouseClient._
-
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
 
   /** A national chain fed by one central schedule service, so the per-cinema
    *  aggregator fallback shouldn't shadow it (see `FallbackEligibility`). */
   override def listingFeed: ListingFeed = ListingFeed.Chain
 
-  override def sourceUrl: Option[String] = Some(s"$BaseUrl/theater/$venueSlug")
+  protected def siteUrl: String = s"$BaseUrl/theater/$venueSlug"
 
   /** The venue's whole programme in one call.
    *

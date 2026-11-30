@@ -6,10 +6,10 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -23,7 +23,7 @@ import tools.{HttpFetch, HttpRead}
  * cinema's URL slug so one client serves any Nove Kino venue.
  */
 class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
-) extends CinemaScraper with DetailEnricher {
+) extends SingleSiteScraper with DetailEnricher {
 
 
   private val BaseUrl    = "https://www.novekino.pl"
@@ -38,8 +38,7 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
   private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, booking: Option[String],
                              poster: Option[String], countries: Seq[String], genres: Seq[String], format: List[String])
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(CinemaUrl)
+  protected def siteUrl: String = CinemaUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val today = HttpRead.page(http, s"$CinemaUrl/repertuar.php")

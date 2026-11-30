@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.{JsObject, JsString, Json}
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -64,12 +64,11 @@ class ModernEventsCalendarClient(
   page:  ModernEventsCalendarPage,
   override val cinema: Cinema,
   today: => LocalDate
-) extends CinemaScraper with DetailEnricher with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
 
   import ModernEventsCalendarClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(page.url)
-  override def sourceUrl: Option[String] = Some(page.url)
+  protected def siteUrl: String = page.url
 
   override val detailGroup: String = s"modern-events-calendar-${cinema.slug}"
 

@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.*
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -19,12 +19,11 @@ import tools.{HttpFetch, HttpRead}
  * [[OnlyMovieEventsFilter]] drops those.
  */
 class KinoKulturaChojnowClient(http: HttpFetch, override val cinema: Cinema = KinoKulturaChojnow)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import KinoKulturaChojnowClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BoxOfficeUrl)
-  override def sourceUrl: Option[String] = Some(BoxOfficeUrl)
+  protected def siteUrl: String = BoxOfficeUrl
 
   // The feed IS the listing: a failed fetch fails the scrape (red), not an empty one.
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {

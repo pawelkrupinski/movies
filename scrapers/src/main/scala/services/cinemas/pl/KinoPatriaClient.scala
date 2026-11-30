@@ -7,7 +7,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
@@ -40,12 +40,11 @@ class KinoPatriaClient(
   http:  HttpFetch,
   override val cinema: Cinema = KinoPatria,
   today: => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoPatriaClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   def fetch(): Seq[CinemaMovie] = {
     // A fetch or parse failure propagates and surfaces as a red uptime error, rather

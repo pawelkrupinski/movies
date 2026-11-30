@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.{JsValue, Json}
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingPages, ScrapeHorizon, SlotsToMovies, ScrapeClock}
+import services.cinemas.common.{ListingPages, ScrapeHorizon, SlotsToMovies, ScrapeClock, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -41,12 +41,11 @@ class IksorisCalendarClient(
   page:  IksorisBookingPage,
   override val cinema: Cinema,
   today: => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import IksorisCalendarClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(page.origin.value)
-  override def sourceUrl: Option[String] = Some(page.url)
+  protected def siteUrl: String = page.url
 
   // This month's calendar failing propagates — without it no day is known, so a
   // swallowed failure would read as a white "0 films". The months after it are

@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{CinemaScraper, SlotsToMovies}
+import services.cinemas.common.{SlotsToMovies, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -33,12 +33,11 @@ import tools.{HttpFetch, HttpRead}
  * itself is the showtime's link (it opens the bookable event page).
  */
 class KinoCentrum3DPrzemyslClient(http: HttpFetch, override val cinema: Cinema)
-    extends CinemaScraper {
+    extends SingleSiteScraper {
 
   import KinoCentrum3DPrzemyslClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val slots = Jsoup.parse(HttpRead.page(http, RepertoireUrl))

@@ -8,8 +8,8 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ScrapeClock, ScrapeImages, ScraperParse}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, VenueCredits}
+import services.cinemas.common.{ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
@@ -46,7 +46,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
 class KinoKreskaClient(
   http:  HttpFetch,
   override val cinema: Cinema
-) extends CinemaScraper with DetailEnricher {
+) extends SingleSiteScraper with DetailEnricher {
 
   import KinoKreskaClient._
 
@@ -55,8 +55,7 @@ class KinoKreskaClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html, BaseUrl)))
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(s"$BaseUrl/kino-kreska")
+  protected def siteUrl: String = s"$BaseUrl/kino-kreska"
 
   /** A failed POST — a status, a refused redirect, a timeout — or an answer that is not
    *  the endpoint's envelope propagates: read as "" it was a venue with no screenings, a

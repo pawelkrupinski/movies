@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ScrapeClock, ScrapeImages}
 import tools.{HttpFetch, HttpRead}
 
@@ -41,10 +41,9 @@ import tools.{HttpFetch, HttpRead}
  * ticketing found anywhere on either page — door sales only, so no booking
  * URL is set.
  */
-class KinoMDKMyszkowClient(http: HttpFetch, override val cinema: Cinema = KinoMDKMyszkow) extends CinemaScraper {
+class KinoMDKMyszkowClient(http: HttpFetch, override val cinema: Cinema = KinoMDKMyszkow) extends SingleSiteScraper {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoMDKMyszkowClient.CategoryUrl)
-  override def sourceUrl: Option[String] = Some(KinoMDKMyszkowClient.CategoryUrl)
+  protected def siteUrl: String = KinoMDKMyszkowClient.CategoryUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val urls = KinoMDKMyszkowClient.eventUrls(HttpRead.page(http, KinoMDKMyszkowClient.CategoryUrl))

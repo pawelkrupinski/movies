@@ -12,7 +12,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{AgeRating, CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies, VenueCategory, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{AgeRating, OnlyMovieEventsFilter, SlotsToMovies, VenueCategory, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -74,12 +74,11 @@ class SavoyClient(
   override val cinema: Cinema,
   today:   => LocalDate,
   listing: SavoyClient.Listing = SavoyClient.WhatsOn
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   private val pageUrl = s"$dllBase${listing.page}"
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(dllBase)
-  override def sourceUrl: Option[String] = Some(pageUrl)
+  protected def siteUrl: String = pageUrl
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     listing.read(http, dllBase, cinema, today)

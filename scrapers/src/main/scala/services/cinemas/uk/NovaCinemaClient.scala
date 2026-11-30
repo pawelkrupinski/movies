@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeImages}
+import services.cinemas.common.{AgeRating, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeImages, SingleSiteScraper}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -38,12 +38,11 @@ class NovaCinemaClient(
   http:  HttpFetch,
   override val cinema: Cinema,
   today: => LocalDate
-) extends CinemaScraper with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import NovaCinemaClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(HomeUrl)
-  override def sourceUrl: Option[String] = Some(HomeUrl)
+  protected def siteUrl: String = HomeUrl
 
   override protected def venueEventMarkers: Seq[Regex] = NotFilms
 

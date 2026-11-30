@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
 
@@ -44,11 +44,10 @@ class ArsenalBerlinClient(
   override val cinema: Cinema,
   /** The day the yearless dates are placed from, asked per scrape: today in Germany. */
   today: => LocalDate
-) extends CinemaScraper with DetailEnricher {
+) extends SingleSiteScraper with DetailEnricher {
   import ArsenalBerlinClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(CalendarPage)
+  protected def siteUrl: String = CalendarPage
 
   override val detailGroup: String = "arsenal-berlin"
   override def defersTmdbResolution: Boolean = false

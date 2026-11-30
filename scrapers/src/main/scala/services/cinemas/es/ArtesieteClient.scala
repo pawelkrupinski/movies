@@ -1,7 +1,7 @@
 package services.cinemas.es
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{CinemaScraper, ListingFeed}
+import services.cinemas.common.{ListingFeed, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -16,19 +16,17 @@ import tools.{HttpFetch, HttpRead}
  * redirects to — so the one fetch is the page itself. The map of venues and
  * pages is `data/spain/artesiete.json`.
  */
-class ArtesieteClient(http: HttpFetch, pageUrl: String, override val cinema: Cinema) extends CinemaScraper {
+class ArtesieteClient(http: HttpFetch, pageUrl: String, override val cinema: Cinema) extends SingleSiteScraper {
 
   private val baseUrl = {
     val uri = java.net.URI.create(pageUrl)
     s"${uri.getScheme}://${uri.getAuthority}"
   }
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(pageUrl)
-
   /** A chain's own box office, not a single independent venue. */
   override def listingFeed: ListingFeed = ListingFeed.Chain
 
-  override def sourceUrl: Option[String] = Some(pageUrl)
+  protected def siteUrl: String = pageUrl
 
   def fetch(): Seq[CinemaMovie] = ArtesieteParser.films(HttpRead.page(http, pageUrl), baseUrl, cinema)
 }

@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, ScrapeHorizon, ScrapeClock, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ScrapeHorizon, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
@@ -59,10 +59,9 @@ class KinoSwiatowidElblagClient(
   http:                HttpFetch,
   override val cinema: Cinema     = KinoSwiatowidElblag,
   today:               => LocalDate
-) extends ChunkedCinemaScraper {
+) extends ChunkedCinemaScraper with SingleSiteScraper {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoSwiatowidElblagClient.RepertoireUrl)
-  override def sourceUrl: Option[String] = Some(KinoSwiatowidElblagClient.RepertoireUrl)
+  protected def siteUrl: String = KinoSwiatowidElblagClient.RepertoireUrl
 
   def planChunks(): Seq[String] =
     DayChunks.keys(ScrapeHorizon.liveDays(today) { day =>

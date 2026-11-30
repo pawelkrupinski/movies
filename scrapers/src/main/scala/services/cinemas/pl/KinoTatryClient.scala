@@ -9,7 +9,7 @@ import scala.math.Ordering.Implicits.infixOrderingOps
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingPages, ScrapeClock, ScrapeDates, ScrapeImages}
 import tools.{HttpFetch, HttpRead}
 
@@ -43,12 +43,11 @@ class KinoTatryClient(
   http:             HttpFetch,
   override val cinema: Cinema,
   today:            => LocalDate
-) extends CinemaScraper {
+) extends SingleSiteScraper {
 
   import KinoTatryClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(HomepageUrl)
+  protected def siteUrl: String = HomepageUrl
 
   def fetch(): Seq[CinemaMovie] = {
     // The homepage IS the listing: a failed fetch fails the scrape (red), not an empty one.

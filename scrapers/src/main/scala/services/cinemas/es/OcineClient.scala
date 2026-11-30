@@ -3,7 +3,7 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ScrapeHorizon, ListingFeed}
+import services.cinemas.common.{ChunkedCinemaScraper, ScrapeHorizon, ListingFeed, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -43,19 +43,17 @@ class OcineClient(
   ticketingServer: String,
   override val cinema: Cinema,
   today:       => LocalDate
-) extends ChunkedCinemaScraper {
+) extends ChunkedCinemaScraper with SingleSiteScraper {
 
   import OcineClient._
 
   private val baseUrl      = OcineClient.baseUrl(ticketingServer)
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
-
   /** A chain fed by its own box-office system, not a single independent venue. */
   override def listingFeed: ListingFeed = ListingFeed.Chain
 
   /** The venue's cartelera as the public sees it — the same app the API serves. */
-  override def sourceUrl: Option[String] = Some(s"$baseUrl/")
+  protected def siteUrl: String = s"$baseUrl/"
 
   override def chainVenueId: Option[String] = Some(ticketingServer)
 

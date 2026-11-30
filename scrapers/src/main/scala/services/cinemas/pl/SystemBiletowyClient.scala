@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead, UnexpectedBodyException}
@@ -56,10 +56,9 @@ import tools.{HttpFetch, HttpRead, UnexpectedBodyException}
 class SystemBiletowyClient(http: HttpFetch, portal: VisualSoftPortal, override val cinema: Cinema,
                            titles: TitleNormalizer, filmGroups: Set[EventCategory] = Set.empty,
                            institution: Option[Institution] = None)
-    extends CinemaScraper with OnlyMovieEventsFilter {
+    extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(portal.url)
-  override def sourceUrl: Option[String] = Some(portal.url)
+  protected def siteUrl: String = portal.url
   // Two venues on one instance share its URL; the institution tells them apart.
   override def sourceKey: Option[String] =
     super.sourceKey.map(key => institution.fold(key)(venue => s"$key#${venue.name}"))

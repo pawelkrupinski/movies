@@ -65,15 +65,14 @@ class FlicksClient(
   // The VENUE's calendar day, asked per plan — see `forVenue`: a worker in Europe planning
   // US venues must not start from a date those venues have not reached.
   today:      => LocalDate
-) extends PagedChunkScraper with DetailEnricher {
+) extends PagedChunkScraper with SingleSiteScraper with DetailEnricher {
 
   import FlicksClient._
 
   private val baseUrl = market.baseUrl
   private val programmeUrl = s"$baseUrl/cinema/$cinemaSlug/"
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
-  override def sourceUrl: Option[String] = Some(programmeUrl)
+  protected def siteUrl: String = programmeUrl
 
   // Each populated day is one chunk, run as its own `ScrapeChunk` task (see
   // ChunkedCinemaScraper / ScrapeChunkHandler). The days spread across the task

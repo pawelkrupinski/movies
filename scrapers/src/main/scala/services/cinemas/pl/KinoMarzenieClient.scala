@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
@@ -69,7 +69,7 @@ class KinoMarzenieClient(
   http:        HttpFetch,
   override val cinema: Cinema = KinoMarzenie,
   today:       => LocalDate
-) extends ChunkedCinemaScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
 
   import KinoMarzenieClient._
 
@@ -79,8 +79,7 @@ class KinoMarzenieClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(parseDetail)
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(RepertoireUrl)
+  protected def siteUrl: String = RepertoireUrl
 
   def planChunks(): Seq[String] = {
     val lastDay = today.plusDays(ScrapeHorizon.MaxDays.toLong)

@@ -9,7 +9,7 @@ import models.*
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue}
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ListingPages, ScrapeHorizon}
+import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ListingPages, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -117,12 +117,11 @@ class MsiClient(
   otherVenueLocations: Set[String] = Set.empty,
   // How the month pages are asked for: see [[MsiClient.MonthOrder]].
   monthOrder: MsiClient.MonthOrder = MsiClient.MonthOrder.ByName
-) extends CinemaScraper with OnlyMovieEventsFilter with Logging {
+) extends SingleSiteScraper with OnlyMovieEventsFilter with Logging {
 
   import MsiClient._
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(baseUrl)
-  override def sourceUrl: Option[String] = Some(baseUrl)
+  protected def siteUrl: String = baseUrl
   // Two venues can share one portal, split by the title prefix (see `titlePrefix`).
   override def sourceKey: Option[String] =
     Some(CinemaScraper.urlKey(baseUrl) + titlePrefix.fold("")(p => s"#$p"))

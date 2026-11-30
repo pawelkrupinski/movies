@@ -9,7 +9,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
@@ -36,7 +36,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
                     today: => LocalDate)
-    extends CinemaScraper {
+    extends SingleSiteScraper {
 
   import KinoZakClient._
 
@@ -45,8 +45,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
   private case class Detail(seans: Seq[Segment], director: Seq[String], year: Option[Int])
   private object Detail { val empty = Detail(Seq.empty, Seq.empty, None) }
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ListingUrl)
-  override def sourceUrl: Option[String] = Some(ListingUrl)
+  protected def siteUrl: String = ListingUrl
 
   def fetch(): Seq[CinemaMovie] = {
     val cards = parseListing(HttpRead.page(http, ListingUrl))

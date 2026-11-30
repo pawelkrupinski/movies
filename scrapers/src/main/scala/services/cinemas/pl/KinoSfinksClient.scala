@@ -7,8 +7,8 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, ListingPages}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, ListingPages}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -57,13 +57,12 @@ import tools.{HttpFetch, HttpRead}
  */
 class KinoSfinksClient(http: HttpFetch, override val cinema: Cinema
 )
-    extends CinemaScraper with DetailEnricher {
+    extends SingleSiteScraper with DetailEnricher {
 
   import KinoSfinksClient._
 
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl)
-  override def sourceUrl: Option[String] = Some(PageUrl)
+  protected def siteUrl: String = PageUrl
 
   override val detailGroup: String = "kino-sfinks"
   // The listing has no identity hints; resolve from the title and merge the
