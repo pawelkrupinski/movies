@@ -17,6 +17,7 @@ class ProgressTest(StallCase):
         done = self.warm(self.stall, "compile",
                          env={"KINOWO_SBT_WARM_STALL_SECONDS": bound, "KINOWO_STALL_CPU_CENTIS": "10", **(env or {})})
         said = f"{done.code} {done.stdout.strip()}"
+        self.said = done.stderr
         return said if said == "0 done" else f"{said} | sbt-warm said: {done.stderr}"
 
     def test_a_command_busy_past_the_bound_is_no_stall_and_touches_the_progress_file(self) -> None:
@@ -24,7 +25,9 @@ class ProgressTest(StallCase):
         listing = self.shimmed("slow-listing", '#!/usr/bin/env bash\ncase " $* " in *" -axo pid=,ppid= "*) sleep 2.5 ;; '
                                                'esac\nexec @PS@ "$@"\n')
         self.assertEqual("0 done", self.busy_call("2", {"KINOWO_PROGRESS_FILE": self.path("progress"), "PATH": listing}))
-        self.assertTrue(os.path.exists(self.path("progress")))
+        # 2026-11-30: once under load the file was missing after "0 done" (not reproduced at --stress 24 --burn 36):
+        # what sbt-warm said (a stall and its retry, a vanished server) names the path it took.
+        self.assertTrue(os.path.exists(self.path("progress")), f"no progress file; sbt-warm said: {self.said}")
 
     def test_a_client_ending_is_no_stall_even_while_a_poll_measures_it(self) -> None:
         self.stub(BUSY)
