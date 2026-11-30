@@ -688,7 +688,6 @@ mixed	scripts/ci/archive_recording.py:Archiver.tree	9
 mixed	scripts/ci/archive_recording.py:Archiver.upload	3
 mixed	scripts/ci/baseline_ratchet.py:Renames.trace	7
 mixed	scripts/ci/baseline_ratchet.py:run	4
-mixed	scripts/ci/baseline_ratchet.py:update	5
 mixed	scripts/ci/build_image.py:ImageBuild.run	5
 mixed	scripts/ci/build_image.py:RegistryWait.answer	3
 mixed	scripts/ci/build_image.py:RegistryWait.why	3
@@ -892,7 +891,6 @@ mixed	scripts/ci/python_floor_lint.py:floor_syntax	3
 mixed	scripts/ci/python_floor_lint.py:python_files	5
 mixed	scripts/ci/quality_metrics.py:send	3
 mixed	scripts/ci/quality_ratchet.py:check_tables	7
-mixed	scripts/ci/quality_ratchet.py:update_one	4
 mixed	scripts/ci/ratchet_diff.py:Untouched.__init__	5
 mixed	scripts/ci/ratchet_diff.py:renames	5
 mixed	scripts/ci/recording_preflight.py:probe	4

@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from harness import sandbox_closure
+from processes import tool_python
 from seams import tool_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
@@ -247,7 +248,7 @@ def scratch_git(repo: str, *args: str, extra: Optional[Mapping[str, Optional[str
 def scratch_repo(repo: str, *init_args: str) -> str:
     """`repo` made and a scratch repository initialised in it (scratch-git.sh's scratch_repo; extra `git init` flags
     may follow: --bare, -b main); its path."""
-    os.makedirs(repo, exist_ok=True)
+    tool_files.LocalDisk().make_directories(repo)
     scratch_git(repo, "init", "-q", *init_args)
     return repo
 
@@ -262,14 +263,12 @@ def commit_all(repo: str, message: str) -> str:
 def commit_files(repo: str, files: Mapping[str, Optional[str]], message: str) -> str:
     """Each `path: text` of `files` written under the scratch repository (parents made; a None text removes the file),
     and every change committed: the commit's sha."""
+    tree = tool_files.Files(tool_files.LocalDisk(), repo)
     for path, text in files.items():
-        full = os.path.join(repo, path)
         if text is None:
-            os.remove(full)
-            continue
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w") as f:
-            f.write(text)
+            tree.remove(path, missing_ok=False)
+        else:
+            tree.write_text(path, text)
     return commit_all(repo, message)
 
 
@@ -294,8 +293,8 @@ class ScratchRepositoryCase(unittest.TestCase):
         wrote their bytecode into the checkout, run 45013308331.)"""
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-        return subprocess.run([sys.executable, "-I", "-B", *argv], cwd=self.repo, env=env, capture_output=True,
-                              text=True)
+        return subprocess.run(tool_python.isolated(*argv, python=sys.executable), cwd=self.repo, env=env,
+                              capture_output=True, text=True)
 
 
 class ToolCase(unittest.TestCase):
