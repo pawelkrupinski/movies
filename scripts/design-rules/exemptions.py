@@ -59,24 +59,22 @@ def limit_problems(table_limits: Mapping[Key, Optional[float]], measured: Mappin
                    judged: Callable[[str], bool] = lambda _: True) -> List[str]:
     """Why the exemptions' limits refuse the measure (`measured`: every row past a rule, exempted or not), for the keys
     `judged` (a push measuring only some languages judges only theirs)."""
-    out: List[str] = []
-    for (kind, key), limit in sorted(table_limits.items()):
-        value = measured.get((kind, key))
-        if not judged(key):
-            continue
-        if limit is None:
-            out.append(f"{kind} {key}: no `limit` column (the value it measured when exempted"
-                       f"{'' if value is None else ': ' + show(value)})")
-        elif value is None:
-            out.append(f"{kind} {key}: within its rule now (or gone): strike its exemption")
-        elif value > limit:
-            out.append(f"{kind} {key}: {show(value)}, past its exemption's limit {show(limit)} -- cut it back, or raise"
-                       " the limit with the kind's trailer")
-        elif value < limit:
-            out.append(f"{kind} {key}: fell to {show(value)}, below its exemption's limit {show(limit)} -- lower the"
-                       " limit to it (every fall is recorded)")
-    return out
+    verdicts = {(kind, key): limit_verdict(limit, measured.get((kind, key)))
+                for (kind, key), limit in sorted(table_limits.items()) if judged(key)}
+    return [f"{kind} {key}: {verdict}" for (kind, key), verdict in verdicts.items() if verdict]
 
+
+def limit_verdict(limit: Optional[float], value: Optional[float]) -> str:
+    """Why one exempted key's measure is refused against its row's limit ("" when it is at it)."""
+    if limit is None:
+        return f"no `limit` column (the value it measured when exempted{'' if value is None else ': ' + show(value)})"
+    if value is None:
+        return "within its rule now (or gone): strike its exemption"
+    if value > limit:
+        return f"{show(value)}, past its exemption's limit {show(limit)} -- cut it back, or raise the limit with the kind's trailer"
+    if value < limit:
+        return f"fell to {show(value)}, below its exemption's limit {show(limit)} -- lower the limit to it (every fall is recorded)"
+    return ""
 
 def read(root: str, table: str = TABLE) -> Dict[Key, Tuple[str, str]]:
     return parse(text_of(root, table))
