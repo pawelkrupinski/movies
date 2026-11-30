@@ -1,6 +1,7 @@
 package services.venuepages
 
 import models.{CacheKey, SourceData}
+import services.evidence.LatestTitleYear
 import services.cinemas.common.{DetailEnricher, FilmDetail}
 import services.movies.{MovieCache, ScreeningTokens}
 
@@ -20,7 +21,7 @@ class DetailRowLanding(
 
   /** Merge a fetched page into its target slot(s) on the row the task (`payload`) was asked for. */
   def land(payload: Map[String, String], enricher: DetailEnricher, ref: String, before: LandedPages.Before,
-           read: FilmDetail): Unit = {
+           read: FilmDetail)(using LatestTitleYear): Unit = {
     val detail = landed.asSlotHolds(read)
     val title  = payload.getOrElse(EnrichDetailsTasks.TitleKey, "")
     val year   = payload.get(EnrichDetailsTasks.YearKey).filter(_.nonEmpty).flatMap(_.toIntOption)

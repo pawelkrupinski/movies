@@ -106,7 +106,7 @@ class SiteRatings[A](
 
   /** A page read whole, written in one write with the link it was found under (if newly found), and the row's other
    *  sources re-kicked by what its content changed; the badge its score became if it moved. */
-  private def storeWhole(key: CacheKey, row: MovieRecord, page: Page[A], url: Option[String]): Option[String] = {
+  private def storeWhole(key: CacheKey, row: MovieRecord, page: Page[A], url: Option[String])(using services.evidence.LatestTitleYear): Option[String] = {
     cache.putIfPresent(key, current => url.foldLeft(columns.withPage(current, page))(columns.withUrl))
     cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
     Option.when(page.score != columns.score(row))(page.score.map(columns.badge)).flatten

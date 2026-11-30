@@ -5,6 +5,7 @@ import java.time.Clock
 import models.CacheKey
 import play.api.Logging
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome}
+import services.evidence.LatestTitleYear
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
 import services.tasktypes.TaskType
 
@@ -86,18 +87,19 @@ class EnrichDetailsHandler(
 
   override def handle(task: Task): HandlerOutcome = {
     val key = task.dedupKey
-    if (!schedule.isDue(key, clock.instant())) Skipped
+    val now = clock.instant() // the task's one read of the clock: its due gate and the year its landing reads under
+    if (!schedule.isDue(key, now)) Skipped
     else enrichersByGroup.get(task.payload.getOrElse(EnrichDetailsTasks.GroupKey, "")) match {
       case None =>
         logger.warn(s"No detail enricher for task $key; dropping.")
         Done
-      case Some(enricher) => readPage(task, enricher)
+      case Some(enricher) => readPage(task, enricher)(using LatestTitleYear.at(now))
     }
   }
 
   /** Read the task's page into venue_pages (stamped and announced there, and recorded on /uptime), then
    *  land what it said on the row. */
-  private def readPage(task: Task, enricher: DetailEnricher): HandlerOutcome = {
+  private def readPage(task: Task, enricher: DetailEnricher)(using LatestTitleYear): HandlerOutcome = {
     val label  = task.payload.getOrElse(EnrichDetailsTasks.TitleKey, task.dedupKey)
     val ref    = task.payload.getOrElse(EnrichDetailsTasks.RefKey, "")
     // What venue_pages held of the page before this read replaces it: the last read and what the rows took of it.

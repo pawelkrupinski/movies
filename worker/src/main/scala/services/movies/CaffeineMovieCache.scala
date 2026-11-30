@@ -42,7 +42,7 @@ class CaffeineMovieCache(
   // web/tests; the worker wires `WorkerTaskMetrics`.
   listingIntakeMetrics: ListingIntakeMetrics = ListingIntakeMetrics.noop,
   // Stamps `lastModified`. System time in production; specs pin or step it.
-  val clock: java.time.Clock,
+  clock: java.time.Clock,
   // Where the cache interns the strings a slot repeats across cinemas. The worker hands every
   // country's cache the process's one pool (owned by `WorkerMetrics`, whose gauges read it); a
   // lone cache — tests included — gets its own.
@@ -66,8 +66,8 @@ class CaffeineMovieCache(
   /** The permanent id behind `key`: the one the index holds, else the stored row's, else
    *  a fresh one for a row this cache is about to create. Ids are never re-derived from
    *  a key — see [[FilmId]]. */
-  private def idFor(key: CacheKey): Option[FilmId] =
-    corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key)(using LatestTitleYear.of(clock)).fold(
+  private def idFor(key: CacheKey)(using LatestTitleYear): Option[FilmId] =
+    corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).fold(
       answered = row => Some(row.id),
       absent   = Some(FilmId.fresh(key, corpusIndex.holdsId)),
       // The store could not say whether a document holds this key. Minting an id
@@ -138,7 +138,7 @@ class CaffeineMovieCache(
    *  document's, else a fresh one). Deferred when the store cannot say whether a document holds
    *  the key, and refused when another film does (`persist`). Which listings are one film is the
    *  identity projection's to decide ([[writeProjected]]); this write folds nothing. */
-  private[services] def put(key: CacheKey, e: MovieRecord): WriteOutcome =
+  private[services] def put(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome =
     idFor(key).fold(deferUnreadableWrite(key)) { id =>
       val outcome = persist(key, e, id)
       if (outcome == WriteOutcome.Written) changed(id)
@@ -231,8 +231,8 @@ class CaffeineMovieCache(
 
   // An enrichment write (Filmweb slot, IMDb slot, …) at a stable key: the injected [[EnrichmentRetrigger]] decides
   // which enrichments its input-field deltas invalidated and re-kicks them as worker tasks.
-  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord): Unit =
-    retrigger.retriggerChanged(key, before, after, clock)
+  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit =
+    retrigger.retriggerChanged(key, before, after)
 
   /** The film's currently-stored record for `key`: the live cache entry when
    *  resident, else a direct `movies` read. The TMDB resolve's carry-forward

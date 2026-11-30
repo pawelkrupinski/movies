@@ -5,6 +5,7 @@ import scala.util.chaining.scalaUtilChainingOps
 
 import models.MovieRecord
 import models.{CacheKey, FilmId, LeanRecords, StoredMovieRecord}
+import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.Resolution
 import services.movies.MovieCache
@@ -30,6 +31,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
   def apply(resolution: Resolution, index: ProjectionIndex, detailed: ProjectionDraft, plan: ProjectionPlan, stored: Seq[StoredMovieRecord], listings: Int,
             films: Int, started: tools.Stopwatch.Started,
             phases: ProjectionPhases, patch: Boolean, movedElsewhere: Set[String], at: java.time.Instant): ProjectionTick = {
+    given LatestTitleYear = LatestTitleYear.at(at) // the projection's one year: the instant it was made at
     val before    = stored.map(r => r.id -> r).toMap
     // A film another writer moved since this projection last wrote it may differ anywhere: compared and written whole. So
     // is every film of a store holding showtimes in the record: an untouched slot drafted lean is not the one it holds.

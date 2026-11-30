@@ -32,10 +32,10 @@ trait EnrichmentRetrigger {
   def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind]): Unit
 
   /** Re-kick the enrichments an enrichment write at a stable `key` invalidated: before and after share
-   *  the key, so the decision ([[MergeRetrigger.changedEnrichments]], its latest year read off `clock`)
+   *  the key, so the decision ([[MergeRetrigger.changedEnrichments]], its latest year the caller's)
    *  reduces to the input-field deltas. Nothing when no input moved. */
-  final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord, clock: java.time.Clock): Unit = {
-    val kinds = MergeRetrigger.changedEnrichments(before, key, after, key)(using LatestTitleYear.of(clock))
+  final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit = {
+    val kinds = MergeRetrigger.changedEnrichments(before, key, after, key)
     if (kinds.nonEmpty) retrigger(key, after, kinds)
   }
 }

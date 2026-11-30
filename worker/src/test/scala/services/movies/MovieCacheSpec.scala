@@ -527,6 +527,26 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     seen.distinct shouldBe List(2100)
   }
 
+  "a write and the retrigger after it" should "run under the year their caller read, never one read off the cache's own clock" in {
+    val seen = scala.collection.mutable.Buffer.empty[Int]
+    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
+      override def findByKeyChecked(key: CacheKey)(using year: services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
+        { seen += year.value; super.findByKeyChecked(key) }
+    }
+    val yearly = new _root_.tools.MutableClock(java.time.Instant.parse("2026-12-31T23:59:00Z")).movingEachReadBy(java.time.Duration.ofDays(366))
+    val cache  = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = yearly)
+    val key    = cache.keyOf("Fresh", Some(2024))
+    val unit   = services.evidence.LatestTitleYear(2100)
+
+    cache.put(key, mkEnrichment("tt1"))(using unit)
+    seen.toList should not be empty
+    seen.distinct shouldBe List(2100)
+
+    val readsBefore = yearly.readCount
+    cache.retriggerAfterEnrichment(key, mkEnrichment("tt1"), mkEnrichment("tt2"))(using unit)
+    yearly.readCount shouldBe readsBefore
+  }
+
   // ── putIfPresent: no-resurrection writes ───────────────────────────────────
 
   "putIfPresent" should "update an existing row and return true" in {

@@ -1,5 +1,6 @@
 package services.movies
 
+import tools.SpecClock.given
 import models.{Cinema, CinemaMovie, CinemaShowing, KinoApollo, Movie, MovieRecord, Showtime}
 
 import java.time.LocalDateTime

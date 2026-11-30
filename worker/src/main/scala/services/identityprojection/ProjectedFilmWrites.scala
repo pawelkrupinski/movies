@@ -2,6 +2,7 @@ package services.identityprojection
 
 import models.MovieRecord
 import models.{CacheKey, FilmId}
+import services.evidence.LatestTitleYear
 import services.identity.*
 import services.movies.{MovieCache, WriteOutcome}
 
@@ -22,7 +23,7 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
    *  one at a time a country's first projection waited on ~2,250 films' round-trips in a row (a US
    *  boot). The rest keep the plan's order. */
   def apply(films: Seq[ProjectedFilm], retired: Seq[FilmId], independent: Set[FilmId],
-            patchable: ProjectedFilm => Option[MovieRecord]): (Set[FilmId], Seq[ProjectedFilm]) = {
+            patchable: ProjectedFilm => Option[MovieRecord])(using LatestTitleYear): (Set[FilmId], Seq[ProjectedFilm]) = {
     def write(f: ProjectedFilm): Boolean = {
       val key     = CacheKey.stored(f.title, f.key)
       val patch   = patchable(f)

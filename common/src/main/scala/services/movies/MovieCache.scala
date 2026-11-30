@@ -84,7 +84,7 @@ trait MovieCache extends MovieCacheReader {
   def hydrated: Boolean
 
   // ── Internal write surface (services.* only) ─────────────────────────────
-  private[services] def put(key: CacheKey, e: MovieRecord): WriteOutcome
+  private[services] def put(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome
   /** The identity projection's write (docs/design/identity-resolver.md §8, phase 5): film `id` AS
    *  the resolver made it, stored under `key`. No identity gate — no tmdbId or imdbId fold — because
    *  the projection, not the write, decides identity; the store's unique `key` and `tmdbId` indexes
@@ -140,5 +140,5 @@ trait MovieCache extends MovieCacheReader {
    *  the merge path ([[MergeRetrigger.changedEnrichments]]); `before`/`after` are
    *  the row at `key` around the write, so they share the key. No-op when nothing an
    *  enrichment reads changed. */
-  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord): Unit
+  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit
 }

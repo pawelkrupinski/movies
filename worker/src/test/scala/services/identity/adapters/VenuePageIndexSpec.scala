@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import tools.SpecClock.given
 import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageDetailEnricher, VenuePageIndex}
 import services.lookupfill.{LookupGaps, TmdbIdentityLookups}
 import services.tmdb.FiledAnswerFeed

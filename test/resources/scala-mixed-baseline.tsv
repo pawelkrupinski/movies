@@ -560,7 +560,6 @@ clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:Caffe
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	3
 clock-reads	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	3
-clock-reads	worker/src/main/scala/services/movies/MergeRetrigger.scala:EnrichmentRetrigger.retriggerChanged	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	4
