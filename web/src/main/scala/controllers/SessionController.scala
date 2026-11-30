@@ -1,7 +1,6 @@
 package controllers
 
 import play.api.Logging
-import play.api.libs.json.Json
 import play.api.mvc.*
 import services.users.UserRepository
 
@@ -24,10 +23,7 @@ class SessionController(
    *  is the one nothing may keep a copy of — a stored 200 is an avatar rebuilt
    *  after a sign-out, or on a device the answer was never for. */
   def me(): Action[AnyContent] = Action { request =>
-    SignedInUser.answering(SignedInUser(request, userRepository) match {
-      case None => Unauthorized(Json.obj("error" -> "not logged in"))
-      case Some(user) => Ok(SignInFlow.userJson(user))
-    })
+    SignedInUser.forUser(request, userRepository)(user => Ok(SignInFlow.userJson(user)))
   }
 
   /** Sign out — EVERYWHERE: every browser, every app, every deployment.

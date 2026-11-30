@@ -23,15 +23,13 @@ class AccountController(cc: ControllerComponents, accountDeletion: AccountDeleti
    *  call doesn't need a parser. A store that could not delete is a 503
    *  with the session kept: a 204 is the visitor's word that nothing is left. */
   def deleteAccount(): Action[AnyContent] = Action { request =>
-    SignedInUser.answering(SignedInUser.idOf(request, userLookup) match {
-      case None         => Unauthorized(Json.obj("error" -> "not logged in"))
-      case Some(userId) =>
-        Try(accountDeletion.delete(userId)) match {
-          case Success(_) => NoContent.withNewSession
-          case Failure(e) =>
-            logger.warn(s"Account deletion of $userId failed: ${e.getMessage}")
-            ServiceUnavailable(Json.obj("error" -> "account could not be deleted — retry"))
-        }
-    })
+    SignedInUser.forUserId(request, userLookup) { userId =>
+      Try(accountDeletion.delete(userId)) match {
+        case Success(_) => NoContent.withNewSession
+        case Failure(e) =>
+          logger.warn(s"Account deletion of $userId failed: ${e.getMessage}")
+          ServiceUnavailable(Json.obj("error" -> "account could not be deleted — retry"))
+      }
+    }
   }
 }

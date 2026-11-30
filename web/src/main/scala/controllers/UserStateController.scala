@@ -38,19 +38,15 @@ class UserStateController(
 ) extends AbstractController(cc) with Logging {
   import UserStateController._
 
-  // The signed-in visitor's id, or `None` for anonymous AND for a session
-  // revoked since it was issued — routes every action here through the SAME
-  // check `/api/me` uses (`SignedInUser`), rather than trusting the session
-  // cookie's bare `userId` claim on its own. Trusting the claim alone (as
-  // this controller did before 2026-09-20) meant a session `/api/me` had
-  // already rejected — revoked, or its user row deleted — could still read
-  // and write this endpoint's state indefinitely; `SignedInUser` is the one
-  // place that knows how to tell a still-valid cookie from a stale one.
-  //
-  // A user row that could not be READ is neither: `SignedInUser` throws, and
-  // every action answers through `SignedInUser.answering`, a per-user 503.
-  private def signedInUserId(request: RequestHeader): Option[String] =
-    SignedInUser.idOf(request, userLookup)
+  // Every action here answers for the signed-in visitor through the SAME check
+  // `/api/me` uses (`SignedInUser.forUserId`: a 401 for anonymous AND for a
+  // session revoked since it was issued, a per-user 503 for a user row that
+  // could not be read), rather than trusting the session cookie's bare
+  // `userId` claim on its own. Trusting the claim alone (as this controller did
+  // before 2026-09-20) meant a session `/api/me` had already rejected — revoked,
+  // or its user row deleted — could still read and write this endpoint's state
+  // indefinitely; `SignedInUser` is the one place that knows how to tell a
+  // still-valid cookie from a stale one.
 
   /** `onRead` over this user's stored state — an empty one when they have none yet — or
    *  a 503 when it could not be READ. The empty state is a real answer ("nothing hidden"),
@@ -68,11 +64,7 @@ class UserStateController(
   // at all, these endpoints and `/api/me` are the ENTIRE per-user surface, and a
   // cached copy of one is the whole privacy failure the split was meant to end.
   def get(): Action[AnyContent] = Action { request =>
-    SignedInUser.answering(signedInUserId(request) match {
-      case None         => Unauthorized(Json.obj("error" -> "not logged in"))
-      case Some(userId) =>
-        readState(userId)(state => Ok(toJson(state)))
-    })
+    SignedInUser.forUserId(request, userLookup)(userId => readState(userId)(state => Ok(toJson(state))))
   }
 
   /** `GET /api/me/:country/hidden-films` — the hiddenFilms-only successor to
@@ -165,11 +157,12 @@ class UserStateController(
   /** `answer` for the signed-in user in the country the path names: a 401 signed out, else a 400 for a country code
    *  we do not know. */
   private def inSignedInCountry(request: RequestHeader, country: String)(answer: (String, models.Country) => Result): Result =
-    SignedInUser.answering((signedInUserId(request), models.Country.byCode(country)) match {
-      case (None, _)                     => Unauthorized(Json.obj("error" -> "not logged in"))
-      case (Some(_), None)               => BadRequest(Json.obj("error" -> s"unrecognised country '$country'"))
-      case (Some(userId), Some(resolved)) => answer(userId, resolved)
-    })
+    SignedInUser.forUserId(request, userLookup) { userId =>
+      models.Country.byCode(country) match {
+        case None           => BadRequest(Json.obj("error" -> s"unrecognised country '$country'"))
+        case Some(resolved) => answer(userId, resolved)
+      }
+    }
 
   /** Shared by `hideFilm`/`unhideFilm`/`clearHiddenFilms`: one atomic write to
    *  THIS country's bucket only (see `UserStateRepository.changeHiddenFilms`),
@@ -201,17 +194,15 @@ class UserStateController(
    *  lose that language too, for a set the server stopped keeping. The answer
    *  is the stored state after the write, same shape as `get()`. */
   def put(): Action[JsValue] = Action(parse.json) { request =>
-    SignedInUser.answering(signedInUserId(request) match {
-      case None         => Unauthorized(Json.obj("error" -> "not logged in"))
-      case Some(userId) =>
-        languageFrom(request.body) match {
-          case Left(reason)  => BadRequest(Json.obj("error" -> reason))
-          case Right(None)   => readState(userId)(state => Ok(toJson(state)))
-          case Right(Some(language)) =>
-            userStateRepository.setLanguage(userId, language, clock.instant())
-              .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))
-        }
-    })
+    SignedInUser.forUserId(request, userLookup) { userId =>
+      languageFrom(request.body) match {
+        case Left(reason)  => BadRequest(Json.obj("error" -> reason))
+        case Right(None)   => readState(userId)(state => Ok(toJson(state)))
+        case Right(Some(language)) =>
+          userStateRepository.setLanguage(userId, language, clock.instant())
+            .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))
+      }
+    }
   }
 }
 

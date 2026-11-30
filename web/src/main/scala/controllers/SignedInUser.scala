@@ -53,9 +53,6 @@ object SignedInUser extends Logging {
         catch { case NonFatal(e) => throw LookupFailed(e) })
       .filter(_.sessionVersion == sessionVersionOf(request.session))
 
-  /** The signed-in user's id — [[apply]]'s user, by id. */
-  def idOf(request: RequestHeader, users: UserLookup): Option[String] = apply(request, users).map(_.id)
-
   /** The session's user row could not be read — see [[apply]]. */
   final case class LookupFailed(cause: Throwable) extends RuntimeException(cause)
 
@@ -71,6 +68,22 @@ object SignedInUser extends Logging {
           logger.warn(s"SignedInUser: user unreadable: ${e.getClass.getSimpleName}: ${e.getMessage}")
           Results.ServiceUnavailable(Json.obj("error" -> "user unavailable"))
       })
+
+  /** `answer` for the signed-in user, or a 401 for a visitor who is not one —
+   *  through [[answering]], so per-user and a 503 when the row could not be read.
+   *  Every endpoint that acts for the signed-in visitor answers through this. */
+  def forUser(request: RequestHeader, users: UserLookup)(answer: User => Result): Result =
+    answering(apply(request, users) match {
+      case None       => NotSignedIn
+      case Some(user) => answer(user)
+    })
+
+  /** [[forUser]], by the user's id. */
+  def forUserId(request: RequestHeader, users: UserLookup)(answer: String => Result): Result =
+    forUser(request, users)(user => answer(user.id))
+
+  /** What an endpoint acting for the signed-in visitor answers a visitor who is not one. */
+  val NotSignedIn: Result = Results.Unauthorized(Json.obj("error" -> "not logged in"))
 
   /** `session`, carrying `user`. Callers that mean to discard everything else
    *  pass an empty `Session()`; callers continuing an existing one pass it. */
