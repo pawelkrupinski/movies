@@ -126,6 +126,7 @@ adapter	py	scripts/identity_tools_cli.py	process env files
 adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
 adapter	js	web/src/main/assets/js/shared/clock.js	clock
+adapter	js	web/src/main/assets/js/shared/local-store.js	storage
 adapter	js	infra/version-dashboard/src/host/system.ts	clock env files
 adapter	js	infra/version-dashboard/src/shared/exec.ts	process
 adapter	js	infra/version-dashboard/src/mobile/release-run.ts	process
