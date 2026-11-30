@@ -144,4 +144,21 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     decide(unasked, k("Afrykanska Przygoda", Some(2007)), unasked.copy(data = listed(Seq("Rob Bausch"), None).data),
       k("Afrykanska Przygoda", Some(2007))) should not contain FilmwebRating
   }
+  // A projection or rating write of a TMDB film asks this on every write, and the TMDB-less case's inputs read the
+  // cinemas' evidence, built from every venue slot: on a US wide release (3,000+ slots) that case alone, which a TMDB
+  // film never takes, cost ~4x the rest (54-110 ms and 32-58 MB a write over the US mirror's widest films, 2026-11-30).
+  // Held as a multiple of one evidence build, which the case that applies (Filmweb's, its directors) reads on each side.
+  it should "read no input of a case that does not apply: a wide TMDB film's write builds its evidence once a side" in {
+    val venues = models.Cinema.all.take(1500)
+    def wide = rec(tmdbId = Some(1), imdbId = Some("tt1")).copy(data = venues.zipWithIndex.map { case (cinema, i) =>
+      (cinema: Source) -> SourceData(title = Some(s"Wide Release ${i % 3}"), originalTitle = Some("Wide Release"), releaseYear = Some(2026),
+        director = Seq("Jan Nowak"), cast = (1 to 8).map(c => s"Actor ${(i + c) % 40}"))
+    }.toMap)
+    val (before, after) = (wide, wide)
+    val key = k("Wide Release")
+    val evidence = tools.costs.AllocationMeter.median()(services.evidence.FilmEvidence.of(after))
+    val decided  = tools.costs.AllocationMeter.median()(MergeRetrigger.changedInputs(before, key, after, key))
+    info(s"changedInputs ${decided / 1024} KB, one evidence build ${evidence / 1024} KB")
+    decided should be <= (evidence * 5 / 2)
+  }
 }

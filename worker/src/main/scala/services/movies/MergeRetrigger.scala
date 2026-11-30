@@ -107,9 +107,12 @@ object MergeRetrigger {
     val changed: Input => Boolean = { val memo = scala.collection.mutable.HashMap.empty[Input, Boolean]
       input => memo.getOrElseUpdate(input, input.read(before, beforeKey) != input.read(after, afterKey)) }
     val builder = scala.collection.mutable.HashMap.empty[RetriggerKind, Set[Input]]
-    def kick(kinds: Iterable[RetriggerKind], inputs: Seq[Input], when: Boolean): Unit = {
+    // A case that does not apply reads none of its inputs: the cinema evidence ones build the film's evidence from every
+    // venue slot -- on a US wide release (3,000+ slots) tens of milliseconds and MB a side, which every projection and
+    // rating write of a TMDB film paid for the TMDB-less case it is not.
+    def kick(kinds: Iterable[RetriggerKind], inputs: Seq[Input], when: Boolean): Unit = if (when) {
       val moved = inputs.filter(changed)
-      if (moved.nonEmpty && when) kinds.foreach(kind => builder.update(kind, builder.getOrElse(kind, Set.empty) ++ moved))
+      if (moved.nonEmpty) kinds.foreach(kind => builder.update(kind, builder.getOrElse(kind, Set.empty) ++ moved))
     }
     kick(Seq(RetriggerKind.ResolveImdbId), Seq(TmdbId, TmdbNoMatch, SearchTitle, TitleOrYear, Director, ResolverOriginalTitles),
       (after.tmdbId.isDefined || after.tmdbNoMatch) && after.imdbId.isEmpty)
