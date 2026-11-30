@@ -26,16 +26,24 @@ class TaskRunController(cc: ControllerComponents, adminAction: AdminAction, queu
    *  key means a second click while one is queued returns `duplicate` rather
    *  than stacking a second run. The page's poll then surfaces the task. */
   def run(job: String): Action[AnyContent] = adminAction {
-    BulkJobs.get(job) match {
-      case None => BadRequest(Json.obj("error" -> s"unknown job '$job'"))
-      case Some(taskType) =>
-        val result = queue.enqueue(taskType, EnrichTaskKeys.bulkDedup(taskType), submittedAt = clock.instant())
-        Ok(Json.obj(
-          "job"       -> job,
-          "taskType"  -> taskType.name,
-          "enqueued"  -> (result == EnqueueResult.Added),
-          "duplicate" -> (result == EnqueueResult.Duplicate)
-        ))
-    }
+    BulkJobs.get(job).fold(TaskRunController.unknownJob(job))(enqueue(job, _))
   }
+
+  private def enqueue(job: String, taskType: TaskType): Result =
+    TaskRunController.enqueued(job, taskType,
+      queue.enqueue(taskType, EnrichTaskKeys.bulkDedup(taskType), submittedAt = clock.instant()))
+}
+
+object TaskRunController {
+
+  def unknownJob(job: String): Result = Results.BadRequest(Json.obj("error" -> s"unknown job '$job'"))
+
+  /** The answer to a run enqueued: whether it was added or already queued. */
+  def enqueued(job: String, taskType: TaskType, result: EnqueueResult): Result =
+    Results.Ok(Json.obj(
+      "job"       -> job,
+      "taskType"  -> taskType.name,
+      "enqueued"  -> (result == EnqueueResult.Added),
+      "duplicate" -> (result == EnqueueResult.Duplicate)
+    ))
 }

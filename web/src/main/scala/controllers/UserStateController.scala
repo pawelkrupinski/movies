@@ -50,13 +50,11 @@ class UserStateController(
   /** `onRead` over this user's stored state — an empty one when they have none yet — or
    *  a 503 when it could not be READ. The empty state is a real answer ("nothing hidden"),
    *  with a validator a client caches, so a store that failed must never produce it. */
-  private def readState(userId: String)(onRead: UserState => Result): Result =
-    scala.util.Try(userStateRepository.find(userId)) match {
-      case scala.util.Success(stored) => onRead(stored.getOrElse(UserState.empty(userId, clock.instant())))
-      case scala.util.Failure(e) =>
-        logger.warn(s"UserStateController: state for $userId unreadable: ${e.getClass.getSimpleName}: ${e.getMessage}")
-        ServiceUnavailable(Json.obj("error" -> "state unavailable"))
-    }
+  private def readState(userId: String)(onRead: UserState => Result): Result = {
+    val stored = scala.util.Try(userStateRepository.find(userId).getOrElse(UserState.empty(userId, clock.instant())))
+    stored.failed.foreach(e => logger.warn(s"UserStateController: state for $userId unreadable: ${e.getClass.getSimpleName}: ${e.getMessage}"))
+    stored.fold(_ => ServiceUnavailable(Json.obj("error" -> "state unavailable")), onRead)
+  }
 
   // Every action here answers about ONE person, so every answer says so — see
   // `PerUserResponse`. Since the HTML pages stopped carrying a signed-in visitor
@@ -97,7 +95,7 @@ class UserStateController(
     val etag   = hiddenFilmsETag(hiddenFilmsJson(hidden))
     if (ConditionalResponse.clientHolds(request, etag, state.updatedAt))
       NotModified.withHeaders("ETag" -> etag, "Last-Modified" -> ConditionalResponse.httpDate(state.updatedAt))
-    else respondWithHiddenFilms(hidden, state.updatedAt)
+    else hiddenFilmsOk(hidden, state.updatedAt)
   }
 
   /** `PUT /api/me/:country/hidden-films/:title` — hide one film. Idempotent:
@@ -121,12 +119,8 @@ class UserStateController(
    *  the title missing from the bucket the store answers with is the refusal. */
   def hideFilm(country: String, title: String): Action[AnyContent] = Action { request =>
     inSignedInCountry(request, country) { (userId, c) =>
-      if (title.length > MaxTitleLength) BadRequest(Json.obj("error" -> s"title longer than $MaxTitleLength characters"))
-      else
-        changeHiddenFilms(userId, c.code, HiddenFilmsChange.Hide(title, MaxHiddenPerCountry)) { (hidden, updatedAt) =>
-          if (hidden.contains(title)) respondWithHiddenFilms(hidden, updatedAt)
-          else EntityTooLarge(Json.obj("error" -> s"at most $MaxHiddenPerCountry hidden films per country"))
-        }
+      hideRefusal(title).getOrElse(
+        changeHiddenFilms(userId, c.code, HiddenFilmsChange.Hide(title, MaxHiddenPerCountry))(hideAnswer(title, _, _)))
     }
   }
 
@@ -134,7 +128,7 @@ class UserStateController(
    *  Idempotent: unhiding a title that was never hidden (or already unhidden)
    *  is a no-op success. See `hideFilm` for the encoding note and response shape. */
   def unhideFilm(country: String, title: String): Action[AnyContent] = Action { request =>
-    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Unhide(title))(respondWithHiddenFilms))
+    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Unhide(title))(hiddenFilmsOk))
   }
 
   /** `DELETE /api/me/:country/hidden-films` — unhide everything in ONE
@@ -142,17 +136,14 @@ class UserStateController(
    *  narrower than "clear everything", matching how `hiddenFilms()` reads
    *  only one country at a time. */
   def clearHiddenFilms(country: String): Action[AnyContent] = Action { request =>
-    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Clear)(respondWithHiddenFilms))
+    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Clear)(hiddenFilmsOk))
   }
 
   /** `answer` for the signed-in user in the country the path names: a 401 signed out, else a 400 for a country code
    *  we do not know. */
   private def inSignedInCountry(request: RequestHeader, country: String)(answer: (String, models.Country) => Result): Result =
     SignedInUser.forUserId(request, userLookup) { userId =>
-      models.Country.byCode(country) match {
-        case None           => BadRequest(Json.obj("error" -> s"unrecognised country '$country'"))
-        case Some(resolved) => answer(userId, resolved)
-      }
+      models.Country.byCode(country).toRight(unrecognisedCountry(country)).fold(identity, answer(userId, _))
     }
 
   /** Shared by `hideFilm`/`unhideFilm`/`clearHiddenFilms`: one atomic write to
@@ -163,17 +154,9 @@ class UserStateController(
    *  same "every write bumps it" behaviour the language PUT has. A 503 when the
    *  store could not write at all. */
   private def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange)(respond: (Set[String], Instant) => Result): Result =
-    userStateRepository.changeHiddenFilms(userId, country, change, clock.instant()) match {
-      case Some(state) => respond(state.hiddenFilmsByCountry.getOrElse(country, Set.empty), state.updatedAt)
-      case None        => ServiceUnavailable(Json.obj("error" -> "hidden films could not be saved — retry"))
-    }
-
-  /** The 200 shape `hiddenFilms()`'s non-304 branch and every write action
-   *  share: the hiddenFilms-only body plus fresh `ETag`/`Last-Modified`. */
-  private def respondWithHiddenFilms(hidden: Set[String], updatedAt: Instant): Result = {
-    val body = hiddenFilmsJson(hidden)
-    Ok(body).withHeaders("ETag" -> hiddenFilmsETag(body), "Last-Modified" -> ConditionalResponse.httpDate(updatedAt))
-  }
+    userStateRepository.changeHiddenFilms(userId, country, change, clock.instant())
+      .fold(ServiceUnavailable(Json.obj("error" -> "hidden films could not be saved — retry")))(state =>
+        respond(state.hiddenFilmsByCountry.getOrElse(country, Set.empty), state.updatedAt))
 
   /** `PUT /api/me/state` — the language pick. `language` present and a known
    *  code sets it, an explicit `null` clears it, an unknown code or non-string
@@ -186,18 +169,39 @@ class UserStateController(
    *  is the stored state after the write, same shape as `get()`. */
   def put(): Action[JsValue] = Action(parse.json) { request =>
     SignedInUser.forUserId(request, userLookup) { userId =>
-      languageFrom(request.body) match {
-        case Left(reason)  => BadRequest(Json.obj("error" -> reason))
-        case Right(None)   => readState(userId)(state => Ok(toJson(state)))
-        case Right(Some(language)) =>
-          userStateRepository.setLanguage(userId, language, clock.instant())
-            .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))
-      }
+      languageFrom(request.body).fold(why => BadRequest(Json.obj("error" -> why)), changeLanguage(userId, _))
     }
   }
+
+  /** The `PUT /api/me/state` answer for a language change asked: the stored state when none was, else the state after the write. */
+  private def changeLanguage(userId: String, change: Option[Option[String]]): Result =
+    change.fold(readState(userId)(state => Ok(toJson(state)))) { language =>
+      userStateRepository.setLanguage(userId, language, clock.instant())
+        .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))
+    }
 }
 
 object UserStateController {
+
+  /** The 400 for a country code the path names that we do not know. */
+  private def unrecognisedCountry(country: String): Result =
+    Results.BadRequest(Json.obj("error" -> s"unrecognised country '$country'"))
+
+  /** The 400 for a title too long to hide, if it is. */
+  private def hideRefusal(title: String): Option[Result] =
+    Option.when(title.length > MaxTitleLength)(Results.BadRequest(Json.obj("error" -> s"title longer than $MaxTitleLength characters")))
+
+  /** The answer to a hide the store applied: the bucket it holds now, or a 413 when `title` did not make it in. */
+  private def hideAnswer(title: String, hidden: Set[String], updatedAt: Instant): Result =
+    if (hidden.contains(title)) hiddenFilmsOk(hidden, updatedAt)
+    else Results.EntityTooLarge(Json.obj("error" -> s"at most $MaxHiddenPerCountry hidden films per country"))
+
+  /** The 200 shape `hiddenFilms()`'s non-304 branch and every write action share: the hiddenFilms-only body plus
+   *  fresh `ETag`/`Last-Modified`. */
+  private def hiddenFilmsOk(hidden: Set[String], updatedAt: Instant): Result = {
+    val body = hiddenFilmsJson(hidden)
+    Results.Ok(body).withHeaders("ETag" -> hiddenFilmsETag(body), "Last-Modified" -> ConditionalResponse.httpDate(updatedAt))
+  }
 
   /** Longest title a per-country hide accepts — far past any real one (the
    *  longest in the corpus is under 200 characters), short of anything that is

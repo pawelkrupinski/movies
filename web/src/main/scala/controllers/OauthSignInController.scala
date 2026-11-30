@@ -118,12 +118,9 @@ class OauthSignInController(
    *  it, and would let an attacker finish a flow of their own in someone else's
    *  browser. */
   def callback(provider: String): Action[AnyContent] = Action { request =>
-    relayTarget(provider, request) match {
-      case Some(target) =>
-        logger.info(s"Relaying the $provider callback on to $target — this flow started on another origin.")
-        Redirect(target)
-      case None =>
-        complete(provider, request)
+    relayTarget(provider, request).fold(complete(provider, request)) { target =>
+      logger.info(s"Relaying the $provider callback on to $target — this flow started on another origin.")
+      Redirect(target)
     }
   }
 
@@ -149,31 +146,15 @@ class OauthSignInController(
   }
 
   private def complete(provider: String, request: RequestHeader): Result =
-    verifiedCallback(provider, request) match {
-      case Left(reason) =>
+    OauthSignInController.verifiedCallback(providers, provider, request, clock.instant(), OauthStateTtl).fold(
+      reason => {
         logger.warn(s"OAuth callback for $provider rejected: $reason")
         BadRequest(s"OAuth callback failed: $reason")
-      case Right((p, code)) =>
+      },
+      { case (p, code) =>
         SignInFlow.signIn(accounts, provider, p.exchangeCode(code, SignInFlow.callbackUrl(provider, request)),
           failed = InternalServerError("Couldn't complete sign-in. Please try again."))(signedInRedirect(_, request))
-    }
-
-  /** The provider and its `code`, once the callback is proven to finish the flow
-   *  THIS browser started — same state, same provider, not expired — or why not. */
-  private def verifiedCallback(provider: String, request: RequestHeader): Either[String, (OauthProvider, String)] =
-    for {
-      p             <- providers.get(provider).toRight(s"Unknown provider: $provider")
-      code          <- request.getQueryString("code").toRight("Missing code")
-      state         <- request.getQueryString("state").toRight("Missing state")
-      expectedState <- request.session.get("oauthState").toRight("Missing session state — start over from /auth")
-      sessionProv   <- request.session.get("oauthProvider").toRight("Missing session provider")
-      issuedMs      <- request.session.get("oauthStateTimestamp").flatMap(_.toLongOption).toRight("Missing or unparseable oauthStateTimestamp")
-      _             <- Either.cond(state == expectedState, (), "OAuth state mismatch (possible CSRF)")
-      _             <- Either.cond(sessionProv == provider, (), s"Provider mismatch: session=$sessionProv, callback=$provider")
-      ageMs          = clock.instant().toEpochMilli - issuedMs
-      _             <- Either.cond(ageMs <= OauthStateTtl.toMillis, (),
-                         s"OAuth state expired (issued ${ageMs / 1000}s ago, max ${OauthStateTtl.toMinutes}min)")
-    } yield (p, code)
+      })
 
   /** The finished flow's redirect, `user` signed in and the flow's own session keys spent.
    *
@@ -223,4 +204,25 @@ class OauthSignInController(
       case Some(home) if home != country => home.webUrl.map(_ + "/").getOrElse(routes.LandingController.index().url)
       case _                             => routes.LandingController.index().url
     }
+}
+
+object OauthSignInController {
+
+  /** The provider and its `code`, once the callback is proven to finish the flow
+   *  THIS browser started — same state, same provider, not expired — or why not. */
+  private[controllers] def verifiedCallback(providers: Map[String, OauthProvider], provider: String, request: RequestHeader,
+                                            now: java.time.Instant, stateTtl: java.time.Duration): Either[String, (OauthProvider, String)] =
+    for {
+      p             <- providers.get(provider).toRight(s"Unknown provider: $provider")
+      code          <- request.getQueryString("code").toRight("Missing code")
+      state         <- request.getQueryString("state").toRight("Missing state")
+      expectedState <- request.session.get("oauthState").toRight("Missing session state — start over from /auth")
+      sessionProv   <- request.session.get("oauthProvider").toRight("Missing session provider")
+      issuedMs      <- request.session.get("oauthStateTimestamp").flatMap(_.toLongOption).toRight("Missing or unparseable oauthStateTimestamp")
+      _             <- Either.cond(state == expectedState, (), "OAuth state mismatch (possible CSRF)")
+      _             <- Either.cond(sessionProv == provider, (), s"Provider mismatch: session=$sessionProv, callback=$provider")
+      ageMs          = now.toEpochMilli - issuedMs
+      _             <- Either.cond(ageMs <= stateTtl.toMillis, (),
+                         s"OAuth state expired (issued ${ageMs / 1000}s ago, max ${stateTtl.toMinutes}min)")
+    } yield (p, code)
 }
