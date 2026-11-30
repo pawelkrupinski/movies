@@ -148,7 +148,11 @@ object DroppedRow {
    *  its retirement; a SOURCE-DROPPED one is a venue still open that we no longer have a
    *  programme for, which only a new source fixes. Gaps first, oldest first. */
   def allIn(ledger: services.closure.ClosureLedgerReader, stamp: java.time.Instant => String): Seq[DroppedRow] =
-    ledger.entries().toSeq.sortBy { case (name, entry) => (entry.kind == services.closure.LedgerKind.Closed, entry.at, name) }.map {
+    of(ledger.entries(), stamp)
+
+  /** The rows of the ledger's `entries`, in the order [[allIn]] shows them. */
+  def of(entries: Map[String, services.closure.LedgerEntry], stamp: java.time.Instant => String): Seq[DroppedRow] =
+    entries.toSeq.sortBy { case (name, entry) => (entry.kind == services.closure.LedgerKind.Closed, entry.at, name) }.map {
       case (name, entry) => DroppedRow(name, entry.kind match {
         case services.closure.LedgerKind.SourceDropped => "open — needs a new source"
         case services.closure.LedgerKind.Closed        => "closed — retirement pending"

@@ -1,6 +1,6 @@
 package controllers
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import play.api.Logging
 import play.api.libs.json.Json
@@ -24,12 +24,17 @@ class AccountController(cc: ControllerComponents, accountDeletion: AccountDeleti
    *  with the session kept: a 204 is the visitor's word that nothing is left. */
   def deleteAccount(): Action[AnyContent] = Action { request =>
     SignedInUser.forUserId(request, userLookup) { userId =>
-      Try(accountDeletion.delete(userId)) match {
-        case Success(_) => NoContent.withNewSession
-        case Failure(e) =>
-          logger.warn(s"Account deletion of $userId failed: ${e.getMessage}")
-          ServiceUnavailable(Json.obj("error" -> "account could not be deleted — retry"))
-      }
+      val outcome = Try(accountDeletion.delete(userId))
+      outcome.failed.foreach(e => logger.warn(s"Account deletion of $userId failed: ${e.getMessage}"))
+      AccountController.reply(outcome)
     }
   }
+}
+
+object AccountController {
+
+  /** The reply to a deletion tried: 204 with the session cleared, or 503 with it kept. */
+  def reply(outcome: Try[Unit]): Result =
+    outcome.fold(_ => Results.ServiceUnavailable(Json.obj("error" -> "account could not be deleted — retry")),
+                 _ => Results.NoContent.withNewSession)
 }

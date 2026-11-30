@@ -2,7 +2,6 @@ package controllers
 
 import java.util.UUID
 
-import models.User
 import play.api.Logging
 import play.api.mvc.*
 import services.auth.AuthExchangeCodes
@@ -66,65 +65,31 @@ class SsoController(
    *  redirect, so no page ever renders (and no subresource sends a `Referer`)
    *  while it is still in the address bar. */
   def ssoStart(): Action[AnyContent] = Action { request =>
-    SignedInUser.answering(SsoController.handoffTarget(request.getQueryString("to")) match {
-      case None =>
-        logger.warn(s"SSO start refused: '${request.getQueryString("to").getOrElse("")}' is not a deployed country.")
-        BadRequest("Unknown country")
-      case Some(target) => handOffTo(target, request)
-    })
+    val to = request.getQueryString("to")
+    SignedInUser.answering(SsoController.handoffTarget(to).fold(refused(to))(handOffTo(_, request)))
   }
 
-  /** [[ssoStart]] toward an allowlisted `target`: its landing when there is no
-   *  session to hand over (or none needed), else the next leg of the handoff. */
-  private def handOffTo(target: String, request: RequestHeader): Result = {
-    // Rides ALONGSIDE `to` rather than inside it: `to` is matched against the
-    // deployed base URLs verbatim, so a query string on it is not a deployed
-    // country. Carried across the hop so a signed-in visitor switching country
-    // reaches the far landing knowing they chose it — same as the signed-out
-    // switch, which navigates there directly. A `city=` the target does not
-    // have counts too: the visitor still named the country, so the fallback is
-    // its picker rather than a bare landing a stale `city` cookie would bounce.
-    val namedCountry = LandingController.picksCity(request) ||
-      request.getQueryString(LandingController.CityParam).exists(_.nonEmpty)
-    val pick = if (namedCountry) LandingController.PickCityQuery else ""
-    // A picker that already knows WHICH city was picked hands its slug
-    // through `city=` instead of the bare "ask again" `pick=city` marker,
-    // re-validated here against the TARGET country's own cities — never
-    // trusted verbatim, since it arrives on a query string a visitor
-    // controls — so the handoff below lands on the exact city rather than
-    // dropping the visitor at that country's picker.
-    val citySlug = SsoController.validatedCitySlug(target, request.getQueryString(LandingController.CityParam))
-    val onward = citySlug.map(LandingController.CityParam -> _).toSeq ++
-      (if (citySlug.isEmpty && pick.nonEmpty) Seq(LandingController.PickCityParam -> LandingController.PickCityValue) else Nil) ++
-      SsoController.switchTarget(request.getQueryString("next")).map("next" -> _)
-    val landing = Redirect(citySlug.map(s => s"$target/$s/").getOrElse(s"$target/$pick"))
-    SignedInUser(request, userLookup) match {
-      // NOTHING TO HAND OVER, and the marker matters. This endpoint is now
-      // also reached unprompted, by a signed-out arrival probing whether the
-      // visitor has a session on the other domain; sending it back to a bare
-      // landing would leave the page it lands on unable to tell a first visit
-      // from one that has just been answered, and it would probe again. The
-      // probe's own cookie guard is the durable half; this is what holds when
-      // a browser is refusing cookies, which is also a browser that can never
-      // hold a session and must not be put in a loop chasing one.
-      case None => landing
-      // Same origin: the cookie is already there, and the far side's sibling
-      // is not this origin, so a binding round trip would go astray.
-      case Some(_) if ForwardedUrl.originOf(target) == ForwardedUrl.base(request) => landing
-      case Some(user) => handOffSession(user, target, onward, request)
-    }
+  private def refused(to: Option[String]): Result = {
+    logger.warn(s"SSO start refused: '${to.getOrElse("")}' is not a deployed country.")
+    BadRequest("Unknown country")
   }
 
-  /** The two legs of a signed-in handoff: without `bind`, send the browser to the
-   *  far side's finish to be given a binding; back with one, mint a code for it. */
-  private def handOffSession(user: User, target: String, onward: Seq[(String, String)], request: RequestHeader): Result =
-    request.getQueryString(SsoController.BindParam).filter(_.nonEmpty) match {
-      case None =>
-        Redirect(s"$target${SsoController.SsoFinishPath}${SignInFlow.query(onward)}")
-      case Some(binding) =>
-        // The Location carries a live code: nothing may keep a copy of it.
-        val code = exchangeCodes.mint(user.id, Some(binding))
-        PerUserResponse(Redirect(s"$target${SsoController.SsoFinishPath}${SignInFlow.query(("code" -> code) +: onward)}"))
+  /** [[ssoStart]] toward an allowlisted `target`: reads the session's user, lets [[SsoHandoff.leg]]
+   *  decide, and mints the code when the decision is to. */
+  private def handOffTo(target: String, request: RequestHeader): Result =
+    SsoHandoff.leg(SsoHandoff.Ask(
+      target,
+      picksCity  = LandingController.picksCity(request),
+      city       = request.getQueryString(LandingController.CityParam),
+      next       = request.getQueryString("next"),
+      bind       = request.getQueryString(SsoController.BindParam),
+      sameOrigin = ForwardedUrl.originOf(target) == ForwardedUrl.base(request),
+      user       = SignedInUser(request, userLookup)
+    )) match {
+      case SsoHandoff.Leg.Go(url) => Redirect(url)
+      // The Location carries a live code: nothing may keep a copy of it.
+      case mint: SsoHandoff.Leg.Mint =>
+        PerUserResponse(Redirect(SsoHandoff.mintedUrl(mint, exchangeCodes.mint(mint.user.id, Some(mint.binding)))))
     }
 
   /** Receive a session handed over by [[ssoStart]] on another domain.
@@ -144,10 +109,9 @@ class SsoController(
    *  The warning is for us, not them. */
   def ssoFinish(): Action[AnyContent] = Action { request =>
     val here = ForwardedUrl.base(request)
-    (request.getQueryString("code"), models.DeploymentOrigins.siblingOfOrigin(here)) match {
-      case (None, Some(sibling)) => askForBinding(sibling, here, request)
-      case (code, _)             => spendHandoffCode(code, request)
-    }
+    val code = request.getQueryString("code")
+    SsoHandoff.bindingSibling(code, models.DeploymentOrigins.siblingOfOrigin(here))
+      .fold(spendHandoffCode(code, request))(askForBinding(_, here, request))
   }
 
   /** The codeless first leg of [[ssoFinish]]: a fresh binding in this browser's
@@ -170,15 +134,10 @@ class SsoController(
     // `exchangeCodes.redeemHandoff` refuses a browser holding no binding at all.
     val binding = request.session.get(SsoController.SsoBindingKey)
     val cleared = request.session - SsoController.SsoBindingKey
-    code.flatMap(exchangeCodes.redeemHandoff(_, binding)).flatMap(userLookup.findById) match {
-      case None =>
-        logger.warn("SSO handoff arrived without a code redeemable by this browser — landing signed out.")
-        PerUserResponse(home.withSession(cleared))
-      case Some(user) =>
-        // Deliberately does NOT pair onwards: this IS the pairing leg, and a
-        // second hop from here is the loop.
-        PerUserResponse(home.withSession(SignedInUser.establish(cleared, user)))
-    }
+    val user = code.flatMap(exchangeCodes.redeemHandoff(_, binding)).flatMap(userLookup.findById)
+    if (user.isEmpty) logger.warn("SSO handoff arrived without a code redeemable by this browser — landing signed out.")
+    // Deliberately does NOT pair onwards: this IS the pairing leg, and a second hop from here is the loop.
+    PerUserResponse(home.withSession(SsoHandoff.sessionAfter(cleared, user)))
   }
 
   // `next` is where the visitor was actually going — set when this is the

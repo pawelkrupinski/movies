@@ -27,34 +27,18 @@ class FilmPageController(cc: ControllerComponents,
   /** The canonical film page, addressed by slug. */
   def filmBySlug(city: String, slug: String): Action[AnyContent] = Action { request =>
     withCity(city, request) { implicit c =>
-      filmLinks.filmBySlug(c, slug) match {
-        // A slug that reached the film but is not its address — a former billing-title
-        // address, or a stale fold the fallback re-slugged — 301s onto the address, so a
-        // shared link keeps working and crawlers consolidate on one URL per film.
-        case Some(schedule) if schedule.slug.exists(_ != slug) =>
-          val path = FilmHref.forSlug(schedule.slug, schedule.movie.title)
-          MovedPermanently(if (request.rawQueryString.isEmpty) path else s"$path?${request.rawQueryString}")
-        case Some(schedule) => renderFilm(schedule, request)
-        case None           => NotFound(s"Film not found: $slug")
-      }
+      FilmPageAnswer.bySlug(filmLinks.filmBySlug(c, slug), slug, request.rawQueryString).fold(identity, renderFilm(_, request))
     }
   }
 
   /** The pre-slug `?title=…` address. Kept routable indefinitely — it is what
    *  every link minted before the switch carries, including the ~10k URLs the
    *  old sitemap put in search indexes and the share links installed app builds
-   *  still generate — but answered with a 301 so crawlers consolidate on the
-   *  slug and users land on the canonical address. */
+   *  still generate — but answered with a 301 (see [[FilmPageAnswer.byTitle]]) so crawlers
+   *  consolidate on the slug and users land on the canonical address. */
   def film(city: String, title: String): Action[AnyContent] = Action { request =>
     withCity(city, request) { implicit c =>
-      filmLinks.film(c, title) match {
-        // A title with no usable slug has no other address to offer, so it
-        // renders here rather than 301-ing to itself.
-        case Some(schedule) if schedule.slug.isDefined =>
-          MovedPermanently(FilmHref.forSlug(schedule.slug, schedule.movie.title))
-        case Some(schedule) => renderFilm(schedule, request)
-        case None           => NotFound(s"Film not found: $title")
-      }
+      FilmPageAnswer.byTitle(filmLinks.film(c, title), title).fold(identity, renderFilm(_, request))
     }
   }
 

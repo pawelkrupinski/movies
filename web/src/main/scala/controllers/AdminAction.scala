@@ -1,7 +1,7 @@
 package controllers
 
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import play.api.mvc.*
 import services.users.UserLookup
@@ -24,12 +24,8 @@ class AdminAction(
     extends ActionBuilder[Request, AnyContent] {
 
   override def invokeBlock[A](request: Request[A], block: Request[A] => Future[Result]): Future[Result] =
-    Try(SignedInUser(request, userLookup)) match {
-      case Success(None)                                                         => Future.successful(Results.Unauthorized("Not logged in."))
-      case Success(Some(user)) if user.email.exists(adminAllowlist.value.contains) => block(request)
-      case Success(Some(_))                                                      => Future.successful(Results.Forbidden("Not an admin."))
-      // Unreadable, not "not an admin": answered as every session lookup is.
-      case Failure(e: SignedInUser.LookupFailed)                                 => Future.successful(SignedInUser.answering(throw e))
-      case Failure(e)                                                            => Future.failed(e)
+    Future.fromTry(AdminGate.admission(Try(SignedInUser(request, userLookup)), adminAllowlist.value)).flatMap {
+      case AdminGate.Admission.Admitted      => block(request)
+      case AdminGate.Admission.Denied(reply) => Future.successful(reply)
     }
 }

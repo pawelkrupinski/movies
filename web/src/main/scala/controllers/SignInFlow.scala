@@ -4,7 +4,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.UUID
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.User
 import play.api.Logging
@@ -112,13 +112,11 @@ object SignInFlow extends Logging {
    *  profile itself (a provider's exchange), or the account it names (no email,
    *  an unwritable store) — is logged and answered with `failed`. */
   private[controllers] def signIn(accounts: OauthAccounts, provider: String, profile: => OauthProfile, failed: Result)(
-    signedIn: User => Result): Result =
-    Try(accounts.signIn(provider, profile)) match {
-      case Failure(exception) =>
-        logger.error(s"Sign-in through $provider failed: ${exception.getMessage}", exception)
-        failed
-      case Success(user) => signedIn(user)
-    }
+    signedIn: User => Result): Result = {
+    val outcome = Try(accounts.signIn(provider, profile))
+    outcome.failed.foreach(e => logger.error(s"Sign-in through $provider failed: ${e.getMessage}", e))
+    outcome.fold(_ => failed, signedIn)
+  }
 
   /** `landing` by way of the other domain's `path`, which sends the visitor on to
    *  it (made absolute — see [[SignInFlow.absoluteLanding]]) — or `landing`

@@ -3,7 +3,7 @@ package controllers
 import java.nio.file.Path
 import java.time.Clock
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.Country
 import play.api.Mode
@@ -33,32 +33,21 @@ class ReviewAnswerController(cc: ControllerComponents,
    *  answer is kept either way, and the next answer's export (or the export route) catches the file up. */
   def answer(): Action[JsValue] = Action(parse.tolerantJson) { request =>
     devOnly {
-      AnswerRequest.parse(request.body, request.session.get("userId").getOrElse("dev"), clock.instant()) match {
-        case Left(why)     => BadRequest(Json.obj("error" -> why))
-        case Right(answer) =>
-          answers.record(answer)
-          val written = exported() match {
-            case Success(summary) => Json.obj("exported" -> summary.render, "path" -> labelsPath.toString)
-            case Failure(e)       => Json.obj("exportError" -> s"not written to $labelsPath: ${e.getMessage}")
-          }
-          Ok(Json.obj("ok" -> true, "verdict" -> answer.verdict.code, "warnings" -> answer.warnings,
-            "ref" -> answer.ref.map(_.render), "url" -> answer.ref.flatMap(_.url)) ++ written)
-      }
+      AnswerRequest.parse(request.body, request.session.get("userId").getOrElse("dev"), clock.instant())
+        .fold(ReviewAnswerReply.rejected, record)
     }
+  }
+
+  private def record(answer: ReviewAnswer): Result = {
+    answers.record(answer)
+    ReviewAnswerReply.recorded(answer, exported(), labelsPath)
   }
 
   /** Brings the checkout's `identity-judgements.tsv` up to the answers given since the last export ([[LabelsExport.exportTo]]). */
   def exportLabels(): Action[AnyContent] = Action {
-    devOnly {
-      exported() match {
-        case Success(summary) => Ok(Json.obj("summary" -> summary.render, "added" -> summary.added, "flipped" -> summary.flipped,
-          "unchanged" -> summary.unchanged, "alreadyUsed" -> summary.alreadyUsed, "withdrawn" -> summary.withdrawn, "warnings" -> summary.warnings, "path" -> labelsPath.toString))
-        case Failure(e)       => InternalServerError(Json.obj("error" -> s"not written to $labelsPath: ${e.getMessage}"))
-      }
-    }
+    devOnly(ReviewAnswerReply.exported(exported(), labelsPath))
   }
 
-  // One export at a time: each reads the file, merges, and writes it back whole.
   private val exporting = new Object
 
   /** The labels file brought up to every answer given: what the export did. */

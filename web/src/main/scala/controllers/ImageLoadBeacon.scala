@@ -16,25 +16,35 @@ final class ImageLoadBeacon(monitor: UptimeRecorder) {
   def record(events: Seq[JsObject]): Unit =
     events.take(ImageLoadBeacon.MaxEventsPerBeacon).foreach(recordOne)
 
-  private def recordOne(e: JsObject): Unit = {
-    val host     = imageOrigins.label((e \ "host").asOpt[String].getOrElse(""))
-    val success  = (e \ "success").asOpt[Boolean].getOrElse(false)
-    val fallback = (e \ "fallback").asOpt[Boolean].getOrElse(false)
-    val proxied  = (e \ "proxied").asOpt[Boolean].getOrElse(false)
-    val service  = if (fallback) s"img: $host${ImageLoadBeacon.FallbackSuffix}" else s"img: $host"
-    if (success) {
-      monitor.recordSuccess(service)
-      // Every poster weserv served, primary or spare, so the proxy's row has
-      // green bars and a denominator its failures can be read against.
-      if (proxied) monitor.recordSuccess(ImageLoadBeacon.ProxyService)
-    } else {
-      val error = (e \ "error").asOpt[String].getOrElse("image load failed")
-      monitor.recordFailure(service, error.take(200))
+  private def recordOne(e: JsObject): Unit =
+    ImageLoadBeacon.recordings(e, imageOrigins.label(ImageLoadBeacon.hostOf(e))).foreach {
+      case ImageLoadBeacon.Recording.Succeeded(service)      => monitor.recordSuccess(service)
+      case ImageLoadBeacon.Recording.Failed(service, error)  => monitor.recordFailure(service, error)
     }
-  }
 }
 
 object ImageLoadBeacon {
+
+  /** What one image load event adds to the uptime monitor. */
+  enum Recording {
+    case Succeeded(service: String)
+    case Failed(service: String, error: String)
+  }
+
+  /** The host an event names, before the roster labels it. */
+  def hostOf(e: JsObject): String = (e \ "host").asOpt[String].getOrElse("")
+
+  /** The recordings one event makes under its roster-labelled `host`: a success on its service (and on the proxy's,
+   *  when it went through it), or a failure with its error. */
+  def recordings(e: JsObject, host: String): Seq[Recording] = {
+    val success  = (e \ "success").asOpt[Boolean].getOrElse(false)
+    val fallback = (e \ "fallback").asOpt[Boolean].getOrElse(false)
+    val proxied  = (e \ "proxied").asOpt[Boolean].getOrElse(false)
+    val service  = if (fallback) s"img: $host$FallbackSuffix" else s"img: $host"
+    if (success) Recording.Succeeded(service) +: (if (proxied) Seq(Recording.Succeeded(ProxyService)) else Nil)
+    else Seq(Recording.Failed(service, (e \ "error").asOpt[String].getOrElse("image load failed").take(200)))
+  }
+
   /** The suffix of a host's row for its non-primary (fallback) poster loads. */
   val FallbackSuffix = " · fallback"
 

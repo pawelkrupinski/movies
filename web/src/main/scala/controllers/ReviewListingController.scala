@@ -1,7 +1,5 @@
 package controllers
 
-import scala.util.{Failure, Success}
-
 import models.Country
 import play.api.Mode
 import play.api.mvc.*
@@ -16,20 +14,17 @@ class ReviewListingController(cc: ControllerComponents, environment: Mode, reads
   def listing(country: String, venue: Option[String], title: String): Action[AnyContent] = Action {
     DevMode.gate(environment) {
       val wantedVenue = venue.map(_.trim).filter(_.nonEmpty)
-      Country.byCode(country).flatMap(c => reads.listingsBilled(c, wantedVenue, title).map(c -> _)) match {
-        case None    => NotFound(s"no mirror holds country $country")
-        case Some((c, billed)) =>
-          billed match {
-            case Failure(e)            => InternalServerError(s"could not read identity_model_families: ${e.getMessage}")
-            case Success((keys, near)) =>
-              val labelsRead = labels.read()
-              val explains = keys.map(reads.explained(c, _, labelsRead._1))
-              val said     = Option.when(title.nonEmpty && keys.isEmpty && near.isEmpty)(s"no listing in ${c.code} is billed as “$title”")
-              Ok(views.html.reviewListing(ListingExplainView(c, wantedVenue, title, explains, near, said.toSeq ++ labelsRead._2 ++ notices)))
-                .withHeaders("Content-Security-Policy" -> controllers.CspFilter.WithGoogleFonts)
-          }
-      }
+      val found       = Country.byCode(country).flatMap(c => reads.listingsBilled(c, wantedVenue, title).map(c -> _))
+      ReviewListingAnswer.billed(country, found).fold(identity, page(_, wantedVenue, title))
     }
+  }
+
+  private def page(billed: ReviewListingAnswer.Billed, wantedVenue: Option[String], title: String): Result = {
+    val labelsRead = labels.read()
+    val explains   = billed.keys.map(reads.explained(billed.country, _, labelsRead._1))
+    val said       = ReviewListingAnswer.said(billed, title).toSeq ++ labelsRead._2 ++ notices
+    Ok(views.html.reviewListing(ListingExplainView(billed.country, wantedVenue, title, explains, billed.near, said)))
+      .withHeaders("Content-Security-Policy" -> controllers.CspFilter.WithGoogleFonts)
   }
 
   /** One review card's "Why" fold-out (`/debug/review/why`), read when it is opened: each member listing's trace --
@@ -37,11 +32,7 @@ class ReviewListingController(cc: ControllerComponents, environment: Mode, reads
    *  searched. */
   def why(country: String, cluster: String): Action[AnyContent] = Action {
     DevMode.gate(environment) {
-      Country.byCode(country).flatMap(reads.why(_, cluster)) match {
-        case None                => NotFound(s"no cluster $cluster in $country")
-        case Some(Success(html)) => Ok(html)
-        case Some(Failure(e))    => InternalServerError(s"could not read identity_traces: ${e.getMessage}")
-      }
+      ReviewListingAnswer.why(country, cluster, Country.byCode(country).flatMap(reads.why(_, cluster)))
     }
   }
 }

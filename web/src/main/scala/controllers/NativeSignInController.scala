@@ -1,6 +1,6 @@
 package controllers
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.User
 import play.api.Logging
@@ -30,18 +30,15 @@ class NativeSignInController(
   def token(): Action[JsValue] = Action(parse.json) { request => PerUserResponse(signInWithToken(request.body)) }
 
   private def signInWithToken(body: JsValue): Result =
-    ((body \ "provider").asOpt[String], (body \ "token").asOpt[String]) match {
-      case (None, _) => BadRequest(Json.obj("error" -> "missing provider"))
-      case (_, None) => BadRequest(Json.obj("error" -> "missing token"))
-      case (Some(provider), Some(token)) =>
-        Try(nativeTokens.profile(provider, token, (body \ "fullName").asOpt[String], (body \ "redirectUri").asOpt[String])) match {
-          case Failure(exception) =>
-            logger.warn(s"Token validation failed for $provider: ${exception.getMessage}", exception)
-            Unauthorized(Json.obj("error" -> SignInFlow.TokenRejected))
-          case Success(profile) =>
-            SignInFlow.signIn(accounts, provider, profile, failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson)
-        }
-    }
+    NativeSignInController.tokenRequest(body).fold(identity, signIn)
+
+  private def signIn(request: NativeSignInController.TokenRequest): Result = {
+    val profile = Try(nativeTokens.profile(request.provider, request.token, request.fullName, request.redirectUri))
+    profile.failed.foreach(e => logger.warn(s"Token validation failed for ${request.provider}: ${e.getMessage}", e))
+    profile.fold(
+      _ => Unauthorized(Json.obj("error" -> SignInFlow.TokenRejected)),
+      SignInFlow.signIn(accounts, request.provider, _, failed = InternalServerError(Json.obj("error" -> "Couldn't complete sign-in.")))(SignInFlow.signedInJson))
+  }
 
   def exchange(): Action[JsValue] = Action(parse.json) { request => PerUserResponse(redeemExchangeCode(request.body)) }
 
@@ -53,4 +50,19 @@ class NativeSignInController(
     } yield user
     user.fold(error => Unauthorized(Json.obj("error" -> error)), SignInFlow.signedInJson)
   }
+}
+
+object NativeSignInController {
+
+  /** A native sign-in body's provider and token, and the optional name and redirect URI that ride with them. */
+  final case class TokenRequest(provider: String, token: String, fullName: Option[String], redirectUri: Option[String])
+
+  /** `body` as a [[TokenRequest]], or the 400 for the field it lacks. */
+  def tokenRequest(body: JsValue): Either[Result, TokenRequest] =
+    ((body \ "provider").asOpt[String], (body \ "token").asOpt[String]) match {
+      case (None, _) => Left(Results.BadRequest(Json.obj("error" -> "missing provider")))
+      case (_, None) => Left(Results.BadRequest(Json.obj("error" -> "missing token")))
+      case (Some(provider), Some(token)) =>
+        Right(TokenRequest(provider, token, (body \ "fullName").asOpt[String], (body \ "redirectUri").asOpt[String]))
+    }
 }
