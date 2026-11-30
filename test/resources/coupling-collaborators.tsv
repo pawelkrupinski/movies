@@ -132,6 +132,7 @@ controllers.ScreeningEvents	data
 controllers.ScriptJson	data
 controllers.SearchTitles	collaborator
 controllers.ServedCity	data
+controllers.ServedFilm	data
 controllers.ServiceRow	data
 controllers.SessionController	collaborator
 controllers.ShareCardFiles	collaborator
