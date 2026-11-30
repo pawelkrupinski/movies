@@ -12,7 +12,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, ScrapeRuntime}
-import tools.JsonLdBlocks
+import tools.JsonLdNodes
 import tools.{HttpFetch, ParallelDetailFetch, HttpRead}
 
 class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
@@ -83,7 +83,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   private def parseHtml(html: String): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html)
 
-    val screenings = JsonLdBlocks.parsed(document).flatMap(parseScreeningEvent)
+    val screenings = JsonLdNodes.of(document).ofType("ScreeningEvent").flatMap(parseScreeningEvent)
 
     val roomMap = collection.mutable.Map[(String, String, String), String]()
     val detailsByTitle = document.select("article.movie-card").asScala.flatMap { article =>
@@ -155,26 +155,22 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
     bookingUrl: Option[String]
   )
 
+  /** One `ScreeningEvent` node (the caller picks them by type) as a screening; None when it lacks a title or start. */
   private def parseScreeningEvent(json: JsValue): Option[ScreeningEntry] =
     Try {
-      val eventType = (json \ "@type").asOpt[String]
-        .orElse((json \ "@type").asOpt[JsArray].flatMap(_.value.headOption.flatMap(_.asOpt[String])))
-
-      eventType.filter(_ == "ScreeningEvent").flatMap { _ =>
-        for {
-          title     <- (json \ "workPresented" \ "name").asOpt[String]
-          startDate <- (json \ "startDate").asOpt[String]
-        } yield {
-          val runtimeMinutes = (json \ "workPresented" \ "duration").asOpt[String].flatMap(ScrapeRuntime.isoDurationMinutes(_))
-          val releaseYear    = (json \ "workPresented" \ "dateCreated").asOpt[Int]
-                                 .orElse((json \ "workPresented" \ "copyrightYear").asOpt[Int])
-          ScreeningEntry(
-            movie      = Movie(title, runtimeMinutes, releaseYear),
-            dateTime   = ZonedDateTime.parse(startDate).toLocalDateTime,
-            posterUrl  = (json \ "workPresented" \ "image").asOpt[String].filter(_.nonEmpty),
-            bookingUrl = (json \ "offers" \ "url").asOpt[String].filter(_.nonEmpty)
-          )
-        }
+      for {
+        title     <- (json \ "workPresented" \ "name").asOpt[String]
+        startDate <- (json \ "startDate").asOpt[String]
+      } yield {
+        val runtimeMinutes = (json \ "workPresented" \ "duration").asOpt[String].flatMap(ScrapeRuntime.isoDurationMinutes(_))
+        val releaseYear    = (json \ "workPresented" \ "dateCreated").asOpt[Int]
+                               .orElse((json \ "workPresented" \ "copyrightYear").asOpt[Int])
+        ScreeningEntry(
+          movie      = Movie(title, runtimeMinutes, releaseYear),
+          dateTime   = ZonedDateTime.parse(startDate).toLocalDateTime,
+          posterUrl  = (json \ "workPresented" \ "image").asOpt[String].filter(_.nonEmpty),
+          bookingUrl = (json \ "offers" \ "url").asOpt[String].filter(_.nonEmpty)
+        )
       }
     }.toOption.flatten
 }

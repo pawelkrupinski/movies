@@ -17,7 +17,8 @@ import play.api.libs.json.{JsValue, Json}
  *     without building a DOM. `JsonLdScanSpec` holds the two to the same answer on every recorded page.
  *
  * [[scripts]] gives each block's raw text, in page order (a client that pairs a block with the HTML around it
- * needs the text); [[parsed]] those of them that are JSON, a block that is not left out.
+ * needs the text); [[parsed]] those of them that are JSON, a block that is not left out. The schema.org nodes
+ * they hold, and their `@type`s, are read by [[JsonLdNodes]].
  */
 object JsonLdBlocks {
 

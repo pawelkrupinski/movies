@@ -12,7 +12,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies, ScrapeRuntime}
 import services.titles.NonMovieEventClassifier
-import tools.JsonLdBlocks
+import tools.JsonLdNodes
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -92,7 +92,7 @@ object BiletynaClient {
   // wall-clock LocalDateTime (the rest of the app reasons in Warsaw local time).
   private val IsoOffset = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
-  private case class RawSlot(eventType: Option[String], title: String, dateTime: java.time.LocalDateTime, url: String, poster: Option[String],
+  private case class RawSlot(eventTypes: Seq[String], title: String, dateTime: java.time.LocalDateTime, url: String, poster: Option[String],
                              runtimeMinutes: Option[Int] = None)
 
   /** The ticketing default a venue leaves unedited: 53% of films' `duration`s are exactly this
@@ -118,7 +118,10 @@ object BiletynaClient {
    *  film — the one regression worse than a stray event. Those are left to the
    *  title classifier ([[OnlyMovieEventsFilter]]), which catches the theatrical
    *  ones via their „…Teatralne popołudnie…" naming. Likewise any unrecognised
-   *  type is kept: missing a non-film row is cosmetic, dropping a film is not. */
+   *  type is kept: missing a non-film row is cosmetic, dropping a film is not.
+   *  An event typed by an array (JSON-LD allows one) is live only when every
+   *  type is: `["MusicEvent","Event"]` is a concert, `["ScreeningEvent","Event"]`
+   *  a film. */
   private val NonFilmEventTypes = Set("TheaterEvent", "ComedyEvent", "MusicEvent", "DanceEvent", "Event")
 
   /** A non-film `@type` is NOT enough to drop an event: "event cinema"
@@ -127,13 +130,13 @@ object BiletynaClient {
    *  live concert. Honour the same broadcast veto the title classifier uses so
    *  these survive the structured-type filter. */
   private def isLiveEventType(slot: RawSlot): Boolean =
-    slot.eventType.exists(NonFilmEventTypes) && !NonMovieEventClassifier.isScreenedBroadcast(slot.title)
+    slot.eventTypes.nonEmpty && slot.eventTypes.forall(NonFilmEventTypes) && !NonMovieEventClassifier.isScreenedBroadcast(slot.title)
 
   /** The events the place page lists (its JSON-LD), plus `more` — the feed
    *  records past the page's cap ([[remainingEvents]]) — merged on the booking
    *  link, so an event both carry counts once. */
   def parse(html: String, cinema: Cinema, more: Seq[JsValue] = Seq.empty): Seq[CinemaMovie] = {
-    val slots = (jsonLdBlocks(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent))
+    val slots = (jsonLdNodes(html).flatMap(parseEvents) ++ more.flatMap(parseFeedEvent))
       .distinctBy(_.url)
       .filterNot(isLiveEventType)
 
@@ -203,12 +206,12 @@ object BiletynaClient {
   private def stripQuotes(s: String): String =
     s.replaceAll("""^["„“]+|["”]+$""", "").trim
 
-  /** Every `<script type="application/ld+json">` block on the page that is
-   *  JSON. biletyna renders exactly one (the `Place`), but we scan all to stay
-   *  robust to layout changes. */
-  private def jsonLdBlocks(html: String): Seq[JsValue] = JsonLdBlocks.parsed(Jsoup.parse(html))
+  /** Every schema.org node of the page's JSON-LD ([[JsonLdNodes]]). biletyna
+   *  renders exactly one (the `Place`), but we scan all to stay robust to
+   *  layout changes. */
+  private def jsonLdNodes(html: String): Seq[JsValue] = JsonLdNodes.of(Jsoup.parse(html)).all
 
-  /** Pull every event out of one JSON-LD block, keeping its schema.org `@type`
+  /** Pull every event out of one JSON-LD node, keeping its schema.org `@type`s
    *  so [[parse]] can drop the venue's live stage/music programming (see
    *  [[NonFilmEventTypes]]). A `Place` node carries the events under `events`;
    *  anything that doesn't parse or doesn't hold events yields nothing. */
@@ -222,7 +225,7 @@ object BiletynaClient {
       dt    <- Try(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime).toOption
       url   <- (ev \ "url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
-      eventType = (ev \ "@type").asOpt[String],
+      eventTypes = JsonLdNodes.types(ev),
       title     = title,
       dateTime  = dt,
       url       = url,
@@ -274,7 +277,7 @@ object BiletynaClient {
 
   // Every event the page lists, parseable or not — the cap counts them all.
   private def pageEventCount(html: String): Int =
-    jsonLdBlocks(html).map(json => (json \ "events").asOpt[JsArray].fold(0)(_.value.size)).sum
+    jsonLdNodes(html).map(json => (json \ "events").asOpt[JsArray].fold(0)(_.value.size)).sum
 
   /** One feed page's records: an object keyed by event id, or an array. A reply
    *  with `status: false` or without `events` is a failed read, not an empty page. */
@@ -313,7 +316,7 @@ object BiletynaClient {
       dt      <- Try(java.time.LocalDateTime.parse(start, FeedDateTime)).toOption
       film    <- (ev \ "v2_artist_seo_url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
-      eventType = (ev \ "category_id").asOpt[Int].flatMap(EventTypeByCategory.get),
+      eventTypes = (ev \ "category_id").asOpt[Int].flatMap(EventTypeByCategory.get).toSeq,
       title     = title,
       dateTime  = dt,
       url       = s"$BiletynaOrigin$film?eid=$eventId#opis",

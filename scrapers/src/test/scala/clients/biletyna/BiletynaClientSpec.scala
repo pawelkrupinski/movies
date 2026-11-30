@@ -213,6 +213,24 @@ class BiletynaClientSpec
     titles should not contain "Cztery Pory Miłowania"
   }
 
+  // JSON-LD allows `@type` as an array. The same real page with the concert's
+  // type, and a film's, written as one: the concert (every type live) is still
+  // dropped, the film (a ScreeningEvent among them) still kept.
+  it should "read an array @type: drop an event every type of which is live, keep one that is also a screening" in {
+    val real = new FakeHttpFetch("kino-tucholski-osrodek-kultury").get("https://biletyna.pl/Tuchola/Tucholski-Osrodek-Kultury")
+    val concert = "{\"@type\":\"MusicEvent\",\"name\":\"Cztery Pory Miłowania\""
+    val film    = "{\"@type\":\"ScreeningEvent\",\"name\":\"Marsupilami\""
+    real should include(concert)
+    real should include(film)
+    val arrays = real
+      .replace(concert, "{\"@type\":[\"MusicEvent\",\"Event\"],\"name\":\"Cztery Pory Miłowania\"")
+      .replace(film, "{\"@type\":[\"ScreeningEvent\",\"Event\"],\"name\":\"Marsupilami\"")
+    val titles = BiletynaClient.parse(arrays, KinoTucholskiOsrodekKultury).map(_.movie.title).toSet
+    titles should contain("Marsupilami")
+    titles should not contain "Cztery Pory Miłowania"
+    titles shouldBe BiletynaClient.parse(real, KinoTucholskiOsrodekKultury).map(_.movie.title).toSet
+  }
+
   // ── Past the place page's 50-event cap ────────────────────────────────────
   // The place page lists a venue's first 50 events only. Kino Len (Żyrardów)
   // sells 58; the page stops at 2026-10-20, and the rest come from the

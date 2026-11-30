@@ -459,6 +459,34 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     JsonLdAggregateRating.of(arrayType).name shouldBe JsonLdAggregateRating.of(real).name
   }
 
+  private val LdJsonOpen = "<script type=\"application/ld+json\">"
+
+  it should "read the film out of a @graph wrapper (JSON-LD allows one)" in {
+    // Hardening: no captured Metacritic page wraps its Movie in a @graph (kinomalta.pl and pionier1907.pl do); the
+    // edit only wraps the real page's one block in `{"@graph":[…]}`.
+    val real    = FixtureFile.resource(MovieWithMetascoreFixture)
+    val start   = real.indexOf(LdJsonOpen) + LdJsonOpen.length
+    val end     = real.indexOf("</script>", start)
+    val graph   = real.substring(0, start) + "{\"@graph\":[" + real.substring(start, end) + "]}" + real.substring(end)
+    val wrapped = JsonLdAggregateRating.of(graph)
+    val plain   = JsonLdAggregateRating.of(real)
+    wrapped.describesFilm shouldBe true
+    (wrapped.name, wrapped.rating, wrapped.directorNames, wrapped.datePublishedYear) shouldBe
+      ((plain.name, plain.rating, plain.directorNames, plain.datePublishedYear))
+    plain.rating shouldBe Some(85)
+  }
+
+  it should "take the director and year from the Movie, never from a trailer's block before it" in {
+    // A trailer's `VideoObject` (which schema.org lets carry a `director` and a `datePublished`) placed before the
+    // real page's Movie block: the trailer's credit and upload year are not the film's.
+    val real    = FixtureFile.resource(MovieWithMetascoreFixture)
+    val trailer = LdJsonOpen + """{"@context":"https://schema.org","@type":"VideoObject","name":"The Dark Knight: Trailer",""" +
+      """"datePublished":"2019-03-01","director":[{"@type":"Person","name":"A Trailer Editor"}]}</script>"""
+    val page = JsonLdAggregateRating.of(real.replace(LdJsonOpen, trailer + LdJsonOpen))
+    page.directorNames shouldBe Set("Christopher Nolan")
+    page.datePublishedYear shouldBe Some(2008)
+  }
+
   it should "return None for HTML that has no JSON-LD script (e.g. a 404 page)" in {
     JsonLdAggregateRating.of("<html><body>Page not found</body></html>").rating shouldBe None
   }

@@ -6,9 +6,9 @@ import scala.jdk.CollectionConverters.*
 
 import org.jsoup.nodes.Document
 import org.jsoup.parser.Parser
-import play.api.libs.json.{JsArray, JsLookupResult, JsObject, JsString, Json}
+import play.api.libs.json.{JsArray, JsLookupResult, JsObject, JsString}
 import services.cinemas.common.ScraperParse.jsonText
-import tools.JsonLdBlocks
+import tools.JsonLdNodes
 
 /**
  * A Flicks film page — `<market base>/movie/<slug>/`, the page every Flicks listing's `filmUrl` names — read
@@ -86,11 +86,8 @@ object FlicksFilmPage extends SlimmedPage {
   private val HeroMark   = "movie-hero-v6"
   private val SchemaType = "application/ld+json"
 
-  /** The page's schema.org `Movie` block. A block that is not JSON throws: that is not a page we can read. */
-  private def movieBlock(document: Document): Option[JsObject] =
-    JsonLdBlocks.scripts(document).iterator
-      .map(Json.parse)
-      .collectFirst { case block: JsObject if (block \ "@type").asOpt[String].contains("Movie") => block }
+  /** The page's schema.org `Movie` node. A block that is not JSON is skipped: the hero line still stands in. */
+  private def movieBlock(document: Document): Option[JsObject] = JsonLdNodes.of(document).ofType("Movie").headOption
 
   /** A schema.org list field, which may be one string or an array of them. */
   private def listOf(value: JsLookupResult): Seq[String] = value.toOption match {

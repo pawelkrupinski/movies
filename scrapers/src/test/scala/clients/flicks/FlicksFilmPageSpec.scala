@@ -60,6 +60,16 @@ class FlicksFilmPageSpec extends AnyFlatSpec with Matchers with OptionValues {
     parsed("lawrence-of-arabia-50th-anniversary-restoration").releaseYear.value shouldBe 1962
   }
 
+  it should "skip a JSON-LD block that is not JSON, still reading the Movie block beside it" in {
+    // The real page with one broken block (a truncated object) added before its Movie block: the page is as
+    // readable as before, not a failure.
+    val real   = page("a-night-at-the-opera")
+    val open   = "<script type=\"application/ld+json\">"
+    real should include(open)
+    val broken = real.replace(open, open + "{\"@type\":\"BreadcrumbList\",</script>" + open)
+    FlicksFilmPage.parse(broken, "a-night-at-the-opera", today) shouldBe parsed("a-night-at-the-opera")
+  }
+
   it should "read a page with nothing on it as an empty detail, not a failure" in {
     FlicksFilmPage.parse("<html><body></body></html>", "nothing", today) shouldBe FilmDetail()
   }
