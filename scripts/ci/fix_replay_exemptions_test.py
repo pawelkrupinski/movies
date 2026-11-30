@@ -6,31 +6,22 @@ is not one, nor a `Fix-Replay:` line outside the final trailer block (git reads 
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_all, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, commit_all  # noqa: E402
 TOOL = os.path.join(HERE, "fix_replay_exemptions.py")
 
 CO = "Co-Authored-By: A <a@b.c>"
 REASON = "the hosted runner lost its disk mid-job (infra); no code path replays it"
 
 
-class ExemptionsTest(unittest.TestCase):
+class ExemptionsTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.commit("base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
 
     def commit(self, message):
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
@@ -38,10 +29,7 @@ class ExemptionsTest(unittest.TestCase):
         return commit_all(self.repo, message)
 
     def report(self):
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "--since", "7d"], cwd=self.repo, env=env,
-                              capture_output=True, text=True)
+        done = self.run_python(TOOL, "--since", "7d")
         self.assertEqual(0, done.returncode, done.stderr)
         return done.stdout
 

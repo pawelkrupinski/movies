@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convergence_reuse as reuse  # noqa: E402
 import tool_git  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lib"))
-from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 with open(os.path.join(ROOT, reuse.WORKFLOW)) as f:
@@ -413,48 +413,28 @@ class RotatingSeedsTest(unittest.TestCase):
         self.assertEqual(facts["drift_seeds_from"], "2821")
 
 
-class KeyTest(unittest.TestCase):
+class KeyTest(ScratchRepositoryCase):
     """Over a scratch repository made through cli_harness' scratch_git -- never a raw git, which under the pre-push hook
     inherits its GIT_DIR and writes into the repository every worktree shares. key() reads it with every GIT_* variable
     of this process dropped, for the same reason."""
 
-    def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
     def git(self, *args):
         return scratch_git(self.repo, *args)
-
-    def commit(self, files):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        self.git("add", "-A")
-        self.git("commit", "-qm", "c")
-        return self.git("rev-parse", "HEAD")
 
     def test_a_change_outside_the_listed_paths_keeps_the_key_one_inside_moves_it(self):
         paths = "# what can move a verdict\nworker/src/main/**\n!worker/src/main/Ignored.scala\n.github/convergence-paths.txt\n"
         base = self.commit({".github/convergence-paths.txt": paths, "worker/src/main/A.scala": "a",
-                            "docs/x.md": "x", "worker/src/main/Ignored.scala": "i"})
-        docs = self.commit({"docs/x.md": "y", "worker/src/main/Ignored.scala": "j"})
-        code = self.commit({"worker/src/main/A.scala": "b"})
-        listing = self.commit({".github/convergence-paths.txt": paths + "docs/**\n"})
+                            "docs/x.md": "x", "worker/src/main/Ignored.scala": "i"}, "c")
+        docs = self.commit({"docs/x.md": "y", "worker/src/main/Ignored.scala": "j"}, "c")
+        code = self.commit({"worker/src/main/A.scala": "b"}, "c")
+        listing = self.commit({".github/convergence-paths.txt": paths + "docs/**\n"}, "c")
         k = [reuse.key(c, cwd=self.repo) for c in (base, docs, code, listing)]
         self.assertEqual(k[0], k[1])
         self.assertNotEqual(k[1], k[2])
         self.assertNotEqual(k[2], k[3])
 
     def test_a_file_mode_change_moves_the_key(self):
-        base = self.commit({".github/convergence-paths.txt": "scripts/**\n", "scripts/a.sh": "echo"})
+        base = self.commit({".github/convergence-paths.txt": "scripts/**\n", "scripts/a.sh": "echo"}, "c")
         self.git("update-index", "--chmod=+x", "scripts/a.sh")
         self.git("commit", "-qm", "x")
         self.assertNotEqual(reuse.key(base, cwd=self.repo), reuse.key("HEAD", cwd=self.repo))

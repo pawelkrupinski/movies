@@ -273,6 +273,31 @@ def commit_files(repo: str, files: Mapping[str, Optional[str]], message: str) ->
     return commit_all(repo, message)
 
 
+class ScratchRepositoryCase(unittest.TestCase):
+    """A case over one scratch repository, `self.repo` (under `self.dir`), with no GIT_* variable of the run around it
+    in this process's environment while it runs (a module under test imported in-process reads os.environ): a hook's
+    GIT_DIR never points its git at the shared clone. `commit(files, message)` is commit_files over it."""
+
+    def setUp(self) -> None:
+        saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
+        self.addCleanup(os.environ.update, saved)
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.repo = scratch_repo(os.path.join(self.dir.name, "repo"))
+
+    def commit(self, files: Mapping[str, Optional[str]], message: str) -> str:
+        return commit_files(self.repo, files, message)
+
+    def run_python(self, *argv: str) -> "subprocess.CompletedProcess[str]":
+        """`python3 -I -B <argv>` from the scratch repository, no GIT_* variable and no user or system git config
+        reaching it; its output captured. (-B beside -I, which ignores PYTHONDONTWRITEBYTECODE: a tool's imports
+        wrote their bytecode into the checkout, run 45013308331.)"""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        return subprocess.run([sys.executable, "-I", "-B", *argv], cwd=self.repo, env=env, capture_output=True,
+                              text=True)
+
+
 class ToolCase(unittest.TestCase):
     """A case with a scratch directory (`self.work`), fakes first on the PATH (`self.fakes`) and `run_tool`."""
     TOOL = ""

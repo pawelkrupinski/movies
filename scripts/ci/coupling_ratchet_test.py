@@ -22,7 +22,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 TOOL = os.environ.get("COUPLING_RATCHET_UNDER_TEST") or os.path.join(HERE, "coupling_ratchet.py")
 BASELINE = "test/resources/coupling-baseline.tsv"
 LAYERS = "test/resources/coupling-layers.tsv"
@@ -70,30 +70,18 @@ def fanout_line(cls: str, value) -> str:
     return f"{cls}\t{len(value)}\t{','.join(sorted(value))}\n"
 
 
-class RatchetHarness(unittest.TestCase):
+class RatchetHarness(ScratchRepositoryCase):
     """A scratch repository with the baseline, the layer table and the exemptions committed, and the tool run in it."""
 
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.base = self.commit({BASELINE: ROWS, LAYERS: LAYER_ROWS, EXEMPTIONS: EXEMPTION_ROWS}, "base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
-    def commit(self, files, message):
-        return commit_files(self.repo, files, message)
 
     def check(self, current, rng=None, edges=None, fanouts=None, collaborators=None):
         path = os.path.join(self.dir.name, "current.tsv")
         with open(path, "w") as f:
             f.write(current)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        args = [sys.executable, "-I", "-B", TOOL, "check", "--current", path, "--baseline", BASELINE]
+        args = [TOOL, "check", "--current", path, "--baseline", BASELINE]
         if rng:
             args += ["--range", rng]
         if edges is not None:
@@ -111,7 +99,7 @@ class RatchetHarness(unittest.TestCase):
             with open(collaborators_path, "w") as f:
                 f.write(collaborators)
             args += ["--collaborators", collaborators_path]
-        done = subprocess.run(args, cwd=self.repo, env=env, capture_output=True, text=True)
+        done = self.run_python(*args)
         return done.returncode, done.stdout + done.stderr
 
     def assert_fails(self, current, *said, rng=None, edges=None, fanouts=None):
@@ -753,11 +741,7 @@ class ExemptionAdmissionTest(RatchetHarness):
         voting = class_row("pipeline stage: votes a cluster's film from the scored candidates it gathers", cls="services.identity.Voting")
         later = self.commit({EXEMPTIONS: EXEMPTION_ROWS + voting}, "Voting exempt, Clustering struck\n\nCoupling: exempt Voting — "
                             "pipeline stage: votes a cluster's film from the scored candidates it gathers")
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "new-exemptions", "--since", "7d", "--rev", "HEAD"],
-                              cwd=self.repo,
-                              env=env, capture_output=True, text=True)
+        done = self.run_python(TOOL, "new-exemptions", "--since", "7d", "--rev", "HEAD")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn(f"- 2026-11-19 {head[:9]} `class` **{STAGE}** (struck since) (exempt, identity): {STAGE_WHY}", done.stdout)
         self.assertIn(f"  trailer: Coupling: exempt Clustering — {STAGE_WHY}", done.stdout)
@@ -1031,10 +1015,7 @@ class DistanceCeilingTest(RatchetHarness):
         path = os.path.join(self.dir.name, "measured.tsv")
         with open(path, "w") as f:
             f.write(measured)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "update", "--current", path, "--baseline", BASELINE],
-                              cwd=self.repo, env=env, capture_output=True, text=True)
+        done = self.run_python(TOOL, "update", "--current", path, "--baseline", BASELINE)
         self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)  # 1: the split's pieces are rows it added, said
         return self.baseline()
 
@@ -1265,10 +1246,7 @@ class UpdateSaysRisesTest(RatchetHarness):
         path = os.path.join(self.dir.name, "measured.tsv")
         with open(path, "w") as f:
             f.write(measured)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        return subprocess.run([sys.executable, "-I", "-B", TOOL, "update", "--current", path, "--baseline", BASELINE],
-                              cwd=self.repo, env=env, capture_output=True, text=True)
+        return self.run_python(TOOL, "update", "--current", path, "--baseline", BASELINE)
 
     def test_a_raised_ce_row_is_said_and_exits_1_though_written(self):
         recorded = [line for line in ROWS.splitlines() if line.startswith("ce\t")][0].split("\t")

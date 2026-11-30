@@ -11,9 +11,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]
 import family_reach  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
 
 

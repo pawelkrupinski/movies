@@ -13,15 +13,13 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_all, scratch_git, scratch_repo  # noqa: E402
 TOOL_PATH = "scripts/ci/commit_rules.py"
 sys.path.insert(0, os.path.join(ROOT, "scripts/lib"))
+from harness.cli_harness import ScratchRepositoryCase, commit_all, scratch_git  # noqa: E402
 from harness import sandbox_closure  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 RETYPES_PATH = "scripts/ci/retype_rules.py"  # where retypes_only and its guards live
@@ -36,26 +34,11 @@ GATE = "# the drift gate\nscripts/ci/identity-drift-check.sh\nidentity/src/main/
 BIRTH = "TEMPORARY owner: pawel; remove when the flip predicate reads a re-scrape as no input change; found at birth"
 
 
-class RatchetTest(unittest.TestCase):
+class RatchetTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.base = self.commit({".github/allow-lists.txt": f"# the registry\n{LIST}\n", LIST: HEAD,
                                  "other-allow.tsv": HEAD, ".github/identity-drift-gate-paths.txt": GATE}, "base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
-    def commit(self, files, message):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            os.makedirs(os.path.dirname(full) or self.repo, exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        return commit_all(self.repo, message)
 
     def commit_bytes(self, path, data, message):
         full = os.path.join(self.repo, path)
@@ -65,10 +48,7 @@ class RatchetTest(unittest.TestCase):
         return commit_all(self.repo, message)
 
     def run_rules(self, rule_set, rng, tool=TOOL):
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", tool, rule_set, "--range", rng], cwd=self.repo, env=env,
-                              capture_output=True, text=True)
+        done = self.run_python(tool, rule_set, "--range", rng)
         return done.returncode, done.stderr
 
     def ratchet(self, rng):

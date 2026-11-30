@@ -12,9 +12,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
-from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 TOOL = os.environ.get("LINT_READS_TRACE_UNDER_TEST") or os.path.join(HERE, "lint_reads_trace.py")
 
 
@@ -46,12 +45,10 @@ done
 """
 
 
-class LintReadsTraceTest(unittest.TestCase):
+class LintReadsTraceTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        commit_files(scratch_repo(self.repo), FILES, "base")
+        super().setUp()
+        self.commit(FILES, "base")
         # sbt's copies of the resources: a test one stands for its source, a main one is the code's own reading
         for config, rel in (("test-classes", "fixture.txt"), ("classes", "table.tsv")):
             copy = os.path.join(self.repo, "worker/target/scala-3.10.1", config, rel)
@@ -63,8 +60,6 @@ class LintReadsTraceTest(unittest.TestCase):
 
     def tearDown(self):
         os.chdir(self.cwd)
-        self.dir.cleanup()
-        os.environ.update(self.saved)
 
     def observed(self, script):
         files, dirs = T.tracked()

@@ -11,9 +11,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
-from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 TOOL = os.environ.get("LINT_PER_FILE_CHECK_UNDER_TEST") or os.path.join(HERE, "lint_per_file_check.py")
 spec = importlib.util.spec_from_file_location("lint_per_file_check", TOOL)
 T = importlib.util.module_from_spec(spec)
@@ -36,19 +35,15 @@ FILE_READS, DIRECTORY_LISTINGS = T.trace.atime_moves(tempfile.gettempdir())
 
 @unittest.skipUnless(FILE_READS and DIRECTORY_LISTINGS,
                      "atimes do not move on this filesystem (noatime / a bind mount): the check refuses to run here")
-class LintPerFileCheckTest(unittest.TestCase):
+class LintPerFileCheckTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        commit_files(scratch_repo(self.repo), FILES, "base")
+        super().setUp()
+        self.commit(FILES, "base")
         self.cwd = os.getcwd()
         os.chdir(self.repo)
 
     def tearDown(self):
         os.chdir(self.cwd)
-        self.dir.cleanup()
-        os.environ.update(self.saved)
 
     def verdict(self, script):
         files, dirs = T.trace.tracked()

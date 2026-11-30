@@ -9,14 +9,12 @@ JS_QUALITY_RATCHET_UNDER_TEST names another copy of the tool (js-quality-ratchet
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 TOOL = os.environ.get("JS_QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "js_quality_ratchet.py")
 BASELINE = "test/resources/js-quality-baseline.tsv"
 WEB = "web/src/main/assets/js"
@@ -48,32 +46,19 @@ def rows(*extra: str, drop: tuple = ()) -> str:
     return "\n".join(kept + list(extra)) + "\n"
 
 
-class JsQualityRatchetTest(unittest.TestCase):
+class JsQualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
+        super().setUp()
         self.areas = os.path.join(self.dir.name, "ratchet-areas.tsv")
         with open(self.areas, "w") as f:
             f.write(AREAS)
-        scratch_repo(self.repo)
         self.base = self.commit({BASELINE: ROWS}, "base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
-    def commit(self, files, message):
-        return commit_files(self.repo, files, message)
 
     def run_tool(self, command, current, *extra):
         path = os.path.join(self.dir.name, "current.tsv")
         with open(path, "w") as f:
             f.write(current)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", TOOL, command, "--current", path, "--areas", self.areas, *extra],
-                              cwd=self.repo, env=env, capture_output=True, text=True)
+        done = self.run_python(TOOL, command, "--current", path, "--areas", self.areas, *extra)
         return done.returncode, done.stdout + done.stderr
 
     def check(self, current, rng=None):

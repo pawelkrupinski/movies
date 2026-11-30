@@ -10,14 +10,12 @@ the baseline. QUALITY_RATCHET_UNDER_TEST names another copy of the tool (quality
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 TOOL = os.environ.get("QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "quality_ratchet.py")
 COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
@@ -46,31 +44,16 @@ def rows(*extra: str, drop: tuple = ()) -> str:
     return "\n".join(kept + list(extra)) + "\n"
 
 
-class QualityRatchetTest(unittest.TestCase):
+class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS}, "base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
-    def commit(self, files, message):
-        return commit_files(self.repo, files, message)
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
         with open(path, "w") as f:
             f.write(current)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        # -B beside -I (-I ignores run-script-tests' PYTHONDONTWRITEBYTECODE): the tool imports trailers.py beside
-        # it, and its bytecode went to scripts/ci/__pycache__/, a POLLUTE on a fresh checkout (run 45013308331)
-        done = subprocess.run([sys.executable, "-I", "-B", tool or TOOL, command, "--current", path, *extra],
-                              cwd=self.repo, env=env, capture_output=True, text=True)
+        done = self.run_python(tool or TOOL, command, "--current", path, *extra)
         return done.returncode, done.stdout + done.stderr
 
     def check(self, current, rng=None):

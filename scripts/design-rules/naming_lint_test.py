@@ -7,12 +7,11 @@ NAMING_LINT_UNDER_TEST names another copy of the tool."""
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 TOOL = os.environ.get("NAMING_LINT_UNDER_TEST") or os.path.join(HERE, "naming_lint.py")
 
 DIR = "worker/src/main/scala/services/sweeps"
@@ -23,20 +22,10 @@ def scala(name: str, defs=("run",), kind="final class", package="services.sweeps
     return f"package {package}\n\n{kind} {name} {{\n{body}  private def helper(y: Int): Int = y\n}}\n"
 
 
-class NamingLintTest(unittest.TestCase):
+class NamingLintTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.base = self.commit({"README": "x\n"}, "base")
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
-
-    def commit(self, files, message):
-        return commit_files(self.repo, files, message)
 
     def lint(self, *ranges, tool=TOOL):
         args = [sys.executable, "-I", "-B", tool, "check", "--root", self.repo]

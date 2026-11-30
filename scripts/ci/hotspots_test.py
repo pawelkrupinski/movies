@@ -5,14 +5,12 @@ across modules or packages, at the shared-commit floor, with their co-change deg
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../lib"))
-from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
 TOOL = os.path.join(HERE, "hotspots.py")
 
 A = "worker/src/main/scala/a/A.scala"
@@ -21,17 +19,10 @@ C = "worker/src/main/scala/a/C.scala"
 T = "worker/src/test/scala/a/ASpec.scala"
 
 
-class HotspotsTest(unittest.TestCase):
+class HotspotsTest(ScratchRepositoryCase):
     def setUp(self):
-        self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
-        self.dir = tempfile.TemporaryDirectory()
-        self.repo = os.path.join(self.dir.name, "repo")
-        scratch_repo(self.repo)
+        super().setUp()
         self.n = 0
-
-    def tearDown(self):
-        self.dir.cleanup()
-        os.environ.update(self.saved)
 
     def touch(self, *paths, lines=1):
         self.n += 1
@@ -47,10 +38,7 @@ class HotspotsTest(unittest.TestCase):
         path = os.path.join(self.dir.name, "files.tsv")
         with open(path, "w") as f:
             f.write("".join(f"{p}\t{lines}\t{cog}\n" for p, (lines, cog) in files.items()))
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        done = subprocess.run([sys.executable, "-I", "-B", TOOL, "--files", path, *extra], cwd=self.repo, env=env,
-                              capture_output=True, text=True)
+        done = self.run_python(TOOL, "--files", path, *extra)
         self.assertEqual(0, done.returncode, done.stderr)
         return done.stdout
 
