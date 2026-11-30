@@ -1,7 +1,7 @@
 package services.corpus
 
 import java.time.Clock
-import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
+import java.util.concurrent.ScheduledExecutorService
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -9,8 +9,7 @@ import scala.util.Try
 import play.api.Logging
 import services.movies.*
 import services.schedule.{OccurrenceKey, ScheduledRunStore}
-import tools.Stoppable
-import tools.TickRecorder
+import tools.{PeriodicLoop, Stoppable, TickRecorder, TickRun}
 
 /**
  * Daily tick: the retired-venue sweep ([[RetiredVenueRows]]) every day, and once a WEEK the
@@ -77,26 +76,24 @@ class StrandedSideRowsCleanup(
   def start(): Unit = {
     logger.info(s"Side-row cleanup scheduled every ${RunEveryHours}h, its stranded-film backstop weekly " +
       s"(first run in ${StartupDelaySeconds}s).")
-    ticks.started("side-rows-cleanup", RunEveryHours.hours, StartupDelaySeconds.seconds)
-    scheduler.scheduleAtFixedRate(
-      () => {
-        val steps = Seq(
-          Try(backstopIfDue()).recover {
-            case exception => logger.warn(s"Stranded side-row cleanup tick failed: ${exception.getMessage}"); throw exception
-          },
-          Try { removeRetiredVenues(); () }.recover {
-            case exception => logger.warn(s"Retired-venue side-row cleanup tick failed: ${exception.getMessage}"); throw exception
-          },
-          Try(afterSweeps()).recover {
-            case exception => logger.warn(s"Side-row cleanup's after-sweep report failed: ${exception.getMessage}"); throw exception
-          })
-        // Each step's own failure is logged above and does not stop the next; only a tick whose every step succeeded is
-        // completed, so a cleanup failing each day goes stale (`ScheduledTickStale`) instead of looking healthy.
-        if (steps.forall(_.isSuccess)) ticks.completed("side-rows-cleanup", RunEveryHours.hours)
+    PeriodicLoop.fixedRate("side-rows-cleanup", () => cleanupTick(), RunEveryHours.hours, StartupDelaySeconds.seconds, ticks, logger,
+      scheduler).start()
+  }
+
+  /** One daily run. Each step's own failure is logged and does not stop the next; only a run whose every step succeeded
+   *  is completed, so a cleanup failing each day goes stale (`ScheduledTickStale`) instead of looking healthy. */
+  private def cleanupTick(): TickRun = {
+    val steps = Seq(
+      Try(backstopIfDue()).recover {
+        case exception => logger.warn(s"Stranded side-row cleanup tick failed: ${exception.getMessage}"); throw exception
       },
-      StartupDelaySeconds, RunEveryHours * 3600, TimeUnit.SECONDS
-    )
-    ()
+      Try { removeRetiredVenues(); () }.recover {
+        case exception => logger.warn(s"Retired-venue side-row cleanup tick failed: ${exception.getMessage}"); throw exception
+      },
+      Try(afterSweeps()).recover {
+        case exception => logger.warn(s"Side-row cleanup's after-sweep report failed: ${exception.getMessage}"); throw exception
+      })
+    TickRun.completedWhen(steps.forall(_.isSuccess))
   }
 
   def stop(): Unit = scheduler.shutdown()
