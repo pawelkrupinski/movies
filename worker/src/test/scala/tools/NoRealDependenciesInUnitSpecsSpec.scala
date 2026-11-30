@@ -39,17 +39,14 @@ import java.nio.file.Path
  */
 class NoRealDependenciesInUnitSpecsSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{codeOf, isProgram, read, scalaFiles}
+  import ScalaSourceScan.{codeOf, isProgram, scalaFiles}
   import NoRealDependenciesInUnitSpecsSpec._
 
   private lazy val sources: Seq[(Path, String)] =
     scalaFiles(UnitRoots).filterNot(isProgram).filterNot(_.toString == Self).map(p => p -> codeOf(p))
 
   private def offenders(lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
-    sources.filterNot { case (p, _) => allow.contains(p.toString) }.flatMap { case (p, src) =>
-      val raw = read(p).linesIterator.toIndexedSeq
-      lines(src).map(n => s"$p:$n: ${raw(n - 1).trim}")
-    }
+    ScalaSourceScan.offenders(sources, lines, allow)
 
   "the matchers" should "catch each real dependency, and pass names in strings and dead-port clients" in {
     connecting.lines("val db = IsolatedMongoDatabase.create()") shouldBe Seq(1)

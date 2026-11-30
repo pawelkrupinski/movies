@@ -82,6 +82,15 @@ object ScalaSourceScan {
   /** `path`'s source with comments dropped line by line (line numbers preserved). */
   def codeOf(p: Path): String = read(p).linesIterator.map(code).mkString("\n")
 
+  /** `path`'s lines numbered `lines` (1-based), each as `path:n: text` for a failure message. */
+  def quoted(p: Path, lines: Seq[Int]): Seq[String] =
+    if (lines.isEmpty) Nil
+    else { val raw = read(p).linesIterator.toIndexedSeq; lines.map(n => s"$p:$n: ${raw(n - 1).trim}") }
+
+  /** The lines `lines` flags in `sources` (each file's path and comment-free code), quoted, but in no file `allow` lists. */
+  def offenders(sources: Seq[(Path, String)], lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
+    sources.filterNot { case (p, _) => allow.contains(p.toString) }.flatMap { case (p, src) => quoted(p, lines(src)) }
+
   /** The index of the `)` matching the `(` at `open`, or the text's end. */
   def closingParen(text: String, open: Int): Int = {
     var depth = 0

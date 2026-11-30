@@ -24,7 +24,7 @@ import org.scalatest.matchers.should.Matchers
  */
 class NoFailedInTestNamesSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{TestRoots, codeOf, read, scalaFiles}
+  import ScalaSourceScan.{TestRoots, codeOf, quoted, scalaFiles}
 
   private val Literal = """s?"((?:[^"\\\n]|\\.)*)"""".r
   private val Before  = """(?:\b(?:should|must|can|of)\s+|\b(?:test|describe|it|ignore)\(\s*)$""".r
@@ -61,10 +61,7 @@ class NoFailedInTestNamesSpec extends AnyFlatSpec with Matchers {
   "test sources" should "keep ScalaTest's verdict word out of every test name" in {
     val sources = scalaFiles(TestRoots)
     sources.size should be > 100
-    val found = sources.flatMap { p =>
-      val raw = read(p).linesIterator.toIndexedSeq
-      verdictNameLines(codeOf(p)).map(n => s"$p:$n: ${raw(n - 1).trim}")
-    }
+    val found = sources.flatMap(p => quoted(p, verdictNameLines(codeOf(p))))
     withClue("These test names say FAILED, which a log reader takes for a failure in every run they pass. Name the " +
       "outcome instead (`Failed`, \"a read that failed\"):\n" + found.mkString("\n") + "\n") {
       found shouldBe empty

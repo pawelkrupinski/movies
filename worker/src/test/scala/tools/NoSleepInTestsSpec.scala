@@ -38,7 +38,7 @@ import java.nio.file.{Files, Path, Paths}
  */
 class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, isProgram, read, scalaFiles, topLevelParts}
+  import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, isProgram, scalaFiles, topLevelParts}
 
   // Why a file may still sleep. A "TODO(sleep-backlog)" entry is debt this lint only lets shrink:
   // migrate the file and its entry must go (the stale-entry test fails until it does).
@@ -130,10 +130,7 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
     scalaFiles(TestRoots).filterNot(isProgram).map(p => p -> codeOf(p))
 
   private def offenders(lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
-    sources.filterNot { case (p, _) => allow.contains(p.toString) }.flatMap { case (p, src) =>
-      val raw = read(p).linesIterator.toIndexedSeq
-      lines(src).map(n => s"$p:$n: ${raw(n - 1).trim}")
-    }
+    ScalaSourceScan.offenders(sources, lines, allow)
 
   "the sleep matcher" should "catch every sleeping shape and pass the waits that are not timing" in {
     sleepLines("Thread.sleep(100)") shouldBe Seq(1)

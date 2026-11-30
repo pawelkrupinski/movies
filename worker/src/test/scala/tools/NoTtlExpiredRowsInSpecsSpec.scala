@@ -21,7 +21,7 @@ import java.time.Instant
  */
 class NoTtlExpiredRowsInSpecsSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{MainRoots, codeOf, read, scalaFiles}
+  import ScalaSourceScan.{MainRoots, codeOf, quoted, scalaFiles}
 
   private val ItRoots      = SourceTrees("web/src/it", "worker/src/it")
   private val TtlIndexCall = """MongoTtlIndex\.(?:ensure|reconcile)\(|IndexOptions\(\)\s*\.expireAfter\(|tools\.DocumentExpiry\(""".r
@@ -72,11 +72,7 @@ class NoTtlExpiredRowsInSpecsSpec extends AnyFlatSpec with Matchers {
     val word  = owners.map(name => name -> s"\\b${java.util.regex.Pattern.quote(name)}\\b".r).toMap
     val found = scalaFiles(ItRoots).filterNot(path => Allowlist.contains(path.toString)).flatMap { path =>
       val src = codeOf(path)
-      if (!word.values.exists(_.findFirstIn(src).isDefined)) Nil
-      else {
-        val raw = read(path).linesIterator.toIndexedSeq
-        expiredPins(src).map(n => s"$path:$n: ${raw(n - 1).trim}")
-      }
+      if (!word.values.exists(_.findFirstIn(src).isDefined)) Nil else quoted(path, expiredPins(src))
     }
     withClue("These specs hand a TTL-owning class a time already past, so Mongo's TTL monitor may delete the " +
       "rows mid-spec — use tools.MongoTtlSpecClock.Pinned:\n" + found.mkString("\n") + "\n")(found shouldBe empty)
