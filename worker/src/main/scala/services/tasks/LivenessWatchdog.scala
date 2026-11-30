@@ -1,14 +1,14 @@
 package services.tasks
 
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
+import java.util.concurrent.ScheduledExecutorService
 
 import scala.concurrent.duration.*
 
 import play.api.Logging
 import settings.LivenessStaleAfter
 import tools.Stoppable
-import tools.{ThreadPools, ScheduledTick, TickRecorder}
+import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
 
 /**
  * Last-resort backstop against a WEDGED-but-alive JVM. The worker's
@@ -73,8 +73,8 @@ class LivenessWatchdog(
     }
 
   def start(): Unit = {
-    ticks.started("liveness-watchdog", checkEvery.value, checkEvery.value)
-    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded("liveness-watchdog", checkEvery.value, logger, ticks)(check()), checkEvery.value.toMillis, checkEvery.value.toMillis, TimeUnit.MILLISECONDS)
+    PeriodicLoop.fixedDelay("liveness-watchdog", () => { check(); TickRun.Completed }, checkEvery.value, checkEvery.value, ticks, logger,
+      scheduler).start()
     logger.info(s"LivenessWatchdog armed: restart if the heartbeat is stale > ${stalenessThreshold.value.toSeconds}s (checked every ${checkEvery.value.toSeconds}s).")
   }
 

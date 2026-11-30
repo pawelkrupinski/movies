@@ -1,7 +1,6 @@
 package services.identitystaging
 
 import java.time.Clock
-import java.util.concurrent.TimeUnit
 
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
@@ -10,7 +9,7 @@ import play.api.Logging
 import services.identity.measures.Resolution
 import services.identity.staging.{ChangeFeed, IdentityStaging, StagedCluster, StagingEvent}
 import tools.Stoppable
-import tools.{ThreadPools, ScheduledTick, TickRecorder}
+import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
 
 /**
  * Publishes what this country's identity takes still wait on, and what they decided, for the staging screen
@@ -49,12 +48,8 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
   private var dropped = 0L
   private lazy val scheduler = threadPools.scheduler(s"identity-staging-$country")
 
-  def start(interval: FiniteDuration = Interval): Unit = {
-    ticks.started(TickName, interval, interval)
-    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(TickName, interval, logger, ticks)(publish()),
-      interval.toMillis, interval.toMillis, TimeUnit.MILLISECONDS)
-    ()
-  }
+  def start(interval: FiniteDuration = Interval): Unit =
+    PeriodicLoop.fixedDelay(TickName, () => { publish(); TickRun.Completed }, interval, interval, ticks, logger, scheduler).start()
 
   /** Stops the schedule, and publishes once more: what happened since the last publish is written, not lost with the
    *  worker's memory. Only a worker killed outright loses the events of its last publish interval. */

@@ -8,7 +8,7 @@ import scala.concurrent.duration.*
 import play.api.Logging
 import services.schedule.{AlwaysClaimScheduledRunStore, OccurrenceKey, ScheduledRunStore}
 import tools.Stoppable
-import tools.{ScheduledTick, TickRecorder}
+import tools.{PeriodicLoop, ScheduledTick, TickRecorder}
 
 /**
  * The time-based half of a chunked scrape. The [[ChunkScrapeCoordinator]] reduces a run
@@ -45,9 +45,8 @@ class ChunkScrapeReaper(
   def start(): Unit = {
     scheduler.schedule((() => ScheduledTick.logged("ChunkScrapeReaper boot sweep", logger)(sweep())): Runnable,
       initialDelay.value.toMillis, TimeUnit.MILLISECONDS)
-    ticks.started("chunk-scrape-reaper", interval.value, initialDelay.value + interval.value)
-    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded("chunk-scrape-reaper", interval.value, logger, ticks)(sweepIfClaimed().run),
-      (initialDelay.value + interval.value).toMillis, interval.value.toMillis, TimeUnit.MILLISECONDS)
+    PeriodicLoop.fixedDelay("chunk-scrape-reaper", () => sweepIfClaimed().run, interval.value, initialDelay.value + interval.value, ticks,
+      logger, scheduler).start()
     logger.info(s"ChunkScrapeReaper started — a deadline per chunked run, a sweep in ${initialDelay.value.toSeconds}s " +
       s"and then every ${interval.value.toMinutes}min.")
   }

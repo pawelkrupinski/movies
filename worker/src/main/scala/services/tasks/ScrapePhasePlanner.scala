@@ -1,13 +1,12 @@
 package services.tasks
 
-import java.util.concurrent.TimeUnit
 
 import scala.concurrent.duration.*
 import scala.util.Try
 
 import play.api.Logging
 import tools.Stoppable
-import tools.{ThreadPools, TickRecorder, TickRun, ScheduledTick}
+import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
 
 /**
  * Refreshes the scrape schedule's [[ScrapeCostEstimates]] from each cinema's recorded
@@ -54,10 +53,8 @@ final class ScrapePhasePlanner(
       })
 
   def start(): Unit = {
-    ticks.started("scrape-phase-plan", ScrapePhasePlanner.ReplanInterval, scala.concurrent.duration.Duration.Zero)
-    val _ = scheduler.scheduleWithFixedDelay(
-      () => ScheduledTick.recorded("scrape-phase-plan", ScrapePhasePlanner.ReplanInterval, logger, ticks)(replan()),
-      0L, ScrapePhasePlanner.ReplanInterval.toMillis, TimeUnit.MILLISECONDS)
+    PeriodicLoop.fixedDelay("scrape-phase-plan", () => replan(), ScrapePhasePlanner.ReplanInterval, Duration.Zero, ticks, logger,
+      scheduler).start()
   }
 
   override def stop(): Unit = { scheduler.shutdown(); () }

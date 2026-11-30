@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import scala.util.Try
 
 import play.api.Logging
-import tools.{ScheduledTick, ThreadPools, TickRecorder}
+import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
 
 /**
  * The [[TaskWorker]] pool's one shared timer thread: it returns expired leases to waiting every
@@ -30,13 +30,8 @@ final class TaskLeaseReaper(
    *  so reaping every 30s is ample. A reap returns crashed/stuck (and other nodes') leases to waiting; ring
    *  so the freed work is picked up now, not at the next backstop. */
   def start(ring: () => Unit): Unit = {
-    ticks.started("task-lease-reaper", reapInterval.value, reapInterval.value)
-    scheduler.scheduleWithFixedDelay(
-      () => ScheduledTick.recorded("task-lease-reaper", reapInterval.value, logger, ticks) {
-        if (queue.reapExpiredLeases(clock.instant()) > 0) ring()
-      },
-      reapInterval.value.toMillis, reapInterval.value.toMillis, TimeUnit.MILLISECONDS)
-    ()
+    PeriodicLoop.fixedDelay("task-lease-reaper", () => { if (queue.reapExpiredLeases(clock.instant()) > 0) ring(); TickRun.Completed },
+      reapInterval.value, reapInterval.value, ticks, logger, scheduler).start()
   }
 
   /** Call `ring` for a new task when it can be claimed: now, or when its hold ends. A held task's insert finds
