@@ -19,9 +19,6 @@ budget fails a compile under a load of 100; this fails only a step that waits on
       under tool-conventions.sh's `bounded`): a stall first says what each of those groups was stuck on
       (scripts/stall-report.sh, on stderr), then ends their processes alone, never the root's own group -- whose
       `bounded` then returns the step's status as for any other end.
-  . scripts/stall-watch.sh          the helpers the shell tools source: stall_tree_pids <pid>, stall_cpu_centis
-                                    [<pid>...], stall_any_runnable [<pid>...], stall_tree_shrank <before> <after>,
-                                    stall_any_gone [<pid>...], stall_kept_pids <before> <after>
 
 THE STALL SIGNAL, for any caller (agentctl land among them): a stalled step's tool exits 75 (EX_TEMPFAIL) with a
 line `<tool> STALLED: <step> ...` on stderr -- scripts/sbt-warm (`sbt-warm STALLED: <sbt command> ...`) and the
