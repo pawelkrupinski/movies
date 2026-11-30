@@ -3,7 +3,9 @@ package pl.kinowo.filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.Serializable
 import org.junit.Test
+import pl.kinowo.contracts.SharedVectors
 import pl.kinowo.model.CinemaArea
 import pl.kinowo.model.CinemaCatalog
 
@@ -15,25 +17,42 @@ import pl.kinowo.model.CinemaCatalog
  */
 class CinemaFilterSectionTest {
 
-    private val flat = CinemaCatalog(
-        cinemas = listOf("Kino Muza", "Multikino Poznań", "Cinema City Plaza"),
-        areas = emptyList(),
-    )
+    // The shared vectors: `test/resources/cinema-filter-section.json`, which iOS's
+    // CinemaFilterSectionTests and the web's Filtry cinema panel read too: the same boxes read
+    // ticked, and a toggle leaves the same excluded set (other cities' entries untouched).
 
-    private val split = CinemaCatalog(
-        cinemas = listOf("Odeon Leicester Square", "Odeon Camden", "Curzon Soho", "Vue Westfield"),
-        areas = listOf(
-            CinemaArea("Central", "central", listOf("Odeon Leicester Square", "Curzon Soho")),
-            CinemaArea("North", "north", listOf("Odeon Camden")),
-            CinemaArea("West", "west", listOf("Vue Westfield")),
-        ),
-    )
+    @Serializable
+    private data class Vectors(val catalogs: Map<String, Catalog>, val checks: List<Check>, val toggles: List<Toggle>) {
+        @Serializable
+        data class Area(val name: String, val slug: String, val cinemas: List<String>)
 
-    // ── shape ──────────────────────────────────────────────────────────────
+        @Serializable
+        data class Catalog(val cinemas: List<String>, val areas: List<Area>) {
+            val value: CinemaCatalog
+                get() = CinemaCatalog(cinemas, areas.map { CinemaArea(it.name, it.slug, it.cinemas) })
+        }
+
+        @Serializable
+        data class Check(
+            val name: String, val catalog: String, val disabled: List<String>,
+            val all: String, val enabledCount: Int,
+            val cinemas: Map<String, String> = emptyMap(), val areas: Map<String, String> = emptyMap(),
+        )
+
+        @Serializable
+        data class Toggle(
+            val name: String, val catalog: String, val disabled: List<String>,
+            val op: String, val target: String? = null, val enabled: Boolean, val result: List<String>,
+        )
+    }
+
+    private val vectors = SharedVectors.load("cinema-filter-section.json", Vectors.serializer())
+
+    private fun check(name: String) = CinemaCheck.valueOf(name.uppercase())
 
     @Test
     fun `flat city exposes every cinema and no areas`() {
-        val section = CinemaFilterSection(flat, emptySet())
+        val section = CinemaFilterSection(vectors.catalogs.getValue("flat").value, emptySet())
         assertFalse(section.isSplit)
         assertEquals(3, section.cityCinemas.size)
         assertTrue(section.catalog.areas.isEmpty())
@@ -41,7 +60,7 @@ class CinemaFilterSectionTest {
 
     @Test
     fun `split city groups the same universe into areas`() {
-        val section = CinemaFilterSection(split, emptySet())
+        val section = CinemaFilterSection(vectors.catalogs.getValue("split").value, emptySet())
         assertTrue(section.isSplit)
         assertEquals(
             section.cityCinemas.toSet(),
@@ -49,110 +68,33 @@ class CinemaFilterSectionTest {
         )
     }
 
-    // ── tri-state checks ───────────────────────────────────────────────────
-
     @Test
-    fun `nothing excluded reads as fully on`() {
-        val section = CinemaFilterSection(flat, emptySet())
-        assertEquals(CinemaCheck.ON, section.allCheck)
-        assertEquals(3, section.enabledCount)
+    fun everyCheckOfTheSharedVectors() {
+        assertTrue(vectors.checks.isNotEmpty())
+        for (c in vectors.checks) {
+            val catalog = vectors.catalogs.getValue(c.catalog).value
+            val section = CinemaFilterSection(catalog, c.disabled.toSet())
+            assertEquals("${c.name}: all", check(c.all), section.allCheck)
+            assertEquals("${c.name}: enabledCount", c.enabledCount, section.enabledCount)
+            for ((cinema, state) in c.cinemas) assertEquals("${c.name}: $cinema", check(state), section.checkOfCinema(cinema))
+            for ((slug, state) in c.areas) {
+                assertEquals("${c.name}: area $slug", check(state), section.checkOfArea(catalog.areas.first { it.slug == slug }))
+            }
+        }
     }
 
     @Test
-    fun `every cinema excluded reads as off`() {
-        val section = CinemaFilterSection(flat, flat.cinemas.toSet())
-        assertEquals(CinemaCheck.OFF, section.allCheck)
-        assertEquals(0, section.enabledCount)
-    }
-
-    @Test
-    fun `some excluded reads as mixed`() {
-        val section = CinemaFilterSection(flat, setOf("Kino Muza"))
-        assertEquals(CinemaCheck.MIXED, section.allCheck)
-        assertEquals(2, section.enabledCount)
-        assertEquals(CinemaCheck.OFF, section.checkOfCinema("Kino Muza"))
-        assertEquals(CinemaCheck.ON, section.checkOfCinema("Multikino Poznań"))
-    }
-
-    @Test
-    fun `area check is mixed when only part of it is excluded`() {
-        val section = CinemaFilterSection(split, setOf("Curzon Soho"))
-        assertEquals(CinemaCheck.MIXED, section.checkOfArea(split.areas[0]))
-        assertEquals(CinemaCheck.ON, section.checkOfArea(split.areas[1]))
-        assertEquals(CinemaCheck.MIXED, section.allCheck)
-    }
-
-    // ── toggling ───────────────────────────────────────────────────────────
-
-    @Test
-    fun `unchecking one cinema excludes only it`() {
-        val section = CinemaFilterSection(flat, emptySet())
-        assertEquals(setOf("Kino Muza"), section.settingCinema("Kino Muza", enabled = false))
-    }
-
-    @Test
-    fun `checking one cinema clears its exclusion`() {
-        val section = CinemaFilterSection(flat, setOf("Kino Muza", "Cinema City Plaza"))
-        assertEquals(
-            setOf("Cinema City Plaza"),
-            section.settingCinema("Kino Muza", enabled = true),
-        )
-    }
-
-    @Test
-    fun `unchecking an area excludes every cinema in it`() {
-        val section = CinemaFilterSection(split, emptySet())
-        assertEquals(
-            setOf("Odeon Leicester Square", "Curzon Soho"),
-            section.settingArea(split.areas[0], enabled = false),
-        )
-    }
-
-    @Test
-    fun `checking an area clears only its cinemas`() {
-        val section = CinemaFilterSection(
-            split,
-            setOf("Odeon Leicester Square", "Curzon Soho", "Odeon Camden"),
-        )
-        assertEquals(setOf("Odeon Camden"), section.settingArea(split.areas[0], enabled = true))
-    }
-
-    @Test
-    fun `the all master clears and fills the whole city`() {
-        assertEquals(
-            flat.cinemas.toSet(),
-            CinemaFilterSection(flat, emptySet()).settingAll(enabled = false),
-        )
-        assertEquals(
-            emptySet<String>(),
-            CinemaFilterSection(flat, flat.cinemas.toSet()).settingAll(enabled = true),
-        )
-    }
-
-    // ── cross-city safety ──────────────────────────────────────────────────
-
-    // `disabledCinemas` is global across cities (it mirrors the web's
-    // localStorage set and round-trips through StateSyncService), so every
-    // mutator must leave other cities' names untouched — otherwise switching
-    // city would silently re-enable everything the user hid there.
-    @Test
-    fun `mutators preserve other cities entries`() {
-        val foreign = "Kino Pod Baranami" // Kraków — not in `flat`
-        val section = CinemaFilterSection(flat, setOf(foreign))
-
-        assertTrue(foreign in section.settingCinema("Kino Muza", enabled = false))
-        assertTrue(foreign in section.settingAll(enabled = false))
-        assertTrue(foreign in section.settingAll(enabled = true))
-
-        val splitSection = CinemaFilterSection(split, setOf(foreign))
-        assertTrue(foreign in splitSection.settingArea(split.areas[0], enabled = false))
-        assertTrue(foreign in splitSection.settingArea(split.areas[0], enabled = true))
-    }
-
-    @Test
-    fun `foreign entries dont affect the current citys checks`() {
-        val section = CinemaFilterSection(flat, setOf("Kino Pod Baranami"))
-        assertEquals(CinemaCheck.ON, section.allCheck)
-        assertEquals(3, section.enabledCount)
+    fun everyToggleOfTheSharedVectors() {
+        assertTrue(vectors.toggles.isNotEmpty())
+        for (t in vectors.toggles) {
+            val catalog = vectors.catalogs.getValue(t.catalog).value
+            val section = CinemaFilterSection(catalog, t.disabled.toSet())
+            val result = when (t.op) {
+                "cinema" -> section.settingCinema(t.target!!, t.enabled)
+                "area" -> section.settingArea(catalog.areas.first { it.slug == t.target }, t.enabled)
+                else -> section.settingAll(t.enabled)
+            }
+            assertEquals(t.name, t.result.toSet(), result)
+        }
     }
 }

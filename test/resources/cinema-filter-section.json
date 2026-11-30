@@ -1,0 +1,59 @@
+{
+  "_comment": "The Filtry sheet's cinema section. ONE exclusion set, `disabled`, global across cities: names of other cities ride along and must never tip this city's checks nor be touched by a toggle. `checks` are the tri-state of a box: on (none of its cinemas excluded), off (all), mixed (some); the web draws them as checked / unchecked / indeterminate. `enabledCount` (how many of this city's cinemas are still shown) is read by the apps only: the web's header shows it through the Filtry label. A toggle (`op` cinema | area | all, `target` the cinema name or the area's slug, `enabled` the new tick) answers the excluded set after it, sorted. Read by iOS CinemaFilterSectionTests, Android CinemaFilterSectionTest and the web's PageJsBehaviourSpec (js/shared/cinemas.js).",
+  "catalogs": {
+    "flat": {
+      "cinemas": ["Kino Muza", "Multikino Poznań", "Cinema City Plaza"],
+      "areas": []
+    },
+    "split": {
+      "cinemas": ["Odeon Leicester Square", "Odeon Camden", "Curzon Soho", "Vue Westfield"],
+      "areas": [
+        {"name": "Central", "slug": "central", "cinemas": ["Odeon Leicester Square", "Curzon Soho"]},
+        {"name": "North", "slug": "north", "cinemas": ["Odeon Camden"]},
+        {"name": "West", "slug": "west", "cinemas": ["Vue Westfield"]}
+      ]
+    }
+  },
+  "checks": [
+    {"name": "nothing excluded reads as fully on", "catalog": "flat", "disabled": [],
+     "all": "on", "enabledCount": 3, "cinemas": {"Kino Muza": "on", "Multikino Poznań": "on", "Cinema City Plaza": "on"}},
+    {"name": "every cinema excluded reads as off", "catalog": "flat",
+     "disabled": ["Kino Muza", "Multikino Poznań", "Cinema City Plaza"],
+     "all": "off", "enabledCount": 0, "cinemas": {"Kino Muza": "off", "Cinema City Plaza": "off"}},
+    {"name": "some excluded reads as mixed", "catalog": "flat", "disabled": ["Kino Muza"],
+     "all": "mixed", "enabledCount": 2, "cinemas": {"Kino Muza": "off", "Multikino Poznań": "on"}},
+    {"name": "an area is mixed when only part of it is excluded", "catalog": "split", "disabled": ["Curzon Soho"],
+     "all": "mixed", "enabledCount": 3, "areas": {"central": "mixed", "north": "on", "west": "on"}},
+    {"name": "an area is off when all of it is excluded and the rest is not", "catalog": "split",
+     "disabled": ["Odeon Leicester Square", "Curzon Soho"],
+     "all": "mixed", "enabledCount": 2, "areas": {"central": "off", "north": "on", "west": "on"}},
+    {"name": "another city's entry changes no check", "catalog": "flat", "disabled": ["Kino Pod Baranami"],
+     "all": "on", "enabledCount": 3, "cinemas": {"Kino Muza": "on"}}
+  ],
+  "toggles": [
+    {"name": "unchecking one cinema excludes only it", "catalog": "flat", "disabled": [],
+     "op": "cinema", "target": "Kino Muza", "enabled": false, "result": ["Kino Muza"]},
+    {"name": "checking one cinema clears its exclusion", "catalog": "flat", "disabled": ["Kino Muza", "Cinema City Plaza"],
+     "op": "cinema", "target": "Kino Muza", "enabled": true, "result": ["Cinema City Plaza"]},
+    {"name": "unchecking an area excludes every cinema in it", "catalog": "split", "disabled": [],
+     "op": "area", "target": "central", "enabled": false, "result": ["Curzon Soho", "Odeon Leicester Square"]},
+    {"name": "checking an area clears only its cinemas", "catalog": "split",
+     "disabled": ["Odeon Leicester Square", "Curzon Soho", "Odeon Camden"],
+     "op": "area", "target": "central", "enabled": true, "result": ["Odeon Camden"]},
+    {"name": "the all master fills the whole city", "catalog": "flat", "disabled": [],
+     "op": "all", "enabled": false, "result": ["Cinema City Plaza", "Kino Muza", "Multikino Poznań"]},
+    {"name": "the all master clears the whole city", "catalog": "flat",
+     "disabled": ["Kino Muza", "Multikino Poznań", "Cinema City Plaza"],
+     "op": "all", "enabled": true, "result": []},
+    {"name": "a cinema toggle keeps another city's entry", "catalog": "flat", "disabled": ["Kino Pod Baranami"],
+     "op": "cinema", "target": "Kino Muza", "enabled": false, "result": ["Kino Muza", "Kino Pod Baranami"]},
+    {"name": "the all master off keeps another city's entry", "catalog": "flat", "disabled": ["Kino Pod Baranami"],
+     "op": "all", "enabled": false, "result": ["Cinema City Plaza", "Kino Muza", "Kino Pod Baranami", "Multikino Poznań"]},
+    {"name": "the all master on keeps another city's entry", "catalog": "flat", "disabled": ["Kino Pod Baranami"],
+     "op": "all", "enabled": true, "result": ["Kino Pod Baranami"]},
+    {"name": "an area toggle off keeps another city's entry", "catalog": "split", "disabled": ["Kino Pod Baranami"],
+     "op": "area", "target": "central", "enabled": false, "result": ["Curzon Soho", "Kino Pod Baranami", "Odeon Leicester Square"]},
+    {"name": "an area toggle on keeps another city's entry", "catalog": "split", "disabled": ["Kino Pod Baranami"],
+     "op": "area", "target": "central", "enabled": true, "result": ["Kino Pod Baranami"]}
+  ]
+}

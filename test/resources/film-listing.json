@@ -1,0 +1,347 @@
+{
+  "_comment": "A listing's filter and sort, on films given as rows of `showings` (date, cinema, times). `now` and `zone` fix the day filters; a case's `filter` holds the axes set (date today|tomorrow|week|anytime|YYYY-MM-DD, default anytime; fromHour; query; hidden; disabledCinemas; excludedCountries|Genres|Directors|Cast; sort earliest|rating, default earliest) and `expect` the surviving films in order, with the slots left (`date|cinema|time`) where a case checks them. `weighted` is a film's weighted rating (the mean of its present ratings on a ten scale, 0 with none), which iOS and Android compute from `ratings` and the web's server sends as the card's sort key. `axis` names what a case isolates: the web's page replays sort, day, fromHour and card cases through its own comparator and predicates (js/shared/filters.js, filter-facts.js); the disabled-cinema and composed cases run inside its DOM pass. Read by iOS FilteredForTests, Android FilmListingTest and the web's PageJsBehaviourSpec and MovieRecordSpec.",
+  "now": "2026-05-22T08:00:00Z",
+  "zone": "Europe/Warsaw",
+  "cases": [
+    {
+      "name": "earliest: the nearest showing first",
+      "axis": "sort",
+      "filter": {"sort": "earliest"},
+      "films": [
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["18:00"]}]},
+        {"title": "B", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["09:00"]}]},
+        {"title": "C", "showings": [{"date": "2026-05-21", "cinema": "X", "times": ["23:00"]}]}
+      ],
+      "expect": [
+        {"title": "C"},
+        {"title": "B"},
+        {"title": "A"}
+      ]
+    },
+    {
+      "name": "earliest: a film's minimum slot across days and cinemas counts",
+      "axis": "sort",
+      "filter": {"sort": "earliest"},
+      "films": [
+        {"title": "Late", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["20:00"]}]},
+        {"title": "EarlyBuried", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["21:00"]}, {"date": "2026-05-22", "cinema": "Y", "times": ["08:30", "22:00"]}]}
+      ],
+      "expect": [
+        {"title": "EarlyBuried"},
+        {"title": "Late"}
+      ]
+    },
+    {
+      "name": "earliest: ties keep the input order",
+      "axis": "sort",
+      "filter": {"sort": "earliest"},
+      "films": [
+        {"title": "First", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]},
+        {"title": "Second", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]}
+      ],
+      "expect": [
+        {"title": "First"},
+        {"title": "Second"}
+      ]
+    },
+    {
+      "name": "rating: highest weighted first, the unrated last",
+      "axis": "sort",
+      "filter": {"sort": "rating"},
+      "films": [
+        {"title": "C", "showings": [{"date": "2026-05-21", "cinema": "X", "times": ["23:00"]}], "weighted": 0.0},
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["18:00"]}], "ratings": {"imdb": 9.0}, "weighted": 9.0},
+        {"title": "B", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["09:00"]}], "ratings": {"imdb": 5.0}, "weighted": 5.0}
+      ],
+      "expect": [
+        {"title": "A"},
+        {"title": "B"},
+        {"title": "C"}
+      ]
+    },
+    {
+      "name": "rating: a tie goes to the earlier showing, then to the input order",
+      "axis": "sort",
+      "filter": {"sort": "rating"},
+      "films": [
+        {"title": "Later", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["20:00"]}], "ratings": {"imdb": 7.0}, "weighted": 7.0},
+        {"title": "Sooner", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "ratings": {"imdb": 7.0}, "weighted": 7.0},
+        {"title": "Twin", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "ratings": {"imdb": 7.0}, "weighted": 7.0}
+      ],
+      "expect": [
+        {"title": "Sooner"},
+        {"title": "Twin"},
+        {"title": "Later"}
+      ]
+    },
+    {
+      "name": "weighted rating: each source on a ten scale, the missing skipped",
+      "axis": "sort",
+      "filter": {"sort": "rating"},
+      "films": [
+        {"title": "All", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "ratings": {"imdb": 6.0, "filmweb": 8.0, "metascore": 40, "rottenTomatoes": 100}, "weighted": 7.0},
+        {"title": "Two", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}], "ratings": {"imdb": 8.0, "metascore": 90}, "weighted": 8.5},
+        {"title": "RtOnly", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}], "ratings": {"rottenTomatoes": 50}, "weighted": 5.0}
+      ],
+      "expect": [
+        {"title": "Two"},
+        {"title": "All"},
+        {"title": "RtOnly"}
+      ]
+    },
+    {
+      "name": "day today keeps only today's slots",
+      "axis": "day",
+      "filter": {"date": "today"},
+      "films": [
+        {"title": "Now", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-23", "cinema": "X", "times": ["11:00"]}]},
+        {"title": "Later", "showings": [{"date": "2026-05-23", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Now", "slots": ["2026-05-22|X|10:00"]}
+      ]
+    },
+    {
+      "name": "day tomorrow keeps only tomorrow's slots",
+      "axis": "day",
+      "filter": {"date": "tomorrow"},
+      "films": [
+        {"title": "Now", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-23", "cinema": "X", "times": ["11:00"]}]},
+        {"title": "Later", "showings": [{"date": "2026-05-23", "cinema": "X", "times": ["12:00"]}]},
+        {"title": "Never", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["09:00"]}]}
+      ],
+      "expect": [
+        {"title": "Now", "slots": ["2026-05-23|X|11:00"]},
+        {"title": "Later", "slots": ["2026-05-23|X|12:00"]}
+      ]
+    },
+    {
+      "name": "day week keeps today through six days on and drops what is past or later",
+      "axis": "day",
+      "filter": {"date": "week"},
+      "films": [
+        {"title": "In", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-28", "cinema": "X", "times": ["11:00"]}, {"date": "2026-05-30", "cinema": "X", "times": ["12:00"]}]},
+        {"title": "Out", "showings": [{"date": "2026-05-30", "cinema": "X", "times": ["12:00"]}]},
+        {"title": "Past", "showings": [{"date": "2026-05-21", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "In", "slots": ["2026-05-22|X|10:00", "2026-05-28|X|11:00"]}
+      ]
+    },
+    {
+      "name": "day week on the seventh day on: the apps keep it, the page does not",
+      "axis": "day",
+      "filter": {"date": "week"},
+      "films": [
+        {"title": "Edge", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-29", "cinema": "X", "times": ["11:00"]}]},
+        {"title": "OnlyEdge", "showings": [{"date": "2026-05-29", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Edge", "slots": ["2026-05-22|X|10:00", "2026-05-29|X|11:00"]},
+        {"title": "OnlyEdge", "slots": ["2026-05-29|X|12:00"]}
+      ]
+    },
+    {
+      "name": "day a specific date keeps that day only",
+      "axis": "day",
+      "filter": {"date": "2026-05-24"},
+      "films": [
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-24", "cinema": "X", "times": ["11:00"]}]},
+        {"title": "B", "showings": [{"date": "2026-05-23", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "A", "slots": ["2026-05-24|X|11:00"]}
+      ]
+    },
+    {
+      "name": "day anytime keeps every slot",
+      "axis": "day",
+      "filter": {"date": "anytime"},
+      "films": [
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-24", "cinema": "X", "times": ["11:00"]}]}
+      ],
+      "expect": [
+        {"title": "A", "slots": ["2026-05-22|X|10:00", "2026-05-24|X|11:00"]}
+      ]
+    },
+    {
+      "name": "from hour drops the slots before it and the films left with none",
+      "axis": "fromHour",
+      "filter": {"fromHour": 20},
+      "films": [
+        {"title": "Matinee", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["09:00", "23:00"]}]},
+        {"title": "Early", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]},
+        {"title": "Primetime", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["20:00"]}]}
+      ],
+      "expect": [
+        {"title": "Primetime", "slots": ["2026-05-22|X|20:00"]},
+        {"title": "Matinee", "slots": ["2026-05-22|X|23:00"]}
+      ]
+    },
+    {
+      "name": "query is a case-insensitive substring of the title, trimmed",
+      "axis": "card",
+      "filter": {"query": "  DUNE "},
+      "films": [
+        {"title": "Dune: Part Two", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]},
+        {"title": "Diuna", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}]},
+        {"title": "Arrival", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Dune: Part Two"}
+      ]
+    },
+    {
+      "name": "query also finds a film by its other titles",
+      "axis": "card",
+      "filter": {"query": "deng long"},
+      "films": [
+        {"title": "Zawieście czerwone latarnie", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "searchTitles": ["大红灯笼高高挂", "da hong deng long gao gao gua"]},
+        {"title": "Other", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}]}
+      ],
+      "expect": [
+        {"title": "Zawieście czerwone latarnie"}
+      ]
+    },
+    {
+      "name": "hidden drops the film entirely",
+      "axis": "card",
+      "filter": {"hidden": ["A"]},
+      "films": [
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]},
+        {"title": "B", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}]}
+      ],
+      "expect": [
+        {"title": "B"}
+      ]
+    },
+    {
+      "name": "a disabled cinema drops its slots, and a film left with none",
+      "axis": "cinema",
+      "filter": {"disabledCinemas": ["X"]},
+      "films": [
+        {"title": "Both", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-22", "cinema": "Y", "times": ["11:00"]}]},
+        {"title": "OnlyX", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Both", "slots": ["2026-05-22|Y|11:00"]}
+      ]
+    },
+    {
+      "name": "another city's disabled cinema changes nothing",
+      "axis": "cinema",
+      "filter": {"disabledCinemas": ["Kino Pod Baranami"]},
+      "films": [
+        {"title": "A", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]}
+      ],
+      "expect": [
+        {"title": "A", "slots": ["2026-05-22|X|10:00"]}
+      ]
+    },
+    {
+      "name": "excluded countries drop a film only when all its countries are excluded",
+      "axis": "card",
+      "filter": {"excludedCountries": ["PL"]},
+      "films": [
+        {"title": "PL", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "countries": ["PL"]},
+        {"title": "Co", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}], "countries": ["PL", "FR"]},
+        {"title": "US", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}], "countries": ["US"]}
+      ],
+      "expect": [
+        {"title": "Co"},
+        {"title": "US"}
+      ]
+    },
+    {
+      "name": "excluded countries drop a film with no country as soon as any is excluded",
+      "axis": "card",
+      "filter": {"excludedCountries": ["PL"]},
+      "films": [
+        {"title": "None", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}]},
+        {"title": "US", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}], "countries": ["US"]}
+      ],
+      "expect": [
+        {"title": "US"}
+      ]
+    },
+    {
+      "name": "excluded genres drop a film only when all its genres are excluded",
+      "axis": "card",
+      "filter": {"excludedGenres": ["Drama"]},
+      "films": [
+        {"title": "Drama", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "genres": ["Drama"]},
+        {"title": "Mixed", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}], "genres": ["Drama", "Comedy"]},
+        {"title": "Untagged", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Mixed"},
+        {"title": "Untagged"}
+      ]
+    },
+    {
+      "name": "excluded directors drop their films, never a film with no director",
+      "axis": "card",
+      "filter": {"excludedDirectors": ["Lynch"]},
+      "films": [
+        {"title": "Lynch", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "directors": ["Lynch"]},
+        {"title": "Anon", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}]}
+      ],
+      "expect": [
+        {"title": "Anon"}
+      ]
+    },
+    {
+      "name": "excluded cast drop a film only when all its cast is excluded",
+      "axis": "card",
+      "filter": {"excludedCast": ["A", "B"]},
+      "films": [
+        {"title": "Both", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "cast": ["A", "B"]},
+        {"title": "Partial", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}], "cast": ["A", "C"]},
+        {"title": "Nobody", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Partial"},
+        {"title": "Nobody"}
+      ]
+    },
+    {
+      "name": "the day page is ranked by that day's showings",
+      "axis": "composed",
+      "filter": {"date": "tomorrow", "sort": "earliest"},
+      "films": [
+        {"title": "Opener", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-23", "cinema": "X", "times": ["22:00"]}]},
+        {"title": "Sleeper", "showings": [{"date": "2026-05-23", "cinema": "X", "times": ["09:00"]}]}
+      ],
+      "expect": [
+        {"title": "Sleeper", "slots": ["2026-05-23|X|09:00"]},
+        {"title": "Opener", "slots": ["2026-05-23|X|22:00"]}
+      ]
+    },
+    {
+      "name": "the from-hour filter ranks by the slots it leaves",
+      "axis": "composed",
+      "filter": {"fromHour": 20, "sort": "earliest"},
+      "films": [
+        {"title": "Matinee", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["09:00", "23:00"]}]},
+        {"title": "Primetime", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["20:00"]}]}
+      ],
+      "expect": [
+        {"title": "Primetime", "slots": ["2026-05-22|X|20:00"]},
+        {"title": "Matinee", "slots": ["2026-05-22|X|23:00"]}
+      ]
+    },
+    {
+      "name": "a disabled cinema ranks by what the remaining ones show",
+      "axis": "composed",
+      "filter": {"disabledCinemas": ["Dropped"], "sort": "earliest"},
+      "films": [
+        {"title": "EarlyAtDropped", "showings": [{"date": "2026-05-22", "cinema": "Dropped", "times": ["08:00"]}, {"date": "2026-05-22", "cinema": "Kept", "times": ["21:00"]}]},
+        {"title": "Steady", "showings": [{"date": "2026-05-22", "cinema": "Kept", "times": ["12:00"]}]}
+      ],
+      "expect": [
+        {"title": "Steady", "slots": ["2026-05-22|Kept|12:00"]},
+        {"title": "EarlyAtDropped", "slots": ["2026-05-22|Kept|21:00"]}
+      ]
+    }
+  ]
+}

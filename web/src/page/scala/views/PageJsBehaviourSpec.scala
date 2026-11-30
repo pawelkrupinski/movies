@@ -13,7 +13,8 @@ import models.{CinemaCityWroclavia, CinemaShowing, MovieRecord, Poznan, Showtime
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{Json, JsString}
+import deploy.RepoFile
+import play.api.libs.json.{JsObject, JsString, JsValue, Json}
 import tools.{CdpPage, Chrome, FixtureTestWiring, TestHttpServer}
 import tools.contracts.RetryClassificationTable
 
@@ -407,7 +408,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
    *  its body runs and again ahead of every document it loads after. */
   private val PageHelpers = Seq(
     "common/dom.js", "debug/corpus-table.js", "film/film-page.js", "layout/navbar.js", "listing/carousel.js",
-    "listing/expiry.js", "listing/filtry.js", "listing/grid.js", "listing/posters.js",
+    "listing/expiry.js", "listing/filtry.js", "listing/grid.js", "listing/posters.js", "listing/vectors.js",
     "user-state/user-state.js", "common/shared-scripts.js")
 
   /** Open `url` in a fresh tab with [[PageHelpers]] installed. Cancels the test
@@ -6482,9 +6483,108 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
+  // ── The vectors iOS and Android read too (`test/resources/`) ───────────────
+  //
+  // Display logic is identical on all three clients: each file's cases are driven through the
+  // page's own code (`window.__vectors`, page/resources/listing/vectors.js) and must answer as the apps do.
+
+  private def vectorFile(name: String): JsValue = Json.parse(RepoFile.read(RepoFile.locate(s"test/resources/$name")))
+
+  "the search's day" should "move the listing as search-day-transitions.json says, step by step" in {
+    for (searchCase <- (vectorFile("search-day-transitions.json") \ "cases").as[Seq[JsObject]]) {
+      onPath("/") { page =>
+        page.eval("__vectors.resetSearch()")
+        for ((step, i) <- (searchCase \ "steps").as[Seq[JsObject]].zipWithIndex) {
+          val answer = Json.parse(page.evalString(s"__vectors.searchDayStep(${Json.stringify(step)})"))
+          withClue(s"${(searchCase \ "name").as[String]}, step $i: ") {
+            if (!(step \ "pick").asOpt[Boolean].contains(true)) (answer \ "moveTo").asOpt[String] shouldBe (step \ "moveTo").asOpt[String]
+            (answer \ "outsideOf").asOpt[String] shouldBe (step \ "outsideOf").asOpt[String]
+          }
+        }
+      }
+    }
+  }
+
+  "the Filtry cinema panel" should "tick, and toggle the excluded set, as cinema-filter-section.json says" in {
+    val vectors  = vectorFile("cinema-filter-section.json")
+    val catalogs = (vectors \ "catalogs").as[JsObject]
+    onPath("/") { page =>
+      for (check <- (vectors \ "checks").as[Seq[JsObject]]) {
+        val catalog = (catalogs \ (check \ "catalog").as[String]).get
+        val answer  = Json.parse(page.evalString(
+          s"__vectors.cinemaChecks(${Json.stringify(catalog)}, ${Json.stringify((check \ "disabled").get)})"))
+        withClue(s"${(check \ "name").as[String]}: ") {
+          (answer \ "all").as[String] shouldBe (check \ "all").as[String]
+          for ((cinema, state) <- (check \ "cinemas").asOpt[Map[String, String]].getOrElse(Map.empty))
+            (answer \ "cinemas" \ cinema).as[String] shouldBe state
+          for ((slug, state) <- (check \ "areas").asOpt[Map[String, String]].getOrElse(Map.empty))
+            (answer \ "areas" \ slug).as[String] shouldBe state
+        }
+      }
+      for (toggle <- (vectors \ "toggles").as[Seq[JsObject]]) {
+        val catalog = (catalogs \ (toggle \ "catalog").as[String]).get
+        val target  = (toggle \ "target").asOpt[String].fold("null")(t => Json.stringify(JsString(t)))
+        val result  = page.evalString(
+          s"__vectors.cinemaToggle(${Json.stringify(catalog)}, ${Json.stringify((toggle \ "disabled").get)}, " +
+            s"'${(toggle \ "op").as[String]}', $target, ${(toggle \ "enabled").as[Boolean]})")
+        withClue(s"${(toggle \ "name").as[String]}: ") {
+          Json.parse(result).as[Seq[String]] shouldBe (toggle \ "result").as[Seq[String]].sorted
+        }
+      }
+    }
+  }
+
+  "the day header" should "read as date-label.json says, in every language the page speaks" in {
+    val vectors     = vectorFile("date-label.json")
+    val currentYear = (vectors \ "currentYear").as[Int]
+    onPath("/") { page =>
+      try
+        for (c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "labels").as[Map[String, String]]) {
+          val date = (c \ "date").as[String]
+          withClue(s"$date in $language: ") {
+            page.evalString(s"__vectors.dateLabel('$date', '$language', $currentYear)") shouldBe label
+          }
+        }
+      finally page.eval("localStorage.removeItem('kinowo_lang')")
+    }
+  }
+
+  "the listing's filters and sort" should "keep and order the films as film-listing.json says, as far as the page and the apps agree" in {
+    val vectors = vectorFile("film-listing.json")
+    val today   = (vectors \ "now").as[String].take(10)
+    onPath("/") { page =>
+      for (c <- (vectors \ "cases").as[Seq[JsObject]]) {
+        val name   = (c \ "name").as[String]
+        val answer = Json.parse(page.evalString(
+          s"__vectors.listing(${Json.stringify((c \ "filter").get)}, ${Json.stringify((c \ "films").get)}, '$today')")).as[Seq[JsObject]]
+        val expect = (c \ "expect").as[Seq[JsObject]]
+        withClue(s"$name: ") {
+          if (PageJsBehaviourSpec.KnownDifferencesFromTheApps.contains(name)) answer.map(f => (f \ "title").as[String]) should not be expect.map(f => (f \ "title").as[String])
+          else {
+            answer.map(f => (f \ "title").as[String]) shouldBe expect.map(f => (f \ "title").as[String])
+            for ((shown, wanted) <- answer.zip(expect); slots <- (wanted \ "slots").asOpt[Seq[String]])
+              (shown \ "slots").as[Seq[String]] shouldBe slots
+          }
+        }
+      }
+    }
+  }
+
 }
 
 object PageJsBehaviourSpec {
+  /** Cases of film-listing.json on which the page and the apps DISAGREE, awaiting the owner's ruling on which side is right.
+   *  The page's replay asserts it still differs, so the fix, whichever side takes it, turns this red and removes the entry.
+   *  - the apps never rule a film out on an axis it lists nothing on (no genre, no director, no cast); the page's include
+   *    list drops it as soon as one value is unticked (`cardExcluded`, filter-facts.js);
+   *  - "week" is today through the seventh day on for the apps (`DateFilter.matches`), today through the sixth for the
+   *    page (`dateBounds`, dates.js). */
+  val KnownDifferencesFromTheApps: Set[String] = Set(
+    "day week on the seventh day on: the apps keep it, the page does not",
+    "excluded genres drop a film only when all its genres are excluded",
+    "excluded directors drop their films, never a film with no director",
+    "excluded cast drop a film only when all its cast is excluded")
+
   /** A share card as web_movies carries it: the path under /share-cards/<cc>/ and its version. */
   val ShareCardFile = "f0123456789abcd.jpg?v=0123456789abcdef"
 }

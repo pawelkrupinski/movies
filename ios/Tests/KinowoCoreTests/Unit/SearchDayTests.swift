@@ -30,19 +30,8 @@ final class SearchDayTests: XCTestCase {
         }
     }
 
-    private func vectors() throws -> Vectors {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // Unit
-            .deletingLastPathComponent()   // KinowoCoreTests
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // ios
-            .deletingLastPathComponent()   // repo root
-        let data = try Data(contentsOf: root.appendingPathComponent("test/resources/search-day-transitions.json"))
-        return try JSONDecoder().decode(Vectors.self, from: data)
-    }
-
     func testEveryCaseOfTheSharedVectors() throws {
-        let v = try vectors()
+        let v = try SharedVectors.load("search-day-transitions.json", as: Vectors.self)
         XCTAssertFalse(v.cases.isEmpty)
         for c in v.cases {
             var searchDay = SearchDay()

@@ -1,5 +1,5 @@
 {
-  "_comment": "SearchDay's state machine, as scripts of steps. A step either types a query (\"query\") while the listing shows a day (\"showing\") or picks a day (\"pick\": true). moveTo is the day the listing moves to (null: stays) and outsideOf the day the search began from while nothing was picked since (null: none). Read by iOS SearchDayTests and Android SearchDayTest; the web twin is js/shared/search-day.js.",
+  "_comment": "SearchDay's state machine, as scripts of steps. A step either types a query (\"query\") while the listing shows a day (\"showing\") or picks a day (\"pick\": true). moveTo is the day the listing moves to (null: stays) and outsideOf the day the search began from while nothing was picked since (null: none). Read by iOS SearchDayTests, Android SearchDayTest and the web's PageJsBehaviourSpec (js/shared/search-day.js and search.js, in a real page; the web reads moveTo off the day select).",
   "cases": [
     {
       "name": "a search moves to All and clearing goes back",

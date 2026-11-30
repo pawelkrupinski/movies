@@ -10,52 +10,26 @@ import XCTest
 /// this app ships.
 final class DateLabelTests: XCTestCase {
 
-    func testPolishUsesGenitiveMonthAndCapitalizedWeekday() {
-        // 2026-06-04 is a Thursday.
-        XCTAssertEqual(
-            DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "pl")),
-            "Czwartek 4 czerwca"
-        )
+    // Language by language, weekday, month and the year suffix:
+    // `test/resources/date-label.json`, which Android's DateLabelTest, the server's DateFormatterSpec
+    // and the web page's `formatDateLabel` read too.
+
+    private struct Vectors: Decodable {
+        struct Case: Decodable { let date: String; let labels: [String: String] }
+        let currentYear: Int
+        let cases: [Case]
     }
 
-    func testEnglishUsesTheDeviceLocaleFullNames() {
-        XCTAssertEqual(
-            DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "en")),
-            "Thursday 4 June"
-        )
-    }
-
-    func testGermanUsesItsOwnFullNames() {
-        XCTAssertEqual(
-            DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "de")),
-            "Donnerstag 4 Juni"
-        )
-    }
-
-    func testSpanishUsesItsOwnFullNames() {
-        XCTAssertEqual(
-            DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "es")),
-            "Jueves 4 junio" // weekday capitalized (matches DateFormatter.scala), month stays lowercase
-        )
-    }
-
-    func testAppendsTheYearOnlyWhenItDiffersFromTheCurrentOne() {
-        let currentYear = Calendar(identifier: .gregorian).component(.year, from: Date())
-        let sameYearLabel = DateLabel.format(isoDate: "\(currentYear)-06-04", locale: Locale(identifier: "en"))
-        XCTAssertFalse(sameYearLabel.contains("\(currentYear)"))
-
-        let otherYear = currentYear + 1
-        let otherYearLabel = DateLabel.format(isoDate: "\(otherYear)-06-04", locale: Locale(identifier: "en"))
-        XCTAssertTrue(otherYearLabel.hasSuffix(" \(otherYear)"))
-    }
-
-    func testTheSameDateSwitchesLanguageWhenTheLocaleChanges() {
-        // The exact bug this fixes: picking a different in-app language must
-        // change this text, not leave it stuck in whatever the deployment
-        // (or a previous pick) rendered.
-        let polish  = DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "pl"))
-        let english = DateLabel.format(isoDate: "2026-06-04", locale: Locale(identifier: "en"))
-        XCTAssertNotEqual(polish, english)
+    func testEveryCaseOfTheSharedVectors() throws {
+        let v = try SharedVectors.load("date-label.json", as: Vectors.self)
+        XCTAssertFalse(v.cases.isEmpty)
+        for c in v.cases {
+            for (language, label) in c.labels {
+                XCTAssertEqual(
+                    DateLabel.format(isoDate: c.date, locale: Locale(identifier: language), currentYear: v.currentYear),
+                    label, "\(c.date) in \(language)")
+            }
+        }
     }
 
     /// The doc promises an unparseable date comes back as-is. `Calendar`

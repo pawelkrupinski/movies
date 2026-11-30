@@ -26,25 +26,14 @@ final class FormatTokenFilterTests: XCTestCase {
         let cases: [Case]
     }
 
-    private func vectors() throws -> Vectors {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // Unit
-            .deletingLastPathComponent()   // KinowoCoreTests
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // ios
-            .deletingLastPathComponent()   // repo root
-        let data = try Data(contentsOf: root.appendingPathComponent("test/resources/format-token-strip.json"))
-        return try JSONDecoder().decode(Vectors.self, from: data)
-    }
-
     func testTheDimensionsAreTheSharedVectorsOnes() throws {
-        let v = try vectors()
+        let v = try SharedVectors.load("format-token-strip.json", as: Vectors.self)
         XCTAssertEqual(FormatTokenFilter.dimensionTokens, v.dimensionTokens)
         XCTAssertEqual(FormatTokenFilter.impliedDimension, v.impliedDimension)
     }
 
     func testEveryCaseOfTheSharedVectors() throws {
-        let v = try vectors()
+        let v = try SharedVectors.load("format-token-strip.json", as: Vectors.self)
         XCTAssertFalse(v.cases.isEmpty)
         for c in v.cases {
             let days = [day("2026-11-22", [cinema("Kino A", c.formats)])]

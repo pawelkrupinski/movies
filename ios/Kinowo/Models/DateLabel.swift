@@ -30,10 +30,12 @@ enum DateLabel {
         return calendar
     }()
 
-    /// `isoDate` is `YYYY-MM-DD`. Returns `isoDate` itself if it doesn't parse
+    private static func thisYear() -> Int { isoCalendar.component(.year, from: Date()) }
+
+    /// `isoDate` is `YYYY-MM-DD`; the year is spelled out unless it is `currentYear`. Returns `isoDate` itself if it doesn't parse
     /// or names a day that doesn't exist (defensive only — every `date` this
     /// app decodes comes from the API's own ISO-formatted field).
-    static func format(isoDate: String, locale: Locale) -> String {
+    static func format(isoDate: String, locale: Locale, currentYear: Int = thisYear()) -> String {
         let parts = isoDate.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return isoDate }
         let (year, month, day) = (parts[0], parts[1], parts[2])
@@ -44,7 +46,6 @@ enum DateLabel {
               isoCalendar.dateComponents([.year, .month, .day], from: date) == DateComponents(year: year, month: month, day: day)
         else { return isoDate }
 
-        let currentYear = isoCalendar.component(.year, from: Date())
         let yearSuffix  = year == currentYear ? "" : " \(year)"
 
         // `locale.language.languageCode` isn't available on Linux's

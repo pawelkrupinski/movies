@@ -1,13 +1,12 @@
 package pl.kinowo.filter
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import pl.kinowo.contracts.SharedVectors
 import java.time.Instant
 import java.time.ZoneId
 
@@ -41,19 +40,9 @@ class SearchDayTest {
         else -> null
     }
 
-    /** Gradle runs unit tests from the module dir (`android/app`); walk up to the repo root. */
-    private fun vectors(): Vectors {
-        val start = File(System.getProperty("user.dir") ?: ".").absoluteFile
-        val file = generateSequence(start) { it.parentFile }
-            .map { it.resolve("test/resources/search-day-transitions.json") }
-            .firstOrNull { it.isFile }
-            ?: error("test/resources/search-day-transitions.json not found above $start")
-        return Json { ignoreUnknownKeys = true }.decodeFromString(Vectors.serializer(), file.readText())
-    }
-
     @Test
     fun everyCaseOfTheSharedVectors() {
-        val v = vectors()
+        val v = SharedVectors.load("search-day-transitions.json", Vectors.serializer())
         assertTrue(v.cases.isNotEmpty())
         for (case in v.cases) {
             var searchDay = SearchDay()

@@ -10,6 +10,10 @@ on:
             - 'test/resources/retry-classification.json'
             # The pill-format vectors FormatTokenFilter's tests hold the app's rule to (with the web's).
             - 'test/resources/format-token-strip.json'
+            - 'test/resources/search-day-transitions.json'
+            - 'test/resources/cinema-filter-section.json'
+            - 'test/resources/date-label.json'
+            - 'test/resources/film-listing.json'
             # The store-script helper tests below live here and in ios/scripts,
             # and the lookup tables they guard are SHARED with the iOS capture.
             # Without these, editing the file that actually broke Spain's
@@ -46,6 +50,10 @@ on:
             - 'test/resources/retry-classification.json'
             # The pill-format vectors FormatTokenFilter's tests hold the app's rule to (with the web's).
             - 'test/resources/format-token-strip.json'
+            - 'test/resources/search-day-transitions.json'
+            - 'test/resources/cinema-filter-section.json'
+            - 'test/resources/date-label.json'
+            - 'test/resources/film-listing.json'
             # The store-script helper tests below live here and in ios/scripts,
             # and the lookup tables they guard are SHARED with the iOS capture.
             # Without these, editing the file that actually broke Spain's
