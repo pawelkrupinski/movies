@@ -98,10 +98,17 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   "A poster download" should "be abandoned at the byte cap instead of written out" in {
     val body = new Array[Byte](10 * 1024)
-    PosterPipeline.copyCapped(new ByteArrayInputStream(body), maxBytes = 4096) shouldBe Left(PosterFailure.TooLarge)
-    val kept = PosterPipeline.copyCapped(new ByteArrayInputStream(body), maxBytes = 64 * 1024)
+    new HttpPosterDownload(maxBytes = 4096).copyCapped(new ByteArrayInputStream(body)) shouldBe Left(PosterFailure.TooLarge)
+    val kept = new HttpPosterDownload(maxBytes = 64 * 1024).copyCapped(new ByteArrayInputStream(body))
     kept.map(Files.size) shouldBe Right(10L * 1024)
     kept.foreach(Files.delete)
+  }
+
+  it should "keep a copy within the cap, and drop an empty, oversized or failed one" in {
+    PosterPipeline.copyKept(scala.util.Success(4096L), maxBytes = 4096) shouldBe Right(())
+    PosterPipeline.copyKept(scala.util.Success(4097L), maxBytes = 4096) shouldBe Left(PosterFailure.TooLarge)
+    PosterPipeline.copyKept(scala.util.Success(0L), maxBytes = 4096) shouldBe Left(PosterFailure.EmptyBody)
+    PosterPipeline.copyKept(scala.util.Failure(new java.io.IOException("reset")), maxBytes = 4096) shouldBe Left(PosterFailure.Network)
   }
 
   "The shrinker" should "decode with the bounded JDK reader when vips is not installed" in {

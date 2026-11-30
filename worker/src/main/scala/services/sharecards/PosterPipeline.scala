@@ -192,13 +192,34 @@ class HttpPosterDownload(maxBytes: Long = PosterPipeline.MaxDownloadBytes,
         .GET().build()
       val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
       Using.resource(response.body()) { body =>
-        if (response.statusCode() / 100 == 2) PosterPipeline.copyCapped(body, maxBytes)
+        if (response.statusCode() / 100 == 2) copyCapped(body)
         else Left(PosterFailure.forStatus(response.statusCode()))
       }
     } catch {
       case _: java.net.http.HttpTimeoutException => Left(PosterFailure.Timeout)
       case _: Exception                          => Left(PosterFailure.Network)
     }
+
+  /** Stream `in` into a temp file, abandoning it past `maxBytes`. */
+  private[sharecards] def copyCapped(in: InputStream): Either[String, Path] = {
+    val file   = Files.createTempFile("poster-", ".img")
+    val copied = Try {
+      Using.resource(Files.newOutputStream(file)) { out =>
+        val buffer = new Array[Byte](64 * 1024)
+        var total  = 0L
+        var read   = in.read(buffer)
+        while (read >= 0 && total <= maxBytes) {
+          total += read
+          if (total <= maxBytes) out.write(buffer, 0, read)
+          read = in.read(buffer)
+        }
+        total
+      }
+    }
+    val kept = PosterPipeline.copyKept(copied, maxBytes)
+    if (kept.isLeft) Files.deleteIfExists(file)
+    kept.map(_ => file)
+  }
 }
 
 /** Turns a downloaded poster into the card's 420×630 poster slot. */
@@ -336,30 +357,13 @@ object PosterPipeline {
    *  fill the whole 1 GiB budget. At 0.95 the re-encode under the card's own 0.85 is invisible. */
   val PosterQuality = 0.95f
 
-  /** Stream `in` into a temp file, abandoning it past `maxBytes`. */
-  private[sharecards] def copyCapped(in: InputStream, maxBytes: Long): Either[String, Path] = {
-    val file = Files.createTempFile("poster-", ".img")
-    val size = Try {
-      Using.resource(Files.newOutputStream(file)) { out =>
-        val buffer = new Array[Byte](64 * 1024)
-        var total  = 0L
-        var read   = in.read(buffer)
-        while (read >= 0 && total <= maxBytes) {
-          total += read
-          if (total <= maxBytes) out.write(buffer, 0, read)
-          read = in.read(buffer)
-        }
-        total
-      }
-    }
-    val kept = size match {
-      case scala.util.Success(total) if total > maxBytes => Left(PosterFailure.TooLarge)
-      case scala.util.Success(0L)                        => Left(PosterFailure.EmptyBody)
-      case scala.util.Success(_)                         => Right(file)
-      case scala.util.Failure(_)                         => Left(PosterFailure.Network)
-    }
-    if (kept.isLeft) Files.deleteIfExists(file)
-    kept
+  /** What a capped copy of `copied` bytes (or the failure reading them) keeps: the file, or the [[PosterFailure]] why
+   *  it is dropped. */
+  private[sharecards] def copyKept(copied: Try[Long], maxBytes: Long): Either[String, Unit] = copied match {
+    case scala.util.Success(total) if total > maxBytes => Left(PosterFailure.TooLarge)
+    case scala.util.Success(0L)                        => Left(PosterFailure.EmptyBody)
+    case scala.util.Success(_)                         => Right(())
+    case scala.util.Failure(_)                         => Left(PosterFailure.Network)
   }
 
   /** `slot` as the poster cache stores it. */

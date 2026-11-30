@@ -5,7 +5,7 @@ import java.time.Clock
 import scala.concurrent.duration.*
 
 import play.api.Logging
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingReads}
+import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, ListingReads}
 
 /**
  * The PLAN ("split") step of a chunked scrape, called from `ScrapeCinemaHandler`
@@ -53,24 +53,29 @@ class ChunkScrapePlanner(
   /** Returns the number of `ScrapeChunk` tasks enqueued (0 when a run was already
    *  active, or when the plan was published directly as empty/failed). */
   def plan(cinema: String): Int = chunkScrapers.get(cinema) match {
-    case None => 0
     // Bail BEFORE planChunks() when a run is already active. The store's `startRun` is
     // the real mutex, but reaching it costs a nav fetch of the venue's programme
     // page purely to discover keys we are about to throw away — and a duplicate
     // ScrapeCinema is the COMMON case, not a rare race, because a chunked venue
     // stays due for its whole run (see [[ScrapeInFlight]]). Prod 2026-07-29: ~90-110
     // such no-ops an hour on the UK worker, each paying that fetch.
-    case Some(_) if store.activeRun(cinema).exists(!_.isStale(clock.instant(), staleAfter.value)) => 0
-    case Some(scraper) =>
-      val planned =
-        try Right(ListingReads.during(scraper.planSchedule()))
-        catch { case e: Exception => Left(e) }
-      planned match {
-        case Left(e)                                   => failedPlan.publish(scraper, e); 0
-        case Right((plan, reads)) if plan.keys.isEmpty => emptyPlan.publishEmpty(scraper, plan, reads.complete); 0
-        case Right((plan, reads))                      => startRun(scraper, cinema, plan.keys, planComplete = reads.complete)
-      }
+    case Some(scraper) if !running(cinema) =>
+      planned(scraper).fold(e => { failedPlan.publish(scraper, e); 0 }, (plan, complete) => fetched(scraper, cinema, plan, complete))
+    case _ => 0
   }
+
+  /** A fresh run of `cinema` is under way. */
+  private def running(cinema: String): Boolean = store.activeRun(cinema).exists(!_.isStale(clock.instant(), staleAfter.value))
+
+  /** The scraper's chunk plan with whether every page its walk read answered, or what its fetch threw. */
+  private def planned(scraper: ChunkedCinemaScraper): Either[Exception, (ChunkPlan, Boolean)] =
+    try { val (plan, reads) = ListingReads.during(scraper.planSchedule()); Right((plan, reads.complete)) }
+    catch { case e: Exception => Left(e) }
+
+  /** A fetched plan: published as an empty repertoire when it has no keys, else a run started over them. */
+  private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean): Int =
+    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, complete); 0 }
+    else startRun(scraper, cinema, plan.keys, planComplete = complete)
 
   /** Start a run over the plan's `keys` and enqueue a chunk task for each — 0 when a run is already active. */
   private def startRun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean): Int = {
@@ -96,3 +101,4 @@ object ChunkScrapePlanner {
    *  `ScrapeCinema` supersedes it, and the backstop reduces its partial data. */
   val DefaultRunTimeout: FiniteDuration = 15.minutes
 }
+

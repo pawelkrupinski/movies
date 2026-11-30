@@ -57,38 +57,20 @@ class ClosureSweep(candidates: () => Seq[ClosureCandidate], drops: ClosureDrops,
     }, raised)
   }
 
-  /** Act on one venue's verdict against what the ledger already holds for it: withdraw a closure or a coverage gap
-   *  it is listed again past, record and page a new coverage gap -- or hand back the evidence of a closure to retire
-   *  (a new one, or one whose retirement is overdue). */
+  /** Carry out one venue's [[ClosureRuling]]: withdraw it, record (and page) a coverage gap, or hand back the evidence
+   *  of a closure to retire. */
   private def ruled(name: String, verdict: Verdict, raised: RaisedClosures,
                     pagedGone: Set[String]): Option[(SourceDrop, Seq[VenueClosure.VenueSignal])] =
-    verdict match {
-      case Verdict.Listed(why) if raised.closed(name) =>
+    ClosureRuling.of(name, verdict, raised, pagedGone) match {
+      case ClosureRuling.Withdraw(page) =>
         ledger.withdraw(name)
-        sendAlert(s"↩️ $name no longer looks closed ($why): its retirement is withdrawn. Close its retirement PR if one is open.")
+        sendAlert(page)
         None
-      case Verdict.Listed(why) if raised.sourceDropped(name) =>
-        ledger.withdraw(name)
-        sendAlert(s"↩️ $name is listed again ($why): its coverage gap has closed.")
+      case ClosureRuling.RecordGap(page, line) =>
+        page.foreach(sendAlert)
+        ledger.sourceDropped(name, raised.now, line)
         None
-      case Verdict.SourceDropped(drop, signals) if !raised.sourceDropped(name) =>
-        sourceDropped(name, ClosureEvidence.line(drop, signals), wasClosed = raised.closed(name), pagedGone, raised.now)
-        None
-      case Verdict.Closed(drop, signals) if !raised.closed(name) || raised.overdue(name) =>
-        Some((drop, signals))
-      case _ => None
+      case ClosureRuling.Retire(drop, signals) => Some((drop, signals))
+      case ClosureRuling.Keep                  => None
     }
-
-  /** Page a venue its sources dropped but nothing shows closed, then record it (recorded first, a page that failed was
-   *  never sent again) -- paged unless the gone-venue alert already
-   *  paged this 404 and there is no withdrawn closure to tell, which is news it never said. */
-  private def sourceDropped(name: String, line: String, wasClosed: Boolean, pagedGone: Set[String], now: Instant): Unit = {
-    if (wasClosed || !pagedGone(name)) {
-      val opening =
-        if (wasClosed) s"↩️ $name no longer looks closed: its retirement is withdrawn (close its PR if one is open). It"
-        else s"📡 $name"
-      sendAlert(s"$opening is dropped by its sources but not shown closed — a coverage gap that needs a new source. $line")
-    }
-    ledger.sourceDropped(name, now, line)
-  }
 }
