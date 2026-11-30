@@ -48,10 +48,9 @@ final class StandingTakes(clock: java.time.Clock) {
   /** The takes served of `took`, the model's `resolution` as the apply decided it: each keyed decision whose take waits
    *  (`waitsOf` its cluster key: the cluster's, its take's and its correction's open waits) and takes no film served the
    *  cluster's last settled take — keyed as its cluster in `pass` — while that stands; how long each hold that ended
-   *  stood is noted in `pass`. */
+   *  stood is noted in `pass`. Decided at `now` (epoch millis), read by the caller. */
   def served(resolution: Resolution, took: Seq[ResolverDecision], pass: AgreementPass,
-             waitsOf: String => Seq[Set[Question]]): Seq[ResolverDecision] = {
-    val now  = clock.millis()
+             waitsOf: String => Seq[Set[Question]], now: Long): Seq[ResolverDecision] = {
     val live = mutable.Set.empty[String]
     val served = resolution.decisions.iterator.zip(took).map { case (model, take) =>
       val id = pass.keys.get(model)

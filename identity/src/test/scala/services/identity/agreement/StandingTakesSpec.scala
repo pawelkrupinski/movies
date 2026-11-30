@@ -20,11 +20,12 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
   private def took(film: Option[Int], listings: Listing*) =
     ResolverDecision(listings.map(_.key), film, 0.9, ResolverDecision.Basis.Agreed, Nil)()
 
-  /** One apply: `model` keyed "7", taken as `take`, served by `standing` while the cluster waits on `waits`. */
-  private def served(standing: StandingTakes, model: ResolverDecision, take: ResolverDecision, waits: Set[Question] = Set.empty) = {
+  /** One apply at `clock`'s instant: `model` keyed "7", taken as `take`, served by `standing` while the cluster waits on `waits`. */
+  private def served(standing: StandingTakes, clock: java.time.Clock, model: ResolverDecision, take: ResolverDecision,
+                     waits: Set[Question] = Set.empty) = {
     val pass = new AgreementPass(1L, 1, new AgreementPass.Read(new AgreementSources.PosterSource with AgreementSources.FamilySource { val posters = PosterAnswers.Silent; val families = Map.empty }, None))
     pass.keys.put(model, "7")
-    val got = standing.served(ModelResolution.of(model), Seq(take), pass, _ => Seq(waits).filter(_.nonEmpty)).head
+    val got = standing.served(ModelResolution.of(model), Seq(take), pass, _ => Seq(waits).filter(_.nonEmpty), clock.millis()).head
     (got, pass)
   }
 
@@ -33,15 +34,15 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val standing = new StandingTakes(clock)
     val model    = took(None, muza, multikino)
     val agreed   = took(Some(913760), muza, multikino)
-    served(standing, model, agreed)._1 shouldBe agreed
+    served(standing, clock, model, agreed)._1 shouldBe agreed
     val waiting  = took(None, muza, multikino)
-    val (got, pass) = served(standing, waiting, waiting, Set(record))
+    val (got, pass) = served(standing, clock, waiting, waiting, Set(record))
     got shouldBe theSameInstanceAs (agreed)
     pass.keys.get(agreed) shouldBe "7"
     standing.holdOf("7", agreed.members).map(_.waits) shouldBe Some(Set(record))
     standing.held().listings shouldBe 2
     clock.advanceSeconds(3)
-    val (settled, ended) = served(standing, waiting, waiting)
+    val (settled, ended) = served(standing, clock, waiting, waiting)
     settled shouldBe theSameInstanceAs (waiting)
     ended.holdsEnded.toSeq shouldBe Seq(3.0)
     standing.held().listings shouldBe 0
@@ -51,24 +52,25 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val clock    = new _root_.tools.MutableClock(_root_.tools.SpecClock.Pinned.instant())
     val standing = new StandingTakes(clock)
     val agreed   = took(Some(913760), muza, multikino)
-    served(standing, agreed, agreed)
+    served(standing, clock, agreed, agreed)
     val waiting  = took(None, muza, multikino)
-    served(standing, waiting, waiting, Set(record))._1 shouldBe agreed
+    served(standing, clock, waiting, waiting, Set(record))._1 shouldBe agreed
     standing.due shouldBe false
     clock.advance(AgreementStage.HoldAtMost)
     standing.due shouldBe true
-    val (got, pass) = served(standing, waiting, waiting, Set(record))
+    val (got, pass) = served(standing, clock, waiting, waiting, Set(record))
     got shouldBe theSameInstanceAs (waiting)
     pass.holdsBounded.toSeq shouldBe Seq(AgreementStage.HoldAtMost.toSeconds.toDouble)
     standing.due shouldBe false
   }
 
   "A cluster whose listings moved" should "be served its take as it stands, nothing held" in {
-    val standing = new StandingTakes(_root_.tools.SpecClock.Pinned)
+    val clock    = _root_.tools.SpecClock.Pinned
+    val standing = new StandingTakes(clock)
     val agreed   = took(Some(913760), muza, multikino)
-    served(standing, agreed, agreed)
+    served(standing, clock, agreed, agreed)
     val reshaped = took(None, muza)
-    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    served(standing, clock, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
     standing.held().listings shouldBe 0
   }
 }

@@ -160,12 +160,12 @@ final class AgreementStage private[agreement] (
             republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = synchronized {
     val year = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC).getYear
     // the year an input no filing announces: its turning reaches the verdicts that read another year, through the index
-    if (pipeline.yearTurned(year)) last = None
+    val turned = pipeline.yearTurned(year)
+    last = last.filterNot(_ => turned)
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    last.collect { case (was, at, came) if !reread && !waited && !unread && !standingTakes.due && at == version && sameDecisions(was, resolution) =>
-      resolution.copy(decisions = came.decisions) }.getOrElse {
+    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread, standingTakes.due), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version)
       last = Some((resolution, version, came))
       came
@@ -182,13 +182,6 @@ final class AgreementStage private[agreement] (
     attemptUnchecked = pipeline.uncheckAttempted()
   /** How many verdicts the last attempt marked read again ([[uncheckAttempted]]). */
   private[agreement] var attemptUnchecked = 0
-
-  /** The same decisions, object for object: the model hands each unchanged decision over as the same object. */
-  private[agreement] def sameDecisions(a: Resolution, b: Resolution): Boolean = {
-    val (x, y) = (a.decisions.iterator, b.decisions.iterator)
-    while (x.hasNext && y.hasNext) if (!(x.next() eq y.next())) return false
-    !x.hasNext && !y.hasNext
-  }
 
   /** One apply that reads, in its phases: [[opened]] (the pass, its keys, its reads begun), [[decidedAll]] (each
    *  model decision read by [[AgreementPipeline.decide]]), [[servedAll]] (what is kept and served of them), the staging screen told the
@@ -233,7 +226,7 @@ final class AgreementStage private[agreement] (
   private def servedAll(resolution: Resolution, took: Seq[ResolverDecision], pass: AgreementPass): Seq[ResolverDecision] = {
     clusterKeys.publish(pass.keys)
     pipeline.forgetGone(resolution, pass)
-    standingTakes.served(resolution, took, pass, waits.openWaits)
+    standingTakes.served(resolution, took, pass, waits.openWaits, clock.millis())
   }
 
   /** The apply ends: what it read of TMDB published, what it met unanswered handed to the queue, whether its budget left
@@ -266,23 +259,10 @@ final class AgreementStage private[agreement] (
   private var appliesSinceValidation = 0
   private var validatedFrom          = 0
 
-  /** Tell `staging` the waits this apply started and ended, against those it began with (`before`): a cluster put to
-   *  wait (since its inline ask, when it had one), one asked inline and decided within the apply, and one still a cluster
-   *  that waits no more. A cluster gone — regrouped, or taken by the model — is no wait ended: its listings are another
-   *  cluster's now. */
+  /** Tell `staging` the waits this apply started and ended ([[AgreementStage.waitEvents]]), against those it began with
+   *  (`before`). */
   private def tellWaits(tell: Seq[services.identity.staging.StagingEvent] => Unit, before: Set[String], pass: AgreementPass): Unit = {
-    import services.identity.staging.StagingEvent
-    val after  = waits.waitingClusters
-    val now    = clock.millis()
-    val events = Vector.newBuilder[StagingEvent]
-    (after -- before).toSeq.sorted.foreach(id => events += StagingEvent.Waiting(id, pass.inline.get(id).fold(now)(_._1), waits.questionsOf(id)))
-    pass.inline.toSeq.sortBy(_._1).foreach { case (id, (at, asked)) =>
-      if (!after(id) && !before(id)) { events += StagingEvent.Waiting(id, at, asked); events += StagingEvent.Settled(id, now) }
-    }
-    (before -- after).toSeq.sorted.filter(id => pass.seen(id) || pass.correcting(AgreementStage.correctionId(id)))
-      .foreach(id => events += StagingEvent.Settled(id, now))
-    pass.merged.sorted.foreach { case (into, from) => events += StagingEvent.Merged(into, from, now) }
-    val told = events.result()
+    val told = AgreementStage.waitEvents(before, waits.waitingClusters, pass, clock.millis(), waits.questionsOf)
     if (told.nonEmpty) tell(told)
   }
 
@@ -294,6 +274,45 @@ final class AgreementStage private[agreement] (
 }
 
 object AgreementStage {
+  /** What asks an apply to read again since the last one, though the model hand over the same decisions: a re-read
+   *  (`reread`: listings published again, or a caller that cannot tell), an attempt marked (`attempted`), a take the last
+   *  apply's budget left unread (`unread`), or a standing take's hold due to end (`holdDue`). */
+  private[agreement] final case class Since(reread: Boolean, attempted: Boolean, unread: Boolean, holdDue: Boolean) {
+    def nothing: Boolean = !reread && !attempted && !unread && !holdDue
+  }
+
+  /** The `last` apply's result handed back for `resolution` at `version`: when nothing since asks to read again, it was
+   *  at `version`, and the model handed over the same decisions, object for object ([[sameDecisions]]). */
+  private[agreement] def reused(last: Option[(Resolution, Long, Resolution)], since: Since, version: Long,
+                                resolution: Resolution): Option[Resolution] =
+    last.collect { case (was, at, came) if since.nothing && at == version && sameDecisions(was, resolution) =>
+      resolution.copy(decisions = came.decisions) }
+
+  /** The same decisions, object for object: the model hands each unchanged decision over as the same object. */
+  private[agreement] def sameDecisions(a: Resolution, b: Resolution): Boolean = {
+    val (x, y) = (a.decisions.iterator, b.decisions.iterator)
+    while (x.hasNext && y.hasNext) if (!(x.next() eq y.next())) return false
+    !x.hasNext && !y.hasNext
+  }
+
+  /** The staging events of one apply's waits, `before` it and `after` it, at `now`: a cluster put to wait (since its
+   *  inline ask, when it had one), one asked inline and decided within the apply, and one still a cluster that waits no
+   *  more; each merge the apply's keying named. A cluster gone — regrouped, or taken by the model — is no wait ended: its
+   *  listings are another cluster's now. `questionsOf`: what the stage waits on for a cluster. */
+  private[agreement] def waitEvents(before: Set[String], after: Set[String], pass: AgreementPass, now: Long,
+                                    questionsOf: String => Set[Question]): Vector[services.identity.staging.StagingEvent] = {
+    import services.identity.staging.StagingEvent
+    val events = Vector.newBuilder[StagingEvent]
+    (after -- before).toSeq.sorted.foreach(id => events += StagingEvent.Waiting(id, pass.inline.get(id).fold(now)(_._1), questionsOf(id)))
+    pass.inline.toSeq.sortBy(_._1).foreach { case (id, (at, asked)) =>
+      if (!after(id) && !before(id)) { events += StagingEvent.Waiting(id, at, asked); events += StagingEvent.Settled(id, now) }
+    }
+    (before -- after).toSeq.sorted.filter(id => pass.seen(id) || pass.correcting(AgreementStage.correctionId(id)))
+      .foreach(id => events += StagingEvent.Settled(id, now))
+    pass.merged.sorted.foreach { case (into, from) => events += StagingEvent.Merged(into, from, now) }
+    events.result()
+  }
+
   /** Told what each [[AgreementStage.apply]] that read anything came to ([[Applied]]). */
   trait Metrics { def applied(applied: Applied): Unit }
   object Metrics { val Silent: Metrics = _ => () }
