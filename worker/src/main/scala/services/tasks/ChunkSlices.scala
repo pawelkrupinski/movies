@@ -37,13 +37,12 @@ final class ChunkSlices(
       val page   = paged.fetchChunkPage(key)
       val digest = ChunkPageMemo.digest(page)
       val known  = pageMemo.recall(cinema, key)
-      known match {
-        case Some(entry) if entry.page == digest && entry.parser == paged.pageParser =>
+      ChunkPageMemo.judge(known, digest, paged.pageParser) match {
+        case ChunkPageMemo.Reuse(slice) =>
           memoMetrics.recordPage(ChunkPageMemoMetrics.Hit)
-          entry.slice
-        case _ =>
-          memoMetrics.recordPage(known.fold(ChunkPageMemoMetrics.New)(e =>
-            if (e.page != digest) ChunkPageMemoMetrics.Changed else ChunkPageMemoMetrics.Parser))
+          slice
+        case ChunkPageMemo.Reparse(outcome) =>
+          memoMetrics.recordPage(outcome)
           val slice = CinemaMovieJson.encode(paged.parseChunkPage(key, page))
           pageMemo.remember(cinema, key, ChunkPageMemo.Entry(digest, paged.pageParser, slice))
           slice

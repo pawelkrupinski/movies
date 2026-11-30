@@ -227,7 +227,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:Poster
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
-mixed	worker/src/main/scala/services/alerts/BurstLimitedNotifier.scala:BurstLimitedNotifier.send	5
 mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/alerts/TelegramNotifier.scala:TelegramNotifier.send	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	4
@@ -355,15 +354,14 @@ mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:Rea
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.arm	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
 mixed	worker/src/main/scala/services/readmodel/ScreeningRowWrites.scala:ScreeningRowWrites.applyVenues	4
-mixed	worker/src/main/scala/services/readmodel/ScreeningRowWrites.scala:ScreeningRowWrites.diff	6
-mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.admit	7
+mixed	worker/src/main/scala/services/readmodel/ScreeningRowWrites.scala:ScreeningRowWrites.diff	3
+mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.admit	6
 mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.withShareCard	3
 mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.catchUp	3
 mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.run	3
 mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.catchUpUndelivered	5
 mixed	worker/src/main/scala/services/refresh/RatingRefreshSource.scala:RatingRefreshSource.refresh	5
 mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	7
-mixed	worker/src/main/scala/services/sharecards/CityCardService.scala:CityCardService.enqueueDue	7
 mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	4
 mixed	worker/src/main/scala/services/sharecards/CityFilms.scala:CityFilms.of	4
 mixed	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.apply	3
@@ -373,7 +371,6 @@ mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPo
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.load	4
 mixed	worker/src/main/scala/services/sharecards/RenderCityCardHandler.scala:RenderCityCardHandler.handle	5
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardAudit.scala:ShareCardAudit.problems	5
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.enqueueWithinBacklog	6
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onTaskFinished	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.sweep	5
@@ -390,7 +387,7 @@ mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardSt
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.usable	4
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.writeAtomically	6
 mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQueue.enqueue	4
-mixed	worker/src/main/scala/services/tasks/ChunkFanOut.scala:ChunkFanOut.enqueue	6
+mixed	worker/src/main/scala/services/tasks/ChunkFanOut.scala:ChunkFanOut.enqueue	4
 mixed	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.arm	3
 mixed	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.reduceIfDue	3
 mixed	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.sweep	3
@@ -399,8 +396,7 @@ mixed	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapeP
 mixed	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapePlanner.startRun	4
 mixed	worker/src/main/scala/services/tasks/ChunkScrapeStore.scala:ChunkScrapeStore.markPlanIncomplete	3
 mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.read	3
-mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.sliceOf	7
-mixed	worker/src/main/scala/services/tasks/DueScrapes.scala:DueScrapes.at	4
+mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.sliceOf	5
 mixed	worker/src/main/scala/services/tasks/EnrichmentReaper.scala:EnrichmentReaper.tick	4
 mixed	worker/src/main/scala/services/tasks/GonePageScrapePolicy.scala:GonePageScrapePolicy.reportPlanFailure	5
 mixed	worker/src/main/scala/services/tasks/HostDownDeferrals.scala:HostDownDeferrals.say	3
@@ -425,7 +421,6 @@ mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.runHandler	3
 mixed	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.ringWhenClaimable	3
 mixed	worker/src/main/scala/services/tasks/TaskSettlement.scala:TaskSettlement.carryOut	3
-mixed	worker/src/main/scala/services/tasks/VenueScrapeCadence.scala:VenueScrapeCadence.remainingHorizonOf	4
 mixed	worker/src/main/scala/services/tmdb/CachedTmdbDocuments.scala:CachedTmdbDocuments.filmHits	5
 mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.reads	4
 mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.writes	3
@@ -663,7 +658,7 @@ clock-reads	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.s
 clock-reads	worker/src/main/scala/services/tasks/FailedChunkPlan.scala:FailedChunkPlan.publish	2
 clock-reads	worker/src/main/scala/services/tasks/GonePageScrapePolicy.scala:GonePageScrapePolicy.reportPlanFailure	2
 clock-reads	worker/src/main/scala/services/tasks/HostDownDeferrals.scala:HostDownDeferrals.deferral	2
-clock-reads	worker/src/main/scala/services/tasks/PlainCinemaScrape.scala:PlainCinemaScrape.run	3
+clock-reads	worker/src/main/scala/services/tasks/PlainCinemaScrape.scala:PlainCinemaScrape.run	2
 clock-reads	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	2
 clock-reads	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala:RetriggerEnqueuer.enqueue	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeFreshnessPolicy.scala:ScrapeFreshnessPolicy.failed	2

@@ -43,16 +43,26 @@ final class DueScrapes(
    *  always served next. Ties break on the dedup key, keeping the order deterministic (no clock/random in
    *  the ordering — the order must not depend on arrival). */
   def at(now: Instant): Vector[(String, String)] = {
-    // Which venues are mid-scrape, read once for the tick rather than once per due venue.
+    // Which venues are mid-scrape, and when each was last fetched: read once for the tick, not once per venue.
     val running = inFlight.snapshot()
-    scrapers.iterator
-      .map(s => (ScrapeFreshnessPolicy.scrapeKey(s.cinema), s.cinema.displayName))
-      .filter { case (key, _) => isDue(key, now) }
-      .filterNot { case (_, cinemaName) => running(cinemaName) }
-      .toVector
-      // Oldest-fetched first; never-fetched (None) sorts ahead of any timestamp.
-      .sortBy { case (key, _) =>
-        (freshness.lastFetchedAt(key).map(_.toEpochMilli).getOrElse(Long.MinValue), key)
-      }
+    val rows    = scrapers.map { scraper =>
+      val key = ScrapeFreshnessPolicy.scrapeKey(scraper.cinema)
+      DueScrapes.Row(key, scraper.cinema.displayName, freshness.lastFetchedAt(key))
+    }
+    DueScrapes.due(rows, running, dueWindow, now)
   }
+}
+
+object DueScrapes {
+  /** A venue's scrape key, its display name and when it was last fetched. */
+  final case class Row(key: String, cinemaName: String, lastFetchedAt: Option[Instant])
+
+  /** The venues due at `now` and not mid-scrape, as (key, display name), oldest-fetched first; never-fetched
+   *  (None) sorts ahead of any timestamp. */
+  def due(rows: Seq[Row], running: String => Boolean, window: DueWindow, now: Instant): Vector[(String, String)] =
+    rows.filter(row => window.isDue(row.key, row.lastFetchedAt, now))
+      .filterNot(row => running(row.cinemaName))
+      .sortBy(row => (row.lastFetchedAt.map(_.toEpochMilli).getOrElse(Long.MinValue), row.key))
+      .map(row => (row.key, row.cinemaName))
+      .toVector
 }

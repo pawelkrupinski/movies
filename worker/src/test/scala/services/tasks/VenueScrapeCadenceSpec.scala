@@ -31,15 +31,15 @@ class VenueScrapeCadenceSpec extends AnyFlatSpec with Matchers {
 
   "remainingHorizonOf" should "measure to the LATEST showtime across every film, not the first" in {
     val movies = scrapeAt(1, 5, 3)
-    VenueScrapeCadence.remainingHorizonOf(Multikino, movies, fixedClock) shouldBe 5.hours
+    VenueScrapeCadence.remainingHorizonOf(movies, now) shouldBe 5.hours
   }
 
   it should "be zero for an empty listing" in {
-    VenueScrapeCadence.remainingHorizonOf(Multikino, Seq.empty, fixedClock) shouldBe Duration.Zero
+    VenueScrapeCadence.remainingHorizonOf(Seq.empty, now) shouldBe Duration.Zero
   }
 
   it should "be zero, not negative, when every showtime has already passed" in {
-    VenueScrapeCadence.remainingHorizonOf(Multikino, scrapeAt(-2, -1), fixedClock) shouldBe Duration.Zero
+    VenueScrapeCadence.remainingHorizonOf(scrapeAt(-2, -1), now) shouldBe Duration.Zero
   }
 
   it should "measure on the venue's OWN city clock, not the caller's" in {
@@ -52,7 +52,7 @@ class VenueScrapeCadenceSpec extends AnyFlatSpec with Matchers {
       cast = Nil, director = Nil, showtimes = Seq(Showtime(warsawMidnightPlus30, bookingUrl = None)))
     val clockAtLateEvening = Clock.fixed(
       lateEvening.atZone(models.City.forCinema(Multikino).get.zoneId).toInstant, ZoneOffset.UTC)
-    VenueScrapeCadence.remainingHorizonOf(Multikino, Seq(movie), clockAtLateEvening) shouldBe 90.minutes
+    VenueScrapeCadence.remainingHorizonOf(Seq(movie), models.VenueClock(clockAtLateEvening).nowAt(Multikino, clockAtLateEvening.getZone)) shouldBe 90.minutes
   }
 
   "periodFor" should "leave the country default alone when runway meets or exceeds it" in {

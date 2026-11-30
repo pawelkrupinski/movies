@@ -37,12 +37,9 @@ final class ChunkFanOut(
     // Stagger the fan-out's eligibility evenly across the (clamped) spread
     // window so this venue's chunks don't all become claimable at once and
     // monopolise the pool — see `chunkSpread`. `Zero` window → no offset.
-    val windowMillis = math.min(chunkSpread.value.toMillis, runTimeout.toMillis / 3)
+    val windowMillis = ChunkFanOut.windowMillis(chunkSpread, runTimeout)
     val total        = keys.size
-    val n = keys.zipWithIndex.count { case (k, index) =>
-      val notBefore =
-        if (windowMillis > 0 && total > 1) Some(now.plusMillis(windowMillis * index / total))
-        else None
+    val n = keys.zip(ChunkFanOut.eligibility(now, windowMillis, total)).count { case (k, notBefore) =>
       queue.enqueue(TaskType.ScrapeChunk,
         ChunkScrapeKeys.chunkDedup(cinema, runId, k),
         ChunkScrapeKeys.chunkPayload(cinema, runId, k),
@@ -59,4 +56,15 @@ final class ChunkFanOut(
     costs.recordScrape(scraper.cinema, tasks = total + 2)
     n
   }
+}
+
+object ChunkFanOut {
+  /** Stagger the fan-out's eligibility evenly across the (clamped) spread window so a venue's chunks don't all
+   *  become claimable at once and monopolise the pool. `Zero` window: no offset. */
+  def windowMillis(chunkSpread: ScrapeChunkSpread, runTimeout: FiniteDuration): Long =
+    math.min(chunkSpread.value.toMillis, runTimeout.toMillis / 3)
+
+  /** When each of `total` chunks becomes claimable: evenly spread over `windowMillis`, or at once (`None`). */
+  def eligibility(now: Instant, windowMillis: Long, total: Int): Seq[Option[Instant]] =
+    Seq.tabulate(total)(index => Option.when(windowMillis > 0 && total > 1)(now.plusMillis(windowMillis * index / total)))
 }

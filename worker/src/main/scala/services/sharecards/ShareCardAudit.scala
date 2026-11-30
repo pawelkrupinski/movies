@@ -16,11 +16,15 @@ import services.readmodel.ReadModelReader
 object ShareCardAudit {
 
   /** What is wrong with `shareCard` as film `filmId`'s pointer into `store`, or Nil. */
-  def problems(filmId: String, shareCard: String, store: ShareCardStore): Seq[String] = {
-    val file  = ShareCardFile.fileOf(shareCard)
+  def problems(filmId: String, shareCard: String, store: ShareCardStore): Seq[String] =
+    problemsOf(filmId, shareCard, store.version(store.root.resolve(ShareCardFile.fileOf(shareCard))))
+
+  /** What is wrong with `shareCard` as the film's document points at it, given the version of the file it names on
+   *  disk (`None`: there is none). */
+  def problemsOf(filmId: String, shareCard: String, onDisk: Option[String]): Seq[String] = {
     val named = shareCard.split("\\?v=", 2).lift(1)
-    val owner = Option.when(file != ShareCardFile.name(filmId))(s"$shareCard names another film's file")
-    val disk  = store.version(store.root.resolve(file)) match {
+    val owner = Option.when(ShareCardFile.fileOf(shareCard) != ShareCardFile.name(filmId))(s"$shareCard names another film's file")
+    val disk  = onDisk match {
       case None                                     => Some(s"$shareCard: no such file")
       case Some(version) if named.contains(version) => None
       case Some(version)                            => Some(s"$shareCard: the file on disk is version $version")

@@ -32,28 +32,13 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
   /** Write the planned rows of one card where they changed, and delete the rows it no longer has: the diff written
    *  (its caller audits the rows deleted). */
   def diff(filmId: String, next: Seq[PlannedScreening]): ScreeningDiff = {
-    val previous = lastScreenings.of(filmId)
-    val upserts  = Seq.newBuilder[CityScreening]
-    val nextById = next.map { planned =>
-      val output = planned.built match {
-        case Some(s) =>
-          val hash = s.##
-          if (!previous.get(planned._id).exists(_.output == hash)) upserts += s
-          hash
-        // Not rebuilt: `plan` only skips a venue whose entry vouches for its row.
-        case None => previous(planned._id).output
-      }
-      planned._id -> WrittenScreening(output, Some(planned.input))
-    }.toMap
-    val written  = upserts.result()
-    writer.upsertScreenings(written)
-    val upserted = written.size
-    val deletes = previous.keysIterator.filterNot(nextById.contains).toSeq
-    deletes.foreach(writer.deleteScreening)
-    if (upserted > 0)        metrics.recordWrite(Target.Screening, Op.Upsert, upserted)
-    if (deletes.nonEmpty) metrics.recordWrite(Target.Screening, Op.Delete, deletes.size)
-    lastScreenings.update(filmId, nextById)
-    ScreeningDiff(written.map(_._id), deletes)
+    val changes = ScreeningRowWrites.changesOf(lastScreenings.of(filmId), next)
+    writer.upsertScreenings(changes.upserts)
+    changes.deletes.foreach(writer.deleteScreening)
+    if (changes.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, changes.upserts.size)
+    if (changes.deletes.nonEmpty) metrics.recordWrite(Target.Screening, Op.Delete, changes.deletes.size)
+    lastScreenings.update(filmId, changes.memory)
+    ScreeningDiff(changes.upserts.map(_._id), changes.deletes)
   }
 
   /** Rebuild only the changed venues' rows of `card`: every other row of the
@@ -76,5 +61,29 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
     if (upserted > 0) metrics.recordWrite(Target.Screening, Op.Upsert, upserted)
     metrics.recordVenueProjection(rebuilt = changed.size, reused = lastScreenings.size(card) - changed.size)
     lastScreenings.updateRows(card, updated)
+  }
+}
+
+private[readmodel] object ScreeningRowWrites {
+  /** What a card's diff writes: the rows to upsert, the venues whose rows to delete, and what the projector
+   *  remembers of the card afterwards. */
+  final case class Changes(upserts: Seq[CityScreening], deletes: Seq[String], memory: Map[String, WrittenScreening])
+
+  /** The writes taking a card from what was `previous`ly written to `next`: a rebuilt row is written only when its
+   *  hash moved; a row not rebuilt keeps its remembered output (`plan` only skips a venue whose entry vouches for
+   *  its row); a venue no longer planned is deleted. */
+  def changesOf(previous: Map[String, WrittenScreening], next: Seq[PlannedScreening]): Changes = {
+    val upserts = Seq.newBuilder[CityScreening]
+    val memory = next.map { planned =>
+      val output = planned.built match {
+        case Some(screening) =>
+          val hash = screening.##
+          if (!previous.get(planned._id).exists(_.output == hash)) upserts += screening
+          hash
+        case None => previous(planned._id).output
+      }
+      planned._id -> WrittenScreening(output, Some(planned.input))
+    }.toMap
+    Changes(upserts.result(), previous.keysIterator.filterNot(memory.contains).toSeq, memory)
   }
 }

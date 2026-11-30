@@ -1,10 +1,10 @@
 package services.tasks
 
-import java.time.{Clock, Duration as JDuration}
+import java.time.{LocalDateTime, Duration as JDuration}
 
 import scala.concurrent.duration.*
 
-import models.{Cinema, CinemaMovie, VenueClock}
+import models.CinemaMovie
 import settings.ScrapeFreshness
 
 /**
@@ -60,15 +60,13 @@ object VenueScrapeCadence {
    *  it against a UTC "now" would misjudge every non-Polish venue by its zone
    *  offset ([[models.VenueClock.nowAt]]). Zero for an empty listing or one whose latest
    *  showtime has already passed — the most urgent case, not a "no data" one. */
-  def remainingHorizonOf(cinema: Cinema, movies: Seq[CinemaMovie], clock: Clock): FiniteDuration = {
-    val now = new VenueClock(clock).nowAt(cinema, clock.getZone)
+  def remainingHorizonOf(movies: Seq[CinemaMovie], now: LocalDateTime): FiniteDuration =
     movies.iterator.flatMap(_.showtimes).map(_.dateTime).maxOption match {
       case None     => Duration.Zero
       case Some(dt) =>
         val millis = JDuration.between(now, dt).toMillis
         if (millis <= 0) Duration.Zero else millis.millis
     }
-  }
 }
 
 /**

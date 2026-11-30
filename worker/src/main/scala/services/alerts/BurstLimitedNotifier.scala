@@ -19,34 +19,42 @@ final case class AlertBurst(max: Int, window: FiniteDuration)
  * fallback-saturation alert are for.
  */
 final class BurstLimitedNotifier(deliver: String => Unit, burst: AlertBurst, clock: Clock, kind: String) {
-  private var windowStart: Instant = Instant.MIN
-  private var sent: Int            = 0
-  private var held: Int            = 0
+  private var state = BurstLimit.Window.Fresh
 
   def send(message: String): Unit = {
     val toDeliver = synchronized {
-      val now = clock.instant()
-      val carried =
-        if (windowStart == Instant.MIN || !now.isBefore(windowStart.plusMillis(burst.window.toMillis))) {
-          val report = Option.when(held > 0)(s"ℹ️ $held $kind page(s) were held back in the last window of ${burst.window}.")
-          windowStart = now; sent = 0; held = 0
-          report.toList
-        } else Nil
-      if (sent < burst.max) { sent += 1; carried :+ message }
-      else {
-        held += 1
-        if (held == 1) carried :+ s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
-          "rest. Many venues failing at once usually means their aggregator is down: see /uptime."
-        else carried
-      }
+      val (next, pages) = BurstLimit.admit(state, clock.instant(), message, burst, kind)
+      state = next
+      pages
     }
     toDeliver.foreach(deliver)
   }
 }
 
-/** One [[BurstLimitedNotifier]] per KIND of page, so an outage's flood of one kind
- *  (ENTER) cannot spend the budget of the pages that close it out (RECOVERED) or of
- *  a rare one-off (the gone-venue page). */
+/** The burst limit's decision, over the window's counts alone. */
+object BurstLimit {
+  /** The current window: when it began (`Instant.MIN` before the first page), pages sent in it, pages held back. */
+  final case class Window(start: Instant, sent: Int, held: Int)
+  object Window { val Fresh: Window = Window(Instant.MIN, 0, 0) }
+
+  /** The window after `message` arrives at `now`, and the pages to deliver: a window that has run out first reports what
+   *  it held back; the first `burst.max` pages go through, the first one past it brings the "holding the rest" notice. */
+  def admit(window: Window, now: Instant, message: String, burst: AlertBurst, kind: String): (Window, List[String]) = {
+    val (current, carried) =
+      if (window.start == Instant.MIN || !now.isBefore(window.start.plusMillis(burst.window.toMillis))) {
+        val report = Option.when(window.held > 0)(s"ℹ️ ${window.held} $kind page(s) were held back in the last window of ${burst.window}.")
+        (Window(now, 0, 0), report.toList)
+      } else (window, Nil)
+    if (current.sent < burst.max) (current.copy(sent = current.sent + 1), carried :+ message)
+    else {
+      val held = current.copy(held = current.held + 1)
+      if (held.held == 1) (held, carried :+ s"⚠️ More than ${burst.max} $kind pages within ${burst.window} — holding the " +
+        "rest. Many venues failing at once usually means their aggregator is down: see /uptime.")
+      else (held, carried)
+    }
+  }
+}
+
 final class BurstLimitedPager(deliver: TelegramAlertKind => String => Unit, burst: AlertBurst, clock: Clock) {
   private val limiters = new java.util.concurrent.ConcurrentHashMap[TelegramAlertKind, BurstLimitedNotifier]()
 

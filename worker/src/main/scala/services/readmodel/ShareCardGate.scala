@@ -22,6 +22,8 @@ import settings.ShareCardFirstHold
  */
 final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirstHold) extends Logging {
 
+  import ShareCardGate.Admission
+
   private val held         = scala.collection.mutable.Map.empty[String, HeldCard]
   private val pendingCards = scala.collection.mutable.Set.empty[String]
 
@@ -49,19 +51,18 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
   def admit(rowId: String, projected: ResolvedMovie, screened: Boolean, served: Boolean, now: Long): Option[ResolvedMovie] = {
     val id       = projected._id
     val firstOne = screened && !served && !ledger.readyToPublish(projected)
-    val hold     = Option.when(firstOne)(held.getOrElseUpdate(id, HeldCard(rowId, now + firstCardHold.value.toMillis)))
-    if (!firstOne) held.remove(id)
-    val expired  = hold.exists(_.until <= now)
-    if (firstOne && !expired) {
-      ledger.requestFirstCard(projected, java.time.Instant.ofEpochMilli(hold.get.until))
-      None
-    } else {
-      if (expired) {
+    ShareCardGate.admission(firstOne, held.get(id), rowId, now, firstCardHold.value.toMillis) match {
+      case Admission.Hold(card) =>
+        held.update(id, card)
+        ledger.requestFirstCard(projected, java.time.Instant.ofEpochMilli(card.until))
+        None
+      case Admission.Publish(expired) =>
         held.remove(id)
-        pendingCards += id
-        logger.warn(s"share card: published $id without its card — none was ready within ${firstCardHold.value.toSeconds}s.")
-      }
-      Some(withShareCard(projected))
+        if (expired) {
+          pendingCards += id
+          logger.warn(s"share card: published $id without its card — none was ready within ${firstCardHold.value.toSeconds}s.")
+        }
+        Some(withShareCard(projected))
     }
   }
 
@@ -107,6 +108,23 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
 }
 
 object ShareCardGate {
+  /** What the gate does with a card asked for. */
+  private[readmodel] enum Admission {
+    /** Held back (its hold, new or running) while its first share card is requested. */
+    case Hold(card: HeldCard)
+    /** Served now; `expired` when its hold ran out before a card came (published pending). */
+    case Publish(expired: Boolean)
+  }
+
+  /** The decision for one card: a first-served card (`firstOne`) is held from `now` for `holdMillis`, keeping a hold
+   *  it already has, and published once that hold has run out; any other card is published. */
+  private[readmodel] def admission(firstOne: Boolean, current: Option[HeldCard], rowId: String, now: Long, holdMillis: Long): Admission =
+    if (!firstOne) Admission.Publish(expired = false)
+    else {
+      val card = current.getOrElse(HeldCard(rowId, now + holdMillis))
+      if (card.until <= now) Admission.Publish(expired = true) else Admission.Hold(card)
+    }
+
   /** Two minutes: a render is a poster fetch (up to ~35s against a slow cinema origin) plus a
    *  composite, so this covers a cold one with room to spare while keeping a new film's first
    *  appearance close to its scrape. */

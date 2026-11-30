@@ -31,6 +31,19 @@ object ChunkPageMemo {
    *  over the page's UTF-8 bytes cost about as much as the parse it spared (2.4% + 2.0% of the US
    *  worker's CPU, JFR 2026-10-01). A collision — one in 2^32 for a changed page of the same length —
    *  reuses the old parse until the page changes again. */
+  /** What a page's memo says to do with it: its slice stands, or the page is parsed again (and why, as the metric's outcome). */
+  sealed trait Judgement
+  final case class Reuse(slice: String)      extends Judgement
+  final case class Reparse(outcome: String)  extends Judgement
+
+  /** The memo's entry for a page against the page's digest and the parser reading it now. */
+  def judge(known: Option[Entry], digest: String, parser: String): Judgement = known match {
+    case Some(entry) if entry.page == digest && entry.parser == parser => Reuse(entry.slice)
+    case Some(entry) if entry.page != digest                           => Reparse(ChunkPageMemoMetrics.Changed)
+    case Some(_)                                                       => Reparse(ChunkPageMemoMetrics.Parser)
+    case None                                                          => Reparse(ChunkPageMemoMetrics.New)
+  }
+
   def digest(page: String): String = s"${page.length}:${page.hashCode}"
 }
 

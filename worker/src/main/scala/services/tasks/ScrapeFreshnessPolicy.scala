@@ -82,7 +82,7 @@ class ScrapeFreshnessPolicy(
 
   /** `cinema`'s scrape listed `listed`: [[succeeded]], with the showtime runway that listing leaves. */
   def scraped(key: String, cinema: models.Cinema, listed: Seq[models.CinemaMovie]): Unit =
-    succeeded(key, Some(VenueScrapeCadence.remainingHorizonOf(cinema, listed, clock)))
+    succeeded(key, Some(VenueScrapeCadence.remainingHorizonOf(listed, new models.VenueClock(clock).nowAt(cinema, clock.getZone))))
 
   /** The scrape was deliberately SKIPPED rather than run — the venue's page is
    *  gone (see [[services.scrapes.GoneUpstream]]). Stamps exactly like a success,

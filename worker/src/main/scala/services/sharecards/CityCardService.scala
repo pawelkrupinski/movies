@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.*
 
@@ -56,12 +56,9 @@ class CityCardService(
   def enqueueDue(): Enqueued = {
     val now     = clock.instant()
     val written = cities.map(city => city -> store.written(store.cityCardPath(city)))
-    if (written.nonEmpty)
-      metrics.cityCoverage(written.count { case (_, at) => at.exists(_.isAfter(now.minusMillis(StaleAfter.toMillis))) }.toDouble / written.size)
-    val ready   = written.iterator.filterNot { case (city, _) => backoff.holds(city.slug, now) }.toVector
-    val missing = ready.iterator.collect { case (city, None) => city }
-    val due     = ready.iterator.collect { case (city, at @ Some(_)) if schedule.isDue(dedupKey(city), at, now) => city }
-    (missing ++ due).take(maxEnqueuePerTick).foldLeft(Enqueued.Zero) { (sum, city) =>
+    coverage(written, now).foreach(metrics.cityCoverage)
+    val ready   = written.filterNot { case (city, _) => backoff.holds(city.slug, now) }
+    chosen(ready, schedule, now, maxEnqueuePerTick).foldLeft(Enqueued.Zero) { (sum, city) =>
       sum + queue.enqueued(TaskType.RenderCityCard, dedupKey(city), Map(CityKey -> city.slug), submittedAt = now)
     }
   }
@@ -71,7 +68,7 @@ class CityCardService(
   def renderIfDue(slug: String): Option[String] =
     citiesBySlug.get(slug).flatMap { city =>
       val written = store.written(store.cityCardPath(city))
-      Option.when(written.isEmpty || schedule.isDue(dedupKey(city), written, clock.instant()))(render(city))
+      Option.when(schedule.isDue(dedupKey(city), written, clock.instant()))(render(city))
     }
 
   /** Draw the city's card and write it ([[CityCardWriter]]), holding a city whose render failed or was refused out
@@ -107,6 +104,18 @@ object CityCardService {
   val MaxFailureRetry: FiniteDuration   = 6.hours
 
   val CityKey = "city"
+
+  /** The share of cities whose card was written within [[StaleAfter]] of `now`; none to report without cities. */
+  def coverage(written: Seq[(City, Option[Instant])], now: Instant): Option[Double] =
+    Option.when(written.nonEmpty)(
+      written.count { case (_, at) => at.exists(_.isAfter(now.minusMillis(StaleAfter.toMillis))) }.toDouble / written.size)
+
+  /** The cities a tick enqueues: those with no card first, then those whose phase came round, at most `cap`. */
+  def chosen(ready: Seq[(City, Option[Instant])], schedule: DueWindow, now: Instant, cap: Int): Seq[City] = {
+    val missing = ready.collect { case (city, None) => city }
+    val due     = ready.collect { case (city, at @ Some(_)) if schedule.isDue(dedupKey(city), at, now) => city }
+    (missing ++ due).take(cap)
+  }
 
   def dedupKey(city: City): String = s"city-card|${city.slug}"
 }
