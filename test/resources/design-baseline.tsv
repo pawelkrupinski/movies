@@ -392,7 +392,7 @@ effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
 effect	scripts/lib/code_tools/scalafix_tree.py:files	4
 effect	scripts/lib/code_tools/touched_tree.py	2
 effect	scripts/lib/code_tools/touched_tree.py:files	13
-effect	scripts/lib/governor/jvm_gate.py:files	7
+effect	scripts/lib/governor/jvm_gate.py:files	6
 effect	scripts/lib/governor/jvm_memory.py:files	1
 effect	scripts/lib/harness/cli_harness.py:files	18
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2

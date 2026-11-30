@@ -98,7 +98,8 @@ class Case(unittest.TestCase):
         governor = Governor(host, commands or FakeCommands())
         memory = MemoryGate(self.env, Clock(lambda _s: None), self.said.append, lambda: False, system)
         slots = os.path.join(self.work, "slots")
-        return JvmGate(host, governor, memory, SlotWait(memory, slots), slots, lambda: own_tree_meter(0.1), files)
+        return JvmGate(host, governor, memory, SlotWait(memory, slots), slots, lambda: own_tree_meter(0.1),
+                       files or Files(LocalDisk(), self.work))
 
     def holder(self, path: str) -> "subprocess.Popen[str]":
         """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""

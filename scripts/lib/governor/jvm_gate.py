@@ -26,9 +26,10 @@ from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
 from governor.jvm_memory import MemoryGate, SlotWait
-from seams.tool_files import Files
+from seams.tool_files import Files, LocalDisk
 
 SLOT_FD = 7
+LOCAL_FILES = Files(LocalDisk(), os.sep)  # the real disk, absolute paths: JvmGate's unless a test injects one
 
 
 def descriptor_open(fd: int) -> bool:
@@ -208,9 +209,9 @@ class JvmGate:
     """One process's JVM slot or governor ticket, on descriptor 7 (the JVM gate's JVM_SLOT)."""
 
     def __init__(self, host: Host, governor: Governor, memory: MemoryGate, slot_wait: SlotWait, slot_dir: str,
-                 own_tree_meter: Optional[Callable[[], CpuMeter]] = None, files: Optional[Files] = None) -> None:
+                 own_tree_meter: Optional[Callable[[], CpuMeter]] = None, files: Files = LOCAL_FILES) -> None:
         self.host, self.governor, self.memory, self.slot_wait, self.slot_dir = host, governor, memory, slot_wait, slot_dir
-        self.files = files or Files.here()  # the ticket files' disk: only discard removes through it
+        self.files = files  # the ticket files' disk: only discard removes through it
         self.own_tree_meter = own_tree_meter or (
             lambda: cpu_meter.own_tree_meter(float(host.env.get("KINOWO_CPU_METER_POLL") or 2)))
         self.metered: Optional[Tuple[CpuMeter, str, float]] = None  # the meter of this process's tree, its job, its start
