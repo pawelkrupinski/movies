@@ -5,31 +5,58 @@ import XCTest
 /// the day it was on; clearing goes back there, unless a day was picked while it ran.
 final class SearchDayTests: XCTestCase {
 
-    func testASearchMovesToAllAndClearingGoesBack() {
-        var searchDay = SearchDay()
-        XCTAssertEqual(searchDay.queryChanged(to: "s", showing: .tomorrow), .anytime)
-        XCTAssertNil(searchDay.queryChanged(to: "st", showing: .anytime), "typing on moves nothing")
-        XCTAssertEqual(searchDay.outsideOf, .tomorrow)
-        XCTAssertEqual(searchDay.queryChanged(to: "  ", showing: .anytime), .tomorrow)
-        XCTAssertNil(searchDay.outsideOf)
+    // The state machine: `test/resources/search-day-transitions.json`, which Android's SearchDayTest
+    // reads too, so the two apps move the listing alike, step by step.
+
+    private struct Vectors: Decodable {
+        struct Step: Decodable {
+            let query: String?
+            let showing: String?
+            let pick: Bool?
+            let moveTo: String?
+            let outsideOf: String?
+        }
+        struct Case: Decodable { let name: String; let steps: [Step] }
+        let cases: [Case]
     }
 
-    func testADayPickedDuringTheSearchStaysWhenItIsCleared() {
-        var searchDay = SearchDay()
-        _ = searchDay.queryChanged(to: "dune", showing: .today)
-        searchDay.dayPicked()
-        XCTAssertNil(searchDay.outsideOf, "a picked day shows only itself: nothing is drawn lighter")
-        XCTAssertNil(searchDay.queryChanged(to: "", showing: .week))
-        // The next search starts afresh from wherever the listing is.
-        XCTAssertEqual(searchDay.queryChanged(to: "a", showing: .week), .anytime)
-        XCTAssertEqual(searchDay.queryChanged(to: "", showing: .anytime), .week)
+    private func day(_ name: String?) -> DateFilter? {
+        switch name {
+        case "anytime": return .anytime
+        case "today": return .today
+        case "tomorrow": return .tomorrow
+        case "week": return .week
+        default: return nil
+        }
     }
 
-    func testAPickWithNoSearchRunningIsNothing() {
-        var searchDay = SearchDay()
-        searchDay.dayPicked()
-        XCTAssertEqual(searchDay.queryChanged(to: "a", showing: .today), .anytime)
-        XCTAssertEqual(searchDay.queryChanged(to: "", showing: .anytime), .today)
+    private func vectors() throws -> Vectors {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Unit
+            .deletingLastPathComponent()   // KinowoCoreTests
+            .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // ios
+            .deletingLastPathComponent()   // repo root
+        let data = try Data(contentsOf: root.appendingPathComponent("test/resources/search-day-transitions.json"))
+        return try JSONDecoder().decode(Vectors.self, from: data)
+    }
+
+    func testEveryCaseOfTheSharedVectors() throws {
+        let v = try vectors()
+        XCTAssertFalse(v.cases.isEmpty)
+        for c in v.cases {
+            var searchDay = SearchDay()
+            for (i, step) in c.steps.enumerated() {
+                let label = "\(c.name), step \(i)"
+                if step.pick == true {
+                    searchDay.dayPicked()
+                } else {
+                    let moved = searchDay.queryChanged(to: step.query ?? "", showing: day(step.showing) ?? .anytime)
+                    XCTAssertEqual(moved, day(step.moveTo), label)
+                }
+                XCTAssertEqual(searchDay.outsideOf, day(step.outsideOf), label)
+            }
+        }
     }
 
     func testASearchBegunOnAllMovesNothingAndDrawsNothingLighter() {

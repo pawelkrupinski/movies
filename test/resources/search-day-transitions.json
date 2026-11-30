@@ -1,0 +1,45 @@
+{
+  "_comment": "SearchDay's state machine, as scripts of steps. A step either types a query (\"query\") while the listing shows a day (\"showing\") or picks a day (\"pick\": true). moveTo is the day the listing moves to (null: stays) and outsideOf the day the search began from while nothing was picked since (null: none). Read by iOS SearchDayTests and Android SearchDayTest; the web twin is js/shared/search-day.js.",
+  "cases": [
+    {
+      "name": "a search moves to All and clearing goes back",
+      "steps": [
+        {"query": "s", "showing": "tomorrow", "moveTo": "anytime", "outsideOf": "tomorrow"},
+        {"query": "st", "showing": "anytime", "moveTo": null, "outsideOf": "tomorrow"},
+        {"query": "  ", "showing": "anytime", "moveTo": "tomorrow", "outsideOf": null}
+      ]
+    },
+    {
+      "name": "a day picked during the search stays when it is cleared, and the next search starts afresh",
+      "steps": [
+        {"query": "dune", "showing": "today", "moveTo": "anytime", "outsideOf": "today"},
+        {"pick": true, "outsideOf": null},
+        {"query": "", "showing": "week", "moveTo": null, "outsideOf": null},
+        {"query": "a", "showing": "week", "moveTo": "anytime", "outsideOf": "week"},
+        {"query": "", "showing": "anytime", "moveTo": "week", "outsideOf": null}
+      ]
+    },
+    {
+      "name": "a pick with no search running is nothing",
+      "steps": [
+        {"pick": true, "outsideOf": null},
+        {"query": "a", "showing": "today", "moveTo": "anytime", "outsideOf": "today"},
+        {"query": "", "showing": "anytime", "moveTo": "today", "outsideOf": null}
+      ]
+    },
+    {
+      "name": "a search begun on All moves nothing",
+      "steps": [
+        {"query": "a", "showing": "anytime", "moveTo": null, "outsideOf": "anytime"},
+        {"query": "", "showing": "anytime", "moveTo": null, "outsideOf": null}
+      ]
+    },
+    {
+      "name": "clearing while the listing is already on the day it began from moves nothing",
+      "steps": [
+        {"query": "a", "showing": "today", "moveTo": "anytime", "outsideOf": "today"},
+        {"query": "", "showing": "today", "moveTo": null, "outsideOf": null}
+      ]
+    }
+  ]
+}

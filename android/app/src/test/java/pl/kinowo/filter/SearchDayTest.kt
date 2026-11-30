@@ -1,10 +1,13 @@
 package pl.kinowo.filter
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
@@ -12,34 +15,60 @@ import java.time.ZoneId
  *  the day it was on; clearing goes back there, unless a day was picked while it ran. */
 class SearchDayTest {
 
-    @Test
-    fun `a search moves to All and clearing goes back`() {
-        val started = SearchDay().queryChanged("s", showing = DateFilter.Tomorrow)
-        assertEquals(DateFilter.Anytime, started.moveTo)
-        val typing = started.next.queryChanged("st", showing = DateFilter.Anytime)
-        assertNull("typing on moves nothing", typing.moveTo)
-        assertEquals(DateFilter.Tomorrow, typing.next.outsideOf)
-        val cleared = typing.next.queryChanged("  ", showing = DateFilter.Anytime)
-        assertEquals(DateFilter.Tomorrow, cleared.moveTo)
-        assertNull(cleared.next.outsideOf)
+    // The state machine: `test/resources/search-day-transitions.json`, which iOS's SearchDayTests
+    // reads too, so the two apps move the listing alike, step by step.
+
+    @Serializable
+    private data class Vectors(val cases: List<Case>) {
+        @Serializable
+        data class Case(val name: String, val steps: List<Step>)
+
+        @Serializable
+        data class Step(
+            val query: String? = null,
+            val showing: String? = null,
+            val pick: Boolean? = null,
+            val moveTo: String? = null,
+            val outsideOf: String? = null,
+        )
+    }
+
+    private fun day(name: String?): DateFilter? = when (name) {
+        "anytime" -> DateFilter.Anytime
+        "today" -> DateFilter.Today
+        "tomorrow" -> DateFilter.Tomorrow
+        "week" -> DateFilter.Week
+        else -> null
+    }
+
+    /** Gradle runs unit tests from the module dir (`android/app`); walk up to the repo root. */
+    private fun vectors(): Vectors {
+        val start = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val file = generateSequence(start) { it.parentFile }
+            .map { it.resolve("test/resources/search-day-transitions.json") }
+            .firstOrNull { it.isFile }
+            ?: error("test/resources/search-day-transitions.json not found above $start")
+        return Json { ignoreUnknownKeys = true }.decodeFromString(Vectors.serializer(), file.readText())
     }
 
     @Test
-    fun `a day picked during the search stays when it is cleared`() {
-        val picked = SearchDay().queryChanged("dune", showing = DateFilter.Today).next.dayPicked()
-        assertNull("a picked day shows only itself: nothing is drawn lighter", picked.outsideOf)
-        val cleared = picked.queryChanged("", showing = DateFilter.Week)
-        assertNull(cleared.moveTo)
-        // The next search starts afresh from wherever the listing is.
-        val again = cleared.next.queryChanged("a", showing = DateFilter.Week)
-        assertEquals(DateFilter.Anytime, again.moveTo)
-        assertEquals(DateFilter.Week, again.next.queryChanged("", showing = DateFilter.Anytime).moveTo)
-    }
-
-    @Test
-    fun `a pick with no search running is nothing`() {
-        val day = SearchDay().dayPicked()
-        assertEquals(SearchDay(), day)
+    fun everyCaseOfTheSharedVectors() {
+        val v = vectors()
+        assertTrue(v.cases.isNotEmpty())
+        for (case in v.cases) {
+            var searchDay = SearchDay()
+            case.steps.forEachIndexed { i, step ->
+                val label = "${case.name}, step $i"
+                if (step.pick == true) {
+                    searchDay = searchDay.dayPicked()
+                } else {
+                    val change = searchDay.queryChanged(step.query ?: "", showing = day(step.showing) ?: DateFilter.Anytime)
+                    assertEquals(label, day(step.moveTo), change.moveTo)
+                    searchDay = change.next
+                }
+                assertEquals(label, day(step.outsideOf), searchDay.outsideOf)
+            }
+        }
     }
 
     @Test
