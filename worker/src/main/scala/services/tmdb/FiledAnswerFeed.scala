@@ -23,7 +23,7 @@ final class FiledAnswerFeed(kept: Int = FiledAnswerFeed.Kept) extends AnswerFeed
 
   def subscribe(listener: String => Unit): Unit = { listeners.add(listener); () }
 
-  def view(read: String => Option[String]): AnswerFeed.View = {
+  def view(read: String => Iterable[String]): AnswerFeed.View = {
     val log = new FiledAnswerFeed.Log(read, kept)
     views.add(log)
     log
@@ -35,9 +35,9 @@ object FiledAnswerFeed {
    *  the verdicts' answers. */
   val Kept = 100000
 
-  /** A view's own numbering of the filings it accepts, each under the key `read` names it by, by the version it made;
-   *  the oldest dropped past `kept`, a version before them then unknown. */
-  private[services] final class Log(read: String => Option[String], kept: Int) extends AnswerFeed.View {
+  /** A view's own numbering of the filings it accepts, each under every key `read` names it by, one version each; the
+   *  oldest dropped past `kept`, a version before them then unknown. */
+  private[services] final class Log(read: String => Iterable[String], kept: Int) extends AnswerFeed.View {
     private val filed   = new AtomicLong()
     private val changes = new ConcurrentSkipListMap[Long, String]()
 

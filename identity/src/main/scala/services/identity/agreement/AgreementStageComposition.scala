@@ -22,11 +22,12 @@ object AgreementStageComposition {
   val Sources: AgreementSources.type = AgreementSources
 
   /** What a stage sets off beside its takes — the worker's queue and inline asks, its metrics, the staging screen, the
-   *  heap's pressure. A harness's own: it answers what the stage `wanted` between applies, as the queue would. */
+   *  heap's pressure, and the live stage's shadow of per-search filing ids, counted beside the takes and deciding none
+   *  ([[SearchFilingShadow]]). A harness's own: it answers what the stage `wanted` between applies, as the queue would. */
   final case class Effects(ask: Set[Question] => Unit = _ => (), metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
                            askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
                            staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
-                           pressed: () => Boolean = () => false)
+                           pressed: () => Boolean = () => false, searchFilings: Option[SearchFilingShadow] = None)
 
   /** The ways a harness's stage may differ from the worker's, each with why no take moves by it. */
   enum Override(val reason: String) {
@@ -41,7 +42,7 @@ object AgreementStageComposition {
   def apply(sources: Sources, effects: Effects = Effects(), overrides: Set[Override] = Set.empty): AgreementStage = {
     val unbudgeted = overrides(Override.Unbudgeted)
     val pipeline   = new AgreementPipeline(sources, sources.identities,
-      services.identity.agreement.UnifiedRules.resolver, sources.listedOn, effects.askNow, sources.clock)
+      services.identity.agreement.UnifiedRules.resolver, sources.listedOn, effects.askNow, sources.clock, searchFilings = effects.searchFilings)
     new AgreementStage(pipeline, ask = effects.ask, metrics = effects.metrics,
       correctionPostersAtOnce = if (unbudgeted) Int.MaxValue else AgreementStage.CorrectionPostersAtOnce,
       correctionsPerApply = overrides.collectFirst { case Override.CorrectionsPerApply(n) => n }

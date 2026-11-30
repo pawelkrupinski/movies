@@ -176,6 +176,49 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
   }
 
+  // docs/design/search-filing-ids.md 2.4: a restart's stored receipts are trusted unread, so the shadow's index of what
+  // each search read never saw theirs asked -- asked once at the first apply, a film below one filed later finds it
+  it should "after a restart, a search filed before the first apply, count the moved search a trusted correction read as reached by its own filing" in {
+    import services.identity.vocabulary.{Dependency, ObservationReads}
+    val verdicts = new InMemoryAgreementVerdicts
+    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
+      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
+    val searched = verdicts.all().flatMap(_.reads.keys).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSet
+    searched should not be empty
+    // the restart: a new index, the stored correction trusted
+    var films    = table()
+    val reads    = new ObservationReads
+    val asked    = new services.identity.AskedSearches(new DocumentReads(() => films, reads), reads)
+    var (reachedCount, missedCount) = (0, 0)
+    val shadow   = new SearchFilingShadow(reads, query => { val _ = asked.candidates(query) }, new SearchFilingShadow.Sink {
+      def reached(): Unit = reachedCount += 1
+      def missed(receipt: String, query: CandidateQuery, at: Long): Unit = missedCount += 1
+    })
+    val filings  = scala.collection.mutable.ArrayBuffer.empty[(Long, String)]
+    var version  = 1L
+    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
+      clock = _root_.tools.SpecClock.Pinned, changes = since => Some(filings.collect { case (at, id) if at > since => id }.toSet),
+      posters = hasPoster, tmdb = Some(asked), searchFilings = Some(shadow))
+    /** A TMDB store document filed, as the family store's view hands it on: the searches that read it to the shadow at the
+     *  version before it, and a search's root under the shared id. */
+    def file(document: String, root: Boolean): Unit = {
+      shadow.filed(shadow.searchesReading(document).filter(query => s.reads(Dependency.searchId(query))), version)
+      if (root && s.reads(Dependency.QueryFiled)) { version += 1; filings += version -> Dependency.QueryFiled }
+    }
+    def moved(year: Int) = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", year, "Wojciech Has", 159)), normalizer)
+    films = moved(1969)
+    searched.foreach(query => file(s"q:${Dependency.queryId(query)}", root = true))
+    decided(s, version)
+    (reachedCount, missedCount) shouldBe ((0, 0))   // trusted at the first apply's version: read by neither
+    searched.forall(query => reads.tracks(Question.Candidate(query))) shouldBe true
+    // the film below the search filed (its own filing alone names the search), then another search (the shared id)
+    films = moved(1970)
+    file("film:1002", root = false)
+    file("q:t:akira", root = true)
+    decided(s, version)
+    (reachedCount, missedCount) shouldBe ((1, 0))
+  }
+
   // Identity model convergence run 1641 (2026-10-25): every TMDB search is filed under one id, so a search filed for any
   // other cluster reached every take whose receipt read one, and each was read afresh on every apply — ~700 PL takes an
   // apply against a budget of 200, the backlog never cleared and the drift replay's settle ran out its rounds
@@ -530,5 +573,16 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val reshaped = decisions.find(_.members.contains(joined.key)).get
     s.backlog shouldBe false                                             // no take left for a later apply
     s.waits.waitingOn(reshaped).questions.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
+  }
+
+  /** `inner`'s searches, each read as the TMDB store's documents: its own (`q:<id>`), then each hit's film (`film:<id>`),
+   *  filed with `reads` as the store's lookups file them. */
+  private final class DocumentReads(inner: () => FilmTable, reads: services.identity.vocabulary.ObservationReads) extends ForwardingIdentityLookups(table()) {
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+      reads.read(s"q:${services.identity.vocabulary.Dependency.queryId(query)}")
+      val hits = inner().candidates(query)
+      hits.answered.toSeq.flatten.foreach(hit => reads.read(s"film:${hit.tmdbId}"))
+      hits
+    }
   }
 }

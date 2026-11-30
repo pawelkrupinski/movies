@@ -40,6 +40,15 @@ enum Dependency {
     case _                                       => Dependency.encode(this)
   }
 
+  /** The id a filing of this read comes as once each TMDB search has its own (docs/design/search-filing-ids.md): a
+   *  search's [[Dependency.searchId]], whichever lookups it went through; None for any other read. Until the switch
+   *  (its stage 2) a search is filed as [[Dependency.QueryFiled]] ([[filing]]), and this id is what the shadow of
+   *  per-search filings counts by (`agreement.SearchFilingShadow`). */
+  def searchFiling: Option[String] = this match {
+    case Lookup(_, _, Question.Candidate(query)) => Some(Dependency.searchId(query))
+    case _                                       => None
+  }
+
   /** Is it a read of TMDB's that a filing of a record or a search comes as ([[filing]])? */
   def readsTmdb: Boolean = this match {
     case Lookup(_, _, Question.FilmRecord(_) | Question.Candidate(_)) => true
@@ -78,6 +87,17 @@ object Dependency {
   /** What any TMDB search is filed as among the answers' changes: one id for all — a receipt that read any search is read
    *  again on a search's filing. */
   val QueryFiled = "tmdb|query"
+
+  /** A search's own filing id: its question as a receipt names a TMDB lookup of it (`tmdb|candidates|<queryId>`) —
+   *  [[searchFiling]]'s, the same whichever lookups read it. */
+  def searchId(query: CandidateQuery): String = SearchPrefix + queryId(query)
+  /** What every [[searchId]] begins with. */
+  val SearchPrefix: String = s"${Via.Tmdb.label}|candidates|"
+  /** The search a [[searchId]] names. */
+  def searchOf(id: String): Option[CandidateQuery] = parse(id) match {
+    case Lookup(Via.Tmdb, Aspect.Answer, Question.Candidate(query)) => Some(query)
+    case _                                                         => None
+  }
 
   /** A search as a receipt names it: its sort key with the kind's NUL a colon, readable in a stored receipt. */
   def queryId(query: CandidateQuery): String = query.sortKey.replaceFirst("\u0000", ":")

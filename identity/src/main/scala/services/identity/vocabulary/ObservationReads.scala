@@ -77,6 +77,9 @@ class ObservationReads {
       questions.collect { case Question.FilmRecord(id) => id },
       questions.collect { case Question.VenuePage(listing) => listing })
 
+  /** Has `question` been asked and not forgotten since: are the keys it read tracked? */
+  def tracks(question: Question): Boolean = synchronized(keysOf.contains(question))
+
   /** How many keys it tracks: the index a model's questions keep over the store. */
   def keys: Int = synchronized(readers.size)
 

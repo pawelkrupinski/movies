@@ -58,9 +58,10 @@ trait AnswerFeed {
   def publish(key: String): Unit
   /** Calls `listener` with every key published from now on. */
   def subscribe(listener: String => Unit): Unit
-  /** The filings `read` takes, each under the key `read` names it by (the key itself, or the id its reader asks it
-   *  under), numbered by a version of the view's own: one it does not take (`None`) moves nothing. */
-  def view(read: String => Option[String]): AnswerFeed.View
+  /** The filings `read` takes, each under every key `read` names it by (the key itself, or the ids its reader asks it
+   *  under: one filing can name several, a TMDB document read by several searches), each numbered by a version of the
+   *  view's own: one it names nothing by moves nothing. */
+  def view(read: String => Iterable[String]): AnswerFeed.View
 }
 object AnswerFeed {
   /** One reader's count of the filings it reads ([[version]]), and which ones came since a version ([[changedSince]]). */

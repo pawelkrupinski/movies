@@ -162,4 +162,10 @@ object PerformanceBudgets {
    *  billing again for the posters it shows and the piece it names; 0.66 MB (4.4 KB) once both were kept with the
    *  model's decision. The ceiling sits between the two, past a laptop's spread. */
   val AgreementStandingClusters = ceiling("agreement apply over 150 standing clusters", limit = kb(15 * 150))
+
+  /** `SearchFilingShadowSpec`: the heap the agreement stage's index of what each TMDB search read holds
+   *  (docs/design/search-filing-ids.md, section 3, the memory-budget rule) at the largest country's size: UK's ~40k
+   *  (document, search) pairs, 7,000 searches each reading its root and five of 10,000 films. Estimated at <= 150 bytes a
+   *  pair, so <= 6 MB; [[tools.costs.HeapMeter]] reads it after full collections. */
+  val AgreementSearchIndexHeap = ceiling("agreement search index, 40k (document, search) pairs held", limit = mb(6))
 }

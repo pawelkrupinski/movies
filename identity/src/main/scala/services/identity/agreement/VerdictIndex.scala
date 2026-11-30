@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import services.identity.vocabulary.{Dependency, Memo}
+import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
 
 /**
  * The verdicts the agreement stage keeps, by their cluster's key — each a cache of its receipt ([[Memo]]), standing while
@@ -10,12 +10,15 @@ import services.identity.vocabulary.{Dependency, Memo}
  * — and beside them the same verdicts by their listings' digest, a model take's correction apart from a cluster's: what a
  * verdict is FOUND by, its key only naming it ([[heldFor]]). Loaded from `sources`' stored verdicts when first read.
  *
- * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads.
+ * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads. `searchFilings`: the
+ * shadow of per-search filing ids (docs/design/search-filing-ids.md, stage 1), told which searches the kept receipts
+ * come to name and leave, and of every receipt [[clean]] finds moved.
  */
-private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
+private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource, searchFilings: Option[SearchFilingShadow] = None) {
   /** The verdicts kept, by their cluster's key. */
   lazy val memo: Memo[String, StoredVerdict] = {
-    val loaded = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed)
+    val loaded = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
+      held = searched(_)(_.held), released = searched(_)(_.released))
     sources.stored.all().foreach(v => loaded.put(v.id, v))
     loaded
   }
@@ -61,7 +64,22 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** Does `id`'s verdict stand at `version` over the listings digesting to `digest`: none of its reads filed since it was
    *  checked, or each filed one read `again` alike ([[Memo.clean]])? */
   def clean(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): Boolean =
-    memo.clean(id, digest, version, sources.changes.changedSince, again)
+    memo.clean(id, digest, version, sources.changes.changedSince, shadowed(id, digest, version, again))
+
+  /** `again`, each read it finds moved told to the shadow of per-search filings ([[SearchFilingShadow.moved]]) with the
+   *  version `id`'s verdict was checked at. */
+  private def shadowed(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): (Dependency, Long) => Boolean =
+    (for {
+      shadow     <- searchFilings
+      (was, at)  <- memo.checked(id) if was == digest && at != version
+      verdict    <- memo.get(id)
+    } yield { (read: Dependency, recorded: Long) =>
+      again(read, recorded) || { shadow.moved(id, read, at, verdict.reads, sources.changes.changedSince(at), again); false }
+    }).getOrElse(again)
+
+  /** The filing `filing`'s search, if it is one's own id, handed to the shadow by `tell`. */
+  private def searched(filing: String)(tell: SearchFilingShadow => CandidateQuery => Unit): Unit =
+    if (filing.startsWith(Dependency.SearchPrefix)) searchFilings.foreach(shadow => Dependency.searchOf(filing).foreach(tell(shadow)))
 
   /** The verdict held of a cluster (or, `correction`, of a model take's correction) whose listings digest to `digest`,
    *  under whichever key it was filed. */

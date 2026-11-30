@@ -97,9 +97,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def notedKept(reads: collection.Map[Dependency, Long]): Unit = {
     reads.keysIterator.foreach {
       case Dependency.Lookup(_, _, Question.FilmRecord(film)) => tmdbReads.record(film)
+      case Dependency.Lookup(_, _, Question.Candidate(query)) => tmdbReads.queried(query)
       case _                                                  => ()
     }
-    if (reads.keysIterator.exists { case Dependency.Lookup(_, _, Question.Candidate(_)) => true; case _ => false }) tmdbReads.queried()
     noted(reads)
   }
 
@@ -113,7 +113,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
     }
     private def record[A](aspect: Dependency.Aspect, tmdbId: Int, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); noted(aspect, Question.FilmRecord(tmdbId), answer) }
     override def detail(listing: Listing): Answer[Option[DetailFacts]]               = noted(Dependency.Aspect.Answer, Question.VenuePage(listing.key), inner.detail(listing))
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]                 = { tmdbReads.queried(); noted(Dependency.Aspect.Answer, Question.Candidate(query), inner.candidates(query)) }
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]                 = { tmdbReads.queried(query); noted(Dependency.Aspect.Answer, Question.Candidate(query), inner.candidates(query)) }
     override def film(tmdbId: Int): Answer[Option[Film]]            = record(Dependency.Aspect.Answer, tmdbId, inner.film(tmdbId))
     override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]]        = record(Dependency.Aspect.Release, tmdbId, inner.releaseDay(tmdbId))
     override def cast(tmdbId: Int): Answer[Option[Seq[String]]]                      = record(Dependency.Aspect.Cast, tmdbId, inner.cast(tmdbId))

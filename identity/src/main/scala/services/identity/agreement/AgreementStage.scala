@@ -230,12 +230,13 @@ final class AgreementStage private[agreement] (
   }
 
   /** The apply ends: what it read of TMDB published, what it met unanswered handed to the queue, whether its budget left
-   *  a take unread, and the families' verdicts it did not read again dropped. */
+   *  a take unread, and the families' verdicts it did not read again dropped, with the searches nothing reads now
+   *  ([[AgreementPipeline.closed]]). */
   private def closed(pass: AgreementPass): Unit = {
-    tmdbReads.publish()
+    val searchesUnread = tmdbReads.publish()
     questions.handOver(pass.wanted(correctionPostersAtOnce, pipeline.tried), pass.version, pipeline.tried)
     unread = pass.spent
-    pipeline.closed()
+    pipeline.closed(searchesUnread)
   }
 
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]]): what the model's input

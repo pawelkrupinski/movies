@@ -32,10 +32,11 @@ object AgreementStageFixture {
             clusterKeys: ClusterKeys = new ClusterKeys(new InMemoryAgreementKeys),
             tmdbReads: TmdbReadTracking = new TmdbReadTracking,
             pressed: () => Boolean = () => false,
-            fullValidationEvery: Int = AgreementStage.FullValidationEvery): AgreementStage =
+            fullValidationEvery: Int = AgreementStage.FullValidationEvery,
+            searchFilings: Option[SearchFilingShadow] = None): AgreementStage =
     new AgreementStage(
       new AgreementPipeline(Given(families, venuePages, tmdb, normalizer, stored, changes, posters, catalogue, calibration, tmdbOf, attempted),
-        identities, rules, listedOn, askNow, clock, tmdbReads),
+        identities, rules, listedOn, askNow, clock, tmdbReads, searchFilings),
       ask = ask, metrics = metrics, correctionPostersAtOnce = correctionPostersAtOnce, correctionsPerApply = correctionsPerApply,
       backfillPerApply = backfillPerApply, givenUp = givenUp, attemptsMarked = attemptsMarked, staging = staging,
       clusterKeys = clusterKeys, pressed = pressed, fullValidationEvery = fullValidationEvery)

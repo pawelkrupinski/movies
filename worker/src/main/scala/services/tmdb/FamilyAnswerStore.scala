@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.bson.{BsonDocument, BsonInt32, BsonInt64, BsonString}
 import org.mongodb.scala.bson.BsonArray
 import services.identity.*
-import services.identity.agreement.{AnswerFeed, FamilyAnswers, Showing, SourceHit, SourceRecord}
+import services.identity.agreement.{AnswerFeed, FamilyAnswers, SearchFilingShadow, Showing, SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.toAnswer
 import services.identity.vocabulary.{Answer, BsonFields, Question, ScreeningDays}
@@ -31,12 +31,24 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
   @volatile private var awaited: Question => Boolean = _ => false
   /** Which TMDB records and searches a verdict the stage keeps read, by the ids its receipts file them as ([[readBy]]). */
   @volatile private var read: String => Boolean = _ => false
+  /** The live stage's shadow of per-search filing ids ([[shadowedBy]]): none until its wiring says. */
+  @volatile private var searchFilings: Option[SearchFilingShadow] = None
+  /** [[changes]] once made, which a filing reads the version it comes after from. */
+  private val made = new java.util.concurrent.atomic.AtomicReference[AnswerFeed.View]()
 
   /** The agreement's view of the feed ([[agreementKeyOf]]): every answer this store files, every other one an agreement
    *  question names that is published there, and the TMDB store's filing of a find or a record the stage waits on, or of
    *  a record or search a kept verdict read, under the id the stage reads it by — the stage's verdicts hold while its
    *  version does not move. */
-  val changes: AnswerFeed.View = feed.view(key => agreementKeyOf(key, awaited, read))
+  val changes: AnswerFeed.View = {
+    val view = feed.view { key =>
+      // the version before this filing counts in it: a receipt checked at it has not read what the filing holds
+      searchFilings.foreach(shadow => shadow.filed(searchFilingsOf(key, shadow.searchesReading, read), Option(made.get).fold(0L)(_.version)))
+      agreementKeyOf(key, awaited, read).toList
+    }
+    made.set(view)
+    view
+  }
   /** How many agreement answers were filed since this store was made. */
   def version: Long = changes.version
 
@@ -46,6 +58,10 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
   /** The agreement stage whose kept verdicts' receipts decide which TMDB records and searches move [[changes]]
    *  ([[services.identity.agreement.AgreementStage.reads]]), on the filing thread. Set once by the live stage's wiring. */
   def readBy(reads: String => Boolean): Unit = read = reads
+  /** The live stage's shadow of per-search filing ids ([[SearchFilingShadow]]), told of every search a TMDB store
+   *  document's filing would file once each search has its own id ([[searchFilingsOf]]), at the version before it counts.
+   *  Set once by the live stage's wiring. */
+  def shadowedBy(shadow: SearchFilingShadow): Unit = searchFilings = Some(shadow)
 
   /** Announces a filing under `id` that another store made: counted only when an agreement question names `id`. */
   def noteFiled(id: String): Unit = feed.publish(id)
@@ -91,6 +107,16 @@ object FamilyAnswerStore {
   private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(""))
   private val FilmPrefix = TmdbStore.keyOf(TmdbKind.Film, "")
   private val QueryPrefix = TmdbStore.keyOf(TmdbKind.Query, "")
+
+  /** The searches a filing `key` files once each search has its own id (docs/design/search-filing-ids.md, 2.2): those
+   *  whose asks read the TMDB store's document (`reading`: the stage's index, [[SearchFilingShadow.searchesReading]]) —
+   *  its root, a film hit, a person, a suggestion's find below it — that a kept verdict or the last apply's takes read
+   *  (`read`, by each search's own id: [[services.identity.vocabulary.Dependency.searchId]]). A find or a film's filing
+   *  can name both its own question ([[agreementKeyOf]]) and searches. */
+  def searchFilingsOf(key: String, reading: String => Set[services.identity.vocabulary.CandidateQuery],
+                      read: String => Boolean): Set[services.identity.vocabulary.CandidateQuery] =
+    if (TmdbStore.isKey(key)) reading(key).filter(query => read(services.identity.vocabulary.Dependency.searchId(query)))
+    else Set.empty
 
   /** The id the agreement reads a filing `key` under, or None for one it does not read: a key an agreement question names
    *  as itself; the TMDB store's find of an IMDb id (`tmdb_queries:find|<imdbId>`) as `find|<imdbId>` and its film record

@@ -39,6 +39,7 @@
     {"name": "kinowo_worker_identity_agreement_phase_allocated_bytes", "tier": "worker", "type": "histogram", "sample": "kinowo_worker_identity_agreement_phase_allocated_bytes_count", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_identity_agreement_phase_seconds", "tier": "worker", "type": "histogram", "sample": "kinowo_worker_identity_agreement_phase_seconds_count", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_identity_agreement_resolves", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_agreement_resolves_total", "boot": "0", "labels": {}},
+    {"name": "kinowo_worker_identity_agreement_search_filings", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_agreement_search_filings_total", "boot": "0", "labels": {"result": ["missed", "reached"]}},
     {"name": "kinowo_worker_identity_agreement_seconds", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_agreement_seconds", "boot": "0", "labels": {}},
     {"name": "kinowo_worker_identity_agreement_taken", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_agreement_taken", "boot": "0", "labels": {"as": ["broadcast", "catalogue", "corrected", "fallback", "filled", "poster", "tmdb", "withdrawn"]}},
     {"name": "kinowo_worker_identity_agreement_validated", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_agreement_validated_total", "boot": "0", "labels": {"result": ["drifted", "read"]}},

@@ -4804,6 +4804,70 @@
       ]
     },
     {
+      "id": 90,
+      "type": "timeseries",
+      "title": "Identity agreement — per-search filing shadow: moved receipts reached, and missed",
+      "description": "kinowo_worker_identity_agreement_search_filings_total per country: kept agreement receipts the shared search filing's re-read (every TMDB search filed under one id, tmdb|query) found moved, by whether each search's own filings would have read them again (reached) or not (missed). Missed must stay 0: a week of 0 in every country is what lets the switch to per-search filing ids (docs/design/search-filing-ids.md, stage 2) go ahead; each miss is logged by the worker with its receipt and search (\"agreement search filings: MISSED\").",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 470
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (country) (increase(kinowo_worker_identity_agreement_search_filings_total{country=~\"$country\", result=\"reached\"}[1h]))",
+          "legendFormat": "{{country}} reached /h"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          },
+          "refId": "B",
+          "expr": "sum by (country) (increase(kinowo_worker_identity_agreement_search_filings_total{country=~\"$country\", result=\"missed\"}[1h]))",
+          "legendFormat": "{{country}} missed /h"
+        }
+      ]
+    },
+    {
       "id": 84,
       "title": "Identity inline asks — p50 / p90 seconds per hour, by family: waiting for the pool vs asking",
       "description": "`kinowo_worker_identity_agreement_inline_ask_seconds{family,part}`: each inline ask of a new cluster's families (`InlineFamilyAsks`), in two parts: `queued` (waiting for the 16-thread inline pool) and `asking` (the host's pace, the wire and its retries, the filing). The stage waits 5 s for them (`AgreementStage.AskNowWithin`); an answer filed later is what sets off the answer projection that undoes a published loss (docs/design/identity-no-drift.md, \"Losses awaiting answers\"). Queued dominating is the pool's backlog; asking dominating is the host.",
@@ -4816,7 +4880,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 470
+        "y": 478
       },
       "fieldConfig": {
         "defaults": {
@@ -4879,7 +4943,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 479
+        "y": 487
       },
       "fieldConfig": {
         "defaults": {
@@ -5020,7 +5084,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 488
+        "y": 496
       },
       "fieldConfig": {
         "defaults": {
@@ -5160,7 +5224,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 497
+        "y": 505
       },
       "interval": "2m",
       "fieldConfig": {
@@ -5298,7 +5362,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 506
+        "y": 514
       },
       "fieldConfig": {
         "defaults": {

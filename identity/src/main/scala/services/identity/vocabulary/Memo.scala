@@ -23,12 +23,14 @@ import scala.collection.concurrent.TrieMap
  * one thread writes (the stage's apply); [[reads]] is read from any.
  */
 final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], indexed: Dependency => Boolean = _ => true,
-                       pushed: Dependency => Boolean = _ => false) {
+                       pushed: Dependency => Boolean = _ => false, held: String => Unit = _ => (), released: String => Unit = _ => ()) {
   private val entries = TrieMap.empty[K, V]
   /** Each entry found standing: the stamp it was found under (what of the entry's key the caller compares, a listings'
    *  digest) and the version of the inputs it was found at. */
   private val checks  = TrieMap.empty[K, (Long, Long)]
-  /** The dirty index: each indexed filing, with how many entries read it. */
+  /** The dirty index: each indexed filing — and a search's own id beside the one all searches share
+   *  ([[Dependency.searchFiling]]: docs/design/search-filing-ids.md, stage 1) — with how many entries read it; `held`
+   *  told of each the first entry reading it came to read, `released` of each the last one left. */
   private val readers = new java.util.concurrent.ConcurrentHashMap[String, Integer]()
   /** The push index: each [[pushed]] dependency an entry read, with the keys of the entries that read it. */
   private val pushedReaders = scala.collection.mutable.HashMap.empty[Dependency, scala.collection.mutable.HashSet[K]]
@@ -41,10 +43,11 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
   def values: Iterator[V]             = entries.valuesIterator
   def size: Int                       = entries.size
 
-  /** `value` held under `key`, the one it replaces dropped from the index. Its check is the caller's to make. */
+  /** `value` held under `key`, the one it replaces dropped from the index — after `value` is counted, so a filing both
+   *  read is never released between them. Its check is the caller's to make. */
   def put(key: K, value: V): Unit = {
-    entries.put(key, value).foreach { was => counted(was, -1); unpushed(key, was) }
     counted(value, 1)
+    entries.put(key, value).foreach { was => counted(was, -1); unpushed(key, was) }
     dependenciesOf(value).keysIterator.filter(pushed).foreach(read => pushedReaders.getOrElseUpdate(read, scala.collection.mutable.HashSet.empty) += key)
   }
 
@@ -115,8 +118,9 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
     })
 
   private def counted(value: V, by: Int): Unit =
-    dependenciesOf(value).keysIterator.filter(indexed).map(_.filing).toSet.foreach { (filing: String) =>
-      readers.merge(filing, by, (a, b) => { val n = a + b; if (n == 0) null else n })
+    dependenciesOf(value).keysIterator.filter(indexed).flatMap(read => read.filing +: read.searchFiling.toList).toSet.foreach { (filing: String) =>
+      val now = readers.merge(filing, by, (a, b) => { val n = a + b; if (n == 0) null else n })
+      if (now == null) released(filing) else if (by > 0 && now == by) held(filing)
     }
 }
 

@@ -33,10 +33,20 @@ trait AgreementWiring { self: WorkerWiring =>
         managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedPool(s"identity-inline-asks-${country.code}",
           threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom, virtual = true)),
         stopwatch = stopwatch, metrics = agreementQuestionMetrics),
-      staging = Some(identityStagingEvents.offer), keys = agreementKeys)
+      staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
     familyAnswerStore.awaitedBy(question => stage.wanted.contains(question))
     familyAnswerStore.readBy(stage.reads)
+    familyAnswerStore.shadowedBy(agreementSearchFilings)
     stage
+  }
+  /** The live stage's own index of which TMDB store documents each search it asks read, and over it the shadow of
+   *  per-search filing ids (docs/design/search-filing-ids.md, stage 1): counted beside the shared id, deciding nothing.
+   *  A search a stored receipt names is asked once through the store alone to fill the index (never live). */
+  lazy val agreementSearchFilings: services.identity.agreement.SearchFilingShadow = {
+    val reads  = new services.identity.vocabulary.ObservationReads
+    val stored = new services.identity.AskedSearches(storedLookups(reads), reads)
+    new services.identity.agreement.SearchFilingShadow(reads, prime = query => { val _ = stored.candidates(query) },
+      workerMetrics.identityAgreement.searchFilings(country.code, logger.warn(_)))
   }
   /** The agreement's questions queued as tasks, those inside the wait a failed ask left them held back. */
   private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question]): services.tasks.Enqueued =
@@ -68,7 +78,8 @@ trait AgreementWiring { self: WorkerWiring =>
                         budgets: Boolean = true,
                         askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
-                        keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys)
+                        keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
+                        searchFilings: Option[services.identity.agreement.SearchFilingShadow] = None)
       : services.identity.agreement.AgreementStage =
     services.identity.agreement.AgreementStageComposition(
       services.identity.agreement.AgreementStageComposition.Sources(
@@ -76,14 +87,15 @@ trait AgreementWiring { self: WorkerWiring =>
         venuePages = venueDetailLookups(),
         // the fill's resolve of a cluster alone asks what the model's whole-corpus resolve never did: read as the model
         // reads (the store, else live), never from the store alone, where those questions were gaps nothing asked
-        tmdb = cutoverLookups(),
+        // the live stage's searches asked into its shadow's index of what each read
+        tmdb = searchFilings.fold(cutoverLookups())(shadow => new services.identity.AskedSearches(cutoverLookups(shadow.reads), shadow.reads)),
         tmdbOf = imdbId => identityTmdbStore.foundFirst(imdbId).toAnswer, stored = stored, clock = stageClock,
         normalizer = titleNormalizer, identities = AgreementWiring.identities(country.code),
         listedOn = filmwebProgrammes.flatMap(_ => AgreementWiring.listedOn(country.code)),
         changes = familyAnswerStore.changes, posters = posterAnswerStore, catalogue = catalogueAnswerStore,
         attempted = identityQuestionMemory.attempted, givenUp = identityQuestionMemory.givenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
       services.identity.agreement.AgreementStageComposition.Effects(ask = ask, metrics = metrics, askNow = askNow, staging = staging,
-        pressed = () => tools.HeapPressure.pressed()),
+        pressed = () => tools.HeapPressure.pressed(), searchFilings = searchFilings),
       overrides = if (budgets) Set.empty else Set(services.identity.agreement.AgreementStageComposition.Override.Unbudgeted))
 
   // No drift check runs on the worker: the one it had (deleted) resolved everything whole beside the model's own state, filled

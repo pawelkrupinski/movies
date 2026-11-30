@@ -20,7 +20,8 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
                                                  rules: services.identity.agreement.UnifiedRules, listedOn: Option[VoterFamily],
                                                  askNow: AgreementStage.AskNow,
                                                  private[agreement] val clock: java.time.Clock,
-                                                 private[agreement] val tmdbReads: TmdbReadTracking = new TmdbReadTracking) {
+                                                 private[agreement] val tmdbReads: TmdbReadTracking = new TmdbReadTracking,
+                                                 searchFilings: Option[SearchFilingShadow] = None) {
 
   /** What every stage of the pipeline reads, through the receipt being made ([[AgreementEvidence]]). */
   private[agreement] val evidence = new AgreementEvidence(sources, tmdbReads)
@@ -37,7 +38,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   def reading(): AgreementPass.Read = new AgreementPass.Read(sources, listedOn)
 
   /** The verdicts kept ([[VerdictIndex]]), by their cluster's key and by their listings' digest. */
-  private[agreement] val verdicts = new VerdictIndex(sources)
+  private[agreement] val verdicts = new VerdictIndex(sources, searchFilings)
 
   /** What the pipeline read of each model decision, kept while the model hands that same object over ([[DecisionCaches]]). */
   private val caches = new DecisionCaches(evidence)
@@ -173,13 +174,22 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  re-reading every verdict's answers at boot was a 40 s, 514 MB pass). */
   def opened(version: Long, first: Boolean): Unit = {
     verdicts.newPass(); candidates.newPass()
+    // every search a receipt came to name that the shadow's index never saw asked -- at a boot, all the stored ones
+    searchFilings.foreach(_.primed())
     inline.firstPass = first
     if (first) verdicts.trustStored(decidedUnder, version, evidence)
     evidence.version = version
   }
 
-  /** The apply ends: the families' verdicts it did not read again dropped. */
-  def closed(): Unit = evidence.applied()
+  /** The apply ends: the families' verdicts it did not read again dropped, and the searches no receipt names and no take
+   *  read any more (`unread`: the last apply's takes read them, this one's did not) dropped from the shadow's index. */
+  def closed(unread: Iterable[services.identity.vocabulary.CandidateQuery]): Unit = {
+    evidence.applied()
+    searchFilings.foreach { shadow =>
+      shadow.unread(unread)
+      shadow.pruned(query => reads(services.identity.vocabulary.Dependency.searchId(query)))
+    }
+  }
 
   /** Forget the listings read for every decision: each read again. */
   def forgetAllRead(): Unit = caches.forgetAllRead()

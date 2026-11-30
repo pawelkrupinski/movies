@@ -21,7 +21,7 @@ final class IndexedVenuePageFacts(enrichers: Seq[DetailEnricher], index: VenuePa
   /** The venue pages' filings on the ONE feed every input's change comes on ([[VenuePageIndex]] files there each page
    *  whose answer a settle moved, as the model and the agreement stage read their own): the projection's view of them
    *  (docs/design/identity-no-drift.md, "One dependency index"). */
-  private val filings = feed.view(key => Option.when(VenuePageIndex.isKey(key))(key))
+  private val filings = feed.view(key => Option.when(VenuePageIndex.isKey(key))(key).toList)
   private var takenAt = filings.version
 
   /** Each venue page whose answer moved since the last call, as the venue and the page a listing's key names

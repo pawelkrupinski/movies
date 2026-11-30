@@ -1,6 +1,7 @@
 # A filing id per TMDB search (design, 2026-11-30)
 
-Status: PLANNED. The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
+Status: STAGE 1 (measure and shadow) LANDED 2026-12-01: the shadow counts on every worker; stage 2 waits for a week of
+no miss in all five countries (section 5). The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
 `QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
 problem, the design, the expected saving, how equivalence is proved, and the rollout.
 
@@ -136,17 +137,25 @@ for any search filed while any receipt reads any search: DE ~3,400 a day, agains
 
 ### 2.4 Rebuilding the index on a restart
 
-`ObservationReads` is in memory. A restored verdict is put into `Memo` unchecked (`Memo.checks` starts empty). So the
-first apply after a boot takes `ClusterVerdicts.stands`' unchecked branch, which reads every dependency of every kept
-verdict whole (`verdicts.stands(kept, digestNow)`). Those reads go through the tracked lookups and fill the index. The
-same holds for corrections (`AgreementCorrections`). Before that first apply, the stage reads nothing from the index,
-because every entry is unchecked. Stage 1 (section 5) asserts this rather than assuming it, with a spec that restores
-receipts and files a search document before the first apply.
+`ObservationReads` is in memory. Stage 1 found the premise this section first stood on wrong: a restored verdict is
+NOT read at the first apply. The stage's first apply TRUSTS every verdict stored under its rules
+(`VerdictIndex.trustStored`, checked at that apply's version; corrections alike), so nothing a restored receipt names
+is read, and the index would never learn what its searches read: a film below one filed later would reach no search.
+So the index is PRIMED: every search a kept receipt comes to name (`Memo`'s `held` callback, the first receipt naming
+its id) that the index never saw asked is asked once, through the store's lookups alone (never live), at the next
+apply's start (`SearchFilingShadow.primed`) -- at a boot, every stored receipt's, about one tick's re-read today. The
+restart spec (`AgreementCorrectionSpec`, "after a restart") restores a correction, files a search document before the
+first apply and a film below it after, and counts it reached; `DependencyIndexSpec`'s per-search property restarts at
+random. A filing before the first apply is read by neither the shared id nor per-search ids: the trusted check is at a
+version that already holds it -- as for every other filing a boot's trust covers.
 
 **Pruning.** An entry is dropped when its search is asked again (`forget`), and when the last receipt naming a search
-id leaves `Memo`. That is the `readers` count reaching zero, which already happens in `Memo.counted`; a callback calls
-`agreementReads.forget(Question.Candidate(q))`. The index therefore holds at most the searches that kept receipts or
-the last apply name.
+id leaves `Memo`. That is the `readers` count reaching zero, which already happens in `Memo.counted` (`Memo` counts each
+search's own id beside the shared one from stage 1 on); its `released` callback, and the searches the last apply's takes
+read that this one's did not (`TmdbReadTracking.publish`), are dropped at the apply's end unless still read
+(`SearchFilingShadow.pruned`). The index therefore holds at most the searches that kept receipts or the last apply
+name. `Memo.put` counts the new receipt before releasing the one it replaces, so a search both name is never dropped
+between them.
 
 ### 2.5 Migration of stored receipts and verdicts
 

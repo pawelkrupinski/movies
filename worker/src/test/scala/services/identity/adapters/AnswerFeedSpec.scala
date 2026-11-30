@@ -134,12 +134,55 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
 
   "a view" should "count only the keys it accepts, each view on its own" in {
     val feed   = new FiledAnswerFeed
-    val agreed = feed.view(services.identity.agreement.AnswerFeed.agreementKeys)
-    val all    = feed.view(Some(_))
+    val agreed = feed.view(services.identity.agreement.AnswerFeed.agreementKeys(_).toList)
+    val all    = feed.view(Seq(_))
     Seq(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId("tt1")), VenuePageIndex.keyOf("g", "p"), "imdb|title|Es", "find|tt1")
       .foreach(feed.publish)
     agreed.version shouldBe 2
     agreed.changedSince(0) shouldBe Some(Set("imdb|title|Es", "find|tt1"))
     all.version shouldBe 4
+  }
+
+  it should "count a filing under every key it names, one version each" in {
+    val feed  = new FiledAnswerFeed
+    val named = feed.view(key => if (key == "both") Seq("a", "b") else Nil)
+    Seq("none", "both").foreach(feed.publish)
+    named.version shouldBe 2
+    named.changedSince(0) shouldBe Some(Set("a", "b"))
+    named.changedSince(1) shouldBe Some(Set("b"))
+  }
+
+  // docs/design/search-filing-ids.md, stage 1: the filings each search would get of its own, beside the shared id
+  "the shadow of per-search filings" should "be told of a search whose hit's film was filed, at the version before it, while a verdict reads it" in {
+    import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads}
+    val clock    = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
+    val docs     = new InMemoryTmdbDocuments
+    val feed     = new FiledAnswerFeed
+    val tmdb     = new TmdbStore(docs, clock, feed)
+    val families = new FamilyAnswerStore(docs, clock, feed)
+    val reads    = new ObservationReads
+    val shadow   = new services.identity.agreement.SearchFilingShadow(reads, _ => (), new services.identity.agreement.SearchFilingShadow.Sink {
+      def reached(): Unit = (); def missed(receipt: String, query: CandidateQuery, at: Long): Unit = () })
+    val (lalka, akira) = (CandidateQuery.Title("lalka"), CandidateQuery.Title("akira"))
+    val read     = mutable.Set[String](Dependency.searchId(lalka), Dependency.QueryFiled)
+    families.readBy(read.contains); families.shadowedBy(shadow)
+    def film(id: Int, year: Int): Unit =
+      tmdb.filmPartial(id, TmdbStore.Partial.Local, play.api.libs.json.Json.obj("id" -> id, "title" -> "Lalka", "release_date" -> s"$year-01-01"))
+    tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1968), 1.0)))
+    tmdb.question(TmdbStore.titleSearchId("pl", "akira"), Seq(Hit(10, "Akira", None, Some(1988), 1.0)))
+    film(9, 1968); film(10, 1988)
+    val asked = new AskedSearches(new services.lookupfill.StoredTmdbLookups(tmdb, "pl", UnansweredTmdbLookups, reads), reads)
+    Seq(lalka, akira).foreach(asked.candidates)
+    val before = families.version
+    film(9, 1969)   // the hit's film: no record any verdict reads, so the shared id moves nothing -- the hole 2.2 closes
+    families.version shouldBe before
+    (shadow.reached(lalka, before), shadow.reached(lalka, before + 1), shadow.reached(akira, before)) shouldBe ((true, false, false))
+    film(10, 1989)  // a search no verdict reads: no filing of its own
+    shadow.reached(akira, before) shouldBe false
+    // its root filed: the shared id moves, and the search's own filing comes at the version before it
+    tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1969), 1.0), Hit(11, "Lalka", None, Some(2026), 1.0)))
+    families.changedSince(before) shouldBe Some(Set(Dependency.QueryFiled))
+    shadow.reached(lalka, families.version - 1) shouldBe true
+    shadow.reached(lalka, families.version) shouldBe false
   }
 }
