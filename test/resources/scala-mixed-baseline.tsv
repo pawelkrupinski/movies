@@ -66,8 +66,6 @@ mixed	http/src/main/scala/tools/RedirectGuard.scala:RedirectGuard.isLocal	6
 mixed	http/src/main/scala/tools/RedirectGuard.scala:RedirectGuard.next	7
 mixed	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDetailFetch.get	6
 mixed	http/src/main/scala/tools/SessionWarmingHttpFetch.scala:SessionWarmingHttpFetch.warmAndRetry	3
-mixed	identity/src/main/scala/services/identity/Deciding.scala:Deciding.FamilyDecisions.decide	5
-mixed	identity/src/main/scala/services/identity/Deciding.scala:Deciding.FamilyDecisions.restDecided	7
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.Lookups.digestIn	8
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	3
 mixed	identity/src/main/scala/services/identity/FilmIdCounters.scala:KeyedFilmIdCounterStore.allChecked	3
@@ -394,11 +392,8 @@ clock-reads	http/src/main/scala/tools/HttpRead.scala:HttpRead.pageAfterWarmup	2
 clock-reads	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.toNextAddress	2
 clock-reads	http/src/main/scala/tools/ProxyChain.scala:ProxyChain.proxyPrimary	2
 clock-reads	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDetailFetch.get	3
-clock-reads	identity/src/main/scala/services/identity/Deciding.scala:Deciding.FamilyDecisions.decide	5
+clock-reads	identity/src/main/scala/services/identity/CandidateRounds.scala:CandidateRounds.of	3
 clock-reads	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	5
-clock-reads	identity/src/main/scala/services/identity/IdentityResolver.scala:IdentityResolver.resolveRegion	2
-clock-reads	identity/src/main/scala/services/identity/IdentityResolver.scala:IdentityResolver.resolveScored	2
-clock-reads	identity/src/main/scala/services/identity/ListingExplanation.scala:ListingExplanation.of	3
 clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refresh.changed	2
 clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.seen	2
 clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	2

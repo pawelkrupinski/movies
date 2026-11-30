@@ -25,8 +25,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   private def generation(listings: Seq[Listing], lookups: IdentityLookups, corpus: Option[CorpusContext] = None) =
-    new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None,
-      lazyLookups = false, corpus)
+    new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None, corpus)
 
   /** Every read a decision makes of the generation. */
   private def decide(generation: CandidateGeneration): Unit = {
@@ -62,4 +61,5 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
       built.hitsById.keys.foreach(id => built.candidateOf(id).map(_.film) shouldBe built.recorded.get(id).map(_.film))
     }
   }
+
 }

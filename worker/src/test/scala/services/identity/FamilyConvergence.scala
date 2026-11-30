@@ -120,7 +120,7 @@ object FamilyConvergence {
     import corpus.{inputs, lookups, reads}
     val all        = corpus.listings.sorted.distinctBy(_.key)
     val built      = FamilyIndex.build(all, lookups, reads.normalizer, inputs, threads = options.threads)
-    val generation = new CandidateGeneration(all, lookups, reads.normalizer, inputs.pins, inputs.decorations, lazyLookups = false)
+    val generation = new CandidateGeneration(all, lookups, reads.normalizer, inputs.pins, inputs.decorations)
     val without    = new PopulationMonotonicity.Without.Index(generation)
     val whole      = FamilyFinalReads.settle(reads, all, built.whole, lookups, corpus.at, corpus.docs)
     val oracle     = new FamilyFinalReads.AnswerOracle(reads, lookups, corpus.at, corpus.docs)

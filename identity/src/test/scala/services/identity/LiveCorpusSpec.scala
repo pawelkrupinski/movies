@@ -18,7 +18,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
 
   /** Every key the whole context holds, read through both. */
   private def differences(live: LiveCorpus, held: Iterable[Listing], lookups: FillingLookups): Seq[String] = {
-    val whole = new CandidateGeneration(held.toSeq.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None, lazyLookups = false)
+    val whole = new CandidateGeneration(held.toSeq.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
     val reads = CorpusContext.Reads.of(whole.nodes, whole.recorded.values.map(_.film).toSeq, whole.recorded.keySet, whole.answers.keySet.toSet, normalizer.sanitize)
     val (a, b) = (live.slice(reads), whole.context.slice(reads))
     Seq(

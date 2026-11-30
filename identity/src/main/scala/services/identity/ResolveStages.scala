@@ -11,11 +11,11 @@ import IdentityResolver.Mutation
 private[identity] final class ResolveStages(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                          calibration: IdentityCalibration, mutation: Mutation, pins: PinConstraints, decorations: TitleDecorations,
                                          corpus: Option[CorpusContext] = None) {
-  private val arrival = mutation == Mutation.LazyLookups || mutation == Mutation.FirstWins
+  private val arrival = mutation == Mutation.FirstWins
   // One listing per key, the smallest by the total order — never the first to arrive.
   private val all     = listings.toSeq.sorted.distinctBy(_.key)
   val ordered: Seq[Listing] = if (arrival) listings.toSeq.distinctBy(_.sortKey).filter(all.toSet) else all
-  val generation = new CandidateGeneration(ordered, lookups, normalizer, pins, decorations, lazyLookups = mutation == Mutation.LazyLookups, corpus)
+  val generation = new CandidateGeneration(ordered, lookups, normalizer, pins, decorations, corpus)
   val acceptance = new Acceptance(calibration)
   val scoring    = new CandidateScoring(generation, calibration, acceptance.weights, pins)
   val links      = new TitleLinks(normalizer, pins, generation.context.wholeTitle, generation.context.bannerSegment)

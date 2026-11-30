@@ -169,7 +169,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${I}NodeDenials.scala#denialMemo"     -> Pass("a field of a FamilyScope's NodeDenials, built with its scope per resolve"),
     s"${I}VenueBacking.scala#memo"          -> Pass("one per resolve or calibration pass"),
     s"${I}VenueBacking.scala#read"          -> Pass("one per resolve or calibration pass"),
-    s"${I}CandidateGeneration.scala#missedPages" -> Pass(PerResolve),
     s"${I}CandidateGeneration.scala#held"    -> Pass(PerResolve),
     s"${I}NamingPieces.scala#piecesOf"       -> Pass(PerResolve),
     s"${I}NamingPieces.scala#placesOfVenue"   -> Pass(PerResolve),

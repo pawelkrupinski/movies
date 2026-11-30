@@ -16,7 +16,11 @@ take the batch's lookups) and every region, on every thread, each question asked
 asks a round side by side and holds nothing). `ObservationReads` is still filed when a question is asked, not from a
 ledger at commit: filed at commit, a change announced between the ask and the commit would wake no reader (the keys
 are not filed yet), unless the snapshot carried the change feed's position at fetch and the commit replayed the
-changes since -- not built. The rest is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+changes since -- not built. Stage 3 landed (2026-12-01): `CandidateGeneration` is a value over its rounds
+(`CandidateRounds` gathers them as a generation is built; its methods read no lookup), and a read outside them throws
+`AnswerSnapshot.Missing` -- the rounds gather exactly what the generation reads, so a miss is a fault of the code.
+`Mutation.LazyLookups` is gone; A1's teeth are a gather asking a search conditionally on another's answer
+(`IdentityResolverPropertiesSpec`). Stages 4 and 5 are design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence

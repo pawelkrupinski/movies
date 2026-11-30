@@ -67,9 +67,6 @@ object IdentityResolver {
     case None
     /** A2 broken: must-links applied in arrival order, first wins. */
     case FirstWins
-    /** A1 broken: listings walked in arrival order, a title query whose sanitised form an
-     *  earlier listing already asked is skipped — the old "sister-row shortcut". */
-    case LazyLookups
     /** Group-level voting off: a cluster with no own match stays unmatched. */
     case NoVoting
     /** Families narrowed to the sanitised title: an edge through an original title, a search
@@ -133,7 +130,7 @@ object IdentityResolver {
   private[identity] def contextOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                   pins: PinConstraints = PinConstraints(Nil),
                                   decorations: TitleDecorations = TitleDecorations.None): CorpusContext =
-    new CandidateGeneration(listings.toSeq.sorted.distinctBy(_.key), lookups, normalizer, pins, decorations, lazyLookups = false).context
+    new CandidateGeneration(listings.toSeq.sorted.distinctBy(_.key), lookups, normalizer, pins, decorations, None).context
 
   /** [[contextOf]] under `inputs`' pins and decorations. */
   private[identity] def contextOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,

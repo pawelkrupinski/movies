@@ -38,7 +38,7 @@ object FamilyCounterfactual {
   def rows(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer, inputs: ResolveInputs, threads: Int, maxAdds: Int): Seq[Row] = {
     val all        = listings.sorted.distinctBy(_.key)
     val built      = FamilyIndex.build(all, lookups, normalizer, inputs, threads)
-    val generation = new CandidateGeneration(all, lookups, normalizer, inputs.pins, inputs.decorations, lazyLookups = false)
+    val generation = new CandidateGeneration(all, lookups, normalizer, inputs.pins, inputs.decorations)
     val without    = new PopulationMonotonicity.Without.Index(generation)
     val byKey      = all.map(l => l.key -> l).toMap
     val holders    = FamilyIndex.blockKeyHolders(built.index)

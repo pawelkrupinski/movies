@@ -254,6 +254,7 @@ common:services.titles.rules.TitleRulesGoldenSpec	test/resources/fixtures/title-
 common:tools.OutcomesCannotBeDroppedSpec	build.sbt
 e2e:services.movies.FilmScheduleEndToEndSpec	-	a basic line (local-tests.txt) runs it in every sbt check
 http:tools.TlsTrustSpec	http/src/test/resources/certs/cyber-folks-dv-tls-g3-r31-ca.pem
+identity:services.identity.AnswerSnapshotMissSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.BatchReadsSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.BillingParseEquivalenceSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)
 identity:services.identity.CertificatesSpec	-	identity's spec: the identity area's test-impact selection runs it (the lint plan runs no identity spec)

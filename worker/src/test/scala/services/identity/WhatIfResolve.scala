@@ -262,8 +262,7 @@ object WhatIfResolve {
       val (loaded, warm) = kept.loaded(loadKey) { WhatIfAnswers.patient(Pause) {
         val inputs  = ResolveInputs.of(new MongoPinStore(Some(db)).all())
         val corpus  = timed("corpus")(corpusAt(db, country, at, normalizer, answering(args.toSeq, country, clock)))
-        val context = timed("context")(new CandidateGeneration(corpus.listings, corpus.lookups, normalizer, inputs.pins, inputs.decorations,
-          lazyLookups = false).context)
+        val context = timed("context")(OlderRefs.generation(corpus.listings, corpus.lookups, normalizer, inputs.pins, inputs.decorations).context)
         Loaded(corpus, context, inputs)
       } }
       if (warm) System.err.println(s"[what-if] $cc: the corpus and its context kept from an earlier request")

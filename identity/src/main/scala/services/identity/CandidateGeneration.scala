@@ -4,58 +4,45 @@ import scala.collection.mutable
 
 import models.ListingKey
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, FallbackIds, Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, Question, TitleDecorations}
 import services.titles.TitleForms
 
-/** Stage A of [[IdentityResolver]]: each listing's own detail page merged into its [[Evidence]],
- *  listings with identical evidence as one [[EvidenceNode]], every node's [[CandidateQueries]]
- *  asked — all of them, up front, in sorted order, none conditional on another's answer — and
- *  every film any answer names looked up once. `ordered` is the listings in the order they are
- *  walked; `lazyLookups` is the teeth tests' `Mutation.LazyLookups`.
+/** Stage A of [[IdentityResolver]], decided over its answers: each listing's own detail page merged into its
+ *  [[Evidence]], listings with identical evidence as one [[EvidenceNode]], every node's [[CandidateQueries]] asked — all
+ *  of them, up front, in sorted order, none conditional on another's answer — and every film any answer names looked up
+ *  once.
  *
- *  The answers are read in ROUNDS, each one [[AnswerSource.fetch]] before anything decides
- *  (docs/design/resolver-answer-snapshot.md, stage 1): the listings' venue pages, then every node's searches, then the
- *  records of every hit -- a whole resolve's, or a region's own hits its corpus's context does not hold (an answer filed
- *  after the context last heard of it). What a decision reads is the [[snapshot]] they make, never the lookups: a read
- *  outside it (a page of a listing not walked here) is a MISS, asked one by one and counted ([[misses]]). */
-private[identity] final class CandidateGeneration(ordered: Seq[Listing], lookups: IdentityLookups, val normalizer: TitleForms,
-                                                  pins: PinConstraints, decorations: TitleDecorations, lazyLookups: Boolean,
-                                                  corpus: Option[CorpusContext] = None) {
-  private val source: AnswerSource = lookups
+ *  The answers are gathered in ROUNDS before anything decides ([[CandidateRounds]],
+ *  docs/design/resolver-answer-snapshot.md): the listings' venue pages, then every node's searches, then the record of
+ *  every hit, each one [[AnswerSource.fetch]]. The generation reads only the [[snapshot]] they make, never a lookup: a
+ *  read outside it is a question the rounds did not gather, which no answer can stand for -- it fails
+ *  ([[AnswerSnapshot.Missing]]). */
+private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gathered, val normalizer: TitleForms,
+                                                  corpus: Option[CorpusContext]) {
+  /** Stage A over `ordered` (the listings in the order they are walked), its answers gathered from `lookups` in rounds
+   *  first ([[CandidateRounds]]). */
+  def this(ordered: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, pins: PinConstraints, decorations: TitleDecorations,
+           corpus: Option[CorpusContext] = None) =
+    this(new CandidateRounds(lookups, pins, decorations).of(ordered, corpus), normalizer, corpus)
+
+  /** Every answer the rounds gathered: what this resolve decides over. */
+  val snapshot: AnswerSnapshot = rounds.snapshot
   /** Are the films numbered by their TMDB ids ([[IdentityLookups.numbersFilmsByTmdbId]])? */
-  val numbersFilmsByTmdbId: Boolean = source.numbersFilmsByTmdbId
-  // Round 1: every listing's venue page (and whether its venue publishes one).
-  private val pagesRead = source.fetch(AnswerSource.Questions(pages = ordered))
-  // The pages read outside the rounds, each once: the lenient reading of a miss.
-  private val missedPages = mutable.LinkedHashMap.empty[AnswerSnapshot.Page, Option[Answer[Option[DetailFacts]]]]
-  private def pageOf(listing: Listing): Option[Answer[Option[DetailFacts]]] =
-    pagesRead.page(listing).getOrElse(missedPages.getOrElseUpdate(AnswerSnapshot.Page.of(listing),
-      source.fetch(AnswerSource.Questions(pages = Seq(listing))).page(listing).flatten))
+  val numbersFilmsByTmdbId: Boolean = rounds.numbersFilmsByTmdbId
   /** Whether `listing`'s venue page is to be read and not answered yet -- read meanwhile as no detail at all: a question
    *  a decision taking no film awaits ([[ResolverDecision.awaits]]). */
-  def pagePending(listing: Listing): Boolean = pageOf(listing).exists(_.isAwaited)
-  def detailOf(listing: Listing): Option[DetailFacts] = pageOf(listing).flatMap(_.answered.flatten)
-  val withEvidence = ordered.map(listing => listing -> corpus.flatMap(_.evidenceOf(listing)).getOrElse(Evidence.of(listing, detailOf(listing), decorations)))
-  // A pinned listing is a node of its own kind: identical evidence under different pins is not
-  // one question any more.
-  val nodes = withEvidence.groupBy { case (listing, evidence) => CandidateGeneration.nodeKey(listing, evidence, pins) }.values.toSeq
-    .map(group => new EvidenceNode(group.head._2, group.map(_._1).sorted))
-    .sortBy(_.id)
+  def pagePending(listing: Listing): Boolean =
+    snapshot.page(listing).getOrElse(throw AnswerSnapshot.Missing(Question.VenuePage(listing.key))).exists(_.isAwaited)
+  val nodes: Seq[EvidenceNode] = rounds.nodes
   val nodeById = nodes.map(node => node.id -> node).toMap
   /** Each listing's node. */
   lazy val nodeOfListing: Map[ListingKey, EvidenceNode] = nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
 
-  val queriesOf: Map[String, Seq[CandidateQuery]] = nodes.map(node => node.id -> CandidateQueries.of(node.evidence)).toMap
-  // Round 2: every node's searches -- or, under `Mutation.LazyLookups`, each asked in arrival order unless a node of
-  // the same title shape was answered already (the order dependence the teeth tests must catch).
-  private val searched: (Seq[CandidateQuery], Map[CandidateQuery, Answer[Seq[Hit]]]) = {
-    val fetched = (asked: Seq[CandidateQuery]) => source.searchesOf(asked)
-    if (lazyLookups) CandidateGeneration.arrivalSearches(ordered, nodes, queriesOf, normalizer, query => fetched(Seq(query))(query))
-    else { val asked = queriesOf.values.flatten.toSeq.distinct.sorted; (asked, fetched(asked)) }
-  }
+  val queriesOf: Map[String, Seq[CandidateQuery]] = rounds.queriesOf
   /** The searches asked, in the order asked. */
-  val issued: Seq[CandidateQuery] = searched._1
-  val answers: Map[CandidateQuery, Answer[Seq[Hit]]] = searched._2
+  val issued: Seq[CandidateQuery] = rounds.asked
+  val answers: Map[CandidateQuery, Answer[Seq[Hit]]] =
+    issued.map(query => query -> snapshot.search(query).getOrElse(throw AnswerSnapshot.Missing(Question.Candidate(query)))).toMap
   /** Is `query`'s answer awaited: asked, not answered yet ([[Answer.isAwaited]])? */
   def awaitsAnswer(query: CandidateQuery): Boolean = answers(query).isAwaited
   /** How many films `query`'s answer named, once answered ([[Answer.answered]]). */
@@ -79,25 +66,21 @@ private[identity] final class CandidateGeneration(ordered: Seq[Listing], lookups
   val hitsById = nodes.flatMap(node => hitsOf(node.id)).groupBy(_.tmdbId)
   /** Every hit a node's own queries' answers hold — none for a query not answered. */
   def hitsOf(nodeId: String): Seq[Hit] = queriesOf(nodeId).flatMap(query => answers(query).answered.getOrElse(Nil))
-  // Round 3: the record of every hit. A region reads its candidates from the corpus's context, which holds every
-  // record already, but its families' denials read the records its own hits name (`CopiedTitleDenial`), and a hit the
-  // context does not hold yet -- an answer filed after the context last heard of it (the fill files while the model
-  // drains) -- is read from them ([[candidateOf]]): one read of each record, so the two cannot differ. Its event is
-  // queued, and re-resolves the family with the context that knows it.
+  /** The record of every hit (round 3). A region reads its candidates from the corpus's context, which holds every
+   *  record already, but its families' denials read the records its own hits name (`CopiedTitleDenial`), and a hit the
+   *  context does not hold yet -- an answer filed after the context last heard of it (the fill files while the model
+   *  drains) -- is read from them ([[candidateOf]]): one read of each record. Its event is queued, and re-resolves the
+   *  family with the context that knows it. */
   val records: Map[Int, Answer[Option[Film]]] =
-    source.fetch(AnswerSource.Questions(records = hitsById.keys.toSeq.sorted)).records
+    hitsById.keys.map(id => id -> snapshot.record(id).getOrElse(throw AnswerSnapshot.Missing(Question.FilmRecord(id)))).toMap
   val recorded: Map[Int, Candidate] = hitsById.map { case (id, hits) => id -> Candidate.of(id, hits, records(id)) }
-  /** Every answer the rounds read: what this resolve decides over. */
-  lazy val snapshot: AnswerSnapshot = pagesRead ++ AnswerSnapshot(answers, records, Map.empty, Map.empty)
-  /** The pages read outside the rounds (a listing not walked here): asked one by one, the lenient reading of a miss. */
-  def misses: Int = missedPages.size
   /** Whether these listings are part of a larger corpus, read through its context. */
   def partOfCorpus: Boolean = corpus.isDefined
   /** A whole resolve's lookup counts ([[Resolution]]): the film records it looked up, and the questions, venue pages and
    *  records it asked that went unanswered -- a region's records are its corpus's, none looked up here. */
   def filmLookups: Int    = if (partOfCorpus) 0 else records.size
   def unknownQueries: Int = answers.count(!_._2.isAnswered)
-  def unknownDetails: Int = pagesRead.pages.count(!_._2.isAnswered) + missedPages.count(!_._2.forall(_.isAnswered))
+  def unknownDetails: Int = snapshot.pages.count(!_._2.isAnswered)
   def unknownFilms: Int   = if (partOfCorpus) 0 else records.count(!_._2.isAnswered)
   /** Every candidate a node's own evidence reached: its searches' and its walks'. */
   def reached(node: EvidenceNode): Seq[Int] = CandidateGeneration.reached(reach(node.id).search, reach(node.id).walk)
@@ -127,26 +110,6 @@ private[identity] object CandidateGeneration {
   /** Which node a listing is one of: identical evidence, and — a pinned listing being a node of
    *  its own kind — the same pins. */
   def nodeKey(listing: Listing, evidence: Evidence, pins: PinConstraints): (String, Set[String]) = (evidence.key, pins.blockKeys(listing.key))
-
-  /** The searches `Mutation.LazyLookups` asks: each node's in arrival order, a title search skipped (read as answered
-   *  empty) once a node of the same title shape was answered with a film -- a question gathered conditionally on
-   *  another's answer, the order dependence the teeth tests must catch. The searches asked, in order, and every answer. */
-  def arrivalSearches(ordered: Seq[Listing], nodes: Seq[EvidenceNode], queriesOf: Map[String, Seq[CandidateQuery]], normalizer: TitleForms,
-                      ask: CandidateQuery => Answer[Seq[Hit]]): (Seq[CandidateQuery], Map[CandidateQuery, Answer[Seq[Hit]]]) = {
-    val answers = mutable.LinkedHashMap.empty[CandidateQuery, Answer[Seq[Hit]]]
-    val issued  = mutable.ArrayBuffer.empty[CandidateQuery]
-    def asked(query: CandidateQuery) = answers.getOrElseUpdate(query, { issued += query; ask(query) })
-    val answeredShapes = mutable.HashSet.empty[String]
-    val arrivalNodes = ordered.flatMap(listing => nodes.find(_.listings.contains(listing))).distinct
-    arrivalNodes.foreach(node => queriesOf(node.id).foreach {
-      case query @ CandidateQuery.Title(text) =>
-        val shape = normalizer.sanitize(text)
-        if (!answeredShapes(shape)) { if (asked(query).answered.exists(_.nonEmpty)) answeredShapes += shape }
-        else answers.getOrElseUpdate(query, Answer.Known(Nil))
-      case query => asked(query)
-    })
-    (issued.toSeq, answers.toMap)
-  }
 
   private val isTitle: CandidateQuery => Boolean = { case _: CandidateQuery.Title => true; case _ => false }
   /** Each candidate a node's own title searches named, at the best (1-based) rank any gave it. */

@@ -111,7 +111,7 @@ object PopulationMonotonicity {
    *  report's walk resolves, and the population walk's model under both its takes (a resolve of a few listings, not of
    *  the corpus beside them). */
   final class Subsets(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
-    val generation  = new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations, lazyLookups = false)
+    val generation  = new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations)
     private val without = new Without.Index(generation)
     def resolve(family: Set[ListingKey], present: Seq[Listing]): Resolution =
       IdentityResolver.resolveWith(present, lookups, normalizer, inputs.calibration, IdentityResolver.Mutation.None, inputs.pins,

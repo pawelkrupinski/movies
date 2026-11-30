@@ -2,7 +2,7 @@ package services.identity
 
 import models.ListingKey
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question}
 
 /**
  * The answers one decision reads, as a value (docs/design/resolver-answer-snapshot.md): every search, film record and
@@ -36,6 +36,11 @@ object AnswerSnapshot {
     def of(listing: Listing): Page = Page(listing.venue, listing.page.getOrElse(""))
   }
   val Empty: AnswerSnapshot = AnswerSnapshot(Map.empty, Map.empty, Map.empty, Map.empty)
+
+  /** A read of a question the rounds did not gather: no answer, not even [[Answer.Unknown]], can stand for it -- the
+   *  rounds and the reads that follow them disagree, which is a fault of the code, never of the answers. */
+  final case class Missing(question: Question)
+    extends IllegalStateException(s"$question was read outside the answers its rounds gathered (docs/design/resolver-answer-snapshot.md)")
 }
 
 /**

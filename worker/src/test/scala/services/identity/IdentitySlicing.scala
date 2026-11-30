@@ -59,8 +59,7 @@ object IdentitySlicing {
   }
 
   private def nodesOf(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer): Seq[EvidenceNode] =
-    new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.resolver,
-      lazyLookups = false).nodes
+    OlderRefs.generation(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.resolver).nodes
 
   /** A node's context keys, as a family's [[CorpusContext.Reads]] names them: what another node reading any of them reads
    *  this one by. */

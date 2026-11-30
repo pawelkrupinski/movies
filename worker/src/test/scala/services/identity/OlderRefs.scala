@@ -157,4 +157,13 @@ object OlderRefs {
 
   /** The lookups added after the oldest ref a tool runs under, which its wrappers pass to their source ([[passing]]). */
   val NewerLookups: Set[String] = Set("overview", "numbersFilmsByTmdbId")
+
+  /** Stage A over `listings` (their order the walk's), its answers gathered from `lookups`: a ref from 2026-12-01 on
+   *  gathers them in rounds as its generation is built (no `lazyLookups`), an older one under its `lazyLookups = false`. */
+  def generation(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration = {
+    val built = classOf[CandidateGeneration].getConstructors.maxBy(_.getParameterCount)
+    val args  = Seq[AnyRef](listings, lookups, normalizer, pins, decorations) ++
+      Option.when(built.getParameterCount == 7)(java.lang.Boolean.FALSE) :+ None
+    built.newInstance(args*).asInstanceOf[CandidateGeneration]
+  }
 }

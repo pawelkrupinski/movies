@@ -8,7 +8,7 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.util.Random
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, PinConstraints, TitleDecorations}
 
 /**
  * The resolver's properties on GENERATED corpora (`GeneratedIdentityCorpus`), each beside the
@@ -82,8 +82,48 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
     orderViolation(IdentityResolver.Mutation.None, lookupsToo = true) shouldBe None
   }
 
-  it should "catch lookups skipped lazily in arrival order (mutation)" in {
-    orderViolation(IdentityResolver.Mutation.LazyLookups, lookupsToo = true) should not be empty
+  /** A1 over a gather of stage A's answers alone: the questions it asks, as a multiset, for each presentation of every
+   *  corpus, beside those for the sorted one. */
+  private def gatherViolation(gather: (Seq[Listing], IdentityLookups) => Unit): Option[String] =
+    Seeds.iterator.flatMap { seed =>
+      val c         = corpus(seed)
+      val reference = new Recording(c.lookups)
+      gather(c.listings.sortBy(_.sortKey), reference)
+      presentations(c.listings).iterator.flatMap { case (label, _, whole) =>
+        val recorded = new Recording(c.lookups)
+        gather(whole, recorded)
+        Option.when(recorded.multiset != reference.multiset)(s"seed $seed $label: the questions gathered differ")
+      }.nextOption()
+    }.nextOption()
+
+  private val gathered: (Seq[Listing], IdentityLookups) => Unit = (listings, lookups) =>
+    val _ = new CandidateGeneration(listings, lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
+
+  /** A question gathered conditionally on another's answer: the searches asked node by node in arrival order, a title
+   *  search skipped once a node of the same sanitised title was answered with a film -- the old "sister-row shortcut",
+   *  which made the questions asked depend on the order the listings arrived in. */
+  private val conditionallyGathered: (Seq[Listing], IdentityLookups) => Unit = (listings, lookups) => {
+    val nodes     = new CandidateRounds(lookups, PinConstraints(Nil), TitleDecorations.None)
+      .nodesOf(listings, lookups.fetch(AnswerSource.Questions(pages = listings)), None)
+    val answered  = scala.collection.mutable.HashSet.empty[String]
+    val asked     = scala.collection.mutable.HashMap.empty[CandidateQuery, Answer[Seq[Hit]]]
+    listings.flatMap(listing => nodes.find(_.listings.contains(listing))).distinct.foreach { node =>
+      CandidateQueries.of(node.evidence).foreach {
+        case query @ CandidateQuery.Title(text) if answered(normalizer.sanitize(text)) => asked.getOrElseUpdate(query, Answer.Known(Nil))
+        case query @ CandidateQuery.Title(text) =>
+          val answer = asked.getOrElseUpdate(query, lookups.candidates(query))
+          if (answer.answered.exists(_.nonEmpty)) answered += normalizer.sanitize(text)
+        case query => asked.getOrElseUpdate(query, lookups.candidates(query))
+      }
+    }
+  }
+
+  it should "gather the same multiset of questions for every presentation" in {
+    gatherViolation(gathered) shouldBe None
+  }
+
+  it should "catch a question gathered conditionally on another's answer (mutation)" in {
+    gatherViolation(conditionallyGathered) should not be empty
   }
 
   "P1" should "decide the same clusters, films and confidences for 21 presentations of 40 generated corpora" in {
