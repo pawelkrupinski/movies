@@ -66,10 +66,13 @@ class SystemBiletowyClient(http: HttpFetch, portal: VisualSoftPortal, override v
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     SystemBiletowyClient.parse(feed(), cinema, portal, titles, filmGroups, institution)
 
+  /** Whether the venue is scoped to an institution or film groups within its instance's feed. */
+  private val scoped = institution.nonEmpty || filmGroups.nonEmpty
+
   /** The advanced feed, or -- on an instance that ships no advanced template -- the plain one ([[plainFeedWanted]]). */
   private def feed(): String = {
     val advanced = HttpRead.page(http, SystemBiletowyClient.advancedFeedUrl(portal))
-    if (SystemBiletowyClient.plainFeedWanted(advanced, scoped = institution.nonEmpty || filmGroups.nonEmpty, portal, cinema))
+    if (SystemBiletowyClient.plainFeedWanted(advanced, scoped, portal, cinema))
       HttpRead.page(http, SystemBiletowyClient.basicFeedUrl(portal))
     else advanced
   }
