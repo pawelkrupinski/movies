@@ -18,7 +18,7 @@ import argparse
 import os
 import re
 import sys
-from typing import List, NamedTuple
+from typing import List, NamedTuple, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
@@ -43,13 +43,26 @@ def default_rev() -> str:
     return "origin/main" if GIT.ok("rev-parse", "-q", "--verify", "origin/main", quiet=True) else "HEAD"
 
 
+def git_since(since: str) -> str:
+    """`--since=` for git log: `7d` as `7 days ago`, anything else as given."""
+    days = re.fullmatch(r"(\d+)d", since)
+    return f"--since={days.group(1)} days ago" if days else f"--since={since}"
+
+
+def weekly_options(argv: List[str], description: str) -> Tuple[str, str]:
+    """A weekly list's command line, `[--since 7d] [--rev REV]`: (since, the rev, origin/main else HEAD by default)."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--since", default="7d")
+    parser.add_argument("--rev", default="")
+    args = parser.parse_args(argv)
+    return args.since, args.rev or default_rev()
+
+
 def _commit_records(since: str, rev: str) -> List[List[str]]:
     """The columns (sha, day, subject, Fixes-Red, Fix-Replay) of each commit of rev since `since`, oldest first."""
-    days = re.fullmatch(r"(\d+)d", since)
-    after = f"{days.group(1)} days ago" if days else since
     fmt = FIELD.join(("%H", "%cs", "%s", "%(trailers:key=Fixes-Red,valueonly,unfold,separator=%x2c )",
                       "%(trailers:key=Fix-Replay,valueonly,unfold,separator=%x1d)")) + RECORD
-    records = git("log", "--reverse", f"--since={after}", f"--format={fmt}", rev).split(RECORD)
+    records = git("log", "--reverse", git_since(since), f"--format={fmt}", rev).split(RECORD)
     return [cols for cols in (record.strip("\n").split(FIELD) for record in records) if len(cols) >= 5]
 
 
@@ -69,13 +82,9 @@ DOCSTRING = __doc__ or ""  # None under python -OO
 
 
 def main(argv: List[str]) -> int:
-    parser = argparse.ArgumentParser(description=DOCSTRING.splitlines()[0])
-    parser.add_argument("--since", default="7d")
-    parser.add_argument("--rev", default="")
-    args = parser.parse_args(argv)
-    rev = args.rev or default_rev()
-    found = exemptions(args.since, rev)
-    print(f"# Fix-Replay exemptions since {args.since} (on {rev})\n")
+    since, rev = weekly_options(argv, DOCSTRING.splitlines()[0])
+    found = exemptions(since, rev)
+    print(f"# Fix-Replay exemptions since {since} (on {rev})\n")
     for e in found:
         print(f"- {e.day} {e.sha[:9]} Fixes-Red: {e.fixes}: {e.reason}")
         print(f"  commit: {e.subject}")

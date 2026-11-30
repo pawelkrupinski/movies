@@ -95,7 +95,7 @@ worker:deploy.ConvergenceLegWiringSpec	scripts/ci/run_convergence_suite.py scrip
 repochecks:deploy.ConvergencePublishMainOnlySpec	.github/actions/convergence-publish/action.yml .github/actions/convergence-setup/action.yml .github/scripts/convergence-publish.sh .github/workflows/country-convergence-leg.yml .github/workflows/identity-model-convergence.yml .github/workflows/record-scrape-fixtures.yml .github/workflows/verify-scrape-recording.yml .github/scripts/convergence_*.py scripts/ci/restore_green_corpus.py
 repochecks:deploy.ConvergenceReuseSpec	.github/scripts/kick-convergence.sh .github/scripts/kick_convergence.py .github/workflows/convergence-daily.yml .github/workflows/country-convergence-leg.yml .github/workflows/identity-model-convergence.yml
 repochecks:deploy.ConvergenceRunnerMemorySpec	.github/actions/convergence-setup/action.yml .github/workflows/country-convergence-leg.yml .github/workflows/identity-model-convergence.yml .github/workflows/record-scrape-fixtures.yml
-repochecks:deploy.CouplingExemptionsWorkflowSpec	.github/workflows/coupling-exemptions.yml scripts/ci/fix_replay_exemptions.py scripts/coupling-report
+repochecks:deploy.CouplingExemptionsWorkflowSpec	.github/workflows/coupling-exemptions.yml scripts/ci/fix_replay_exemptions.py scripts/ci/design_trailers.py scripts/coupling-report
 repochecks:deploy.CoursierLauncherSpec	.github/actions/coursier-launcher/action.yml .github/workflows/scala-steward.yml scripts/ci/fetch-verified.sh scripts/ci/serve-file.sh
 repochecks:deploy.DebugMirrorListSpec	common/src/main/resources/debug-mirror-collections.json
 repochecks:deploy.DeployImageReuseSpec	.github/actions/mark-grafana-deploy/mark.sh .github/workflows/ci.yml .github/workflows/main.yml Dockerfile

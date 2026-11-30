@@ -439,8 +439,10 @@ whose data it reads, or name the one thing it is.
 module with an `adapter` row of `test/resources/design-rules.tsv` touches one (the design lint's `effect` rows,
 `scripts/design-rules/`: the clock, a process and the environment one `effect <file>` row, files, storage and the
 network an `effect <file>:<kind>` row each counting its direct uses, frozen 2026-11-27 and only falling; a new direct use
-outside an adapter needs `Design: <why>`). The Python seams are `scripts/lib`'s `tool_files` (`Files`), `tool_state`
-(JSON/TSV state, `KeyValue` over SQLite) and `tool_http` (`Http`; GitHub stays `tool_github`'s `gh`), each one real
+outside an adapter needs `Design: <why>`, and every `Design:` trailer is listed weekly with its reason and the rows it
+added, beside the coupling exemptions: `coupling-exemptions.yml`, `scripts/ci/design_trailers.py`). The Python seams
+are `scripts/lib`'s `tool_files` (`Files`), `tool_state` (JSON/TSV state, `KeyValue` over SQLite), `tool_http`
+(`Http`; GitHub stays `tool_github`'s `gh`) and `tool_locks` (named cross-process locks), each one real
 and one in-memory implementation sharing the rules, held by one contract suite run against both. Migrate a function
 when you visit it, and move its unit tests to the in-memory implementations; keep real-filesystem INTEGRATION tests
 where the filesystem IS the behaviour (atomic writes and temporary-file races, lock files, SQLite locking, the CLI

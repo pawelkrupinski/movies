@@ -14,11 +14,37 @@ import scala.sys.process.Process
  *  ran no replay of, "listed in the owner's weekly report like exemptions"). The list step's script runs here with
  *  `scripts/coupling-report` and `scripts/ci/fix_replay_exemptions.py` stubbed to print what the real ones print. And
  *  it names the STALE exemptions (the owner, 2026-11-20): the slack step's `sbt couplingExemptionSlack`, stubbed here,
- *  lists every `class` row whose suggested cut would bring its class within the fan-out limit, and any raises the issue. */
+ *  lists every `class` row whose suggested cut would bring its class within the fan-out limit, and any raises the issue.
+ *  And the week's `Design:` trailers (the owner, 2026-11-30): the design step's `scripts/ci/design_trailers.py`,
+ *  stubbed here, lists each with its reason and rows, and any raises the issue. */
 class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   private lazy val workflow = RepoFile.read(".github/workflows/coupling-exemptions.yml")
   private lazy val list     = RepoFile.stepScript(workflow, "List the week's new exemptions")
   private lazy val slack    = RepoFile.stepScript(workflow, "Read every class exemption's slack")
+  private lazy val design   = RepoFile.stepScript(workflow, "List the week's Design trailers")
+
+  private val DesignListed =
+    """# Design: trailers since 7d (on origin/main)
+      |
+      |- 2026-11-30 0a1b2c3d4 prod_tunnel: a lock per port
+      |  Design: seams/tool_locks.py is the cross-process lock adapter
+      |  + design-rules.tsv: adapter	py	scripts/lib/seams/tool_locks.py	files
+      |""".stripMargin
+
+  /** The design step run against a stub design_trailers.py printing `report`: (its exit, the summary, the outputs). */
+  private def runDesign(report: String): (Int, String, String) = {
+    val dir  = Files.createTempDirectory("design-trailers")
+    val stub = dir.resolve("scripts/ci/design_trailers.py")
+    Files.createDirectories(stub.getParent)
+    Files.writeString(dir.resolve("design-report.md"), report)
+    Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../design-report.md\"\n")
+    stub.toFile.setExecutable(true)
+    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
+    Seq(summary, output).foreach(Files.writeString(_, ""))
+    val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", design), dir.toFile,
+      "RUNNER_TEMP" -> dir.toString, "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString).!
+    (exit, Files.readString(summary), Files.readString(output))
+  }
 
   private val Slack =
     """# Exemption slack
@@ -132,11 +158,25 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     output shouldBe ""
   }
 
-  "the report job" should "raise the owner's issue exactly when the list found rows or the slack a stale exemption" in {
+  "the design step" should "list the week's Design: trailers in the summary and count them for the issue" in {
+    val (exit, summary, output) = runDesign(DesignListed)
+    exit shouldBe 0
+    summary should include("  Design: seams/tool_locks.py is the cross-process lock adapter")
+    output should startWith("found=1 Design: trailer(s) this week")
+  }
+
+  it should "find nothing in a week with no Design: trailer, and still pass" in {
+    val (exit, summary, output) = runDesign("# Design: trailers since 7d (on origin/main)\n\nNo `Design:` trailers.\n")
+    exit shouldBe 0
+    summary should include("No `Design:` trailers.")
+    output shouldBe ""
+  }
+
+  "the report job" should "raise the owner's issue exactly when the list found rows, a Design: trailer or the slack a stale exemption" in {
     val report = RepoFile.jobs(RepoFile.withoutComments(workflow))("report")
     report should include("needs: [exemptions, slack]")
-    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.slack.outputs.stale != '' }}")
-    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.slack.outputs.stale }}")
+    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.design != '' || needs.slack.outputs.stale != '' }}")
+    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.design }} ${{ needs.slack.outputs.stale }}")
     report should include("uses: ./.github/actions/report-scheduled-run")
   }
 }

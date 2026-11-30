@@ -12,6 +12,9 @@ name: Coupling exemptions
 # The same report lists the week's FIX-REPLAY EXEMPTIONS (the owner, 2026-11-20: a gate red's fix lands only with
 # `Fix-Replay: <command>`, which agentctl runs, or `Fix-Replay: none — <why>`, "listed in the owner's weekly report like
 # exemptions"): `scripts/ci/fix_replay_exemptions.py --since 7d`, each `none` with its commit, reds and reason.
+# And the week's DESIGN: TRAILERS (the owner, 2026-11-30: a new effect, mixed function or adapter row lands only with
+# `Design: <why>`, listed like the exemptions): `scripts/ci/design_trailers.py --since 7d`, each with its date, sha,
+# subject, reason and the design rows it added.
 # And it lists the STALE EXEMPTIONS (the owner, 2026-11-20): the `slack` job builds the production code and runs `sbt
 # couplingExemptionSlack` (scripts/coupling-report --exemption-slack), which reads every `class` row's class files for
 # the collaborators it could give up -- a pass-through, a builder, a co-used group, one reached through another -- and
@@ -42,6 +45,7 @@ jobs:
         timeout-minutes: 10
         outputs:
             found: ${{ steps.list.outputs.found }}
+            design: ${{ steps.design.outputs.found }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -63,6 +67,15 @@ jobs:
                   nones="$(grep -c '^- ' "$RUNNER_TEMP/fix-replay.md" || true)"
                   if [ "$rows" -gt 0 ] || [ "$nones" -gt 0 ]; then
                       echo "found=$rows new coupling exemption row(s) and $nones Fix-Replay: none exemption(s) this week: their reasons and commits are in the run's summary (scripts/coupling-report --new-exemptions --since 7d, scripts/ci/fix_replay_exemptions.py --since 7d); strike any you do not accept" >> "$GITHUB_OUTPUT"
+                  fi
+            - name: List the week's Design trailers
+              id: design
+              run: |
+                  scripts/ci/design_trailers.py --since 7d > "$RUNNER_TEMP/design.md"
+                  { echo; cat "$RUNNER_TEMP/design.md"; } >> "$GITHUB_STEP_SUMMARY"
+                  escapes="$(grep -c '^- ' "$RUNNER_TEMP/design.md" || true)"
+                  if [ "$escapes" -gt 0 ]; then
+                      echo "found=$escapes Design: trailer(s) this week: each commit's reason and the design rows it added are in the run's summary (scripts/ci/design_trailers.py --since 7d); say which you do not accept" >> "$GITHUB_OUTPUT"
                   fi
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
@@ -121,8 +134,8 @@ jobs:
             - uses: ./.github/actions/report-scheduled-run
               with:
                   failed: ${{ contains(needs.*.result, 'failure') }}
-                  alert: ${{ needs.exemptions.outputs.found != '' || needs.slack.outputs.stale != '' }}
-                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.slack.outputs.stale }}
+                  alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.design != '' || needs.slack.outputs.stale != '' }}
+                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.design }} ${{ needs.slack.outputs.stale }}
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
