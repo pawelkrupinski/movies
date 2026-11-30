@@ -77,7 +77,7 @@ class MongoCachingDetailFetch(
       }
 
   private def store(c: MongoCollection[Document], url: String, outcome: Either[Int, String]): Unit =
-    Try {
+    tools.MongoDetachedWrite.start {
       val payload = outcome.fold(
         status => Updates.combine(Updates.set("goneStatus", status), Updates.unset("bodyGzip"), Updates.unset("body")),
         body   => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(MongoCachingDetailFetch.compress(body))),
@@ -91,11 +91,8 @@ class MongoCachingDetailFetch(
           Updates.set("expireAt", new java.util.Date(now + ttl.toMillis))
         ),
         new com.mongodb.client.model.UpdateOptions().upsert(true)
-      ).subscribe(
-        (_: org.mongodb.scala.result.UpdateResult) => (),
-        (exception: Throwable) => logger.debug(s"Detail-cache write failed for $url: ${exception.getMessage}")
       )
-    }.recover { case exception => logger.debug(s"Detail-cache write failed for $url: ${exception.getMessage}") }
+    }(exception => logger.debug(s"Detail-cache write failed for $url: ${exception.getMessage}"))
 
   private def idOf(url: String): String = s"${chain.name}|$url"
 }

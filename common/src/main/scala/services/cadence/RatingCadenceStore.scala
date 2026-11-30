@@ -5,7 +5,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.Await
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import com.mongodb.client.model.UpdateOptions
 import models.{RatingChange, RatingChangeStats}
@@ -98,16 +97,11 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCa
     coll.foreach { c =>
       // Fire-and-forget: a write failure must never break the refresh loop. The
       // mirror already holds the value; the next restart just won't see it.
-      Try {
-        c.updateOne(
-          Filters.eq("_id", key),
-          tools.MongoUpdates.setEach(MongoRatingCadenceStore.encodeRecord(s)),
-          new UpdateOptions().upsert(true)
-        ).subscribe(
-          (_: org.mongodb.scala.result.UpdateResult) => (),
-          (exception: Throwable) => logger.warn(s"Rating-cadence write failed for $key: ${exception.getMessage}")
-        )
-      }.recover { case exception => logger.warn(s"Rating-cadence write failed for $key: ${exception.getMessage}") }
+      tools.MongoDetachedWrite.start(c.updateOne(
+        Filters.eq("_id", key),
+        tools.MongoUpdates.setEach(MongoRatingCadenceStore.encodeRecord(s)),
+        new UpdateOptions().upsert(true)
+      ))(exception => logger.warn(s"Rating-cadence write failed for $key: ${exception.getMessage}"))
     }
   }
 

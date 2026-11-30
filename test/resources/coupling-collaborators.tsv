@@ -2601,6 +2601,7 @@ tools.MemoizedHttpFetch	collaborator
 tools.Minifier	collaborator
 tools.Minify	collaborator
 tools.MongoClients	collaborator
+tools.MongoDetachedWrite	collaborator
 tools.MongoErrors	collaborator
 tools.MongoExpressions	data
 tools.MongoFleetHostPace	collaborator

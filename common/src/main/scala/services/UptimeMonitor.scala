@@ -311,13 +311,9 @@ class UptimeMonitor(
     logger.debug(s"Uptime Mongo write failed: ${exception.getMessage}")
   }
 
-  // Best-effort: a Mongo write failure must never break the flusher thread. The
-  // `.subscribe(onError)` only catches async delivery errors — but the driver
-  // builds the operation synchronously at `.subscribe`, so a closed client (Play
-  // hot-reload, prod shutdown) throws `IllegalStateException: state should be:
-  // open` right here, before any subscription exists. The Try is what keeps that
-  // throw from killing the scheduled flush.
-  private def writeBucket(c: MongoCollection[Document], bw: BucketWrite): Unit = Try {
+  // Best-effort: a Mongo write failure, a closed client's synchronous throw included, must never break the flusher
+  // thread.
+  private def writeBucket(c: MongoCollection[Document], bw: BucketWrite): Unit = tools.MongoDetachedWrite.start {
     c.updateOne(
       Filters.and(Filters.eq("service", bw.service), Filters.eq("bucket", new java.util.Date(bw.bucketTimestamp))),
       Updates.combine(
@@ -331,11 +327,8 @@ class UptimeMonitor(
         Updates.set("thin", bw.thin)
       ),
       new UpdateOptions().upsert(true)
-    ).subscribe(
-      (_: org.mongodb.scala.result.UpdateResult) => (),
-      (exception: Throwable) => writeFailed(exception)
     )
-  }.recover { case exception => writeFailed(exception) }.getOrElse(())
+  }(writeFailed)
 
   private def notifyListeners(service: String, bucket: Bucket): Unit =
     if (!listeners.isEmpty) {

@@ -66,16 +66,11 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
     val previous = Option(tags.put(service, serviceTags))
     val changed  = !previous.contains(serviceTags)
     if (changed) collection.foreach { c =>
-      Try {
-        c.updateOne(
-          Filters.eq("service", service),
-          Updates.combine(Updates.set("service", service), Updates.set("tags", serviceTags.toList.asJava)),
-          new UpdateOptions().upsert(true)
-        ).subscribe(
-          (_: org.mongodb.scala.result.UpdateResult) => (),
-          (exception: Throwable) => writeFailed(service, serviceTags, previous, exception)
-        )
-      }.recover { case exception => writeFailed(service, serviceTags, previous, exception) }.getOrElse(())
+      tools.MongoDetachedWrite.start(c.updateOne(
+        Filters.eq("service", service),
+        Updates.combine(Updates.set("service", service), Updates.set("tags", serviceTags.toList.asJava)),
+        new UpdateOptions().upsert(true)
+      ))(writeFailed(service, serviceTags, previous, _))
     }
     changed
   }
