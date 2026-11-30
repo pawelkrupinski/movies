@@ -10,7 +10,7 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
 import tools.ProdCoverage
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
@@ -47,7 +47,7 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
 
   private val database = MongoClient(mongoTarget.uri.value).getDatabase(tools.RunScopedDatabaseName.fresh("prod_coverage_spec"))
 
-  private val movies     = new MongoMovieRepository(sharedDb = Some(database), clock = java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+  private val movies     = MongoMovies.repository(sharedDb = Some(database), clock = java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
   private val slots      = new MongoSlotsRepository(Some(database), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
   private val screenings = new MongoScreeningsRepository(Some(database), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
 

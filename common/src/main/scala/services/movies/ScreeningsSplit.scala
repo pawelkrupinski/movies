@@ -154,6 +154,10 @@ object ScreeningsSplit {
   def stripShowtimes(data: Map[Source, SourceData]): Map[Source, SourceData] =
     data.view.mapValues(sd => if (sd.showtimes.isEmpty) sd else sd.copy(showtimes = Seq.empty)).toMap
 
+  /** What of a record's slots `movies` stores: stripped of showtimes where the split is on, whole otherwise. */
+  def slotsForStorage(split: Boolean)(data: Map[Source, SourceData]): Map[Source, SourceData] =
+    if (split) stripShowtimes(data) else data
+
   /** Re-inject each slot's showtimes from `screenings` (keyed by slot wire-key) when
    *  READING. `screenings` is AUTHORITATIVE: a slot with a screenings doc takes its
    *  showtimes; a slot without one has none. (`movies` no longer stores showtimes —

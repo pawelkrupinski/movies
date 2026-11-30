@@ -2,6 +2,7 @@ package tools
 
 import services.MongoConnection
 import services.movies._
+import services.movies.MongoMovies
 import services.readmodel.{MongoReadModelRepository, ReadModelReader, ReadModelWriter}
 import services.scrapes.{MongoScrapeArchiveRepository, ScrapeArchiveRepository}
 import services.enrichment.{MongoOmdbAttemptStore, OmdbAttemptStore}
@@ -152,8 +153,8 @@ object ConvergenceStorage {
     // …and debounced as the worker's country is, when the leg names it (`changeDebounce`).
     // The leg's frozen clock: every store it stamps rows with.
     private lazy val clock       = java.time.Clock.fixed(TestWiring.FixedInstant, java.time.ZoneOffset.UTC)
-    override lazy val movies     = new MongoMovieRepository(shared, clock, normalizer = normalizer,
-      screenings = Some(screenings), slots = Some(slots), stopwatch = _root_.tools.Stopwatch.System) with MongoMovieChangeFeed(changeDebounce = changeDebounce)
+    override lazy val movies     = MongoMovies.watched(shared, clock, normalizer = normalizer,
+      screenings = Some(screenings), slots = Some(slots), stopwatch = _root_.tools.Stopwatch.System, changeDebounce = changeDebounce)
     override lazy val screenings = new MongoScreeningsRepository(shared, clock = clock, stopwatch = _root_.tools.Stopwatch.System)
     override lazy val slots      = new MongoSlotsRepository(shared, clock = clock, stopwatch = _root_.tools.Stopwatch.System)
     override lazy val readModel: ReadModelReader & ReadModelWriter = new MongoReadModelRepository(shared, stopwatch = _root_.tools.Stopwatch.System)

@@ -3,26 +3,30 @@ package services.movies
 import com.mongodb.client.model.changestream.FullDocument
 import models.{FilmId, StoredMovieRecord}
 import org.bson.BsonDocument
-import org.mongodb.scala.Document
-import tools.ChangeStreamLiveness
+import org.mongodb.scala.{Document, MongoCollection}
+import tools.{ChangeStreamLiveness, MonotonicStampSequence}
 
 /**
  * The `movies` store's change stream, mixed into a [[MongoMovieRepository]] that serves consumers
- * who watch it — `new MongoMovieRepository(…) with MongoMovieChangeFeed(…)`, at the composition
- * root. The repository is the persistence contract ([[MovieRepository]]); watching is a role of
+ * who watch it — [[MongoMovies.watched]], at the composition root. The repository is the persistence contract ([[MovieRepository]]); watching is a role of
  * its own ([[MovieChangeFeed]], CLAUDE.md "Interface segregation"), and a store nobody watches —
  * a script, a one-off read — is built without it and never opens a cursor.
  *
  * Mixed in rather than wired beside the store because the stream is the store's: every change
  * re-reads its film through the store's own stitched read, its catch-up floors come from the
  * same stamp sequence as the rows' `updatedAt` ([[ChangeStreamLiveness.now]]), and a consumer
- * that also writes (the cache) fences its writes under the same [[FilmWriteFence]].
+ * that also writes (the cache) fences its writes under the same [[FilmWriteFence]]. Everything
+ * else it needs is a parameter, handed over by [[MongoMovies.watched]].
  *
  * The subscription itself — shared cursor, fan-out, backpressure, resume token, reopen — is
  * [[MovieChangeStream]]'s; this trait builds one over the store and hands the consumers to it.
  * None on a disabled store, so every watch returns None and the caller relies on its periodic
  * backstop.
  *
+ * @param collection the `movies` collection its cursor opens on (None on a disabled store).
+ * @param screeningsStore the side collections the stream watches beside `movies`.
+ * @param stamps the store's stamp sequence, the catch-up floors' source.
+ * @param readVenues the stitched read of some venues' slots alone, for a change confined to them.
  * @param resumeTokens where the change-stream resume token is kept, so the shared cursor reopens
  *        (after a terminal error or a WORKER RESTART) from where it left off — replaying events that
  *        landed while this process was down, closing the gap the consumers' periodic backstops exist
@@ -40,13 +44,21 @@ import tools.ChangeStreamLiveness
  *        re-read — see [[MovieChangeStream.Debounce]]. The worker passes its country's; None re-reads at once.
  */
 trait MongoMovieChangeFeed(
+  collection:          Option[MongoCollection[StoredMovieDto]],
+  screeningsStore:     Option[SlotKeyedRows],
+  slotsStore:          Option[SlotKeyedRows],
+  stamps:              MonotonicStampSequence,
+  clock:               java.time.Clock,
+  stopwatch:           tools.Stopwatch,
+  decodeFailures:      DecodeFailureMetrics,
+  readVenues:          (String, Set[models.Cinema]) => Option[VenueSlots],
   resumeTokens:        ResumeTokenStore                    = ResumeTokenStore.Ephemeral,
   changeStreamMetrics: ChangeStreamMetrics                 = ChangeStreamMetrics.noop,
   screeningsMetrics:   ScreeningsMetrics                   = ScreeningsMetrics.noop,
   slotsMetrics:        SideCollectionChangeMetrics         = SideCollectionChangeMetrics.noop,
   changeDemandWindow:  Int                                 = ChangeStreamDemand.DefaultWindow,
   changeDebounce:      Option[MovieChangeStream.Debounce]  = None
-) extends MovieRepository with MovieChangeFeed { self: MongoMovieRepository =>
+) extends MovieRepository with MovieChangeFeed {
 
   private val changeStream: Option[MovieChangeStream] = collection.map { c =>
     new MovieChangeStream(

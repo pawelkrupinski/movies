@@ -1,7 +1,7 @@
 package modules.webwiring
 
 import org.mongodb.scala.MongoDatabase
-import services.movies.{DecodeFailureMetrics, MongoMovieChangeFeed, MongoMovieListingReader, MongoMovieRepository, MongoScreeningsRepository,
+import services.movies.{DecodeFailureMetrics, MongoMovieListingReader, MongoMovies, MongoScreeningsRepository,
   MongoSlotsRepository, MovieChangeFeed, MovieListingReader, MovieRepository, ScreeningsRepository, SlotsRepository}
 import services.titles.TitleNormalizer
 
@@ -22,8 +22,8 @@ final class MovieStoreWiring(clock: java.time.Clock, stopwatch: tools.Stopwatch)
                decodeFailures: DecodeFailureMetrics = DecodeFailureMetrics.noop): MovieStores = {
     val screenings = new MongoScreeningsRepository(database, clock = clock, stopwatch = stopwatch)
     val slots      = new MongoSlotsRepository(database, clock = clock, stopwatch = stopwatch)
-    val repository = new MongoMovieRepository(database, clock, screenings = Some(screenings), slots = Some(slots),
-      normalizer = normalizer, decodeFailures = decodeFailures, stopwatch = stopwatch) with MongoMovieChangeFeed()
+    val repository = MongoMovies.watched(database, clock, screenings = Some(screenings), slots = Some(slots),
+      normalizer = normalizer, decodeFailures = decodeFailures, stopwatch = stopwatch)
     MovieStores(screenings, slots, repository, new MongoMovieListingReader(database, Some(slots), normalizer, clock))
   }
 }

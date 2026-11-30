@@ -8,7 +8,7 @@ import models.{MovieRecord, Multikino, Showtime, Source, SourceData}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
 import services.readmodel.MongoReadModelRepository
 import tools.IsolatedMongoDatabase
 
@@ -48,7 +48,7 @@ class BackfillReadModelStitchIntegrationSpec extends AnyFlatSpec with Matchers w
   private val slotsRepository      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
   // The film is written through a fully-split repository, so its showtimes land in
   // `screenings` and its slot in `movie_slots` — the shape every prod film has.
-  private val writer = new MongoMovieRepository(
+  private val writer = MongoMovies.repository(
     Some(db), _root_.tools.SpecClock.Pinned, screenings = Some(screeningsRepository), slots = Some(slotsRepository),
     normalizer = titleNormalizer
   , stopwatch = _root_.tools.Stopwatch.System)

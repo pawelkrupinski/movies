@@ -2,16 +2,8 @@ package services.movies
 
 import java.time.Instant
 
-import scala.concurrent.Await
-import scala.concurrent.duration.*
-
 import com.mongodb.WriteConcern
-import models.MovieRecord
-import models.{CacheKey, FilmId, StoredMovieRecord}
-import org.mongodb.scala.model.Filters
-import org.mongodb.scala.{MongoCollection, MongoDatabase, SingleObservableFuture}
-import play.api.Logging
-import services.evidence.LatestTitleYear
+import models.{CacheKey, FilmId, MovieRecord, StoredMovieRecord}
 import services.titles.TitleNormalizer
 
 /**
@@ -30,94 +22,39 @@ import services.titles.TitleNormalizer
  * `fromDomain`/`toDomain` helpers bridge the `Map[Source, SourceData]`
  * domain shape and the `Map[String, SourceData]` storage shape.
  *
+ * Built by [[MongoMovies]] from the store's configuration (its constructor documents each knob).
+ *
  * Lifecycle: caller (`AppLoader`) registers a shutdown hook that calls
  * `close()` — the class doesn't self-register.
  */
 class MongoMovieRepository(
-  // The database, handed in by the composition root (a `MongoConnection`'s, whose
-  // client this class borrows and never closes). `None` (no Mongo configured, or the
-  // connection failed) leaves the store disabled. It never opens a client of its own.
-  sharedDb: Option[MongoDatabase],
-  // The composition root's clock. Every `updatedAt` is a stamp from one strictly increasing
-  // sequence over it ([[stamps]]), never a bare reading.
-  private[movies] val clock: java.time.Clock,
-  // The composition root's monotonic clock: the corpus scan's timings (and, mixed in, the change stream's
-  // resume-token throttle and decoder log — [[MongoMovieChangeFeed]]).
-  private[movies] val stopwatch: tools.Stopwatch,
-  // Cursor page size for the keyset-paged corpus scan shared by `findAll` and
-  // `foreachRecord` — the cap on how many rows any ONE cursor delivers before the
-  // next `_id`-keyset page. Bounds the async driver's synchronous read-completion
-  // depth so a full-corpus read can't StackOverflow (a single unbounded cursor did —
-  // see `findAll`), and for `foreachRecord` also caps heap: 200 rows × ~13 KB avg ≈
-  // a few hundred KB per batch (vs ~13 MB for the whole corpus). Injectable so tests
-  // can force multiple pages with a handful of rows.
-  findAllBatchSize: Int = 200,
-  // Per-batch retry budget for the keyset corpus scan (`findAll` + `foreachRecord`).
-  // A batch read that fails transiently (a server-selection / socket timeout while the
-  // worker is CPU-throttled) is retried with 0.5s → 1s → 2s backoff before the whole
-  // scan is declared incomplete. Injectable so a test can force the exhausted path fast.
-  foreachRecordBatchAttempts: Int            = 4,
-  foreachRecordBatchBackoff:  FiniteDuration = 500.millis,
-  // Showtimes live in the separate `screenings` collection, not embedded in the
-  // `movies` document — so a showtime change no longer rewrites the (formerly
-  // 1-2MB) film doc the change stream re-decodes on every write. Wiring `screenings`
-  // turns the split ON: `movies` is written WITHOUT showtimes, reads stitch them
-  // back from `screenings`, and a `screenings` change is fanned out as a stitched
-  // record. The stitch is authoritative — a slot with no `screenings` doc has no
-  // showtimes (the one-time embedded→screenings migration is complete, so `movies`
-  // carries no showtimes). Maintenance scripts/tests that pass `None` keep the plain
-  // embedded shape (they don't serve).
-  screenings: Option[ScreeningsRepository] = None,
-  // The per-cinema SourceData slots, split out of `movies.sourceData` into
-  // `movie_slots` — the same move as `screenings`, one level further, so a change
-  // event carries ONE slot instead of the whole film document (see [[SlotsRepository]]
-  // for the measurement that motivated it).
-  //
-  // Wiring this turns on DUAL WRITE only: `movies` still carries the embedded
-  // `sourceData` map and reads still come from it, so this is behaviour-preserving
-  // and reversible — unwire it and nothing notices. Flipping reads to `movie_slots`
-  // is a later phase, and must not happen before a backfill has populated the
-  // collection for films whose slots haven't been rewritten since the split landed.
-  // Scripts/tests that pass `None` write nothing extra.
-  slots: Option[SlotsRepository] = None,
+  // The read half (corpus scans, indexed lookups) and the write half (upsert, update, delete), built from the store's
+  // configuration by [[MongoMovies]] — the one place that knows how the pieces are wired.
+  reads:  MongoMovieReads,
+  writes: MongoMovieWrites,
+  // The side collections: their presence turns the split on (see [[MongoMovies]]), and the stranded-row sweep reaches them.
+  screenings: Option[ScreeningsRepository],
+  slots:      Option[SlotsRepository],
   // The country whose rules derive a row's `_id` (`sanitize(title)|year`). The
   // document id IS the row's identity, so a repository writing under another
   // country's rules would split or collide rows. REQUIRED, not defaulted: this is
   // a production persistence path, and a silent fallback here is the 2026 incident.
   override val normalizer: TitleNormalizer,
-  // Where a write that THREW is counted — see [[WriteOutcome]]. Noop for scripts/web/tests.
-  writeMetrics: RepositoryWriteMetrics = RepositoryWriteMetrics.noop,
-  // Where a `movies` document the codec could not decode is counted — the same counter as the
-  // read model's skipped documents. Noop for scripts/web/tests.
-  private[movies] val decodeFailures: services.movies.DecodeFailureMetrics = services.movies.DecodeFailureMetrics.noop
-) extends MovieRepository with KeyAddressedMovieWrites with Logging {
-  // The latest year a title may name, read off this class's clock at each ask (`LatestTitleYear`).
-  private given LatestTitleYear = LatestTitleYear(clock)
-  /** Every `updatedAt` this store writes: strictly increasing within the process, so the stamp
-   *  is a version the dotted-replace guard can trust (two writes in one millisecond no longer
-   *  share one) and a cursor the catch-up can trust (its floor is a stamp from this same
-   *  sequence — see [[ChangeStreamLiveness.now]]). */
-  private[movies] val stamps = new tools.MonotonicStampSequence(clock)
-
+  // What the owner of the connection has run when the store closes: the client itself is the composition root's
+  // `MongoConnection`'s, never this store's, so there is nothing of its own to release.
+  onClose: () => Unit
+) extends MovieRepository with KeyAddressedMovieWrites {
 
   override def hasScreenings: Boolean = screenings.isDefined
   override def hasSlots:       Boolean = slots.isDefined
 
-  // The read half (corpus scans, indexed lookups) and the write half (upsert, update, delete, sweep).
-  private val reads  = new MongoMovieReads(coll, screenings, slots, normalizer, stopwatch, decodeFailures,
-    findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, logger)
-  private val writes = new MongoMovieWrites(coll, screenings, slots, slotsForStorage, stamps, writeMetrics, dottedReplaceRead(_, _), logger)
-
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
   private[movies] def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = reads.readVenues(filmId, cinemas)
 
-  // Lazy so constructing the store touches no server: the index builds run on first use.
-  private lazy val coll: Option[MongoCollection[StoredMovieDto]] = sharedDb.map(MovieIndexes.open)
-
-  def enabled: Boolean = coll.isDefined
+  def enabled: Boolean = reads.enabled
 
   /** Test seam: the write concern configured on the `movies` collection. */
-  def collectionWriteConcern: Option[WriteConcern] = coll.map(_.writeConcern)
+  def collectionWriteConcern: Option[WriteConcern] = reads.collectionWriteConcern
 
   /** Boot-time + periodic full reload of every persisted row. Pages the cursor by
    *  `_id` (keyset, via [[StitchedCorpusScan.scanByKeyset]]) and collects the batches, rather than pulling
@@ -222,20 +159,5 @@ class MongoMovieRepository(
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean =
     writes.updateIfPresent(film, cacheKey, before, after)
 
-  /** The stored document the dotted-name fallback of [[InPlaceMovieUpdate]] patches, decoded under this store's
-   *  title rules — a seam a spec uses to land another write between this read and the replace. */
-  protected def dottedReplaceRead(c: MongoCollection[StoredMovieDto], id: String): Option[InPlaceMovieUpdate.ReadDocument] =
-    Option(Await.result(c.withDocumentClass[org.bson.BsonDocument]().find(Filters.eq("_id", id)).first().toFuture(), 10.seconds))
-      .map(whole => InPlaceMovieUpdate.ReadDocument(StoredMovieDto.toDomain(
-        c.codecRegistry.get(classOf[StoredMovieDto]).decode(new org.bson.BsonDocumentReader(whole), org.bson.codecs.DecoderContext.builder().build()),
-        normalizer).record, whole))
-
-  /** The `movies` collection, None on a disabled store — what [[MongoMovieChangeFeed]] opens its cursor on. */
-  private[movies] def collection: Option[MongoCollection[StoredMovieDto]] = coll
-  /** The side collections a change stream mixed in ([[MongoMovieChangeFeed]]) watches beside `movies`. */
-  private[movies] def screeningsStore: Option[SlotKeyedRows] = screenings
-  private[movies] def slotsStore: Option[SlotKeyedRows] = slots
-
-  /** Nothing of its own to release: the client is the composition root's `MongoConnection`'s. */
-  def close(): Unit = ()
+  def close(): Unit = onClose()
 }

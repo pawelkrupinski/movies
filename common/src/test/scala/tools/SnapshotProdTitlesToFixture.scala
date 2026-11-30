@@ -3,7 +3,7 @@ package tools
 import services.evidence.LatestTitleYear
 
 import services.MongoConnection
-import services.movies.MongoMovieRepository
+import services.movies.MongoMovies
 
 import java.nio.file.{Files, Paths}
 import scala.jdk.CollectionConverters._
@@ -30,7 +30,7 @@ object SnapshotProdTitlesToFixture {
 
   def main(args: Array[String]): Unit = {
     val connection = new MongoConnection(_root_.settings.ProcessConfiguration.resolve().toolMongoConnection, services.MongoRequirement.Required)
-    val repository = new MongoMovieRepository(connection.database, clock, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repository = MongoMovies.repository(connection.database, clock, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
     try {
       val records = repository.findAll()
       val titles = records

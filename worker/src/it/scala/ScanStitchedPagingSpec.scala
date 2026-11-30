@@ -39,7 +39,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
       val realSlots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new CountingSlotsRepository(realSlots)
       // batchSize 2 so a handful of sentinels spans several pages
-      val repository = new MongoMovieRepository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
+      val repository = MongoMovies.repository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
         slots = Some(slots), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
         repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),
@@ -76,7 +76,7 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
     // LocalDateTimes, each with its LocalDate and LocalTime, for a few thousand distinct instants.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "scan-stitched-sharing") { db =>
       val screenings = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-      val repository = new MongoMovieRepository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
+      val repository = MongoMovies.repository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
         slots = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
         repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),

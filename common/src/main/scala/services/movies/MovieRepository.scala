@@ -42,7 +42,7 @@ trait MovieRepository extends MovieRepositoryReader {
    *  detail — a repository that answered differently would be a repository whose
    *  documents mean something else. */
   final def slotsForStorage(data: Map[Source, SourceData]): Map[Source, SourceData] =
-    if (hasScreenings) ScreeningsSplit.stripShowtimes(data) else data
+    ScreeningsSplit.slotsForStorage(hasScreenings)(data)
 
   /** Remove the film stored under this id, with its side-collection rows. Never
    *  throws: a failure is logged, counted and reported as [[WriteOutcome.Failed]]. */

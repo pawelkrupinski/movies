@@ -16,31 +16,26 @@ import services.titles.TitleNormalizer
  * The read half of [[MongoMovieRepository]]: the keyset-paged, stitched corpus scans and the indexed
  * single-row lookups over the `movies` collection (`None`: a store that is off, which reads nothing).
  *
- * Every read goes through [[MoviesKeysetPages]] (exactly-once paging by `_id`, the per-batch retry),
+ * Built from its parts by [[MongoMovies]]. Every read goes through [[MoviesKeysetPages]] (exactly-once paging by `_id`, the per-batch retry),
  * [[StitchedCorpusScan]] (each page made whole from `screenings` and `movie_slots`) and
  * [[MovieSideStitch]] (one row made whole) — the repository's own docs carry the contracts.
  */
 private[movies] final class MongoMovieReads(
-  coll:                       => Option[MongoCollection[StoredMovieDto]],
-  screenings:                 Option[ScreeningsRepository],
-  slots:                      Option[SlotsRepository],
-  normalizer:                 TitleNormalizer,
-  stopwatch:                  tools.Stopwatch,
-  decodeFailures:             DecodeFailureMetrics,
-  findAllBatchSize:           Int,
-  foreachRecordBatchAttempts: Int,
-  foreachRecordBatchBackoff:  FiniteDuration,
-  logger:                     play.api.Logger
+  coll:       => Option[MongoCollection[StoredMovieDto]],
+  stitch:     MovieSideStitch,
+  pages:      MoviesKeysetPages,
+  scan:       StitchedCorpusScan,
+  normalizer: TitleNormalizer,
+  logger:     play.api.Logger
 )(using LatestTitleYear) {
-  // How a stored row is made whole again from `movie_slots` and `screenings`.
-  private val stitch = new MovieSideStitch(screenings, slots, normalizer, logger)
-  // How every corpus scan pages the `movies` collection by `_id`.
-  private val pages = new MoviesKeysetPages(findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, decodeFailures)
-  // How every corpus scan reads `movies` a page at a time and stitches each page whole.
-  private val scan = new StitchedCorpusScan(coll, pages, stitch, normalizer, stopwatch, logger)
-
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
   def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
+
+  /** Whether the store is on (a database is configured). */
+  def enabled: Boolean = coll.isDefined
+
+  /** Test seam: the write concern configured on the `movies` collection. */
+  def collectionWriteConcern: Option[com.mongodb.WriteConcern] = coll.map(_.writeConcern)
 
   /** The live `_id` set, projected to `_id` alone; `None` when a page still failed after its retries. */
   def liveIds(): Option[Set[String]] = coll.flatMap(pages.ids)

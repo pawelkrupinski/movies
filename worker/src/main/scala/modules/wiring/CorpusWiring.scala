@@ -3,7 +3,7 @@ package modules.wiring
 import scala.concurrent.duration.DurationInt
 
 import services.corpus.StrandedSideRowsCleanup
-import services.movies.{CaffeineMovieCache, CorpusMirror, MongoMovieChangeFeed, MongoMovieRepository, MovieChangeFeed, MovieChangeStream, MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, ResumeTokenStore, RetiredVenueRows, ScreeningTokens, VenueRoster, ScreeningsRepository, SlotsRepository, UnscreenedCleanup}
+import services.movies.{CaffeineMovieCache, CorpusMirror, MongoMovies, MovieChangeFeed, MovieChangeStream, MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, ResumeTokenStore, RetiredVenueRows, ScreeningTokens, VenueRoster, ScreeningsRepository, SlotsRepository, UnscreenedCleanup}
 import services.titles.TitleNormalizer
 import settings.{BootHydrateRetryInterval, CacheRehydrateInterval}
 
@@ -48,13 +48,13 @@ trait CorpusWiring { self: WorkerWiring =>
     TitleNormalizer.forCountry(country)
 
   /** The worker's corpus store, with the change stream its cache and read-model projector watch. */
-  lazy val movieRepository: MovieRepository & MovieChangeFeed = new MongoMovieRepository(
+  lazy val movieRepository: MovieRepository & MovieChangeFeed = MongoMovies.watched(
     mongoConnection.database, clock,
     writeMetrics = corpusMetrics, decodeFailures = corpusMetrics,
     normalizer = titleNormalizer,
     screenings = Some(screeningsRepository),
     slots = Some(slotsRepository),
-    stopwatch = stopwatch) with MongoMovieChangeFeed(
+    stopwatch = stopwatch,
     changeStreamMetrics = corpusMetrics.movies,
     screeningsMetrics = corpusMetrics, slotsMetrics = corpusMetrics.slots,
     changeDebounce = MovieChangeStream.Debounce.forCountry(country),

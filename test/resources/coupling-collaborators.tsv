@@ -1903,6 +1903,7 @@ services.movies.MongoMovieListingReader	collaborator
 services.movies.MongoMovieReads	collaborator
 services.movies.MongoMovieRepository	collaborator
 services.movies.MongoMovieWrites	collaborator
+services.movies.MongoMovies	collaborator
 services.movies.MongoResumeTokenStore	collaborator
 services.movies.MongoScreeningsRepository	collaborator
 services.movies.MongoSlotKeyedRows	collaborator

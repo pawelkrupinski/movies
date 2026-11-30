@@ -39,7 +39,7 @@ limit	distance-min-types	8
 limit	distance-measure	2
 limit	datafanout	15
 limit	databag	9
-module-edge	common->base	58
+module-edge	common->base	57
 module-edge	common->geodata	14
 module-edge	common->http	66
 module-edge	http->base	10
@@ -52,12 +52,12 @@ module-edge	scrapers->geodata	4
 module-edge	scrapers->http	336
 module-edge	scrapers->identity	8
 module-edge	web->base	26
-module-edge	web->common	639
+module-edge	web->common	642
 module-edge	web->geodata	1
 module-edge	web->http	20
 module-edge	web->identity	41
 module-edge	worker->base	80
-module-edge	worker->common	1743
+module-edge	worker->common	1746
 module-edge	worker->http	179
 module-edge	worker->identity	547
 module-edge	worker->scrapers	148
@@ -183,8 +183,6 @@ fanout	services.lookupfill.StoredTmdbLookups	10
 fanout	services.movies.CaffeineMovieCache	18
 fanout	services.movies.CorpusHydrate	12
 fanout	services.movies.InPlaceMovieUpdate	11
-fanout	services.movies.MongoMovieChangeFeed	15
-fanout	services.movies.MongoMovieReads	11
 fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
 fanout	services.readmodel.ReadModelProjector	20

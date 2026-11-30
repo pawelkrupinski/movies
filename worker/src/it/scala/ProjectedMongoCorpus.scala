@@ -2,7 +2,7 @@ package integration
 
 import org.mongodb.scala.MongoDatabase
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{MongoMovieChangeFeed, MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
 import services.readmodel.{MongoReadModelRepository, ReadModelBoot, ReadModelProjector, ReadModelProjectorFixtures, ReadModelSweeper}
 import tools.{IntegrationCorpusDatabase, IntegrationMongoTarget}
 
@@ -18,8 +18,8 @@ final class ProjectedMongoCorpus(db: MongoDatabase) {
   val databaseName: String = db.name
   val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
   val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-  val repository = new MongoMovieRepository(Some(db), _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots),
-    normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System) with MongoMovieChangeFeed()
+  val repository = MongoMovies.watched(Some(db), _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots),
+    normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
   val readModel  = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
   val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
   val boot       = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())

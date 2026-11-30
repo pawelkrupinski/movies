@@ -10,3 +10,5 @@
 # `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").
 limit	copies	0
 limit	clone-tokens	50
+copies	common/src/main/scala/services/movies/MongoMovieChangeFeed.scala|common/src/main/scala/services/movies/MongoMovies.scala	2
+copies	common/src/main/scala/services/movies/MongoMovies.scala	4

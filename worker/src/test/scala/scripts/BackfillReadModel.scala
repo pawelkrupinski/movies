@@ -5,7 +5,7 @@ import services.evidence.LatestTitleYear
 import services.MongoConnection
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import services.movies.{MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository, MovieRepository}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, MongoMovies}
 import services.readmodel.{MongoReadModelRepository, ReadModelProjection, ReadModelReader, ReadModelWriter}
 
 /**
@@ -93,7 +93,7 @@ object BackfillReadModel {
    *  back only when handed the repositories that own them.
    *  `BackfillReadModelStitchIntegrationSpec` drives this against a real Mongo. */
   def corpusReader(db: org.mongodb.scala.MongoDatabase): MovieRepository =
-    new MongoMovieRepository(
+    MongoMovies.repository(
       Some(db), clock, normalizer = titleNormalizer,
       screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
       slots      = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System))

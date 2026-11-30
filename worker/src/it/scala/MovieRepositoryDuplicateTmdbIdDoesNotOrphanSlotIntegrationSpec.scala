@@ -8,7 +8,7 @@ import models.{MovieRecord, SourceData, Tmdb}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
 
 /**
  * A resolution that collides with a SIBLING document's `tmdbId` must refuse the
@@ -36,7 +36,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
   }
 
   private val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-  private val repository = new MongoMovieRepository(Some(db), _root_.tools.SpecClock.Pinned,
+  private val repository = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned,
     screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
     slots      = Some(slots),
     normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)

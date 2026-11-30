@@ -51,8 +51,8 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   private val screenings = new MongoScreeningsRepository(Some(db), writeMetrics = Recording, clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
   private val slots      = new MongoSlotsRepository(Some(db), writeMetrics = Recording, clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-  private val repository = new MongoMovieRepository(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer,
-    screenings = Some(screenings), slots = Some(slots), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System) with _root_.services.movies.MongoMovieChangeFeed()
+  private val repository = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer,
+    screenings = Some(screenings), slots = Some(slots), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
 
   override protected def afterAll(): Unit = {
     repository.close()
