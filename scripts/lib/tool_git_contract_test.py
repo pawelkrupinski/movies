@@ -110,6 +110,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(c["two"], r.resolve(c["two"][:9]))
         self.assertEqual(c["three"], r.resolve("HEAD^"))
         self.assertEqual(c["two"], r.resolve(f"{c['four']}~2"))
+        self.assertEqual(c["four"], r.resolve("HEAD^0"))  # `^0` is the commit itself, never its last parent
         self.assertIsNone(r.resolve(f"{c['root']}^"))
         self.assertIsNone(r.resolve("no-such-branch"))
 
