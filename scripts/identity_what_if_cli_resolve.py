@@ -18,6 +18,12 @@ KEPT_PATTERN = r"services\.identity\.WhatIfResolve"
 START_LIMIT = 300  # seconds a kept JVM has to listen
 
 
+def untracked_names(listing: str) -> List[str]:
+    """The paths `git ls-files --others` listed, one a line: none for an empty listing (a checkout with no untracked
+    source, whose one empty "name" was opened as the checkout itself)."""
+    return [name for name in listing.split("\n") if name]
+
+
 class KeptJvms(KeptJvmFiles):
     """The kept JVMs under <cache>/what-if-serve: `<key>.pid`, `.sock`, `.tree`, `.log`, `.keeper.log` a tree and code."""
 
@@ -51,7 +57,7 @@ class Resolver:
             return os.path.basename(tree)
         text = self.ctx.git("rev-parse", "HEAD").stdout + self.ctx.git("diff", "HEAD").stdout
         others = self.ctx.git("ls-files", "--others", "--exclude-standard", "--", "*.scala", "*.tsv").stdout
-        for name in others.split("\n")[:-1] if others.endswith("\n") else others.split("\n"):
+        for name in untracked_names(others):
             path = os.path.join(self.ctx.repo, name)
             with open(path, "rb") as f:
                 text += f"{hashlib.sha1(f.read()).hexdigest()}  {path}\n"
