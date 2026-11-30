@@ -63,7 +63,11 @@ object JsonLdAggregateRating {
 
     /** The block describing the film itself (`"@type":"Movie"`): a page also carries trailers' `VideoObject`s, whose
      *  `name` and `duration` are the trailer's. */
-    private def movie: Option[JsValue] = blocks.find(js => (js \ "@type").asOpt[String].contains("Movie"))
+    private def movie: Option[JsValue] = blocks.find(js => isMovie(js \ "@type"))
+
+    /** JSON-LD allows `@type` as a string or an array of strings. */
+    private def isMovie(tpe: play.api.libs.json.JsLookupResult): Boolean =
+      tpe.asOpt[String].contains("Movie") || tpe.asOpt[Seq[String]].exists(_.contains("Movie"))
 
     /** The four-digit year from the first `datePublished` (schema.org publishes it as an ISO date
      *  like "1994-07-22"). Used to validate that a probed movie page is actually the film we're

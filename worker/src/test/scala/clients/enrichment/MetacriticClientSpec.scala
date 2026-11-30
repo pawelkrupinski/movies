@@ -448,6 +448,17 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     JsonLdAggregateRating.of(FixtureFile.resource(MovieWithoutMetascoreFixture)).rating shouldBe None
   }
 
+  it should "describe a film when the Movie block's @type is an array (JSON-LD allows one)" in {
+    // Hardening: no captured or live Metacritic page emits an array @type (checked 2026-11-30); the real page
+    // differs from the fixture in that one token only.
+    val real = FixtureFile.resource(MovieWithMetascoreFixture)
+    real should include("\"@type\":\"Movie\"")
+    val arrayType = real.replace("\"@type\":\"Movie\"", "\"@type\":[\"Movie\",\"CreativeWork\"]")
+    JsonLdAggregateRating.of(real).describesFilm shouldBe true
+    JsonLdAggregateRating.of(arrayType).describesFilm shouldBe true
+    JsonLdAggregateRating.of(arrayType).name shouldBe JsonLdAggregateRating.of(real).name
+  }
+
   it should "return None for HTML that has no JSON-LD script (e.g. a 404 page)" in {
     JsonLdAggregateRating.of("<html><body>Page not found</body></html>").rating shouldBe None
   }
