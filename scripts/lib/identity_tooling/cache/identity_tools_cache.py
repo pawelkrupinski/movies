@@ -2,9 +2,6 @@
 every command reads through: `Tools` holds the collaborators of one call and the stream its answer is written to."""
 from __future__ import annotations
 
-import os
-import platform
-import time
 from typing import List, TextIO
 
 from identity_tooling.cache.identity_captures import Captures
@@ -14,19 +11,7 @@ from identity_tooling.base.identity_lock import Locks
 from identity_tooling.cache.identity_recordings import Recordings
 from identity_tooling.base.identity_tree_seeds import Seeds
 from identity_tooling.cache.identity_trees import Trees, tools_hash
-from governor.jvm_gate import Governor, Host, JvmGate, SubprocessCommands
-from governor.jvm_memory import Clock, MemoryGate, SlotWait
-
-
-def compose_gate(ctx: Context) -> JvmGate:
-    """THE GOVERNOR's ticket and the JVM slots (jvm_gate.py): the composition root's one gate."""
-    home = os.path.expanduser("~")
-    say = ctx.say
-    host = Host(ctx.env, os.getpid(), platform.system(), home, lambda: ctx.repo, say)
-    governor = Governor(host, SubprocessCommands())
-    memory = MemoryGate(ctx.env, Clock(time.sleep), say, lambda: governor.bin() is not None, platform.system())
-    slots = os.path.join(ctx.cache, "jvm-slots")
-    return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)
+from governor.jvm_gate import compose_gate
 
 
 class Tools:
@@ -38,7 +23,7 @@ class Tools:
         self.seeds = Seeds(ctx)
         self.captures = Captures(ctx, self.locks)
         self.trees = Trees(ctx, self.locks, self.seeds)
-        self.classpaths = Classpaths(ctx, self.locks, lambda: compose_gate(ctx))
+        self.classpaths = Classpaths(ctx, self.locks, lambda: compose_gate(ctx.env, lambda: ctx.repo, ctx.say, ctx.cache))
         self.recordings = Recordings(ctx, self.locks)
 
     def say(self, text: str) -> int:

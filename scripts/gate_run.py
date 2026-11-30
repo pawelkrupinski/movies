@@ -11,13 +11,12 @@ all ended -- killed or not -- and never by a shell that sourced a library. Every
 from __future__ import annotations
 
 import os
-import platform
 import signal
 import sys
 from typing import Dict, MutableMapping, NoReturn, Optional, Sequence
 
-from governor.jvm_gate import SLOT_FD, Governor, Host, JvmGate, SubprocessCommands, descriptor_open
-from governor.jvm_memory import Clock, MemoryGate, SlotWait
+from governor import jvm_gate
+from governor.jvm_gate import SLOT_FD, JvmGate, descriptor_open
 from processes import machine
 import tool_git
 
@@ -30,15 +29,11 @@ def toplevel(git: tool_git.Git, directory: str) -> str:
 
 
 def compose_gate(env: MutableMapping[str, str]) -> JvmGate:
-    """THE GOVERNOR's ticket and the JVM slots: the composition root's one gate (the same one every Python tool builds)."""
-    home, directory, system = machine.home(), machine.working_directory(), platform.system()
-    say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
+    """THE GOVERNOR's ticket and the JVM slots (jvm_gate.compose_gate), the checkout this runs in its root."""
+    directory = machine.working_directory()
     git = tool_git.Git(tool_git.shared_runner(), env, directory)
-    host = Host(env, machine.own_pid(), system, home, lambda: toplevel(git, directory), say)
-    governor = Governor(host, SubprocessCommands())
-    memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
-    slots = os.path.join(env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"), "jvm-slots")
-    return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)
+    say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
+    return jvm_gate.compose_gate(env, lambda: toplevel(git, directory), say)
 
 
 def not_run(tool: str, command: Sequence[str], error: OSError) -> int:

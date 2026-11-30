@@ -11,12 +11,15 @@ composition root is the tool's main().
   Governor                              `agentctl gov` (probe, admit, route, usage): governor_bin, governor_has
   JvmGate                               slot_take, slot_try, take_if_free, riding, release, hand_off, keeper_start,
                                         cpu_take, width (gov_width, with THE GRANTED WIDTH: agentctl's --min-cores),
-                                        route, usage, cpu_options -- the shell functions of those names"""
+                                        route, usage, cpu_options -- the shell functions of those names
+  compose_gate(env, root, say, cache)   the JvmGate over the real machine (its governor, memory gate and slot
+                                        directory): what every tool's composition root builds"""
 from __future__ import annotations
 
 import fcntl
 import json
 import os
+import platform
 import random
 import subprocess
 from dataclasses import dataclass
@@ -25,7 +28,7 @@ from typing import Callable, Dict, List, MutableMapping, Optional, Protocol, Seq
 from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
-from governor.jvm_memory import MemoryGate, SlotWait
+from governor.jvm_memory import Clock, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
 
 SLOT_FD = 7
@@ -470,3 +473,17 @@ class JvmGate:
         g = self.governor.bin()
         if g is not None and self.governor.has("cores"):
             self.governor.usage(g, job, wall, cpu, meter)
+
+
+def compose_gate(env: MutableMapping[str, str], root: Callable[[], str], say: Callable[[str], None],
+                 cache: Optional[str] = None) -> JvmGate:
+    """THE GOVERNOR's ticket and the JVM slots over the real machine: `root` the checkout (asked when needed), `say`
+    where the waits are told, `cache` the identity cache holding the slot directory (KINOWO_IDENTITY_CACHE, else
+    ~/.cache/kinowo-identity)."""
+    home, system = machine.home(), platform.system()
+    host = Host(env, machine.own_pid(), system, home, root, say)
+    governor = Governor(host, SubprocessCommands())
+    memory = MemoryGate(env, Clock(machine.sleep), say, lambda: governor.bin() is not None, system)
+    slots = os.path.join(cache or env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"),
+                         "jvm-slots")
+    return JvmGate(host, governor, memory, SlotWait(memory, slots), slots)

@@ -129,7 +129,6 @@ import fcntl
 import glob
 import hashlib
 import os
-import platform
 import sys
 import time
 from typing import Callable, List, MutableMapping, Optional, Tuple
@@ -140,8 +139,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 sys.path.insert(0, HERE)
 
 from processes import machine  # noqa: E402
-from governor.jvm_gate import Governor, Host, JvmGate, SubprocessCommands, lock_busy  # noqa: E402
-from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
+from governor.jvm_gate import compose_gate, lock_busy  # noqa: E402
 from sbt_warm.sbt_warm_cache import Builds, Places  # noqa: E402
 from sbt_warm.sbt_warm_call import Call, Tools  # noqa: E402
 from sbt_warm.sbt_warm_keeper import Keeper, KeeperSettings  # noqa: E402
@@ -183,11 +181,7 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     checkout = Checkout(root, hashlib.sha1(root.encode()).hexdigest()[:12], state)
     now = datetime.datetime.now
     log = say_to_stderr(keeper, now)
-    host = Host(env, os.getpid(), platform.system(), home, lambda: root, raw_stderr)
-    governor = Governor(host, SubprocessCommands())
-    memory = MemoryGate(env, Clock(time.sleep), raw_stderr, lambda: governor.bin() is not None, platform.system())
-    slots = os.path.join(env["KINOWO_IDENTITY_CACHE"], "jvm-slots")
-    gate = JvmGate(host, governor, memory, SlotWait(memory, slots), slots)
+    gate = compose_gate(env, lambda: root, raw_stderr, env["KINOWO_IDENTITY_CACHE"])
     servers = Servers(Procs(), state, log, time.sleep, now)
     runner = tool_git.shared_runner()
     places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"),
