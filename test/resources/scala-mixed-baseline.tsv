@@ -24,7 +24,6 @@ mixed	common/src/main/scala/services/evidence/MixedFilmDetector.scala:MixedFilmD
 mixed	common/src/main/scala/services/movies/ChangeStreamReopen.scala:ChangeStreamReopen.failed	4
 mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:ChangeStreamResumeToken.openFrom	5
 mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:ChangeStreamResumeToken.save	4
-mixed	common/src/main/scala/services/movies/CinemaSlotBuilder.scala:CinemaSlotBuilder.build	5
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.replaceFilm	3
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.replaceRows	4
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.updateIfPresent	3
@@ -159,7 +158,6 @@ mixed	identity/src/main/scala/services/identity/StoredFilmListings.scala:StoredF
 mixed	identity/src/main/scala/services/identity/StoredFilmSlots.scala:StoredFilmSlots.assign	3
 mixed	identity/src/main/scala/services/identity/StoredFilmSlots.scala:StoredFilmSlots.pick	8
 mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
-mixed	identity/src/main/scala/services/identity/VenueSlots.scala:VenueSlots.filmPages	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.candidatesOf	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
@@ -216,7 +214,6 @@ mixed	identity/src/main/scala/services/identity/agreement/VerdictIndex.scala:Ver
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.ofCountry	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.read	6
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
-mixed	identity/src/main/scala/services/identity/vocabulary/EventTrigger.scala:EventTrigger.submit	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanFeedScraper	8
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:PolishScraperCatalog.chainScraper	4
