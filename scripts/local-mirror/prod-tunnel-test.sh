@@ -10,19 +10,20 @@ REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/bin"
-# nc: a port "accepts" when $scratch/open/<port> exists; ssh records its -L spec, and opens that port
+# nc: a port "accepts" while the ssh that opened it lives ($scratch/open/<port> holds its pid); ssh records its -L spec,
+# and opens that port until it is killed, as a real forward does
 mkdir -p "$scratch/open"
 cat > "$scratch/bin/nc" <<STUB
 #!/bin/sh
 for a; do port=\$a; done
-[ -e "$scratch/open/\$port" ]
+[ -e "$scratch/open/\$port" ] && kill -0 "\$(cat "$scratch/open/\$port")" 2>/dev/null
 STUB
 cat > "$scratch/bin/ssh" <<STUB
 #!/bin/sh
 echo "\$*" >> "$scratch/ssh-args"
 while [ "\$1" != -L ]; do shift; done
 echo "\$2" >> "$scratch/ssh-forwards"
-touch "$scratch/open/\${2%%:*}"
+echo \$\$ > "$scratch/open/\${2%%:*}"
 exec sleep 30
 STUB
 printf '#!/bin/sh\nexit 0\n' > "$scratch/bin/mongosh"
@@ -88,6 +89,12 @@ printf '#!/bin/sh\nexit 255\n' > "$scratch/refusing/ssh"; chmod +x "$scratch/ref
 refused="$(PATH="$scratch/refusing:$PATH" bash -c '. "'"$HERE"'/prod-tunnel.sh"; s=$SECONDS; ensure_prod_tunnel; echo "rc=$? took=$((SECONDS - s))"' 2>&1)"
 check "an ssh that exits at once is reported with its exit code" "1" "$(printf '%s\n' "$refused" | grep -c 'exited (code 255) before prod answered')"
 check "...and fails without waiting out the 30s" "rc=1 fast" "$(printf '%s\n' "$refused" | sed -nE 's/.*rc=([0-9]+) took=([0-9]+).*/\1 \2/p' | awk '{print "rc=" $1 ($2 < 10 ? " fast" : " slow")}')"
+# A closed tunnel's port accepts nothing: a caller whose pick lands on a port an earlier, closed tunnel used (the
+# pick is the real loopback's, pid-derived, so under a parallel run's pid churn it can) still opens its own forward.
+# The stub once kept such a port "open" for good, and the refused ssh above read as prod answering, rc 0 (2026-11-30).
+stale="$(cut -d: -f1 "$scratch/ssh-forwards" | head -1)"
+on_stale="$(PROD_TUNNEL_PORT="$stale" PATH="$scratch/refusing:$PATH" bash -c '. "'"$HERE"'/prod-tunnel.sh"; ensure_prod_tunnel; echo "rc=$?"' 2>&1)"
+check "a port an earlier, closed tunnel used is not prod answering" "rc=1" "$(printf '%s\n' "$on_stale" | grep -o 'rc=[0-9]*')"
 # THE CUTOVER BUG (2026-08-29): a stale `flyctl proxy` kept accepting on the port while the machine behind it was
 # stopped, and a bare TCP check called it healthy -- every change stream then died with ECONNRESET, 420 in a row with
 # nothing naming the tunnel. A port that accepts while nothing answers behind it is not healthy, is someone else's, and
