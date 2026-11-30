@@ -51,16 +51,12 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   }
 
   private def aged(families: Seq[(Set[CandidateQuery], Boolean)]): Seq[CandidateQuery] = {
-    val settledOf = families.flatMap { case (qs, settled) => qs.map(_ -> settled) }
-      .groupMapReduce(_._1)(_._2)(_ && _)                     // a question of any unsettled family is unsettled
+    val settledOf = QuestionRenewals.settledOf(families)
     val ids  = settledOf.keys.map(q => q -> TmdbStore.questionId(language, q)).toMap
     val held = store.get(TmdbKind.Query, ids.values.toSeq)
-    val now  = clock.millis()
-    settledOf.toSeq.flatMap { case (query, settled) =>
-      val age = if (settled) QuestionPolicies.SettledAge else QuestionPolicies.UnsettledAge
-      held.get(ids(query)).flatMap(TmdbStore.fetchedAt).orElse(held.get(ids(query)).map(_ => 0L))
-        .filter(at => at < now - age.toMillis).map(query -> _)
-    }.sortBy { case (query, at) => (at, query.sortKey) }.map(_._1)
+    // A held answer with no fetch stamp counts as fetched at the epoch: the oldest.
+    val fetchedAt = ids.flatMap { case (query, id) => held.get(id).map(doc => query -> TmdbStore.fetchedAt(doc).getOrElse(0L)) }
+    QuestionRenewals.agedBy(settledOf, fetchedAt, clock.millis())
   }
 
   private def agedRecords(): Seq[Question] = synchronized {
@@ -93,6 +89,18 @@ object QuestionRenewals {
   val ScanEvery: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(6, java.util.concurrent.TimeUnit.HOURS)
 
   /** Each family's questions, and whether every decision in it is settled. */
+  /** Each query's settledness: a question of any unsettled family is unsettled. */
+  def settledOf(families: Seq[(Set[CandidateQuery], Boolean)]): Map[CandidateQuery, Boolean] =
+    families.flatMap { case (qs, settled) => qs.map(_ -> settled) }.groupMapReduce(_._1)(_._2)(_ && _)
+
+  /** The queries held past their kind's age (settled ones live longer), oldest first. `fetchedAt`: when each held
+   *  answer was fetched; a query with none held is not renewed. */
+  def agedBy(settledOf: Map[CandidateQuery, Boolean], fetchedAt: Map[CandidateQuery, Long], now: Long): Seq[CandidateQuery] =
+    settledOf.toSeq.flatMap { case (query, settled) =>
+      val age = if (settled) QuestionPolicies.SettledAge else QuestionPolicies.UnsettledAge
+      fetchedAt.get(query).filter(at => at < now - age.toMillis).map(query -> _)
+    }.sortBy { case (query, at) => (at, query.sortKey) }.map(_._1)
+
   def of(families: Iterable[(Set[CandidateQuery], Seq[ResolverDecision])]): Seq[(Set[CandidateQuery], Boolean)] =
     families.map { case (queries, decisions) =>
       queries -> decisions.forall(d => d.film.isDefined && d.confidence >= QuestionPolicies.Settled)

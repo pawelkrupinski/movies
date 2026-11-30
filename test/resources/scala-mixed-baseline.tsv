@@ -346,7 +346,7 @@ mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueR
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweepRead	5
 mixed	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	5
 mixed	worker/src/main/scala/services/readmodel/OrphanPrune.scala:OrphanPrune.pruneOrphanCards	3
-mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	6
+mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.fromReadModel	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
@@ -433,7 +433,6 @@ mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.ma
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.outcomes	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.recoveries	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.roundEnded	7
-mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.aged	6
 mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.agedRecords	4
 mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.scan	4
 mixed	worker/src/main/scala/services/tmdb/TakeExplanation.scala:TakeExplanation.explain	4
