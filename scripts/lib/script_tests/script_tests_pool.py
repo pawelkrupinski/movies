@@ -157,10 +157,8 @@ class Pool:
         machine.send(r.watch.pid, signal.SIGTERM)
         r.watch.wait()
         code = r.root.returncode if r.root.returncode is not None else r.root.wait()
-        marks = self.file(r.key, "stalled")
-        stalled = os.path.exists(marks) and os.path.getsize(marks) > 0
-        return Result(128 - code if code < 0 else code, int(machine.monotonic() - r.began), r.start, int(machine.wall()),
-                      stalled)
+        return Result(shell_status(code), int(machine.monotonic() - r.began), r.start, int(machine.wall()),
+                      marked(self.file(r.key, "stalled")))
 
     def cost(self, index: int) -> int:
         """The cores a planned run holds of the budget: its declared width, or one."""
@@ -211,6 +209,16 @@ class Pool:
         machine.send(r.watch.pid, signal.SIGTERM)
         r.watch.wait()
         return int(machine.monotonic() - r.began)
+
+
+def shell_status(code: int) -> int:
+    """A process's status as a shell says it: 128 + the signal that ended it."""
+    return 128 - code if code < 0 else code
+
+
+def marked(path: str) -> bool:
+    """Whether the mark file holds anything (the stall watchdog wrote its label)."""
+    return os.path.exists(path) and os.path.getsize(path) > 0
 
 
 def failing_cases(lines: Sequence[str]) -> List[str]:

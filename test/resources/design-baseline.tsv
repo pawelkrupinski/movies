@@ -912,11 +912,6 @@ mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.report	4
 mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.run	5
 mixed	scripts/ci/xcuitest_each_class_alone.py:EachClassAlone.warm_simulator	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
-mixed	scripts/ci_sbt.py:CiSbt.dispatch	5
-mixed	scripts/ci_sbt.py:CiSbt.sbt_log	10
-mixed	scripts/ci_sbt.py:CiSbt.snapshot	10
-mixed	scripts/ci_sbt.py:CiSbt.snapshot_tree	5
-mixed	scripts/ci_sbt.py:CiSbt.view	3
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/ci_status.py:repository	3
 mixed	scripts/ci_wait.py:gh_runner.run	6
@@ -1269,10 +1264,7 @@ mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.progressed	4
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.run	3
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:tree_running	4
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.take	6
-mixed	scripts/lib/script_tests/script_tests_pool.py:Pool.finish	4
 mixed	scripts/lib/script_tests/script_tests_run.py:Run.run	7
-mixed	scripts/lib/script_tests/script_tests_run.py:Run.summary	7
-mixed	scripts/lib/script_tests/script_tests_run.py:cores	3
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:Selector.names_changed	3
 mixed	scripts/lib/script_tests/select/script_tests_changed.py:as_read	6
 mixed	scripts/lib/script_tests/select/script_tests_floor.py:bash_sources	7
@@ -1381,12 +1373,9 @@ mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
 mixed	scripts/shell_py_progress.py:Tree.__init__	3
 mixed	scripts/shell_py_progress.py:cat_files	3
 mixed	scripts/shell_py_progress.py:read_tools	4
-mixed	scripts/stall_watch.py:declare_stalled	4
-mixed	scripts/stall_watch.py:end_all	7
+mixed	scripts/stall_watch.py:end_all	3
 mixed	scripts/stall_watch.py:exists	3
 mixed	scripts/stall_watch.py:log_written	4
-mixed	scripts/stall_watch.py:made_progress	7
-mixed	scripts/stall_watch.py:other_groups	4
 mixed	scripts/stall_watch.py:watch	4
 mixed	scripts/stall_watch.py:watch_loop	6
 mixed	scripts/title_trace.py:Options.trace_args	7

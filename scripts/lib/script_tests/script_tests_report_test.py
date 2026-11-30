@@ -9,7 +9,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from script_tests.script_tests_pool import TAIL, Result  # noqa: E402
+from script_tests.script_tests_pool import TAIL, Result, shell_status  # noqa: E402
+from script_tests.script_tests_run import failed_status, summary_lines, whole_number  # noqa: E402
 from script_tests.script_tests_report import (Report, failure_block, keep_times, merged_times,  # noqa: E402
                                               parsed_times, recorded)
 
@@ -67,6 +68,35 @@ class DurationsTest(unittest.TestCase):
             keep_times(durations, {"b": 5})
             self.assertEqual(recorded(durations), {"b": 5, "a": 3})
             self.assertEqual(os.listdir(os.path.dirname(durations)), ["durations.tsv"])
+
+
+class SummaryTest(unittest.TestCase):
+    def test_a_passing_run_says_its_rows_and_all_passed(self) -> None:
+        r = report()
+        r.counted(0, Result(code=0, seconds=3))
+        r.counted(1, Result(code=0, seconds=4))
+        self.assertEqual(["PASS       3s  a_test.py", "PASS       4s  b-test.sh (run 2/2) (floor)", "", "all 2 passed (9s)"],
+                         summary_lines(r, 2, 0, [], [], "/bin/bash", 9))
+        self.assertEqual(0, failed_status(r.failed, []))
+
+    def test_a_changed_run_hints_its_heavy_tests_and_stress_says_its_verdicts_instead(self) -> None:
+        r = report()
+        r.counted(0, Result(code=1, seconds=3))
+        lines = summary_lines(r, 1, 0, ["a_test.py"], [], "/bin/bash", 9)
+        self.assertIn("--stress 4 a_test.py", lines[-2])
+        self.assertEqual("1 of 2 failed (9s)", lines[-1])
+        r = report(stress=4)
+        r.counted(0, Result(code=1, seconds=3))
+        stressed = summary_lines(r, 1, 4, ["a_test.py"], [], "/bin/bash", 9)
+        self.assertIn("STRESS  a_test.py: 1 of 4 run(s) failed", stressed)
+        self.assertFalse(any("--stress 4" in line for line in stressed))
+
+    def test_floor_findings_fail_the_run_whatever_its_tests_say(self) -> None:
+        self.assertEqual(1, failed_status(0, ["x"]))
+        self.assertEqual(1, failed_status(1, []))
+
+    def test_statuses_read_as_a_shell_reads_them(self) -> None:
+        self.assertEqual((143, 1, 8, 0), (shell_status(-15), shell_status(1), whole_number(0, "8\n"), whole_number(1, "8")))
 
 
 if __name__ == "__main__":

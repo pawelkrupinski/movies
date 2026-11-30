@@ -205,5 +205,42 @@ class CiSbtTest(cli_harness.ToolCase):
                       done.stdout)
 
 
+class DecisionsTest(unittest.TestCase):
+    """What ci-sbt decides from what it read: no git, no gh."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import ci_sbt
+        self.ci = ci_sbt
+
+    def test_untracked_files_outside_a_modules_src_are_left_out_five_at_most(self) -> None:
+        untracked = ["web/src/A.scala"] + [f"notes{i}.txt" for i in range(7)]
+        self.assertEqual([f"notes{i}.txt" for i in range(5)], self.ci.left_out(untracked))
+
+    def test_a_throwaway_commit_takes_the_configured_identity_else_ci_sbts(self) -> None:
+        self.assertEqual(("Ann", "a@x"), self.ci.identity("Ann", "a@x"))
+        self.assertEqual(("ci-sbt", "ci-sbt@localhost"), self.ci.identity("", ""))
+
+    def test_nothing_made_is_no_verdict(self) -> None:
+        self.assertEqual("abc", self.ci.made(0, "abc\n", "why"))
+        for code, out in ((1, "abc"), (0, None), (0, " ")):
+            with self.assertRaisesRegex(self.ci.NoVerdict, "why"):
+                self.ci.made(code, out, "why")
+
+    def test_the_run_id_is_the_dispatchers_last_line(self) -> None:
+        self.assertEqual("123", self.ci.run_id("dispatched\n123\n"))
+        with self.assertRaisesRegex(self.ci.NoVerdict, "no run id"):
+            self.ci.run_id("dispatched\n")
+
+    def test_a_view_gh_failed_or_could_not_say_is_empty(self) -> None:
+        self.assertEqual({"status": "completed"}, self.ci.parsed_view(0, '{"status": "completed"}'))
+        self.assertEqual({}, self.ci.parsed_view(1, '{"status": "completed"}'))
+        self.assertEqual({}, self.ci.parsed_view(0, "not json"))
+
+    def test_the_first_sbt_log_downloaded_is_handed_on(self) -> None:
+        self.assertEqual("/j/a/sbt-1.log", self.ci.first_sbt_log(["/j/b/sbt-2.log", "/j/a/sbt-1.log", "/j/a/x.log"]))
+        self.assertIsNone(self.ci.first_sbt_log(["/j/a/x.log"]))
+
+
 if __name__ == "__main__":
     unittest.main()

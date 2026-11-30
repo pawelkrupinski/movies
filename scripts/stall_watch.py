@@ -44,7 +44,7 @@ import sys
 import time
 from dataclasses import dataclass
 from types import FrameType
-from typing import List, Optional, Sequence, Set, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes.machine import any_runnable, children_flag, cpu_centis, pid_list, ps, send, tree_pids  # noqa: E402
@@ -100,15 +100,13 @@ class Watch:
 
 def other_groups(root: int, pids: Sequence[int]) -> Tuple[List[int], List[int]]:
     """The groups of `pids` other than the root's own, and the `pids` in them."""
-    own = ps("-o", "pgid=", "-p", str(root)).strip()
-    groups: Set[int] = set()
-    kept: List[int] = []
-    for line in ps("-o", "pid=,pgid=", "-p", pid_list(pids)).splitlines():
-        fields = line.split()
-        if len(fields) == 2 and fields[1] != own:
-            kept.append(int(fields[0]))
-            groups.add(int(fields[1]))
-    return sorted(groups), kept
+    return groups_apart(ps("-o", "pgid=", "-p", str(root)).strip(), ps("-o", "pid=,pgid=", "-p", pid_list(pids)))
+
+
+def groups_apart(own: str, listed: str) -> Tuple[List[int], List[int]]:
+    """From `ps -o pid=,pgid=` lines: the process groups other than `own`, and the pids in them."""
+    rows = [fields for fields in map(str.split, listed.splitlines()) if len(fields) == 2 and fields[1] != own]
+    return sorted({int(group) for _, group in rows}), [int(pid) for pid, _ in rows]
 
 
 def send_all(pids: Sequence[int], signum: int) -> None:
@@ -122,6 +120,10 @@ def send_all(pids: Sequence[int], signum: int) -> None:
         signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING_SIGNALS)
 
 
+def still_there(pids: Sequence[int]) -> List[int]:
+    return list(filter(exists, pids))
+
+
 def end_all(pids: Sequence[int]) -> None:
     """TERM to `pids`, then KILL to those still there ten seconds later -- or at once, should the watchdog be ended
     meanwhile: no descendant outlives it."""
@@ -129,32 +131,55 @@ def end_all(pids: Sequence[int]) -> None:
     try:
         send_all(left, signal.SIGTERM)
         for _ in range(KILL_AFTER):
-            left = [p for p in left if exists(p)]
+            left = still_there(left)
             if not left:
                 return
             time.sleep(0.5)
     finally:
-        send_all([p for p in left if exists(p)], signal.SIGKILL)
+        send_all(still_there(left), signal.SIGKILL)
+
+
+def append_line(path: str, line: str) -> None:
+    with open(path, "a") as f:
+        f.write(line + "\n")
+
+
+def report_groups(groups: Sequence[int]) -> None:
+    """Each process group's report (stall-report.sh): what its processes were doing."""
+    for group in groups:
+        subprocess.run(["bash", REPORT, str(group)])
 
 
 def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     """Say it, and end the descendants (in groups of their own only, with KINOWO_STALL_GROUPS)."""
-    with open(w.stalled, "a") as f:
-        f.write(w.label + "\n")
+    append_line(w.stalled, w.label)
     print(f"STALLED: {w.label} (no progress for {quiet}s: no CPU in its processes, no output, no progress mark)",
           file=sys.stderr, flush=True)
-    if w.groups and pids:
-        groups, pids = other_groups(w.root, pids)
-        for group in groups:
-            subprocess.run(["bash", REPORT, str(group)])
-    end_all(pids)
+    groups, ended = other_groups(w.root, pids) if w.groups and pids else ([], pids)
+    report_groups(groups)
+    end_all(ended)
+
+
+def progressed(last: int, now: int, need: int, runnable: bool, written: bool) -> bool:
+    """Whether a step moved since the last poll: its first poll (no baseline yet), CPU of `need` centiseconds or more,
+    a runnable process, or a progress mark or log written."""
+    return last < 0 or now - last >= need or runnable or written
+
+
+def written_since(path: str, mark_ns: int, written: Callable[[str, int], bool]) -> bool:
+    """Whether the path, when one is named, was written since the mark."""
+    return bool(path) and written(path, mark_ns)
 
 
 def made_progress(w: Watch, pids: Sequence[int], last: int, now: int, mark_ns: int) -> bool:
     """Whether the step moved since the last poll (the first poll, with no baseline yet, counts)."""
-    return (last < 0 or now - last >= w.need or any_runnable(pids)
-            or bool(w.progress and newer_than(w.progress, mark_ns))
-            or bool(w.directory and log_written(w.directory, mark_ns)))
+    written = written_since(w.progress, mark_ns, newer_than) or written_since(w.directory, mark_ns, log_written)
+    return progressed(last, now, w.need, any_runnable(pids), written)
+
+
+def quiet_after(quiet: int, poll: float, moved: bool) -> int:
+    """The seconds without progress after a poll: none once it moved."""
+    return 0 if moved else int(quiet + poll + 0.5)
 
 
 def watch_loop(w: Watch, mark: str) -> None:
@@ -167,13 +192,10 @@ def watch_loop(w: Watch, mark: str) -> None:
         now = cpu_centis(pids, flag)
         mark_ns = os.stat(mark).st_mtime_ns
         moved = made_progress(w, pids, last, now, mark_ns)
+        quiet = quiet_after(quiet, w.poll, moved)
         os.utime(mark, None)
         last = now
-        if moved:
-            quiet = 0
-            continue
-        quiet = int(quiet + w.poll + 0.5)
-        if quiet >= w.bound:
+        if not moved and quiet >= w.bound:
             declare_stalled(w, quiet, pids)
             return
 

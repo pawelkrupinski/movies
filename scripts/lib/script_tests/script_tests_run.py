@@ -88,7 +88,11 @@ class Width:
 
 
 def cores() -> int:
-    code, out = machine.output(["getconf", "_NPROCESSORS_ONLN"])
+    return whole_number(*machine.output(["getconf", "_NPROCESSORS_ONLN"]))
+
+
+def whole_number(code: int, out: str) -> int:
+    """The whole number a command said; 0 when it failed or said none."""
     return int(out.strip()) if code == 0 and out.strip().isdigit() else 0
 
 
@@ -205,20 +209,28 @@ class Run:
         say_unclaimed(left, plan.paths)
 
     def summary(self, tests: int, changed: bool, heavy: Sequence[str], findings: Sequence[str], started: float) -> int:
-        lines = self.report.table() + self.report.failures + [""]
-        if self.s.stress:
-            lines += self.report.stress_verdicts(tests)
-        elif changed and heavy:
-            lines.append(heavy_hint(heavy))
-        lines += floor_block(findings, self.s.floor_bash)
         took = int(machine.monotonic() - started)
-        total = len(self.pool.plan.paths)
-        if self.report.failed:
-            lines.append(f"{self.report.failed} of {total} failed ({took}s)")
-        else:
-            lines.append(f"all {total} passed ({took}s)")
-        print("\n".join(lines), flush=True)
-        return 1 if self.report.failed or findings else 0
+        print("\n".join(summary_lines(self.report, tests, self.s.stress, heavy if changed else [], findings,
+                                       self.s.floor_bash, took)), flush=True)
+        return failed_status(self.report.failed, findings)
+
+
+def summary_lines(report: Report, tests: int, stress: int, heavy: Sequence[str], findings: Sequence[str],
+                  floor_bash: str, took: int) -> List[str]:
+    """What a run says at its end: the rows, the failures' blocks, STRESS's verdicts (else the concurrency-heavy hint
+    for a --changed run, `heavy`), the floor's findings, and its verdict line."""
+    middle = report.stress_verdicts(tests) if stress else [heavy_hint(heavy)] if heavy else []
+    return (report.table() + report.failures + [""] + middle + floor_block(findings, floor_bash)
+            + [verdict_line(report.failed, len(report.paths), took)])
+
+
+def failed_status(failed: int, findings: Sequence[str]) -> int:
+    return 1 if failed or findings else 0
+
+
+def verdict_line(failed: int, total: int, took: int) -> str:
+    """A run's last line: how many failed of how many, or all passed, and how long it took."""
+    return f"{failed} of {total} failed ({took}s)" if failed else f"all {total} passed ({took}s)"
 
 
 def say_unclaimed(left: Leftovers, paths: Sequence[str]) -> None:

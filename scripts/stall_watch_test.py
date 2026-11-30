@@ -310,5 +310,33 @@ class EndAllTest(unittest.TestCase):
                             f"{child.pid} outlived the watchdog's end")
 
 
+class DecisionsTest(unittest.TestCase):
+    """What the watchdog decides from what it read: no process, no file."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import stall_watch
+        self.sw = stall_watch
+
+    def test_progress_is_the_first_poll_enough_cpu_a_runnable_process_or_a_write(self) -> None:
+        self.assertTrue(self.sw.progressed(-1, 0, 100, False, False))
+        self.assertTrue(self.sw.progressed(50, 150, 100, False, False))
+        self.assertFalse(self.sw.progressed(50, 149, 100, False, False))
+        self.assertTrue(self.sw.progressed(50, 50, 100, True, False))
+        self.assertTrue(self.sw.progressed(50, 50, 100, False, True))
+
+    def test_no_path_named_is_nothing_written(self) -> None:
+        self.assertFalse(self.sw.written_since("", 0, lambda path, mark: True))
+        self.assertTrue(self.sw.written_since("/p", 0, lambda path, mark: True))
+
+    def test_quiet_grows_by_the_poll_rounded_and_a_move_resets_it(self) -> None:
+        self.assertEqual(31, self.sw.quiet_after(1, 30, False))
+        self.assertEqual(0, self.sw.quiet_after(90, 30, True))
+
+    def test_the_other_groups_and_their_pids_leave_out_the_roots_own_group(self) -> None:
+        listed = "  11   10\n  12   20\n  13   20\n  14   30\n  garbage\n"
+        self.assertEqual(([20, 30], [12, 13, 14]), self.sw.groups_apart("10", listed))
+
+
 if __name__ == "__main__":
     unittest.main()
