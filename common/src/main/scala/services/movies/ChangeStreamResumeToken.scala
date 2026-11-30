@@ -55,22 +55,10 @@ class ChangeStreamResumeToken(
    *  [[ChangeStreamResumeToken.MaxDeferredOpens]] deferrals in a row does it open at now — a cursor
    *  that never opens is worse than one that skips — said at WARN, unlike a first-ever open. */
   def openFrom(): ChangeStreamResumeToken.Position = {
-    import ChangeStreamResumeToken.Position
-    load() match {
-      case tools.ReadOutcome.Answered(token) => unreadableOpens.set(0); Position.At(Some(token))
-      case tools.ReadOutcome.Absent(_)       => unreadableOpens.set(0); Position.At(None)
-      case tools.ReadOutcome.Failed(cause)   =>
-        if (unreadableOpens.incrementAndGet() <= ChangeStreamResumeToken.MaxDeferredOpens) {
-          logger.warn(s"Change stream '$streamId': the saved resume position could not be read (${cause.explain}) — " +
-            "deferring the open to the reopen backoff")
-          Position.Deferred
-        } else {
-          unreadableOpens.set(0)
-          logger.warn(s"Change stream '$streamId': the saved resume position stayed unreadable (${cause.explain}) — " +
-            "opening at now; changes made since the last save are recovered only by the backstop")
-          Position.At(None)
-        }
-    }
+    val opening = ChangeStreamResumeToken.opening(load(), unreadableOpens.get(), streamId)
+    unreadableOpens.set(opening.unreadableOpens)
+    opening.warning.foreach(logger.warn(_))
+    opening.position
   }
 
   // Bumped by every `clear()`. A position is advanced only once its event is APPLIED —
@@ -151,6 +139,23 @@ object ChangeStreamResumeToken {
     final case class At(token: Option[BsonDocument]) extends Position
     /** Do not open yet — the saved position could not be read; retry on the reopen backoff. */
     case object Deferred extends Position
+  }
+
+  /** An open decided: where the cursor opens, the count of unreadable opens in a row after it, and what to warn. */
+  final case class Opening(position: Position, unreadableOpens: Int, warning: Option[String])
+
+  /** Where stream `streamId`'s cursor opens on the saved position's `read`, after `unreadableOpens` opens in a row
+   *  found it unreadable: the saved position, or "now" when none was saved -- both resetting the count. An unreadable
+   *  one defers the open (the count up), until [[MaxDeferredOpens]] deferrals in a row open it at now. */
+  def opening(read: tools.ReadOutcome[BsonDocument], unreadableOpens: Int, streamId: String): Opening = read match {
+    case tools.ReadOutcome.Answered(token) => Opening(Position.At(Some(token)), 0, None)
+    case tools.ReadOutcome.Absent(_)       => Opening(Position.At(None), 0, None)
+    case tools.ReadOutcome.Failed(cause) if unreadableOpens + 1 <= MaxDeferredOpens =>
+      Opening(Position.Deferred, unreadableOpens + 1, Some(s"Change stream '$streamId': the saved resume position could not be read " +
+        s"(${cause.explain}) — deferring the open to the reopen backoff"))
+    case tools.ReadOutcome.Failed(cause) =>
+      Opening(Position.At(None), 0, Some(s"Change stream '$streamId': the saved resume position stayed unreadable (${cause.explain}) — " +
+        "opening at now; changes made since the last save are recovered only by the backstop"))
   }
 
   /** Opens deferred in a row on an unreadable position before one opens at now anyway: with the

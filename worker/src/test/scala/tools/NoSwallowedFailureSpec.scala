@@ -109,20 +109,17 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala", "fromNationalFeed",
       "catch { case e: Exception =>") ->
       "None is not 'no screenings' but 'read the venue's own place page instead', which still propagates its own failure",
-    ("common/src/main/scala/services/UptimeSync.scala", "poll",
+    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
       "Try(document.getList(\"errors\", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
     ("worker/src/main/scala/services/sharecards/ShareCardBackfill.scala", "enqueueWithinBacklog",
       "Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.fold(0) { backlog =>") ->
       "0 is the number of renders ENQUEUED, not the backlog: an unreadable backlog admits nothing until the next finished render or prune pass (eebd3eef9's rule)",
-    ("common/src/main/scala/services/UptimeSync.scala", "poll",
+    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
       "Try(document.get(\"durationSumMs\").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
     ("common/src/main/scala/services/UptimeSync.scala", "flag",
       "Try(document.getBoolean(field, false)).getOrElse(false)") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/UptimeSync.scala", "hydrate",
-      "bucket.durationSumMs.addAndGet(Try(document.get(\"durationSumMs\").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L))") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
     ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
       "active              = Try(document.getBoolean(\"active\", false)).getOrElse(false),") ->

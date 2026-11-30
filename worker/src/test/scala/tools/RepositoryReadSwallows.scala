@@ -24,9 +24,6 @@ object RepositoryReadSwallows {
     ("common/src/main/scala/services/UptimeSync.scala", "poll",
       "def poll(c: MongoCollection[Document]): tools.TickRun = Try {") ->
       "a periodic refresh of an in-memory map: a failed read leaves every entry as it was and the next cycle retries; logged, and the run is TickRun.Incomplete",
-    ("common/src/main/scala/services/UptimeSync.scala", "hydrate",
-      "def hydrate(c: MongoCollection[Document]): Unit = Try {") ->
-      "a boot hydrate of an in-memory map: a failed read leaves it as it was (empty = the documented cold start) and is logged",
     ("common/src/main/scala/services/movies/MongoSlotKeyedRows.scala", "storedRow",
       "Try(Await.result(c.find(Filters.eq(\"_id\", SlotKeyed.idOf(filmId, slotKey))).first().toFuture(), 10.seconds)).toOption.flatMap(Option(_))") ->
       "absent and unreadable are both 'cannot prove this write redundant': either way the row is written, the safe direction",

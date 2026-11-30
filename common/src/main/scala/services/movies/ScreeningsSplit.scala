@@ -77,13 +77,17 @@ object ScreeningsSplit {
   def reStitchChecked(screenings: ScreeningsRepository, id: String,
                       data: Map[Source, SourceData]): ReStitched = {
     val (scr, complete) = SlotKeyed.rowsOrNone(screenings.findListedForFilmChecked(id))
-    val stitched = data.map {
+    ReStitched(reStitched(data, scr), scr, complete)
+  }
+
+  /** `data` with each slot stripped of its showtimes (empty, a digest kept) refilled from the film's stored `scr`
+   *  rows, by slot key; a slot with none stored refills empty. */
+  def reStitched(data: Map[Source, SourceData], scr: Map[String, ListedShowtimes]): Map[Source, SourceData] =
+    data.map {
       case (src, sd) if sd.showtimes.isEmpty && sd.showtimesDigest.isDefined =>
         src -> sd.copy(showtimes = scr.get(src.displayName).fold(Seq.empty[Showtime])(_.showtimes))
       case other => other
     }
-    ReStitched(stitched, scr, complete)
-  }
 
   /** The per-slot screening writes needed to turn `before`'s showtimes into
    *  `after`'s: `slotKey -> Some(showtimes)` to upsert, `slotKey -> None` to

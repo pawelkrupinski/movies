@@ -82,37 +82,32 @@ class MonitoringHttpFetch(
     s"$name: $message".take(200)
   }
 
-  protected def around[T](url: String)(call: HttpFetch => T): T = {
-    classify(url) match {
-      case None => call(delegate)
-      case Some(service) =>
-        val started = Stopwatch.start()
-        try {
-          val result = call(delegate)
-          monitor.recordSuccess(service, started.millis)
-          result
-        } catch {
-          case e: Exception => record(service, started.millis, Some(e)); throw e
-        }
+  protected def around[T](url: String)(call: HttpFetch => T): T =
+    classify(url).fold(call(delegate)) { service =>
+      val started = Stopwatch.start()
+      val result  = try Right(call(delegate)) catch { case e: Exception => Left(e) }
+      record(service, started.millis, result.left.toOption)
+      result.fold(throw _, identity)
     }
-  }
 
-  override def getAsync(url: String): CompletableFuture[String] = {
-    classify(url) match {
-      case None => delegate.getAsync(url)
-      case Some(service) =>
-        val started = Stopwatch.start()
-        delegate.getAsync(url).whenComplete((_, exception) => record(service, started.millis, Option(exception).map(unwrap)))
+  override def getAsync(url: String): CompletableFuture[String] =
+    classify(url).fold(delegate.getAsync(url)) { service =>
+      val started = Stopwatch.start()
+      delegate.getAsync(url).whenComplete((_, exception) => record(service, started.millis, Option(exception).map(unwrap)))
     }
-  }
 
   /** One finished call's sample, `millis` after it started: a call abandoned by its caller before the service
    *  answered is none (neither up nor down); a [[isFailure]] is down; anything else -- a reply, or a 404 that
    *  reached the server -- is up. */
-  private def record(service: String, millis: Long, failure: Option[Throwable]): Unit = failure match {
-    case Some(e) if CallerCancelled(e) => ()
-    case Some(e) if isFailure(e)       => monitor.recordFailure(service, errorDescription(e))
-    case _                             => monitor.recordSuccess(service, millis)
+  private def record(service: String, millis: Long, failure: Option[Throwable]): Unit =
+    sampleOf(millis, failure).foreach(_.fold(monitor.recordFailure(service, _), monitor.recordSuccess(service, _)))
+
+  /** The sample of a call that finished `millis` after it started: none when its caller abandoned it, a failure's
+   *  description (Left) when [[isFailure]], else its time (Right). */
+  private def sampleOf(millis: Long, failure: Option[Throwable]): Option[Either[String, Long]] = failure match {
+    case Some(e) if CallerCancelled(e) => None
+    case Some(e) if isFailure(e)       => Some(Left(errorDescription(e)))
+    case _                             => Some(Right(millis))
   }
 
   private def unwrap(exception: Throwable): Throwable = exception match {

@@ -11,4 +11,10 @@ object MongoErrors {
    *  `services.schedule.MongoScheduledRunStore`. */
   def isDuplicateKey(exception: MongoWriteException): Boolean =
     Option(exception.getError).exists(_.getCode == 11000)
+
+  /** `write`'s answer, or None when it lost a unique key to another writer ([[isDuplicateKey]]): a claim's insert
+   *  answering whether it won as a value. Any other failure is thrown. */
+  def unlessDuplicateKey[A](write: => A): Option[A] =
+    try Some(write)
+    catch { case duplicate: MongoWriteException if isDuplicateKey(duplicate) => None }
 }

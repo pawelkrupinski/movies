@@ -170,23 +170,21 @@ class WebReadModel(
     // for bytes identical to those already held. These are pure case classes
     // with no timestamp, so structural equality is exactly the question "would
     // any client see different bytes?".
-    if (!previous.contains(m)) {
-      // A film ENTERING the corpus, or changing its slug key, reshuffles addresses
-      // corpus-wide (see [[ReadModelStamps]]'s floor).
-      if (!previous.exists(slugKey(_) == slugKey(m))) stamps.touchEveryCity()
-      // A blurb that landed for ONE city is one city's change. `synopsisFor`
-      // reads that city's `synopsisByCity` entry and falls back to the
-      // city-independent `synopsis` only when it has none, so when the document
-      // differs in NOTHING ELSE, exactly the cities whose entry moved render
-      // different bytes -- including one whose entry was removed, which now
-      // falls back. Everything else (a rating, a poster, the fallback synopsis)
-      // reaches every city screening the film.
-      else previous match {
-        case Some(p) if differsOnlyInSynopsisByCity(p, m) => citiesWithChangedSynopsis(p, m).foreach(stamps.touchCity)
-        case _                                            => citiesScreening(m._id).foreach(stamps.touchCity)
-      }
-    }
+    upsertTouches(previous, m).fold(stamps.touchEveryCity())(_.foreach(stamps.touchCity))
   }
+
+  /** The cities whose pages `m`'s upsert over `previous` changes: none when nothing changed, every city (None) when a
+   *  film ENTERS the corpus or changes its slug key -- that reshuffles addresses corpus-wide (see
+   *  [[ReadModelStamps]]'s floor). A blurb that landed for ONE city is one city's change. `synopsisFor` reads that
+   *  city's `synopsisByCity` entry and falls back to the city-independent `synopsis` only when it has none, so when
+   *  the document differs in NOTHING ELSE, exactly the cities whose entry moved render different bytes -- including
+   *  one whose entry was removed, which now falls back. Everything else (a rating, a poster, the fallback synopsis)
+   *  reaches every city screening the film. */
+  private def upsertTouches(previous: Option[ResolvedMovie], m: ResolvedMovie): Option[Seq[String]] =
+    if (previous.contains(m)) Some(Nil)
+    else previous.filter(slugKey(_) == slugKey(m)).map { p =>
+      if (differsOnlyInSynopsisByCity(p, m)) citiesWithChangedSynopsis(p, m) else citiesScreening(m._id)
+    }
 
   private[readmodel] def applyMovieDelete(id: String): Unit = {
     // Only a film we actually held frees a slug for a namesake in another city.

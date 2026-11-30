@@ -33,26 +33,25 @@ final class DatabaseOwner(database: MongoDatabase) {
    *  at once exactly one insert lands. Reading first let both see an unowned database
    *  and both stamp it, the second overwriting the first while the first kept running. */
   def claim(country: Country): Unit = {
-    val stamped = scala.util.Try(Await.result(owners.insertOne(
+    MongoErrors.unlessDuplicateKey(Await.result(owners.insertOne(  // a duplicate is the stamp already there
       Document("_id" -> DatabaseOwner.Id, "country" -> country.code)).toFuture(), 10.seconds))
-    stamped.failed.foreach {
-      case e: com.mongodb.MongoWriteException if MongoErrors.isDuplicateKey(e) => () // already stamped
-      case e                                                                  => throw e
-    }
-    owner() match {
-      case Some(other) if other != country.code =>
-        throw new DatabaseOwnershipConflict(
-          s"database '${database.name}' belongs to country '$other', refusing to run '${country.code}' on it: " +
-            "two countries on one database prune each other's read model. Unset MONGODB_DB or point it at " +
-            s"'${country.mongoDb}'.")
-      case _ => ()
-    }
+    DatabaseOwner.refusal(database.name, country, owner()).foreach(throw _)
   }
 }
 
 object DatabaseOwner {
   val Collection = "database_owner"
   val Id         = "owner"
+
+  /** The conflict of running `country` on the database `name` that `owner` has stamped: None when it is unstamped or
+   *  `country`'s own. */
+  def refusal(name: String, country: Country, owner: Option[String]): Option[DatabaseOwnershipConflict] =
+    owner.filter(_ != country.code).map { other =>
+      new DatabaseOwnershipConflict(
+        s"database '$name' belongs to country '$other', refusing to run '${country.code}' on it: " +
+          "two countries on one database prune each other's read model. Unset MONGODB_DB or point it at " +
+          s"'${country.mongoDb}'.")
+    }
 
   /** The [[MongoConnection]] `onConnected` hook of a writer of `country`'s corpus: claim the database for it. */
   def claimFor(country: Country): MongoDatabase => Unit = new DatabaseOwner(_).claim(country)

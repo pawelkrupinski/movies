@@ -7,7 +7,6 @@ import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
-import com.mongodb.MongoWriteException
 import org.bson.{BsonDocument, BsonValue}
 import org.mongodb.scala.model.{BulkWriteOptions, InsertManyOptions, Filters, FindOneAndUpdateOptions, IndexOptions, Indexes, PushOptions, ReplaceOneModel,
   ReplaceOptions, ReturnDocument, Sorts, UpdateOptions, Updates}
@@ -99,8 +98,7 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
     }
 
   def insert(document: BsonDocument): Boolean =
-    try { written(await(collection.insertOne(document).toFuture())); true }
-    catch { case duplicate: MongoWriteException if tools.MongoErrors.isDuplicateKey(duplicate) => false }
+    MongoErrors.unlessDuplicateKey(written(await(collection.insertOne(document).toFuture()))).isDefined
 
   def take(id: BsonValue): Option[BsonDocument] = written(await(collection.findOneAndDelete(byId(id)).toFutureOption()))
 

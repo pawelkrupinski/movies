@@ -33,29 +33,11 @@ private[services] final class UptimeSync(
    *  not with the full 24h of retained history. [[tools.TickRun.Incomplete]] when the read failed (logged). */
   def poll(c: MongoCollection[Document]): tools.TickRun = Try {
     val documents = Await.result(c.find(pollFilter(clock.millis())).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
-    documents.foreach { document =>
-      for {
-        service    <- Option(document.getString("service"))
-        bucketDate <- Option(document.getDate("bucket"))
-      } {
-        val timestamp = bucketTimestamp(bucketDate.getTime)
-        // Don't clobber a bucket this process has un-flushed local changes for
-        // (its own recorded services, e.g. web's OAuth fetches) — the next flush
-        // will reconcile it. External (worker) buckets are never locally dirty.
-        val locallyDirty = Option(buckets.get(service)).flatMap(b => Option(b.get(timestamp))).exists(_.dirty.get())
-        if (!locallyDirty)
-          applyExternalUpdate(
-            service, bucketDate.getTime,
-            document.getInteger("successes", 0),
-            document.getInteger("failures", 0),
-            document.getInteger("zeroes", 0),
-            Try(document.get("durationSumMs").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),
-            document.getInteger("durationCount", 0),
-            Try(document.getList("errors", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),
-            flag(document, "fallback"),
-            flag(document, "thin")
-          )
-      }
+    // Don't clobber a bucket this process has un-flushed local changes for (its own recorded services, e.g. web's
+    // OAuth fetches) — the next flush will reconcile it. External (worker) buckets are never locally dirty.
+    documents.flatMap(storedBucket).filterNot(locallyDirty).foreach { stored =>
+      applyExternalUpdate(stored.service, stored.at, stored.successes, stored.failures, stored.zeroes,
+        stored.durationSumMs, stored.durationCount, stored.errors, stored.fallback, stored.thin)
     }
   }.fold(exception => { logger.warn(s"Uptime poll failed: ${exception.getMessage}"); tools.TickRun.Incomplete },
     _ => tools.TickRun.Completed)
@@ -73,28 +55,28 @@ private[services] final class UptimeSync(
     val documents = RetryWithBackoff("Uptime hydrate", maxAttempts = HydrateMaxAttempts, initialBackoff = HydrateRetryBackoff) {
       Await.result(c.find(hydrateFilter(clock.millis())).batchSize(tools.MongoReplies.Default).toFuture(), HydrateTimeout)
     }
-    var count = 0
-    documents.foreach { document =>
-      for {
-        service <- Option(document.getString("service"))
-        bucketDate <- Option(document.getDate("bucket"))
-      } {
-        val bucket = bucketAt(bucketsOf(buckets, service), bucketTimestamp(bucketDate.getTime))
-        bucket.successes.addAndGet(document.getInteger("successes", 0))
-        bucket.failures.addAndGet(document.getInteger("failures", 0))
-        bucket.zeroes.addAndGet(document.getInteger("zeroes", 0))
-        bucket.durationSumMs.addAndGet(Try(document.get("durationSumMs").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L))
-        bucket.durationCount.addAndGet(document.getInteger("durationCount", 0))
-        Try(document.getList("errors", classOf[String])).toOption.foreach { errs =>
-          errs.asScala.take(MaxErrorsPerBucket).foreach(bucket.errors.add)
-        }
-        if (flag(document, "fallback")) bucket.fallback.set(true)
-        if (flag(document, "thin")) bucket.thin.set(true)
-        count += 1
-      }
-    }
-    if (count > 0) logger.info(s"Hydrated $count uptime bucket(s) from Mongo.")
-  }.recover { case exception => logger.warn(s"Uptime hydrate failed after $HydrateMaxAttempts attempts: ${exception.getMessage}") }
+    val stored = documents.flatMap(storedBucket)
+    stored.foreach(added)
+    if (stored.nonEmpty) logger.info(s"Hydrated ${stored.size} uptime bucket(s) from Mongo.")
+  }.failed.foreach(exception => logger.warn(s"Uptime hydrate failed after $HydrateMaxAttempts attempts: ${exception.getMessage}"))
+
+  /** Whether this process holds un-flushed local changes to `stored`'s bucket. */
+  private def locallyDirty(stored: StoredBucket): Boolean =
+    Option(buckets.get(stored.service)).flatMap(b => Option(b.get(bucketTimestamp(stored.at)))).exists(_.dirty.get())
+
+  /** A stored bucket ADDED to this process's own: the boot hydrate merges additively, so records arriving mid-hydrate
+   *  are kept. */
+  private def added(stored: StoredBucket): Unit = {
+    val bucket = bucketAt(bucketsOf(buckets, stored.service), bucketTimestamp(stored.at))
+    bucket.successes.addAndGet(stored.successes)
+    bucket.failures.addAndGet(stored.failures)
+    bucket.zeroes.addAndGet(stored.zeroes)
+    bucket.durationSumMs.addAndGet(stored.durationSumMs)
+    bucket.durationCount.addAndGet(stored.durationCount)
+    stored.errors.take(MaxErrorsPerBucket).foreach(bucket.errors.add)
+    if (stored.fallback) bucket.fallback.set(true)
+    if (stored.thin) bucket.thin.set(true)
+  }
 
   /** Merge a bucket post-image that originated in another process (the worker),
    *  read by the poller. The snapshot carries the CUMULATIVE totals for that
@@ -136,6 +118,25 @@ private[services] final class UptimeSync(
 
 private[services] object UptimeSync {
   import UptimeMonitor._
+
+  /** One `uptimeBuckets` document as read: its service, its bucket's raw time and its cumulative counts. */
+  final case class StoredBucket(service: String, at: Long, successes: Int, failures: Int, zeroes: Int, durationSumMs: Long,
+                                durationCount: Int, errors: Seq[String], fallback: Boolean, thin: Boolean)
+
+  /** `document` read as a [[StoredBucket]]: None without a service or a bucket time. */
+  def storedBucket(document: Document): Option[StoredBucket] =
+    for {
+      service    <- Option(document.getString("service"))
+      bucketDate <- Option(document.getDate("bucket"))
+    } yield StoredBucket(service, bucketDate.getTime,
+      document.getInteger("successes", 0),
+      document.getInteger("failures", 0),
+      document.getInteger("zeroes", 0),
+      Try(document.get("durationSumMs").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),
+      document.getInteger("durationCount", 0),
+      Try(document.getList("errors", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),
+      flag(document, "fallback"),
+      flag(document, "thin"))
 
   /** A bucket's optional boolean marker (`fallback`, `thin`): false when the
    *  document predates the field. */

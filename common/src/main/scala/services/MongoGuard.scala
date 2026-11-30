@@ -3,7 +3,6 @@ package services
 import scala.concurrent.Await
 import scala.concurrent.duration.FiniteDuration
 
-import com.mongodb.MongoWriteException
 import com.mongodb.client.model.{ReplaceOptions, UpdateOptions}
 import org.bson.conversions.Bson
 import org.bson.{BsonDocument, BsonValue}
@@ -55,10 +54,5 @@ object MongoGuard {
     landed(MongoWriteErrors.counted(collection)(Await.result(collection.replaceOne(guard, document, new ReplaceOptions().upsert(insert)).toFuture(), timeout)))
 
   private def landed(write: => com.mongodb.client.result.UpdateResult): Boolean =
-    try {
-      val result = write
-      result.getMatchedCount > 0 || result.getUpsertedId != null
-    } catch {
-      case duplicate: MongoWriteException if MongoErrors.isDuplicateKey(duplicate) => false
-    }
+    MongoErrors.unlessDuplicateKey(write).exists(result => result.getMatchedCount > 0 || result.getUpsertedId != null)
 }

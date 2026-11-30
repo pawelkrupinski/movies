@@ -113,4 +113,14 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     token.openFrom() shouldBe ChangeStreamResumeToken.Position.At(None)
     token.openFrom() shouldBe ChangeStreamResumeToken.Position.Deferred   // a fresh run of deferrals for the next open
   }
+
+  "ChangeStreamResumeToken.opening" should "decide the open from the read and the deferrals so far alone" in {
+    import ChangeStreamResumeToken.{Opening, Position}
+    val saved  = new BsonDocument("_data", new BsonString("saved"))
+    val failed = tools.ReadOutcome.fromFailure(new java.io.IOException("down"))
+    ChangeStreamResumeToken.opening(tools.ReadOutcome.Answered(saved), 2, "movies") shouldBe Opening(Position.At(Some(saved)), 0, None)
+    ChangeStreamResumeToken.opening(failed, 0, "movies") should matchPattern { case Opening(Position.Deferred, 1, Some(_)) => }
+    ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, "movies") should
+      matchPattern { case Opening(Position.At(None), 0, Some(_)) => }
+  }
 }

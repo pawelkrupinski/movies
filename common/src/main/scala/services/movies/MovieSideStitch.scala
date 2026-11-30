@@ -32,31 +32,24 @@ final class MovieSideStitch(
   def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = {
     val names = cinemas.map(_.displayName)
     for {
-      sl                        <- slots
-      sc                        <- screenings
-      slotRows                  <- sl.findAtCinemasChecked(filmId, names).answered
-      showtimeRows              <- sc.findAtCinemasChecked(filmId, names).answered
-      if covered(filmId, showtimeRows.keySet, slotRows.keySet)
-      placed                     = slotRows.toSeq.map { case (key, slot) => Source.byWireKey(key).collect {
-                                     case showing: models.CinemaShowing if cinemas(showing.cinema) => showing -> slot } }
-      if placed.forall(_.isDefined)
-    } yield {
-      val stitched = ScreeningsSplit.stitch(placed.flatten.toMap[Source, SourceData], showtimeRows)
-      VenueSlots(FilmId(filmId), cinemas.map(cinema => cinema -> stitched.toSeq.collect {
-        case (showing: models.CinemaShowing, slot) if showing.cinema == cinema => showing -> slot }).toMap)
-    }
+      sl           <- slots
+      sc           <- screenings
+      slotRows     <- sl.findAtCinemasChecked(filmId, names).answered
+      showtimeRows <- sc.findAtCinemasChecked(filmId, names).answered
+      _             = reportUncovered(filmId, showtimeRows.keySet, slotRows.keySet)
+      venueSlots   <- MovieSideStitch.venueSlots(FilmId(filmId), cinemas, slotRows, showtimeRows)
+    } yield venueSlots
   }
 
-  /** Whether every showtimes row has a slot row beside it — logging, when not, which keys lack one and
-   *  which slot keys the film does have, so a write path that leaves showtimes without slots (or files
-   *  the two under different keys) can be named from the log. A few a day at most. */
-  private def covered(filmId: String, showtimeKeys: Set[String], slotKeys: Set[String]): Boolean = {
+  /** Log, when some showtimes row has no slot row beside it, which keys lack one and which slot keys the film does
+   *  have, so a write path that leaves showtimes without slots (or files the two under different keys) can be named
+   *  from the log. A few a day at most. */
+  private def reportUncovered(filmId: String, showtimeKeys: Set[String], slotKeys: Set[String]): Unit = {
     val orphans = showtimeKeys -- slotKeys
     if (orphans.nonEmpty)
       logger.info(s"MovieRepository.readVenues: film $filmId has showtimes without a slot row at " +
         s"${orphans.toSeq.sorted.map(_.replace('\u241f', '|')).mkString(", ")}; slot rows there: " +
         s"${slotKeys.toSeq.sorted.map(_.replace('\u241f', '|')).mkString(", ")}")
-    orphans.isEmpty
   }
 
   /** Union a row's stored `movie_slots` rows with whatever its `movies` document still
@@ -129,6 +122,21 @@ final class MovieSideStitch(
 }
 
 object MovieSideStitch {
+
+  /** The film's slots at `cinemas` stitched from those venues' `slotRows` and `showtimeRows` ([[VenueSlots]]). None
+   *  when a showtimes row has no slot row beside it (a whole-film read would take that slot from the `movies`
+   *  document, which a venue read does not read) or a slot key names no per-title venue slot at `cinemas`. */
+  def venueSlots(filmId: FilmId, cinemas: Set[models.Cinema], slotRows: Map[String, SourceData],
+                 showtimeRows: Map[String, Seq[Showtime]]): Option[VenueSlots] = {
+    val placed = slotRows.toSeq.map { (key, slot) =>
+      Source.byWireKey(key).collect { case showing: models.CinemaShowing if cinemas(showing.cinema) => showing -> slot }
+    }
+    Option.when(showtimeRows.keySet.subsetOf(slotRows.keySet) && placed.forall(_.isDefined)) {
+      val stitched = ScreeningsSplit.stitch(placed.flatten.toMap[Source, SourceData], showtimeRows)
+      VenueSlots(filmId, cinemas.map(cinema => cinema -> stitched.toSeq.collect {
+        case (showing: models.CinemaShowing, slot) if showing.cinema == cinema => showing -> slot }).toMap)
+    }
+  }
   /** A read of a side collection that may not be wired: an unwired one answers empty, a failed read None. */
   def read[R, A](repository: Option[R])(rows: R => tools.ReadOutcome[Map[String, A]]): Option[Map[String, A]] =
     repository.fold(Option(Map.empty[String, A]))(rows(_).answered)
