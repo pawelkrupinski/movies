@@ -39,7 +39,7 @@ in_tunnel() { bash -c '. "'"$HERE"'/prod-tunnel.sh"; '"$1"; }
 out="$(in_tunnel '
   p=$(prod_tunnel_free_port); echo "free=$p"
   echo "pinned=$(PROD_TUNNEL_PORT=27555 prod_tunnel_free_port)"
-  python3 -c "import socket, sys, time; s = socket.socket(); s.bind((\"127.0.0.1\", int(sys.argv[1]))); s.listen(1); print(\"up\", flush=True); time.sleep(20)" "$p" > "'"$scratch"'/listener" &
+  python3 -c "import socket, sys, time; s = socket.socket(); s.bind((\"127.0.0.1\", int(sys.argv[1]))); s.listen(128); print(\"up\", flush=True); time.sleep(20)" "$p" > "'"$scratch"'/listener" &
   listener=$!
   . "'"$REPO_ROOT"'/scripts/shell-spec.sh"; wait_until "the listener is bound" grep -q up "'"$scratch"'/listener"
   echo "skipped=$(prod_tunnel_free_port) taken=$p"; kill "$listener" 2>/dev/null
@@ -48,7 +48,11 @@ val() { printf '%s\n' "$out" | sed -n "s/.*$1=\([^ ]*\).*/\1/p" | head -1; }
 port="$(val free)"
 check "the default port is a free one in 27100-27899, not 27017" "yes" "$([ "$port" -ge 27100 ] && [ "$port" -lt 27900 ] && echo yes || echo no)"
 check "a pinned PROD_TUNNEL_PORT wins" "27555" "$(val pinned)"
-check "a port something already accepts on is skipped" "$((port + 1))" "$(val skipped)"
+# Neither the next port nor a backlog of one: under a parallel run another copy may hold port+1, and its probes, queued
+# unaccepted on a listen(1) listener, made this one's probe reset and read the held port as free (2026-11-30).
+skipped="$(val skipped)"
+check "a port something already accepts on is skipped" "yes" \
+  "$([ "$skipped" != "$port" ] && [ "$skipped" -ge 27100 ] && [ "$skipped" -lt 27900 ] && echo yes || echo "no ($skipped)")"
 check "the URI names the same port the tunnel will take" "mongodb://u:p@127.0.0.1:$port/kinowo?directConnection=true" "$(val uri)"
 
 # Two callers at once: B opens its own forward while A's is up, and A closing cuts nothing of B's.
