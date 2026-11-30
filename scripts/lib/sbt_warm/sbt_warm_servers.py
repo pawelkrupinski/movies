@@ -3,6 +3,7 @@ checkout's sbt servers by their working directory, stopping them and their keepe
 shutdown`, which reaches whatever server active.json names --, and recording every stop in $State/stops.log."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import glob
 import os
@@ -10,7 +11,9 @@ import re
 import signal
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Protocol
+from typing import Callable, Dict, List, Optional, Protocol, Tuple
+
+import atomic
 
 from processes import machine
 import ps_table
@@ -86,10 +89,8 @@ def own_args() -> str:
 
 
 def physical(path: str) -> str:
-    try:
-        return os.path.realpath(path) if os.path.isdir(path) else ""
-    except OSError:
-        return ""
+    """The directory's real path; "" when `path` is no directory (gone, or never one)."""
+    return os.path.realpath(path) if os.path.isdir(path) else ""
 
 
 @dataclass(frozen=True)
@@ -117,10 +118,94 @@ def read(path: str) -> str:
 
 def remove(*paths: str) -> None:
     for path in paths:
-        try:
+        with contextlib.suppress(OSError):
             os.remove(path)
-        except OSError:
-            pass
+
+
+def write(path: str, text: str) -> None:
+    with open(path, "w") as f:
+        f.write(text + "\n")
+
+
+def append(path: str, line: str) -> None:
+    with open(path, "a") as f:
+        f.write(line + "\n")
+
+
+def runnable(path: str) -> bool:
+    return os.access(path, os.X_OK)
+
+
+def touch(path: str) -> None:
+    with open(path, "a"):
+        pass
+    os.utime(path)
+
+
+def read_lines(paths: List[str]) -> List[str]:
+    return [line for path in paths for line in read(path).splitlines()]
+
+
+def records(prefix: str) -> List[str]:
+    """Every record of a checkout: <state>/<key>.*"""
+    return glob.glob(glob.escape(prefix) + ".*")
+
+
+def existing(paths: List[str]) -> List[str]:
+    return list(filter(os.path.exists, paths))
+
+
+def append_kept(path: str, line: str) -> None:
+    """`line` appended to the log `path`, cut to its last STOPS_CUT lines once past STOPS_KEPT."""
+    with open(path, "a") as f:
+        f.write(line)
+    cut = kept_lines(read(path).splitlines())
+    if cut is not None:
+        atomic.write_text(path, "\n".join(cut) + "\n")
+
+
+def kept_lines(lines: List[str]) -> Optional[List[str]]:
+    """The stops log's lines once cut (its last STOPS_CUT, past STOPS_KEPT); None when it is kept whole."""
+    return lines[-STOPS_CUT:] if len(lines) > STOPS_KEPT else None
+
+
+def stop_said(what: str, pid: int, checkout: str, why: str) -> str:
+    said = f"server pid {pid} of {checkout} vanished" if what == "vanished" else f"stopped the {what} of {checkout} (pid {pid})"
+    return f"{said}: {why}"
+
+
+def vanished_why(pid: int, root: str, stops: List[str], reaper: List[str], crashes: List[str]) -> Optional[str]:
+    """Why the server `pid` of `root` ended, said from the stops log's last 200 lines (one naming it: None, its stop is
+    recorded), the reaper logs' last two lines naming it, and the crash files and heap dumps found."""
+    if any(f" pid={pid} checkout={root} " in line for line in stops[-200:]):
+        return None
+    hits = [line for line in reaper if re.search(r" pid=%d |killed [a-z -]+ pid %d " % (pid, pid), line)]
+    found = "".join(line + " " for line in hits[-2:]) + "".join(path + " " for path in crashes)
+    return "ended without sbt-warm stopping it; " + (found or "no reaper kill, crash file or heap dump names it")
+
+
+def crash_files(pid: int, root: str) -> List[str]:
+    """What a crashed server `pid` of `root` leaves: its hs_err files and the heap dumps under target/."""
+    return existing([os.path.join(root, f"hs_err_pid{pid}.log"), *sorted(glob.glob(os.path.join(root, "target/oom-*"))),
+                     os.path.join(os.path.expanduser("~"), f"hs_err_pid{pid}.log")])
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A registered checkout ($State/<key>.root): its prefix, the root it names, that root's real path ("" when gone),
+    the server pid its .pid names, and how long ago it was last used (None: never)."""
+    prefix: str
+    root: str
+    physical: str
+    pid: Optional[int]
+    unused: Optional[float]
+
+
+def reaped(marks: List[Mark], idle_minutes: Optional[float]) -> Tuple[List[Mark], List[Mark]]:
+    """The marks to reap: those whose checkout is gone, and (with `idle_minutes`) those unused for longer."""
+    gone = [m for m in marks if not m.physical]
+    idle = [m for m in marks if m.physical and idle_minutes is not None and stale(m.unused, idle_minutes)]
+    return gone, idle
 
 
 class Servers:
@@ -151,16 +236,8 @@ class Servers:
 
     def record(self, what: str, pid: int, checkout: str, why: str) -> None:
         stamp = self.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(self.stops_log, "a") as f:
-            f.write(f'{stamp} {what} pid={pid} checkout={checkout} why="{why}" by={self.stopper()}\n')
-        with open(self.stops_log) as f:
-            lines = f.readlines()
-        if len(lines) > STOPS_KEPT:
-            with open(self.stops_log + ".tmp", "w") as f:
-                f.writelines(lines[-STOPS_CUT:])
-            os.replace(self.stops_log + ".tmp", self.stops_log)
-        said = f"server pid {pid} of {checkout} vanished" if what == "vanished" else f"stopped the {what} of {checkout} (pid {pid})"
-        self.say(f"{said}: {why}")
+        append_kept(self.stops_log, f'{stamp} {what} pid={pid} checkout={checkout} why="{why}" by={self.stopper()}\n')
+        self.say(stop_said(what, pid, checkout, why))
 
     def stop(self, pid: int, checkout: str, why: str, kill: bool = False) -> bool:
         """The server `pid` of `checkout` signalled (TERM, or KILL), recorded; false when it could not be."""
@@ -251,45 +328,52 @@ class Servers:
         """Whether `pid` is an sbt server whose checkout directory is gone (a pid file outlives its process)."""
         if "--detach-stdio" not in self.procs.args(pid):
             return False
-        cwd = self.procs.cwds([pid]).get(pid, "")
-        return not cwd or not os.path.isdir(cwd)
+        return not physical(self.procs.cwds([pid]).get(pid, ""))
 
     def reap(self, idle_minutes: Optional[float]) -> None:
         """The server of every registered checkout that is gone stopped (with `idle_minutes`, every one unused that
         long too)."""
-        for mark in sorted(glob.glob(os.path.join(self.state, "*.root"))):
-            prefix = mark[: -len(".root")]
-            root = read(mark)
-            if not os.path.isdir(root):
-                pid = read(prefix + ".pid")
-                if pid.isdigit() and self.of_removed_checkout(int(pid)):
-                    self.stop(int(pid), root, "its checkout was removed (reap)")
-                remove(*glob.glob(glob.escape(prefix) + ".*"))
-            elif idle_minutes is not None and older_than(prefix + ".used", idle_minutes, self.now):
-                checkout = Checkout(physical(root), os.path.basename(prefix), self.state)
-                self.stop_checkout(checkout, checkout.root, f"idle past {idle_minutes:g} minutes (--reap)")
+        gone, idle = reaped(self.marks(), idle_minutes)
+        for mark in gone:
+            self.forget(mark)
+        for mark in idle:
+            checkout = Checkout(mark.physical, os.path.basename(mark.prefix), self.state)
+            self.stop_checkout(checkout, checkout.root, f"idle past {idle_minutes:g} minutes (--reap)")
+
+    def marks(self) -> List[Mark]:
+        return [self.mark(path[: -len(".root")]) for path in sorted(glob.glob(os.path.join(self.state, "*.root")))]
+
+    def mark(self, prefix: str) -> Mark:
+        root, pid = read(prefix + ".root"), read(prefix + ".pid")
+        return Mark(prefix, root, physical(root), int(pid) if pid.isdigit() else None, unused(prefix + ".used", self.now))
+
+    def forget(self, mark: Mark) -> None:
+        """A gone checkout's records removed, its server stopped first when one still runs there."""
+        if mark.pid is not None and self.of_removed_checkout(mark.pid):
+            self.stop(mark.pid, mark.root, "its checkout was removed (reap)")
+        remove(*records(mark.prefix))
 
     def vanished(self, pid: int, root: str, reaper_logs: List[str]) -> None:
         """The server `pid` its keeper watched has ended: unless the stops log names its stop, a "vanished" line with
         what else might know (the JVM reaper's kill, a crash file, a heap dump)."""
-        recent = read(self.stops_log).splitlines()[-200:]
-        if any(f" pid={pid} checkout={root} " in line for line in recent):
-            return
-        hits = [line for path in reaper_logs for line in read(path).splitlines()
-                if re.search(r" pid=%d |killed [a-z -]+ pid %d " % (pid, pid), line)]
-        found = "".join(line + " " for line in hits[-2:])
-        crashes = [os.path.join(root, f"hs_err_pid{pid}.log"), *sorted(glob.glob(os.path.join(root, "target/oom-*"))),
-                   os.path.join(os.path.expanduser("~"), f"hs_err_pid{pid}.log")]
-        found += "".join(path + " " for path in crashes if os.path.exists(path))
-        self.record("vanished", pid, root, "ended without sbt-warm stopping it; " +
-                    (found or "no reaper kill, crash file or heap dump names it"))
+        why = vanished_why(pid, root, read(self.stops_log).splitlines(), read_lines(reaper_logs), crash_files(pid, root))
+        if why is not None:
+            self.record("vanished", pid, root, why)
+
+
+def unused(path: str, now: Callable[[], datetime.datetime]) -> Optional[float]:
+    """Seconds since `path` was last modified; None when it cannot be read."""
+    try:
+        return now().timestamp() - os.stat(path).st_mtime
+    except OSError:
+        return None
+
+
+def stale(age: Optional[float], minutes: float) -> bool:
+    """Whether an age (seconds; None: unknown) is past `minutes` (`find -mmin +N`: whole minutes, rounded up)."""
+    return age is not None and -(-age // 60) > minutes
 
 
 def older_than(path: str, minutes: float, now: Callable[[], datetime.datetime]) -> bool:
-    """Whether `path` was last modified more than `minutes` ago (`find -mmin +N`: whole minutes, rounded up)."""
-    try:
-        age = now().timestamp() - os.stat(path).st_mtime
-    except OSError:
-        return False
-    whole = -(-age // 60)
-    return whole > minutes
+    """Whether `path` was last modified more than `minutes` ago."""
+    return stale(unused(path, now), minutes)

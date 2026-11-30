@@ -4,11 +4,13 @@ PASS / FAIL / STALLED / TIMEOUT / POLLUTE, sorted by path (agentctl's queuefailu
 the times each PASS took, merged into $RUN_SCRIPT_TESTS_DURATIONS for the next run's longest-first order."""
 from __future__ import annotations
 
+import contextlib
 import os
 import re
-import tempfile
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+import atomic
 
 from script_tests.script_tests_pool import TAIL, Result, failing_cases, kept_log
 
@@ -30,22 +32,25 @@ class Report:
     failed: int = 0
 
     def add(self, index: int, result: Result, log: str) -> None:
+        """A run's row; a failing one's block too, read from its log (which is kept beside the run's logs)."""
+        status, path = result.status(), self.paths[index]
+        if self.counted(index, result):
+            return
+        kept = kept_log(log, self.log_dir, path, self.stamp())
+        self.failures += failure_block(status, path + self.runs[index], result.code, read_lines(log), kept)
+
+    def counted(self, index: int, result: Result) -> bool:
+        """The run's row added: a PASS's time recorded (not under STRESS), a failure counted; whether it passed."""
         status, path = result.status(), self.paths[index]
         floor = " (floor)" if path in self.floor_tests else ""
         self.rows.append("%-7s %4ss  %s%s%s" % (status, result.seconds, path, self.runs[index], floor))
         if status == "PASS":
             if not self.stress:
                 self.seconds[path] = result.seconds
-            return
+            return True
         self.failed += 1
         self.failed_paths.append(path)
-        self.failures.append(f"\n── {status} {path}{self.runs[index]} (exit {result.code}) ──")
-        with open(log, encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-        self.failures += failing_cases(lines) + ["    " + line for line in lines[-TAIL:]]
-        kept = kept_log(log, self.log_dir, path, self.stamp())
-        if kept:
-            self.failures.append(f"    (whole log: {kept})")
+        return False
 
     def pollute(self, path: str, lines: Sequence[str]) -> None:
         """A test that left paths in the checkout: its row says so, and a block names each path."""
@@ -70,17 +75,33 @@ class Report:
         return [f"STRESS  {p}: {self.failed_paths.count(p)} of {self.stress} run(s) failed" for p in self.paths[:tests]]
 
 
-def recorded(durations: str) -> Dict[str, int]:
-    out: Dict[str, int] = {}
+def failure_block(status: str, run: str, code: int, lines: Sequence[str], kept: Optional[str]) -> List[str]:
+    """A failing run's block: its heading, its failing cases from the whole log, the log's last lines, where it is kept."""
+    block = [f"\n── {status} {run} (exit {code}) ──", *failing_cases(lines), *("    " + line for line in lines[-TAIL:])]
+    return block + ([f"    (whole log: {kept})"] if kept else [])
+
+
+def read_lines(path: str) -> List[str]:
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read().splitlines()
+
+
+def read_or_empty(path: str) -> str:
     try:
-        with open(durations) as f:
-            for line in f.read().splitlines():
-                path, _, secs = line.partition("\t")
-                if secs.isdigit():
-                    out[path] = int(secs)
+        with open(path) as f:
+            return f.read()
     except OSError:
-        pass
-    return out
+        return ""
+
+
+def parsed_times(text: str) -> Dict[str, int]:
+    """The durations cache's rows, `<path>\t<seconds>`; a row with no whole seconds left out."""
+    rows = (line.partition("\t") for line in text.splitlines())
+    return {path: int(secs) for path, _, secs in rows if secs.isdigit()}
+
+
+def recorded(durations: str) -> Dict[str, int]:
+    return parsed_times(read_or_empty(durations))
 
 
 def longest_first(root: str, paths: Sequence[str], durations: str) -> List[str]:
@@ -94,25 +115,18 @@ def longest_first(root: str, paths: Sequence[str], durations: str) -> List[str]:
     return sorted(paths, key=key)
 
 
+def merged_times(cached: str, seconds: Dict[str, int]) -> str:
+    """The cache's text with this run's times: theirs replace a row's, the other rows stay after them."""
+    rows = [f"{p}\t{s}" for p, s in seconds.items()]
+    rows += [line for line in cached.splitlines() if line.partition("\t")[0] not in seconds]
+    return "".join(row + "\n" for row in rows)
+
+
 def keep_times(durations: str, seconds: Dict[str, int]) -> None:
-    """This run's times kept: the cache's other rows stay, these replace theirs; written aside and renamed in."""
-    if not seconds:
-        return
-    try:
-        os.makedirs(os.path.dirname(durations) or ".", exist_ok=True)
-        rows = [f"{p}\t{s}" for p, s in seconds.items()]
-        try:
-            with open(durations) as f:
-                rows += [line for line in f.read().splitlines() if line.partition("\t")[0] not in seconds]
-        except OSError:
-            pass
-        handle, temporary = tempfile.mkstemp(prefix=os.path.basename(durations) + ".",
-                                             dir=os.path.dirname(durations) or ".")
-        with os.fdopen(handle, "w") as f:
-            f.write("".join(row + "\n" for row in rows))
-        os.replace(temporary, durations)
-    except OSError:
-        pass
+    """This run's times kept (none: the cache untouched): written aside and renamed in; a failing write is no error."""
+    if seconds:
+        with contextlib.suppress(OSError):
+            atomic.write_text(durations, merged_times(read_or_empty(durations), seconds))
 
 
 def floor_block(findings: Sequence[str], bash: str) -> List[str]:

@@ -89,14 +89,14 @@ class Run:
     def squash_guard(self) -> None:
         """THE SQUASH GUARD: agentctl refuses a push to main returning files to an older main (where it is installed)."""
         agentctl = f"{self.env.get('HOME', '')}/bin/agentctl"
-        if self.push.to_main and os.access(agentctl, os.X_OK):
-            remote = self.args[0] if self.args else "origin"
-            url = self.args[1] if len(self.args) > 1 else ""
+        if self.push.to_main and where.runnable(agentctl):
             self.say.flush()
-            code = machine.run([agentctl, "prepush-check", "--hook", remote, url],
-                               machine.Ran(self.repo.cwd, self.env), self.push.pushed)[0]
-            if code != 0:
+            if self.squash_check(agentctl) != 0:
                 raise Ended(1)
+
+    def squash_check(self, agentctl: str) -> int:
+        return machine.run([agentctl, "prepush-check", "--hook", *remote_and_url(self.args)],
+                           machine.Ran(self.repo.cwd, self.env), self.push.pushed)[0]
 
     def nothing_pushed(self) -> None:
         if self.push.ranges:
@@ -188,14 +188,22 @@ class Run:
         self.state["scripttests_readers"] = ""
         if not self.push.verify_only:
             return
-        runner = "scripts/run-script-tests"
-        if "scripttests" not in self.checks and self.paths and "--readers" in self.files.read_text_or(runner, ""):
-            globs = machine.output([runner, "--reads"], cwd=self.repo.cwd, env=self.env)[1].split("\n")
-            if pushed.readers_selected(globs, self.paths):
-                self.state["scripttests_readers"] = "1"
-                self.checks.append("scripttests")
+        if self.readers_hold():
+            self.state["scripttests_readers"] = "1"
+            self.checks.append("scripttests")
         if self.ask("--unit-plan", self.paths) and "sbt" not in self.checks:
             self.checks.insert(0, "sbt")
+
+    def readers_hold(self) -> bool:
+        """Whether a changed path is one a REPO-WIDE self-test reads (run-script-tests --reads: their globs), when the
+        script tests are not run anyway."""
+        runner = "scripts/run-script-tests"
+        if "scripttests" in self.checks or not self.paths or "--readers" not in self.files.read_text_or(runner, ""):
+            return False
+        return pushed.readers_selected(self.reader_globs(runner), self.paths)
+
+    def reader_globs(self, runner: str) -> List[str]:
+        return machine.output([runner, "--reads"], cwd=self.repo.cwd, env=self.env)[1].split("\n")
 
     def drift_check(self) -> None:
         claims = pushed.drift_claims(self.repo, self.say, self.files.is_file, self.push, self.drift)
@@ -326,8 +334,12 @@ class Run:
         return 0
 
     def store(self, key: Optional[str]) -> None:
-        folder = self.reuse_dir()
-        if not key or machine.output(["mkdir", "-p", folder])[0] != 0:
+        if key:
+            self.record_pass(self.reuse_dir(), key)
+
+    def record_pass(self, folder: str, key: str) -> None:
+        """This pass kept under `key` (stamped with the time and the head), and passes older than 14 days dropped."""
+        if machine.output(["mkdir", "-p", folder])[0] != 0:
             return
         when = machine.output(["date", "-u", "+%Y-%m-%dT%H:%MZ"])[1].strip()
         self.files.replace_text(f"{folder}/{key}", f"{when} ({self.head[:9]})\n")
@@ -362,8 +374,16 @@ class Run:
 
     def finish(self, at_start: str) -> None:
         where.on_exit(self.repo, self.say, self.tree, "identity" in self.checks, at_start)
-        if not self.keep_tmp and self.tmp:
+        if self.temporary_left():
             machine.output(["rm", "-rf", self.tmp])
+
+    def temporary_left(self) -> bool:
+        return bool(self.tmp) and not self.keep_tmp
+
+
+def remote_and_url(args: Sequence[str]) -> List[str]:
+    """The remote and URL git hands the hook (`origin` and none when it hands none)."""
+    return [args[0] if args else "origin", args[1] if len(args) > 1 else ""]
 
 
 def main(hook: str, args: List[str], env: MutableMapping[str, str], stdin: IO[str], out: IO[str],

@@ -64,11 +64,17 @@ class Client:
         """Whether the client still runs: an ended one not yet waited for (a zombie) does not."""
         return self.proc is not None and self.proc.poll() is None
 
+    def own_tree(self) -> List[int]:
+        """The client's own process tree (none before it started)."""
+        return machine.tree_pids(self.proc.pid) if self.proc is not None else []
+
+    def signal_own(self, signum: int) -> None:
+        signal_all(self.own_tree(), signum)
+
     def tree(self) -> List[int]:
         """The client's and the server's process trees."""
-        pids = machine.tree_pids(self.proc.pid) if self.proc is not None else []
         server = self.servers.pid(self.root)
-        return pids + (machine.tree_pids(server) if server is not None else [])
+        return self.own_tree() + (machine.tree_pids(server) if server is not None else [])
 
     def tree_state(self) -> str:
         """The client's and server's processes as one line (pid, state, CPU time, command)."""

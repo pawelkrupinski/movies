@@ -37,12 +37,21 @@ def keep_hooks_path_relative(repo: Repo, say: Say) -> str:
     return hooks_path_now(repo)
 
 
+def runnable(path: str) -> bool:
+    return os.access(path, os.X_OK)
+
+
+def root_check_said(repo: Repo, check: str) -> str:
+    """What scripts/root-checkout-check says of this checkout (nothing when the check is not there)."""
+    if not runnable(check):
+        return ""
+    return machine.captured(["sh", "-c", '"$0" "$1" 2>&1', check, repo.cwd], env=repo.env)[1].rstrip("\n")
+
+
 def root_warning(repo: Repo, say: Say, hook: str) -> None:
-    check = f"{os.path.dirname(hook)}/../root-checkout-check"
-    if os.access(check, os.X_OK):
-        said = machine.captured(["sh", "-c", '"$0" "$1" 2>&1', check, repo.cwd], env=repo.env)[1].rstrip("\n")
-        if said:
-            say.warn(said)
+    said = root_check_said(repo, f"{os.path.dirname(hook)}/../root-checkout-check")
+    if said:
+        say.warn(said)
 
 
 def in_place(repo: Repo, head: str, changed: List[str]) -> bool:
@@ -57,29 +66,58 @@ def in_place(repo: Repo, head: str, changed: List[str]) -> bool:
     return True
 
 
+def sbt_pids() -> List[str]:
+    return machine.output(["pgrep", "-f", r"sbt-launch|xsbt\.boot\.Boot"])[1].split()
+
+
+def cwd_listed(pid: str) -> str:
+    """lsof's `-Fn` record of the process's working directory."""
+    return machine.output(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"])[1]
+
+
+def cwd_of(listed: str) -> str:
+    """The working directory an lsof `-Fn` record names ("" when none)."""
+    return next((line[1:] for line in listed.split("\n") if line.startswith("n")), "")
+
+
+def works_in(cwd: str, here: str) -> bool:
+    return bool(cwd) and real(cwd) == here
+
+
 def live_sbt(repo: Repo) -> Optional[int]:
     """The first live sbt JVM whose working directory is this checkout (ONE sbt PER target/)."""
     here = real(repo.cwd)
-    pids = machine.output(["pgrep", "-f", r"sbt-launch|xsbt\.boot\.Boot"])[1].split()
-    for pid in pids:
-        listed = machine.output(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"])[1]
-        cwd = next((line[1:] for line in listed.split("\n") if line.startswith("n")), "")
-        if cwd and real(cwd) == here:
-            return int(pid)
-    return None
+    return next((int(pid) for pid in sbt_pids() if works_in(cwd_of(cwd_listed(pid)), here)), None)
+
+
+def kept_server(pid: int) -> bool:
+    """Whether the sbt JVM `pid` is a kept server (sbt --client's, --detach-stdio)."""
+    return "--detach-stdio" in machine.output(["ps", "-o", "args=", "-p", str(pid)])[1]
+
+
+def isolation_of(head: str, placed: bool, pid: Optional[int], kept: bool) -> Tuple[str, bool]:
+    """(why the checks need a temporary checkout or "", whether sbt runs warm through the checkout's kept server):
+    a checkout not at the pushed commit needs one, and so does one whose target/ a live sbt shares, unless that sbt is
+    the checkout's kept server."""
+    if not placed:
+        return f"the working tree is not {head[:9]}", False
+    if pid is None:
+        return "", False
+    return ("", True) if kept else (f"a live sbt (pid {pid}) shares this checkout's target/", False)
 
 
 def isolation(repo: Repo, say: Say, head: str, changed: List[str], sbt_asked: bool) -> Tuple[str, bool]:
     """(why the checks need a temporary checkout or "", whether sbt runs through the checkout's kept server)."""
-    if not in_place(repo, head, changed):
-        return f"the working tree is not {head[:9]}", False
-    pid = live_sbt(repo) if sbt_asked else None
-    if pid is None:
-        return "", False
-    if "--detach-stdio" in machine.output(["ps", "-o", "args=", "-p", str(pid)])[1]:
+    placed = in_place(repo, head, changed)
+    pid = live_sbt(repo) if placed and sbt_asked else None
+    why, warm = isolation_of(head, placed, pid, pid is not None and kept_server(pid))
+    if warm:
         say.log(f"the sbt check runs through this checkout's kept sbt server (pid {pid}), warm")
-        return "", True
-    return f"a live sbt (pid {pid}) shares this checkout's target/", False
+    return why, warm
+
+
+def link(source: str, target: str) -> None:
+    machine.output(["ln", "-s", source, target])
 
 
 def temporary_tree(repo: Repo, say: Say, tmp: str, head: str, why: str) -> Optional[str]:
@@ -88,27 +126,48 @@ def temporary_tree(repo: Repo, say: Say, tmp: str, head: str, why: str) -> Optio
         say.warn(f"cannot check out {head[:9]} to check it")
         return None
     if repo.files.is_dir(f"{repo.cwd}/node_modules"):
-        machine.output(["ln", "-s", f"{repo.cwd}/node_modules", f"{tree}/node_modules"])
+        link(f"{repo.cwd}/node_modules", f"{tree}/node_modules")
     say.log(f"{why}: checking a temporary checkout of {head[:9]}")
     return tree
+
+
+def stop_kept_server(repo: Repo, tree: str) -> None:
+    """The temporary checkout's kept sbt server stopped (when its sbt-warm is there)."""
+    if runnable(f"{tree}/scripts/sbt-warm"):
+        machine.output([f"{tree}/scripts/sbt-warm", "--stop"], cwd=tree, env=repo.env)
+
+
+def remove_temporary(repo: Repo, tree: str, area_tests: bool) -> None:
+    if area_tests:
+        stop_kept_server(repo, tree)
+    repo.git("worktree", "remove", "--force", tree)
+    repo.git("worktree", "prune")
+
+
+def process_table() -> List[str]:
+    return machine.output(["ps", "-axo", "pid,ppid,command"])[1].split("\n")
+
+
+def hooks_path_moved(at_start: str, now: str, table: List[str]) -> str:
+    """What the hook says when core.hooksPath moved while it ran: the move, and the processes that may have moved it."""
+    candidates = [line for line in table if re.search(r"git( |-)config|install-hooks|hooksPath", line)
+                  and "grep" not in line]
+    return (f"\033[31m! pre-push\033[0m core.hooksPath moved from \"{at_start}\" to \"{now}\" WHILE this hook ran — "
+            "restoring it. Candidates:\n" + "".join(line + "\n" for line in candidates))
+
+
+def restore_hooks_path(repo: Repo, at_start: str) -> None:
+    if at_start:
+        repo.git("config", "--local", "core.hooksPath", at_start)
+    else:
+        repo.git("config", "--local", "--unset", "core.hooksPath")
 
 
 def on_exit(repo: Repo, say: Say, tree: Optional[str], area_tests: bool, at_start: str) -> None:
     """The temporary checkout removed (its kept sbt server stopped first), and core.hooksPath proved unmoved."""
     if tree:
-        if area_tests and os.access(f"{tree}/scripts/sbt-warm", os.X_OK):
-            machine.output([f"{tree}/scripts/sbt-warm", "--stop"], cwd=tree, env=repo.env)
-        repo.git("worktree", "remove", "--force", tree)
-        repo.git("worktree", "prune")
+        remove_temporary(repo, tree, area_tests)
     now = hooks_path_now(repo)
-    if now == at_start:
-        return
-    say.raw(f"\033[31m! pre-push\033[0m core.hooksPath moved from \"{at_start}\" to \"{now}\" WHILE this hook ran — "
-            "restoring it. Candidates:\n")
-    table = machine.output(["ps", "-axo", "pid,ppid,command"])[1].split("\n")
-    say.raw("".join(line + "\n" for line in table if re.search(r"git( |-)config|install-hooks|hooksPath", line)
-                    and "grep" not in line))
-    if at_start:
-        repo.git("config", "--local", "core.hooksPath", at_start)
-    else:
-        repo.git("config", "--local", "--unset", "core.hooksPath")
+    if now != at_start:
+        say.raw(hooks_path_moved(at_start, now, process_table()))
+        restore_hooks_path(repo, at_start)

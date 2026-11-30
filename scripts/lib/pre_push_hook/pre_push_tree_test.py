@@ -1,0 +1,60 @@
+"""Where the pre-push hook runs, decided over what it read (pre_push_tree, pre_push_run): whether the checks need a
+temporary checkout, the working directory lsof names, the remote the squash guard names, and what the hook says when
+core.hooksPath moved -- no git, no process.
+Run: python3 scripts/lib/pre_push_hook/pre_push_tree_test.py"""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pre_push_hook.pre_push_run import remote_and_url  # noqa: E402
+from pre_push_hook.pre_push_tree import cwd_of, hooks_path_moved, isolation_of, works_in  # noqa: E402
+
+HEAD = "0123456789abcdef"
+
+
+class IsolationTest(unittest.TestCase):
+    def test_a_checkout_not_at_the_pushed_commit_needs_a_temporary_one(self) -> None:
+        self.assertEqual(("the working tree is not 012345678", False), isolation_of(HEAD, False, None, False))
+
+    def test_a_checkout_at_the_commit_with_no_live_sbt_runs_in_place(self) -> None:
+        self.assertEqual(("", False), isolation_of(HEAD, True, None, False))
+
+    def test_its_own_kept_server_runs_the_sbt_check_warm(self) -> None:
+        self.assertEqual(("", True), isolation_of(HEAD, True, 42, True))
+
+    def test_any_other_live_sbt_sharing_target_needs_a_temporary_checkout(self) -> None:
+        self.assertEqual(("a live sbt (pid 42) shares this checkout's target/", False), isolation_of(HEAD, True, 42, False))
+
+
+class LsofTest(unittest.TestCase):
+    def test_the_cwd_record_names_the_directory(self) -> None:
+        self.assertEqual("/work/movies", cwd_of("p42\nfcwd\nn/work/movies\n"))
+        self.assertEqual("", cwd_of("p42\n"))
+
+    def test_no_directory_is_no_checkout(self) -> None:
+        self.assertFalse(works_in("", os.path.realpath(".")))
+        self.assertTrue(works_in(".", os.path.realpath(".")))
+
+
+class HooksPathTest(unittest.TestCase):
+    def test_a_move_names_the_processes_that_may_have_made_it(self) -> None:
+        table = ["  PID  PPID COMMAND", "  10     1 git config core.hooksPath /x", "  11    10 grep hooksPath",
+                 "  12     1 scripts/install-hooks.sh", "  13     1 sleep 5"]
+        said = hooks_path_moved("scripts/hooks", "/x", table)
+        self.assertTrue(said.startswith('\033[31m! pre-push\033[0m core.hooksPath moved from "scripts/hooks" to "/x"'))
+        self.assertTrue(said.endswith("Candidates:\n  10     1 git config core.hooksPath /x\n"
+                                      "  12     1 scripts/install-hooks.sh\n"))
+
+
+class RemoteTest(unittest.TestCase):
+    def test_the_squash_guard_names_the_remote_and_url_git_hands_the_hook(self) -> None:
+        self.assertEqual(["fork", "git@x:y"], remote_and_url(["fork", "git@x:y"]))
+        self.assertEqual(["fork", ""], remote_and_url(["fork"]))
+        self.assertEqual(["origin", ""], remote_and_url([]))
+
+
+if __name__ == "__main__":
+    unittest.main()

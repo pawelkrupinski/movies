@@ -11,7 +11,8 @@ import sys
 from typing import Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sbt_warm.sbt_warm_servers import Procs, Servers  # noqa: E402
+from sbt_warm.sbt_warm_servers import (STOPS_CUT, STOPS_KEPT, Mark, Procs, Servers, kept_lines, reaped,  # noqa: E402
+                                       stale, stop_said, vanished_why)
 
 PS = """\
   100     1 java -jar /x/sbt-launch.jar --detach-stdio
@@ -68,6 +69,49 @@ class ServersTest(unittest.TestCase):
         servers = Servers(Procs(only_sleep), state, lambda line: None, lambda seconds: None, datetime.datetime.now)
         self.assertEqual([], servers.pids("/anywhere"))
         self.assertEqual(["ps"], [argv[0] for argv in ran])
+
+
+class DecisionsTest(unittest.TestCase):
+    """What sbt-warm decides from what it read: no process, no file."""
+
+    def test_a_stop_the_stops_log_names_is_no_vanishing(self) -> None:
+        stops = ['2026-11-30 10:00:00 server pid=7 checkout=/r why="x" by=1:sbt-warm']
+        self.assertIsNone(vanished_why(7, "/r", stops, [], []))
+
+    def test_a_vanishing_names_the_reapers_last_two_kills_and_the_crash_files(self) -> None:
+        reaper = ["killed idle jvm pid 7 a", "unrelated pid=70 b", "c pid=7 one", "d pid=7 two"]
+        why = vanished_why(7, "/r", ["server pid=7 checkout=/elsewhere "], reaper, ["/r/hs_err_pid7.log"])
+        self.assertEqual("ended without sbt-warm stopping it; c pid=7 one d pid=7 two /r/hs_err_pid7.log ", why)
+
+    def test_a_vanishing_nothing_names_says_so(self) -> None:
+        self.assertEqual("ended without sbt-warm stopping it; no reaper kill, crash file or heap dump names it",
+                         vanished_why(7, "/r", [], [], []))
+
+    def test_only_the_stops_logs_last_200_lines_count(self) -> None:
+        stops = [" pid=7 checkout=/r "] + ["other"] * 200
+        self.assertIsNotNone(vanished_why(7, "/r", stops, [], []))
+
+    def test_the_stops_log_is_cut_to_its_last_lines_only_past_its_limit(self) -> None:
+        self.assertIsNone(kept_lines(["x"] * STOPS_KEPT))
+        lines = [str(i) for i in range(STOPS_KEPT + 1)]
+        self.assertEqual(lines[-STOPS_CUT:], kept_lines(lines))
+
+    def test_a_stop_and_a_vanishing_are_said_apart(self) -> None:
+        self.assertEqual("stopped the keeper of /r (pid 7): idle", stop_said("keeper", 7, "/r", "idle"))
+        self.assertEqual("server pid 7 of /r vanished: why", stop_said("vanished", 7, "/r", "why"))
+
+    def test_an_age_is_stale_past_whole_minutes_rounded_up(self) -> None:
+        self.assertFalse(stale(None, 10))
+        self.assertFalse(stale(600, 10))
+        self.assertTrue(stale(600.5, 10))
+
+    def test_gone_checkouts_are_reaped_and_idle_ones_only_with_an_idle_limit(self) -> None:
+        gone = Mark("/s/a", "/gone", "", 7, None)
+        idle = Mark("/s/b", "/b", "/b", None, 3600.0)
+        used = Mark("/s/c", "/c", "/c", None, 5.0)
+        never = Mark("/s/d", "/d", "/d", None, None)
+        self.assertEqual(([gone], [idle]), reaped([gone, idle, used, never], 10))
+        self.assertEqual(([gone], []), reaped([gone, idle, used, never], None))
 
 
 if __name__ == "__main__":

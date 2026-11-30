@@ -15,14 +15,14 @@ import sys
 import threading
 from dataclasses import dataclass
 from types import FrameType
-from typing import Callable, List, MutableMapping, Optional
+from typing import Callable, List, Mapping, MutableMapping, Optional
 
 from processes import machine
 from governor.cpu_meter import CpuMeter
 from governor.jvm_gate import FileLock, JvmGate, lock_busy
 from sbt_warm.sbt_warm_cache import Builds
 from sbt_warm.sbt_warm_client import STALLED, Client, Ended, Watch, WatchSettings
-from sbt_warm.sbt_warm_servers import Checkout, Servers, read, remove
+from sbt_warm.sbt_warm_servers import Checkout, Servers, append, physical, read, remove, runnable, touch, write
 
 KEEP_FD = 5
 IT_RUN = re.compile(r"(^|[;\s/])itAll([;\s]|$)|IntegrationTest/test")
@@ -49,27 +49,67 @@ def digest(data: bytes, width: int = 16) -> str:
     return hashlib.sha1(data).hexdigest()[:width]
 
 
-def settings_digest(env: MutableMapping[str, str]) -> str:
-    """The KINOWO_* settings a server starts with (less the tool-side knobs), as `env | grep | sort | shasum` says."""
-    lines = [line for line in "".join(f"{k}={v}\n" for k, v in env.items()).splitlines()
-             if line.startswith("KINOWO_") and not line.startswith(TOOL_KNOBS)]
-    return digest(machine.output(["sort"], "".join(line + "\n" for line in lines))[1].encode())
+def settings_lines(env: Mapping[str, str]) -> str:
+    """The KINOWO_* settings a server starts with, less the tool-side knobs: `env | grep`'s lines, unsorted."""
+    lines = "".join(f"{k}={v}\n" for k, v in env.items()).splitlines()
+    return "".join(line + "\n" for line in lines if line.startswith("KINOWO_") and not line.startswith(TOOL_KNOBS))
+
+
+def settings_digest(env: Mapping[str, str]) -> str:
+    """The settings' digest, as `env | grep | sort | shasum` says (sort's own collation: the digest the servers keep)."""
+    return digest(machine.output(["sort"], settings_lines(env))[1].encode())
+
+
+def build_paths(root: str) -> List[str]:
+    """The build definition: build.sbt, project/*.sbt and project/*.scala (each in the locale's collation, as the
+    shell's glob), project/build.properties."""
+    locale.setlocale(locale.LC_COLLATE, "")
+    found = [sorted(glob.glob(os.path.join(glob.escape(root), pattern)), key=locale.strxfrm)
+             for pattern in ("project/*.sbt", "project/*.scala")]
+    return [os.path.join(root, "build.sbt"), *found[0], *found[1], os.path.join(root, "project/build.properties")]
+
+
+def read_bytes(path: str) -> bytes:
+    """The file's bytes; none when it cannot be read."""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
 
 
 def build_digest(root: str) -> str:
-    """The build definition's digest: build.sbt, project/*.sbt, project/*.scala and project/build.properties."""
-    locale.setlocale(locale.LC_COLLATE, "")
-    paths = [os.path.join(root, "build.sbt")]
-    for pattern in ("project/*.sbt", "project/*.scala"):
-        paths += sorted(glob.glob(os.path.join(glob.escape(root), pattern)), key=locale.strxfrm)
-    data = b""
-    for path in paths + [os.path.join(root, "project/build.properties")]:
-        try:
-            with open(path, "rb") as f:
-                data += f.read()
-        except OSError:
-            pass
-    return digest(data)
+    """The build definition's digest (a file missing adds nothing)."""
+    return digest(b"".join(map(read_bytes, build_paths(root))))
+
+
+@dataclass(frozen=True)
+class Serving:
+    """What $key.serving says: the sbt-warm pid serving a command, its owner's pid ("-": none) and the command."""
+    pid: str
+    owner: str
+    command: str
+
+    @classmethod
+    def of(cls, text: str) -> "Serving":
+        fields = text.split(None, 2) + ["", "", ""]
+        return cls(fields[0], fields[1] or "-", fields[2])
+
+    def live(self, serving_args: str, owner_alive: bool) -> bool:
+        """Whether the serve still holds the server: its sbt-warm runs, and its owner (when it has one) too."""
+        return "sbt-warm" in serving_args and (self.owner == "-" or owner_alive)
+
+
+def needs_gitops(env: Mapping[str, str], commands: List[str], present: bool, fetchable: bool) -> bool:
+    """Whether a call fetches the GitOps manifests first: a test run, with none in the checkout and the fetch tool there
+    (KINOWO_SBT_WARM_GITOPS=0: never)."""
+    wanted = env.get("KINOWO_SBT_WARM_GITOPS", "1") != "0" and any(TEST_RUN.search(c) for c in commands)
+    return wanted and fetchable and not present
+
+
+def recorded_differs(fresh: bool, loaded: str, now: str) -> bool:
+    """Whether a kept server's recorded digest (its settings, its build; none recorded: unknown) differs from `now`."""
+    return not fresh and bool(loaded) and loaded != now
 
 
 def flock(fd: int, mode: int, wait: bool = False) -> bool:
@@ -117,17 +157,17 @@ class Call:
         return 2
 
     def fetch_gitops(self) -> None:
-        fetch = os.path.join(self.root, "infra/bin/fetch-gitops")
-        if self.t.env.get("KINOWO_SBT_WARM_GITOPS", "1") == "0" or os.path.isdir(os.path.join(self.root, "infra/kubernetes")):
-            return
-        if not os.access(fetch, os.X_OK) or not any(TEST_RUN.search(c) for c in self.commands):
+        fetch, dest = os.path.join(self.root, "infra/bin/fetch-gitops"), os.path.join(self.root, "infra/kubernetes")
+        if not needs_gitops(self.t.env, self.commands, bool(physical(dest)), runnable(fetch)):
             return
         self.t.log(f"no GitOps manifests in {self.root}: fetching them for the deploy specs (infra/bin/fetch-gitops)")
-        env = {**self.t.env, "KINOWO_GITOPS_DEST": os.path.join(self.root, "infra/kubernetes")}
-        code = machine.status([fetch], env=env, out=subprocess.DEVNULL, err=subprocess.DEVNULL,
-                              timeout=float(self.t.env.get("KINOWO_SBT_WARM_GITOPS_SECONDS") or 90))
-        if code != 0:
+        if not self.fetched(fetch, dest):
             self.t.log("the GitOps fetch failed: the deploy specs will fail on the missing manifests (run infra/bin/fetch-gitops)")
+
+    def fetched(self, fetch: str, dest: str) -> bool:
+        env = {**self.t.env, "KINOWO_GITOPS_DEST": dest}
+        return machine.status([fetch], env=env, out=subprocess.DEVNULL, err=subprocess.DEVNULL,
+                              timeout=float(self.t.env.get("KINOWO_SBT_WARM_GITOPS_SECONDS") or 90)) == 0
 
     def share_busy(self) -> None:
         """IN USE: $key.busy held shared for the call's life, waiting out an exclusive holder or an idle stop."""
@@ -163,30 +203,38 @@ class Call:
     def blocked(self) -> Optional[int]:
         """ONE COMMAND AT A TIME: a live serve in this server fails the call (75); an orphaned one restarts it."""
         serving = self.file(".serving")
-        pid = self.t.servers.pid(self.root)
-        if os.path.isfile(serving) and pid is not None:
-            fields = read(serving).split(None, 2) + ["", "", ""]
-            spid, owner, cmd = fields[0], fields[1] or "-", fields[2]
-            procs = self.t.servers.procs
-            if spid.isdigit() and "sbt-warm" in procs.args(int(spid)) and (owner == "-" or (owner.isdigit() and procs.alive(int(owner)))):
-                return self.say_blocked(pid, spid, owner, cmd)
-            self.t.servers.stop_all(self.root, f"still serving `{cmd}` for sbt-warm pid {spid} / owner {owner}, which ended: an "
-                                    "orphaned command every later one would queue behind",
-                                    "orphaned serving command, alive 10 s after SIGTERM")
-            remove(serving)
-            remove(os.path.join(self.root, "project/target/active.json"))
+        pid, text = self.t.servers.pid(self.root), read(serving)
+        if pid is not None and text:
+            held = Serving.of(text)
+            if self.serves(held):
+                return self.say_blocked(pid, held)
+            self.end_orphan(held)
         if self.t.servers.pid(self.root) is None:
             remove(serving)
         return None
 
-    def say_blocked(self, pid: int, spid: str, owner: str, cmd: str) -> int:
-        self.t.log(f"server pid {pid} of {self.root} is serving `{cmd}` (sbt-warm pid {spid}, owner {owner}): this command "
-                   "would wait for it to end")
-        sys.stderr.write(f"sbt-warm BLOCKED: the server of {self.root} is serving `{cmd}` (sbt-warm pid {spid}); stop that "
-                         "first (its owner's clean-up, or scripts/sbt-warm --stop)\n")
+    def serves(self, held: Serving) -> bool:
+        procs = self.t.servers.procs
+        serving_args = procs.args(int(held.pid)) if held.pid.isdigit() else ""
+        return held.live(serving_args, held.owner.isdigit() and procs.alive(int(held.owner)))
+
+    def end_orphan(self, held: Serving) -> None:
+        self.t.servers.stop_all(self.root, f"still serving `{held.command}` for sbt-warm pid {held.pid} / owner "
+                                f"{held.owner}, which ended: an orphaned command every later one would queue behind",
+                                "orphaned serving command, alive 10 s after SIGTERM")
+        remove(self.file(".serving"), os.path.join(self.root, "project/target/active.json"))
+
+    def stall_noted(self, line: str) -> None:
+        """A line for KINOWO_STALL_FILE, when the caller names one."""
         if self.t.env.get("KINOWO_STALL_FILE"):
-            with open(self.t.env["KINOWO_STALL_FILE"], "a") as f:
-                f.write(f"sbt-warm blocked by serving {cmd}\n")
+            append(self.t.env["KINOWO_STALL_FILE"], line)
+
+    def say_blocked(self, pid: int, held: Serving) -> int:
+        self.t.log(f"server pid {pid} of {self.root} is serving `{held.command}` (sbt-warm pid {held.pid}, owner "
+                   f"{held.owner}): this command would wait for it to end")
+        sys.stderr.write(f"sbt-warm BLOCKED: the server of {self.root} is serving `{held.command}` (sbt-warm pid "
+                         f"{held.pid}); stop that first (its owner's clean-up, or scripts/sbt-warm --stop)\n")
+        self.stall_noted(f"sbt-warm blocked by serving {held.command}")
         return STALLED
 
     def settle_server(self) -> None:
@@ -199,7 +247,7 @@ class Call:
             remove(os.path.join(self.root, "project/target/active.json"))
             self.t.log(f"checkout {self.root}, server none: starting one")
         settings = settings_digest(self.t.env)
-        if not self.fresh and os.path.isfile(self.file(".env")) and read(self.file(".env")) != settings:
+        if recorded_differs(self.fresh, read(self.file(".env")), settings):
             self.restart(pid)
         if self.fresh:
             write(self.file(".env"), settings)
@@ -218,7 +266,7 @@ class Call:
     def reload_first(self) -> None:
         """The build changed under a kept server (a rebase onto a new module): `reload` before the commands."""
         now = build_digest(self.root)
-        if not self.fresh and os.path.isfile(self.file(".build")) and read(self.file(".build")) != now:
+        if recorded_differs(self.fresh, read(self.file(".build")), now):
             self.t.log("the build changed since the server loaded it: reload first")
             self.command = "reload; " + self.command
         write(self.file(".build"), now)
@@ -266,9 +314,8 @@ class Call:
             self.ended.wait(poll)
 
     def terminated(self, signum: int, _frame: Optional[FrameType]) -> None:
-        if self.client is not None and self.client.proc is not None:
-            for pid in machine.tree_pids(self.client.proc.pid):
-                machine.send(pid, signal.SIGTERM)
+        if self.client is not None:
+            self.client.signal_own(signal.SIGTERM)
         os._exit(143)
 
     def client_for(self) -> Client:
@@ -297,9 +344,7 @@ class Call:
         if again.code == STALLED:
             sys.stderr.write(f"sbt-warm STALLED: {self.command} ({again.why}, twice, each in a fresh server; thread dumps: "
                              f"{ended.dump or '-'} {again.dump or '-'})\n")
-            if self.t.env.get("KINOWO_STALL_FILE"):
-                with open(self.t.env["KINOWO_STALL_FILE"], "a") as f:
-                    f.write(f"sbt-warm {self.command}\n")
+            self.stall_noted(f"sbt-warm {self.command}")
         return again.code
 
     def prepare(self) -> Optional[int]:
@@ -362,13 +407,3 @@ class Call:
             self.t.log(f"kept sbt server pid {pid} for {self.root}")
         return code
 
-
-def write(path: str, text: str) -> None:
-    with open(path, "w") as f:
-        f.write(text + "\n")
-
-
-def touch(path: str) -> None:
-    with open(path, "a"):
-        pass
-    os.utime(path)

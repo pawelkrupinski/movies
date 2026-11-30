@@ -45,29 +45,36 @@ class Container:
     wait: int = 1800
 
 
+def runnable(path: str) -> bool:
+    return os.access(path, os.X_OK)
+
+
 def docker_binary(home: str) -> Optional[str]:
-    found = shutil.which("docker")
-    if found:
-        return found
-    rancher = os.path.join(home, ".rd/bin/docker")
-    return rancher if os.access(rancher, os.X_OK) else None
+    """docker on the PATH, else Rancher Desktop's; None when neither is there."""
+    return next(filter(runnable, [shutil.which("docker") or "", os.path.join(home, ".rd/bin/docker")]), None)
+
+
+def read_or_empty(path: str) -> str:
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def alternate_targets(alternates: str, objects: str) -> List[str]:
+    """The object directories an objects/info/alternates file names (a relative one is relative to `objects`)."""
+    lines = [line for line in alternates.splitlines() if line and not line.startswith("#")]
+    return [line if line.startswith("/") else os.path.join(objects, line) for line in lines]
 
 
 def alternate_object_dirs(objects: str, depth: int = 0) -> List[str]:
     """Every object directory `objects` borrows from, transitively (git follows five levels), absolute and resolved."""
-    out: List[str] = []
-    path = os.path.join(objects, "info/alternates")
-    if depth >= 5 or not os.path.isfile(path):
-        return out
-    with open(path) as f:
-        for line in f.read().splitlines():
-            if not line or line.startswith("#"):
-                continue
-            target = line if line.startswith("/") else os.path.join(objects, line)
-            if os.path.isdir(target):
-                resolved = os.path.realpath(target)
-                out += [resolved, *alternate_object_dirs(resolved, depth + 1)]
-    return out
+    if depth >= 5:
+        return []
+    named = alternate_targets(read_or_empty(os.path.join(objects, "info/alternates")), objects)
+    found = [os.path.realpath(target) for target in filter(os.path.isdir, named)]
+    return [d for resolved in found for d in (resolved, *alternate_object_dirs(resolved, depth + 1))]
 
 
 def metadata_entries(common: str, git_dir: str) -> List[str]:
@@ -81,24 +88,37 @@ def image_name(recipe: str) -> str:
     return "kinowo-script-tests:" + (out.strip()[:12] if code == 0 else "unknown")
 
 
+def mirror_lost(err: str) -> bool:
+    """Whether a build failed on mirror.gcr.io answering "not found" for a blob it served before."""
+    return any(m in err for m in MIRROR_LOST)
+
+
+def from_hub(recipe: str) -> str:
+    """The recipe's base image from Docker Hub instead of mirror.gcr.io."""
+    return recipe.replace("FROM mirror.gcr.io/library/", "FROM docker.io/library/", 1)
+
+
+def image_present(docker: str, image: str) -> bool:
+    return machine.status([docker, "image", "inspect", image], out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0
+
+
 def build(c: Container, docker: str, image: str, say: Say) -> bool:
     """The image built (once): from Docker Hub when the mirror answered "not found" for a blob it served before."""
-    if machine.status([docker, "image", "inspect", image], out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0:
+    if image_present(docker, image):
         return True
     say(f"run-script-tests: building {image} (once)")
     code, err = build_once(c, docker, image, c.recipe)
-    if code == 0:
-        return True
-    sys.stderr.write(err)
-    if not any(m in err for m in MIRROR_LOST):
+    if code != 0:
+        sys.stderr.write(err)
+        code = rebuilt_from_hub(c, docker, image, say) if mirror_lost(err) else code
+    if code != 0:
         say(f"run-script-tests: could not build {image}")
-        return False
+    return code == 0
+
+
+def rebuilt_from_hub(c: Container, docker: str, image: str, say: Say) -> int:
     say(f"run-script-tests: mirror.gcr.io could not fetch a blob: building {image} from Docker Hub")
-    hub = c.recipe.replace("FROM mirror.gcr.io/library/", "FROM docker.io/library/", 1)
-    if build_once(c, docker, image, hub)[0] != 0:
-        say(f"run-script-tests: could not build {image}")
-        return False
-    return True
+    return build_once(c, docker, image, from_hub(c.recipe))[0]
 
 
 def build_once(c: Container, docker: str, image: str, recipe: str) -> Tuple[int, str]:
@@ -150,22 +170,38 @@ class Slot:
 
     def try_slot(self, base: str, n: int) -> Optional[str]:
         """The slot's tree once it is held and synced ("" when the sync failed), None when another run holds it."""
-        lock = open(os.path.join(base, f"slot-{n}.lock"), "w")
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            lock.close()
+        lock = locked(os.path.join(base, f"slot-{n}.lock"))
+        if lock is None:
             return None
         self.held = lock
         tree = self.tree = os.path.join(base, f"slot-{n}")
-        synced = machine.status([sys.executable, self.c.sync, self.c.root, tree], out=sys.stderr)
-        return tree if synced == 0 else ""
+        return tree if self.synced(tree) else ""
+
+    def synced(self, tree: str) -> bool:
+        """The slot's tree synced to the checkout (linux-tree-sync.py)."""
+        return machine.status([sys.executable, self.c.sync, self.c.root, tree], out=sys.stderr) == 0
+
+
+def locked(path: str) -> Optional[IO[str]]:
+    """The lock file `path`, held exclusively; None when another holds it."""
+    lock = open(path, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        return None
+    return lock
+
+
+def answer(ran: Tuple[int, str]) -> str:
+    """A command's stripped output; "" when it failed."""
+    return ran[1].strip() if ran[0] == 0 else ""
 
 
 def git_dirs(root: str) -> Tuple[str, str]:
-    common = machine.output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root)
-    own = machine.output(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=root)
-    return (common[1].strip() if common[0] == 0 else "", own[1].strip() if own[0] == 0 else "")
+    """The checkout's common git directory and its own (absolute; "" when git cannot say)."""
+    return (answer(machine.output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root)),
+            answer(machine.output(["git", "rev-parse", "--path-format=absolute", "--git-dir"], cwd=root)))
 
 
 def passwd_mount(c: Container) -> List[str]:
@@ -179,23 +215,31 @@ def passwd_mount(c: Container) -> List[str]:
     return ["-v", f"{path}:/etc/passwd:ro"]
 
 
+def git_mounts(common: str, alternates: Sequence[str]) -> List[str]:
+    """The git metadata's tmpfs at the common dir's own path, and its objects (and those they borrow) read-only."""
+    if not common:
+        return []
+    out = ["--mount", f"type=tmpfs,destination={common},tmpfs-mode=1777", "-v", f"{common}/objects:{common}/objects:ro"]
+    return out + [w for alternate in alternates for w in ("-v", f"{alternate}:{alternate}:ro")]
+
+
 def mounts(c: Container, tree: str, common: str) -> List[str]:
-    out = ["-v", f"{tree}:{c.root}:ro", *passwd_mount(c)]
-    if common:
-        out += ["--mount", f"type=tmpfs,destination={common},tmpfs-mode=1777",
-                "-v", f"{common}/objects:{common}/objects:ro"]
-        for alternate in alternate_object_dirs(os.path.join(common, "objects")):
-            out += ["-v", f"{alternate}:{alternate}:ro"]
+    alternates = alternate_object_dirs(os.path.join(common, "objects")) if common else []
+    out = ["-v", f"{tree}:{c.root}:ro", *passwd_mount(c), *git_mounts(common, alternates)]
     os.makedirs(c.log_dir, exist_ok=True)
     return out + ["-v", f"{c.log_dir}:{c.log_dir}"]
+
+
+def docker_answers(docker: str) -> bool:
+    """Whether Docker answers `docker info` within 20 s."""
+    info = tool_python.isolated(bounded_tool(), "20", docker, "info", python=sys.executable)
+    return machine.status(info, out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0
 
 
 def ready(c: Container, say: Say, sleep: Callable[[float], None]) -> Optional[Tuple[str, str, Slot]]:
     """(docker, image, the slot holding the tree) once Docker answers, the image is built and a slot is held."""
     docker = docker_binary(c.home)
-    info = tool_python.isolated(bounded_tool(), "20", docker or "docker", "info", python=sys.executable)
-    if docker is None or machine.status(info,
-                                        out=subprocess.DEVNULL, err=subprocess.DEVNULL) != 0:
+    if docker is None or not docker_answers(docker):
         say("run-script-tests: --linux needs a running Docker (docker info failed) -- start Docker / Rancher Desktop")
         return None
     image = image_name(c.recipe)
@@ -203,6 +247,11 @@ def ready(c: Container, say: Say, sleep: Callable[[float], None]) -> Optional[Tu
         return None
     slot = Slot(c, say, sleep)
     return (docker, image, slot) if slot.take() is not None else None
+
+
+def metadata_tar(common: str, own: str) -> List[str]:
+    """What streams the git metadata into the container's tmpfs (nothing without a git dir)."""
+    return ["tar", "-C", common, "--no-xattrs", "-cf", "-", *metadata_entries(common, own)] if common else ["true"]
 
 
 def run(c: Container, tests: Sequence[str], say: Say, sleep: Callable[[float], None]) -> int:
@@ -217,6 +266,6 @@ def run(c: Container, tests: Sequence[str], say: Say, sleep: Callable[[float], N
             "TERM=dumb", "-e", f"RUN_SCRIPT_TESTS_LOG_DIR={c.log_dir}", *mounts(c, slot.tree, common), "-w", c.root,
             image, "bash", "-c", CONTAINER_SHELL, common, *c.inner,
             *tests]
-    tar = ["tar", "-C", common, "--no-xattrs", "-cf", "-", *metadata_entries(common, own)] if common else ["true"]
+    tar = metadata_tar(common, own)
     env = {**machine.environment(), "COPYFILE_DISABLE": "1"}
     return machine.piped(tar, argv, machine.Ran(env=env))

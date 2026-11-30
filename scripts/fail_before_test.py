@@ -298,5 +298,34 @@ class TestPathsTest(unittest.TestCase):
             fail_before.test_paths(self.repo, sha, [])
 
 
+class DecisionsTest(unittest.TestCase):
+    """What a proof decides from what it read: no git, no run."""
+
+    def test_an_index_entry_is_the_ls_tree_lines_mode_and_object_for_the_path(self) -> None:
+        self.assertEqual("100755,abc123,scripts/x_test.py",
+                         fail_before.index_entry("100755 blob abc123\tscripts/x_test.py", "scripts/x_test.py"))
+
+    def test_the_before_commit_is_authored_as_the_checkout_else_as_fail_before(self) -> None:
+        self.assertEqual(("Ann", "ann@x"), fail_before.committer("Ann\n", "ann@x\n"))
+        self.assertEqual(("fail-before", "fail-before@localhost"), fail_before.committer(None, " \n"))
+
+    def test_a_commit_tree_with_no_commit_is_died(self) -> None:
+        self.assertEqual("abc", fail_before.made_commit(0, "abc\n"))
+        for code, out in ((1, "abc"), (0, "\n")):
+            with self.assertRaisesRegex(fail_before.Died, "cannot make the BEFORE commit"):
+                fail_before.made_commit(code, out)
+
+    def test_a_ci_run_of_status_2_is_no_verdict(self) -> None:
+        fail_before.no_verdict_on_ci(1, 0)
+        with self.assertRaisesRegex(fail_before.Died, "no verdict"):
+            fail_before.no_verdict_on_ci(0, 2)
+
+    def test_the_seed_is_the_asked_one_else_the_callers_built_checkout_at_the_commit(self) -> None:
+        self.assertEqual("/asked", fail_before.seed_of("/asked", "/top", True, True))
+        self.assertEqual("/top", fail_before.seed_of("", "/top", True, True))
+        self.assertEqual("", fail_before.seed_of("", "/top", False, True))
+        self.assertEqual("", fail_before.seed_of("", "/top", True, False))
+
+
 if __name__ == "__main__":
     unittest.main()

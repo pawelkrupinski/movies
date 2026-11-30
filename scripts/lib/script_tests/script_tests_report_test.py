@@ -1,0 +1,73 @@
+"""What a run of scripts/run-script-tests says, decided over values (script_tests_report): the rows a result adds, a
+failure's block, and the durations cache read and merged -- no test runs, no file but one temporary cache.
+Run: python3 scripts/lib/script_tests/script_tests_report_test.py"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from script_tests.script_tests_pool import TAIL, Result  # noqa: E402
+from script_tests.script_tests_report import (Report, failure_block, keep_times, merged_times,  # noqa: E402
+                                              parsed_times, recorded)
+
+
+def report(stress: int = 0) -> Report:
+    return Report(["a_test.py", "b-test.sh"], ["", " (run 2/2)"], ["b-test.sh"], "/logs", stress, lambda: "stamp")
+
+
+class CountedTest(unittest.TestCase):
+    def test_a_pass_records_its_time_and_is_no_failure(self) -> None:
+        r = report()
+        self.assertTrue(r.counted(0, Result(code=0, seconds=7)))
+        self.assertEqual(r.rows, ["PASS       7s  a_test.py"])
+        self.assertEqual((r.seconds, r.failed, r.failed_paths), ({"a_test.py": 7}, 0, []))
+
+    def test_a_pass_under_stress_records_no_time(self) -> None:
+        r = report(stress=4)
+        r.counted(0, Result(code=0, seconds=7))
+        self.assertEqual(r.seconds, {})
+
+    def test_a_failure_is_counted_and_its_row_names_the_run_and_the_floor(self) -> None:
+        r = report()
+        self.assertFalse(r.counted(1, Result(code=124, seconds=30)))
+        self.assertEqual(r.rows, ["TIMEOUT   30s  b-test.sh (run 2/2) (floor)"])
+        self.assertEqual((r.failed, r.failed_paths, r.seconds), (1, ["b-test.sh"], {}))
+
+
+class FailureBlockTest(unittest.TestCase):
+    def test_a_short_log_is_said_whole_under_its_heading_with_where_it_is_kept(self) -> None:
+        self.assertEqual(failure_block("FAIL", "a_test.py", 1, ["one", "two"], "/logs/kept.log"),
+                         ["\n── FAIL a_test.py (exit 1) ──", "    one", "    two", "    (whole log: /logs/kept.log)"])
+
+    def test_a_long_log_says_its_failing_cases_and_only_its_tail(self) -> None:
+        lines = ["FAIL: test_x (Case)"] + [f"line {i}" for i in range(TAIL + 5)]
+        block = failure_block("FAIL", "a_test.py", 1, lines, None)
+        self.assertIn("    FAIL: test_x (Case)", block)
+        self.assertNotIn("    line 4", block[block.index("    last 60 lines:"):])
+        self.assertEqual(block[-1], f"    line {TAIL + 4}")
+        self.assertFalse(any("(whole log:" in line for line in block))
+
+
+class DurationsTest(unittest.TestCase):
+    def test_rows_without_whole_seconds_are_left_out(self) -> None:
+        self.assertEqual(parsed_times("a\t3\nb\tx\nc\n\nd\t12\n"), {"a": 3, "d": 12})
+
+    def test_this_runs_times_come_first_and_replace_the_cached_ones(self) -> None:
+        self.assertEqual(merged_times("a\t3\nb\t4\n", {"b": 9, "c": 1}), "b\t9\nc\t1\na\t3\n")
+
+    def test_the_cache_kept_and_read_back(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            durations = os.path.join(scratch, "cache", "durations.tsv")
+            self.assertEqual(recorded(durations), {})
+            keep_times(durations, {"a": 3})
+            keep_times(durations, {})
+            keep_times(durations, {"b": 5})
+            self.assertEqual(recorded(durations), {"b": 5, "a": 3})
+            self.assertEqual(os.listdir(os.path.dirname(durations)), ["durations.tsv"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -15,7 +15,7 @@ from types import FrameType
 from typing import Callable, List, Mapping, Optional
 
 from governor.jvm_gate import FileLock, JvmGate
-from sbt_warm.sbt_warm_servers import Checkout, Servers, older_than, read
+from sbt_warm.sbt_warm_servers import Checkout, Servers, older_than, physical, read, write
 
 
 @dataclass
@@ -62,19 +62,25 @@ class Keeper:
     def done(self) -> bool:
         """One poll: whether the keeper's work is over."""
         root = self.checkout.root
-        if not os.path.isdir(root):
+        if not physical(root):
             return self.checkout_removed()
         if self.gate.take_if_free():
             self.say(f"took JVM slot {os.path.basename(self.gate.slot)}")
         server = self.servers.pid(root)
-        if self.pid is not None and server != self.pid and not self.servers.procs.alive(self.pid):
-            self.servers.vanished(self.pid, root, self.settings.reaper_logs)
-        if server is None:
-            return self.absent_poll()
+        if self.watched_vanished(server):
+            self.servers.vanished(self.pid or 0, root, self.settings.reaper_logs)
+        return self.absent_poll() if server is None else self.present(server)
+
+    def watched_vanished(self, server: Optional[int]) -> bool:
+        """Whether the server this keeper watched is gone: no longer the checkout's, and no longer alive."""
+        return self.pid is not None and server != self.pid and not self.servers.procs.alive(self.pid)
+
+    def present(self, server: int) -> bool:
+        """A poll that found the server: it is the watched one (its .pid file saying so); stopped once idle."""
         self.pid, self.absent = server, 0
-        if read(self.checkout.file(".pid")) != str(server):
-            with open(self.checkout.file(".pid"), "w") as f:
-                f.write(f"{server}\n")
+        pid_file = self.checkout.file(".pid")
+        if read(pid_file) != str(server):
+            write(pid_file, str(server))
         return self.idle() and self.stop_idle(server)
 
     def checkout_removed(self) -> bool:

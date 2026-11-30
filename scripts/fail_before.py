@@ -55,7 +55,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
-from typing import List, Mapping, Sequence, Set, Tuple
+from typing import List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -188,6 +188,79 @@ def verdict(before_rc: int, after_rc: int, before_log: str, after_log: str) -> i
     return 0 if fail_before and pass_after else 1
 
 
+def index_entry(listed: str, path: str) -> str:
+    """`git update-index --cacheinfo`'s `<mode>,<object>,<path>` from the path's `git ls-tree` line."""
+    mode, _, rest = listed.partition(" ")
+    return f"{mode},{rest.split()[1]},{path}"
+
+
+def committer(name: Optional[str], email: Optional[str]) -> Tuple[str, str]:
+    """The BEFORE commit's author: the checkout's own git identity, fail-before's where it has none."""
+    return (name or "").strip() or "fail-before", (email or "").strip() or "fail-before@localhost"
+
+
+def made_commit(code: int, out: str) -> str:
+    """The commit `git commit-tree` made (its status and output); Died when it made none."""
+    if code != 0 or not out.strip():
+        raise Died("cannot make the BEFORE commit")
+    return out.strip()
+
+
+def no_verdict_on_ci(before_rc: int, after_rc: int) -> None:
+    """Died when a CI run gave no verdict (status 2: a setup step failed, cancelled or timed out)."""
+    if 2 in (before_rc, after_rc):
+        raise Died(f"a CI run gave no verdict (BEFORE exit {before_rc}, AFTER exit {after_rc}: a setup step failed, "
+                   "cancelled or timed out) -- no verdict, as a local timeout")
+
+
+def seed_of(asked: str, top: str, at_head: bool, has_build: bool) -> str:
+    """The build both trees start from: the one asked for, else the caller's own checkout when it is at the commit and
+    has built it, else none."""
+    return top if not asked and at_head and has_build else asked
+
+
+def built(top: str) -> bool:
+    return bool(glob.glob(os.path.join(top, "*", "target", "scala-*", "zinc")))
+
+
+def said_errors(logs: str) -> None:
+    """Each CI run's own errors said (its log made, empty, when it wrote none)."""
+    for name in ("before", "after"):
+        with open(os.path.join(logs, f"{name}.err"), errors="replace") as err:
+            sys.stderr.write(err.read())
+        open(os.path.join(logs, f"{name}.log"), "a").close()
+
+
+def shown_into(top: str, spec: str, target: str, env: Mapping[str, str]) -> bool:
+    """`git show <spec>` written to `target` (its directory made); whether git could."""
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "wb") as f:
+        return subprocess.run(["git", "-C", top, "show", spec], stdout=f, env=dict(env)).returncode == 0
+
+
+def make_executable(path: str) -> None:
+    os.chmod(path, os.stat(path).st_mode | 0o111)
+
+
+def work_directory(base: str) -> str:
+    """A new directory for one local proof under `base`; Died when it cannot be made."""
+    try:
+        os.makedirs(base, exist_ok=True)
+        return tempfile.mkdtemp(prefix="run.", dir=base)
+    except OSError as e:
+        raise Died(f"cannot create {base}") from e
+
+
+def stop_kept_server(worktree: str, env: Mapping[str, str]) -> None:
+    stop = os.path.join(worktree, "scripts", "sbt-warm")
+    if os.access(stop, os.X_OK):
+        subprocess.run([stop, "--stop"], cwd=worktree, env=dict(env), capture_output=True)
+
+
+def remove_tree(path: str) -> None:
+    shutil.rmtree(path, ignore_errors=True)
+
+
 class Proof:
     """One proof of one commit: its parent, its test-side files, and the two runs."""
 
@@ -223,46 +296,53 @@ class Proof:
 
     def before_commit(self) -> str:
         """BEFORE as a commit (for CI): the parent's tree with the test-side files of the commit laid over it."""
+        return self.commit_tree(self.before_tree())
+
+    def before_tree(self) -> str:
+        """The parent's tree with the test-side files laid over it, written through an index of its own."""
         scratch = tempfile.mkdtemp(prefix="fail-before-index.")
         git = tool_git.Git(self.runner, {**self.env, "GIT_INDEX_FILE": os.path.join(scratch, "index")}, self.top)
         try:
             git.text("read-tree", self.parent)
-            for path in self.test_paths:
-                mode, _, rest = git.text("ls-tree", self.sha, "--", path).partition(" ")
-                git.text("update-index", "--add", "--cacheinfo", f"{mode},{rest.split()[1]},{path}")
-            tree = git.text("write-tree").strip()
+            self.lay_test_files(git)
+            return git.text("write-tree").strip()
         except tool_git.Failed as e:
             raise Died("cannot make the BEFORE commit") from e
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
-        name = (self.git.out("config", "user.name", quiet=True) or "").strip() or "fail-before"
-        email = (self.git.out("config", "user.email", quiet=True) or "").strip() or "fail-before@localhost"
+
+    def lay_test_files(self, git: tool_git.Git) -> None:
+        for path in self.test_paths:
+            git.text("update-index", "--add", "--cacheinfo", index_entry(git.text("ls-tree", self.sha, "--", path), path))
+
+    def commit_tree(self, tree: str) -> str:
+        name, email = committer(self.git.out("config", "user.name", quiet=True),
+                                self.git.out("config", "user.email", quiet=True))
         message = f"fail-before: BEFORE of {self.short(self.sha)} (its parent and its test-side files)"
         made = self.runner.capture(tool_process.Command(
             ["git", "-c", f"user.name={name}", "-c", f"user.email={email}", "-C", self.top, "commit-tree", tree, "-p",
              self.parent, "-m", message], self.env))
-        if made.code != 0 or not made.stdout.strip():
-            raise Died("cannot make the BEFORE commit")
-        return made.stdout.strip()
+        return made_commit(made.code, made.stdout)
 
     def on_ci(self) -> int:
         ci_sbt = self.env.get("KINOWO_CI_SBT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci-sbt")
         logs = tempfile.mkdtemp(prefix="fail-before-logs.")
         try:
-            before = self.before_commit()
-            print(f"fail-before: {self.sha} ({len(self.test_paths)} test-side file(s) laid onto {self.short(self.parent)}) "
-                  f"on CI: sbt {self.sbt_command}", flush=True)
-            runs = [self.start_ci(ci_sbt, commit, name, logs) for commit, name in ((before, "before"), (self.sha, "after"))]
-            before_rc, after_rc = (proc.wait() for proc in runs)
-            for name in ("before", "after"):
-                sys.stderr.write(open(os.path.join(logs, f"{name}.err"), errors="replace").read())
-                open(os.path.join(logs, f"{name}.log"), "a").close()
-            if 2 in (before_rc, after_rc):
-                raise Died(f"a CI run gave no verdict (BEFORE exit {before_rc}, AFTER exit {after_rc}: a setup step failed, "
-                           "cancelled or timed out) -- no verdict, as a local timeout")
+            before_rc, after_rc = self.ci_runs(ci_sbt, logs)
+            no_verdict_on_ci(before_rc, after_rc)
             return verdict(before_rc, after_rc, os.path.join(logs, "before.log"), os.path.join(logs, "after.log"))
         finally:
             shutil.rmtree(logs, ignore_errors=True)
+
+    def ci_runs(self, ci_sbt: str, logs: str) -> Tuple[int, int]:
+        """BEFORE and AFTER run on CI at once, each run's own errors said once both ended: their statuses."""
+        before = self.before_commit()
+        print(f"fail-before: {self.sha} ({len(self.test_paths)} test-side file(s) laid onto {self.short(self.parent)}) "
+              f"on CI: sbt {self.sbt_command}", flush=True)
+        runs = [self.start_ci(ci_sbt, commit, name, logs) for commit, name in ((before, "before"), (self.sha, "after"))]
+        codes = runs[0].wait(), runs[1].wait()
+        said_errors(logs)
+        return codes
 
     def start_ci(self, ci_sbt: str, commit: str, name: str, logs: str) -> "subprocess.Popen[bytes]":
         sys.stdout.flush()
@@ -271,11 +351,8 @@ class Proof:
                                      self.sbt_command], cwd=self.top, env=dict(self.env), stderr=err)
 
     def seed(self) -> str:
-        seed = self.env.get("KINOWO_SBT_WARM_SEED", "")
-        if not seed and (self.git.out("rev-parse", "HEAD") or "").strip() == self.sha \
-                and glob.glob(os.path.join(self.top, "*", "target", "scala-*", "zinc")):
-            return self.top
-        return seed
+        at_head = (self.git.out("rev-parse", "HEAD") or "").strip() == self.sha
+        return seed_of(self.env.get("KINOWO_SBT_WARM_SEED", ""), self.top, at_head, built(self.top))
 
     def run_in(self, worktree: str, log: str, seed: str) -> int:
         env = {**self.env, "KINOWO_SBT_WARM_ROUTE": "local"}
@@ -287,30 +364,30 @@ class Proof:
 
     def copy_test_files(self, before: str, after: str) -> None:
         for path in self.test_paths:
-            target = os.path.join(before, path)
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "wb") as f:
-                if subprocess.run(["git", "-C", self.top, "show", f"{self.sha}:{path}"], stdout=f, env=dict(self.env)).returncode:
-                    raise Died(f"cannot copy {path}")
-            if os.access(os.path.join(after, path), os.X_OK):
-                os.chmod(target, os.stat(target).st_mode | 0o111)
+            self.copy_test_file(path, os.path.join(before, path), os.access(os.path.join(after, path), os.X_OK))
+
+    def copy_test_file(self, path: str, target: str, executable: bool) -> None:
+        """The commit's `path` written to `target` (executable when it is at the commit)."""
+        if not shown_into(self.top, f"{self.sha}:{path}", target, self.env):
+            raise Died(f"cannot copy {path}")
+        if executable:
+            make_executable(target)
 
     def locally(self) -> int:
         base = self.env.get("KINOWO_FAIL_BEFORE_DIR") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before")
-        try:
-            os.makedirs(base, exist_ok=True)
-            work = tempfile.mkdtemp(prefix="run.", dir=base)
-        except OSError as e:
-            raise Died(f"cannot create {base}") from e
+        work = work_directory(base)
         before, after = os.path.join(work, "before"), os.path.join(work, "after")
         try:
-            for worktree, rev, side in ((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")):
-                if not self.git.ok("worktree", "add", "-q", "--detach", worktree, rev, quiet=True):
-                    raise Died(f"cannot make the {side} worktree")
+            self.add_worktrees(((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")))
             self.copy_test_files(before, after)
             return self.prove(work, before, after)
         finally:
             self.clean_up(work, (before, after))
+
+    def add_worktrees(self, sides: Sequence[Tuple[str, str, str]]) -> None:
+        for worktree, rev, side in sides:
+            if not self.git.ok("worktree", "add", "-q", "--detach", worktree, rev, quiet=True):
+                raise Died(f"cannot make the {side} worktree")
 
     def prove(self, work: str, before: str, after: str) -> int:
         print(f"fail-before: {self.sha} ({len(self.test_paths)} test-side file(s) copied onto {self.short(self.parent)})",
@@ -329,13 +406,15 @@ class Proof:
         return verdict(before_rc, after_rc, logs[0], logs[1])
 
     def clean_up(self, work: str, worktrees: Sequence[str]) -> None:
+        """The worktrees removed (each one's kept sbt server stopped first, when the command used one), then the work
+        directory."""
+        warm = "sbt-warm" in self.command_line
         for worktree in worktrees:
-            stop = os.path.join(worktree, "scripts", "sbt-warm")
-            if "sbt-warm" in self.command_line and os.access(stop, os.X_OK):
-                subprocess.run([stop, "--stop"], cwd=worktree, env=dict(self.env), capture_output=True)
+            if warm:
+                stop_kept_server(worktree, self.env)
             self.git.ok("worktree", "remove", "--force", worktree, quiet=True)
         self.git.ok("worktree", "prune", quiet=True)
-        shutil.rmtree(work, ignore_errors=True)
+        remove_tree(work)
 
     def run(self) -> int:
         return self.on_ci() if self.route() == "ci" else self.locally()
