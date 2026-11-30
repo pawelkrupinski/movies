@@ -45,11 +45,11 @@ object Certificates {
    *  — "DE=16,GB=18,US=R" — or `None` when it records none there. Only those countries: every film's record holds it, so
    *  it keeps what a guard asks and no more (what `TmdbNormalizer.minimal` keeps of the block, as [[TmdbFilmRecord.releases]]). */
   def ofReleaseDates(block: JsValue): Option[String] = {
-    val kept = (block \ "results").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap { result =>
-      (result \ "iso_3166_1").asOpt[String].flatMap(country => Ladders.get(country).flatMap { ladder =>
-        (result \ "release_dates").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(r => (r \ "certification").asOpt[String])
+    val kept = TmdbFilmRecord.datedByCountry(block).flatMap { case (country, dates) =>
+      Ladders.get(country).flatMap { ladder =>
+        dates.flatMap(r => (r \ "certification").asOpt[String])
           .flatMap(c => ladder.step(c).map(_ -> normalised(c))).minByOption(_._1).map { case (_, c) => country -> c }
-      })
+      }
     }.distinct.sortBy(_._1)
     Option.when(kept.nonEmpty)(kept.map { case (country, c) => s"$country=$c" }.mkString(","))
   }

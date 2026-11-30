@@ -109,9 +109,13 @@ object TmdbFilmRecord {
   /** The countries a `release_dates` block dates a release in, any kind of release, their ISO-3166-1 codes in order and
    *  run together ("ATDEPL"): all the release veto reads of the block (`Film.releasedIn`), never the dates. */
   def releaseCountries(block: JsValue): String =
-    (block \ "results").asOpt[Seq[JsValue]].getOrElse(Nil)
-      .filter(result => (result \ "release_dates").asOpt[Seq[JsValue]].exists(_.nonEmpty))
-      .flatMap(result => (result \ "iso_3166_1").asOpt[String]).filter(_.length == 2).distinct.sorted.mkString
+    datedByCountry(block).collect { case (country, dates) if dates.nonEmpty && country.length == 2 => country }.distinct.sorted.mkString
+
+  /** Each result of a `release_dates` block that names its country: the country (ISO-3166-1, as TMDB spells it) and the
+   *  releases the block dates there -- what [[releaseCountries]], [[releases]] and [[Certificates.ofReleaseDates]] read. */
+  def datedByCountry(block: JsValue): Seq[(String, Seq[JsValue])] =
+    (block \ "results").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(result =>
+      (result \ "iso_3166_1").asOpt[String].map(_ -> (result \ "release_dates").asOpt[Seq[JsValue]].getOrElse(Nil)))
 
   /** The field a cut-down record (`TmdbNormalizer.minimal`) keeps of TMDB's `release_dates` block's certificates
    *  ([[Certificates.ofReleaseDates]]). */
@@ -125,14 +129,11 @@ object TmdbFilmRecord {
    *  1979 record) — each as its country, its year and whether its note names an edition ([[Release]]), run together in
    *  order ("GB1979-GB2019E"). Digital, physical and TV releases are no screening's. */
   def releases(block: JsValue): String =
-    (block \ "results").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap { result =>
-      (result \ "iso_3166_1").asOpt[String].filter(_.length == 2).toSeq.flatMap { country =>
-        (result \ "release_dates").asOpt[Seq[JsValue]].getOrElse(Nil)
-          .filter(release => (release \ "type").asOpt[Int].exists(CinemaReleaseTypes))
-          .flatMap(release => (release \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption).map { year =>
-            Release(country, year, (release \ "note").asOpt[String].exists(note => DecorationWords.billsAnEdition(Seq(note), Nil)))
-          })
-      }
+    datedByCountry(block).filter(_._1.length == 2).flatMap { case (country, dates) =>
+      dates.filter(release => (release \ "type").asOpt[Int].exists(CinemaReleaseTypes))
+        .flatMap(release => (release \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption).map { year =>
+          Release(country, year, (release \ "note").asOpt[String].exists(note => DecorationWords.billsAnEdition(Seq(note), Nil)))
+        })
     }.distinct.sortBy(r => (r.country, r.year, r.edition)).map(_.code).mkString
 
   /** TMDB's release types a cinema screens: 1 premiere, 2 limited theatrical, 3 theatrical. */
