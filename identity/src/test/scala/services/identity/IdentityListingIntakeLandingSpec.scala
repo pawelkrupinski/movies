@@ -2,36 +2,26 @@ package services.identity
 
 import tools.SpecTimeouts
 
-import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, Movie, Multikino, Showtime}
+import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryScrapeGuardLedger, SingleCountryNormalizer}
 import services.scrapes.InMemoryScrapeArchiveRepository
 
-import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
 /** A cut-over country's scrapes land through the intake one venue at a time per venue, never one at
  *  a time for the whole country — a US scrape walk is 4,462 venues of round-trips — and a scrape the
  *  intake keeps costs no second read of the listing it already holds. */
-class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers {
-
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private val clock      = Clock.fixed(Instant.parse("2026-09-26T10:00:00Z"), ZoneOffset.UTC)
-  private val start      = LocalDateTime.of(2026, 9, 27, 18, 0)
+class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with ListingIntakeFixture {
 
   private def listing(cinema: Cinema, titles: String*): Seq[CinemaMovie] =
-    titles.map(title => CinemaMovie(Movie(title), cinema, None, None, None, Nil, Nil, Seq(Showtime(start, None))))
+    titles.map(film(cinema, _, 0))
 
   /** The accepted listings, `onFind` run before each read of one. */
   private final class WatchedArchive(onFind: Cinema => Unit) extends InMemoryScrapeArchiveRepository {
     override def find(cinema: Cinema): Option[ArchivedScrape] = { onFind(cinema); super.find(cinema) }
   }
-
-  private def intake(accepted: InMemoryScrapeArchiveRepository) =
-    new IdentityListingIntake(accepted, new InMemoryScrapeArchiveRepository, new InMemoryScrapeGuardLedger, normalizer, 3, clock,
-      services.movies.ListingIntakeMetrics.noop)
 
   private def land(intake: IdentityListingIntake, cinema: Cinema, films: Seq[CinemaMovie]): Unit = {
     intake.recordCinemaScrape(cinema, films, listingIsComplete = true, sourceKey = None, viaFallback = false); ()
@@ -42,7 +32,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers {
     val landing     = new java.util.concurrent.atomic.AtomicBoolean(true)
     // Each venue's landing waits, mid-read, for the other's: landed one at a time, the second never arrives.
     val accepted = new WatchedArchive(_ => if (landing.get) { bothReading.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () })
-    val target   = intake(accepted)
+    val target   = intakeOver(accepted)
     val pool     = Executors.newFixedThreadPool(2)
     try Seq(Multikino -> listing(Multikino, "Lalka"), Helios -> listing(Helios, "Diuna"))
       .map { case (cinema, films) => pool.submit[Unit](() => land(target, cinema, films)) }
@@ -57,8 +47,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers {
     val reads     = new AtomicInteger()
     val published = new java.util.concurrent.ConcurrentLinkedQueue[Seq[String]]()
     val accepted  = new WatchedArchive(_ => { reads.incrementAndGet(); () })
-    val target    = new IdentityListingIntake(accepted, new InMemoryScrapeArchiveRepository, new InMemoryScrapeGuardLedger,
-      normalizer, 3, clock, services.movies.ListingIntakeMetrics.noop, published = (_, films) => { published.add(films.map(_.movie.title)); () })
+    val target    = intakeOver(accepted, published = (_, films) => { published.add(films.map(_.movie.title)); () })
     land(target, Multikino, listing(Multikino, "Lalka", "Diuna"))
     reads.set(0)
     land(target, Multikino, listing(Multikino, "Lalka", "Diuna"))
@@ -80,8 +69,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers {
     // The old path's archive holds the shrunken scrape the depth guard held back from the accepted listing.
     val archive  = new InMemoryScrapeArchiveRepository
     archive.record(models.ScrapeAttempt(Multikino, None, clock.instant(), listingComplete = true, shrunk))
-    val target   = new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, clock,
-      services.movies.ListingIntakeMetrics.noop)
+    val target   = intakeOver(accepted, archive)
     land(target, Multikino, full)
     land(target, Multikino, shrunk)
     withClue("positive control — readable, the depth guard holds the shrunken scrape back: ") {

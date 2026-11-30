@@ -1,12 +1,11 @@
 package services.identity
 
-import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, KinoApollo, KinoMuza, LeanListing, Movie, Multikino, ScrapeAttempt, Showtime}
+import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, KinoApollo, KinoMuza, LeanListing, Multikino, ScrapeAttempt}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryScrapeGuardLedger, SingleCountryNormalizer}
 import services.scrapes.{ForwardingScrapeArchive, InMemoryScrapeArchiveRepository}
 
-import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
+import java.time.Instant
 import services.identity.vocabulary.ScreeningDays
 import services.identity.measures.Listing
 
@@ -14,15 +13,9 @@ import services.identity.measures.Listing
  *  venues whose listing moved — read whole, the two archives were most of Mongo's outbound traffic (the US's 308 MB
  *  every five minutes) — and always gives exactly what a whole read gives, a write filed at the same instant as the
  *  last included: the intake files an accepted listing at the wiring's clock, which a harness pins. */
-class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers {
+class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with ListingIntakeFixture {
 
-  private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private val clock      = Clock.fixed(Instant.parse("2026-09-26T10:00:00Z"), ZoneOffset.UTC)
-  private val start      = LocalDateTime.of(2026, 9, 27, 18, 0)
   private val live       = Seq(Multikino, Helios, KinoApollo, KinoMuza)
-
-  private def film(cinema: Cinema, title: String, hours: Int*): CinemaMovie =
-    CinemaMovie(Movie(title), cinema, None, None, None, Nil, Nil, hours.map(h => Showtime(start.plusHours(h.toLong), None)))
 
   /** An in-memory archive that counts the rows its keyed reads hand over, with their showtimes and without. */
   private class Counting extends ForwardingScrapeArchive(new InMemoryScrapeArchiveRepository) {
@@ -39,8 +32,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers {
   private final class World {
     val accepted = new Counting
     val archive  = new Counting
-    val intake   = new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, clock,
-      services.movies.ListingIntakeMetrics.noop)
+    val intake   = intakeOver(accepted, archive)
     def reads: Int = accepted.rowsRead + archive.rowsRead
     /** `projectedByVenue(venues)`, flattened, and the rows it read. */
     def project(venues: Seq[Cinema] = live): (Seq[ProjectedListing], Int) = {
@@ -79,8 +71,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers {
         super.scanLean(keep, keepsDays)(rows => consume(if (!failing) rows else rows.map(row => row.copy(films = row.films.map { case (cm, digest) =>
           (if (LeanStageWorks.billsStageWork(cm)) cm.copy(showtimes = LeanListing.unread) else cm) -> digest }))))
     }
-    val intake = new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, clock,
-      services.movies.ListingIntakeMetrics.noop)
+    val intake = intakeOver(accepted, archive)
     archive.store(Multikino, clock.instant(), film(Multikino, "OPERA-SAMSON I DALILA", 0), film(Multikino, "Lalka", 0))
     def samson = intake.projectedByVenue(live).flatMap(_._2).map(_.listing).find(_.title.toUpperCase(java.util.Locale.ROOT).contains("SAMSON")).get
     samson.screenings.isUnknown shouldBe true          // read, its days unknown — not "screens on none"
