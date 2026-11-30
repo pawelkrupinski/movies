@@ -222,6 +222,25 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     cache.get(cache.keyOf("D", None)).flatMap(_.metascore) shouldBe None
   }
 
+  // Since a failed TMDB details read THROWS (e94caf82b3), the walk's URL re-resolve throws for every row TMDB
+  // cannot answer: each is that row's failure, the walk goes on, and the score is still re-read off the stored link.
+  it should "survive a TMDB details read that fails, counting each row failed and still rescoring its stored link" in {
+    val url2 = "https://www.metacritic.com/movie/inception"
+    val repository = new InMemoryMovieRepository(Seq(
+      ("A", None, mkEnrichment("tt1", mcUrl = Some(Url),  metascore = Some(70))),
+      ("B", None, mkEnrichment("tt2", mcUrl = Some(url2), metascore = Some(74)))
+    ), normalizer = titleNormalizer)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val tmdbDown = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
+    val rates = SiteRatingsOf.metacritic(cache, tmdbDown, mcStub(Map(Url -> Some(85), url2 -> Some(60))))
+
+    val result = rates.refreshAll()
+
+    result.failed shouldBe Some(2)
+    cache.get(cache.keyOf("A", None)).flatMap(_.metascore) shouldBe Some(85)
+    cache.get(cache.keyOf("B", None)).flatMap(_.metascore) shouldBe Some(60)
+  }
+
   // ── URL discovery via TMDB usTitle fallback ─────────────────────────────────
 
   // Regression: HP1's UK/US title divergence. TMDB returns "Philosopher's
