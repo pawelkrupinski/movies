@@ -476,6 +476,24 @@ The work is done when the area is at least as clean as you found it and nothing 
   purpose left; a test for behaviour that no longer exists. Obvious → delete in the same commit. Debatable (would
   ripple beyond scope) → name it out loud: "Heads-up, X is now redundant. Want me to remove it in a follow-up?"
   Silently leaving the dead path is the failure mode.
+- **A consolidation pass after every change** (the owner, 2026-11-30: "review pass extracting / reusing /
+  consolidating code after each change is made"; a 14-day sweep had found the same idea written up to 6 times by
+  different lanes). Before committing, review the change itself for these three:
+  - **Reuse:** for every helper, loop, parser, fake or scaffold the change ADDS, search the codebase for one that
+    already exists. In Scala that means `tools.*`, testkit, itkit, `PeriodicLoop`, `JsonLdNodes`, `ScalaSourceScan`
+    and the like. In Python it means scripts/lib's `tool_*`, `atomic`, `harness`; in JS, `js/shared`. In agentctl
+    it means the ports and shared modules. Use the existing one rather than adding a second.
+  - **Extract:** every shape the change adds that now appears twice gets extracted, per "Extract at two uses" in
+    Design rules. That includes near-duplicates under the clone tools' 50 tokens.
+  - **Consolidate:** if the change touched one of several copies of a concept, fold the copies into one in the same
+    change, or in a follow-up commit of the same landing. Examples: a hand-rolled retry or StaleVersion loop, a
+    `@type` match, an enqueue cap, a spawn block, a "signed in or 401" check.
+  - **SOLIDify what the change touched:** inject collaborators rather than build them, take the abstraction rather
+    than a concrete type, keep effects at the leaves, and drop pass-throughs and too-small split pieces.
+  - **Report it.** A lane's report says what was reused, extracted or folded ("N copies → 1"), or "consolidation
+    pass: nothing to fold".
+  - Behaviour stays unchanged (tests, equivalence, pure moves). A fold that would ripple beyond the change's area is
+    named as a proposal, never silently skipped.
 - **Open with cleanup** when the area demands it: three near-identical branches you'd add a fourth to (refactor
   first), an already-dead field/param/method (remove first), a test that would copy setup from two others (extract
   the helper first).
