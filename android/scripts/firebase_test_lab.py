@@ -26,7 +26,6 @@ It was android/scripts/firebase-test.sh: a tool, not a self-test, whose name hid
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from typing import List, MutableMapping, NoReturn, Optional, Sequence, Tuple
 
@@ -69,14 +68,16 @@ def run_command(env: MutableMapping[str, str]) -> List[str]:
 
 
 class Lab:
+    """The steps before the submission, run from android/ (`files` reads under it)."""
+
     def __init__(self, runner: Runner, env: MutableMapping[str, str], files: Files, me: str) -> None:
         self.runner, self.env, self.files, self.me = runner, env, files, me
 
     def on_path(self, program: str) -> Optional[str]:
-        return shutil.which(program, path=self.env.get("PATH", ""))
+        return machine.on_path(program, self.env.get("PATH", ""))
 
     def gcloud(self, *args: str) -> Command:
-        return Command(["gcloud", *args], self.env)
+        return Command(["gcloud", *args], self.env, cwd=self.files.base)
 
     def point_gcloud_at_a_python(self) -> None:
         if not self.env.get("CLOUDSDK_PYTHON"):
@@ -92,12 +93,14 @@ class Lab:
             raise Refused("No project set: gcloud config set project <id>")
 
     def build(self) -> int:
+        """Gradle's exit status building both APKs."""
         print("==> Building app + test APKs", flush=True)
-        built = self.runner.run(Command(["./gradlew", ":app:assembleDebug", ":app:assembleDebugAndroidTest", "-q"],
-                                        self.env))
-        if built == 0 and not (self.files.is_file(APP_APK) and self.files.is_file(TEST_APK)):
+        return self.runner.run(Command(["./gradlew", ":app:assembleDebug", ":app:assembleDebugAndroidTest", "-q"],
+                                       self.env, cwd=self.files.base))
+
+    def check_apks(self) -> None:
+        if not (self.files.is_file(APP_APK) and self.files.is_file(TEST_APK)):
             raise Refused("APKs missing after build")
-        return built
 
     def resolve_device(self) -> None:
         if not self.env.get("MODEL"):
@@ -122,6 +125,7 @@ def prepared(lab: Lab) -> int:
         built = lab.build()
         if built != 0:
             return built
+        lab.check_apks()
         lab.resolve_device()
     except Refused as refused:
         print(refused, flush=True)
@@ -130,15 +134,14 @@ def prepared(lab: Lab) -> int:
 
 
 def main(argv: Sequence[str]) -> int:
-    android = os.path.dirname(HERE)
+    android = os.path.dirname(HERE)  # gradlew and the APK paths gcloud is given are android/'s
     env = machine.environment()  # the composition root: this process's environment, handed on to gcloud
-    os.chdir(android)  # gradlew and the APK paths gcloud is given are android/'s
     status = prepared(Lab(SubprocessRunner(), env, Files(LocalDisk(), android), argv[0]))
-    return status if status else submit(run_command(env))
+    return status if status else submit(run_command(env), android)
 
 
-def submit(command: Sequence[str]) -> NoReturn:
-    machine.replace(command)
+def submit(command: Sequence[str], android: str) -> NoReturn:
+    machine.replace(command, cwd=android)
 
 
 if __name__ == "__main__":

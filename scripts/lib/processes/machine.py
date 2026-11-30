@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import errno
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -286,8 +287,16 @@ def lsof_cwd(pid: int) -> str:
     return next((line[1:] for line in found.splitlines() if line.startswith("n")), "")
 
 
-def replace(argv: Sequence[str]) -> NoReturn:
+def replace(argv: Sequence[str], cwd: Optional[str] = None) -> NoReturn:
+    """This process replaced by `argv` (found on the PATH), run from `cwd` when given."""
+    if cwd is not None:
+        os.chdir(cwd)
     os.execvp(argv[0], list(argv))
+
+
+def on_path(program: str, path: str) -> Optional[str]:
+    """Where `program` is found on the search path `path` (a PATH value), None when nowhere."""
+    return shutil.which(program, path=path)
 
 
 def ps(*args: str) -> str:
