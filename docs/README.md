@@ -35,6 +35,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 
 - [read-model-convergence.md](read-model-convergence.md) — "the prune is a no-op": every update path must leave the
   read model as a settle would.
+- [design/compute-then-commit.md](design/compute-then-commit.md) — the rule that effects live only in adapters and
+  business logic is pure (read, decide, write), with three worked examples (a refresher, a batch plan, a claim) and
+  how the `mixed` rows are measured in every language (Scala: `sbt effectSites` + `quality.MixedMethods`).
 - [design/mongo-store-abstraction.md](design/mongo-store-abstraction.md) — one keyed store (`tools.KeyedStore`) over
   Mongo and memory: segregated reader/writer/once/bulk/counter interfaces, TTL and counter semantics, migration order.
 - [design/identity-resolver.md](design/identity-resolver.md) — the identity resolver: §1–18 historical design and

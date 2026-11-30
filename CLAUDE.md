@@ -223,8 +223,8 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,
 `test/resources/design-rules.tsv` (limits, forbidden suffixes, abbreviations and allowed idioms, effect adapters,
 the directories whose D is measured, the Python and JS directories' layers), which every language's measure reads.
-Where each is enforced: Scala's coupling, data guard and quality by `project/Coupling.scala` / the `quality` module
-(pre-push `sbt`); the Python and JS/TS measures of complexity, length, clones and cycles by `pyquality` / `jsquality`;
+Where each is enforced: Scala's coupling, data guard, quality and `mixed` rows by `project/Coupling.scala`,
+`project/MixedEffects.scala` and the `quality` module (pre-push `sbt`); the Python and JS/TS measures of complexity, length, clones and cycles by `pyquality` / `jsquality`;
 and the GENERAL rule core, `scripts/design-rules/` (one implementation over every language's extractor: Python `ast`,
 `scripts/js-quality/facts.js`, the Scala text), in all three checks -- the naming lint (permutations block, action
 names warn), frozen rows of `test/resources/design-baseline.tsv` for forbidden suffixes and abbreviations (every
@@ -234,6 +234,8 @@ an `adapter` row's module -- inject it; `state`: module-level names a function w
 `import-io`: IO when a module loads). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
 exemptions' dated, specific why and their limit (the value exempted: a rise past it refused, a fall recorded by
 lowering it); its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
+`import-io`: IO when a module loads; `mixed`: below, for Scala the build's own measure). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
+exemptions' dated, specific why; its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
 file (`scripts/design-rules/*`, `scripts/ci/baseline_ratchet.py`, `scripts/ci/trailers.py`, `scripts/lib/ps_table.py`,
 `scripts/lib/atomic.py`) is followed by agentctl's automatic sync: agentctl's `VENDOR_DRIFT` escalation (ef8d8bb). No
 manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,
@@ -444,20 +446,50 @@ when you visit it, and move its unit tests to the in-memory implementations; kee
 where the filesystem IS the behaviour (atomic writes and temporary-file races, lock files, SQLite locking, the CLI
 black-box harness).
 
-**Side effects live at the leaves** (the owner, 2026-11-27: "move side effects to leaves, with fake implementations for
-testing (repos etc.)"; every language):
-- side effects live only in LEAF adapters (git, gh, files, a store or database, the network, a process, the clock); the
-  decision logic above them is pure and takes the adapters as parameters;
-- each adapter has a fake or in-memory implementation that SHARES its logic (`writing-fakes`), and one contract suite
-  holds both: `tool_git`'s `GitRepo` (`SubprocessGitRepo` against temp repositories, `InMemoryGitRepo` a commit graph),
-  `tool_github`'s `GitHub` over the `gh` binary or `InMemoryGh`, `tool_files`, `tool_state`, `tool_http`;
-- real resources (temporary git repositories, real files, real SQLite) are for integration and e2e tests only; unit
-  tests run on the fakes;
-- a function mixing decisions with IO that you change is split, decision up and IO down -- gradually, on visit.
-The design lint measures it (`mixed <file>:<function>`, `scripts/design-rules/design_lint.py`): a function outside an
-adapter module that performs an effect (an injected one directly, or a call into an adapter module) with cyclomatic
-complexity 3 or more (`mixed-cyclomatic`); a composition root (`main`, a page's `init`) aside. Today's are frozen
-(2026-11-27) and only fall; a NEW mixed function fails the push unless its commit carries `Design: <why>`.
+**Side effects live at the leaves: compute, then commit** (the owner, 2026-11-27: "move side effects to leaves, with
+fake implementations for testing"; the rule APPROVED 2026-11-30; every language; the shape and three worked examples:
+`docs/design/compute-then-commit.md`):
+1. **Effects only in adapter classes.** IO -- storage and network (Mongo, HTTP, files), the clock, randomness,
+   processes, logging and metrics, mutable shared state -- lives only in LEAF classes behind a trait / Protocol: a
+   repository, client, clock, sink, store or process runner. A class either performs effects or decides, never both.
+2. **Business logic is pure**: functions over values already read (no IO, no injected-clock call inside) returning a
+   VALUE that describes what should happen (an outcome, a plan, the changes), not the doing of it.
+3. **Orchestrators run read everything -> decide (pure) -> write or mutate**, thin, no business branches, only dispatch
+   on the decision; a multi-round process (paging, streaming, chunking) does that per round. Never interleave effects
+   inside a decision.
+4. **Conditional writes are part of the decision's output**: a compare-and-set, an update-if-present or an expected
+   version is data the pure function returns, executed atomically by the adapter; the orchestrator dispatches on its
+   answer. No re-read in the middle of deciding.
+5. **Tests follow the split**: pure decisions plain unit tests, no fakes; orchestrators the shared in-memory fakes
+   (`writing-fakes`); adapters contract and `it` tests against the real thing. Each adapter has a fake or in-memory
+   implementation that SHARES its logic, one contract suite holding both: `tool_git`'s `GitRepo`
+   (`SubprocessGitRepo` against temp repositories, `InMemoryGitRepo` a commit graph), `tool_github`'s `GitHub` over the
+   `gh` binary or `InMemoryGh`, `tool_files`, `tool_state`, `tool_http`. Real resources (temporary git repositories,
+   real files, real SQLite) are for integration and e2e tests only -- and stay where the filesystem IS the behaviour
+   (atomic writes, lock files, SQLite locking, the CLI black-box harness).
+6. **Measured and ratcheted in every language**: a method or function outside an adapter that performs an effect
+   (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`) is a
+   `mixed` row, frozen and only falling; a NEW one fails the push unless its commit carries `Design: <why>`. Python and
+   JS/TS: `scripts/design-rules/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
+   an injected one used directly or a call into an `adapter` row's module). SCALA (2026-11-30): `sbt effectSites`
+   (`project/MixedEffects.scala`) reads from the class files every call that reaches IO -- directly (the coupling
+   report's effect calls, an injected `java.time.Clock`, a driver call that runs a request) or through any production
+   method that does, virtual dispatch included -- outside an ADAPTER (a type implementing a production trait and doing
+   IO itself, a `clients` type, or an `adapter<TAB>scala<TAB><path>` row of `design-rules.tsv`) and a composition root;
+   `quality.MixedMethods` joins those sites with each method's cyclomatic number: `mixed <path>:<Owner.method>` rows of
+   `test/resources/scala-mixed-baseline.tsv` (`scripts/quality-report --update`; `--out DIR`'s `mixed-ranked.tsv` is
+   the work list). Logging and metrics never make a method mixed.
+Allowed: logging and metrics in the orchestrator after the decision; a composition root (`AppLoader`, `modules.*`, a
+tool's `main`, a page's `init`); streaming too large to hold, each chunk its own read -> decide -> write. A function
+mixing decisions with IO that you change is split, decision up and IO down -- gradually, on visit:
+```scala
+object RatingRefresh { def decide(movie: Movie, fetched: Option[Rating], now: Instant): Outcome = ... } // pure
+class RatingRefresher(movies: MovieRepository, imdb: ImdbRatingsSource, clock: Clock) {
+  def refresh(id: MovieId): Unit = for movie <- movies.find(id); imdbId <- movie.imdbId do          // read
+    val outcome = RatingRefresh.decide(movie, imdb.rating(imdbId), clock.instant())                 // decide
+    RatingRefresh.applied(movie, outcome).foreach(movies.updateIfPresent)                           // write
+}
+```
 
 **Share business logic between real and fake implementations.** They differ only at the infrastructure boundary
 (storage, HTTP backend, clock), never in the rules; a fake that re-implements logic lets tests pass while real code

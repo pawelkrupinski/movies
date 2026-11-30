@@ -1,0 +1,148 @@
+# Compute, then commit
+
+The owner approved this rule on 2026-11-30. CLAUDE.md, "Side effects live at the leaves", states it in brief. This
+page shows the shape at full length and explains how it is measured.
+
+## The rule
+
+1. **Effects only in adapter classes.** IO means storage and network (Mongo, HTTP, files), the clock, randomness,
+   processes, logging and metrics, and mutable shared state. It lives only in leaf classes behind a trait or Protocol:
+   a repository, client, clock, sink, store or process runner. A class either performs effects or decides, never both.
+2. **Business logic is pure.** A decision is a function over values already read. It does no IO and calls no
+   injected clock. It returns a value that describes what should happen (an outcome, a plan, the changes). It does not
+   do it.
+3. **Orchestrators run in a fixed order: read everything, decide (pure), then write or mutate.** The orchestrator is
+   the service or use case that wires adapters to logic. It is thin: it has no business branches and only dispatches
+   on the decision. A multi-round process (paging, streaming, chunking) runs read, decide, write per round. Effects are
+   never interleaved inside a decision.
+4. **Conditional writes are part of the decision's output.** A compare-and-set, an update-if-present or an expected
+   version is data the pure function returns. The adapter executes it atomically, and the orchestrator dispatches on
+   its answer. Nothing is re-read in the middle of deciding.
+5. **Tests follow the split.**
+   - Pure decisions get plain unit tests, with no fakes.
+   - Orchestrators are tested with the shared in-memory fakes (the `writing-fakes` skill).
+   - Adapters get contract and `it` tests against the real thing.
+6. **Measured and ratcheted in every language** (see "The measure" below).
+
+The allowed exceptions are these:
+
+- logging and metrics calls in the orchestrator, after the decision;
+- a composition root (`AppLoader`, the `modules.*` wiring, a tool's `main`, a page's `init`);
+- streaming too large to hold in memory, where each chunk is its own read, decide and write.
+
+## Three examples
+
+### A refresher: an outcome value
+
+The mixed version reads the movie, calls IMDb, reads the clock, compares and writes, all in one method that branches
+between the calls. The split version puts every decision in one pure function and leaves the orchestrator in the
+fixed order.
+
+```scala
+object RatingRefresh {                                   // pure: values in, a value out
+  enum Outcome { case Unchanged; case Touched(at: Instant); case Changed(rating: Option[Rating], at: Instant) }
+
+  def decide(movie: Movie, fetched: Option[Rating], now: Instant): Outcome =
+    if (fetched == movie.imdbRating) { if (movie.ratingCheckedAt.exists(_.isAfter(now.minus(Stale)))) Outcome.Unchanged else Outcome.Touched(now) }
+    else Outcome.Changed(fetched, now)
+
+  def applied(movie: Movie, outcome: Outcome): Option[Movie] = outcome match {
+    case Outcome.Unchanged            => None
+    case Outcome.Touched(at)          => Some(movie.copy(ratingCheckedAt = Some(at)))
+    case Outcome.Changed(rating, at)  => Some(movie.copy(imdbRating = rating, ratingCheckedAt = Some(at)))
+  }
+}
+
+class RatingRefresher(movies: MovieRepository, imdb: ImdbRatingsSource, clock: Clock, metrics: RatingMetrics) {
+  def refresh(id: MovieId): Unit =
+    for movie <- movies.find(id); imdbId <- movie.imdbId do
+      val outcome = RatingRefresh.decide(movie, imdb.rating(imdbId), clock.instant()) // read, then decide
+      RatingRefresh.applied(movie, outcome).foreach(movies.updateIfPresent)          // write
+      metrics.recorded(outcome)                                                      // metrics, after the decision
+}
+```
+
+`RatingRefresh.decide` gets unit tests over plain values, one for each outcome. `RatingRefresher` gets a single
+orchestration test over `InMemoryMovieRepository` and a fixed clock.
+
+### A batch job: a plan value
+
+A sweep that walks a collection and deletes, rewrites or keeps each row should not decide row by row between
+database calls. It reads a page, returns a `Plan` and executes it. Each page is one round.
+
+```scala
+object StaleRowSweep {
+  final case class Plan(delete: Seq[RowId], rewrite: Seq[Row], kept: Int)
+
+  def plan(rows: Seq[Row], live: Set[FilmId], now: Instant): Plan = {
+    val (dead, alive) = rows.partition(r => !live(r.film) && r.lastSeen.isBefore(now.minus(Grace)))
+    val rewritten = alive.flatMap(r => r.normalised.filter(_ != r))
+    Plan(dead.map(_.id), rewritten, alive.size - rewritten.size)
+  }
+}
+
+class StaleRowSweeper(rows: RowStore, films: FilmIndex, clock: Clock) {
+  def sweep(): Unit = rows.pages().foreach { page =>                 // one round a page
+    val plan = StaleRowSweep.plan(page, films.liveIds(), clock.instant())
+    rows.deleteAll(plan.delete)
+    rows.replaceAll(plan.rewrite)
+  }
+}
+```
+
+The plan is a value, so a test can assert it is exactly what was intended. A dry run is a log of the plan, with no
+extra flag.
+
+### A claim: a compare-and-set value
+
+A claim (a lease, an owner, a task taken by one worker) must not read, decide and write in two round trips. The
+decision returns the conditional write, and the adapter executes it atomically.
+
+```scala
+object TaskClaim {
+  final case class Claim(task: TaskId, expectedVersion: Long, owner: WorkerId, until: Instant)
+
+  def claim(task: Task, worker: WorkerId, now: Instant): Option[Claim] =
+    Option.when(task.isOpen(now) && !task.attemptsExhausted)(Claim(task.id, task.version, worker, now.plus(Lease)))
+}
+
+class TaskClaimer(tasks: TaskStore, clock: Clock) {
+  def take(task: Task, worker: WorkerId): Boolean =
+    TaskClaim.claim(task, worker, clock.instant()).exists(tasks.claimIfVersion)   // the adapter's one atomic call
+}
+```
+
+`tasks.claimIfVersion` is the store's `findOneAndUpdate({_id, version}, ...)`. A false answer means another worker won
+the race. The orchestrator dispatches on that answer and never re-reads the task in the middle of the decision.
+
+## The measure
+
+A method or function is a `mixed` row when it is outside an adapter, performs an effect (directly, or by calling an
+effect collaborator) and has a cyclomatic complexity of at least the `mixed-cyclomatic` limit of
+`test/resources/design-rules.tsv` (3). The rows are frozen and only fall. A new row, or a row whose number rises, fails
+the push unless its commit carries `Design: <why>`.
+
+- **Python and JS/TS:** `scripts/design-rules/design_lint.py` writes the `mixed <file>:<function>` rows of
+  `test/resources/design-baseline.tsv`. An effect there is an injected one used directly, or a call into the module
+  of an `adapter` row.
+- **Scala:** the measure has two halves, both run by `scripts/quality-report` and by the pre-push `sbt` check.
+  - `sbt effectSites` (`project/MixedEffects.scala`) reads the production class files. An effect site is a call that
+    reaches IO, placed on its source line. The call can reach IO directly: the coupling report's effect calls (the
+    system clock, environment, files, processes, threads, randomness), a call on an injected `java.time.Clock`,
+    `Random` or executor, or a driver call that runs a request (a Mongo collection's or an Observable's run, an HTTP
+    send). It can also reach IO through any production method that does: its lambdas and nested defs count, and so
+    does virtual dispatch, so a call on `MovieRepository` reaches `MongoMovieRepository`'s driver calls. A driver's
+    value builders (`Filters`, `Updates`, a request builder, a result's accessors) are not IO. Logging and metrics
+    never count.
+  - An **adapter** is one of three things: a top-level type that implements a production trait or abstract class (a
+    port) and does IO itself; a type of the `clients` package; or a source that an `adapter<TAB>scala<TAB><path>` row
+    of `design-rules.tsv` names (a source, or a directory ending in `/`). The calls of adapters and of composition
+    roots (`modules.*`, `AppLoader`, a `main`) are not sites.
+  - `quality.MixedMethods` joins the sites with each method's cyclomatic number, computed by the quality module's
+    scalameta measure. The rows go to `test/resources/scala-mixed-baseline.tsv`.
+  - `scripts/quality-report --out DIR` keeps `mixed-ranked.tsv`: every mixed method by module, most complex first,
+    with the path by which it reaches IO. That file is the work list.
+
+The Scala measure has known limits. A call through a `Function` value that the method was handed is not followed. Mutable
+shared state is not detected as an effect. A type that implements a port and also does IO itself counts as an adapter
+even when it also decides; splitting such a type is review's job.
