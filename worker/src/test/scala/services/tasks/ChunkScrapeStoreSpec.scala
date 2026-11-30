@@ -64,6 +64,20 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     s.loadChunks("Kino", r) shouldBe empty
   }
 
+  "markPlanIncomplete" should "raise the marker's own write failure when the abandoning completeRun fails too" in {
+    val markerLost  = new RuntimeException("marker write failed")
+    val cleanupLost = new RuntimeException("completeRun failed")
+    val s = new InMemoryChunkScrapeStore {
+      override def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, at: Instant): Unit =
+        throw markerLost
+      override def completeRun(cinema: String, runId: String): Unit = throw cleanupLost
+    }
+    val r = s.startRun("Kino", Seq("a"), now, stale).get
+    val raised = the[RuntimeException] thrownBy s.markPlanIncomplete("Kino", r, now)
+    raised shouldBe theSameInstanceAs(markerLost)
+    raised.getSuppressed.toSeq shouldBe Seq(cleanupLost)
+  }
+
   "activeRuns" should "list every cinema's active run" in {
     val s = store
     s.startRun("A", Seq("x"), now, stale)

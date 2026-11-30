@@ -94,7 +94,11 @@ trait ChunkScrapeStore {
   final def markPlanIncomplete(cinema: String, runId: String, now: Instant): Unit =
     try storeChunk(cinema, runId, ChunkScrapeKeys.PlanIncomplete,
       StoredChunk(services.cinemas.common.CinemaMovieJson.encode(Nil), complete = false), now)
-    catch { case e: Exception => completeRun(cinema, runId); throw e }
+    catch {
+      case e: Exception =>
+        try completeRun(cinema, runId) catch { case abandonFailed: Exception => e.addSuppressed(abandonFailed) }
+        throw e
+    }
 }
 
 /**
