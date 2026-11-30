@@ -53,15 +53,19 @@ function badgeFacts(badge, cinema, time) {
 // include-list the card has to intersect.
 function missesAll(filter, has) { return filter !== null && !filter.some(has); }
 
+// The same, for an axis a film may list nothing on (genre, director, cast): a film listing none
+// is never ruled out on it, as on the apps. Country is not one: a film with no country goes.
+function missesAllListed(filter, facts) { return facts.size > 0 && missesAll(filter, v => facts.has(v)); }
+
 // Decided per CARD — the whole card goes when it fails, without either pass
 // looking at a single showtime.
 function cardExcluded(state, card) {
   return state.hidden.has(card.rawTitle)
     || (state.query && !card.title.includes(state.query) && !card.searchTitles.some(t => t.includes(state.query)))
     || missesAll(state.countries, c => card.countries.has(c))
-    || missesAll(state.genres,    g => card.genres.has(g))
-    || missesAll(state.directors, d => card.directors.has(d))
-    || missesAll(state.cast,      a => card.cast.has(a));
+    || missesAllListed(state.genres,    card.genres)
+    || missesAllListed(state.directors, card.directors)
+    || missesAllListed(state.cast,      card.cast);
 }
 
 // Decided per SLOT. Skippable wholesale when no badge-level filter is on —

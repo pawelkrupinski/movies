@@ -38,8 +38,8 @@ enum DateFilter: Hashable {
             return dateString == DateFilter.iso(now.addingTimeInterval(86_400), zone: zone)
         case .week:
             let today = DateFilter.iso(now, zone: zone)
-            let in7   = DateFilter.iso(now.addingTimeInterval(7 * 86_400), zone: zone)
-            return dateString >= today && dateString <= in7
+            let in6   = DateFilter.iso(now.addingTimeInterval(6 * 86_400), zone: zone)
+            return dateString >= today && dateString <= in6
         case .specific(let d):
             return dateString == d
         }

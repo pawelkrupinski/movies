@@ -39,12 +39,12 @@ final class DateFilterTests: XCTestCase {
         XCTAssertFalse(DateFilter.tomorrow.matches(date: "2026-05-24", now: now))
     }
 
-    func testWeekMatchesTodayThroughDayPlus7Inclusive() {
+    func testWeekMatchesTodayThroughDayPlus6Inclusive() {
         let now = warsawDate(year: 2026, month: 5, day: 22, hour: 12, minute: 0)
         XCTAssertTrue(DateFilter.week.matches(date: "2026-05-22", now: now))
         XCTAssertTrue(DateFilter.week.matches(date: "2026-05-26", now: now))
-        XCTAssertTrue(DateFilter.week.matches(date: "2026-05-29", now: now))
-        XCTAssertFalse(DateFilter.week.matches(date: "2026-05-30", now: now))
+        XCTAssertTrue(DateFilter.week.matches(date: "2026-05-28", now: now))
+        XCTAssertFalse(DateFilter.week.matches(date: "2026-05-29", now: now))
         XCTAssertFalse(DateFilter.week.matches(date: "2026-05-21", now: now))
     }
 

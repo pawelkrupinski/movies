@@ -129,16 +129,17 @@
       ]
     },
     {
-      "name": "day week on the seventh day on: the apps keep it, the page does not",
+      "name": "day week ends on today plus six: the seventh day on is out",
       "axis": "day",
       "filter": {"date": "week"},
       "films": [
-        {"title": "Edge", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-29", "cinema": "X", "times": ["11:00"]}]},
-        {"title": "OnlyEdge", "showings": [{"date": "2026-05-29", "cinema": "X", "times": ["12:00"]}]}
+        {"title": "Edge", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}, {"date": "2026-05-28", "cinema": "X", "times": ["11:00"]}, {"date": "2026-05-29", "cinema": "X", "times": ["12:00"]}]},
+        {"title": "LastDay", "showings": [{"date": "2026-05-28", "cinema": "X", "times": ["12:00"]}]},
+        {"title": "OnlyBeyond", "showings": [{"date": "2026-05-29", "cinema": "X", "times": ["12:00"]}]}
       ],
       "expect": [
-        {"title": "Edge", "slots": ["2026-05-22|X|10:00", "2026-05-29|X|11:00"]},
-        {"title": "OnlyEdge", "slots": ["2026-05-29|X|12:00"]}
+        {"title": "Edge", "slots": ["2026-05-22|X|10:00", "2026-05-28|X|11:00"]},
+        {"title": "LastDay", "slots": ["2026-05-28|X|12:00"]}
       ]
     },
     {
@@ -265,7 +266,7 @@
       ]
     },
     {
-      "name": "excluded genres drop a film only when all its genres are excluded",
+      "name": "excluded genres drop a film only when all its genres are excluded, never a film with no genre",
       "axis": "card",
       "filter": {"excludedGenres": ["Drama"]},
       "films": [
@@ -291,7 +292,7 @@
       ]
     },
     {
-      "name": "excluded cast drop a film only when all its cast is excluded",
+      "name": "excluded cast drop a film only when all its cast is excluded, never a film with no cast",
       "axis": "card",
       "filter": {"excludedCast": ["A", "B"]},
       "films": [
@@ -302,6 +303,18 @@
       "expect": [
         {"title": "Partial"},
         {"title": "Nobody"}
+      ]
+    },
+    {
+      "name": "a film listing an empty genre, director and cast stays under each of those filters",
+      "axis": "card",
+      "filter": {"excludedGenres": ["Drama"], "excludedDirectors": ["Lynch"], "excludedCast": ["A"]},
+      "films": [
+        {"title": "Empty", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["10:00"]}], "genres": [], "directors": [], "cast": []},
+        {"title": "Gone", "showings": [{"date": "2026-05-22", "cinema": "X", "times": ["11:00"]}], "genres": ["Drama"], "directors": ["Lynch"], "cast": ["A"]}
+      ],
+      "expect": [
+        {"title": "Empty"}
       ]
     },
     {

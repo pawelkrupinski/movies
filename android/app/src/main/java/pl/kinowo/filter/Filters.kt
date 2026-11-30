@@ -57,8 +57,8 @@ sealed interface DateFilter {
                 TOMORROW -> date == todayDate.plusDays(1).format(ISO_DATE)
                 WEEK -> {
                     val today = todayDate.format(ISO_DATE)
-                    val in7 = todayDate.plusDays(7).format(ISO_DATE)
-                    date in today..in7
+                    val in6 = todayDate.plusDays(6).format(ISO_DATE)
+                    date in today..in6
                 }
             }
         }

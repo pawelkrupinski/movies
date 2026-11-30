@@ -34,12 +34,12 @@ class DateFilterTest {
     }
 
     @Test
-    fun weekMatchesTodayThroughDayPlus7Inclusive() {
+    fun weekMatchesTodayThroughDayPlus6Inclusive() {
         val now = warsawInstant(2026, 5, 22, 12, 0)
         assertTrue(DateFilter.Week.matches("2026-05-22", now))
         assertTrue(DateFilter.Week.matches("2026-05-26", now))
-        assertTrue(DateFilter.Week.matches("2026-05-29", now))
-        assertFalse(DateFilter.Week.matches("2026-05-30", now))
+        assertTrue(DateFilter.Week.matches("2026-05-28", now))
+        assertFalse(DateFilter.Week.matches("2026-05-29", now))
         assertFalse(DateFilter.Week.matches("2026-05-21", now))
     }
 

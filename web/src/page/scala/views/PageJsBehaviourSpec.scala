@@ -6549,7 +6549,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
-  "the listing's filters and sort" should "keep and order the films as film-listing.json says, as far as the page and the apps agree" in {
+  "the listing's filters and sort" should "keep and order the films as film-listing.json says" in {
     val vectors = vectorFile("film-listing.json")
     val today   = (vectors \ "now").as[String].take(10)
     onPath("/") { page =>
@@ -6559,12 +6559,9 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
           s"__vectors.listing(${Json.stringify((c \ "filter").get)}, ${Json.stringify((c \ "films").get)}, '$today')")).as[Seq[JsObject]]
         val expect = (c \ "expect").as[Seq[JsObject]]
         withClue(s"$name: ") {
-          if (PageJsBehaviourSpec.KnownDifferencesFromTheApps.contains(name)) answer.map(f => (f \ "title").as[String]) should not be expect.map(f => (f \ "title").as[String])
-          else {
-            answer.map(f => (f \ "title").as[String]) shouldBe expect.map(f => (f \ "title").as[String])
-            for ((shown, wanted) <- answer.zip(expect); slots <- (wanted \ "slots").asOpt[Seq[String]])
-              (shown \ "slots").as[Seq[String]] shouldBe slots
-          }
+          answer.map(f => (f \ "title").as[String]) shouldBe expect.map(f => (f \ "title").as[String])
+          for ((shown, wanted) <- answer.zip(expect); slots <- (wanted \ "slots").asOpt[Seq[String]])
+            (shown \ "slots").as[Seq[String]] shouldBe slots
         }
       }
     }
@@ -6573,18 +6570,6 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
 }
 
 object PageJsBehaviourSpec {
-  /** Cases of film-listing.json on which the page and the apps DISAGREE, awaiting the owner's ruling on which side is right.
-   *  The page's replay asserts it still differs, so the fix, whichever side takes it, turns this red and removes the entry.
-   *  - the apps never rule a film out on an axis it lists nothing on (no genre, no director, no cast); the page's include
-   *    list drops it as soon as one value is unticked (`cardExcluded`, filter-facts.js);
-   *  - "week" is today through the seventh day on for the apps (`DateFilter.matches`), today through the sixth for the
-   *    page (`dateBounds`, dates.js). */
-  val KnownDifferencesFromTheApps: Set[String] = Set(
-    "day week on the seventh day on: the apps keep it, the page does not",
-    "excluded genres drop a film only when all its genres are excluded",
-    "excluded directors drop their films, never a film with no director",
-    "excluded cast drop a film only when all its cast is excluded")
-
   /** A share card as web_movies carries it: the path under /share-cards/<cc>/ and its version. */
   val ShareCardFile = "f0123456789abcd.jpg?v=0123456789abcdef"
 }
