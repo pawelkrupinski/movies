@@ -1,7 +1,7 @@
 // Reading and writing the device's own storage: JSON lists in localStorage, the legacy cookies they
 // moved out of, and the plain flags the one-off hints keep.
 
-/* exported readStoredFlag, readStoredJson, storeFlag, storeJson */
+/* exported forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */
 
 // ── Hidden-films + disabled-cinemas storage ───────────────────────────────
 //
@@ -51,3 +51,12 @@ _migrate('disabledCinemas');
 
 function readStoredFlag(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function storeFlag(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode — skip */ } }
+function forgetStored(k) { try { localStorage.removeItem(k); } catch (e) { /* private mode — skip */ } }
+// Every stored key starting with one of `prefixes`: a per-country family of keys, all at once.
+function forgetStoredWithPrefix(...prefixes) {
+  try {
+    Object.keys(localStorage)
+      .filter(k => prefixes.some(prefix => k.indexOf(prefix) === 0))
+      .forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* private mode — skip */ }
+}

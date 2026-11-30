@@ -1,7 +1,7 @@
 // The cinema filter: which cinemas this device switched off, the seasonal venues, the Filtry
 // cinema and area panels, the first-visit area picker, and the empty state they can cause.
 
-/* global readStoredJson, storeJson */  // local-store.js
+/* global readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
 /* global makeFoldHeader, registerNarrowing, updateFormatButton */  // filters.js
 /* exported buildCinemaPanel, getDisabledCinemas, maybeShowAreaPicker, setDisabledCinemas, toggleAllCinemas,
    updateEmptyState */
@@ -268,7 +268,7 @@ function areaPickerKey() { return 'areasChosen:' + CURRENT_CITY; }
 
 function maybeShowAreaPicker() {
   if (!(window.CINEMA_AREAS || []).length) return;          // flat city
-  try { if (localStorage.getItem(areaPickerKey())) return; } catch (e) {}
+  if (readStoredFlag(areaPickerKey())) return;
   showAreaPicker();
 }
 
@@ -366,7 +366,7 @@ function areaPickerConfirm(overlay, boxes) {
     const disable = [];
     boxes.forEach(({ cb, area }) => { if (!cb.checked) disable.push(...area.cinemas); });
     setDisabledCinemas(disabledCinemasElsewhere().concat(disable));
-    try { localStorage.setItem(areaPickerKey(), '1'); } catch (e) {}
+    storeFlag(areaPickerKey(), '1');
     overlay.remove();
     buildCinemaPanel();
     updateFormatButton();

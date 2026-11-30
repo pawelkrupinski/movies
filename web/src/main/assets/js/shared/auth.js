@@ -4,7 +4,7 @@
 /* global mountPrefix */  // city.js
 /* global wallClockNow */  // clock.js
 /* global pageState */  // page-state.js
-/* global readStoredFlag, storeFlag */  // local-store.js
+/* global forgetStored, readStoredFlag, storeFlag */  // local-store.js
 /* global closeDialog, openDialog, toggleAuthMenu */  // overlays.js
 /* exported closeAnonymousNag, closeLoginModal, hydrateAuth, isLoggedIn, maybeShowAnonymousNag,
    openLoginModal, sessionUnconfirmed, settleSignOut, whoIsLookingIsUnknown */
@@ -102,7 +102,7 @@ function buildAuthMenu(me) {
 const SIGNED_IN_KEY = 'signedIn';
 function sessionUnconfirmed() {
   if (isLoggedIn() || pageState.authAnswered) return false;
-  try { return localStorage.getItem(SIGNED_IN_KEY) === '1'; } catch { return false; }
+  return readStoredFlag(SIGNED_IN_KEY) === '1';
 }
 // Signed out as far as this page can tell, but only because `/api/me` could not be asked.
 function whoIsLookingIsUnknown() { return !isLoggedIn() && !pageState.authAnswered; }
@@ -117,10 +117,8 @@ function hydrateAuth() {
   pageState.authHydration = fetch(mountPrefix() + '/api/me', { credentials: 'same-origin' })
     .then(response => {
       pageState.authAnswered = response.ok || response.status === 401;
-      try {
-        if (response.ok) localStorage.setItem(SIGNED_IN_KEY, '1');
-        else if (response.status === 401) localStorage.removeItem(SIGNED_IN_KEY);
-      } catch {}
+      if (response.ok) storeFlag(SIGNED_IN_KEY, '1');
+      else if (response.status === 401) forgetStored(SIGNED_IN_KEY);
       return response.ok ? response.json() : null;
     })
     .then(me => { if (me) buildAuthMenu(me); })

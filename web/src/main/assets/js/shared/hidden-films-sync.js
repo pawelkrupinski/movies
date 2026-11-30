@@ -7,6 +7,7 @@
 /* global getHidden, setHidden */  // hidden-films-store.js
 /* global isLoggedIn, sessionUnconfirmed, whoIsLookingIsUnknown */  // auth.js
 /* global forgetPendingLanguage */  // language-sync.js
+/* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
 /* exported bootMergeFromServer, clearHiddenFilmsOnServer, hideFilmOnServer, unhideFilmOnServer */
 
 // ── Server sync for logged-in users ──────────────────────────────────────
@@ -80,13 +81,11 @@ function _hiddenFilmsPendingKey(country)    { return 'hiddenFilmsPending:' + cou
 // Pending writes for `country`: `[[method, title], …]`, `title` null for a
 // clear. At most one per title, the latest; a clear supersedes them all.
 function _pendingHiddenFilms(country) {
-  try { return JSON.parse(localStorage.getItem(_hiddenFilmsPendingKey(country))) || []; } catch { return []; }
+  return readStoredJson(_hiddenFilmsPendingKey(country)) || [];
 }
 function _setPendingHiddenFilms(country, ops) {
-  try {
-    if (ops.length) localStorage.setItem(_hiddenFilmsPendingKey(country), JSON.stringify(ops));
-    else localStorage.removeItem(_hiddenFilmsPendingKey(country));
-  } catch {}
+  if (ops.length) storeJson(_hiddenFilmsPendingKey(country), ops);
+  else forgetStored(_hiddenFilmsPendingKey(country));
 }
 function _settlePending(country, method, title, stillPending) {
   const others = title === null ? [] : _pendingHiddenFilms(country).filter(op => op[1] !== title);
@@ -107,19 +106,15 @@ function _hiddenFilmsUrl(country, title) {
 // UserStateController.respondWithHiddenFilms server-side) — cache its
 // validators so the next fetch/country-switch can 304 off it.
 function _storeHiddenFilmsValidators(country, resp) {
-  try {
-    const etag = resp.headers.get('ETag');
-    const lastModified = resp.headers.get('Last-Modified');
-    if (etag) localStorage.setItem(_hiddenFilmsEtagKey(country), etag);
-    if (lastModified) localStorage.setItem(_hiddenFilmsLastModifiedKey(country), lastModified);
-  } catch {}
+  const etag = resp.headers.get('ETag');
+  const lastModified = resp.headers.get('Last-Modified');
+  if (etag) storeFlag(_hiddenFilmsEtagKey(country), etag);
+  if (lastModified) storeFlag(_hiddenFilmsLastModifiedKey(country), lastModified);
 }
 
 function _forgetHiddenFilmsValidators(country) {
-  try {
-    localStorage.removeItem(_hiddenFilmsEtagKey(country));
-    localStorage.removeItem(_hiddenFilmsLastModifiedKey(country));
-  } catch {}
+  forgetStored(_hiddenFilmsEtagKey(country));
+  forgetStored(_hiddenFilmsLastModifiedKey(country));
 }
 
 function _editCount(country) { return pageState.hiddenFilmsEdits[country] || 0; }
@@ -188,7 +183,7 @@ async function bootMergeFromServer(attempt = 0) {
   if (whoIsLookingIsUnknown()) return;
   if (!isLoggedIn()) { _forgetAccountSyncState(); return; }
   try {
-    const firstSync = localStorage.getItem(_hiddenFilmsSyncedKey(country)) !== '1';
+    const firstSync = readStoredFlag(_hiddenFilmsSyncedKey(country)) !== '1';
     const resp = await fetch(_hiddenFilmsUrl(country), { headers: _hiddenFilmsReadHeaders(country, firstSync) });
     if (resp.status === 304) return; // proven unchanged — localStorage is already current
     if (!resp.ok) return;
@@ -215,24 +210,18 @@ async function _mergeAgainAfterWrites(country, attempt) {
 // so the next login carries this device's current local picks up
 // exactly once, and drop writes owed to the account just left.
 function _forgetAccountSyncState() {
-  try {
-    Object.keys(localStorage)
-      .filter(k => k.indexOf(_hiddenFilmsSyncedKey('')) === 0 || k.indexOf(_hiddenFilmsPendingKey('')) === 0)
-      .forEach(k => localStorage.removeItem(k));
-    forgetPendingLanguage();
-  } catch {}
+  forgetStoredWithPrefix(_hiddenFilmsSyncedKey(''), _hiddenFilmsPendingKey(''));
+  forgetPendingLanguage();
 }
 
 // After the first sync, the server's list is asked for only if it changed since the last answer.
 function _hiddenFilmsReadHeaders(country, firstSync) {
   const headers = { 'Accept': 'application/json' };
   if (firstSync) return headers;
-  try {
-    const etag = localStorage.getItem(_hiddenFilmsEtagKey(country));
-    const lastModified = localStorage.getItem(_hiddenFilmsLastModifiedKey(country));
-    if (etag) headers['If-None-Match'] = etag;
-    else if (lastModified) headers['If-Modified-Since'] = lastModified;
-  } catch {}
+  const etag = readStoredFlag(_hiddenFilmsEtagKey(country));
+  const lastModified = readStoredFlag(_hiddenFilmsLastModifiedKey(country));
+  if (etag) headers['If-None-Match'] = etag;
+  else if (lastModified) headers['If-Modified-Since'] = lastModified;
   return headers;
 }
 
@@ -253,5 +242,5 @@ function _mergeServerHiddenFilms(country, serverList, firstSync) {
   const localOnly  = firstSync ? list.filter(t => !serverList.includes(t)) : [];
   pending.forEach(([method, title]) => _writeHiddenFilms(method, country, title === null ? undefined : title));
   localOnly.forEach(title => hideFilmOnServer(title, country));
-  try { localStorage.setItem(_hiddenFilmsSyncedKey(country), '1'); } catch {}
+  storeFlag(_hiddenFilmsSyncedKey(country), '1');
 }

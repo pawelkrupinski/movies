@@ -1,7 +1,7 @@
 // The films a visitor hid, as this device keeps them: one list per country, in localStorage.
 
 /* global currentCountryCode */  // city.js
-/* global readStoredJson, storeJson */  // local-store.js
+/* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeJson */  // local-store.js
 /* exported getHidden, setHidden */
 
 // Hidden films are kept PER COUNTRY (`hiddenFilms:<cc>`), as the server and
@@ -22,19 +22,17 @@ function _settleLegacyHiddenFilms() {
   try {
     const legacy = readStoredJson(LEGACY_HIDDEN_FILMS_KEY);
     if (legacy === null) return;
-    const marker = localStorage.getItem(LEGACY_HIDDEN_FILMS_COUNTRY_KEY);
+    const marker = readStoredFlag(LEGACY_HIDDEN_FILMS_COUNTRY_KEY);
     const owner  = marker && /^[a-z]{2}$/.test(marker) ? marker : currentCountryCode();
     const bucket = readStoredJson(_hiddenFilmsKey(owner)) || [];
     storeJson(_hiddenFilmsKey(owner), [...new Set([...bucket, ...legacy])]);
-    localStorage.removeItem(LEGACY_HIDDEN_FILMS_KEY);
-    localStorage.removeItem(LEGACY_HIDDEN_FILMS_COUNTRY_KEY);
+    forgetStored(LEGACY_HIDDEN_FILMS_KEY);
+    forgetStored(LEGACY_HIDDEN_FILMS_COUNTRY_KEY);
     // Every country's cached validators described the one old list, and were
     // only replayed while it mirrored that country: after the move a bucket
     // can be empty that they vouch for. Forget them all, so each country's
     // next reconcile takes the server's list instead of a 304.
-    Object.keys(localStorage)
-      .filter(k => k.indexOf('hiddenFilmsEtag:') === 0 || k.indexOf('hiddenFilmsLastModified:') === 0)
-      .forEach(k => localStorage.removeItem(k));
+    forgetStoredWithPrefix('hiddenFilmsEtag:', 'hiddenFilmsLastModified:');
   } catch {}
 }
 function getHidden(country) {

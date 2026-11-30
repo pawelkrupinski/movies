@@ -4,6 +4,7 @@
 /* global pageState */  // page-state.js
 /* global mountPrefix */  // city.js
 /* global isLoggedIn, sessionUnconfirmed */  // auth.js
+/* global forgetStored, readStoredFlag, storeFlag */  // local-store.js
 /* exported forgetPendingLanguage, reconcileLanguage, scheduleServerSync */
 
 // `language` (the picked UI language, `kinowo_lang` — see `i18n.js`) rides
@@ -19,11 +20,13 @@
 // it (see `reconcileLanguage`); forgotten on a confirmed sign-out, with the
 // hidden-films writes owed. Mirrors the apps' `pendingLanguagePush`.
 const PENDING_LANGUAGE_KEY = 'kinowo_lang_pending';
-function _pendingLanguage() { try { return localStorage.getItem(PENDING_LANGUAGE_KEY); } catch { return null; } }
+// The visitor's own pick, as `i18n.js` stores it.
+const LANGUAGE_KEY = 'kinowo_lang';
+function _pendingLanguage() { return readStoredFlag(PENDING_LANGUAGE_KEY); }
 // The account just left (a confirmed sign-out) is owed no pick any more.
 function forgetPendingLanguage() { _setPendingLanguage(null); }
 function _setPendingLanguage(lang) {
-  try { if (lang) localStorage.setItem(PENDING_LANGUAGE_KEY, lang); else localStorage.removeItem(PENDING_LANGUAGE_KEY); } catch {}
+  if (lang) storeFlag(PENDING_LANGUAGE_KEY, lang); else forgetStored(PENDING_LANGUAGE_KEY);
 }
 
 // Whether a language push was refused for good: only a 400, which is what
@@ -34,7 +37,7 @@ function _languagePickRefused(status) { return status === 400; }
 
 function scheduleServerSync() {
   if (!isLoggedIn() && !sessionUnconfirmed()) return;
-  _setPendingLanguage((() => { try { return localStorage.getItem('kinowo_lang'); } catch { return null; } })());
+  _setPendingLanguage(readStoredFlag(LANGUAGE_KEY));
   if (!isLoggedIn()) return; // could not confirm the session: the next signed-in load pushes it
   clearTimeout(pageState.serverSyncTimer);
   // 400ms — long enough that a rapid run of picker clicks folds into one PUT.
@@ -68,7 +71,7 @@ function pushStateToServer(opts) {
   return pageState.languagePush;
 }
 function _sendLanguage(keepalive) {
-  const lang = (() => { try { return localStorage.getItem('kinowo_lang'); } catch { return null; } })();
+  const lang = readStoredFlag(LANGUAGE_KEY);
   if (!lang) return; // nothing left to push
   const abort = new AbortController();
   const giveUp = setTimeout(() => abort.abort(), LANGUAGE_PUSH_TIMEOUT_MS);
@@ -139,9 +142,9 @@ async function reconcileLanguage({ adoptOnly = false } = {}) {
 // pick, if any, becomes the account's (unless only adopting).
 function _settleLanguage(accountLanguage, adoptOnly) {
   try {
-    const localLang = localStorage.getItem('kinowo_lang');
+    const localLang = localStorage.getItem(LANGUAGE_KEY);
     if (accountLanguage && accountLanguage !== localLang) {
-      localStorage.setItem('kinowo_lang', accountLanguage);
+      localStorage.setItem(LANGUAGE_KEY, accountLanguage);
       if (typeof window.applyLanguage === 'function') window.applyLanguage(accountLanguage);
     } else if (!accountLanguage && localLang && !adoptOnly) {
       pushStateToServer();
