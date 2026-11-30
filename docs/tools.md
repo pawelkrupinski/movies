@@ -547,7 +547,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_what_if_cli_flow.py` | THE RUN (scripts/identity_what_if_cli.py): a pure move short cut, --recording handed to scripts/identity-measure-local, | `imported` | 1 tool | - | Python |
 | `scripts/identity_what_if_cli_mirror.py` | THE MIRROR a what-if reads (scripts/identity_what_if_cli.py; its header's "A MIRROR CHANGING UNDER THE RUN"): its | `imported` | 4 tools | identity_what_if_cli_mirror_test.py | Python |
 | `scripts/identity_what_if_cli_options.py` | identity-what-if's command line (scripts/identity_what_if_cli.py): every flag the shell tool took, its defaults, and | `imported` | 2 tools | - | Python |
-| `scripts/identity_what_if_cli_resolve.py` | RESOLVING A SIDE (scripts/identity_what_if_cli.py): a ref's tree laid out once (scripts/identity-tools's identity_tree, | `imported` | 4 tools | - | Python |
+| `scripts/identity_what_if_cli_resolve.py` | RESOLVING A SIDE (scripts/identity_what_if_cli.py): a ref's tree laid out once (scripts/identity-tools's identity_tree, | `imported` | 4 tools | identity_what_if_cli_resolve_test.py | Python |
 | `scripts/identity_what_if_cli_sides.py` | THE KEPT WHOLE SIDES (scripts/identity_what_if_cli.py): a commit's every family resolved at a snapshot -- takes, | `imported` | 3 tools | - | Python |
 | `scripts/identity_what_if_cli_verdict.py` | THE VERDICT RECORD (scripts/identity_what_if_cli.py): a line a country finished, under (head, base), written by | `imported` | 3 tools | - | Python |
 | `scripts/identity_what_if_takes.py` | WHAT A CHANGE'S TAKES DID (the DIFF half of scripts/identity_what_if.py, whose header says how it reads): each listing's base | `imported` | 1 tool | - | Python |
