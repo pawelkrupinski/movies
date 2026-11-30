@@ -5075,6 +5075,36 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
+  "ticking one genre in Filtry" should "keep a film that lists no genre visible and hide one with only other genres" in {
+    onPath("/") { page =>
+      clearLocalStorage(page)
+      pinDateFilterAnytime(page)
+      // The first card is made genre-less in the grid's own facts; the genre kept is the first of a card with a genre.
+      val kept = page.evalString(
+        """(function () {
+          |  var cols = [...document.querySelectorAll('.col[data-genres]')];
+          |  var chosen = cols[0].dataset.genres.split('|')[0];
+          |  var bare = cols.find(function (c) { return c.dataset.genres.split('|').indexOf(chosen) < 0; }) || cols[cols.length - 1];
+          |  bare.removeAttribute('data-genres');
+          |  document.querySelectorAll('.col[data-title]').forEach(function (c) { c.removeAttribute('data-probe'); });
+          |  bare.setAttribute('data-probe', 'bare');
+          |  var other = cols.find(function (c) { return c !== bare && c.dataset.genres.split('|').indexOf(chosen) < 0; });
+          |  if (other) other.setAttribute('data-probe', 'other');
+          |  buildIndex();
+          |  return chosen;
+          |})()""".stripMargin)
+      openFiltry(page)
+      page.eval(
+        s"""[...document.querySelectorAll('#genre-list input[type="checkbox"]:not(.submenu-all)')]
+           |  .forEach(function (c) { if (c.value !== ${jsString(kept)}) c.click(); });
+           |applyFilters()""".stripMargin)
+      def shown(probe: String) = page.evalString(s"document.querySelector('.col[data-probe=$probe]').style.display") != "none"
+      shown("bare") shouldBe true
+      page.evalBool("!document.querySelector('.col[data-probe=other]')") shouldBe false
+      shown("other") shouldBe false
+    }
+  }
+
   "a genre pill on a film card" should "link to the /{city}/movies?genre= browse page for that genre" in {
     onPath("/") { page =>
       val href = page.evalString("document.querySelector('.col[data-genres] a.pill.genre')?.getAttribute('href') || ''")
