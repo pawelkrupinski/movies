@@ -60,7 +60,25 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     val scheduler = new RecordingScheduler
     PeriodicLoop.fixedRate("rate", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler).start()
     scheduler.fixedRates.toList shouldBe List(5000L -> 30000L)
+    scheduler.fixedDelays shouldBe empty
     scheduler.oneShots shouldBe empty
+  }
+
+  "A fixed-delay loop" should "arm the scheduler's fixed delay once, with its initial delay and interval, and never reschedule" in {
+    val scheduler = new RecordingScheduler
+    PeriodicLoop.fixedDelay("delay", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler).start()
+    scheduler.fixedDelays.toList shouldBe List(5000L -> 30000L)
+    scheduler.fixedRates shouldBe empty
+    scheduler.oneShots shouldBe empty
+  }
+
+  it should "run first after its initial delay, then once per interval, recording each completed run" in {
+    val f = new Fixture
+    PeriodicLoop.fixedDelay("delayed", () => { f.runs.incrementAndGet(); TickRun.Completed }, 20.millis, 50.millis, f.ticks, logger, f.scheduler).start()
+    f.scheduler.advance(Duration.ofMillis(49)); f.runs.get() shouldBe 0
+    f.scheduler.advance(Duration.ofMillis(1));  f.runs.get() shouldBe 1
+    f.scheduler.advance(Duration.ofMillis(40)); f.runs.get() shouldBe 3
+    f.ticks.completedRuns shouldBe Seq.fill(3)("delayed" -> 20.millis)
   }
 
   it should "log a failing run, keep its rate and record only the runs that completed" in {
