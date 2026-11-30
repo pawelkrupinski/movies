@@ -922,6 +922,28 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
+  // Storage blocked (Safari private mode, site data refused): the account's pick cannot be stored, but the page
+  // still takes it, instead of staying in the wrong language.
+  it should "apply the account's language when storage is blocked, storing nothing" in {
+    onLoggedInIndex { page =>
+      awaitOwnReconcile(page)
+      userStateJson.set("""{"hiddenFilms":["Film A"],"disabledCinemas":["Server-Only Cinema"],"language":"de"}""")
+      try {
+        page.send("Page.addScriptToEvaluateOnNewDocument", play.api.libs.json.Json.obj("source" ->
+          """const realGet = Storage.prototype.getItem;
+            |window.__realStored = key => realGet.call(window.localStorage, key);
+            |Storage.prototype.getItem = function () { throw new DOMException('blocked', 'SecurityError'); };
+            |Storage.prototype.setItem = function () { throw new DOMException('blocked', 'SecurityError'); };
+            |""".stripMargin))
+        page.reload()
+        page.waitFor("document.documentElement.lang === 'de'")
+        page.evalString("String(window.__realStored('kinowo_lang'))") shouldBe "null"
+      } finally {
+        userStateJson.set("""{"hiddenFilms":["Film A"],"disabledCinemas":["Server-Only Cinema"],"language":null}""")
+      }
+    }
+  }
+
   // A pick the server refuses for good (400) can never land: kept pending, it
   // was re-pushed on every load and the account's own pick never came back.
   it should "drop a pending pick the server refuses for good, and take the account's" in {
@@ -980,6 +1002,8 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
       verdict("languageSettlement(null, 'es', false)") shouldBe "\"push\""
       verdict("languageSettlement(null, 'es', true)") shouldBe "\"keep\""
       verdict("languageSettlement(null, null, false)") shouldBe "\"keep\""
+      // Blocked storage reads as no own pick (`readStoredFlag` answers null): the account's pick is still applied.
+      verdict("languageSettlement('de', null, false)") shouldBe "\"adopt\""
       // `/api/me`: a 401 answers "signed out", an error answers nothing.
       verdict("meAnswer({ok: true, status: 200})") shouldBe """{"answered":true,"signedIn":true}"""
       verdict("meAnswer({ok: false, status: 401})") shouldBe """{"answered":true,"signedIn":false}"""
