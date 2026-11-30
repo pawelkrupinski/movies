@@ -242,6 +242,7 @@ def serve(plan: Plan, probe: port_probe.PortProbe, env: Mapping[str, str], pause
         return 1
     exports = {var: tunnel_uri(uri, port) for var, uri in plan.uris.items()}
     tunnel = ProdTunnel(plan.tag, next(iter(exports.values())), env, [MONGOSH_AT], pause, probe)
+    before = signal.signal(signal.SIGTERM, lambda signum, _frame: sys.exit(128 + signum))  # the `finally` runs on TERM
     try:
         with redirect_stdout(sys.stderr if plan.lines_to_stderr else sys.stdout):
             answered = tunnel.ensure()
@@ -252,6 +253,7 @@ def serve(plan: Plan, probe: port_probe.PortProbe, env: Mapping[str, str], pause
         return execute(plan.command, {**plan.defaults, **inherited, **exports, "PROD_TUNNEL_PORT": tunnel.port})
     finally:
         tunnel.close()
+        signal.signal(signal.SIGTERM, before)
 
 
 def pure_main(argv: List[str], probe: port_probe.PortProbe) -> int:

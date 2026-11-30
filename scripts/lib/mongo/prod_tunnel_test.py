@@ -6,7 +6,9 @@ from __future__ import annotations
 import io
 import os
 import socket
+import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -168,6 +170,31 @@ class TunnelledCommandTest(unittest.TestCase):
         self.assertEqual("mongodb://u:p@127.0.0.1:27555/kinowo?authSource=admin&directConnection=true "
                          "mongodb://r:p@127.0.0.1:27555/admin?directConnection=true kinowo", self.read("seen"))
         self.assertEqual(1, self.read("ssh-args").count("\n"))
+
+    def test_a_term_while_the_tunnel_opens_closes_the_ssh_it_started(self) -> None:
+        """The shell tool trapped EXIT INT TERM; a default TERM would end this process without its `finally`."""
+        self.stub("nc", "exit 1")
+        self.stub("mongosh", "exit 1")  # prod never answers: ensure() keeps polling the opening tunnel
+        self.stub("ssh", f'echo $$ > {self.dir.name}/ssh-pid\nexec sleep 30')
+        env = {**os.environ, "PROD_TUNNEL_PORT": "27555", "KINOWO_PROD_TUNNEL_URI": self.PROD}
+        tool = subprocess.Popen([sys.executable, "-B", prod_tunnel.__file__, "run", "t", "V", "true"], env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(tool.kill)
+        for _ in range(100):
+            if os.path.exists(os.path.join(self.dir.name, "ssh-pid")) and self.read("ssh-pid").strip():
+                break
+            threading.Event().wait(0.1)
+        ssh_pid = int(self.read("ssh-pid"))
+        tool.terminate()
+        tool.wait(timeout=10)
+        for _ in range(50):
+            try:
+                os.kill(ssh_pid, 0)
+            except ProcessLookupError:
+                return
+            threading.Event().wait(0.1)
+        os.kill(ssh_pid, signal.SIGKILL)
+        self.fail("the ssh the tool started outlived its TERM")
 
     def test_a_command_that_is_not_there_is_a_127(self) -> None:
         self.assertEqual(127, self.invoke(["with", "no-such-command-here"], {"MONGODB_URI": self.PROD})[0])
