@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dnsFailure, fetchFailed } from "./errors.js";
-import { HttpError } from "../../src/shared/http.js";
+import { HttpError } from "../../src/values/failures.js";
 import { describeError, isTransientNetworkError, NETWORK_RETRY_DELAYS_MS, withNetworkRetries } from "../../src/app-stores/network.js";
 
 

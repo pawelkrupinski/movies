@@ -1,3 +1,5 @@
+/* global readStoredLanguage, storeLanguage */  // language-store.js
+
 // ── Client-side language switching ───────────────────────────────────────
 //
 // The server always renders the deployment's fixed default language (no
@@ -140,11 +142,13 @@ window.applyLanguage = applyLanguage;
 function onLanguageChange(code) {
   if (!code) return;
   applyLanguage(code);
-  try { localStorage.setItem('kinowo_lang', code); } catch (e) {}
+  storeLanguage(code);
   if (typeof window.scheduleServerSync === 'function') window.scheduleServerSync();
 }
 window.onLanguageChange = onLanguageChange;
 
+// (`language-store.js`, loaded before this file, is the one place the pick is stored.)
+//
 // Boot: apply a stored explicit pick, if there is one. No browser-language
 // inference — a visitor with no stored pick sees the deployment's own
 // default (pl on kinowo.net, en on showtimes.cc/us, /uk, …), same as the
@@ -181,14 +185,17 @@ window.onLanguageChange = onLanguageChange;
 // whole brand rather than for a visitor, so it never re-renders in a stored
 // pick either — `t()`/`applyLanguage` stay fully usable, just never
 // auto-invoked.
+// The stored pick worth applying, or null. The deployment's own language is what the server rendered: nothing to
+// re-apply (and a full `[data-i18n]` rewrite, twice per load, to skip), nor for a pack this page does not carry.
+function storedPickToApply(stored) {
+  return stored && stored !== DEFAULT_LANG && I18N_PACKS[stored] ? stored : null;
+}
+
 (function bootLanguage() {
   if (window.KINOWO_NO_AUTO_LANG) return;
   function applyStoredPick() {
-    var stored = null;
-    try { stored = localStorage.getItem('kinowo_lang'); } catch (e) {}
-    // The deployment's own language is what the server rendered: nothing to
-    // re-apply (and a full `[data-i18n]` rewrite, twice per load, to skip).
-    if (stored && stored !== DEFAULT_LANG && I18N_PACKS[stored]) applyLanguage(stored);
+    const pick = storedPickToApply(readStoredLanguage());
+    if (pick) applyLanguage(pick);
   }
   applyStoredPick();
   document.addEventListener('DOMContentLoaded', applyStoredPick);

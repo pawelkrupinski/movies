@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Autodeploy, isSource } from "../src/autodeploy.js";
-import { setExecutor, type CommandResult, type Executor } from "../src/shared/exec.js";
+import { Autodeploy, describeChanges, isSource, refusal, typeCheckErrors } from "../src/autodeploy.js";
+import { runCommand, setExecutor, type CommandResult, type Executor } from "../src/shared/exec.js";
 
 let restore: Executor | null = null;
 let ran: string[] = [];
@@ -28,6 +28,7 @@ function deployer(lock = () => "lock-1") {
   const autodeploy = new Autodeploy({
     root: "/dash",
     restart: (reason) => restarts.push(reason),
+    run: runCommand,
     watchFn: (_dir, onChange) => ((notify = onChange), { close: () => {} }),
     readLock: lock,
     settleMs: 2_000,
@@ -45,6 +46,24 @@ describe("what counts as a change to the running server", () => {
   it("is its source and its dependencies, not its tests, docs or plists", () => {
     expect(["src/fleet/view.ts", "web/styles.css", "src/fleet/scripts/check.sh", "package-lock.json", "tsconfig.json"].every(isSource)).toBe(true);
     expect(["test/fleet/view.test.ts", "README.md", "com.kinowo.nixos-dashboard.plist", "node_modules/x/index.ts", "src/.view.ts.swp"].some(isSource)).toBe(false);
+  });
+});
+
+describe("what the log says about a change", () => {
+  it("names the first five paths and counts the rest", () => {
+    expect(describeChanges(["a", "b"])).toBe("a, b");
+    expect(describeChanges(["a", "b", "c", "d", "e", "f", "g"])).toBe("a, b, c, d, e and 2 more");
+  });
+
+  it("says why a change is not taken", () => {
+    expect(refusal("a, b", "npm ci failed")).toBe("autodeploy: NOT deploying a, b -- npm ci failed; still serving the old code");
+  });
+
+  it("keeps the first twenty lines of a failed check, stdout before stderr", () => {
+    const lines = Array.from({ length: 30 }, (_, n) => `line ${n}`).join("\n");
+    const failed = { code: 2, stdout: lines, stderr: "ignored", timedOut: false };
+    expect(typeCheckErrors(failed).split("\n")).toHaveLength(20);
+    expect(typeCheckErrors({ ...failed, stdout: "", stderr: " boom \n" })).toBe("boom");
   });
 });
 

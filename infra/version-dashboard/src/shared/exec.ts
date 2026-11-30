@@ -169,9 +169,3 @@ export function setExecutor(next: Executor): Executor {
   executor = next;
   return previous;
 }
-
-export function describeFailure(argv: readonly string[], result: CommandResult): string {
-  if (result.timedOut) return `${argv[0]} timed out`;
-  const message = (result.stderr || result.stdout).trim().split("\n").slice(-3).join(" ");
-  return `${argv[0]} exited ${result.code ?? "abnormally"}${message ? `: ${message}` : ""}`;
-}

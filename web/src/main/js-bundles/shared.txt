@@ -21,6 +21,7 @@
 js/shared/city.js
 js/shared/page-state.js
 js/shared/clock.js
+js/shared/network.js
 js/shared/local-store.js
 js/shared/filters.js
 js/shared/search-day.js

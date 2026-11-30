@@ -127,8 +127,11 @@ adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
 adapter	js	web/src/main/assets/js/shared/clock.js	clock
 adapter	js	web/src/main/assets/js/shared/local-store.js	storage
+adapter	js	web/src/main/assets/js/shared/network.js	network
+adapter	js	web/src/main/assets/js/language-store.js	storage
 adapter	js	infra/version-dashboard/src/host/system.ts	clock env files
 adapter	js	infra/version-dashboard/src/shared/exec.ts	process
+adapter	js	infra/version-dashboard/src/host/files.ts	files
 adapter	js	infra/version-dashboard/src/mobile/release-run.ts	process
 adapter	js	infra/version-dashboard/src/mobile-release/android-signed.ts	process
 adapter	py	scripts/lib/cli/hook_event.py	clock
@@ -214,6 +217,7 @@ layer	js	web/src/main/assets/js/shared	0	what every web page's scripts build on
 layer	js	web/src/main/assets/js	1	the web pages' own scripts, over the shared ones
 layer	js	infra/version-dashboard/src/host	0	the process's clock and environment, read once for every dashboard module
 layer	js	infra/version-dashboard/src/shared	0	what every dashboard page builds on: config, HTTP, processes
+layer	js	infra/version-dashboard/src/values	0	what a failure says (the HTTP error, a failed command's line), apart from the adapters that raise it
 layer	js	infra/version-dashboard/src/app-stores	1	the app stores' clients and the signing vault
 layer	js	infra/version-dashboard/src/mobile	2	the /mobile page, over the store clients
 layer	js	infra/version-dashboard/src/mobile-release	3	the mobile release run, over the /mobile page's readings

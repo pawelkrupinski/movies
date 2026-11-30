@@ -1,6 +1,7 @@
 import { generateKeyPairSync, verify } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { HttpError, setHttpClient, type HttpClient, type HttpRequest } from "../../src/shared/http.js";
+import { setHttpClient, type HttpClient, type HttpRequest } from "../../src/shared/http.js";
+import { HttpError } from "../../src/values/failures.js";
 import {
   ascApi,
   ascToken,

@@ -962,6 +962,51 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
+  // The decisions the sync reads, apart from the requests that carry them out: values in, a verdict out.
+  it should "decide the account-sync verdicts from plain values" in {
+    onLoggedInIndex { page =>
+      def verdict(call: String): String = page.evalString(s"JSON.stringify($call)")
+      // A finished language push: landed, refused for good (400 only), or still owed, and always owed when a newer pick is pending.
+      verdict("languagePushOutcome({ok: true, status: 200}, 'es', 'es')") shouldBe "\"landed\""
+      verdict("languagePushOutcome({ok: true, status: 200}, 'de', 'es')") shouldBe "\"owed\""
+      verdict("languagePushOutcome({ok: false, status: 400}, 'es', 'es')") shouldBe "\"refused\""
+      verdict("languagePushOutcome({ok: false, status: 400}, 'de', 'es')") shouldBe "\"owed\""
+      verdict("languagePushOutcome({ok: false, status: 403}, 'es', 'es')") shouldBe "\"owed\""
+      verdict("languagePushOutcome({ok: false, status: 503}, 'es', 'es')") shouldBe "\"owed\""
+      // The account's pick wins whenever it has one; this device's own becomes the account's unless only adopting.
+      verdict("languageSettlement('de', 'es', false)") shouldBe "\"adopt\""
+      verdict("languageSettlement('de', null, true)") shouldBe "\"adopt\""
+      verdict("languageSettlement('de', 'de', false)") shouldBe "\"keep\""
+      verdict("languageSettlement(null, 'es', false)") shouldBe "\"push\""
+      verdict("languageSettlement(null, 'es', true)") shouldBe "\"keep\""
+      verdict("languageSettlement(null, null, false)") shouldBe "\"keep\""
+      // `/api/me`: a 401 answers "signed out", an error answers nothing.
+      verdict("meAnswer({ok: true, status: 200})") shouldBe """{"answered":true,"signedIn":true}"""
+      verdict("meAnswer({ok: false, status: 401})") shouldBe """{"answered":true,"signedIn":false}"""
+      verdict("meAnswer({ok: false, status: 502})") shouldBe """{"answered":false,"signedIn":null}"""
+      // A hidden-films write: sent when signed in, owed when the session could not be confirmed, else dropped.
+      verdict("hiddenFilmsWriteRoute(true, false)") shouldBe "\"send\""
+      verdict("hiddenFilmsWriteRoute(false, true)") shouldBe "\"owe\""
+      verdict("hiddenFilmsWriteRoute(false, false)") shouldBe "\"drop\""
+      // Validators vouch only for exactly the local list with no write still owed.
+      verdict("hiddenFilmsValidatorsVouch(['A', 'B'], ['B', 'A'], 0)") shouldBe "true"
+      verdict("hiddenFilmsValidatorsVouch(['A'], ['A', 'B'], 0)") shouldBe "false"
+      verdict("hiddenFilmsValidatorsVouch(['A', 'C'], ['A', 'B'], 0)") shouldBe "false"
+      verdict("hiddenFilmsValidatorsVouch(['A'], ['A'], 1)") shouldBe "false"
+      verdict("hiddenFilmsValidatorsVouch(null, [], 0)") shouldBe "false"
+      // The stored pick applied at boot: only a pick other than the deployment's own that the page carries a pack for.
+      verdict("storedPickToApply(null)") shouldBe "null"
+      verdict("storedPickToApply(DEFAULT_LANG)") shouldBe "null"
+      val other = page.evalString("Object.keys(I18N_PACKS).find(code => code !== DEFAULT_LANG)")
+      verdict(s"storedPickToApply('$other')") shouldBe s"\"$other\""
+      verdict("storedPickToApply('xx-no-pack')") shouldBe "null"
+      // The boot reconcile: wait when who is looking is unknown, forget when anonymous, else sync.
+      verdict("hiddenFilmsBootRoute(true, false)") shouldBe "\"wait\""
+      verdict("hiddenFilmsBootRoute(false, false)") shouldBe "\"forget\""
+      verdict("hiddenFilmsBootRoute(false, true)") shouldBe "\"sync\""
+    }
+  }
+
   it should "push an explicit language pick to the server for a logged-in user" in {
     onLoggedInIndex { page =>
       awaitOwnReconcile(page)
@@ -1693,7 +1738,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
     }
   }
 
-  // Every script under `assets/js/` is either one every city page loads — `i18n.js`
+  // Every script under `assets/js/` is either one every city page loads — `i18n.js` and `language-store.js`
   // or one the bundle lists — or one only its own page does; so a script added there
   // and never listed, or a listed script that is gone, shows up here.
   private val PageSpecificScripts = Set("adminText.js", "debugTable.js", "filmRef.js", "viewportInfo.js")
@@ -1721,16 +1766,16 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with BeforeAndAfterA
   }
 
   it should "be listed, every one of them, in the bundle every page loads" in {
-    scriptsEveryCityPageLoads should contain ("js/i18n.js")
-    ("js/i18n.js" +: bundleOrder).sorted shouldBe scriptsEveryCityPageLoads
+    scriptsEveryCityPageLoads should contain allOf ("js/i18n.js", "js/language-store.js")
+    ("js/language-store.js" +: "js/i18n.js" +: bundleOrder).sorted shouldBe scriptsEveryCityPageLoads
   }
 
-  it should "reach every page as `i18n.js` and the one bundle, its scripts in the order it lists" in {
+  it should "reach every page as `language-store.js`, `i18n.js` and the one bundle, its scripts in the order it lists" in {
     for (path <- pagesLoadingTheSharedScripts) onPath(path) { page =>
       withClue(path) {
         Json.parse(page.evalString(
           "JSON.stringify([...document.scripts].map(s => s.src && new URL(s.src).pathname).filter(p => p && p.includes('/assets/js/')).map(p => p.slice(p.indexOf('/assets/js/') + '/assets/js/'.length)))"
-        )).as[Seq[String]] shouldBe Seq("i18n.js", "shared.bundle.js")
+        )).as[Seq[String]] shouldBe Seq("language-store.js", "i18n.js", "shared.bundle.js")
         // The bundle as served: each script opens with its own `// <path>` line.
         Json.parse(page.evalString(
           "var request = new XMLHttpRequest(); request.open('GET', document.querySelector('script[src*=\"shared.bundle.js\"]').src, false); request.send();" +

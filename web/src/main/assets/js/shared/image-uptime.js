@@ -1,6 +1,7 @@
 // The image-fetch uptime tracker: every poster's load or failure, batched to the uptime page.
 
 /* global mountPrefix */  // city.js
+/* global sendBeaconJson */  // network.js
 
 // ── Image-fetch uptime tracker ────────────────────────────────────────────
 //
@@ -129,13 +130,8 @@
     if (pending.length === 0) return;
     var body = JSON.stringify({ events: pending });
     pending = [];
-    try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(mountPrefix() + '/uptime/img-event', new Blob([body], { type: 'application/json' }));
-      } else {
-        fetch(mountPrefix() + '/uptime/img-event', { method: 'POST', body: body, headers: { 'Content-Type': 'application/json' }, keepalive: true });
-      }
-    } catch (e) { /* tracker must never throw into page code */ }
+    try { sendBeaconJson(mountPrefix() + '/uptime/img-event', body); }
+    catch (e) { /* tracker must never throw into page code */ }
   }
 
   document.addEventListener('load',  function(ev) { record(ev.target, true);  }, true);

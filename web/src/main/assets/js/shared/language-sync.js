@@ -5,7 +5,8 @@
 /* global mountPrefix */  // city.js
 /* global isLoggedIn, sessionUnconfirmed */  // auth.js
 /* global forgetStored, readStoredFlag, storeFlag */  // local-store.js
-/* exported forgetPendingLanguage, reconcileLanguage, scheduleServerSync */
+/* global sendRequest */  // network.js
+/* exported forgetPendingLanguage, languagePushOutcome, languageSettlement, reconcileLanguage, scheduleServerSync */
 
 // `language` (the picked UI language, `kinowo_lang` — see `i18n.js`) rides
 // the LEGACY `/api/me/state` document instead — there's no granular
@@ -73,28 +74,35 @@ function pushStateToServer(opts) {
 function _sendLanguage(keepalive) {
   const lang = readStoredFlag(LANGUAGE_KEY);
   if (!lang) return; // nothing left to push
-  const abort = new AbortController();
-  const giveUp = setTimeout(() => abort.abort(), LANGUAGE_PUSH_TIMEOUT_MS);
-  return fetch(mountPrefix() + '/api/me/state', {
+  return sendRequest(mountPrefix() + '/api/me/state', {
     method:  'PUT',
     headers: { 'Content-Type': 'application/json' },
     // `keepalive` lets the request outlive an unloading document so the
     // pagehide flush below isn't dropped mid-navigation.
     keepalive: keepalive,
-    signal:  abort.signal,
     body:    JSON.stringify({ language: lang })
-  }).then(resp => {
-    // Landed: the account holds it — unless a newer pick is already owed.
-    if (resp.ok && _pendingLanguage() === lang) _setPendingLanguage(null);
-    // Refused for good (a language this server does not know): it can never
-    // land, so stop owing it, and take the account's pick instead — without
-    // pushing this one back, which is what was just refused.
-    else if (_languagePickRefused(resp.status) && _pendingLanguage() === lang) {
-      _setPendingLanguage(null);
-      reconcileLanguage({ adoptOnly: true });
-    }
-  }).catch(() => { /* offline or timed out — still pending, the next reconcile resends it */ })
-    .finally(() => clearTimeout(giveUp));
+  }, LANGUAGE_PUSH_TIMEOUT_MS)
+    .then(resp => _settlePush(languagePushOutcome(resp, _pendingLanguage(), lang)))
+    .catch(() => { /* offline or timed out — still pending, the next reconcile resends it */ });
+}
+
+// What a finished push of `sent` means, `pending` being the pick the account is still owed now:
+// `landed` — the account holds it, unless a newer pick is already owed (`owed`);
+// `refused` — for good (a language this server does not know): it can never land, so stop owing it;
+// anything else is `owed`, to be resent.
+function languagePushOutcome(resp, pending, sent) {
+  if (pending !== sent) return 'owed';
+  if (resp.ok) return 'landed';
+  return _languagePickRefused(resp.status) ? 'refused' : 'owed';
+}
+
+function _settlePush(outcome) {
+  if (outcome === 'landed') _setPendingLanguage(null);
+  else if (outcome === 'refused') {
+    // Take the account's pick instead, without pushing this one back, which is what was just refused.
+    _setPendingLanguage(null);
+    reconcileLanguage({ adoptOnly: true });
+  }
 }
 
 // Flush a still-pending debounced language push synchronously as the page
@@ -130,7 +138,7 @@ async function reconcileLanguage({ adoptOnly = false } = {}) {
   // push it rather than let the account's value overwrite it.
   if (_pendingLanguage()) return pushStateToServer();
   try {
-    const resp = await fetch(mountPrefix() + '/api/me/state', { headers: { 'Accept': 'application/json' } });
+    const resp = await sendRequest(mountPrefix() + '/api/me/state', { headers: { 'Accept': 'application/json' } });
     if (!resp.ok) return;
     const remote = await resp.json();
     if (_pendingLanguage()) return pushStateToServer(); // picked while the fetch was out
@@ -138,16 +146,18 @@ async function reconcileLanguage({ adoptOnly = false } = {}) {
   } catch (e) { /* network blew up — localStorage is still usable */ }
 }
 
-// The account's pick wins whenever it has one; otherwise this device's own
-// pick, if any, becomes the account's (unless only adopting).
+// What a reconcile does with the account's pick against this device's own: `adopt` the account's (it wins whenever
+// it has one), `push` this device's own pick to the account (it has none, and we are not only adopting), or `keep`.
+function languageSettlement(accountLanguage, localLanguage, adoptOnly) {
+  if (accountLanguage && accountLanguage !== localLanguage) return 'adopt';
+  if (!accountLanguage && localLanguage && !adoptOnly) return 'push';
+  return 'keep';
+}
+
 function _settleLanguage(accountLanguage, adoptOnly) {
-  try {
-    const localLang = localStorage.getItem(LANGUAGE_KEY);
-    if (accountLanguage && accountLanguage !== localLang) {
-      localStorage.setItem(LANGUAGE_KEY, accountLanguage);
-      if (typeof window.applyLanguage === 'function') window.applyLanguage(accountLanguage);
-    } else if (!accountLanguage && localLang && !adoptOnly) {
-      pushStateToServer();
-    }
-  } catch { /* storage blocked — nothing to settle against */ }
+  const verdict = languageSettlement(accountLanguage, readStoredFlag(LANGUAGE_KEY), adoptOnly);
+  if (verdict === 'adopt') {
+    storeFlag(LANGUAGE_KEY, accountLanguage);
+    if (typeof window.applyLanguage === 'function') window.applyLanguage(accountLanguage);
+  } else if (verdict === 'push') pushStateToServer();
 }

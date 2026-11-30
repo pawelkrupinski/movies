@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { CommandOptions, CommandResult, Executor } from "../../src/shared/exec.js";
+import { processAlive, type CommandOptions, type CommandResult, type Executor } from "../../src/shared/exec.js";
+import { nodeFiles } from "../../src/host/files.js";
 import { notesFrom } from "../../src/mobile-release/notes.js";
-import { release, type ReleaseDeps } from "../../src/mobile-release/release.js";
+import { buildChoices, buildFailureMessage, lockHeld, release, type ReleaseDeps } from "../../src/mobile-release/release.js";
 import { fetchFailed } from "../mobile/errors.js";
 import { TempRepo } from "../mobile/repo.js";
 import { FakeAsc, FakePlay, fakeVault, fixture, fixtureJson, noSleep, signingFilesIn } from "./fakes.js";
@@ -106,10 +107,39 @@ function deps(events: string[], ran: Ran[], gradleExit = 0): ReleaseDeps & { asc
     secrets: fakeVault,
     repoDir: join(dir, "repo"),
     workDir: dir,
+    files: nodeFiles,
+    processes: { pid: process.pid, alive: processAlive },
   };
 }
 
 const options = { dryRun: false, notes: notesFrom(new Map()), overwriteNotes: false };
+
+describe("the decisions a release makes before it builds", () => {
+  it("takes over a lock whose holder is gone or unreadable, never a live one", () => {
+    expect(lockHeld(4242, true)).toBe(true);
+    expect(lockHeld(4242, false)).toBe(false);
+    expect(lockHeld(0, true)).toBe(false);
+  });
+
+  it("resumes an upload from this very commit, never after a bump, and builds only the store asked for", () => {
+    const tags = new Map([["mobile-ios-2.0.10", "abc"], ["mobile-android-2.0.10", "other"]]);
+    expect(buildChoices({ tags }, "2.0.10", "abc", false)).toEqual({
+      ios: { included: true, resumable: true },
+      android: { included: true, resumable: false },
+    });
+    expect(buildChoices({ tags }, "2.0.10", "abc", true).ios.resumable).toBe(false);
+    expect(buildChoices({ tags }, "2.0.10", "abc", false, "android")).toEqual({
+      ios: { included: false, resumable: true },
+      android: { included: true, resumable: false },
+    });
+  });
+
+  it("names what failed, and where the worktree and logs are", () => {
+    expect(buildFailureMessage(["[ios] boom", "[android] bang"], "/w", "/l")).toBe(
+      "build failed, nothing submitted or promoted (worktree kept at /w, logs in /l):\n  [ios] boom\n  [android] bang",
+    );
+  });
+});
 
 describe("release", () => {
   it("--dry-run prints the plan and changes nothing", async () => {

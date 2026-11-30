@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { REPO_DIR } from "../shared/config.js";
-import { describeFailure, runCommand } from "../shared/exec.js";
+import { describeFailure } from "../values/failures.js";
+import { processAlive, runCommand } from "../shared/exec.js";
+import { nodeFiles } from "../host/files.js";
 import { systemClock, systemEnvironment } from "../host/system.js";
 import { ascApi, playClient, secretsFromEnvironmentFirst, vaultSecrets } from "../app-stores/clients.js";
 import { notesFrom, readNotesDir } from "./notes.js";
@@ -72,6 +74,8 @@ async function main(): Promise<void> {
         nowSeconds: () => Math.floor(systemClock() / 1000),
         repoDir,
         workDir: tmpdir(),
+        files: nodeFiles,
+        processes: { pid: process.pid, alive: processAlive },
       },
       {
         dryRun: values["dry-run"],

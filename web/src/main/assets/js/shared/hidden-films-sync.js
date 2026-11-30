@@ -7,8 +7,10 @@
 /* global getHidden, setHidden */  // hidden-films-store.js
 /* global isLoggedIn, sessionUnconfirmed, whoIsLookingIsUnknown */  // auth.js
 /* global forgetPendingLanguage */  // language-sync.js
+/* global sendRequest */  // network.js
 /* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
-/* exported bootMergeFromServer, clearHiddenFilmsOnServer, hideFilmOnServer, unhideFilmOnServer */
+/* exported bootMergeFromServer, clearHiddenFilmsOnServer, hiddenFilmsBootRoute, hiddenFilmsValidatorsVouch,
+   hiddenFilmsWriteRoute, hideFilmOnServer, unhideFilmOnServer */
 
 // ── Server sync for logged-in users ──────────────────────────────────────
 //
@@ -119,6 +121,23 @@ function _forgetHiddenFilmsValidators(country) {
 
 function _editCount(country) { return pageState.hiddenFilmsEdits[country] || 0; }
 
+// What a write does about the server: `send` it (signed in); `owe` it, a page that could not confirm the session
+// (offline) of a visitor who was signed in still owing the edit to the account, which the next signed-in
+// reconcile replays; or `drop` it, a page that is sure it is signed out dropping it with the rest.
+function hiddenFilmsWriteRoute(loggedIn, sessionIsUnconfirmed) {
+  if (loggedIn) return 'send';
+  return sessionIsUnconfirmed ? 'owe' : 'drop';
+}
+
+// Whether a landed write's validators vouch for the server's list as of that write: only when `answer` (the list it
+// answered with, null when unreadable) is exactly the `local` list and no more writes are owed. Otherwise (another
+// device changed it, or more writes are owed) the next reconcile would 304 onto a list this page does not hold.
+// Mirrors the apps' `sendPendingChanges`.
+function hiddenFilmsValidatorsVouch(answer, local, pendingCount) {
+  const mirrors = answer !== null && answer.length === local.length && answer.every(t => local.includes(t));
+  return mirrors && pendingCount === 0;
+}
+
 // The one request shape every hiddenFilms write shares. A write that never
 // landed (offline, 401, 5xx) leaves localStorage ahead of the server, so the
 // cached validators stop describing it — forget them, and the next
@@ -127,17 +146,12 @@ function _writeHiddenFilms(method, country, title) {
   country = country || currentCountryCode();
   pageState.hiddenFilmsEdits[country] = _editCount(country) + 1;
   const key = title === undefined ? null : title;
-  if (!isLoggedIn()) {
-    // A page that could not confirm the session (offline) of a visitor who
-    // was signed in still owes the edit to the account: the next signed-in
-    // reconcile replays it, a page that is sure it is signed out drops it
-    // with the rest.
-    if (sessionUnconfirmed()) {
-      _forgetHiddenFilmsValidators(country);
-      _settlePending(country, method, key, true);
-    }
-    return;
+  const route = hiddenFilmsWriteRoute(isLoggedIn(), sessionUnconfirmed());
+  if (route === 'owe') {
+    _forgetHiddenFilmsValidators(country);
+    _settlePending(country, method, key, true);
   }
+  if (route !== 'send') return;
   const failed = retry => {
     _forgetHiddenFilmsValidators(country);
     _settlePending(country, method, key, retry);
@@ -146,24 +160,15 @@ function _writeHiddenFilms(method, country, title) {
   // concurrent requests may reach the server either way round, and a clear
   // landing after the hide made just behind it wipes that hide.
   const previous = pageState.hiddenFilmsWrites[country] || Promise.resolve();
-  const sent = previous.then(() => fetch(_hiddenFilmsUrl(country, title), { method: method }))
+  const sent = previous.then(() => sendRequest(_hiddenFilmsUrl(country, title), { method: method }))
     .then(async resp => {
-      if (resp.ok) {
-        _settlePending(country, method, key, false);
-        // Its validators vouch for the server's list as of this write: keep
-        // them only when that is exactly the local list. Otherwise (another
-        // device changed it, or more writes are owed) the next reconcile
-        // would 304 onto a list this page does not hold. Mirrors the apps'
-        // `sendPendingChanges`.
-        const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
-        const local  = getHidden(country);
-        const mirrors = answer !== null && answer.length === local.length && answer.every(t => local.includes(t));
-        if (mirrors && _pendingHiddenFilms(country).length === 0) _storeHiddenFilmsValidators(country, resp);
-        else _forgetHiddenFilmsValidators(country);
-      } else {
-        // A refusal that will never change is not worth replaying.
-        failed(!_hiddenFilmsWriteRefused(resp.status));
-      }
+      // A refusal that will never change is not worth replaying.
+      if (!resp.ok) return failed(!_hiddenFilmsWriteRefused(resp.status));
+      _settlePending(country, method, key, false);
+      const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
+      if (hiddenFilmsValidatorsVouch(answer, getHidden(country), _pendingHiddenFilms(country).length)) {
+        _storeHiddenFilmsValidators(country, resp);
+      } else _forgetHiddenFilmsValidators(country);
     })
     .catch(() => failed(true));
   pageState.hiddenFilmsWrites[country] = sent;
@@ -174,19 +179,24 @@ function hideFilmOnServer(title, country)   { _writeHiddenFilms('PUT', country, 
 function unhideFilmOnServer(title, country) { _writeHiddenFilms('DELETE', country, title); }
 function clearHiddenFilmsOnServer(country)  { _writeHiddenFilms('DELETE', country); }
 
+// What a boot does: `wait` when this page cannot tell who is looking (signed out only because `/api/me` could not be
+// asked: nothing here is known to be over, so nothing is forgotten either), `forget` the account's sync state of a
+// page that is anonymous, or `sync` with the account.
+function hiddenFilmsBootRoute(whoIsUnknown, loggedIn) {
+  if (whoIsUnknown) return 'wait';
+  return loggedIn ? 'sync' : 'forget';
+}
+
 async function bootMergeFromServer(attempt = 0) {
   const country = currentCountryCode();
   const edits   = _editCount(country);
-  // Signed out as far as this page can tell, but only because `/api/me`
-  // could not be asked: nothing here is known to be over, so nothing is
-  // forgotten either.
-  if (whoIsLookingIsUnknown()) return;
-  if (!isLoggedIn()) { _forgetAccountSyncState(); return; }
+  const route = hiddenFilmsBootRoute(whoIsLookingIsUnknown(), isLoggedIn());
+  if (route === 'forget') _forgetAccountSyncState();
+  if (route !== 'sync') return;
   try {
     const firstSync = readStoredFlag(_hiddenFilmsSyncedKey(country)) !== '1';
-    const resp = await fetch(_hiddenFilmsUrl(country), { headers: _hiddenFilmsReadHeaders(country, firstSync) });
-    if (resp.status === 304) return; // proven unchanged — localStorage is already current
-    if (!resp.ok) return;
+    const resp = await sendRequest(_hiddenFilmsUrl(country), { headers: _hiddenFilmsReadHeaders(country, firstSync) });
+    if (!resp.ok) return; // a 304 proves it unchanged — localStorage is already current
     const remote = await resp.json();
     // An edit made while the fetch was out is in the local list but maybe not
     // in this answer, which replacing the list with would undo on screen. Ask

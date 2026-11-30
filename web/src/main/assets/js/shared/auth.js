@@ -4,9 +4,10 @@
 /* global mountPrefix */  // city.js
 /* global wallClockNow */  // clock.js
 /* global pageState */  // page-state.js
-/* global forgetStored, readStoredFlag, storeFlag */  // local-store.js
+/* global forgetSessionFlag, forgetStored, readSessionFlag, readStoredFlag, storeFlag, storeSessionFlag */  // local-store.js
+/* global sendRequest */  // network.js
 /* global closeDialog, openDialog, toggleAuthMenu */  // overlays.js
-/* exported closeAnonymousNag, closeLoginModal, hydrateAuth, isLoggedIn, maybeShowAnonymousNag,
+/* exported closeAnonymousNag, closeLoginModal, hydrateAuth, isLoggedIn, maybeShowAnonymousNag, meAnswer,
    openLoginModal, sessionUnconfirmed, settleSignOut, whoIsLookingIsUnknown */
 
 // ── Login modal ──────────────────────────────────────────────────────────
@@ -106,6 +107,16 @@ function sessionUnconfirmed() {
 }
 // Signed out as far as this page can tell, but only because `/api/me` could not be asked.
 function whoIsLookingIsUnknown() { return !isLoggedIn() && !pageState.authAnswered; }
+// What `/api/me`'s response says: whether the question was answered at all, and whether the visitor is signed in
+// (`null` when it says nothing either way: an error is no evidence).
+function meAnswer(response) {
+  const signedOut = response.status === 401;
+  return { answered: response.ok || signedOut, signedIn: response.ok ? true : signedOut ? false : null };
+}
+function _rememberSignedIn(signedIn) {
+  if (signedIn === true) storeFlag(SIGNED_IN_KEY, '1');
+  else if (signedIn === false) forgetStored(SIGNED_IN_KEY);
+}
 function hydrateAuth() {
   if (pageState.authHydration) return pageState.authHydration;
   // Nothing to sign in to (a deployment with no OAuth secrets), or a page that
@@ -114,11 +125,11 @@ function hydrateAuth() {
     pageState.authAnswered = true;
     return (pageState.authHydration = Promise.resolve());
   }
-  pageState.authHydration = fetch(mountPrefix() + '/api/me', { credentials: 'same-origin' })
+  pageState.authHydration = sendRequest(mountPrefix() + '/api/me', { credentials: 'same-origin' })
     .then(response => {
-      pageState.authAnswered = response.ok || response.status === 401;
-      if (response.ok) storeFlag(SIGNED_IN_KEY, '1');
-      else if (response.status === 401) forgetStored(SIGNED_IN_KEY);
+      const answer = meAnswer(response);
+      pageState.authAnswered = answer.answered;
+      _rememberSignedIn(answer.signedIn);
       return response.ok ? response.json() : null;
     })
     .then(me => { if (me) buildAuthMenu(me); })
@@ -152,14 +163,11 @@ const SIGNED_OUT_KEY = 'signedOut';
 
 // Private-mode Safari throws on sessionStorage rather than returning null, and
 // a sign-out that throws is worse than one that doesn't self-heal.
-function signOutMark() {
-  try { return sessionStorage.getItem(SIGNED_OUT_KEY) === '1'; } catch (e) { return false; }
-}
+// (No storage means no self-heal, but the sign-out itself still runs.)
+function signOutMark() { return readSessionFlag(SIGNED_OUT_KEY) === '1'; }
 function setSignOutMark(on) {
-  try {
-    if (on) sessionStorage.setItem(SIGNED_OUT_KEY, '1');
-    else    sessionStorage.removeItem(SIGNED_OUT_KEY);
-  } catch (e) { /* no storage → no self-heal, but the sign-out itself still runs */ }
+  if (on) storeSessionFlag(SIGNED_OUT_KEY, '1');
+  else    forgetSessionFlag(SIGNED_OUT_KEY);
 }
 
 // Swap the avatar for the login pill, which the page renders and `hydrateAuth`
@@ -220,7 +228,7 @@ function verifySessionOnReturn() {
   if (document.hidden) return;
   var url = sessionVerifyUrl();
   if (!url) return;
-  fetch(url, { credentials: 'same-origin' })
+  sendRequest(url, { credentials: 'same-origin' })
     .then(function (response) { if (response.status === 401) window.location.reload(); })
     // Offline, or the request failed: leave the page exactly as it is. A
     // network blip is not evidence that the visitor signed out.

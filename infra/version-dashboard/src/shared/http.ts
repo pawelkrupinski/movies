@@ -1,3 +1,5 @@
+import { HttpError } from "../values/failures.js";
+
 export interface HttpResponse {
   readonly status: number;
   readonly headers: Headers;
@@ -13,14 +15,6 @@ export interface HttpRequest {
   /** Non-2xx statuses this caller reads as an answer (a 404 meaning "none here"). Every other
    * non-2xx throws an HttpError: a status nobody named is a failed read, never data. */
   readonly acceptStatuses?: readonly number[];
-}
-
-/** The server answered, with a status that is not 2xx and that the caller did not accept. */
-export class HttpError extends Error {
-  constructor(readonly url: string, readonly status: number, body: string) {
-    super(`HTTP ${status} from ${url}${body.trim() ? `: ${body.trim().slice(0, 300)}` : ""}`);
-    this.name = "HttpError";
-  }
 }
 
 export type HttpClient = (url: string, init: HttpRequest) => Promise<HttpResponse>;

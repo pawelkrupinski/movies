@@ -12,11 +12,11 @@
  * CI dispatch builds whatever main's head is when it starts (not necessarily this commit), and its
  * run_number version codes are now far below Play's epoch-second ones.
  */
-import { copyFile, mkdir, open, readFile, unlink } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE_REMOTE } from "../shared/config.js";
-import { describeFailure, processAlive, type Executor } from "../shared/exec.js";
+import { describeFailure } from "../values/failures.js";
+import type { Executor } from "../shared/exec.js";
+import type { WorkFiles } from "../host/files.js";
 import { retryingReads, type AscApi, type PlayApi, type Secrets, type Sleep } from "../app-stores/clients.js";
 import { inspectAndroid, internalBuildFor, nextVersionCode, promoteAndroid, type AndroidState } from "./android.js";
 import { deliveryUuid, describeIosPlan, existingBuild, inspectIos, planIosVersion, submitIos, type IosState } from "./ios.js";
@@ -37,6 +37,9 @@ export interface ReleaseDeps {
   readonly repoDir: string;
   /** Where the release worktree and build logs go. */
   readonly workDir: string;
+  readonly files: WorkFiles;
+  /** This process's id, and whether another is running: the release lock's owner and its staleness. */
+  readonly processes: { readonly pid: number; alive(pid: number): boolean };
 }
 
 export interface ReleaseOptions {
@@ -138,11 +141,11 @@ export async function release(given: ReleaseDeps, options: ReleaseOptions): Prom
   const { version } = plan.decision;
   if (options.only !== "android") planIosVersion(inspection.ios, version); // throws on an approved-but-unreleased record, before any build
 
-  const lock = await lockVersion(deps.workDir, version);
+  const lock = await lockVersion(deps, version);
   try {
     await releaseVersion(deps, options, inspection, version);
   } finally {
-    await unlink(lock).catch(() => {});
+    await deps.files.remove(lock);
   }
 }
 
@@ -151,23 +154,51 @@ export async function release(given: ReleaseDeps, options: ReleaseOptions): Prom
  * removing whatever is there -- without this, a second run deleted the first one's worktree in the
  * middle of its Gradle or Xcode build. A lock left by a run that died (its process gone) is taken over.
  */
-async function lockVersion(workDir: string, version: string): Promise<string> {
-  const lock = join(workDir, `kinowo-mobile-release-${version}.lock`);
-  await mkdir(workDir, { recursive: true });
+async function lockVersion(deps: ReleaseDeps, version: string): Promise<string> {
+  const { files, processes } = deps;
+  const lock = join(deps.workDir, `kinowo-mobile-release-${version}.lock`);
+  await files.ensureDir(deps.workDir);
   for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const file = await open(lock, "wx");
-      await file.writeFile(String(process.pid));
-      await file.close();
-      return lock;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const holder = Number((await readFile(lock, "utf8").catch(() => "")).trim());
-      if (holder > 0 && processAlive(holder)) throw new Error(`a release of ${version} is already running (pid ${holder}); its lock is ${lock}`);
-      await unlink(lock).catch(() => {});
-    }
+    if (await files.createExclusive(lock, String(processes.pid))) return lock;
+    const holder = Number((await files.readText(lock).catch(() => "")).trim());
+    if (lockHeld(holder, processes.alive(holder))) throw new Error(`a release of ${version} is already running (pid ${holder}); its lock is ${lock}`);
+    await files.remove(lock);
   }
   throw new Error(`could not take the release lock ${lock}`);
+}
+
+/** Whether the lock's holder (the pid it names, 0 when unreadable) is a live run; otherwise the lock is stale and taken over. */
+export function lockHeld(holder: number, alive: boolean): boolean {
+  return holder > 0 && alive;
+}
+
+/** Which of the two builds this run does, and which an already-uploaded build from this very commit lets it skip. */
+export interface BuildChoice {
+  readonly included: boolean;
+  readonly resumable: boolean;
+}
+
+/**
+ * A build already uploaded for this version from this very commit is reused, not rebuilt: that is how a run that
+ * stopped before anything went public picks up where it left off. Not after a bump, which made a new commit.
+ */
+export function buildChoices(
+  inspection: Pick<Inspection, "tags">,
+  version: string,
+  releaseSha: string,
+  bumped: boolean,
+  only?: Platform,
+): Record<Platform, BuildChoice> {
+  const choice = (platform: Platform): BuildChoice => ({
+    included: only === undefined || only === platform,
+    resumable: !bumped && inspection.tags.get(tagName(platform, version)) === releaseSha,
+  });
+  return { ios: choice("ios"), android: choice("android") };
+}
+
+/** The message of a release whose build failed: what failed, and where to look. */
+export function buildFailureMessage(failures: readonly string[], worktree: string, logs: string): string {
+  return `build failed, nothing submitted or promoted (worktree kept at ${worktree}, logs in ${logs}):\n  ${failures.join("\n  ")}`;
 }
 
 async function releaseVersion(deps: ReleaseDeps, options: ReleaseOptions, inspection: Inspection, version: string): Promise<void> {
@@ -177,28 +208,25 @@ async function releaseVersion(deps: ReleaseDeps, options: ReleaseOptions, inspec
   const git = new Git(deps);
   const worktree = join(deps.workDir, `kinowo-mobile-release-${version}`);
   const logs = join(deps.workDir, `kinowo-mobile-release-${version}-logs`);
-  await mkdir(logs, { recursive: true });
-  if (existsSync(worktree)) await git.run(["worktree", "remove", "--force", worktree]);
+  await deps.files.ensureDir(logs);
+  if (deps.files.exists(worktree)) await git.run(["worktree", "remove", "--force", worktree]);
   await git.run(["worktree", "add", "--quiet", "--detach", worktree, inspection.mainSha]);
 
   let releaseSha = inspection.mainSha;
   if (plan.decision.bump) releaseSha = await bumpMain(deps, git, worktree, version);
 
-  // A build already uploaded for this version from this very commit is reused, not rebuilt: that
-  // is how a run that stopped before anything went public picks up where it left off.
-  const resumable = (platform: Platform) => !plan.decision.bump && inspection.tags.get(tagName(platform, version)) === releaseSha;
-  const included = (platform: Platform) => options.only === undefined || options.only === platform;
+  const choices = buildChoices(inspection, version, releaseSha, plan.decision.bump, options.only);
   const [ios, android] = await Promise.allSettled([
     (async () => {
-      if (!included("ios")) return null;
-      const resumed = resumable("ios") ? await existingBuild(deps.asc, version) : null;
+      if (!choices.ios.included) return null;
+      const resumed = choices.ios.resumable ? await existingBuild(deps.asc, version) : null;
       const buildId = resumed ?? (await buildIos(deps, worktree, logs));
       log(`[ios] ${resumed ? "resuming with already-uploaded" : "uploaded"} build ${buildId}`);
       return buildId;
     })(),
     (async () => {
-      if (!included("android")) return null;
-      const resumed = resumable("android") ? internalBuildFor(inspection.android, version) : null;
+      if (!choices.android.included) return null;
+      const resumed = choices.android.resumable ? internalBuildFor(inspection.android, version) : null;
       const versionCode = resumed ?? (await buildAndroid(deps, worktree, logs, version, releaseSha, nextVersionCode(inspection.android, deps.nowSeconds())));
       log(`[android] ${resumed ? "resuming with internal-track" : "uploaded"} version code ${versionCode}`);
       return versionCode;
@@ -206,7 +234,7 @@ async function releaseVersion(deps: ReleaseDeps, options: ReleaseOptions, inspec
   ]);
   if (ios.status === "rejected" || android.status === "rejected") {
     const failures = [ios, android].flatMap((outcome) => (outcome.status === "rejected" ? [(outcome.reason as Error).message] : []));
-    throw new Error(`build failed, nothing submitted or promoted (worktree kept at ${worktree}, logs in ${logs}):\n  ${failures.join("\n  ")}`);
+    throw new Error(buildFailureMessage(failures, worktree, logs));
   }
 
   const pace = { sleep: deps.sleep, log: (line: string) => log(`[ios] ${line}`) };
@@ -257,7 +285,7 @@ async function logged(deps: ReleaseDeps, argv: readonly string[], cwd: string, l
   // ONE handle and ONE write at a time. A concurrent appendFile per line reordered the log (each
   // opens the file on its own pool thread), held thousands of descriptors open over a Gradle build,
   // and a write that failed mid-build was an unhandled rejection that killed the release outright.
-  const file = await open(logFile, "a");
+  const file = await deps.files.openLog(logFile);
   let written: Promise<unknown> = Promise.resolve();
   let writeFailure: Error | null = null;
   const run = deps.run(argv, {
@@ -266,7 +294,7 @@ async function logged(deps: ReleaseDeps, argv: readonly string[], cwd: string, l
     mergeStderr: true,
     ...(env ? { env } : {}),
     onLine: (line) => {
-      written = written.then(() => file.appendFile(`${line}\n`)).catch((error: unknown) => (writeFailure ??= error instanceof Error ? error : new Error("log write failed")));
+      written = written.then(() => file.append(line)).catch((error: unknown) => (writeFailure ??= error instanceof Error ? error : new Error("log write failed")));
       // The iOS script prints its own ▸/✓ milestones; Gradle's task lines are too many to echo.
       if (/^\S*[▸✓✗!]/.test(line) || /BUILD (SUCCESSFUL|FAILED)|^> Task .*publish/i.test(line)) deps.log(`${prefix} ${line}`);
     },
@@ -286,7 +314,7 @@ async function logged(deps: ReleaseDeps, argv: readonly string[], cwd: string, l
 async function buildIos(deps: ReleaseDeps, worktree: string, logs: string): Promise<string> {
   await logged(deps, [join(worktree, "scripts", "ios-release.sh")], worktree, join(logs, "ios.log"), "[ios]");
   const uploadLog = join(worktree, "ios", "build", "release", "upload.log");
-  const id = deliveryUuid(await readFile(uploadLog, "utf8"));
+  const id = deliveryUuid(await deps.files.readText(uploadLog));
   if (!id) throw new Error(`[ios] no Delivery UUID in ${uploadLog}`);
   return id;
 }
@@ -295,7 +323,7 @@ async function buildIos(deps: ReleaseDeps, worktree: string, logs: string): Prom
 async function buildAndroid(deps: ReleaseDeps, worktree: string, logs: string, version: string, sha: string, versionCode: number): Promise<number> {
   const androidDir = join(worktree, "android");
   const localProperties = join(deps.repoDir, "android", "local.properties");
-  if (existsSync(localProperties)) await copyFile(localProperties, join(androidDir, "local.properties"));
+  if (deps.files.exists(localProperties)) await deps.files.copy(localProperties, join(androidDir, "local.properties"));
   await withAndroidSigning(deps.secrets, join(logs, "signing"), (signing) =>
     logged(deps, ["./gradlew", "--no-daemon", ":app:testDebugUnitTest", ":app:publishReleaseBundle"], androidDir, join(logs, "android.log"), "[android]", { ...signing, KINOWO_VERSION_CODE: String(versionCode) }),
   );

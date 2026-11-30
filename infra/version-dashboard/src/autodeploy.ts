@@ -11,9 +11,9 @@
  * somebody notices. A changed lockfile installs its dependencies first, since new code against old
  * node_modules is the same crash loop by another route.
  */
-import { readFileSync, watch, type FSWatcher } from "node:fs";
-import { join, relative } from "node:path";
-import { describeFailure, runCommand } from "./shared/exec.js";
+import { join } from "node:path";
+import { describeFailure } from "./values/failures.js";
+import type { CommandResult, Executor } from "./shared/exec.js";
 
 /** What the running server is built from. Tests, docs and the plists do not change it. */
 export const WATCHED = ["src", "web", "package.json", "package-lock.json", "tsconfig.json"] as const;
@@ -34,16 +34,29 @@ export interface AutodeployOptions {
   readonly root: string;
   /** Drain and exit; KeepAlive brings up the new code. */
   readonly restart: (reason: string) => void;
-  readonly watchFn?: (dir: string, onChange: (path: string) => void) => { close(): void };
-  readonly readLock?: () => string;
+  /** Runs `npm ci` and `tsc`. */
+  readonly run: Executor;
+  readonly watchFn: (dir: string, onChange: (path: string) => void) => { close(): void };
+  /** The lockfile's text ("" when unreadable). */
+  readonly readLock: () => string;
   readonly settleMs?: number;
   readonly log?: (line: string) => void;
 }
 
-const watchTree = (dir: string, onChange: (path: string) => void): FSWatcher =>
-  watch(dir, { recursive: true }, (_event, file) => {
-    if (file) onChange(relative(dir, join(dir, file.toString())));
-  });
+/** The changed paths as one phrase: the first five, then how many more. */
+export function describeChanges(paths: readonly string[]): string {
+  return `${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}`;
+}
+
+/** The log line for a change that is NOT taken, and why. */
+export function refusal(what: string, reason: string): string {
+  return `autodeploy: NOT deploying ${what} -- ${reason}; still serving the old code`;
+}
+
+/** A failed `tsc`'s first twenty lines of output. */
+export function typeCheckErrors(check: CommandResult): string {
+  return (check.stdout || check.stderr).trim().split("\n").slice(0, 20).join("\n");
+}
 
 export class Autodeploy {
   private watcher: { close(): void } | null = null;
@@ -54,11 +67,11 @@ export class Autodeploy {
   private lock: string;
 
   constructor(private readonly options: AutodeployOptions) {
-    this.lock = this.readLock();
+    this.lock = options.readLock();
   }
 
   start(): void {
-    this.watcher = (this.options.watchFn ?? watchTree)(this.options.root, (path) => this.noticed(path));
+    this.watcher = this.options.watchFn(this.options.root, (path) => this.noticed(path));
   }
 
   stop(): void {
@@ -92,32 +105,24 @@ export class Autodeploy {
     this.changed.clear();
     if (!paths.length) return;
     const log = this.options.log ?? console.log;
-    const what = `${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""}`;
-    const lock = this.readLock();
+    const what = describeChanges(paths);
+    const lock = this.options.readLock();
     if (lock !== this.lock) {
-      const install = await runCommand(["npm", "ci", "--no-audit", "--no-fund"], { cwd: this.options.root, timeoutMs: INSTALL_TIMEOUT_MS });
+      const install = await this.options.run(["npm", "ci", "--no-audit", "--no-fund"], { cwd: this.options.root, timeoutMs: INSTALL_TIMEOUT_MS });
       if (install.code !== 0) {
-        log(`autodeploy: NOT deploying ${what} -- npm ci failed (${describeFailure(["npm ci"], install)}); still serving the old code`);
+        log(refusal(what, `npm ci failed (${describeFailure(["npm ci"], install)})`));
         return;
       }
       this.lock = lock;
     }
     const argv = [join(this.options.root, "node_modules", ".bin", "tsc"), "-p", "tsconfig.json"];
-    const check = await runCommand(argv, { cwd: this.options.root, timeoutMs: CHECK_TIMEOUT_MS });
+    const check = await this.options.run(argv, { cwd: this.options.root, timeoutMs: CHECK_TIMEOUT_MS });
     if (check.code !== 0) {
-      log(`autodeploy: NOT deploying ${what} -- it does not type-check; still serving the old code:\n${(check.stdout || check.stderr).trim().split("\n").slice(0, 20).join("\n")}`);
+      log(refusal(what, `it does not type-check:\n${typeCheckErrors(check)}`));
       return;
     }
     log(`autodeploy: ${what} changed and type-checks; draining and restarting onto it`);
     this.restarting = true;
     this.options.restart(`autodeploy (${what})`);
-  }
-
-  private readLock(): string {
-    try {
-      return (this.options.readLock ?? (() => readFileSync(join(this.options.root, "package-lock.json"), "utf8")))();
-    } catch {
-      return "";
-    }
   }
 }

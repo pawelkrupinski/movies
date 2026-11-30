@@ -1,6 +1,7 @@
 // Where this page sits: the deployment's mount point, the city (its cookie, switching to another,
 // the base its film links hang off) and the country.
 
+/* global storeCookie */  // local-store.js
 /* exported CITY_BASE, currentCountryCode, goToCityPicker, mountPrefix, rememberCity */
 
 // Where THIS deployment is mounted: '' for a country that owns its domain
@@ -23,8 +24,7 @@ function mountPrefix() {
 // thing left on it. Same name, path and lifetime as the header it replaces,
 // so the landing bounce behaves exactly as before.
 function rememberCity(slug) {
-  var prefix = mountPrefix();
-  document.cookie = 'city=' + slug + ';path=' + (prefix || '') + '/;max-age=' + (60 * 60 * 24 * 365);
+  storeCookie('city', slug, mountPrefix() + '/');
 }
 
 // Filtry → Miasto row — navigates to the unified `/` picker

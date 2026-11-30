@@ -1,7 +1,7 @@
 @(deferred: Boolean)
 @*
    The scripts every city page (the listing, a film, a facet listing) loads after
-   `_sharedJsConfig`'s constants: `i18n.js`, then the shared modules under
+   `_sharedJsConfig`'s constants: `language-store.js` and `i18n.js`, then the shared modules under
    `js/shared/` in ONE request, the bundle the build concatenates them into in
    the order `web/src/main/js-bundles/shared.txt` lists (which says why that
    order is load-bearing, and why `i18n.js` is not in it; `project/JsBundle.scala`).
@@ -10,5 +10,6 @@
    `deferred` for the listing, whose inline view script must run first; the
    film and facet pages load them in place. Each URL is digested and cached for a
    year (`play.assets.defaultCache`), so a second page costs no request.
-*@@defining(if (deferred) " defer" else "") { attribute =><script@attribute src="@routes.Assets.versioned("js/i18n.js")"></script>
+*@@defining(if (deferred) " defer" else "") { attribute =><script@attribute src="@routes.Assets.versioned("js/language-store.js")"></script>
+<script@attribute src="@routes.Assets.versioned("js/i18n.js")"></script>
 <script@attribute src="@routes.Assets.versioned("js/shared.bundle.js")"></script>}

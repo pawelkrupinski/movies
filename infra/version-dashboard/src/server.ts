@@ -7,7 +7,8 @@ import { autodeploy as autodeployOn, HOST, port, ROOT } from "./shared/config.js
 import { watchOwnBinary } from "./host/binary-watch.js";
 import { systemClock, systemEnvironment, systemEvery, systemExecutable, systemFileExists } from "./host/system.js";
 import { killRunningCommands as killFleetCommands } from "fleetkit/exec";
-import { killRunningCommands } from "./shared/exec.js";
+import { killRunningCommands, runCommand } from "./shared/exec.js";
+import { readTextOrEmpty, watchTree } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
 import { isLocalHost, isOwnOriginWrite } from "./local-host.js";
 import type { Page } from "./shared/page.js";
@@ -106,6 +107,17 @@ function serveHealth(app: FastifyInstance, pages: readonly Page<unknown>[]): voi
   }));
 }
 
+/** Watches the checkout for merged changes and restarts onto them (see autodeploy.ts). */
+function watchForMerges(restart: (reason: string) => void): Autodeploy {
+  return new Autodeploy({
+    root: ROOT,
+    restart,
+    run: runCommand,
+    watchFn: watchTree,
+    readLock: () => readTextOrEmpty(join(ROOT, "package-lock.json")),
+  });
+}
+
 async function main(): Promise<void> {
   const listenPort = port(systemEnvironment());
   const pages = createPages();
@@ -149,7 +161,7 @@ async function main(): Promise<void> {
   for (const page of pages) console.log(`kinowo ${page.title} on http://${HOST}:${listenPort}${page.path}`);
   for (const page of pages) await page.start();
   if (autodeployOn(systemEnvironment())) {
-    autodeploy = new Autodeploy({ root: ROOT, restart: (reason) => void shutdown(reason) });
+    autodeploy = watchForMerges((reason) => void shutdown(reason));
     autodeploy.start();
     console.log(`autodeploy: watching ${ROOT} for merged changes`);
   }

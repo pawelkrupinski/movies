@@ -1,7 +1,8 @@
 // Reading and writing the device's own storage: JSON lists in localStorage, the legacy cookies they
 // moved out of, and the plain flags the one-off hints keep.
 
-/* exported forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */
+/* exported forgetSessionFlag, forgetStored, forgetStoredWithPrefix, readSessionFlag, readStoredFlag, readStoredJson,
+   storeCookie, storeFlag, storeJson, storeSessionFlag */
 
 // ── Hidden-films + disabled-cinemas storage ───────────────────────────────
 //
@@ -59,4 +60,14 @@ function forgetStoredWithPrefix(...prefixes) {
       .filter(k => prefixes.some(prefix => k.indexOf(prefix) === 0))
       .forEach(k => localStorage.removeItem(k));
   } catch (e) { /* private mode — skip */ }
+}
+
+// The same flags for this tab alone (`sessionStorage`), which private-mode Safari throws on rather than answering null.
+function readSessionFlag(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function storeSessionFlag(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* no storage — skip */ } }
+function forgetSessionFlag(k) { try { sessionStorage.removeItem(k); } catch (e) { /* no storage — skip */ } }
+
+// A year-long cookie `name=value` for `path`.
+function storeCookie(name, value, path) {
+  document.cookie = name + '=' + value + ';path=' + path + ';max-age=' + (60 * 60 * 24 * 365);
 }

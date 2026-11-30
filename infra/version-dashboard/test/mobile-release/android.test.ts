@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayTrack } from "../../src/app-stores/clients.js";
 import { androidStateFrom, internalBuildFor, nextVersionCode, promoteAndroid } from "../../src/mobile-release/android.js";
 import { notesFrom } from "../../src/mobile-release/notes.js";
-import { HttpError } from "../../src/shared/http.js";
+import { HttpError } from "../../src/values/failures.js";
 import { FakePlay, fixtureJson } from "./fakes.js";
 
 const tracks = () => (fixtureJson("play-tracks.json") as { tracks: PlayTrack[] }).tracks;
