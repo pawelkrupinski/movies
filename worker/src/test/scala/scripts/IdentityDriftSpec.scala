@@ -551,6 +551,37 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     worker.model.held(first.key) shouldBe Some(newer)
   }
 
+  // The gate's questions read ahead side by side (IdentityDrift.GateQuestions): a pass is handed what was read ahead, so the
+  // stage is asked each listing's questions once a pass -- the pass asked them all again, a whole resolve of each listing's
+  // TMDB candidates every time (a third of the US replay's model thread, 2026-11-30 profile)
+  "the gate's questions" should "be asked of the stage once a listing a pass, read ahead, and afresh outside a pass" in {
+    val run     = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
+    val (a, b)  = (run.listings(0), run.listings(1))
+    val asked   = scala.collection.mutable.ArrayBuffer.empty[services.identity.measures.Listing]
+    val ask: services.identity.measures.Listing => Set[services.identity.vocabulary.Question] =
+      listing => synchronized { asked += listing; Set(services.identity.vocabulary.Question.VenuePage(listing.key)) }
+    val questions = new IdentityDrift.GateQuestions(atOnce = 4)
+    val inPass = questions.ahead(ask, Seq(a, a))(Seq(a, a, b).map(questions.of(ask)))
+    inPass shouldBe Seq(a, a, b).map(l => Set(services.identity.vocabulary.Question.VenuePage(l.key)))
+    asked.toSeq shouldBe Seq(a, b)                       // a read ahead once, b (not read ahead) asked by the pass
+    questions.of(ask)(a)                                  // outside a pass: asked afresh, nothing held past its pass
+    asked.toSeq shouldBe Seq(a, b, a)
+  }
+
+  it should "be read ahead for every listing the replay worker's gate reads in a scrape's pass" in {
+    val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
+    val clock = new MutableClock(run.slice.recordedAt)
+    val core  = run.slice.core.map(_.key).toSet
+    val (arriving, booted) = run.listings.partition(l => core(l.key))
+    val gated = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock,
+      gating = families => services.identity.ListingReadiness.all(families))
+    gated.boot(booted); gated.project()
+    gated.scraped(arriving)
+    gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
+    gated.gateQuestions.readAheadCount.get should be >= arriving.size.toLong
+    gated.gateQuestions.askedInPass.get shouldBe 0L
+  }
+
   it should "take every version in at once with the gate off (WorkerWiring.modelReadiness returning Always)" in {
     val run   = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
     val clock = new MutableClock(run.slice.recordedAt)

@@ -426,6 +426,39 @@ object IdentityDrift {
     }
   }
 
+  /**
+   * The stage's questions of each listing the replay's input gate reads ([[AgreementStage.questionsOf]]): those of the
+   * listings a gate pass is about to read are read AHEAD, side by side on `atOnce` threads, and the pass ([[ahead]]) is
+   * handed them, one listing at a time as the worker's gate reads them; a listing not read ahead is asked of the stage
+   * then. The same questions either way -- a function of the listing and the answers filed, and a pass files none (its
+   * asks are filed before the next one) -- so this moves no take, only the time. Each listing is asked of the stage ONCE
+   * a pass: the read-ahead only warmed the family verdicts ([[agreement.FamilyVerdicts]]) before, and the pass asked
+   * again, its TMDB candidates' search a whole resolve of the listing each time -- a third of the US replay's model
+   * thread (2026-11-30 profile, drift seed 2). What is read ahead is held for its one pass, by the listing object the
+   * pass reads, never past it.
+   */
+  final class GateQuestions(atOnce: Int) {
+    private var readAhead = new java.util.IdentityHashMap[Listing, Set[Question]]()
+    /** How many listings' questions were read ahead, and how many a pass asked of the stage itself (not read ahead). */
+    val readAheadCount, askedInPass = new java.util.concurrent.atomic.AtomicLong
+    /** `listing`'s questions: as read ahead for the pass under way, else asked (`ask`, the stage's) now. */
+    def of(ask: Listing => Set[Question])(listing: Listing): Set[Question] = {
+      val read = readAhead.get(listing)
+      if (read != null) read else { askedInPass.incrementAndGet(); ask(listing) }
+    }
+    /** The gate `pass`, `listings`' questions read ahead of it (`ask`, the stage's). */
+    def ahead[A](ask: Listing => Set[Question], listings: Seq[Listing])(pass: => A): A = {
+      val held     = new java.util.IdentityHashMap[Listing, Set[Question]](listings.size)
+      val distinct = listings.filter(listing => held.put(listing, Set.empty) == null).toIndexedSeq
+      val read     = new Array[Set[Question]](distinct.size)
+      tools.ConcurrentAsks.each(distinct.indices, atOnce)(i => read(i) = ask(distinct(i)))
+      readAheadCount.addAndGet(distinct.size.toLong)
+      distinct.indices.foreach(i => held.put(distinct(i), read(i)))
+      readAhead = held
+      try pass finally readAhead = new java.util.IdentityHashMap()
+    }
+  }
+
   /** The recording's answers, each read once: a venue page is parsed once, not on every projection. */
   def memo(reads: Reads): IdentityLookups =
     OlderRefs.passing(classOf[IdentityLookups], new tools.MemoLookups(reads.lookups), reads.lookups, OlderRefs.NewerLookups)
@@ -525,17 +558,12 @@ object IdentityDrift {
     }
     /** The worker's input gate ([[ModelInputGate]], fix 1), its readiness the live stage's questions of a listing against
      *  the replay's answers, its held listings persisted as the worker's `identity_pending` is -- resumed at a deploy. */
-    val inputGate = new ModelInputGate(gating(new AgreementReadiness(listing => stage.questionsOf(listing), attempted, gateAsked ++= _)),
+    /** The stage's questions of each listing the gate reads ([[GateQuestions]]): read ahead before each gate pass. */
+    val gateQuestions = new GateQuestions(RegionThreads)
+    /** The live stage's questions of a listing: the stage a deploy put in place, read at each ask. */
+    private def stageQuestions(listing: Listing): Set[Question] = stage.questionsOf(listing)
+    val inputGate = new ModelInputGate(gating(new AgreementReadiness(gateQuestions.of(stageQuestions), attempted, gateAsked ++= _)),
       new PendingListingStore.InMemory(), clock)
-    /** The gate's readiness of `listings` read ahead, side by side on every core, before the gate's pass reads it one listing
-     *  at a time as the worker's gate does: each listing's questions are its family verdicts' gaps
-     *  ([[AgreementStage.questionsOf]]), a resolve per family, which the pass then finds kept ([[agreement.FamilyVerdicts]]).
-     *  The same questions either way -- a function of the listing and the answers filed, and the pass files none -- so this
-     *  moves no take, only the time: the gate's reads were a quarter of a UK replay's model thread (2026-11-09 profile). */
-    private def readAhead(listings: Seq[Listing]): Unit = {
-      val reading = stage
-      tools.ConcurrentAsks.each(listings, atOnce = RegionThreads)(listing => { val _ = reading.questionsOf(listing) })
-    }
     /** The gate's asks answered, then every held listing they made ready promoted -- again while the answers led to more
      *  asks, as each filing wakes the worker's drain within seconds: what the next step's batch takes in. */
     private def promoted(): Seq[Listing] = {
@@ -543,8 +571,7 @@ object IdentityDrift {
       var rounds = 0
       while ({
         if (gateAsked.nonEmpty) { val asked = gateAsked.toSet; gateAsked.clear(); answers.fileNow(asked, releaseFamily) }
-        readAhead(inputGate.heldVersions)
-        taken ++= inputGate.admit(model, Nil)._2
+        taken ++= gateQuestions.ahead(stageQuestions, inputGate.heldVersions)(inputGate.admit(model, Nil))._2
         rounds += 1
         gateAsked.nonEmpty && rounds < GateAskRounds
       }) ()
@@ -555,8 +582,8 @@ object IdentityDrift {
       val billed = held.values.iterator.filterNot(l => retained(l.key)).toSeq.groupBy(_.venue)
       val scraped = venues.toSeq.distinct.sorted.map(v => v -> billed.getOrElse(v, Nil).sorted)
       // the versions the model does not hold, whose readiness the pass reads, and the held ones it reads again
-      readAhead(scraped.flatMap(_._2).filterNot(l => model.held(l.key).contains(l)) ++ inputGate.heldVersions)
-      inputGate.admit(model, scraped) match {
+      gateQuestions.ahead(stageQuestions, scraped.flatMap(_._2).filterNot(l => model.held(l.key).contains(l)) ++ inputGate.heldVersions)(
+        inputGate.admit(model, scraped)) match {
         case (taken, promoted) => taken ++ promoted
       }
     }
