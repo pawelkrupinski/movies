@@ -10,6 +10,20 @@ import play.api.Logging
 
 /** The `movies` collection's indexes, built on [[MongoMovieRepository]]'s first use. */
 private[movies] object MovieIndexes extends Logging {
+  /** The `movies` collection of the handed-in database, under [[MovieCodecs]]' registry (a view, not a clone — the
+   *  underlying client is the `MongoConnection`'s) with its indexes ensured. */
+  def open(db: MongoDatabase): MongoCollection[StoredMovieDto] = {
+    val withRegistry = db.withCodecRegistry(MovieCodecs.registry)
+    // Relaxed write concern (w:1, j:false): `movies` is re-scraped continuously,
+    // so a write lost to a crash is recovered by the next scrape pass. Skipping
+    // the journal sync cuts per-write cost on the shared-CPU Mongo — the worker's
+    // write rate is what throttles it. Same trade `MongoTaskQueue` already makes.
+    val coll = withRegistry.getCollection[StoredMovieDto](MovieRepository.Collection)
+      .withWriteConcern(com.mongodb.WriteConcern.W1.withJournal(false))
+    ensure(withRegistry, coll)
+    coll
+  }
+
   /** The `key` index and its one-time backfill. Idempotent + best-effort: a re-create is
    *  a no-op, a failure only logs. (The `(title, year)` index that used to serve
    *  `delete`'s column-matching fallback is not created any more — nothing queries

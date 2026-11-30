@@ -8,8 +8,6 @@ import scala.concurrent.duration.*
 import com.mongodb.WriteConcern
 import models.MovieRecord
 import models.{CacheKey, FilmId, StoredMovieRecord}
-import org.bson.conversions.Bson
-import org.mongodb.scala.bson.{BsonDateTime, BsonDocument}
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.{MongoCollection, MongoDatabase, SingleObservableFuture}
 import play.api.Logging
@@ -105,38 +103,16 @@ class MongoMovieRepository(
   override def hasScreenings: Boolean = screenings.isDefined
   override def hasSlots:       Boolean = slots.isDefined
 
-  // How a stored row is made whole again from `movie_slots` and `screenings`.
-  private val stitch = new MovieSideStitch(screenings, slots, normalizer, logger)
-  // How every corpus scan pages the `movies` collection by `_id`.
-  private val pages = new MoviesKeysetPages(findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, decodeFailures)
-  // How every corpus scan reads `movies` a page at a time and stitches each page whole.
-  private val scan = new StitchedCorpusScan(coll, pages, stitch, normalizer, stopwatch, logger)
-  // How a whole record is written over `movies` and its side collections; none without a store.
-  private lazy val upserts = coll.map(new WholeRecordUpsert(_, screenings, slots, slotsForStorage, stamps, writeMetrics, logger))
-  // How a stored row is updated field by field, its dotted-name fallback reading through this class's seam; none without a store.
-  private lazy val updates = upserts.map(u => new InPlaceMovieUpdate(u, dottedReplaceRead(u.movies, _)))
+  // The read half (corpus scans, indexed lookups) and the write half (upsert, update, delete, sweep).
+  private val reads  = new MongoMovieReads(coll, screenings, slots, normalizer, stopwatch, decodeFailures,
+    findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, logger)
+  private val writes = new MongoMovieWrites(coll, screenings, slots, slotsForStorage, stamps, writeMetrics, dottedReplaceRead(_, _), logger)
 
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
-  private[movies] def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
+  private[movies] def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = reads.readVenues(filmId, cinemas)
 
-  // Lazy so constructing the store touches no server: the index builds run on
-  // first use. We apply our own codec registry to the handed-in database (a
-  // view, not a clone — the underlying client is the `MongoConnection`'s) and
-  // grab our collection from it.
-  private lazy val coll: Option[MongoCollection[StoredMovieDto]] =
-    sharedDb match {
-      case Some(db) =>
-        val withRegistry = db.withCodecRegistry(MovieCodecs.registry)
-        // Relaxed write concern (w:1, j:false): `movies` is re-scraped continuously,
-        // so a write lost to a crash is recovered by the next scrape pass. Skipping
-        // the journal sync cuts per-write cost on the shared-CPU Mongo — the worker's
-        // write rate is what throttles it. Same trade `MongoTaskQueue` already makes.
-        val coll = withRegistry.getCollection[StoredMovieDto](MovieRepository.Collection)
-          .withWriteConcern(WriteConcern.W1.withJournal(false))
-        MovieIndexes.ensure(withRegistry, coll)
-        Some(coll)
-      case None => None
-    }
+  // Lazy so constructing the store touches no server: the index builds run on first use.
+  private lazy val coll: Option[MongoCollection[StoredMovieDto]] = sharedDb.map(MovieIndexes.open)
 
   def enabled: Boolean = coll.isDefined
 
@@ -171,18 +147,10 @@ class MongoMovieRepository(
    *  steady-state finds are <100 ms). */
   def findAll(): Seq[StoredMovieRecord] = findAllChecked().answered.getOrElse(Seq.empty)
 
-  override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = coll match {
-    case Some(_) =>
-      val buf = Vector.newBuilder[StoredMovieRecord]
-      scan.scanStitched(batch => buf ++= batch).collected(buf.result())
-    case None => tools.ReadOutcome.Answered(Seq.empty)
-  }
+  override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = reads.findAllChecked()
 
   /** The stitched scan's own pages, as each is read — see the trait. */
-  override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = coll match {
-    case Some(_) => scan.scanStitched(onPage)
-    case None    => onPage(Seq.empty); tools.ScanOutcome.complete
-  }
+  override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = reads.foreachPage(onPage)
 
   /** Indexed single-document lookup by `_id` — the `/debug` lazy-details endpoint
    *  fetches one row's per-source breakdown when its table row is expanded.
@@ -192,31 +160,15 @@ class MongoMovieRepository(
    *  costs. A row whose SLOT read failed counts as unreadable too: `MovieSideStitch.decode`
    *  declines to build it, and that `None` means "could not look", not "no such film". */
   override def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
-    findOneChecked(Filters.eq("_id", id.value), s"findById($id)")
+    reads.findById(id)
 
   /** The indexed `_id` lookup without the `screenings` read — see the trait. */
   override def findByIdWithSlotsChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
-    findOneChecked(Filters.eq("_id", id.value), s"findByIdWithSlots($id)", withShowtimes = false)
+    reads.findByIdWithSlots(id)
 
   /** Indexed lookup by the `key` field — see the trait. */
   override def findByKeyChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] =
-    findOneChecked(Filters.eq("key", StoredMovieRecord.keyFor(key)), s"findByKey(${StoredMovieRecord.keyFor(key)})")
-
-  private def findOneChecked(filter: Bson, what: String, withShowtimes: Boolean = true): tools.ReadOutcome[StoredMovieRecord] = coll match {
-    case Some(c) =>
-      tools.MongoRead.one(what, 10.seconds)(c.find(filter).headOption()) match {
-        case tools.ReadOutcome.Answered(dto) =>
-          // A row whose slots or screenings could not be read is not readable either.
-          stitch.decode(dto, withShowtimes).fold[tools.ReadOutcome[StoredMovieRecord]](
-            tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new IllegalStateException(s"$what: a side-collection read failed"))))(tools.ReadOutcome.Answered(_))
-        case absent: tools.ReadOutcome.Absent => absent
-        case failed @ tools.ReadOutcome.Failed(cause) =>
-          logger.warn(s"MovieRepository.$what failed: ${cause.explain}")
-          pages.countIfUndecodable(cause.exception)
-          failed
-      }
-    case None => tools.ReadOutcome.none(what)
-  }
+    reads.findByKey(key)
 
   /** Stream every persisted record through `f`, one keyset page at a time (via
    *  [[StitchedCorpusScan.scanByKeyset]]), so the caller (the read-model reconcile) never holds more than
@@ -235,52 +187,40 @@ class MongoMovieRepository(
    *  `web_screenings`), and `WorkerShowtimesMetrics` counts them. Prune-safety +
    *  bounded-heap guarantees live in `StitchedCorpusScan.scanStitched`. */
   override def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f))
+    reads.foreachRecord(f)
 
   /** Count-only scan: pages the movies cursor WITHOUT the `screenings` load [[foreachRecord]]
    *  does, so each row's showtimes are empty. Cheap enough to run on a 5-min metrics timer
    *  without a repeated full-collection screenings read. See the trait doc for the invariant. */
   override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanByKeyset(Filters.empty())(_.foreach(dto => f(StoredMovieDto.toDomain(dto, normalizer))))
+    reads.foreachRecordWithoutShowtimes(f)
 
   override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f), withShowtimes = false)
+    reads.foreachRecordWithSlots(f)
 
   /** The `updatedAt` range read, through the same stitched scan as [[foreachRecord]] — the
    *  catch-up re-projects what it reads, so a row from here must be as whole as one the
    *  change stream would have delivered. */
   override def foreachRecordUpdatedSince(since: Instant)(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f), filter = Filters.gt("updatedAt", BsonDateTime(since.toEpochMilli)))
+    reads.foreachRecordUpdatedSince(since)(f)
 
   /** Remove the film `id` with its side-collection rows. */
-  def delete(id: FilmId): WriteOutcome = coll.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
-    write("delete", s"MovieRepository.delete($id)") {
-      val deleted = Await.result(c.deleteOne(Filters.eq("_id", id.value)).toFuture(), 10.seconds).getDeletedCount
-      if (deleted > 0) RemovalAudit.filmRemoved("movies.delete", id.value, reason = "by-id")
-      WriteOutcome.all(screenings.map(_.deleteFilm(id.value)) ++ slots.map(_.deleteFilm(id.value)))
-    }
-  }
-
-  /** Every write's exception handling — see [[RepositoryWrite]]. */
-  private def write(op: String, what: => String)(body: => WriteOutcome): WriteOutcome =
-    RepositoryWrite.attempt(MovieRepository.Collection, op, what, writeMetrics, logger)(body)
+  def delete(id: FilmId): WriteOutcome = writes.delete(id)
 
   /** The sweep is [[StrandedSideRows.sweep]]'s; this store only supplies the live `_id`
    *  set, read through the same keyset paging as every other corpus scan but projected
    *  to `_id` alone — a few thousand short strings, not the documents. `None` when a page
    *  still failed after its retries, which the sweep treats as "delete nothing". */
   override def deleteStrandedSideRows(): StrandedSideRows =
-    StrandedSideRows.sweep(screenings, slots, liveIds = () => liveIdsChecked())
-
-  private def liveIdsChecked(): Option[Set[String]] = coll.flatMap(pages.ids)
+    StrandedSideRows.sweep(screenings, slots, liveIds = () => reads.liveIds())
 
   /** The whole-record write every scrape merge takes — see [[WholeRecordUpsert]]. */
   def upsert(film: FilmId, cacheKey: CacheKey, e: MovieRecord): WriteOutcome =
-    upserts.fold[WriteOutcome](WriteOutcome.Declined("no-store"))(_.upsert(film, cacheKey, e))
+    writes.upsert(film, cacheKey, e)
 
   /** The field-level update of a stored row — see [[InPlaceMovieUpdate]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean =
-    updates.exists(_.updateIfPresent(film, cacheKey, before, after))
+    writes.updateIfPresent(film, cacheKey, before, after)
 
   /** The stored document the dotted-name fallback of [[InPlaceMovieUpdate]] patches, decoded under this store's
    *  title rules — a seam a spec uses to land another write between this read and the replace. */

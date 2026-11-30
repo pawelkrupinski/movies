@@ -1900,7 +1900,9 @@ services.movies.MergeRetrigger	collaborator
 services.movies.MirroredCorpus	collaborator
 services.movies.MongoMovieChangeFeed	collaborator
 services.movies.MongoMovieListingReader	collaborator
+services.movies.MongoMovieReads	collaborator
 services.movies.MongoMovieRepository	collaborator
+services.movies.MongoMovieWrites	collaborator
 services.movies.MongoResumeTokenStore	collaborator
 services.movies.MongoScreeningsRepository	collaborator
 services.movies.MongoSlotKeyedRows	collaborator
