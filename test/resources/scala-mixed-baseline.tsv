@@ -440,7 +440,6 @@ mixed	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.un
 mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStreamApplies.applyUpsert	5
 mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStreamApplies.applyVenueSlots	6
 mixed	worker/src/main/scala/services/movies/MergeRetrigger.scala:MergeRetrigger.changedInputs	8
-mixed	worker/src/main/scala/services/movies/OrphanFilmStateSweep.scala:OrphanFilmStateSweep.sweep	7
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.deleteRows	4
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweep	3
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweepRead	5
@@ -507,7 +506,6 @@ mixed	worker/src/main/scala/services/tasks/GonePageScrapePolicy.scala:GonePageSc
 mixed	worker/src/main/scala/services/tasks/HostDownDeferrals.scala:HostDownDeferrals.say	3
 mixed	worker/src/main/scala/services/tasks/MeteredTaskQueue.scala:MeteredTaskQueue.enqueue	4
 mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	5
-mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.probeAtMost	7
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/QueueEnrichmentRetrigger.scala:QueueEnrichmentRetrigger.retrigger	3
 mixed	worker/src/main/scala/services/tasks/RatingEnqueuer.scala:RatingEnqueuer.enqueueDueFor	4
@@ -549,7 +547,6 @@ mixed	worker/src/main/scala/services/tmdb/TakeHistory.scala:TakeHistory.kept	3
 mixed	worker/src/main/scala/services/tmdb/TmdbStore.scala:TmdbStore.filmPartial	3
 mixed	worker/src/main/scala/services/tmdb/TmdbStore.scala:TmdbStore.historyOfMoved	3
 mixed	worker/src/main/scala/services/tmdb/TmdbStore.scala:TmdbStore.updateAll	4
-mixed	worker/src/main/scala/services/tmdb/TmdbStoreSweep.scala:TmdbStoreSweep.sweep	7
 mixed	worker/src/main/scala/services/venuepages/DetailReaper.scala:DetailReaper.asksOf	3
 mixed	worker/src/main/scala/services/venuepages/DetailReaper.scala:DetailReaper.tick	3
 mixed	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	5

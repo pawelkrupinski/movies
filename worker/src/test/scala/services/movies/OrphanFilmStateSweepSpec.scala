@@ -68,4 +68,10 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
     val failing = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer) { override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit) = tools.ScanOutcome.Incomplete(new RuntimeException("short")) }
     OrphanFilmStateSweep.liveTmdbIds(failing)() shouldBe None
   }
+
+  "the orphans of a scan" should "be the TMDB-keyed rows of films the corpus no longer holds, never a title-keyed row" in {
+    val at = java.time.Instant.parse("2026-10-01T00:00:00Z")
+    OrphanFilmStateSweep.orphaned(Seq("imdb|tmdb:1" -> at, "imdb|tmdb:2" -> at, "imdb|title:Kes|1969" -> at), live = Set(2)) shouldBe
+      Seq("imdb|tmdb:1" -> at)
+  }
 }

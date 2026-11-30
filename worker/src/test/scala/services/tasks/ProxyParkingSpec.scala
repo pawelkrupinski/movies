@@ -132,4 +132,15 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     AllBackendsFailedException.legFailed(new RuntimeException("parse error"), ProxyChain.ProxyLeg) shouldBe false
     AllBackendsFailedException.legFailed(new AllBackendsFailedException("x", Seq("zyte", "direct")), ProxyChain.ProxyLeg) shouldBe false
   }
+
+  "the probe's verdict" should "be reused while younger than its age, and warn only when a probe turns it" in {
+    val at = java.time.Instant.parse("2026-11-30T12:00:00Z")
+    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(60)) shouldBe Some(true)
+    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(301)) shouldBe None
+    ProxyParking.fresh(Some(true -> at), scala.concurrent.duration.Duration.Zero, at) shouldBe None
+    ProxyParking.fresh(None, 5.minutes, at) shouldBe None
+    ProxyParking.changed(Some(true -> at), passes = true) shouldBe None
+    ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
+    ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
+  }
 }

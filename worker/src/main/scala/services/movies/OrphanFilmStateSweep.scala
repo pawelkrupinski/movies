@@ -44,19 +44,12 @@ final class OrphanFilmStateSweep(
   /** Rows deleted per store; `None` when the corpus read was incomplete (nothing deleted, and not a completed run). */
   def sweep(): Option[Map[String, Int]] = {
     val cutoff  = clock.instant().minusMillis(keepFor.toMillis)
-    val scanned = stores.map { case (name, rows) => (name, rows, rows.stampedBefore(cutoff)) }
-    liveTmdbIds() match {
-      case None =>
-        logger.warn("orphan film-state sweep: the corpus read was incomplete — nothing deleted")
-        None
-      case Some(live) =>
-        val deleted = scanned.map { case (name, rows, stamped) =>
-          name -> rows.deleteIfStill(stamped.filter { case (key, _) => tmdbIdOf(key).exists(id => !live(id)) })
-        }.toMap
-        logger.info(s"orphan film-state sweep: ${deleted.toSeq.sortBy(_._1).map { case (n, c) => s"$n $c" }.mkString(", ")} " +
-          s"deleted (TMDB-keyed rows of films gone from the corpus, unwritten for ${keepFor.toDays}d)")
-        Some(deleted)
-    }
+    val scanned = stores.map((name, rows) => (name, rows, rows.stampedBefore(cutoff)))
+    val swept   = liveTmdbIds().map(live => scanned.map((name, rows, stamped) => name -> rows.deleteIfStill(orphaned(stamped, live))).toMap)
+    swept.fold(logger.warn("orphan film-state sweep: the corpus read was incomplete — nothing deleted"))(deleted =>
+      logger.info(s"orphan film-state sweep: ${deleted.toSeq.sortBy(_._1).map((n, c) => s"$n $c").mkString(", ")} " +
+        s"deleted (TMDB-keyed rows of films gone from the corpus, unwritten for ${keepFor.toDays}d)"))
+    swept
   }
 }
 
@@ -72,6 +65,11 @@ object OrphanFilmStateSweep {
     case TmdbKey(id) => id.toIntOption
     case _           => None
   }
+
+  /** Of a store's rows `stamped` before the cutoff, those keyed by the TMDB id of a film the corpus no longer holds
+   *  (`live`: the tmdbIds it holds). */
+  def orphaned(stamped: Seq[(String, java.time.Instant)], live: Set[Int]): Seq[(String, java.time.Instant)] =
+    stamped.filter((key, _) => tmdbIdOf(key).exists(id => !live(id)))
 
   /** The tmdbIds of every film the repository holds, or `None` when it could not be read whole — read
    *  from `movies` alone, the cheapest scan there is: a tmdbId is the row's own field, not a side row's. */

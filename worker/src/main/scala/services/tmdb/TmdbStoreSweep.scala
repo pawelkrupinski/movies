@@ -44,14 +44,9 @@ final class TmdbStoreSweep(
     // Every scan first: one that throws leaves the store untouched.
     val scanned = TmdbKind.values.toSeq.map(kind => kind -> documents.fetchedBefore(kind, cutoffs.scannedBefore(kind)))
     val live    = liveKeys()
-    val doomed  = scanned.map { case (kind, stamped) => kind -> stamped.filter { case (id, at) => cutoffs.doomed(kind, id, at, live) } }
-    val swept = Swept(
-      markers = doomed.map { case (kind, stamped) => stamped.count { case (id, _) => isMarker(kind, id) } }.sum,
-      deleted = doomed.map { case (kind, stamped) => documents.deleteIfStill(kind, stamped) }.sum,
-      modelUp = live.isDefined)
-    logger.info(s"TMDB store sweep: ${swept.deleted} deleted (${swept.markers} of them gap markers past ${markerGrace.toDays}d)" +
-      (if (swept.modelUp) s"; answers unread by the model and unfetched for ${keepUnread.toDays}d included"
-       else "; no model taken up, so no answer was deleted"))
+    val doomed  = cutoffs.doomedOf(scanned, live)
+    val swept   = Swept(markers = markersOf(doomed), deleted = doomed.map((kind, stamped) => documents.deleteIfStill(kind, stamped)).sum, modelUp = live.isDefined)
+    logger.info(summaryOf(swept, markerGrace, keepUnread))
     swept
   }
 }
@@ -63,12 +58,26 @@ object TmdbStoreSweep {
   /** `deleted` documents in all, `markers` of them chosen as gap markers; `modelUp` whether answers were swept. */
   final case class Swept(markers: Int, deleted: Int, modelUp: Boolean)
 
+  /** How many of the `doomed` documents are gap markers. */
+  private[tmdb] def markersOf(doomed: Seq[(TmdbKind, Seq[(String, Long)])]): Int =
+    doomed.map((kind, stamped) => stamped.count((id, _) => isMarker(kind, id))).sum
+
+  /** The sweep's log line. */
+  private[tmdb] def summaryOf(swept: Swept, markerGrace: FiniteDuration, keepUnread: FiniteDuration): String =
+    s"TMDB store sweep: ${swept.deleted} deleted (${swept.markers} of them gap markers past ${markerGrace.toDays}d)" +
+      (if (swept.modelUp) s"; answers unread by the model and unfetched for ${keepUnread.toDays}d included"
+       else "; no model taken up, so no answer was deleted")
+
   /** Is the document `id` of `kind` a gap marker: in the markers' own collection, or a question memory's row? */
   private def isMarker(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Marker || id.startsWith(QuestionMemory.Prefix)
 
   /** A sweep's keeps as epoch millis before `now`: an answer's (`keepUnread`), a gap marker's (`markerGrace`) and
    *  another family's answer's (`keepFamily`). */
-  private final case class Cutoffs(answer: Long, marker: Long, family: Long) {
+  private[tmdb] final case class Cutoffs(answer: Long, marker: Long, family: Long) {
+    /** Of each kind's `scanned` documents (id, fetched at), those past their keep ([[doomed]]). */
+    def doomedOf(scanned: Seq[(TmdbKind, Seq[(String, Long)])], live: Option[Set[String]]): Seq[(TmdbKind, Seq[(String, Long)])] =
+      scanned.map((kind, stamped) => kind -> stamped.filter((id, at) => doomed(kind, id, at, live)))
+
     /** How far back `kind`'s scan reads: a family's answers by their own keep, every other kind by the later of the two. */
     def scannedBefore(kind: TmdbKind): Long = if (kind == TmdbKind.Family) family else math.max(answer, marker)
 
@@ -80,7 +89,7 @@ object TmdbStoreSweep {
       else if (isMarker(kind, id)) at < marker
       else at < answer && live.exists(keys => !keys.contains(TmdbStore.keyOf(kind, id)))
   }
-  private object Cutoffs {
+  private[tmdb] object Cutoffs {
     def apply(now: Long, keepUnread: FiniteDuration, markerGrace: FiniteDuration, keepFamily: FiniteDuration): Cutoffs =
       Cutoffs(now - keepUnread.toMillis, now - markerGrace.toMillis, now - keepFamily.toMillis)
   }

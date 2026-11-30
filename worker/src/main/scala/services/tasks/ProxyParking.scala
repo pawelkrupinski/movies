@@ -61,20 +61,29 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
 
   private def probeAtMost(maxAge: FiniteDuration): Boolean = {
     val now = clock.instant()
-    verdict.collect { case (passes, at) if maxAge > Duration.Zero && at.plusMillis(maxAge.toMillis).isAfter(now) => passes }
-      .getOrElse {
-        val passes = probe.passes()
-        if (verdict.forall(_._1 != passes)) {
-          val was = verdict.fold("unknown")(v => if (v._1) "passing" else "failing")
-          logger.warn(s"residential proxy probe: ${if (passes) "PASSES" else "FAILS"} (was $was)")
-        }
-        verdict = Some(passes -> now)
-        passes
-      }
+    ProxyParking.fresh(verdict, maxAge, now).getOrElse {
+      val passes = probe.passes()
+      ProxyParking.changed(verdict, passes).foreach(logger.warn(_))
+      verdict = Some(passes -> now)
+      passes
+    }
   }
+
 }
 
 object ProxyParking {
+  /** The last `verdict` (passes, probed at) while younger than `maxAge` at `now`: none when there is none, or `maxAge`
+   *  asks for a fresh probe. */
+  private[tasks] def fresh(verdict: Option[(Boolean, Instant)], maxAge: FiniteDuration, now: Instant): Option[Boolean] =
+    verdict.collect { case (passes, at) if maxAge > Duration.Zero && at.plusMillis(maxAge.toMillis).isAfter(now) => passes }
+
+  /** The warning a probe that `passes` owes when it turns the last `verdict`: none while it holds. */
+  private[tasks] def changed(verdict: Option[(Boolean, Instant)], passes: Boolean): Option[String] =
+    Option.when(verdict.forall(_._1 != passes)) {
+      val was = verdict.fold("unknown")(v => if (v._1) "passing" else "failing")
+      s"residential proxy probe: ${if (passes) "PASSES" else "FAILS"} (was $was)"
+    }
+
 
   /** How often the recovery check probes while anything is parked — the most a recovered proxy waits to be noticed. */
   val ProbeInterval: FiniteDuration = 30.seconds
