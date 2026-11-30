@@ -49,7 +49,8 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
   private lazy val scheduler = threadPools.scheduler(s"identity-staging-$country")
 
   def start(interval: FiniteDuration = Interval): Unit =
-    PeriodicLoop.fixedDelay(TickName, () => { publish(); TickRun.Completed }, interval, interval, ticks, logger, scheduler).start()
+    PeriodicLoop.repeating(TickName, () => { publish(); TickRun.Completed }, interval, interval, ticks, logger, scheduler,
+      pacing = PeriodicLoop.Pacing.FixedDelay).start()
 
   /** Stops the schedule, and publishes once more: what happened since the last publish is written, not lost with the
    *  worker's memory. Only a worker killed outright loses the events of its last publish interval. */

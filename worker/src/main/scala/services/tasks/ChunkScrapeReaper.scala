@@ -45,8 +45,8 @@ class ChunkScrapeReaper(
   def start(): Unit = {
     scheduler.schedule((() => ScheduledTick.logged("ChunkScrapeReaper boot sweep", logger)(sweep())): Runnable,
       initialDelay.value.toMillis, TimeUnit.MILLISECONDS)
-    PeriodicLoop.fixedDelay("chunk-scrape-reaper", () => sweepIfClaimed().run, interval.value, initialDelay.value + interval.value, ticks,
-      logger, scheduler).start()
+    PeriodicLoop.repeating("chunk-scrape-reaper", () => sweepIfClaimed().run, interval.value, initialDelay.value + interval.value, ticks,
+      logger, scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
     logger.info(s"ChunkScrapeReaper started — a deadline per chunked run, a sweep in ${initialDelay.value.toSeconds}s " +
       s"and then every ${interval.value.toMinutes}min.")
   }

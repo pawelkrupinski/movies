@@ -76,7 +76,7 @@ class StrandedSideRowsCleanup(
   def start(): Unit = {
     logger.info(s"Side-row cleanup scheduled every ${RunEveryHours}h, its stranded-film backstop weekly " +
       s"(first run in ${StartupDelaySeconds}s).")
-    PeriodicLoop.fixedRate("side-rows-cleanup", () => cleanupTick(), RunEveryHours.hours, StartupDelaySeconds.seconds, ticks, logger,
+    PeriodicLoop.repeating("side-rows-cleanup", () => cleanupTick(), RunEveryHours.hours, StartupDelaySeconds.seconds, ticks, logger,
       scheduler).start()
   }
 

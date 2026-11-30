@@ -11,10 +11,9 @@ import play.api.Logger
  * A job run once per `interval`, first after `initialDelay`, on the `scheduler` it is handed: the one place the
  * periodic loops' scheduling, [[TickRecorder]] reporting and error handling live ([[ScheduledTick.recorded]]). A failing
  * run never stops the schedule. `run` says how a run went: one that caught its own failure is [[TickRun.Incomplete]] and
- * does not count as completed. The caller owns the scheduler and shuts it. Built by [[PeriodicLoop.fixedRate]] (the
- * scheduler's `scheduleAtFixedRate`, the interval read once at `start`), [[PeriodicLoop.fixedDelay]] (its
- * `scheduleWithFixedDelay`: the interval counted from a run's end, so a slow run never brings the next forward) or
- * [[PeriodicLoop.rereading]] (each run
+ * does not count as completed. The caller owns the scheduler and shuts it. Built by [[PeriodicLoop.repeating]] (the
+ * scheduler's `scheduleAtFixedRate`, or its `scheduleWithFixedDelay`, where the interval counts from a run's end so a
+ * slow run never brings the next forward; the interval read once at `start`) or [[PeriodicLoop.rereading]] (each run
  * schedules the next, reading `interval` afresh, so an `/admin/config` flip applies on the next cycle; what
  * `ClaimedPeriodicTask` rides).
  */
@@ -67,16 +66,12 @@ object PeriodicLoop {
   /** The least delay a rereading loop waits when its interval cannot be read. */
   val MinimumFallbackDelay: FiniteDuration = 1.minute
 
-  /** Runs on the scheduler's fixed rate; `interval` is read once, at `start`. */
-  def fixedRate(name: String, run: () => TickRun, interval: FiniteDuration, initialDelay: FiniteDuration,
-                ticks: TickRecorder, logger: Logger, scheduler: ScheduledExecutorService): PeriodicLoop =
-    new PeriodicLoop(name, run, interval, initialDelay, ticks, logger, scheduler, Pacing.FixedRate)
-
-  /** Runs on the scheduler's fixed delay, each run `interval` after the last one ENDED; `interval` is read once, at
-   *  `start`. */
-  def fixedDelay(name: String, run: () => TickRun, interval: FiniteDuration, initialDelay: FiniteDuration,
-                 ticks: TickRecorder, logger: Logger, scheduler: ScheduledExecutorService): PeriodicLoop =
-    new PeriodicLoop(name, run, interval, initialDelay, ticks, logger, scheduler, Pacing.FixedDelay)
+  /** Runs on the scheduler's own repetition, `interval` read once, at `start`: its fixed rate ([[Pacing.FixedRate]]), or
+   *  its fixed delay ([[Pacing.FixedDelay]]: each run `interval` after the last one ENDED). */
+  def repeating(name: String, run: () => TickRun, interval: FiniteDuration, initialDelay: FiniteDuration,
+                ticks: TickRecorder, logger: Logger, scheduler: ScheduledExecutorService,
+                pacing: Pacing = Pacing.FixedRate): PeriodicLoop =
+    new PeriodicLoop(name, run, interval, initialDelay, ticks, logger, scheduler, pacing)
 
   /** Each run schedules the next one `interval` (read afresh) later. */
   def rereading(name: String, run: () => TickRun, interval: => FiniteDuration, initialDelay: FiniteDuration,

@@ -53,8 +53,8 @@ final class ScrapePhasePlanner(
       })
 
   def start(): Unit = {
-    PeriodicLoop.fixedDelay("scrape-phase-plan", () => replan(), ScrapePhasePlanner.ReplanInterval, Duration.Zero, ticks, logger,
-      scheduler).start()
+    PeriodicLoop.repeating("scrape-phase-plan", () => replan(), ScrapePhasePlanner.ReplanInterval, Duration.Zero, ticks, logger,
+      scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
   }
 
   override def stop(): Unit = { scheduler.shutdown(); () }

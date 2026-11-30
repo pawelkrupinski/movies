@@ -56,25 +56,27 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
     logged.exists(e => e.getFormattedMessage.contains("failing tick failed") && e.getFormattedMessage.contains("store unreadable")) shouldBe true
   }
 
-  "A fixed-rate loop" should "arm the scheduler's fixed rate once, with its initial delay and interval, and never reschedule" in {
+  "A repeating loop" should "arm the scheduler's fixed rate once, with its initial delay and interval, and never reschedule" in {
     val scheduler = new RecordingScheduler
-    PeriodicLoop.fixedRate("rate", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler).start()
+    PeriodicLoop.repeating("rate", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler).start()
     scheduler.fixedRates.toList shouldBe List(5000L -> 30000L)
     scheduler.fixedDelays shouldBe empty
     scheduler.oneShots shouldBe empty
   }
 
-  "A fixed-delay loop" should "arm the scheduler's fixed delay once, with its initial delay and interval, and never reschedule" in {
+  it should "arm the scheduler's fixed delay instead when paced so" in {
     val scheduler = new RecordingScheduler
-    PeriodicLoop.fixedDelay("delay", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler).start()
+    PeriodicLoop.repeating("delay", () => TickRun.Completed, 30.seconds, 5.seconds, TickRecorder.Unrecorded, logger, scheduler,
+      pacing = PeriodicLoop.Pacing.FixedDelay).start()
     scheduler.fixedDelays.toList shouldBe List(5000L -> 30000L)
     scheduler.fixedRates shouldBe empty
     scheduler.oneShots shouldBe empty
   }
 
-  it should "run first after its initial delay, then once per interval, recording each completed run" in {
+  it should "run a fixed-delay loop first after its initial delay, then once per interval, recording each completed run" in {
     val f = new Fixture
-    PeriodicLoop.fixedDelay("delayed", () => { f.runs.incrementAndGet(); TickRun.Completed }, 20.millis, 50.millis, f.ticks, logger, f.scheduler).start()
+    PeriodicLoop.repeating("delayed", () => { f.runs.incrementAndGet(); TickRun.Completed }, 20.millis, 50.millis, f.ticks, logger, f.scheduler,
+      pacing = PeriodicLoop.Pacing.FixedDelay).start()
     f.scheduler.advance(Duration.ofMillis(49)); f.runs.get() shouldBe 0
     f.scheduler.advance(Duration.ofMillis(1));  f.runs.get() shouldBe 1
     f.scheduler.advance(Duration.ofMillis(40)); f.runs.get() shouldBe 3
@@ -84,7 +86,7 @@ class PeriodicLoopSpec extends AnyFlatSpec with Matchers {
   it should "log a failing run, keep its rate and record only the runs that completed" in {
     val f = new Fixture
     val results = Iterator[() => TickRun](() => throw new IllegalStateException("boom"), () => TickRun.Completed)
-    PeriodicLoop.fixedRate("rate-failing", () => results.next()(), 20.millis, 0.millis, f.ticks, logger, f.scheduler).start()
+    PeriodicLoop.repeating("rate-failing", () => results.next()(), 20.millis, 0.millis, f.ticks, logger, f.scheduler).start()
     val logged = LogCapture.capture(classOf[PeriodicLoopSpec].getName) { f.scheduler.advance(Duration.ofMillis(20)) }
     f.ticks.completedRuns shouldBe Seq("rate-failing" -> 20.millis)
     logged.exists(_.getFormattedMessage.contains("rate-failing tick failed")) shouldBe true

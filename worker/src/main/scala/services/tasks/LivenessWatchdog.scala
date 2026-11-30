@@ -73,8 +73,8 @@ class LivenessWatchdog(
     }
 
   def start(): Unit = {
-    PeriodicLoop.fixedDelay("liveness-watchdog", () => { check(); TickRun.Completed }, checkEvery.value, checkEvery.value, ticks, logger,
-      scheduler).start()
+    PeriodicLoop.repeating("liveness-watchdog", () => { check(); TickRun.Completed }, checkEvery.value, checkEvery.value, ticks, logger,
+      scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
     logger.info(s"LivenessWatchdog armed: restart if the heartbeat is stale > ${stalenessThreshold.value.toSeconds}s (checked every ${checkEvery.value.toSeconds}s).")
   }
 

@@ -30,8 +30,8 @@ final class TaskLeaseReaper(
    *  so reaping every 30s is ample. A reap returns crashed/stuck (and other nodes') leases to waiting; ring
    *  so the freed work is picked up now, not at the next backstop. */
   def start(ring: () => Unit): Unit = {
-    PeriodicLoop.fixedDelay("task-lease-reaper", () => { if (queue.reapExpiredLeases(clock.instant()) > 0) ring(); TickRun.Completed },
-      reapInterval.value, reapInterval.value, ticks, logger, scheduler).start()
+    PeriodicLoop.repeating("task-lease-reaper", () => { if (queue.reapExpiredLeases(clock.instant()) > 0) ring(); TickRun.Completed },
+      reapInterval.value, reapInterval.value, ticks, logger, scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
   }
 
   /** Call `ring` for a new task when it can be claimed: now, or when its hold ends. A held task's insert finds
