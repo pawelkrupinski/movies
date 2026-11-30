@@ -107,6 +107,16 @@ class Contract:
             self.assertFalse(self.f.rename("other", "cache"))
             self.assertEqual(self.f.read_text("other/y"), "y")
 
+        def test_a_file_renamed_onto_a_file_replaces_it_but_never_lands_on_a_directory(self) -> None:
+            self.f.write_text("new.tsv", "new")
+            self.f.write_text("kept.tsv", "old")
+            self.assertTrue(self.f.rename("new.tsv", "kept.tsv"))
+            self.assertEqual("new", self.f.read_text("kept.tsv"))
+            self.assertFalse(self.f.exists("new.tsv"))
+            self.f.make_directories("empty")
+            self.assertFalse(self.f.rename("kept.tsv", "empty"))
+            self.assertEqual(("new", True), (self.f.read_text("kept.tsv"), self.f.is_dir("empty")))
+
         def test_bytes_and_size_are_the_files_own(self) -> None:
             self.f.write_text("a.txt", "Łódź")
             self.assertEqual("Łódź".encode(), self.f.read_bytes("a.txt"))

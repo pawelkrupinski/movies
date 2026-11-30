@@ -20,8 +20,8 @@ replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's cont
   with files.scratch(prefix) as directory:        a new empty directory, removed with all below it after the block
   files.mtime(path) -> float                      seconds since the epoch; FileNotFoundError when there is none
   files.make_directories(path)                    the directory and those above it
-  files.rename(source, target) -> bool            renamed whole (a directory too); False when it could not be (onto a
-                                                  filled directory: rename(2))
+  files.rename(source, target) -> bool            renamed whole (a directory too; a file replaces a file); False when
+                                                  it could not be (onto a filled directory, a kind onto the other: rename(2))
   files.path(*parts) -> str                       the absolute path the parts name, against the base
 
 Real-filesystem INTEGRATION tests stay where the filesystem IS the behaviour (atomic.py's temporaries and their races,
@@ -165,10 +165,15 @@ class InMemoryDisk:
         return self.stamps[path]
 
     def rename(self, source: str, target: str) -> None:
-        if self.kind(source) is None or os.path.dirname(target) not in self.directories:
+        kind, onto = self.kind(source), self.kind(target)
+        if kind is None or os.path.dirname(target) not in self.directories:
             raise FileNotFoundError(source)
-        if target in self.files or any(os.path.dirname(p) == target for p in [*self.files, *self.directories]):
+        if onto is not None and onto != kind:  # rename(2): a file never lands on a directory, nor one on a file
+            raise IsADirectoryError(target) if onto == "directory" else NotADirectoryError(target)
+        if onto == "directory" and any(os.path.dirname(p) == target for p in [*self.files, *self.directories]):
             raise OSError(f"{target} is not empty")
+        if onto == "file":  # replaced, as rename(2) replaces it
+            self.remove(target)
         self.files = {moved(p, source, target): data for p, data in self.files.items()}
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
         self.directories = {moved(p, source, target) for p in self.directories}
