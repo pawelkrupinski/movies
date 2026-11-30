@@ -115,6 +115,48 @@ class TaskClaimer(tasks: TaskStore, clock: Clock) {
 `tasks.claimIfVersion` is the store's `findOneAndUpdate({_id, version}, ...)`. A false answer means another worker won
 the race. The orchestrator dispatches on that answer and never re-reads the task in the middle of the decision.
 
+## Read once
+
+The owner added this rule on 2026-11-30. A value that comes from the world is read once per unit of work, at its
+start, and passed down as a value. The world here means the clock, the current date or year, configuration, the
+environment and a store's state. A unit of work is a request, a resolve, a tick, a task or a command run. The value is
+never re-read in the middle of the work, above all when it can change meanwhile: the time passing midnight or New
+Year, a configuration reload, a store written concurrently. Two reads give one unit of work two different answers.
+
+The bad version reads the clock in two places of one decision. A run that starts a moment before midnight on
+31 December filters by one day and labels by the next year:
+
+```scala
+class ScreeningWindow(clock: Clock) {
+  def upcoming(screenings: Seq[Screening]): Report = {
+    val today = LocalDate.now(clock)                                  // read 1
+    val shown = screenings.filter(s => !s.date.isBefore(today))
+    Report(shown, year = Year.now(clock).getValue)                    // read 2: may already be the next year
+  }
+}
+```
+
+The good version reads `now` once, in the orchestrator, and the decision is a pure function of it:
+
+```scala
+object ScreeningWindow {                                              // pure
+  def upcoming(screenings: Seq[Screening], today: LocalDate): Report =
+    Report(screenings.filter(s => !s.date.isBefore(today)), year = today.getYear)
+}
+
+class UpcomingPage(screenings: ScreeningStore, clock: Clock) {
+  def render(): Report = {
+    val today = LocalDate.now(clock)                                  // the one read of this request
+    ScreeningWindow.upcoming(screenings.all(), today)
+  }
+}
+```
+
+Read once is not frozen at boot. A long-running worker reads the clock again for each new unit of work, so the first
+tick after New Year sees the new year; only the reads inside one unit of work fold into one. The same holds for
+configuration (one snapshot per request, not each setting read from a reloading source) and for a store (read the rows
+the decision needs, decide, then write with a conditional write, rule 4).
+
 ## The measure
 
 A method or function is a `mixed` row when it is outside an adapter, performs an effect (directly, or by calling an

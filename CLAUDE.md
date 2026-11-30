@@ -492,6 +492,12 @@ class RatingRefresher(movies: MovieRepository, imdb: ImdbRatingsSource, clock: C
     RatingRefresh.applied(movie, outcome).foreach(movies.updateIfPresent)                           // write
 }
 ```
+**Read once** (the owner, 2026-11-30): a value from the world -- the clock, today's date or year, configuration, the
+environment, a store's state -- is read ONCE per unit of work (a request, a resolve, a tick, a task, a command run), at
+its start, and passed down as a value; never re-read mid-execution, above all where it can change meanwhile (midnight
+or New Year passing, a config reload, a concurrent write): two reads give one unit of work two answers. Not frozen at
+boot: the next unit reads afresh. Example: `val now = clock.instant(); Sweep.plan(rows, now)`, never a
+`clock.instant()` inside `plan` and another in its caller (`docs/design/compute-then-commit.md`, "Read once").
 
 **Share business logic between real and fake implementations.** They differ only at the infrastructure boundary
 (storage, HTTP backend, clock), never in the rules; a fake that re-implements logic lets tests pass while real code
