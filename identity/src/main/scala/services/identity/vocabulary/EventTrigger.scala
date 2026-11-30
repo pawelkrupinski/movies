@@ -19,14 +19,16 @@ import services.movies.MovieChangeStream
  * period to come back on.
  * [[retry]] asks the same of a run made elsewhere (the hourly reconcile).
  *
- * Requests arrive from the model's thread; `run` runs on `scheduler`'s.
+ * Requests arrive from the model's thread; `run` runs on `scheduler`'s. When a run is due is [[EventBursts]]' pure
+ * arithmetic; this class keeps the bursts and schedules — the scheduler adapter (an `adapter scala` row of
+ * test/resources/design-rules.tsv).
  */
 final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounce, scheduler: ScheduledExecutorService, clock: Clock) {
   import EventTrigger.{RetryAfter, RetryAtMost}
 
   private var pending: Option[ScheduledFuture[?]] = None
-  /** Each window's burst since the last run: its first request, and when it is due. */
-  private val bursts  = scala.collection.mutable.Map.empty[MovieChangeStream.Debounce, (Long, Long)]
+  /** Each window's burst since the last run ([[EventBursts]]). */
+  private val bursts  = scala.collection.mutable.Map.empty[MovieChangeStream.Debounce, EventBursts.Burst]
   private var backoff = RetryAfter
 
   /** Run within `debounce` of now, with whatever else asks in the meantime. */
@@ -36,17 +38,16 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
    *  past `window.cap` after its first — and the run is due when the soonest is, so a long window never postpones a
    *  short one (an agreement answer's, [[EventTrigger.Answer]], beside a scrape's). */
   def request(window: MovieChangeStream.Debounce): Unit = synchronized {
-    val now   = clock.millis()
-    val since = bursts.get(window).fold(now)(_._1)
-    bursts(window) = (since, math.min(now + window.quiet.toMillis, since + window.cap.toMillis))
-    schedule(bursts.valuesIterator.map(_._2).min - now)
+    val now = clock.millis()
+    bursts(window) = EventBursts.requested(bursts.get(window), window, now)
+    EventBursts.dueIn(bursts.values, now).foreach(schedule)
   }
 
   /** Run after the current backoff, unless a run is already due sooner; the backoff doubles. */
   def retry(): Unit = synchronized {
-    val in = backoff.toMillis
-    backoff = (backoff * 2).min(RetryAtMost)
-    if (pending.forall(_.getDelay(TimeUnit.MILLISECONDS) > in)) schedule(in)
+    val (in, next) = EventBursts.retried(backoff, RetryAtMost, pending.map(_.getDelay(TimeUnit.MILLISECONDS)))
+    backoff = next
+    in.foreach(schedule)
   }
 
   /** Run `body` once, `after` from now, on this trigger's scheduler — no claim, no window: a worker's first projection,
@@ -55,7 +56,7 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
 
   private def schedule(inMillis: Long): Unit = {
     pending.foreach(_.cancel(false))
-    pending = submit(math.max(0L, inMillis))(fire())
+    pending = submit(inMillis)(fire())
   }
 
   /** Nothing, once `scheduler` has shut down: the worker is stopping, and a drain's last batch asking for a run
