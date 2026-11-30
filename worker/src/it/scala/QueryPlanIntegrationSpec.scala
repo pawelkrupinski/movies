@@ -10,7 +10,8 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import services.readmodel.MongoReadModelRepository
 import services.sharecards.{MongoFacebookRescrapeStore, RescrapeEntry, RescrapeKind, RescrapeTarget}
 import services.tasks.{MongoChunkScrapeStore, MongoTaskQueue}
@@ -101,8 +102,14 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     assertIndexed(plansOf("films") { db =>
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      val repository = MongoMovies.repository(Some(db), _root_.tools.MongoTtlSpecClock.Pinned, screenings = Some(screenings), slots = Some(slots),
-                                                normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          _root_.tools.MongoTtlSpecClock.Pinned,
+          screenings = Some(screenings),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       val at   = LocalDateTime.of(2099, 3, 1, 18, 0)
       val shop = CinemaShowing(KinoMuranow, "belle")
       def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](

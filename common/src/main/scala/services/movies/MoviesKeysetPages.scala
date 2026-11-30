@@ -26,7 +26,7 @@ import tools.KeysetScan
  *  complete only when the scan reached the last page. Rows delivered before a batch that still failed after
  *  its retries were handed on, so a PRUNING caller must treat an incomplete scan as
  *  "not the complete corpus" and skip its destructive step. */
-private[movies] final class MoviesKeysetPages(batchSize: Int, batchAttempts: Int, batchBackoff: FiniteDuration,
+final class MoviesKeysetPages(batchSize: Int, batchAttempts: Int, batchBackoff: FiniteDuration,
                                               decodeFailures: DecodeFailureMetrics) extends Logging {
 
   /** Every document of `collection` matching `filter`, a page at a time, handed to `onBatch`: incomplete when

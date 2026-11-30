@@ -13,7 +13,8 @@ import org.mongodb.scala.{Document, Observer, SingleObservableFuture, Subscripti
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, WriteOutcome, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, WriteOutcome}
 
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import scala.concurrent.Await
@@ -55,10 +56,14 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
     super.afterAll()
   }
 
-  private val repository = MongoMovies.repository(Some(db), java.time.Clock.systemUTC(),
-    screenings = Some(new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
-    slots      = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
-    normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+  private val repository = MongoMovies.repository(
+    MovieStoreSources(
+      Some(db),
+      java.time.Clock.systemUTC(),
+      screenings = Some(new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
+      slots      = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
+      normalizer = titleNormalizer,
+      stopwatch = _root_.tools.Stopwatch.System))
 
   private val title = "__movies-write-skip-sentinel__"
   private val year  = Some(2026)

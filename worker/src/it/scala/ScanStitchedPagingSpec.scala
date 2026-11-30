@@ -1,5 +1,6 @@
 package services.movies
 
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
@@ -39,8 +40,15 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
       val realSlots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new CountingSlotsRepository(realSlots)
       // batchSize 2 so a handful of sentinels spans several pages
-      val repository = MongoMovies.repository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
-        slots = Some(slots), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(screenings),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(findAllBatchSize = 2))
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
         repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),
           data = Map[Source, SourceData](Multikino -> SourceData(
@@ -76,8 +84,15 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
     // LocalDateTimes, each with its LocalDate and LocalTime, for a few thousand distinct instants.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "scan-stitched-sharing") { db =>
       val screenings = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-      val repository = MongoMovies.repository(Some(db), java.time.Clock.systemUTC(), screenings = Some(screenings),
-        slots = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(screenings),
+          slots = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(findAllBatchSize = 2))
       sentinels.zipWithIndex.foreach { case ((title, year), index) =>
         repository.upsert(title, year, MovieRecord(tmdbId = Some(6001 + index),
           data = Map[Source, SourceData](Multikino -> SourceData(title = Some(s"scan ${index + 1}"),

@@ -8,7 +8,7 @@ import services.titles.TitleNormalizer
 /** How [[MongoMovieRepository]] makes a stored `movies` row whole again: its slots from
  *  `movie_slots` and its showtimes from `screenings`, each side collection when it is wired.
  *  Logs under the repository's own logger, so the lines read as they always have. */
-private[movies] final class MovieSideStitch(
+final class MovieSideStitch(
   screenings: Option[ScreeningsRepository],
   slots:      Option[SlotsRepository],
   normalizer: TitleNormalizer,
@@ -128,7 +128,7 @@ private[movies] final class MovieSideStitch(
     MovieSideStitch.read(slots)(_.findAllChecked())
 }
 
-private[movies] object MovieSideStitch {
+object MovieSideStitch {
   /** A read of a side collection that may not be wired: an unwired one answers empty, a failed read None. */
   def read[R, A](repository: Option[R])(rows: R => tools.ReadOutcome[Map[String, A]]): Option[Map[String, A]] =
     repository.fold(Option(Map.empty[String, A]))(rows(_).answered)

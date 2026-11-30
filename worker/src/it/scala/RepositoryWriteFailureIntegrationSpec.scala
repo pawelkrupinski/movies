@@ -1,5 +1,6 @@
 package services.movies
 
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import models.{CinemaMovie, Movie, Multikino, Showtime}
@@ -51,8 +52,15 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   private val screenings = new MongoScreeningsRepository(Some(db), writeMetrics = Recording, clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
   private val slots      = new MongoSlotsRepository(Some(db), writeMetrics = Recording, clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-  private val repository = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer,
-    screenings = Some(screenings), slots = Some(slots), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
+  private val repository = MongoMovies.watched(
+    MovieStoreSources(
+      Some(db),
+      java.time.Clock.systemUTC(),
+      normalizer = titleNormalizer,
+      screenings = Some(screenings),
+      slots = Some(slots),
+      stopwatch = _root_.tools.Stopwatch.System),
+    tuning = MovieStoreTuning(writeMetrics = Recording))
 
   override protected def afterAll(): Unit = {
     repository.close()

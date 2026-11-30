@@ -15,7 +15,7 @@ import org.mongodb.scala.{MongoCollection, SingleObservableFuture}
  * `dottedReplaceRead` is the repository's seam for the stored document the dotted-name fallback of
  * [[InPlaceMovieUpdate]] patches.
  */
-private[movies] final class MongoMovieWrites(
+final class MongoMovieWrites(
   coll:              => Option[MongoCollection[StoredMovieDto]],
   screenings:        Option[ScreeningsRepository],
   slots:             Option[SlotsRepository],

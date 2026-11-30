@@ -866,6 +866,9 @@ modules.JfrFlightRecorder	collaborator
 modules.RenamedCityRedirectFilter	collaborator
 modules.WorkerFleet	collaborator
 modules.WorkerMain	collaborator
+modules.moviestore.MongoMovies	collaborator
+modules.moviestore.MovieStoreSources	collaborator
+modules.moviestore.MovieStoreTuning	collaborator
 modules.timing.TimeSources	collaborator
 modules.webwiring.AdminWiring	collaborator
 modules.webwiring.AuthWiring	collaborator
@@ -1872,6 +1875,7 @@ services.movies.BsonReads	data
 services.movies.CacheSyncMetrics	collaborator
 services.movies.CaffeineMovieCache	collaborator
 services.movies.ChangeEventDecoder	collaborator
+services.movies.ChangeFeedOptions	collaborator
 services.movies.ChangeStreamDemand	collaborator
 services.movies.ChangeStreamFanout	collaborator
 services.movies.ChangeStreamMetrics	collaborator
@@ -1903,7 +1907,6 @@ services.movies.MongoMovieListingReader	collaborator
 services.movies.MongoMovieReads	collaborator
 services.movies.MongoMovieRepository	collaborator
 services.movies.MongoMovieWrites	collaborator
-services.movies.MongoMovies	collaborator
 services.movies.MongoResumeTokenStore	collaborator
 services.movies.MongoScreeningsRepository	collaborator
 services.movies.MongoSlotKeyedRows	collaborator

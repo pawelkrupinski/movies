@@ -2,7 +2,8 @@ package scripts
 
 import org.mongodb.scala.MongoDatabase
 import services.MongoConnection
-import services.movies.{MongoMovieChangeFeed, MongoMovieRepository, MongoMovies, MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import services.movies.{MongoMovieChangeFeed, MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository}
 import services.titles.TitleNormalizer
 
 /** The movies store of the database the script's resolved configuration names (`MONGODB_URI`,
@@ -24,7 +25,13 @@ object AmbientMovieRepository {
    *  mirrors the corpus in a cache; its cursor position is ephemeral, never the worker's. */
   def over(database: Option[MongoDatabase], normalizer: TitleNormalizer, clock: java.time.Clock,
            onClose: () => Unit = () => ()): MongoMovieRepository & MongoMovieChangeFeed =
-    MongoMovies.watched(database, clock, screenings = Some(new MongoScreeningsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-      slots = Some(new MongoSlotsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)), normalizer = normalizer,
-      stopwatch = _root_.tools.Stopwatch.System, onClose = onClose)
+    MongoMovies.watched(
+      MovieStoreSources(
+        database,
+        clock,
+        screenings = Some(new MongoScreeningsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        slots = Some(new MongoSlotsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        normalizer = normalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      tuning = MovieStoreTuning(onClose = onClose))
 }

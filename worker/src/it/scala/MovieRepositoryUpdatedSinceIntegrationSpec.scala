@@ -2,6 +2,7 @@ package services.movies
 
 import models.StoredMovieRecord
 
+import modules.moviestore.{MongoMovies, MovieStoreSources}
 import tools.SpecTimeouts
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
@@ -37,8 +38,14 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "updated-since") { db =>
       val screenings = new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)
-      val repository = MongoMovies.watched(Some(db), clock, screenings = Some(screenings), slots = Some(slots),
-        normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          clock,
+          screenings = Some(screenings),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       try {
         repository.enabled shouldBe true
         val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)

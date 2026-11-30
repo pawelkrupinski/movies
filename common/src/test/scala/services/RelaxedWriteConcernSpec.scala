@@ -4,7 +4,7 @@ import com.mongodb.WriteConcern
 import org.mongodb.scala.MongoClient
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.MongoMovies
+import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.readmodel.MongoReadModelRepository
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -28,7 +28,12 @@ class RelaxedWriteConcernSpec extends AnyFlatSpec with Matchers {
     MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200").getDatabase("test")
 
   "MongoMovieRepository" should "write the `movies` collection with w:1 j:false" in {
-    MongoMovies.repository(sharedDb = Some(neverConnects), clock = _root_.tools.SpecClock.Pinned, normalizer = titleNormalizer, stopwatch = new _root_.tools.Stopwatch(() => 0L)).collectionWriteConcern shouldBe Some(relaxed)
+    MongoMovies.repository(
+      MovieStoreSources(
+        sharedDb = Some(neverConnects),
+        clock = _root_.tools.SpecClock.Pinned,
+        normalizer = titleNormalizer,
+        stopwatch = new _root_.tools.Stopwatch(() => 0L))).collectionWriteConcern shouldBe Some(relaxed)
   }
 
   "MongoReadModelRepository" should "write the derived collections with w:1 j:false" in {

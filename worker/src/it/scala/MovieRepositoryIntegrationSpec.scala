@@ -18,7 +18,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.mongodb.scala.{Document, MongoClient, SingleObservableFuture}
 import org.mongodb.scala.model.Filters
-import services.movies.{MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import services.movies.{ChangeFeedOptions, MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore}
 import tools.Eventually
 import tools.Eventually.awaitStreamLive
 
@@ -41,7 +42,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // in `afterAll`.
   private val isolatedSpecDb     = tools.IsolatedMongoDatabase.open(mongoTarget, "movie-repository-spec")
   private val specDb = isolatedSpecDb.database
-  private val repository = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+  private val repository = MongoMovies.watched(
+    MovieStoreSources(
+      Some(specDb),
+      java.time.Clock.systemUTC(),
+      normalizer = titleNormalizer,
+      stopwatch = _root_.tools.Stopwatch.System))
 
   /** Poll `accounted` until it reaches `target` or `budgetMs` elapses — a named,
    *  self-documenting call at the two coalescing settle-loops that share this shape,
@@ -72,7 +78,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // even though MONGODB_URI (set for this very spec) names a reachable server. It used to
   // read that variable and open a MongoClient of its own, behind the composition root.
   it should "stay disabled when handed no database, never opening its own connection" in {
-    val unwired = MongoMovies.watched(None, java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val unwired = MongoMovies.watched(
+      MovieStoreSources(
+        None,
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     try {
       unwired.enabled shouldBe false
       unwired.findAll() shouldBe empty
@@ -146,7 +157,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     // The title a cinema reports, and the `_id` that title sanitizes to. The gap between
     // them is the whole point: recasing the id gives "Allyouneediskill", nothing like it.
     val title  = "All You Need Is Kill"
@@ -352,7 +370,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // tripping on driver-session-pool errors in the same window. See
     // IsolatedMongoDatabase's own doc comment.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "movies-resume-spec") { db =>
-      val repo1   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, resumeTokens = ResumeTokenStore.in(Some(db)))
+      val repo1   = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
       val idA     = StoredMovieRecord.keyFor("__integration-test-resume-A__", Some(1909), titleNormalizer)
       val gotA    = new CountDownLatch(1)
       val handle1 = repo1.watchChanges(r => if (r.id.value == idA) gotA.countDown(), _ => ())
@@ -377,7 +401,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         repo1.upsert("__integration-test-resume-C__", Some(1909), MovieRecord(imdbId = Some("tt0000013")))
 
         // A fresh process (empty in-memory state) resumes from the persisted token.
-        val repo2   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, resumeTokens = ResumeTokenStore.in(Some(db)))
+        val repo2   = MongoMovies.watched(
+          MovieStoreSources(
+            Some(db),
+            java.time.Clock.systemUTC(),
+            normalizer = titleNormalizer,
+            stopwatch = _root_.tools.Stopwatch.System),
+          feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
         val idB     = StoredMovieRecord.keyFor("__integration-test-resume-B__", Some(1909), titleNormalizer)
         val idC     = StoredMovieRecord.keyFor("__integration-test-resume-C__", Some(1909), titleNormalizer)
         val seen    = ConcurrentHashMap.newKeySet[String]()
@@ -426,7 +456,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       db.getCollection("change_stream_tokens").deleteOne(Filters.eq("_id", "movies")).toFuture(), SpecTimeouts.Io)
     clearToken() // start clean → repo1 opens at "now", not a stale prior-run token
 
-    val repo1     = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, resumeTokens = ResumeTokenStore.in(Some(db)))
+    val repo1     = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
     val idA       = StoredMovieRecord.keyFor("__integration-test-dropped-A__", Some(1911), titleNormalizer)
     val warmTitle = "__integration-test-dropped-warm__"
     val warmId    = StoredMovieRecord.keyFor(warmTitle, Some(1911), titleNormalizer)
@@ -454,7 +490,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // The restore: drop the watched collection out from under the saved token.
       Await.ready(db.getCollection(services.movies.MovieRepository.Collection).drop().toFuture(), SpecTimeouts.Io)
 
-      val repo2 = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, resumeTokens = ResumeTokenStore.in(Some(db)))
+      val repo2 = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        feed = ChangeFeedOptions(resumeTokens = ResumeTokenStore.in(Some(db))))
       val idD   = StoredMovieRecord.keyFor("__integration-test-dropped-D__", Some(1911), titleNormalizer)
       val gotD  = new CountDownLatch(1)
       val handle2 = repo2.watchChanges(r => if (r.id.value == idD) gotD.countDown(), _ => ())
@@ -613,7 +655,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   it should "drop a MovieCache row when its source is deleted on the change stream" in {
     import services.movies.CaffeineMovieCache
     val db     = specDb
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     // The system clock on purpose: the Mongo repositories stamp with it too.
     val cache  = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val title  = "__integration-test-cache-delete__"
@@ -648,7 +695,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       def recordUpdateKind(kind: String): Unit = ()
       def recordCoalescedChange(): Unit        = ()
     }
-    val repo  = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, changeStreamMetrics = sink)
+    val repo  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      feed = ChangeFeedOptions(changeStreamMetrics = sink))
     val title = "__integration-test-changestream-stats__"
     val year  = Some(1903)
     val id    = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -736,8 +789,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val sink   = new RecordingScreeningsMetrics
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr),
-      normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, screeningsMetrics = sink)
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      feed = ChangeFeedOptions(screeningsMetrics = sink))
 
     val title  = "__integration-test-coalesce__"
     val year   = Some(1905)
@@ -831,7 +890,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val movieSink     = new RecordingMovieChangeMetrics
     val screeningsSink = new RecordingScreeningsMetrics
     val scr           = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo          = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, changeStreamMetrics = movieSink, screeningsMetrics = screeningsSink)
+    val repo          = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      feed = ChangeFeedOptions(changeStreamMetrics = movieSink, screeningsMetrics = screeningsSink))
 
     val title = "__integration-test-movies-side-coalesce__"
     val year  = Some(1906)
@@ -1124,16 +1190,21 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val stored = MovieRecord(imdbId = Some("tt0000007"), imdbRating = Some(6.0),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Race"))))
     var raced = false
-    val racing: MongoMovieRepository = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System,
-      dottedReplaceRead = real => (c, id) => {
-        val asRead = real(c, id)
-        if (!raced) {
-          raced = true
-          repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
-        }
-        asRead
-      }
-    )
+    val racing: MongoMovieRepository = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      tuning = MovieStoreTuning(
+        dottedReplaceRead = real => (c, id) => {
+          val asRead = real(c, id)
+          if (!raced) {
+            raced = true
+            repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
+          }
+          asRead
+        }))
     repository.upsert(title, year, stored)
     val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Race"), synopsis = Some("from Ostrów"))))
     racing.updateIfPresent(title, year, stored, after) shouldBe true
@@ -1154,14 +1225,18 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Same ms"))))
     var raced  = false
     lazy val repo: MongoMovieRepository =
-      MongoMovies.watched(Some(specDb), new tools.MutableClock(java.time.Instant.parse("2026-09-07T12:00:00Z")),
-        normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System,
-      dottedReplaceRead = real => (c, id) => {
-        val asRead = real(c, id)
-          if (!raced) { raced = true; repo.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true }
-          asRead
-        }
-    )
+      MongoMovies.watched(
+        MovieStoreSources(
+          Some(specDb),
+          new tools.MutableClock(java.time.Instant.parse("2026-09-07T12:00:00Z")),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(
+          dottedReplaceRead = real => (c, id) => {
+            val asRead = real(c, id)
+              if (!raced) { raced = true; repo.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true }
+              asRead
+            }))
     try {
       repo.upsert(title, year, stored)
       val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Same ms"), synopsis = Some("from Ostrów"))))
@@ -1183,22 +1258,27 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Equal stamp"))))
     var collided: Option[(java.time.Instant, java.time.Instant)] = None
     val repo: MongoMovieRepository =
-      MongoMovies.watched(Some(specDb), new tools.MutableClock(java.time.Instant.parse("2026-09-07T12:00:00Z")),
-        normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System,
-      dottedReplaceRead = real => (c, id) => {
-        val asRead = real(c, id)
-          if (collided.isEmpty) {
-            val readStamp = java.time.Instant.ofEpochMilli(asRead.getOrElse(fail("row absent")).whole.getDateTime("updatedAt").getValue)
-            val other = MongoMovies.watched(Some(specDb), new tools.MutableClock(readStamp.minusMillis(1)), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-            try {
-              other.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
-              val written = Option(Await.result(c.find(Filters.eq("_id", id)).first().toFuture(), SpecTimeouts.Io)).getOrElse(fail("row gone")).updatedAt
-              collided = Some(readStamp -> written)
-            } finally other.close()
-          }
-          asRead
-        }
-    )
+      MongoMovies.watched(
+        MovieStoreSources(
+          Some(specDb),
+          new tools.MutableClock(java.time.Instant.parse("2026-09-07T12:00:00Z")),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(
+          dottedReplaceRead = real => (c, id) => {
+            val asRead = real(c, id)
+              if (collided.isEmpty) {
+                val readStamp = java.time.Instant.ofEpochMilli(asRead.getOrElse(fail("row absent")).whole.getDateTime("updatedAt").getValue)
+                val other = MongoMovies.watched(MovieStoreSources(Some(specDb), new tools.MutableClock(readStamp.minusMillis(1)),
+                  normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System))
+                try {
+                  other.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
+                  val written = Option(Await.result(c.find(Filters.eq("_id", id)).first().toFuture(), SpecTimeouts.Io)).getOrElse(fail("row gone")).updatedAt
+                  collided = Some(readStamp -> written)
+                } finally other.close()
+              }
+              asRead
+            }))
     try {
       repo.upsert(title, year, stored)
       val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Equal stamp"), synopsis = Some("from Ostrów"))))
@@ -1220,14 +1300,19 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val stored = MovieRecord(imdbId = Some("tt0000150"), imdbRating = Some(6.0),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Always raced"))))
     var races  = 0
-    val racing: MongoMovieRepository = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System,
-      dottedReplaceRead = real => (c, id) => {
-        val asRead = real(c, id)
-        races += 1
-        repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(7.0 + races))) shouldBe true
-        asRead
-      }
-    )
+    val racing: MongoMovieRepository = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      tuning = MovieStoreTuning(
+        dottedReplaceRead = real => (c, id) => {
+          val asRead = real(c, id)
+          races += 1
+          repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(7.0 + races))) shouldBe true
+          asRead
+        }))
     try {
       repository.upsert(title, year, stored)
       val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Always raced"), synopsis = Some("from Ostrów"))))
@@ -1263,8 +1348,19 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // and in the shared one every sibling spec's write is decoded by it (see the poison below).
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "split-reads-spec") { db =>
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-    val plain  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System) // no stitch → sees the raw movies doc
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
+    val plain  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System)) // no stitch → sees the raw movies doc
     try {
       val title = "__integration-test-splitreads__"
       val year  = Some(1905)
@@ -1338,7 +1434,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     try {
       val title = "__integration-test-slotsplit__"
       val year  = Some(1907)
@@ -1392,8 +1495,21 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-    val legacy = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System) // writes the embedded map only
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
+    val legacy = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System)) // writes the embedded map only
     val title  = "__integration-test-slotread__"
     val year   = Some(1908)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1441,7 +1557,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     // Spaces and a dot, so `sanitize` (which strips both) cannot round-trip the title —
     // exactly the shape 78% of the corpus has, and the reason single-word films
     // ("Interstellar") were the only ones the settle left alone.
@@ -1478,14 +1601,26 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val year   = Some(1909)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     // Sees the RAW movies doc — no stitching — so it can prove what is actually stored.
-    val raw    = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val raw    = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     try {
       val slot = SourceData(title = Some("SR"), posterUrl = Some("https://poster/retire.png"),
         showtimes = Seq(Showtime(java.time.LocalDateTime.of(2026, 6, 3, 19, 0), Some("https://book/rt-1"))))
       val base = MovieRecord(imdbId = Some("tt0000017"), data = Map[Source, SourceData](Multikino -> slot))
 
       // slots land → movies carries NO sourceData, and the film still reads complete
-      val split = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val split = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       split.upsert(title, year, base)
       raw.findById(FilmId(id)).map(_.record.data.size)                                         shouldBe Some(0)
       slots.findForFilm(id)                                                            should not be empty
@@ -1494,8 +1629,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // a slots store that FAILS to write must leave the embedded copy in place, or the
       // film would have no cinemas in either collection
-      val degraded = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr),
-        slots = Some(new services.movies.UnwritableSlotsRepository), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val degraded = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(new services.movies.UnwritableSlotsRepository),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       degraded.upsert(title, year, base)
       raw.findById(FilmId(id)).map(_.record.data.size) shouldBe Some(1)   // embedded copy retained
     } finally { raw.delete(title, year); slots.deleteFilm(id) }
@@ -1510,8 +1651,20 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-    val raw    = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)   // sees the stored doc, unstitched
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
+    val raw    = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))   // sees the stored doc, unstitched
     val title  = "__integration-test-slotpatch__"
     val year   = Some(1910)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1547,7 +1700,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title  = "__integration-test-slotfanout__"
     val year   = Some(1911)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1596,7 +1756,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title  = "__integration-test-slotlisting__"
     val year   = Some(1912)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1625,8 +1792,20 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-    val raw    = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
+    val raw    = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title  = "__integration-test-slotexpiry__"
     val year   = Some(1913)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1692,8 +1871,20 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
-    val raw    = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
+    val raw    = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title  = "__integration-test-slotchurn__"
     val year   = Some(1914)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1735,7 +1926,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val slots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val split  = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val split  = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title  = "__integration-test-slotparity__"
     val year   = Some(1915)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1769,7 +1967,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import services.movies.MongoScreeningsRepository
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val title = "__integration-test-readpath-parity__"
     val year  = Some(1906)
     val id    = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1838,7 +2042,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import services.readmodel.{MongoReadModelRepository, ReadModelProjector, ReadModelSweeper}
     val db     = specDb
     val scr    = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-    val repo   = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repo   = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     val rm     = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     val title  = "__integration-test-reconcile-noprune__"
     val year   = Some(1907)
@@ -1965,7 +2175,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     Seq("a", "b", "c", "d", "e").foreach(s =>
       repository.upsert(s"__integration-test-stream-${s}__", None, MovieRecord()))
 
-    val paged    = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val paged    = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      tuning = MovieStoreTuning(findAllBatchSize = 2))
     val streamed = scala.collection.mutable.ListBuffer.empty[String]
     try paged.foreachRecord(r => streamed += r.id.value) finally paged.close()
 
@@ -1994,7 +2210,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     Seq("a", "b", "c", "d", "e").foreach(s =>
       repository.upsert(s"__integration-test-findall-page-${s}__", None, MovieRecord()))
 
-    val paged = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), findAllBatchSize = 2, normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val paged = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      tuning = MovieStoreTuning(findAllBatchSize = 2))
     val ids   = try paged.findAll().map(_.id.value) finally paged.close()
 
     ids.size shouldBe ids.distinct.size          // no row re-visited at a page boundary
@@ -2181,7 +2403,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     try {
       // Write the film with BOTH cinemas and NO slots repository wired — the un-migrated
       // shape, and exactly what the staging fold's in-transaction write leaves behind.
-      val embeddedOnly = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val embeddedOnly = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       embeddedOnly.upsert(title, year, MovieRecord(imdbId = Some("tt0000079"),
         data = Map[Source, SourceData](
           Multikino   -> SourceData(title = Some("from movies")),
@@ -2189,7 +2417,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // …then let a per-slot delta land for ONE of them, as `updateIfPresent` does.
       slots.replaceFilm(id, Map(Multikino.displayName -> SourceData(title = Some("from movie_slots"))))
 
-      val repo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       val read = repo.findById(FilmId(id)).map(_.record.cinemaData).getOrElse(Map.empty)
       // the stored row wins the key both carry…
       read.get(Multikino).flatMap(_.title)   shouldBe Some("from movie_slots")
@@ -2212,7 +2447,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val year   = Some(1909)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     try {
-      val repo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       repo.upsert(title, year, MovieRecord(imdbId = Some("tt0000080"),
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some("live cinema")))))
       // the migrated shape: slots landed, so `movies` dropped its embedded copy
@@ -2221,7 +2463,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // …now the same row, read through a slots repository whose reads fail.
       val blind: SlotsRepository = new UnreadableSlotsRepository
-      val blindRepo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(blind), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val blindRepo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(blind),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       // A failed read, NOT a record with an empty `data` map. Fails before the fix: `findById`
       // returned a film with zero cinemas, which the projector treats as "delete them all".
       blindRepo.findByIdChecked(FilmId(id)) shouldBe a[tools.ReadOutcome.Failed]
@@ -2242,13 +2491,26 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     val when   = java.time.LocalDateTime.of(2026, 9, 24, 20, 0)
     try {
-      val repo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       repo.upsert(title, year, MovieRecord(imdbId = Some("tt0000082"),
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some("live cinema"), showtimes = Seq(Showtime(when, None))))))
       repo.findById(FilmId(id)).map(_.record.data.values.flatMap(_.showtimes).size) shouldBe Some(1)
 
-      val blindRepo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(new UnreadableScreeningsRepository(scr)),
-        slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val blindRepo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(new UnreadableScreeningsRepository(scr)),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       // None, NOT the film with its cinema and no showtimes.
       blindRepo.findByIdChecked(FilmId(id)) shouldBe a[tools.ReadOutcome.Failed]
     } finally { slots.deleteFilm(id); scr.deleteFilm(id) }
@@ -2271,7 +2533,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     val when   = java.time.LocalDateTime.of(2026, 9, 28, 22, 30)
     try {
-      val repo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       repo.upsert(title, year, MovieRecord(imdbId = Some("tt0000083"),
         data = Map[Source, SourceData](KinoMuranow -> SourceData(title = Some("live cinema"), showtimes = Seq(Showtime(when, None))))))
       val showtimesOf = (r: StoredMovieRecord) => r.record.data.values.flatMap(_.showtimes).size
@@ -2280,8 +2549,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       repo.foreachRecord(r => if (r.id.value == id) healthy += r) shouldBe tools.ScanOutcome.Complete
       healthy.map(showtimesOf) shouldBe Seq(1)
 
-      val blindRepo = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(new UnreadableScreeningsRepository(scr)),
-        slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val blindRepo = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(new UnreadableScreeningsRepository(scr)),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       val scans: Seq[(String, (StoredMovieRecord => Unit) => tools.ScanOutcome)] = Seq(
         "foreachRecord"             -> blindRepo.foreachRecord,
         "foreachRecordUpdatedSince" -> blindRepo.foreachRecordUpdatedSince(java.time.Instant.EPOCH))
@@ -2315,7 +2590,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val when   = java.time.LocalDateTime.now().plusDays(1).withHour(20).withMinute(0).withSecond(0).withNano(0)
     try {
       // A live film showing at two cinemas, written through the real repository.
-      val healthy = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val healthy = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          screenings = Some(scr),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       healthy.upsert(title, year, MovieRecord(imdbId = Some("tt0000082"), tmdbId = Some(4244),
         data = Map[Source, SourceData](
           Multikino   -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))),
@@ -2328,8 +2610,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         MovieRecord(imdbId = Some("tt0000082"), tmdbId = Some(4244), data = Map[Source, SourceData](
           Multikino   -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))),
           KinoMuranow -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))))))
-      val blind = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), slots = Some(slots),
-        screenings = Some(new UnreadableScreeningsRepository(scr)), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val blind = MongoMovies.watched(
+        MovieStoreSources(
+          Some(db),
+          java.time.Clock.systemUTC(),
+          slots = Some(slots),
+          screenings = Some(new UnreadableScreeningsRepository(scr)),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       blind.upsert(title, year, stripped)
 
       // Neither cinema stopped screening — the read just failed. Before the fix both were
@@ -2353,7 +2641,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val year   = Some(1941)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     val when   = java.time.LocalDateTime.now().plusDays(1).withHour(19).withMinute(15).withSecond(0).withNano(0)
-    val repository = MongoMovies.watched(Some(db), java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+    val repository = MongoMovies.watched(
+      MovieStoreSources(
+        Some(db),
+        java.time.Clock.systemUTC(),
+        screenings = Some(scr),
+        slots = Some(slots),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System))
     try {
       val live = MovieRecord(imdbId = Some("tt0033177"), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("RBO Cinema Season 2026-27: Tosca"), showtimes = Seq(Showtime(when, None)))))
@@ -2386,7 +2681,13 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
     val Window = 4
     val Writes = 20
-    val bounded = MongoMovies.watched(Some(specDb), java.time.Clock.systemUTC(), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System, changeDemandWindow = Window)
+    val bounded = MongoMovies.watched(
+      MovieStoreSources(
+        Some(specDb),
+        java.time.Clock.systemUTC(),
+        normalizer = titleNormalizer,
+        stopwatch = _root_.tools.Stopwatch.System),
+      feed = ChangeFeedOptions(changeDemandWindow = Window))
     val release = new CountDownLatch(1)
     val applying = new CountDownLatch(1)
 

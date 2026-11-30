@@ -9,7 +9,7 @@ import org.mongodb.scala.{MongoCollection, MongoDatabase, SingleObservableFuture
 import play.api.Logging
 
 /** The `movies` collection's indexes, built on [[MongoMovieRepository]]'s first use. */
-private[movies] object MovieIndexes extends Logging {
+object MovieIndexes extends Logging {
   /** The `movies` collection of the handed-in database, under [[MovieCodecs]]' registry (a view, not a clone — the
    *  underlying client is the `MongoConnection`'s) with its indexes ensured. */
   def open(db: MongoDatabase): MongoCollection[StoredMovieDto] = {

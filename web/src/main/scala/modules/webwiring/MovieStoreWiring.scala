@@ -1,8 +1,8 @@
 package modules.webwiring
 
 import org.mongodb.scala.MongoDatabase
-import services.movies.{DecodeFailureMetrics, MongoMovieListingReader, MongoMovies, MongoScreeningsRepository,
-  MongoSlotsRepository, MovieChangeFeed, MovieListingReader, MovieRepository, ScreeningsRepository, SlotsRepository}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import services.movies.{DecodeFailureMetrics, MongoMovieListingReader, MongoScreeningsRepository, MongoSlotsRepository, MovieChangeFeed, MovieListingReader, MovieRepository, ScreeningsRepository, SlotsRepository}
 import services.titles.TitleNormalizer
 
 /** The web tier's read-only view of one country's `movies` corpus: the repository (with the change feed the /debug live view
@@ -22,8 +22,15 @@ final class MovieStoreWiring(clock: java.time.Clock, stopwatch: tools.Stopwatch)
                decodeFailures: DecodeFailureMetrics = DecodeFailureMetrics.noop): MovieStores = {
     val screenings = new MongoScreeningsRepository(database, clock = clock, stopwatch = stopwatch)
     val slots      = new MongoSlotsRepository(database, clock = clock, stopwatch = stopwatch)
-    val repository = MongoMovies.watched(database, clock, screenings = Some(screenings), slots = Some(slots),
-      normalizer = normalizer, decodeFailures = decodeFailures, stopwatch = stopwatch)
+    val repository = MongoMovies.watched(
+      MovieStoreSources(
+        database,
+        clock,
+        screenings = Some(screenings),
+        slots = Some(slots),
+        normalizer = normalizer,
+        stopwatch = stopwatch),
+      tuning = MovieStoreTuning(decodeFailures = decodeFailures))
     MovieStores(screenings, slots, repository, new MongoMovieListingReader(database, Some(slots), normalizer, clock))
   }
 }

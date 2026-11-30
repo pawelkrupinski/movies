@@ -3,7 +3,8 @@ package modules.wiring
 import scala.concurrent.duration.DurationInt
 
 import services.corpus.StrandedSideRowsCleanup
-import services.movies.{CaffeineMovieCache, CorpusMirror, MongoMovies, MovieChangeFeed, MovieChangeStream, MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, ResumeTokenStore, RetiredVenueRows, ScreeningTokens, VenueRoster, ScreeningsRepository, SlotsRepository, UnscreenedCleanup}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import services.movies.{CaffeineMovieCache, ChangeFeedOptions, CorpusMirror, MovieChangeFeed, MovieChangeStream, MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, ResumeTokenStore, RetiredVenueRows, ScreeningTokens, VenueRoster, ScreeningsRepository, SlotsRepository, UnscreenedCleanup}
 import services.titles.TitleNormalizer
 import settings.{BootHydrateRetryInterval, CacheRehydrateInterval}
 
@@ -49,16 +50,20 @@ trait CorpusWiring { self: WorkerWiring =>
 
   /** The worker's corpus store, with the change stream its cache and read-model projector watch. */
   lazy val movieRepository: MovieRepository & MovieChangeFeed = MongoMovies.watched(
-    mongoConnection.database, clock,
-    writeMetrics = corpusMetrics, decodeFailures = corpusMetrics,
-    normalizer = titleNormalizer,
-    screenings = Some(screeningsRepository),
-    slots = Some(slotsRepository),
-    stopwatch = stopwatch,
-    changeStreamMetrics = corpusMetrics.movies,
-    screeningsMetrics = corpusMetrics, slotsMetrics = corpusMetrics.slots,
-    changeDebounce = MovieChangeStream.Debounce.forCountry(country),
-    resumeTokens = resumeTokens)
+    MovieStoreSources(
+      mongoConnection.database,
+      clock,
+      normalizer = titleNormalizer,
+      screenings = Some(screeningsRepository),
+      slots = Some(slotsRepository),
+      stopwatch = stopwatch),
+    tuning = MovieStoreTuning(writeMetrics = corpusMetrics, decodeFailures = corpusMetrics),
+    feed = ChangeFeedOptions(
+      changeStreamMetrics = corpusMetrics.movies,
+      screeningsMetrics = corpusMetrics,
+      slotsMetrics = corpusMetrics.slots,
+      changeDebounce = MovieChangeStream.Debounce.forCountry(country),
+      resumeTokens = resumeTokens))
 
   lazy val movieCache: CaffeineMovieCache = managedResources.stopping(
     new CaffeineMovieCache(movieRepository,

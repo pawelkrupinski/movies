@@ -8,7 +8,8 @@ import models.{MovieRecord, SourceData, Tmdb}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 
 /**
  * A resolution that collides with a SIBLING document's `tmdbId` must refuse the
@@ -36,10 +37,14 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
   }
 
   private val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-  private val repository = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned,
-    screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-    slots      = Some(slots),
-    normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+  private val repository = MongoMovies.repository(
+    MovieStoreSources(
+      Some(db),
+      _root_.tools.SpecClock.Pinned,
+      screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+      slots      = Some(slots),
+      normalizer = titleNormalizer,
+      stopwatch = _root_.tools.Stopwatch.System))
 
   private val titleA = "__dup-tmdbid-sentinel-a__"
   private val titleB = "__dup-tmdbid-sentinel-b__"

@@ -1,6 +1,7 @@
 package services.movies
 
 import models.{CacheKey, FilmId, Multikino, MovieRecord, Source, SourceData}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
 import org.mongodb.scala.MongoClient
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,11 +23,12 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
   "upsert" should "report the failure and write no slot when the collision pre-check cannot be read" in {
     val slots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
     val repository = MongoMovies.repository(
-      sharedDb   = Some(client.getDatabase("unreachable")),
-      clock      = _root_.tools.SpecClock.Pinned,
-      stopwatch  = new _root_.tools.Stopwatch(() => 0L),
-      slots      = Some(slots),
-      normalizer = titleNormalizer)
+      MovieStoreSources(
+        sharedDb   = Some(client.getDatabase("unreachable")),
+        clock      = _root_.tools.SpecClock.Pinned,
+        stopwatch  = new _root_.tools.Stopwatch(() => 0L),
+        slots      = Some(slots),
+        normalizer = titleNormalizer))
     val record = MovieRecord(tmdbId = Some(42),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
 

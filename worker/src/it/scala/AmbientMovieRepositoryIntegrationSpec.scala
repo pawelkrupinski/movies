@@ -5,7 +5,8 @@ import models.FilmId
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -20,8 +21,14 @@ class AmbientMovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   "AmbientMovieRepository" should "read a film's title, slots and showtimes as the worker's split store wrote them" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "ambient-movie-repository") { db =>
-      val worker = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned, screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-        slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val worker = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          _root_.tools.SpecClock.Pinned,
+          screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Anora"), filmUrl = Some("https://mk/anora"), showtimes = Seq(Showtime(when, None))))))
       val id: FilmId = worker.findAll().head.id

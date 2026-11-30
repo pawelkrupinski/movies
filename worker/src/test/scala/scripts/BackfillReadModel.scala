@@ -5,7 +5,8 @@ import services.evidence.LatestTitleYear
 import services.MongoConnection
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MovieRepository, MongoMovies}
+import modules.moviestore.{MongoMovies, MovieStoreSources}
+import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, MovieRepository}
 import services.readmodel.{MongoReadModelRepository, ReadModelProjection, ReadModelReader, ReadModelWriter}
 
 /**
@@ -94,10 +95,13 @@ object BackfillReadModel {
    *  `BackfillReadModelStitchIntegrationSpec` drives this against a real Mongo. */
   def corpusReader(db: org.mongodb.scala.MongoDatabase): MovieRepository =
     MongoMovies.repository(
-      Some(db), clock, normalizer = titleNormalizer,
-      screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System))
-    , stopwatch = _root_.tools.Stopwatch.System)
+      MovieStoreSources(
+        Some(db),
+        clock,
+        normalizer = titleNormalizer,
+        screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        slots      = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        stopwatch = _root_.tools.Stopwatch.System))
 
   def main(args: Array[String]): Unit = {
     val conn   = new MongoConnection(_root_.settings.ProcessConfiguration.resolve().toolMongoConnection, services.MongoRequirement.Required)

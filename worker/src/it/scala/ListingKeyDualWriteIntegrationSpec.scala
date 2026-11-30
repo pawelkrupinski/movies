@@ -9,7 +9,7 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.MongoMovies
+import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies._
 import tools._
 
@@ -56,7 +56,14 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
     IsolatedMongoDatabase.withDatabase(mongoTarget, "listing-key-dual-write") { db =>
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      val repository = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          _root_.tools.SpecClock.Pinned,
+          screenings = Some(screenings),
+          slots = Some(slots),
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System))
       val (title, year) = ("Belle", Some(2013))
       val id = StoredMovieRecord.keyFor(title, year, titleNormalizer)
       def rowId(s: Source) = SlotKeyed.idOf(id, s.displayName)

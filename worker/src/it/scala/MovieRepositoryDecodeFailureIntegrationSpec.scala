@@ -2,6 +2,7 @@ package services.movies
 
 import models.FilmId
 
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import org.mongodb.scala.{Document, SingleObservableFuture}
@@ -23,8 +24,13 @@ class MovieRepositoryDecodeFailureIntegrationSpec extends AnyFlatSpec with Match
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "movies-decode-failure") { db =>
       val counted    = scala.collection.mutable.ListBuffer.empty[String]
       val metrics: DecodeFailureMetrics = (collection: String) => { counted += collection; () }
-      val repository = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned, normalizer = titleNormalizer,
-        foreachRecordBatchAttempts = 1, decodeFailures = metrics, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          _root_.tools.SpecClock.Pinned,
+          normalizer = titleNormalizer,
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(foreachRecordBatchAttempts = 1, decodeFailures = metrics))
       repository.enabled shouldBe true
       // `sourceData` must be a document; a string cannot be decoded into one.
       Await.result(db.getCollection[Document]("movies").insertOne(

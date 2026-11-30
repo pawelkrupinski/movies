@@ -20,7 +20,7 @@ import services.titles.TitleNormalizer
  * [[StitchedCorpusScan]] (each page made whole from `screenings` and `movie_slots`) and
  * [[MovieSideStitch]] (one row made whole) — the repository's own docs carry the contracts.
  */
-private[movies] final class MongoMovieReads(
+final class MongoMovieReads(
   coll:       => Option[MongoCollection[StoredMovieDto]],
   stitch:     MovieSideStitch,
   pages:      MoviesKeysetPages,

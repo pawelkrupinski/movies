@@ -1,6 +1,7 @@
 package services.movies
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
+import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -24,8 +25,15 @@ class StrandedSideRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
       // One id per page, so the live-id scan has to page (two films ⇒ three fetches).
-      val repository = MongoMovies.repository(Some(db), _root_.tools.SpecClock.Pinned, normalizer = titleNormalizer,
-        screenings = Some(screenings), slots = Some(slots), findAllBatchSize = 1, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = MongoMovies.repository(
+        MovieStoreSources(
+          Some(db),
+          _root_.tools.SpecClock.Pinned,
+          normalizer = titleNormalizer,
+          screenings = Some(screenings),
+          slots = Some(slots),
+          stopwatch = _root_.tools.Stopwatch.System),
+        tuning = MovieStoreTuning(findAllBatchSize = 1))
       try {
         repository.enabled shouldBe true
         repository.upsert("__stranded-live-a__", Some(2026), film("__stranded-live-a__"))

@@ -17,7 +17,7 @@ import services.evidence.LatestTitleYear
  *
  *  Built by the repository over its own paging, stitch, title rules and stopwatch, and logging under the
  *  repository's `logger`: a scan's timing and refusals read as the repository's, which they are. */
-private[movies] final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]], pages: MoviesKeysetPages, stitch: MovieSideStitch, normalizer: services.titles.TitleNormalizer,
+final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]], pages: MoviesKeysetPages, stitch: MovieSideStitch, normalizer: services.titles.TitleNormalizer,
                                                stopwatch: tools.Stopwatch, logger: play.api.Logger)(using LatestTitleYear) {
 
   /** The ONE stitched corpus scan — keyset-paged movies + showtimes re-injected from

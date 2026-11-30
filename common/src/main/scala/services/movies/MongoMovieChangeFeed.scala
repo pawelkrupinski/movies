@@ -27,21 +27,8 @@ import tools.{ChangeStreamLiveness, MonotonicStampSequence}
  * @param screeningsStore the side collections the stream watches beside `movies`.
  * @param stamps the store's stamp sequence, the catch-up floors' source.
  * @param readVenues the stitched read of some venues' slots alone, for a change confined to them.
- * @param resumeTokens where the change-stream resume token is kept, so the shared cursor reopens
- *        (after a terminal error or a WORKER RESTART) from where it left off — replaying events that
- *        landed while this process was down, closing the gap the consumers' periodic backstops exist
- *        for. The WORKER (the durable read-model / cache mirror) passes its database's store; web
- *        /debug keeps none, so its ephemeral cursor position cannot clobber the worker's token.
- * @param changeStreamMetrics the `movies` cursor's events by op and update-field kind. Noop for
- *        web/tests; the worker injects the Prometheus-backed sink so /metrics carries them.
- * @param screeningsMetrics what the SCREENINGS cursor's apply does — its events, and the ones it
- *        coalesced away. Separate from `changeStreamMetrics` because they are two streams answering
- *        two questions; the worker satisfies both with one object. See [[ScreeningsMetrics]].
- * @param slotsMetrics the same for the SLOTS cursor, counted under its own collection label.
- * @param changeDemandWindow how far each cursor may run ahead of the apply thread. Injected only so
- *        a spec can prove the bound with a handful of writes; production never passes it.
- * @param changeDebounce how long a change waits for the rest of its film's burst before the film is
- *        re-read — see [[MovieChangeStream.Debounce]]. The worker passes its country's; None re-reads at once.
+ * @param options the stream's own configuration ([[ChangeFeedOptions]]): where its resume token is kept, its metrics, its
+ *        backpressure window and its debounce.
  */
 trait MongoMovieChangeFeed(
   collection:          Option[MongoCollection[StoredMovieDto]],
@@ -52,12 +39,7 @@ trait MongoMovieChangeFeed(
   stopwatch:           tools.Stopwatch,
   decodeFailures:      DecodeFailureMetrics,
   readVenues:          (String, Set[models.Cinema]) => Option[VenueSlots],
-  resumeTokens:        ResumeTokenStore                    = ResumeTokenStore.Ephemeral,
-  changeStreamMetrics: ChangeStreamMetrics                 = ChangeStreamMetrics.noop,
-  screeningsMetrics:   ScreeningsMetrics                   = ScreeningsMetrics.noop,
-  slotsMetrics:        SideCollectionChangeMetrics         = SideCollectionChangeMetrics.noop,
-  changeDemandWindow:  Int                                 = ChangeStreamDemand.DefaultWindow,
-  changeDebounce:      Option[MovieChangeStream.Debounce]  = None
+  options:             ChangeFeedOptions
 ) extends MovieRepository with MovieChangeFeed {
 
   private val changeStream: Option[MovieChangeStream] = collection.map { c =>
@@ -72,17 +54,17 @@ trait MongoMovieChangeFeed(
       reread              = id => findByIdChecked(FilmId(id)),
       fence               = writeFence,
       // The `screenings` and `movie_slots` streams each persist their own sibling token.
-      resumeToken         = new ChangeStreamResumeToken("movies", resumeTokens, stopwatch),
-      changeStreamMetrics = changeStreamMetrics,
-      screeningsMetrics   = screeningsMetrics,
-      slotsMetrics        = slotsMetrics,
-      changeDemandWindow  = changeDemandWindow,
+      resumeToken         = options.moviesResumeToken(stopwatch),
+      changeStreamMetrics = options.changeStreamMetrics,
+      screeningsMetrics   = options.screeningsMetrics,
+      slotsMetrics        = options.slotsMetrics,
+      changeDemandWindow  = options.changeDemandWindow,
       clock               = clock,
       // On the store's stamp sequence: a catch-up floor and a row's `updatedAt` are strictly ordered.
       liveness            = new ChangeStreamLiveness(clock, Some(stamps)),
       // Decoded with the collection's own codecs; a document they refuse is counted and skipped.
       postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, c.codecRegistry, decodeFailures, stopwatch),
-      debounce            = changeDebounce,
+      debounce            = options.changeDebounce,
       // Only where both side collections are split out is a venue readable alone.
       readVenues          = Option.when(screeningsStore.isDefined && slotsStore.isDefined)(readVenues))
   }

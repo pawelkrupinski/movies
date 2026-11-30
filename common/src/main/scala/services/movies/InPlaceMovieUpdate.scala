@@ -17,7 +17,7 @@ import org.mongodb.scala.SingleObservableFuture
  *  side collections, the stamp sequence, the write metrics and the repository's `logger`. `readWhole` is the
  *  repository's read of the stored document the dotted-name fallback patches, decoded under its title rules — its
  *  seam, so a spec can land another write between that read and the replace. */
-private[movies] final class InPlaceMovieUpdate(
+final class InPlaceMovieUpdate(
   sides:     WholeRecordUpsert,
   readWhole: String => Option[InPlaceMovieUpdate.ReadDocument]
 ) {
