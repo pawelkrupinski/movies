@@ -88,7 +88,6 @@ object QuestionRenewals {
   /** How often the store is scanned for records and people that have aged, at most. */
   val ScanEvery: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(6, java.util.concurrent.TimeUnit.HOURS)
 
-  /** Each family's questions, and whether every decision in it is settled. */
   /** Each query's settledness: a question of any unsettled family is unsettled. */
   def settledOf(families: Seq[(Set[CandidateQuery], Boolean)]): Map[CandidateQuery, Boolean] =
     families.flatMap { case (qs, settled) => qs.map(_ -> settled) }.groupMapReduce(_._1)(_._2)(_ && _)
@@ -101,6 +100,7 @@ object QuestionRenewals {
       fetchedAt.get(query).filter(at => at < now - age.toMillis).map(query -> _)
     }.sortBy { case (query, at) => (at, query.sortKey) }.map(_._1)
 
+  /** Each family's questions, and whether every decision in it is settled. */
   def of(families: Iterable[(Set[CandidateQuery], Seq[ResolverDecision])]): Seq[(Set[CandidateQuery], Boolean)] =
     families.map { case (queries, decisions) =>
       queries -> decisions.forall(d => d.film.isDefined && d.confidence >= QuestionPolicies.Settled)

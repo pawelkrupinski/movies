@@ -27,10 +27,6 @@ object ChunkPageMemo {
     def remember(cinema: String, key: String, entry: Entry): Unit = ()
   }
 
-  /** A page's fingerprint: its length and `String.hashCode`, which the JVM computes vectorized. SHA-256
-   *  over the page's UTF-8 bytes cost about as much as the parse it spared (2.4% + 2.0% of the US
-   *  worker's CPU, JFR 2026-10-01). A collision — one in 2^32 for a changed page of the same length —
-   *  reuses the old parse until the page changes again. */
   /** What a page's memo says to do with it: its slice stands, or the page is parsed again (and why, as the metric's outcome). */
   sealed trait Judgement
   final case class Reuse(slice: String)      extends Judgement
@@ -44,6 +40,10 @@ object ChunkPageMemo {
     case None                                                          => Reparse(ChunkPageMemoMetrics.New)
   }
 
+  /** A page's fingerprint: its length and `String.hashCode`, which the JVM computes vectorized. SHA-256
+   *  over the page's UTF-8 bytes cost about as much as the parse it spared (2.4% + 2.0% of the US
+   *  worker's CPU, JFR 2026-10-01). A collision — one in 2^32 for a changed page of the same length —
+   *  reuses the old parse until the page changes again. */
   def digest(page: String): String = s"${page.length}:${page.hashCode}"
 }
 
