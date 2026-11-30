@@ -18,6 +18,8 @@ from contextlib import redirect_stderr, redirect_stdout
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ci_wait  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from seams.tool_clock import ManualClock  # noqa: E402
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40  # three commits on main, in order: A, then B, then C
 DESCENDS = {(A, B): True, (A, C): True, (B, C): True, (B, A): False, (C, A): False, (C, B): False}
@@ -28,20 +30,6 @@ def run(id, sha=A, status="completed", conclusion="success", workflow="Main", cr
     return {"databaseId": id, "headSha": sha, "headBranch": "main", "status": status,
             "conclusion": conclusion if status == "completed" else "", "workflowName": workflow,
             "createdAt": created, "updatedAt": updated or created}
-
-
-class FakeClock:
-    def __init__(self):
-        self.t = 0.0
-
-    def now(self):
-        return self.t
-
-    def wall(self):
-        return f"t+{self.t:g}"
-
-    def sleep(self, seconds):
-        self.t += max(seconds, 1)
 
 
 class Gh:
@@ -70,7 +58,7 @@ class Gh:
 def wait(argv, gh, git=lambda a, b: DESCENDS.get((a, b))):
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
-        status = ci_wait.main(argv + ["--interval", "30s"], gh=gh, git=git, clock=FakeClock())
+        status = ci_wait.main(argv + ["--interval", "30s"], gh=gh, git=git, clock=ManualClock())
     return status, out.getvalue().strip().split("\t") if out.getvalue().strip() else [], err.getvalue()
 
 
@@ -115,7 +103,7 @@ class RunTest(unittest.TestCase):
         github = ci_wait.GitHub(Gh(view=[run(7, status="in_progress")]), git=lambda a, b: None)
         alive = [True, False]
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
-            status = ci_wait.wait([ci_wait.Target(run_id=7)], github, FakeClock(), 3600, 30, 10, lambda: alive.pop(0))
+            status = ci_wait.wait([ci_wait.Target(run_id=7)], github, ManualClock(), 3600, 30, 10, lambda: alive.pop(0))
         self.assertEqual((status, out.getvalue().split("\t")[2]), (2, "orphaned"))
 
     def test_a_cancelled_run_is_followed_to_the_one_that_superseded_it(self):
@@ -240,7 +228,7 @@ class SetTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             status = ci_wait.main(argv + ["--interval", "1"], gh=gh, git=lambda a, b: DESCENDS.get((a, b)),
-                                  clock=FakeClock())
+                                  clock=ManualClock())
         return status, out.getvalue().strip().splitlines(), err.getvalue()
 
 
@@ -251,7 +239,7 @@ class WaitForRunTest(unittest.TestCase):
     def wait_for_run(self, gh, timeout=600):
         err = io.StringIO()
         with redirect_stderr(err):
-            conclusion = ci_wait.wait_for_run("7", timeout, 30, gh=gh, clock=FakeClock())
+            conclusion = ci_wait.wait_for_run("7", timeout, 30, gh=gh, clock=ManualClock())
         return conclusion, err.getvalue()
 
     def test_a_run_is_waited_on_through_a_null_answer_to_its_conclusion(self):
@@ -274,7 +262,7 @@ class WaitForRunTest(unittest.TestCase):
 class UsageTest(unittest.TestCase):
     def test_a_workflow_needs_a_question(self):
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(ci_wait.main(["--workflow", "main.yml"], gh=Gh(), clock=FakeClock()), 2)
+            self.assertEqual(ci_wait.main(["--workflow", "main.yml"], gh=Gh(), clock=ManualClock()), 2)
 
     def test_durations(self):
         self.assertEqual([ci_wait.duration(t, "m") for t in ("90s", "20m", "2h", "5")], [90, 1200, 7200, 300])

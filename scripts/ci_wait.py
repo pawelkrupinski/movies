@@ -20,7 +20,6 @@ as is any cancelled run under --no-follow.
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import os
 import re
@@ -32,23 +31,16 @@ from typing import Any, Callable, Optional
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 
 EXIT_SUCCESS, EXIT_FAILURE, EXIT_NO_VERDICT, EXIT_CANCELLED = 0, 1, 2, 3
 RUN_FIELDS = "databaseId,headSha,headBranch,status,conclusion,workflowName,createdAt,updatedAt"
 LIST_LIMIT = 50
 
 
-class Clock:
-    """Monotonic seconds for deadlines, the wall time for the log lines, and the sleep between polls."""
-
-    def now(self) -> float:
-        return time.monotonic()
-
-    def wall(self) -> str:
-        return datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%SZ")
-
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
+def wall_label(clock: Clock) -> str:
+    """The clock's wall time as a log line's UTC stamp."""
+    return time.strftime("%H:%M:%SZ", time.gmtime(clock.wall()))
 
 
 def gh_runner(gh_timeout: float):
@@ -338,7 +330,7 @@ def _poll_all(targets: list, github: GitHub, clock: Clock) -> bool:
             unreadable = True
         elif state != t.state:
             t.state = state
-            print(f"{clock.wall()} {t.label()}: {state}", file=sys.stderr, flush=True)
+            print(f"{wall_label(clock)} {t.label()}: {state}", file=sys.stderr, flush=True)
     return unreadable
 
 
@@ -363,7 +355,7 @@ def _stop_reason(misses: int, max_misses: int, clock: Clock, deadline: float, ti
     if misses >= max_misses:
         say(f"{misses} unreadable reads in a row: no verdict")
         return "unreadable"
-    if clock.now() >= deadline:
+    if clock.monotonic() >= deadline:
         say(f"timed out after {timeout_s / 60:g} min")
         return "timeout"
     if not caller_alive():
@@ -375,7 +367,7 @@ def _stop_reason(misses: int, max_misses: int, clock: Clock, deadline: float, ti
 def wait(targets: list, github: GitHub, clock: Clock, timeout_s: float, interval_s: float, max_misses: int,
          caller_alive: Callable[[], bool] = lambda: True, out: Callable[[str], object] = print) -> int:
     """Waits on `targets`: each one's verdict line goes to `out` (the tool prints it on stdout), the exit status back."""
-    deadline = clock.now() + timeout_s
+    deadline = clock.monotonic() + timeout_s
     misses = 0
     ended: str | None = "pending"
     while True:
@@ -398,7 +390,7 @@ def wait_for_run(run: str, timeout: int, poll: int, gh: Any = None, clock: Any =
     timeout = max(timeout, 0)
     github = GitHub(gh or gh_runner(float(machine.environment().get("CI_WAIT_GH_TIMEOUT", "60"))))
     lines: list[str] = []
-    status = wait([Target(run_id=int(run), follow=False)], github, clock or Clock(), timeout, poll,
+    status = wait([Target(run_id=int(run), follow=False)], github, clock or SystemClock(), timeout, poll,
                   int(machine.environment().get("CI_WAIT_MAX_MISSES", "10")), out=lines.append)
     if status in (EXIT_SUCCESS, EXIT_FAILURE, EXIT_CANCELLED):
         fields = lines[0].split("\t")
@@ -491,7 +483,7 @@ def main(argv=None, gh=None, git=None, clock=None) -> int:
     except SystemExit as e:  # a --sha that is no commit: no verdict (2), never "a run failed" (1)
         print(e.code, file=sys.stderr)
         return 2
-    return wait(targets, github, clock or Clock(), args.timeout, args.interval,
+    return wait(targets, github, clock or SystemClock(), args.timeout, args.interval,
                 int(machine.environment().get("CI_WAIT_MAX_MISSES", "10")), parent_alive())
 
 

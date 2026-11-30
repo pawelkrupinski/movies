@@ -138,14 +138,17 @@ class PingDeadlineTest(unittest.TestCase):
     def test_every_ping_try_is_bounded_by_a_timeout_within_the_deadline(self) -> None:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import start_local_mongo
+        from seams.tool_clock import ManualClock
+        clock = ManualClock()
         timeouts: List[object] = []
 
         def hanging(command: List[str], **kwargs: object) -> None:
             timeouts.append(kwargs.get("timeout"))
             raise subprocess.TimeoutExpired(command, 0)
         with unittest.mock.patch.object(subprocess, "run", hanging):
-            answered = start_local_mongo.LocalMongo("prefix", "28999").answers_ping(0.3)
+            answered = start_local_mongo.LocalMongo("prefix", "28999", clock).answers_ping(0.3)
         self.assertFalse(answered)
+        self.assertEqual([0.3], [round(sum(clock.slept), 1)])  # the deadline ran out on the injected clock, not the wall
         self.assertTrue(timeouts)
         self.assertTrue(all(isinstance(t, float) and 0 < t <= start_local_mongo.PING_TRY_SECONDS for t in timeouts), timeouts)
 

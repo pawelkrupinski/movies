@@ -442,7 +442,7 @@ effect	scripts/local-mirror/mirror_upkeep.py	1
 effect	scripts/local-mirror/mirror_upkeep.py:files	4
 effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/service.py:files	6
-effect	scripts/local-mirror/start_local_mongo.py	2
+effect	scripts/local-mirror/start_local_mongo.py	1
 effect	scripts/local-mirror/start_local_mongo.py:files	3
 effect	scripts/mutation_check.py:files	3
 effect	scripts/ops/dumpheap.py	2
@@ -1274,7 +1274,6 @@ mixed	scripts/local-mirror/service.py:agent_path	4
 mixed	scripts/local-mirror/service.py:install	3
 mixed	scripts/local-mirror/service.py:status	4
 mixed	scripts/local-mirror/service.py:under_the_vault	3
-mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.answers_ping	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.primary	3
 mixed	scripts/local-mirror/start_local_mongo.py:LocalMongo.started	5
 mixed	scripts/local-mirror/start_local_mongo.py:installed_formula	6

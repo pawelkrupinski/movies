@@ -25,12 +25,12 @@ import os
 import re
 import subprocess
 import sys
-import time
 from typing import List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 
 FORMULA = re.compile(r"mongodb-community(@[0-9.]+)?")
 INITIATE = '''
@@ -92,8 +92,9 @@ def installed_formula() -> str:
 
 
 class LocalMongo:
-    def __init__(self, prefix: str, port: str) -> None:
+    def __init__(self, prefix: str, port: str, clock: Clock) -> None:
         self.prefix = prefix
+        self.clock = clock
         self.port = port
         self.uri = mongo_local.local_mongo_uri({"LOCAL_MIRROR_PORT": port})
 
@@ -103,11 +104,11 @@ class LocalMongo:
     def answers_ping(self, seconds: float) -> bool:
         """Whether mongod answers a ping within `seconds`: every try is bounded too, so a hanging mongosh cannot stretch
         the deadline."""
-        deadline = machine.monotonic() + seconds
-        while (remaining := deadline - machine.monotonic()) > 0:
+        deadline = self.clock.monotonic() + seconds
+        while (remaining := deadline - self.clock.monotonic()) > 0:
             if self.evaluates("db.runCommand({ping:1}).ok", min(PING_TRY_SECONDS, remaining)) == "1":
                 return True
-            time.sleep(min(1.0, max(0.0, deadline - machine.monotonic())))
+            self.clock.sleep(min(1.0, remaining))
         return False
 
     def mongod_bin(self, formula: str) -> str:
@@ -142,7 +143,7 @@ class LocalMongo:
             if self.evaluates("print(db.hello().isWritablePrimary)") == "true":
                 said(f"PRIMARY ready on :{self.port} ({started})")
                 return 0
-            time.sleep(1)
+            self.clock.sleep(1)
         said("WARN: did not reach PRIMARY within 30s", error=True)
         return 1
 
@@ -153,7 +154,7 @@ def main() -> int:
     if not prefix:
         return 1
     conf = config(prefix, port)
-    mongo = LocalMongo(prefix, port)
+    mongo = LocalMongo(prefix, port, SystemClock())
     return mongo.primary(mongo.started(installed_formula(), conf))
 
 
