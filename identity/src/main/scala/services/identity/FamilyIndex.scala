@@ -214,10 +214,17 @@ object FamilyIndex {
 
     /** Why this entry no longer stands against `now`, each moved input named; empty: every read digests as recorded,
      *  no member moved, and no listing outside it shares a block key — it decides as it decided. */
-    private[identity] def stale(now: Now): Seq[String] = {
+    private[identity] def stale(now: Now): Seq[String] = movedAgainst(now, answersIn(now))
+
+    /** Each lookup this entry made, read again through `now`'s lookups: the digest it gives now ([[Lookups.digestIn]]). */
+    private[identity] def answersIn(now: Now): Map[Dependency, Option[Long]] =
+      answers.keys.map(dependency => dependency -> Lookups.digestIn(dependency, now.lookups, now.listingOf)).toMap
+
+    /** [[stale]] decided over the lookups' answers read again (`answersNow`, [[answersIn]]): no lookup asked here. */
+    private[identity] def movedAgainst(now: Now, answersNow: Map[Dependency, Option[Long]]): Seq[String] = {
       val membersMoved = members.toSeq.collect { case (key, d) if !now.listingOf(key).map(modelDigest).contains(d) => s"member|$key" }
       val contextMoved = context.toSeq.collect { case (read, d) if read.digestIn(now.context) != d => read.id }
-      val answersMoved = answers.toSeq.collect { case (dependency, d) if !Lookups.digestIn(dependency, now.lookups, now.listingOf).contains(d) =>
+      val answersMoved = answers.toSeq.collect { case (dependency, d) if !answersNow.get(dependency).flatten.contains(d) =>
         Dependency.encode(dependency) }
       val pinsMoved    = Option.when(now.pins.idsTouching(members.keySet) != pins)("pins").toSeq
       membersMoved ++ contextMoved ++ answersMoved ++ pinsMoved ++ now.outsideBlockKeys(this).toSeq.map("block|" + _)

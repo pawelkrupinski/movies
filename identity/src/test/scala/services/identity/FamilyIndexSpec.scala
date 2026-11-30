@@ -54,6 +54,16 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     stale.head._2 should contain(FamilyIndex.ContextRead.Record(438631).id)
   }
 
+  it should "decide which reads moved over the answers read again, asking no lookup itself" in {
+    val now    = FamilyIndex.now(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, base)
+    val entry  = familyOf("Dune")
+    val search = entry.answers.keys.collectFirst { case d @ Dependency.Lookup(_, _, Question.Candidate(_)) => d }.get
+    entry.answersIn(now) shouldBe entry.answers.map { case (dependency, d) => dependency -> Some(d) }
+    entry.movedAgainst(now, entry.answersIn(now)) shouldBe empty
+    entry.movedAgainst(now, entry.answersIn(now).updated(search, Some(entry.answers(search) + 1))) shouldBe Seq(Dependency.encode(search))
+    entry.movedAgainst(now, entry.answersIn(now) - search) shouldBe Seq(Dependency.encode(search))
+  }
+
   it should "replay a family from its recorded reads alone, and refuse a read it does not hold" in {
     val kept = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, values = true)
     kept.index.entries.zip(kept.recorded).foreach { case (entry, recorded) =>
