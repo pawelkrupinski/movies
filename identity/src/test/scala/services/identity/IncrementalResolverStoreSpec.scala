@@ -5,7 +5,6 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
-import scala.util.Random
 import services.identity.vocabulary.{ListingKeyBson, TitleDecorations}
 import services.identity.measures.Listing
 
@@ -18,23 +17,17 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
   private val calibration = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
   private val Seeds       = 1L to 24L
 
-  private def apply(model: IncrementalResolver, event: IdentityEvent): Unit = event match {
-    case IdentityEvent.Seen(listings) => model.batch(seen = listings)
-    case IdentityEvent.Gone(keys)     => model.batch(gone = keys)
-    case IdentityEvent.Answered(c)    => model.batch(answered = c)
-  }
-
   /** A model runs the first half of a sequence into `store`; the second half happens while it is
    *  down; a new model restores from the store over what is held then. What it decides then, and
    *  how many families it re-resolved against how many it holds. */
   private def restart(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None): (Boolean, Int, Int) = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val store   = new InMemoryIdentityModelStore
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed, steps = 60)
     val events  = random.events
     val first   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
-    events.take(30).foreach(apply(first, _))
+    events.take(30).foreach(_.applyTo(first))
     events.foreach(_ => ())                                   // the rest happens while no model runs
     val restored = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store, mutation = mutation)
     restored.restore(random.held.values.toSeq)
@@ -47,7 +40,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
    *  families it re-resolved against how many there are. */
   private def answeredWhileDown(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None): (Boolean, Int, Int) = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val store   = new InMemoryIdentityModelStore
     new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
     lookups.answer(); lookups.answer()
@@ -182,7 +175,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "drop, when answers moved while it was down, only the families and traces it did not decide again" in {
     val corpus  = GeneratedIdentityCorpus.generate(7L, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(7L * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, 7L)
     val stores  = new RecordingStores
     new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = stores.families,
       traces = stores.traces).batch(seen = corpus.listings)

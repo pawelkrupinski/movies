@@ -6,7 +6,6 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Random
 import services.identity.vocabulary.{CandidateQuery, PinConstraints, TitleDecorations}
 import services.identity.measures.Listing
 
@@ -45,7 +44,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   private def divergence(label: String, listings: Seq[Listing], inner: IdentityLookups, seed: Long,
                          slices: LiveCorpus.Slices = LiveCorpus.Slices.Default,
                          observed: IdentityLookups => IdentityLookups = identity): Option[String] = {
-    val lookups = new FillingLookups(inner, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(inner, seed)
     val live    = new LiveCorpus(observed(lookups), normalizer, PinConstraints(Nil), TitleDecorations.None, slices)
     val random  = new RandomIdentityEvents(listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>

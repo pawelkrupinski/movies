@@ -9,7 +9,6 @@ import services.titles.TitleNormalizer
 import services.titles.rules.{RuleScope, TitleRule, TitleRuleKey, TitleRuleSet}
 import tools.IndependentCases
 
-import scala.util.Random
 import services.identity.vocabulary.TitleDecorations
 
 /** The incremental model restored after its country's title rules changed, nothing else of its rules version moving:
@@ -58,16 +57,12 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
   private def restart(seed: Long, after: TitleNormalizer, mutation: IncrementalResolver.Mutation,
                       moved: Listing => Listing): (Boolean, Int, Int) = {
     val corpus   = GeneratedIdentityCorpus.generate(seed, before, films = 12, listings = 48)
-    val lookups  = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups  = FillingLookups.seeded(corpus.lookups, seed)
     val store    = new InMemoryIdentityModelStore
     val random   = new RandomIdentityEvents(corpus.listings.map(built(_, before)), lookups, seed, steps = 60)
     val events   = random.events
     val first    = model(lookups, before, store)
-    events.take(30).foreach {
-      case IdentityEvent.Seen(listings) => first.batch(seen = listings)
-      case IdentityEvent.Gone(keys)     => first.batch(gone = keys)
-      case IdentityEvent.Answered(c)    => first.batch(answered = c)
-    }
+    events.take(30).foreach(_.applyTo(first))
     events.foreach(_ => ())
     val held     = random.held.values.toSeq.map(listing => moved(built(listing, after)))
     val restored = model(lookups, after, store, mutation)

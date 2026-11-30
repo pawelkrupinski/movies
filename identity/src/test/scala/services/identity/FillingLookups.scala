@@ -37,11 +37,23 @@ final class FillingLookups(inner: IdentityLookups, rnd: Random) extends Identity
   }
 }
 
+object FillingLookups {
+  /** `inner` filling as the seeded random sequences of `seed` fill it: every property replaying a seed draws its gaps so. */
+  def seeded(inner: IdentityLookups, seed: Long): FillingLookups = new FillingLookups(inner, new Random(seed * 31))
+}
+
 /** One event the identity model takes: listings a scrape saw, listings it no longer sees, answers filed. */
 enum IdentityEvent {
   case Seen(listings: Seq[Listing])
   case Gone(keys: Seq[models.ListingKey])
   case Answered(changed: AnswersChanged)
+
+  /** Hand the event to `model` as one batch of its own. */
+  def applyTo(model: IncrementalResolver): Unit = this match {
+    case Seen(listings) => model.batch(seen = listings)
+    case Gone(keys)     => model.batch(gone = keys)
+    case Answered(c)    => model.batch(answered = c)
+  }
 
   def label: String = this match {
     case Seen(listings) => s"seen ${listings.size}"

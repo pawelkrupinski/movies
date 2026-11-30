@@ -29,16 +29,12 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   private def divergence(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None,
                          regionBatch: Int = IncrementalResolver.RegionBatch): Option[String] = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None,
       regionBatch = regionBatch, mutation = mutation)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>
-      event match {
-        case IdentityEvent.Seen(listings) => model.batch(seen = listings)
-        case IdentityEvent.Gone(keys)     => model.batch(gone = keys)
-        case IdentityEvent.Answered(c)    => model.batch(answered = c)
-      }
+      event.applyTo(model)
       val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
       Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(expected))(s"seed $seed, step $step (${event.label})")
     }.nextOption()
@@ -56,16 +52,12 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   /** The first event after which the model hands the stage other decisions than a resolve of what it holds would. */
   private def handedDivergence(seed: Long): Option[String] = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val store   = new InMemoryIdentityModelStore
     var model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>
-      event match {
-        case IdentityEvent.Seen(listings) => model.batch(seen = listings)
-        case IdentityEvent.Gone(keys)     => model.batch(gone = keys)
-        case IdentityEvent.Answered(c)    => model.batch(answered = c)
-      }
+      event.applyTo(model)
       // a restart now and then: what the store keeps of a decision is what the stage reads of it
       if (step % 7 == 6) { model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store); model.restore(random.held.values.toSeq) }
       val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration, IdentityResolver.Mutation.None)
@@ -135,7 +127,7 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
    *  clash — the model equal to a resolve of what it holds after each batch. */
   private def batchedDivergence(seed: Long): Option[String] = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     val events  = random.events.map(event => event -> random.held.toMap).toSeq

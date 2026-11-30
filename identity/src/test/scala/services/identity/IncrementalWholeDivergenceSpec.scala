@@ -6,7 +6,6 @@ import services.movies.SingleCountryNormalizer
 
 import tools.IndependentCases
 
-import scala.util.Random
 import services.identity.vocabulary.TitleDecorations
 import services.identity.measures.Listing
 
@@ -50,15 +49,11 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
    *  decorations: the reference specs run both with none. */
   private def decoratedDivergence(seed: Long): Option[String] = {
     val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = new FillingLookups(corpus.lookups, new Random(seed * 31))
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
     val model   = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.resolver)
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>
-      event match {
-        case IdentityEvent.Seen(listings) => model.batch(seen = listings)
-        case IdentityEvent.Gone(keys)     => model.batch(gone = keys)
-        case IdentityEvent.Answered(c)    => model.batch(answered = c)
-      }
+      event.applyTo(model)
       val expected = IdentityResolver.resolveWith(random.held.values, lookups, normalizer, calibration,
         IdentityResolver.Mutation.None, decorations = TitleDecorations.resolver)
       Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(expected))(s"seed $seed, step $step (${event.label})")
