@@ -12,7 +12,6 @@ mixed	common/src/main/scala/services/MonitoringHttpFetch.scala:MonitoringHttpFet
 mixed	common/src/main/scala/services/MonitoringHttpFetch.scala:MonitoringHttpFetch.getAsync	3
 mixed	common/src/main/scala/services/MonitoringHttpFetch.scala:MonitoringHttpFetch.record	5
 mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.load	3
-mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.tagService	3
 mixed	common/src/main/scala/services/UptimeSync.scala:UptimeSync.hydrate	6
 mixed	common/src/main/scala/services/UptimeSync.scala:UptimeSync.poll	3
 mixed	common/src/main/scala/services/config/EnvConfigAdmin.scala:EnvConfigAdmin.set	3
