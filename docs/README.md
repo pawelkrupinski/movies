@@ -52,6 +52,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
   change re-evaluates everything as if all data had been there from the start), the audit of every carried state (one
   file per item in `design/identity-no-drift/state/`), the equivalence harness, the harness's A/A self-test, and what
   still blocks retiring the drift checks.
+- [design/search-filing-ids.md](design/search-filing-ids.md) — PLANNED (2026-11-30): a filing id per TMDB search in
+  place of the shared `QueryFiled`, whose one filing re-reads every kept receipt's searches (~8.9k a DE tick); the
+  document -> searches index, the shadow proof, the expected saving and the staged rollout.
 - [design/identity-rollout.md](design/identity-rollout.md) — observability-first rollout of prod-behaviour identity
   changes: gauges before behaviour (pre-push `driftguards`), `scripts/deploy-watch`, and the one-country canary.
 - [design/identity-structural-fixes.md](design/identity-structural-fixes.md) — the owner's four structural fixes of

@@ -1,0 +1,283 @@
+# A filing id per TMDB search (design, 2026-11-30)
+
+Status: PLANNED. The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
+`QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
+problem, the design, the expected saving, how equivalence is proved, and the rollout.
+
+## 1. The problem
+
+### How a filing reaches a verdict today
+
+A kept agreement verdict or correction carries a RECEIPT: each `Dependency` it read, with the digest of what it read
+(`identity/.../vocabulary/Dependency.scala`; stored as `reads` in `identity_agreements`). The stage's `Memo` keeps a
+dirty index keyed by each dependency's `filing` id. On each apply, `Memo.clean` takes the filings since an entry's
+check. For every dependency whose `filing` is among them, it calls `again`, which re-reads that dependency now
+(`AgreementEvidence.digestNow`) and compares the digest (`ClusterVerdicts.stands`, `AgreementCorrections`).
+
+`Dependency.filing` maps every TMDB search, `Lookup(_, _, Question.Candidate(query))`, to ONE id:
+`Dependency.QueryFiled = "tmdb|query"`. On the store side, `FamilyAnswerStore.agreementKeyOf` turns every
+`tmdb_queries:<doc>` filing that is not a find into `QueryFiled`, as long as any kept verdict reads any search
+(`TmdbReadTracking.reads`, `VerdictIndex.reads`). So one search document whose value moves does two things:
+
+- it moves the stage's version;
+- at the next apply, it makes `again` re-read **every** search that **every** kept receipt names. Each re-read is a
+  `StoredTmdbLookups.candidates` call: one or more `tmdb_queries` documents and a film hit for each id the answer
+  lists, BSON-decoded (prod reads them through Mongo).
+
+### The numbers, re-verified (local prod mirror, read-only, 2026-11-30)
+
+Every mirror was checked fresh with `scripts/local-mirror/freshness <cc>` (each synced under a minute before). The
+probe is a read-only mongosh script; its method is in "Appendix: the probe". It reads `identity_agreements` receipts,
+`tmdb_queries`, `tmdb_people` and the last 7 days of `identity_history`'s `answer:tmdb_queries` / `answer:tmdb_films`
+entries.
+
+| | DE | UK | PL | US | ES |
+|---|---:|---:|---:|---:|---:|
+| receipts (corrections among them) | 3,556 (2,377) | 1,875 (1,276) | 967 (636) | 1,587 (1,561) | 245 (228) |
+| receipts naming a search | 1,161 | 1,174 | 687 | 482 | 32 |
+| search reads in receipts / distinct searches | 7,349 / 7,144 | 7,298 / 6,880 | 6,477 / 5,883 | 2,099 / 2,022 | 196 / 194 |
+| receipts per search, p50 / p99 / max | 1 / 2 / 5 | 1 / 3 / 22 | 1 / 4 / 14 | 1 / 3 / 4 | 1 / 2 / 2 |
+| search filings a day (`tmdb_queries` docs moved, not finds) | 3,359 | 1,688 | 1,578 | 977 | 350 |
+| hours with a search filing, of 168 | 169* | 167 | 151 | 164 | 142 |
+
+\* One history hour straddles the window's edge.
+
+What the table shows:
+
+- **The lane's DE figure stands.** The lane counted ~8.9k searches re-read per tick, 7.1k of them distinct. The
+  stored receipts alone name 7,349 (7,144 distinct). The remaining ~1.5k are the apply's own takes, which read searches
+  afresh outside any receipt (`TmdbReadTracking.queried`). This probe cannot see those; only an in-process probe can.
+- **A search is filed in essentially every hour in every country, and DE files about 140 an hour.** In practice almost
+  every tick pays the full re-read.
+- The lane's mirror probe priced that re-read at **~74 MB and ~87 ms a tick on DE**: about 8 KB and 10 µs per search.
+  That was 82% of the allocation and 84% of the time of a tick with a search filed (90 MB, 104 ms after 914e0174db).
+  Prod's agreement phase costs ~7,400 s and ~932 GB a day, ~326 MB a tick. That is ~2,860 ticks a day, if every tick
+  allocated alike, which is an estimate. The re-read is the largest single share of what is left.
+- **A search is almost never shared.** The median search is named by one receipt, the worst by 22 (UK). So the shared
+  id costs ~7,000 re-reads to reach, on average, about one receipt that could have moved.
+- A per-apply memo of search reads (the lane's alternative) saves only the ~20% of re-reads that repeat within one
+  apply (8.9k reads, 7.1k distinct). It leaves the fan-out itself in place.
+
+## 2. The design
+
+### 2.1 The key: the search itself
+
+A search's filing id is **its question**: `tmdb|candidates|<queryId>`, where `queryId` is
+`CandidateQuery.sortKey` with its NUL as a colon (`t:<title>`, `d:<name>`, `i:` / `a:` / `c:<title>`). This is the
+same text the receipt already stores for the dependency (`Dependency.encode` of `Lookup(Tmdb, Answer, Candidate(q))`).
+`Dependency.filing` for a `Candidate` lookup becomes this id, made via-independent. `QueryFiled` goes away.
+
+Why no other parts in the key:
+
+- **Normalised query:** `CandidateQuery` is already the normalised question the resolver asks. The title is
+  normalised before the query is built, and a person's name is cut to its credit (`CandidateQuery.personName`) only
+  where the store files it. Normalising again would merge searches whose answers can differ.
+- **Country:** each stage, store and feed is one country's. The language lives in the store's document id
+  (`movie|de-DE|<q>`), not in the question.
+- **Year:** none. Every `CandidateQuery` is yearless (`Title` is "a yearless title search"); the year is a separate
+  dependency (`Dependency.Year`), pushed, never filed.
+
+**The stored receipts do not change by one byte.** `filing` is computed from the dependency when a receipt is indexed
+(`Memo.counted`); it is never stored. So no stored receipt needs migrating (see 2.5).
+
+### 2.2 A search answer reads several store documents
+
+`StoredTmdbLookups.candidates` reads more than the search's own document:
+
+| search | root document | documents below it |
+|---|---|---|
+| `Title(q)` | `movie|<lang>|q` | a film hit (`tmdb_films:<id>`) for each id |
+| `Director(n)` | `person|personName(n)` | each person (`tmdb_people:<id>`, up to `MaxPersonCandidates`), each of their films' hits |
+| `Imdb(t)` | `imdb|/<p>/<t>.json` (suggestions) | `find|<tt>` for each suggestion, each find's first film hit |
+| `ImdbTitled(t)` | the suggestions | `imdbtitles|<tt>` and `find|<tt>` for each suggestion, their hits; `imdbrecord|<tt>` for a fallback |
+| `TitleCredit(t)` | the suggestions | the credited director's person search, then as `Director` |
+
+The filing KEY is the search. The store files DOCUMENTS. So the design needs a **document -> searches index**. Two
+facts shape it:
+
+1. Several searches share a document. `Imdb(t)`, `ImdbTitled(t)` and `TitleCredit(t)` share their suggestions, and
+   many searches name the same film. One filing can therefore name several searches. The feed's view must become
+   multi-valued: `AnswerFeed.view(read: String => Iterable[String])`, one log entry per search named.
+2. Which documents lie below the root depends on what the root holds now, so it cannot be computed from the query
+   alone. It must be **recorded as read**.
+
+The index is the mechanism the model already uses for the same problem: **`ObservationReads`**. Each read of a store
+document inside `asking(question)` records `document key -> question`, and a question asked again forgets what it read
+before. The stage gets **its own instance** (`agreementReads`). It is threaded into the stage's TMDB lookups (today
+`cutoverLookups()` with `ObservationReads.Untracked`). Every `candidates(query)` read the stage makes, whether
+recorded into a receipt (`Noting`), re-read (`digestNow`), or read afresh by the apply's takes, runs inside
+`asking(Question.Candidate(query))`. `StoredTmdbLookups` already calls `reads.read(TmdbStore.keyOf(...))` for every
+document and hit it touches, an absent one included ("tracked whatever it holds").
+
+The store side then reads as follows. `FamilyAnswerStore.agreementKeyOf(key)` maps a `tmdb_queries` / `tmdb_films` /
+`tmdb_people` filing to the searches that read the document: `agreementReads.changedBy(Seq(key)).queries`. It keeps
+those a kept receipt or the last apply's takes read (`VerdictIndex.reads(id) || TmdbReadTracking.reads(id)`), each as
+its `tmdb|candidates|<queryId>` id. Finds and records keep their own ids (`find|`, `tmdb|record|`) for the
+`Find` / `Record` questions the stage waits on. A find or film document can therefore name both a question and some
+searches.
+
+`TmdbReadTracking.queried()` becomes `queried(query)`, a set like `records` and `finds`. The apply's fresh reads then
+announce exactly their own searches.
+
+**This closes a coverage hole as well.** Today a film's hit (`tmdb_films:<id>`) or a person (`tmdb_people:<id>`) below
+a search announces no search filing at all. A search's digest can move with no `QueryFiled`. It stays correct only by
+accident: some unrelated search is filed nearly every tick and re-reads everything. Full validation would catch it as
+drift. Per-search keys remove that accident, so the index MUST route the documents below the root. The probe measures
+what they cost (section 3).
+
+### 2.3 How a tick finds only the changed receipts
+
+Nothing new in `Memo`. Its `readers` map now holds one entry per distinct search id (~7k in DE, UK and PL) instead of
+one `QueryFiled`. `clean` compares `filed(read.filing)` per dependency as before. A receipt is re-read on a search's
+filing only if it names that search. Then `again` re-reads that one search, not all of them.
+
+A second effect: the stage's **version** moves only for a filing that names a search some receipt reads. Today it moves
+for any search filed while any receipt reads any search: DE ~3,400 a day, against ~470 a day under this design.
+
+### 2.4 Rebuilding the index on a restart
+
+`ObservationReads` is in memory. A restored verdict is put into `Memo` unchecked (`Memo.checks` starts empty). So the
+first apply after a boot takes `ClusterVerdicts.stands`' unchecked branch, which reads every dependency of every kept
+verdict whole (`verdicts.stands(kept, digestNow)`). Those reads go through the tracked lookups and fill the index. The
+same holds for corrections (`AgreementCorrections`). Before that first apply, the stage reads nothing from the index,
+because every entry is unchecked. Stage 1 (section 5) asserts this rather than assuming it, with a spec that restores
+receipts and files a search document before the first apply.
+
+**Pruning.** An entry is dropped when its search is asked again (`forget`), and when the last receipt naming a search
+id leaves `Memo`. That is the `readers` count reaching zero, which already happens in `Memo.counted`; a callback calls
+`agreementReads.forget(Question.Candidate(q))`. The index therefore holds at most the searches that kept receipts or
+the last apply name.
+
+### 2.5 Migration of stored receipts and verdicts
+
+- **Receipts:** none. The stored `reads` ids are unchanged (2.1).
+- **Verdicts:** the change touches `Dependency.scala` and the agreement package, so the `agreement-rules` stamp
+  (`build.sbt`, `IdentityRulesSources.AgreementRoots`) may move. A moved stamp re-decides every stored verdict on the
+  next boot. The owner accepts that cost. If the stamp moves, carrying it is still worth trying first: the change alters
+  which verdicts are re-read, never what a re-read decides. So `scripts/identity-stamp-carry propose` over a recorded
+  whole-corpus what-if showing no take moved can carry it. If that is refused, the stamp is simply bumped.
+- **Feed logs:** in memory, nothing persisted. A rolling deploy starts each worker with an empty log.
+
+## 3. Expected saving
+
+**Estimated, not measured in a prototype.** The perf-agreement lane's in-process mirror probe (DE corpus, budgeted
+stage, 30 ticks with a search filed before each) was not kept: its branch carries only the landed change. Rebuilding it
+in this design lane would have meant production-shaped code in a throwaway branch. Stage 1 below therefore starts by
+committing that probe (`AgreementSearchFilingCost`, `worker/src/it/scala/`, beside `ModelTakeCorrectionCost`), so the
+switch in stage 2 is measured before and after on the same harness.
+
+The estimate below uses the receipts and the filings each search reaches under per-search keys. Each search a
+document filing names is re-read once for every receipt naming it:
+
+| per day | DE | UK | PL | US | ES |
+|---|---:|---:|---:|---:|---:|
+| search filings reaching a receipt's search (root, find, imdbtitles documents) | 474 | 610 | 487 | 226 | 26 |
+| receipt re-reads they cause | 653 | 823 | 645 | 280 | 36 |
+| film filings reaching a search's hit (the hole of 2.2, newly routed) | 531 | 642 | 320 | 323 | 60 |
+| receipt re-reads they cause | 818 | 1,100 | 596 | 434 | 76 |
+| **re-reads a day, per-search keys** | **~1,470** | **~1,920** | **~1,240** | **~710** | **~110** |
+| re-reads a tick today, when a search was filed | ~7.3k (+ takes) | ~7.3k | ~6.5k | ~2.1k | ~0.2k |
+
+On DE, with ~2,860 ticks a day (derived from the lane's 932 GB/day at 326 MB a tick), per-search keys re-read **~0.5
+searches a tick**, against ~8.9k. Each search re-read costs ~8 KB and 10 µs on the mirror probe, so the saving is
+essentially the whole re-read share of a tick:
+
+- **Mirror-probe rates:** ~74 MB and ~87 ms saved per tick with a search filed, so up to ~210 GB and ~250 s a day on
+  DE.
+- **Prod's rate:** a prod tick allocates ~3.6x the probe's (326 vs 90 MB). If the search re-read keeps its ~80% share
+  there, the saving is ~260 MB a tick, which is **most of the 932 GB/day**. The lane's comment says "likely most of
+  prod's remaining ~326 MB/tick". Stage 2's deploy confirms or refutes it from the agreement phase's allocation series.
+
+Fewer version moves (2.3) let more ticks skip the stage, which this estimate does not count.
+
+**Heap bound of the new index** (the memory-budget rule: every new signal gets its bound):
+
+- (document, search) pairs: DE 19,020 root and second level + 10,973 film hits, about 30k; UK about 40k (the
+  largest); PL about 23k; US about 19k; ES about 1.6k.
+- At ≤150 bytes a pair (`ObservationReads` shares one key string per document, and a `Question.Candidate` is held once
+  per question), the cap is **≤6 MB in UK** and ≤5 MB elsewhere.
+- `Memo.readers` grows from one entry to ≤7.2k ids, under 1 MB.
+- The feed's log stays bounded by `FiledAnswerFeed.Kept` (100k entries). The fan-out to several searches per filing is
+  ~2 a day per reaching filing, far from that bound.
+- Stage 1 pins the bound in a `PerformanceBudgets` heap row (`tools.costs`, as `AgreementStandingClusters` pins its
+  allocation).
+
+## 4. Equivalence and risk
+
+The change alters WHICH receipts are re-read, never what a re-read decides: `again` and `stands` are untouched. A take
+can move only if the index misses a route, so that a receipt whose search answer moved is never re-read. The proofs,
+cheapest first:
+
+1. **The dependency-index property** (`DependencyIndexSpec`): after any change, an entry is clean exactly when every
+   dependency still digests as recorded. It is extended with multi-document searches: a hit's film filed, a person
+   filed, a suggestion's find and `imdbtitles` filed, two searches sharing one suggestions document. It also gains the
+   converse, which is the point of the change: a search filed that no receipt names re-reads none. The commit gate's
+   fail-before test is that converse. Today filing search A re-reads a receipt naming only search B; after the change
+   it does not.
+2. **Shadow before switch** (stage 1). With `QueryFiled` still deciding, every apply also computes the per-search
+   filings and counts MISSES: receipts that today's global re-read found MOVED and that the per-search filings would
+   not have reached. This must read zero for a week in all five countries before stage 2. It is the soundness proof on
+   prod's own filings, including the routes this design has not listed.
+3. **The what-if over all five countries** (`scripts/identity-what-if`, whole-corpus, the base vs the switch): no take
+   moves. Its verdict is published, and with it the stamp carry (2.5).
+4. **The drift seeds** (`takes-drift-1|2`, `drift-gate-seeds.tsv`) at head and base. A cost change adds no flip.
+   `IdentityDriftSpec` and `AnswerFeedSpec` name `QueryFiled` today and move to the search ids in the same commit.
+   Under the `driftguards` rule, the drift-harness side carries a capture-replay case proving the replay files searches
+   as the worker does.
+5. **Convergence on main** after landing, as for every identity change. The `identity` area's local tests run in the
+   landing check.
+6. **In prod: full validation stays.** `pass.validating()` re-reads verdicts whole on its budget, and its drift count
+   (`Memo.verified`) must read zero. This is the standing alarm for a missed route after stage 2.
+
+Risks:
+
+- **A missed route.** Some store read of a search goes outside `asking` (a prefetch thread, a `StoredFirstLookups` live
+  ask that files and re-reads), or a document kind is not in the table of 2.2. The shadow count (2) finds it before it
+  decides anything. The defence by construction is that the stage's tracked lookups are the one path its search reads
+  take.
+- **A restart window.** Covered by 2.4 and its spec.
+- **Heap.** Bounded in section 3 and pinned in stage 1.
+- **The feed's multi-valued view** touches every view's reader. The model's own subscription (`subscribe`) is
+  untouched.
+
+## 5. Staged rollout
+
+1. **Measure and shadow** (no take can move).
+   - Commit the in-process probe (`AgreementSearchFilingCost`).
+   - Add the stage's `agreementReads` index, the multi-valued feed view and the shadow MISS counter, a metric with its
+     alert row once proven.
+   - Add the heap budget row and the restart spec.
+   - Deploy, then watch MISSES and heap for a week in all five countries.
+2. **Switch.**
+   - `Dependency.filing` for a `Candidate` becomes its search id.
+   - `FamilyAnswerStore.agreementKeyOf` routes documents through the index; `TmdbReadTracking` keeps a set of
+     searches.
+   - Delete `QueryFiled`. Extend `DependencyIndexSpec`; add the allocation budget row from the probe's after-figure.
+   - Run the what-if over all five countries, then the stamp carry or the bump.
+   - Deploy and compare the agreement phase's s/day and GB/day against today's 7,400 s and 932 GB.
+3. **Clean up.**
+   - Drop the shadow counter.
+   - Rewrite the comments that cite `QueryFiled` (`ClusterVerdicts.stands`, `AgreementCorrections`,
+     `FamilyAnswerStore.agreementKeyOf`).
+   - Update `identity-no-drift.md`'s "One dependency index" pull paragraph, which still cites the shared id.
+
+## Appendix: the probe
+
+A read-only mongosh script over `mongodb://127.0.0.1:28017/kinowo_<cc>_prod_mirror` (PL: `kinowo_prod_mirror`):
+
+1. Every `identity_agreements` document's `reads` ids starting `tmdb|candidates|`: the counts, and readers per search.
+2. Each search's root document: `movie|<lang>|q`; `person|<personName>`; `imdb|/<p>/<URLEncoder(t)>.json`, where `p`
+   is the title's first ASCII letter lowercased, else `x`.
+3. Each IMDb search's suggestion ids as `find|<tt>` and `imdbtitles|<tt>`.
+4. Each root document's `ids` as film hits, and a person search's people with their `directed` / `wrote` films.
+5. The last 7 days of `identity_history` entries `answer:tmdb_queries` and `answer:tmdb_films`, matched against that
+   document -> searches index. The history writer coalesces a document's queued changes into its latest, so these
+   filing counts are a floor.
+
+Its known limits:
+
+- An `Imdb` search's finds' films are not followed to their hits.
+- A suggestion list is not cut to what `ImdbClient.suggested` keeps, so the second-level pairs are an upper bound.
+- The apply's takes' own search reads are not seen.
+
+Stage 1's in-process probe replaces it.
