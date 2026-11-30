@@ -119,6 +119,12 @@ class ShellGateTest(unittest.TestCase):
         self.assertIn(f"KEEP scripts/big\t2026-11-28\t{why}", queue)
         self.assertNotIn("\nscripts/big\t", "\n" + queue)
 
+    def test_a_keeps_why_takes_forty_characters(self) -> None:
+        self.write({"test/resources/shell-keeps.tsv": f"scripts/big\t2026-11-28\t{'w' * 39}\n"})
+        self.assert_refused("THE SHELL KEEPS REFUSED", "<why, 40+ characters>")
+        self.write({"test/resources/shell-keeps.tsv": f"scripts/big\t2026-11-28\t{'w' * 40}\n"})
+        self.assert_passes()
+
     def test_a_tool_named_as_a_self_test_is_held(self) -> None:
         """A `manual` `*-test.sh` with no tool beside it is no test run-script-tests runs: a tool, held (it was
         android/scripts/firebase-test.sh); a `manual` one whose tool lies beside it stays a test."""
