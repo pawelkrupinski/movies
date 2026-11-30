@@ -154,8 +154,8 @@ class CaffeineMovieCache(
       WriteOutcome.Declined("key-held-by-another-film")
     case None => repository.writeFence.writing(id) {
       val clean  = ResidentRecords.withoutZeroRatings(e)
-      val cached = residentShape.of(clean)
       val prior  = resident.held(key)
+      val cached = residentShape.replacing(prior, clean)
       store(key, cached, id)
       // `clean` may carry stripped slots (folds/canonicalize read from the stripped cache);
       // `upsert` re-stitches those from the film's screenings so a full write never deletes them.
@@ -190,7 +190,7 @@ class CaffeineMovieCache(
         val outcome = repository.upsert(id, key, clean)
         if (outcome == WriteOutcome.Written) {
           corpusIndex.keyOf(id).filter(_ != key).foreach(evict)
-          store(key, residentShape.of(clean), id)
+          store(key, residentShape.replacing(resident.held(key), clean), id)
           touch()
         }
         outcome
@@ -273,7 +273,7 @@ class CaffeineMovieCache(
       // screenings-diff has real showtimes.
       Option.unless((u eq current) && !ResidentRecords.carriesZeroRating(current)) {
         val full = ResidentRecords.withoutZeroRatings(u)
-        (residentShape.of(full), full)
+        (residentShape.over(current, full), full)
       }
     } { (id, prior, updated, fullAfter) =>
       // Write-guard by DIGEST: equal non-showtime fields AND equal per-slot showtime digest
@@ -282,7 +282,12 @@ class CaffeineMovieCache(
       // skips the repository entirely: each no-op write would be an `updatedAt`-only
       // `updateOne`, an oplog entry and a change-stream `updateLookup` per row, per pass,
       // the dominant load on the shared-CPU Mongo.
-      ShowtimesDigest.leanEqual(fullAfter, prior) || writeThrough(key, id, prior, updated, prior, fullAfter)
+      // Guard and write narrowed to the slots the updater handed back as other objects than the resident row's, as
+      // `putSlotsIfPresent` narrows them: every comparison and diff is per source, and a slot it hands back as held
+      // differs in none. A rating write of a US wide release compared and diffed all of its 3,000+ slots.
+      val moved = ResidentRecords.movedSources(prior, fullAfter)
+      LeanRecords.equalAt(fullAfter, prior, moved) ||
+        writeThrough(key, id, prior, updated, LeanRecords.only(prior, moved), LeanRecords.only(fullAfter, moved))
     }
 
   /** The read-modify-write both [[putIfPresent]] and [[putSlotsIfPresent]] make of a resident row.

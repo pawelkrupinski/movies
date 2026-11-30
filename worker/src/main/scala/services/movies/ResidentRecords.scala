@@ -1,7 +1,7 @@
 package services.movies
 
 import models.{LeanRecords, StringPool}
-import models.{MovieRecord, SourceData, ShowtimesDigest}
+import models.{MovieRecord, Source, SourceData, ShowtimesDigest}
 /** How [[CaffeineMovieCache]] shapes a row to hold it resident: its slots' showtimes stripped while
  *  `screenings` holds them (`stripShowtimes`), and every string a slot repeats across cinemas taken
  *  from the one `stringPool` — keeping, wherever a slot reads as the one already held, that very
@@ -19,6 +19,11 @@ private[movies] final class ResidentRecords(stripShowtimes: () => Boolean, strin
     val pooled = stringPool.slot(lean)
     if (ResidentRecords.pooledAlike(pooled, lean)) lean else pooled
   }
+
+  /** [[of]] of `r`, the row that replaces `held` (what the cache holds at its key, if anything): [[over]] it, so only the
+   *  slots `r` does not share with it are shaped. A rating or projection write of a US wide release hands back nearly
+   *  all of its 3,000+ slots as held; shaping them all again took 15-60 ms and 25-120 MB a write. */
+  def replacing(held: Option[MovieRecord], r: MovieRecord): MovieRecord = held.fold(of(r))(over(_, r))
 
   /** [[of]] of `read`, a change-stream read of a film the cache holds as `held`: each slot that reads as the held
    *  one ([[kept]]) is the held object, and a read alike in every field and slot is `held` itself. */
@@ -59,6 +64,12 @@ private[movies] object ResidentRecords {
     filmwebRating  = e.filmwebRating.filter(_ > 0.0),
     rottenTomatoes = e.rottenTomatoes.filter(_ > 0)
   )
+
+  /** The sources at which `after` holds another slot object than `before` does, or none where it held one: every source
+   *  a per-source comparison or diff of the two can find a difference at. */
+  def movedSources(before: MovieRecord, after: MovieRecord): Set[Source] =
+    (after.data.iterator.collect { case (source, slot) if !before.data.get(source).exists(_ eq slot) => source } ++
+      before.data.keysIterator.filterNot(after.data.contains)).toSet
 
   /** Would [[withoutZeroRatings]] change `e`? */
   def carriesZeroRating(e: MovieRecord): Boolean =

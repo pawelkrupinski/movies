@@ -88,6 +88,32 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.4)
   }
 
+  // A rating write hands back every slot of the row as it holds them; compared and diffed whole, a rating write of a US
+  // wide release (3,000+ slots) took 23-40 ms and 13-17 MB in the cache alone (the mirror's widest films, 2026-11-30).
+  it should "compare and hand the repository only the slots a putIfPresent write moved" in {
+    final class DiffedSlots extends InMemoryMovieRepository(normalizer = titleNormalizer) {
+      val handed = scala.collection.mutable.ArrayBuffer.empty[(Int, Int)]
+      override def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
+        handed += ((before.data.size, after.data.size)); super.updateIfPresent(film, key, before, after)
+      }
+    }
+    val repository = new DiffedSlots
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val key   = cache.keyOf("Wide Release", Some(2026))
+    val venues: Seq[Source] = Cinema.all.take(500)
+    cache.put(key, mkEnrichment("tt-wide", rating = Some(7.0)).copy(data =
+      venues.map(v => v -> SourceData(title = Some("Wide Release"), director = Seq("Jan Nowak"))).toMap))
+
+    cache.putIfPresent(key, _.copy(imdbRating = Some(7.5))) shouldBe true
+    cache.putIfPresent(key, r => r.copy(data = r.data.updated(venues.head, SourceData(title = Some("Wide Release 3D"))))) shouldBe true
+    cache.putIfPresent(key, r => r.copy(data = r.data - venues.last)) shouldBe true
+    repository.handed.toSeq shouldBe Seq((0, 0), (1, 1), (1, 0))
+    val stored = repository.findAll().find(_.id == cache.idOf(key).get).get.record
+    stored.imdbRating shouldBe Some(7.5)
+    stored.data.size shouldBe 499
+    stored.data(venues.head).title shouldBe Some("Wide Release 3D")
+  }
+
   // rehydrate(): reload from repository. Boot-time hydration goes through the same
   // method, so we cover the on-demand admin-endpoint behaviour here:
   // (a) in-memory rows that aren't in Mongo get dropped, (b) repository-side edits
