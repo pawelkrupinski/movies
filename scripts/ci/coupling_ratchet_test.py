@@ -21,8 +21,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 TOOL = os.environ.get("COUPLING_RATCHET_UNDER_TEST") or os.path.join(HERE, "coupling_ratchet.py")
 BASELINE = "test/resources/coupling-baseline.tsv"
 LAYERS = "test/resources/coupling-layers.tsv"
@@ -77,29 +77,15 @@ class RatchetHarness(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.base = self.commit({BASELINE: ROWS, LAYERS: LAYER_ROWS, EXEMPTIONS: EXEMPTION_ROWS}, "base")
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files, message):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            if text is None:
-                os.remove(full)
-                continue
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_files(self.repo, files, message)
 
     def check(self, current, rng=None, edges=None, fanouts=None, collaborators=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -465,7 +451,7 @@ class CouplingRatchetTest(RatchetHarness):
 
     def test_a_dropped_allow_row_needs_no_trailer(self):
         self.commit({LAYERS: LAYER_ROWS + "allow\tmodels->services\tx\n"}, "allow\n\nCoupling: once")
-        mid = self.scratch("scratch_git", "rev-parse", "HEAD")
+        mid = scratch_git(self.repo, "rev-parse", "HEAD")
         head = self.commit({LAYERS: LAYER_ROWS}, "cut it")
         self.assert_passes(ROWS, rng=f"{mid}..{head}")
 
@@ -1021,7 +1007,7 @@ class SplitCheckTest(RatchetHarness):
 
     def test_the_check_leaves_the_index_and_refs_untouched(self):
         self.uncommitted_split()
-        status = lambda: self.scratch("scratch_git", "status", "--porcelain") + self.scratch("scratch_git", "rev-parse", "HEAD")
+        status = lambda: scratch_git(self.repo, "status", "--porcelain") + scratch_git(self.repo, "rev-parse", "HEAD")
         before = status()
         self.split_check(split_rows(f"fanout\t{PLANNER}\t17", f"fanout\t{PASS}\t11"), self.VALID, "SweepPlanner", "SweepPass")
         self.assertEqual(before, status())
@@ -1132,16 +1118,15 @@ class DistanceCeilingTest(RatchetHarness):
         # regen checks main's side out and runs --update over the combined code: every side's ceiling is read
         self.commit({BASELINE: split_rows(sweeper=36, readmodel_distance=30) + cap("services.readmodel", 32) + "\n"},
                     "a ceiling")
-        self.scratch("scratch_git", "checkout", "-qb", "change")
+        scratch_git(self.repo, "checkout", "-qb", "change")
         change = self.commit({BASELINE: split_rows(sweeper=36, readmodel_distance=28) + cap("services.readmodel", 30) + "\n"},
                              "the change lowers it")
-        self.scratch("scratch_git", "checkout", "-q", "main")
+        scratch_git(self.repo, "checkout", "-q", "main")
         self.commit({BASELINE: split_rows(sweeper=36, readmodel_distance=29) + cap("services.readmodel", 31) + "\n"},
                     "main lowers it")
-        picked = subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" cherry-pick "$3"', "_", SCRATCH_GIT, self.repo, change],
-                                capture_output=True, text=True)
-        self.assertNotEqual(0, picked.returncode, "the pick must conflict in the baseline")
-        self.scratch("scratch_git", "checkout", "--ours", "--", BASELINE)
+        with self.assertRaises(subprocess.CalledProcessError, msg="the pick must conflict in the baseline"):
+            scratch_git(self.repo, "cherry-pick", change)
+        scratch_git(self.repo, "checkout", "--ours", "--", BASELINE)
         written = self.update(split_rows(sweeper=36, readmodel_distance=29))  # the combined code measures main's 29
         self.assertIn(cap("services.readmodel", 30), written)
         self.assertNotIn(cap("services.readmodel", 31), written)

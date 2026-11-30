@@ -16,7 +16,8 @@ TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "population_walk
 SLICE = "drift-slices/uk/poole-hen-0a1b2c3d"
 # the tool's own git, in a scratch repository: never a hook's exported GIT_DIR
 NO_GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-SCRATCH_GIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scratch-git.sh")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
 
 def candidate(directory, slice_name, head=(), known=()):
@@ -191,19 +192,14 @@ class Brought(unittest.TestCase):
         os.makedirs(os.path.join(self.fx, "drift-slices", "uk", "kept-1"))
         self.write("drift-slices/uk/kept-1/slice.json", "{}")
         self.write("identity-flip-backlog.tsv", "kind\tcountry\tseed\tslice\tvenue\trawTitle\n")
-        self.scratch("scratch_repo", "-q")
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+        scratch_repo(self.repo)
+        scratch_git(self.repo, "add", "-A")
+        scratch_git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
         self.cands = os.path.join(self.tmp.name, "cands")
         os.makedirs(self.cands)
 
     def tearDown(self):
         self.tmp.cleanup()
-
-    def scratch(self, helper, *args):
-        """scripts/scratch-git.sh's isolating helpers: a raw git would inherit a hook's GIT_DIR."""
-        subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                       check=True, capture_output=True, text=True)
 
     def write(self, rel, text):
         path = os.path.join(self.fx, rel)

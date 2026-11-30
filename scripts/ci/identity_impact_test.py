@@ -23,29 +23,26 @@ def row(rid, countries="", cinema="", pattern="x"):
     return f"{rid}\t{kind}\t{cinema}\t{countries}\t\tjunk\t\t{pattern}\t\t\t[]\n"
 
 
-SCRATCH_GIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
 
 class ScratchRepo:
-    """A scratch repository made through scripts/scratch-git.sh -- never a raw git, which under the pre-push hook inherits
+    """A scratch repository made through cli_harness' scratch_git -- never a raw git, which under the pre-push hook inherits
     its GIT_DIR and writes into the repository every worktree shares -- for the CLI's black-box case."""
 
     def __init__(self, base, head):
         self.dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.path)
         self.base = self.commit(base)
         self.head = self.commit(head)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.path, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files):
         write_tree(self.path, files)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-q", "--allow-empty", "-m", "c")
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        scratch_git(self.path, "add", "-A")
+        scratch_git(self.path, "commit", "-q", "--allow-empty", "-m", "c")
+        return scratch_git(self.path, "rev-parse", "HEAD")
 
 
 def write_tree(root, files):

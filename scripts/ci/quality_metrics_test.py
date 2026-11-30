@@ -8,7 +8,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,9 +15,10 @@ from typing import Dict, List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
 sys.path.insert(0, HERE)
 import quality_metrics as qm  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
 PY_BASELINE = """# header
 limit\tcognitive\t10
@@ -50,16 +50,10 @@ LOCATORS = 'FROZEN = {"clock.wire_clock": "why"}\nREADER_CEILINGS = {"clock.wire
 
 
 class Scratch:
-    """A throwaway repository (scripts/scratch-git.sh: no GIT_* variable or user config reaches it)."""
+    """A throwaway repository (cli_harness' scratch_git: no GIT_* variable or user config reaches it)."""
 
     def __init__(self, root: str) -> None:
-        self.root = root
-        self.run("scratch_repo", "-q")
-
-    def run(self, helper: str, *args: str, stamp: str = "") -> str:
-        script = '. "$1"; [ -z "$STAMP" ] || export GIT_COMMITTER_DATE="$STAMP"; "$2" "$3" "${@:4}"'
-        return subprocess.run(["bash", "-c", script, "_", SCRATCH_GIT, helper, self.root, *args], check=True,
-                              capture_output=True, text=True, env=dict(os.environ, STAMP=stamp)).stdout.strip()
+        self.root = scratch_repo(root)
 
     def commit(self, files: Dict[str, str], stamp: str) -> None:
         for path, text in files.items():
@@ -67,8 +61,8 @@ class Scratch:
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "w") as handle:
                 handle.write(text)
-        self.run("scratch_git", "add", "-A")
-        self.run("scratch_git", "commit", "-qm", "at " + stamp, stamp=stamp)
+        scratch_git(self.root, "add", "-A")
+        scratch_git(self.root, "commit", "-qm", "at " + stamp, extra={"GIT_COMMITTER_DATE": stamp})
 
 
 def printed(*argv: str) -> List[str]:

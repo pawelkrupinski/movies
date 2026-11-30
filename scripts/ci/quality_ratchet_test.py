@@ -16,8 +16,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 TOOL = os.environ.get("QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "quality_ratchet.py")
 COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
@@ -51,26 +51,15 @@ class QualityRatchetTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS}, "base")
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files, message):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_files(self.repo, files, message)
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -151,12 +140,12 @@ class QualityRatchetTest(unittest.TestCase):
         self.commit({self.A_OLD: self.A_SOURCE, "a/src/main/scala/B.scala": "object B\n"}, "the sources")
         if new_text is None:
             os.makedirs(os.path.dirname(os.path.join(self.repo, self.A_NEW)), exist_ok=True)
-            self.scratch("scratch_git", "mv", self.A_OLD, self.A_NEW)
-            self.scratch("scratch_git", "commit", "-qm", "move A to package x")
+            scratch_git(self.repo, "mv", self.A_OLD, self.A_NEW)
+            scratch_git(self.repo, "commit", "-qm", "move A to package x")
         else:
             os.remove(os.path.join(self.repo, self.A_OLD))
             self.commit({self.A_NEW: new_text}, "drop A, write another A in package x")
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return scratch_git(self.repo, "rev-parse", "HEAD")
 
     def test_a_source_moved_to_another_package_keeps_its_rows(self):
         self.move_a()

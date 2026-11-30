@@ -12,7 +12,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "pure_move_check.py")
-SCRATCH_GIT = os.path.join(HERE, "scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 # the tool reads its repository with every GIT_* variable dropped: under the pre-push hook a GIT_DIR would point it at
 # the shared repository, not the scratch one
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -55,19 +56,15 @@ common/src/main/scala/tools/Other.scala
 
 
 class Repo:
-    """A throwaway repository, made and committed to through scripts/scratch-git.sh, never a raw git (which under the
+    """A throwaway repository, made and committed to through cli_harness' scratch_git, never a raw git (which under the
     pre-push hook inherits its GIT_DIR and writes into the repository every worktree shares)."""
 
     def __init__(self, root: str):
         self.root = root
-        self.scratch("scratch_repo", "-q")
-
-    def scratch(self, helper: str, *args: str) -> str:
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.root, *args],
-                              check=True, capture_output=True, text=True).stdout
+        scratch_repo(self.root)
 
     def git(self, *args: str) -> str:
-        return self.scratch("scratch_git", *args)
+        return scratch_git(self.root, *args)
 
     def write(self, path: str, text: str):
         full = os.path.join(self.root, path)

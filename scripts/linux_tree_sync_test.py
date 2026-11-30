@@ -10,20 +10,17 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(pathlib.Path(__file__).with_name("lib")))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+
 SCRIPT = pathlib.Path(__file__).with_name("linux-tree-sync.py")
-SCRATCH_GIT = pathlib.Path(__file__).with_name("scratch-git.sh")
 # under the pre-push hook a GIT_DIR would point the tool at the shared repository, not the scratch one
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def scratch(helper, repo, *args):
-    """scripts/scratch-git.sh's helpers, never a raw git (SharedMachineStateLintSpec)."""
-    subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", str(SCRATCH_GIT), helper, str(repo), *args],
-                   check=True, capture_output=True, text=True)
-
-
 def git(repo, *args):
-    scratch("scratch_git", repo, *args)
+    """cli_harness' scratch_git, never a raw git (SharedMachineStateLintSpec)."""
+    scratch_git(str(repo), *args)
 
 
 def sync(root, dest):
@@ -39,7 +36,7 @@ class LinuxTreeSyncTest(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.repo, self.dest = self.tmp / "repo", self.tmp / "slot"
-        scratch("scratch_repo", self.repo, "-q")
+        scratch_repo(str(self.repo))
         (self.repo / "scripts").mkdir()
         (self.repo / "scripts/a.sh").write_text("echo a\n")
         (self.repo / "scripts/a.sh").chmod(0o755)

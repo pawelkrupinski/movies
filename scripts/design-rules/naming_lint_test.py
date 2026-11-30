@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
 TOOL = os.environ.get("NAMING_LINT_UNDER_TEST") or os.path.join(HERE, "naming_lint.py")
 
 DIR = "worker/src/main/scala/services/sweeps"
@@ -28,26 +28,15 @@ class NamingLintTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.git("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.base = self.commit({"README": "x\n"}, "base")
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def git(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files, message):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        self.git("scratch_git", "add", "-A")
-        self.git("scratch_git", "commit", "-qm", message)
-        return self.git("scratch_git", "rev-parse", "HEAD")
+        return commit_files(self.repo, files, message)
 
     def lint(self, *ranges, tool=TOOL):
         args = [sys.executable, "-I", "-B", tool, "check", "--root", self.repo]

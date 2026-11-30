@@ -5,7 +5,6 @@ identity_measure does -- and --verify names a take the selection missed."""
 
 import io
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import identity_what_if as w  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
 ACCEPTANCE = """package services.identity
 
@@ -50,17 +50,14 @@ object Projection {
 ROOTS = "definition\tpatterns\twhy\nsoleWorkWhy\taccept:sole-work refused:sole-work:*\tthe rule\n"
 
 
-SCRATCH_GIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts/scratch-git.sh")
-
-
 class Repo:
     """A throwaway repository holding an identity source, its caller and a worker caller, with one commit to change --
-    made through scripts/scratch-git.sh, never a raw git, which under the pre-push hook inherits its GIT_DIR and writes
+    made through cli_harness' scratch_git, never a raw git, which under the pre-push hook inherits its GIT_DIR and writes
     into the repository every worktree shares (the tool's own reads run with every GIT_* variable dropped, setUp)."""
 
     def __init__(self, root):
         self.root = root
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.root)
         self.write("identity/src/main/scala/services/identity/AcceptanceRules.scala", ACCEPTANCE)
         self.write("identity/src/main/scala/services/identity/Resolver.scala", RESOLVER)
         self.write("worker/src/main/scala/services/identity/Projection.scala", WORKER)
@@ -69,12 +66,8 @@ class Repo:
         with open(os.path.join(root, "roots.tsv"), "w", encoding="utf-8") as f:
             f.write(ROOTS)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.root, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def git(self, *args):
-        return self.scratch("scratch_git", *args)
+        return scratch_git(self.root, *args)
 
     def write(self, path, text):
         full = os.path.join(self.root, path)

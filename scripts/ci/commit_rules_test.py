@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""commit_rules.py over a scratch repository (scripts/scratch-git.sh).
+"""commit_rules.py over a scratch repository (cli_harness' scratch_git).
 
 allowlists: an allow-list row lands only at a check's birth (`New-Check:`), each such row TEMPORARY with an owner and
 when it goes; otherwise a list only shrinks, and the known-flips baseline only shrinks, whatever the trailers.
@@ -18,7 +18,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_all, scratch_git, scratch_repo  # noqa: E402
 TOOL_PATH = "scripts/ci/commit_rules.py"
 sys.path.insert(0, os.path.join(ROOT, "scripts/lib"))
 from harness import sandbox_closure  # noqa: E402
@@ -40,7 +41,7 @@ class RatchetTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.base = self.commit({".github/allow-lists.txt": f"# the registry\n{LIST}\n", LIST: HEAD,
                                  "other-allow.tsv": HEAD, ".github/identity-drift-gate-paths.txt": GATE}, "base")
 
@@ -48,28 +49,20 @@ class RatchetTest(unittest.TestCase):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files, message):
         for path, text in files.items():
             full = os.path.join(self.repo, path)
             os.makedirs(os.path.dirname(full) or self.repo, exist_ok=True)
             with open(full, "w") as f:
                 f.write(text)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_all(self.repo, message)
 
     def commit_bytes(self, path, data, message):
         full = os.path.join(self.repo, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "wb") as f:
             f.write(data)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_all(self.repo, message)
 
     def run_rules(self, rule_set, rng, tool=TOOL):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -192,7 +185,7 @@ class RatchetTest(unittest.TestCase):
             rc, err = self.ratchet(f"{reg}..{head}")
             self.assertEqual(1, rc, message)
             self.assertIn("only shrinks", err)
-            self.scratch("scratch_git", "reset", "-q", "--hard", reg)
+            scratch_git(self.repo, "reset", "-q", "--hard", reg)
 
     def test_the_explorers_filing_adds_drift_rows_to_the_backlog_with_their_seeds_alone(self):
         # 2026-11-04: the nightly explorer finds a flip main shows on a seed the gate did not replay; agentctl files it
@@ -209,7 +202,7 @@ class RatchetTest(unittest.TestCase):
             head = self.commit(files, "Drift explorer: file a flip")
             rc, err = self.ratchet(f"{reg}..{head}")
             self.assertEqual(0 if ok else 1, rc, (files.keys(), err))
-            self.scratch("scratch_git", "reset", "-q", "--hard", reg)
+            scratch_git(self.repo, "reset", "-q", "--hard", reg)
 
     def test_the_owners_named_decision_baselines_a_flip(self):
         # the owner, 2026-11-02: CinemaxX Dammtor/Raschplatz "Titans", inherent to which listings are present, baselined
@@ -224,7 +217,7 @@ class RatchetTest(unittest.TestCase):
             head = self.commit({BASELINE: BHEAD + BROW + row}, message)
             rc, err = self.ratchet(f"{reg}..{head}")
             self.assertEqual(0 if ok else 1, rc, f"{message}: {err}")
-            self.scratch("scratch_git", "reset", "-q", "--hard", reg)
+            scratch_git(self.repo, "reset", "-q", "--hard", reg)
 
     def test_a_flip_is_struck_only_by_the_owners_named_decision(self):
         # the owner, 2026-11-09: the DE "Titans" flips are an input artefact (a phantom feed), struck from the backlog
@@ -241,7 +234,7 @@ class RatchetTest(unittest.TestCase):
             head = self.commit(files, message)
             rc, err = self.ratchet(f"{reg}..{head}")
             self.assertEqual(0 if ok else 1, rc, f"{message}: {err}")
-            self.scratch("scratch_git", "reset", "-q", "--hard", reg)
+            scratch_git(self.repo, "reset", "-q", "--hard", reg)
 
     def test_a_tightened_checks_birth_baselines_what_it_finds(self):
         # the owner, 2026-10-30: a229501a7's precise `none` revealed flips the blind predicate hid -- baselined at its birth
@@ -297,15 +290,15 @@ class RatchetTest(unittest.TestCase):
     def test_a_row_added_while_resolving_a_merge_is_judged(self):
         # diff-tree prints nothing for a merge: the rows its resolution added went unjudged
         base = self.commit({"a.txt": "a\n"}, "base")
-        self.scratch("scratch_git", "checkout", "-q", "-b", "side")
+        scratch_git(self.repo, "checkout", "-q", "-b", "side")
         self.commit({"side.txt": "side\n"}, "side")
-        self.scratch("scratch_git", "checkout", "-q", "-")
+        scratch_git(self.repo, "checkout", "-q", "-")
         self.commit({"a.txt": "b\n"}, "main moves")
-        self.scratch("scratch_git", "merge", "-q", "--no-ff", "--no-commit", "side")
+        scratch_git(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
         with open(os.path.join(self.repo, LIST), "a") as f:
             f.write("de\t*\tCAMOUFLAGE\tlooks intended\n")
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", "merge, listing a flip")
+        scratch_git(self.repo, "add", "-A")
+        scratch_git(self.repo, "commit", "-qm", "merge, listing a flip")
         rc, err = self.ratchet(f"{base}..HEAD")
         self.assertEqual(1, rc, err)
         self.assertIn("only shrinks", err)
@@ -340,10 +333,10 @@ class RatchetTest(unittest.TestCase):
 
     def test_a_red_fix_reverting_the_rule_change_that_caused_the_red_passes(self):
         caused = self.commit({"common/src/main/resources/title-rules.tsv": "row\n"}, "Title rules: a row")
-        self.scratch("scratch_git", "revert", "--no-edit", caused)
-        self.scratch("scratch_git", "commit", "--amend", "-qm",
+        scratch_git(self.repo, "revert", "--no-edit", caused)
+        scratch_git(self.repo, "commit", "--amend", "-qm",
                      f"Revert \"Title rules: a row\"\n\nThis reverts commit {caused}.\n\nFixes-Red: 2409")
-        head = self.scratch("scratch_git", "rev-parse", "HEAD")
+        head = scratch_git(self.repo, "rev-parse", "HEAD")
         self.assertEqual(0, self.guards(f"{caused}..{head}"))
 
     def test_a_red_fix_calling_itself_a_revert_but_adding_a_rule_row_fails(self):

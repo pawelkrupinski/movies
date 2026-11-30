@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from harness import cli_harness  # noqa: E402
 import identity_stamp_carry as stamp_carry  # noqa: E402
-from pure_move_check_test import CLEAN_ENV, FOO, SCRATCH_GIT, FOO_PATH, NEW_FOO_PATH, SIBLING, USER, Repo  # noqa: E402
+from pure_move_check_test import CLEAN_ENV, FOO, FOO_PATH, NEW_FOO_PATH, SIBLING, USER, Repo  # noqa: E402
 
 TABLE = "test/resources/identity-stamp-carry.tsv"
 STAMPS = ("identity-rules", "venue-slot", "agreement-rules")
@@ -693,9 +693,10 @@ class StampCarryTest(unittest.TestCase):
             return f.read()
 
     def patch_id(self, base: str, head: str) -> str:
+        scratch = os.path.join(HERE, "scratch-git.sh")
         # through the isolating helper, as every git of a test (scripts/scratch-git.sh): patch-id reads the diff on stdin
         return subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" diff --binary "$3" "$4" | scratch_git "$2" patch-id --stable',
-                               "_", SCRATCH_GIT, self.repo.root, base, head],
+                               "_", scratch, self.repo.root, base, head],
                               check=True, capture_output=True, text=True).stdout.split()[0]
 
     def what_if_row(self, stamp: str, base: str, head: str) -> str:

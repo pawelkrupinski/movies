@@ -15,8 +15,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 TOOL = os.environ.get("JS_QUALITY_RATCHET_UNDER_TEST") or os.path.join(HERE, "js_quality_ratchet.py")
 BASELINE = "test/resources/js-quality-baseline.tsv"
 WEB = "web/src/main/assets/js"
@@ -56,26 +56,15 @@ class JsQualityRatchetTest(unittest.TestCase):
         self.areas = os.path.join(self.dir.name, "ratchet-areas.tsv")
         with open(self.areas, "w") as f:
             f.write(AREAS)
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.base = self.commit({BASELINE: ROWS}, "base")
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, files, message):
-        for path, text in files.items():
-            full = os.path.join(self.repo, path)
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            with open(full, "w") as f:
-                f.write(text)
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_files(self.repo, files, message)
 
     def run_tool(self, command, current, *extra):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -180,8 +169,8 @@ class JsQualityRatchetTest(unittest.TestCase):
         """a.js added, then renamed to moved.js by git (content unchanged): the base the rename tests start from."""
         body = "".join(f"const line{i} = {i};\n" for i in range(40))
         self.commit({f"{WEB}/a.js": body}, "add a.js")
-        self.scratch("scratch_git", "mv", f"{WEB}/a.js", f"{WEB}/moved.js")
-        self.scratch("scratch_git", "commit", "-qm", "move a.js")
+        scratch_git(self.repo, "mv", f"{WEB}/a.js", f"{WEB}/moved.js")
+        scratch_git(self.repo, "commit", "-qm", "move a.js")
 
     def test_a_row_follows_its_file_renamed_at_the_same_value(self):
         self.move_a_js()

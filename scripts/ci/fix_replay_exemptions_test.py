@@ -12,8 +12,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import commit_all, scratch_repo  # noqa: E402
 TOOL = os.path.join(HERE, "fix_replay_exemptions.py")
 
 CO = "Co-Authored-By: A <a@b.c>"
@@ -25,23 +25,17 @@ class ExemptionsTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.commit("base")
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def commit(self, message):
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
             f.write("x\n")
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", message)
-        return self.scratch("scratch_git", "rev-parse", "HEAD")
+        return commit_all(self.repo, message)
 
     def report(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}

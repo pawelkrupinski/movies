@@ -6,7 +6,6 @@ Stryker's JSON (killed, survived, not covered, a timeout killed, a mutant outsid
 
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,19 +13,16 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import touched_methods  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from harness.cli_harness import scratch_git  # noqa: E402
 
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 GENRES = "scrapers/src/main/scala/services/cinemas/Genres.scala"
 
 
-SCRATCH_GIT = os.path.join(HERE, "scratch-git.sh")
-
-
 def git(repo, *args):
-    """scripts/scratch-git.sh's scratch_git, never a raw git (SharedMachineStateLintSpec)."""
-    return subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" "${@:3}"', "_", SCRATCH_GIT, repo,
-                           "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-                          check=True, capture_output=True, text=True).stdout.strip()
+    """cli_harness' scratch_git, never a raw git (SharedMachineStateLintSpec)."""
+    return scratch_git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", *args)
 
 
 def write(repo, path, text):

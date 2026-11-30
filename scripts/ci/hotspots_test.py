@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 TOOL = os.path.join(HERE, "hotspots.py")
 
 A = "worker/src/main/scala/a/A.scala"
@@ -26,16 +26,12 @@ class HotspotsTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.n = 0
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
-
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
 
     def touch(self, *paths, lines=1):
         self.n += 1
@@ -44,8 +40,8 @@ class HotspotsTest(unittest.TestCase):
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "a") as f:
                 f.write("".join(f"// {self.n}.{i}\n" for i in range(lines)))
-        self.scratch("scratch_git", "add", "-A")
-        self.scratch("scratch_git", "commit", "-qm", f"change {self.n}")
+        scratch_git(self.repo, "add", "-A")
+        scratch_git(self.repo, "commit", "-qm", f"change {self.n}")
 
     def run_tool(self, files, *extra):
         path = os.path.join(self.dir.name, "files.tsv")

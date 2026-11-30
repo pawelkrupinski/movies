@@ -18,6 +18,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convergence_reuse as reuse  # noqa: E402
 import tool_git  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 with open(os.path.join(ROOT, reuse.WORKFLOW)) as f:
@@ -411,11 +413,8 @@ class RotatingSeedsTest(unittest.TestCase):
         self.assertEqual(facts["drift_seeds_from"], "2821")
 
 
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
-
-
 class KeyTest(unittest.TestCase):
-    """Over a scratch repository made through scripts/scratch-git.sh -- never a raw git, which under the pre-push hook
+    """Over a scratch repository made through cli_harness' scratch_git -- never a raw git, which under the pre-push hook
     inherits its GIT_DIR and writes into the repository every worktree shares. key() reads it with every GIT_* variable
     of this process dropped, for the same reason."""
 
@@ -423,18 +422,14 @@ class KeyTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
 
     def tearDown(self):
         self.dir.cleanup()
         os.environ.update(self.saved)
 
-    def scratch(self, helper, *args):
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
     def git(self, *args):
-        return self.scratch("scratch_git", *args)
+        return scratch_git(self.repo, *args)
 
     def commit(self, files):
         for path, text in files.items():

@@ -233,14 +233,44 @@ def usage_seconds(usage: Sequence[str]) -> Tuple[int, int]:
     return int(usage[usage.index("--cpu") + 1]), int(usage[usage.index("--wall") + 1])
 
 
-def scratch_git(repo: str, *args: str) -> str:
+def scratch_git(repo: str, *args: str, extra: Optional[Mapping[str, Optional[str]]] = None) -> str:
     """git in a scratch repository, isolated as a tool's is (scratch-git.sh's scratch_git), its stdout stripped: for
-    what a case class shares (a repository made once in setUpClass) as for ToolCase.git."""
+    what a case class shares (a repository made once in setUpClass) as for ToolCase.git. `extra` goes over the
+    isolation (a fixed GIT_COMMITTER_DATE)."""
     if (os.path.realpath(repo) + os.sep).startswith(ROOT + os.sep):
         raise AssertionError(f"refusing {repo}: it is inside this checkout, not a scratch repository")
-    done = subprocess.run(["git", "-C", repo, *args], env=isolated_env(os.environ), check=True,
+    done = subprocess.run(["git", "-C", repo, *args], env=isolated_env(os.environ, extra), check=True,
                           capture_output=True, text=True)
     return done.stdout.strip()
+
+
+def scratch_repo(repo: str, *init_args: str) -> str:
+    """`repo` made and a scratch repository initialised in it (scratch-git.sh's scratch_repo; extra `git init` flags
+    may follow: --bare, -b main); its path."""
+    os.makedirs(repo, exist_ok=True)
+    scratch_git(repo, "init", "-q", *init_args)
+    return repo
+
+
+def commit_all(repo: str, message: str) -> str:
+    """Every change in the scratch repository committed: the commit's sha."""
+    scratch_git(repo, "add", "-A")
+    scratch_git(repo, "commit", "-q", "-m", message)
+    return scratch_git(repo, "rev-parse", "HEAD")
+
+
+def commit_files(repo: str, files: Mapping[str, Optional[str]], message: str) -> str:
+    """Each `path: text` of `files` written under the scratch repository (parents made; a None text removes the file),
+    and every change committed: the commit's sha."""
+    for path, text in files.items():
+        full = os.path.join(repo, path)
+        if text is None:
+            os.remove(full)
+            continue
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as f:
+            f.write(text)
+    return commit_all(repo, message)
 
 
 class ToolCase(unittest.TestCase):
@@ -288,16 +318,11 @@ class ToolCase(unittest.TestCase):
         return scratch_git(repo, *args)
 
     def repo(self, relative: str, *init_args: str) -> str:
-        full = self.path(relative)
-        os.makedirs(full, exist_ok=True)
-        self.git(full, "init", "-q", *init_args)
-        return full
+        return scratch_repo(self.path(relative), *init_args)
 
     def commit_tree(self, repo: str, message: str) -> str:
         """Every change in the scratch repository committed: the commit's sha."""
-        self.git(repo, "add", "-A")
-        self.git(repo, "commit", "-q", "-m", message)
-        return self.git(repo, "rev-parse", "HEAD")
+        return commit_all(repo, message)
 
     def copy_scripts(self, relative: str) -> None:
         """This checkout's scripts/*.py and *.sh, and scripts/ci's and scripts/lib's (its packages too), into

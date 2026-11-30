@@ -16,7 +16,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(HERE, "harness_aa.py")
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(HERE, "../lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 HARNESS = "scripts/ci/identity-drift-check.sh"
 
 
@@ -26,20 +27,15 @@ class HarnessAaTest(unittest.TestCase):
         self.repo = os.path.join(self.dir.name, "repo")
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
-        self.scratch("scratch_repo", "-q")
+        scratch_repo(self.repo)
         self.paths = self.write(".github/harness-aa-paths.txt", f"# the harness\n{HARNESS}\nworker/src/test/scala/scripts/IdentityDrift.scala\n")
         self.base = self.commit({"README": "r\n"}, "base")
 
     def tearDown(self):
         self.dir.cleanup()
 
-    def scratch(self, helper, *args):
-        """git through scripts/scratch-git.sh, never a raw git (a hook's GIT_DIR would point it at the shared clone)."""
-        return subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, self.repo, *args],
-                              env=self.env, check=True, capture_output=True, text=True).stdout.strip()
-
     def git(self, *args):
-        return self.scratch("scratch_git", *args)
+        return scratch_git(self.repo, *args)
 
     def write(self, path, text):
         full = os.path.join(self.repo, path)

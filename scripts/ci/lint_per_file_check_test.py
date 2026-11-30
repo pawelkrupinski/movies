@@ -6,13 +6,14 @@ copy of the tool."""
 
 import importlib.util
 import os
-import subprocess
+import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 TOOL = os.environ.get("LINT_PER_FILE_CHECK_UNDER_TEST") or os.path.join(HERE, "lint_per_file_check.py")
 spec = importlib.util.spec_from_file_location("lint_per_file_check", TOOL)
 T = importlib.util.module_from_spec(spec)
@@ -40,13 +41,7 @@ class LintPerFileCheckTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        subprocess.run(["bash", "-c", '. "$1"; scratch_repo "$2" -q', "_", SCRATCH_GIT, self.repo], check=True)
-        for path, text in FILES.items():
-            os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
-            with open(os.path.join(self.repo, path), "w") as f:
-                f.write(text)
-        subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" add -A && scratch_git "$2" commit -qm base', "_",
-                        SCRATCH_GIT, self.repo], check=True)
+        commit_files(scratch_repo(self.repo), FILES, "base")
         self.cwd = os.getcwd()
         os.chdir(self.repo)
 
@@ -61,8 +56,7 @@ class LintPerFileCheckTest(unittest.TestCase):
 
     def test_a_lint_judging_each_file_alone_is_per_file_and_every_file_is_put_back(self):
         self.assertEqual(self.verdict(PER_FILE), "PER-FILE")
-        status = subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" status --porcelain', "_", SCRATCH_GIT, self.repo],
-                                capture_output=True, text=True, check=True).stdout
+        status = scratch_git(self.repo, "status", "--porcelain")
         self.assertEqual(status, "", "every changed file put back, every twin removed")
 
     def test_a_lint_comparing_files_is_cross_file(self):

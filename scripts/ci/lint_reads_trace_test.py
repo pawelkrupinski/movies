@@ -7,13 +7,14 @@ modules sharing a tree as `*`, five files read by name in one directory as it, a
 
 import importlib.util
 import os
-import subprocess
+import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRATCH_GIT = os.path.join(ROOT, "scripts/scratch-git.sh")
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
 TOOL = os.environ.get("LINT_READS_TRACE_UNDER_TEST") or os.path.join(HERE, "lint_reads_trace.py")
 
 
@@ -50,13 +51,7 @@ class LintReadsTraceTest(unittest.TestCase):
         self.saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.dir = tempfile.TemporaryDirectory()
         self.repo = os.path.join(self.dir.name, "repo")
-        subprocess.run(["bash", "-c", '. "$1"; scratch_repo "$2" -q', "_", SCRATCH_GIT, self.repo], check=True)
-        for path, text in FILES.items():
-            os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
-            with open(os.path.join(self.repo, path), "w") as f:
-                f.write(text)
-        subprocess.run(["bash", "-c", '. "$1"; scratch_git "$2" add -A && scratch_git "$2" commit -qm base', "_",
-                        SCRATCH_GIT, self.repo], check=True)
+        commit_files(scratch_repo(self.repo), FILES, "base")
         # sbt's copies of the resources: a test one stands for its source, a main one is the code's own reading
         for config, rel in (("test-classes", "fixture.txt"), ("classes", "table.tsv")):
             copy = os.path.join(self.repo, "worker/target/scala-3.10.1", config, rel)

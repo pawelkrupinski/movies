@@ -6,7 +6,6 @@ and a commit is priced by the reached families' walks.
     python3 scripts/ci/family_reach_test.py
 """
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,30 +13,15 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import family_reach  # noqa: E402
-
-
-SCRATCH_GIT = os.path.join(os.path.dirname(HERE), "scratch-git.sh")
-
-
-def scratch(helper, repo, *args):
-    """scripts/scratch-git.sh's isolating helpers: a raw git would inherit a hook's GIT_DIR."""
-    subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", SCRATCH_GIT, helper, repo, *args],
-                   check=True, capture_output=True, text=True)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+from harness.cli_harness import commit_files, scratch_repo  # noqa: E402
 
 
 def repo_with(change):
     """A throwaway repository: a base commit, then a head commit writing `change` ({path: text})."""
-    d = os.path.join(tempfile.mkdtemp(), "repo")
-    scratch("scratch_repo", d, "-q")
-    def commit(files, message):
-        for path, text in files.items():
-            os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
-            with open(os.path.join(d, path), "w") as f:
-                f.write(text)
-        scratch("scratch_git", d, "add", "-A")
-        scratch("scratch_git", d, "commit", "-qm", message)
-    commit({"README.md": "x\n"}, "base")
-    commit(change, "head")
+    d = scratch_repo(os.path.join(tempfile.mkdtemp(), "repo"))
+    commit_files(d, {"README.md": "x\n"}, "base")
+    commit_files(d, change, "head")
     return d
 
 

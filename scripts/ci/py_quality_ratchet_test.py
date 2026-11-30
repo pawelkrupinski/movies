@@ -10,6 +10,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 TOOL = os.path.join(HERE, "py_quality_ratchet.py")
 BASELINE = "test/resources/py-quality-baseline.tsv"
 LIMITS = "".join(f"limit\t{kind}\t10\n" for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines",
@@ -63,20 +65,16 @@ class PyQualityRatchetRenameTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.repo = os.path.join(self.dir.name, "repo")
-        self.git("scratch_repo", "-q")
+        scratch_repo(self.repo)
         os.makedirs(os.path.join(self.repo, "test/resources"))
         os.makedirs(os.path.join(self.repo, "scripts"))
         self.write(BASELINE, OVER)
         self.write("scripts/tool.py", "".join(f"line_{i} = {i}\n" for i in range(40)))
-        self.git("scratch_git", "add", "-A")
-        self.git("scratch_git", "commit", "-qm", "base")
-        self.git("scratch_git", "mv", "scripts/tool.py", "scripts/renamed.py")
-        self.git("scratch_git", "commit", "-qm", "rename")
+        scratch_git(self.repo, "add", "-A")
+        scratch_git(self.repo, "commit", "-qm", "base")
+        scratch_git(self.repo, "mv", "scripts/tool.py", "scripts/renamed.py")
+        scratch_git(self.repo, "commit", "-qm", "rename")
         self.write("migrated.txt", "scripts/other.py\n")
-
-    def git(self, helper: str, *args: str) -> None:
-        subprocess.run(["bash", "-c", '. "$1"; "$2" "$3" "${@:4}"', "_", os.path.join(HERE, "..", "scratch-git.sh"), helper,
-                        self.repo, *args], check=True, capture_output=True, text=True)
 
     def write(self, name: str, text: str) -> None:
         with open(os.path.join(self.repo, name), "w") as f:
