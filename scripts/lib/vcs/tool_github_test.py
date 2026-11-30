@@ -104,10 +104,11 @@ class GitHubTest(unittest.TestCase):
             whole = gzip.compress(b"row\n")
             self.assertTrue(tool_github.GitHub(Packing(whole), {}).fetch_gzipped("store", "r.gz", path, timeout=9))
             self.assertEqual((b"row\n", False), (open(path, "rb").read(), os.path.exists(path + ".gz")))
-            self.assertFalse(tool_github.GitHub(Packing(whole[:-6]), {}).fetch_gzipped("store", "r.gz", path, 9),
-                             "a truncated gzip is no result, never an EOFError")
-            self.assertFalse(tool_github.GitHub(Packing(gzip.compress(b"")), {}).fetch_gzipped("store", "r.gz", path, 9))
-            self.assertFalse(tool_github.GitHub(FakeRunner(1), {}).fetch_gzipped("store", "r.gz", path, 9))
+            for failing in (Packing(gzip.compress(b"x" * 100000)[:-6]), Packing(gzip.compress(b"")), FakeRunner(1)):
+                self.assertFalse(tool_github.GitHub(failing, {}).fetch_gzipped("store", "r.gz", path, 9),
+                                 "a truncated or empty gzip is no result, never an EOFError")
+                self.assertEqual((b"row\n", ["result.tsv"]), (open(path, "rb").read(), os.listdir(d)),
+                                 "a failed fetch leaves the earlier result whole, and no .gz or temporary behind")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ fails told apart from one that answered -- `read` gives None for a failed call, 
   .succeeds([...], timeout, quiet=True)                                                  -> whether gh exited 0
   .download(release, asset, dest, timeout)  `gh release download` of one asset to `dest`: whether it is there now
   .asset_names(release, timeout)            the release's asset names, or None when they could not be listed
-  .fetch_gzipped(release, asset, path, timeout)  a gzipped asset unpacked into `path`: whether it is there, non-empty
+  .fetch_gzipped(release, asset, path, timeout)  a gzipped asset unpacked into `path` atomically: whether it is there, non-empty
 
 THE FAKE (CLAUDE.md, "Side effects live at the leaves"): `GitHub(InMemoryGh(api=..., releases=...), {})` -- every rule
 above is GitHub's own, shared; only the boundary differs. InMemoryGh is a runner answering `gh` as GitHub would from
@@ -78,19 +78,29 @@ class GitHub:
         return None if listed is None else [name for name in listed.split("\n") if name]
 
     def fetch_gzipped(self, release: str, asset: str, path: str, timeout: float) -> bool:
-        """The gzipped `asset` downloaded beside `path` (`path`.gz) and unpacked into it, quietly: False when absent,
-        failed, or not a whole gzip (a truncated download is no result)."""
+        """The gzipped `asset` downloaded beside `path` (`path`.gz) and unpacked into it whole or not at all, quietly:
+        False when absent, failed, empty or not a whole gzip (a truncated download is no result) -- `path` then as it
+        was, and the `.gz` never left behind."""
         packed = path + ".gz"
-        if not self.download(release, asset, packed, timeout):
-            return False
         try:
-            with gzip.open(packed, "rb") as source, open(path, "wb") as plain:
-                shutil.copyfileobj(source, plain)
-        except (OSError, EOFError):
-            return False
-        os.remove(packed)
-        return os.path.getsize(path) > 0
+            return self.download(release, asset, packed, timeout) and unpacked(packed, path)
+        finally:
+            if os.path.exists(packed):
+                os.remove(packed)
 
+
+def unpacked(packed: str, path: str) -> bool:
+    """`packed` gunzipped over `path` atomically: whether it held a whole, non-empty gzip (else `path` is untouched)."""
+    temporary = atomic.Temporary(path, None)
+    with os.fdopen(temporary.descriptor, "wb") as plain:
+        try:
+            with gzip.open(packed, "rb") as source:
+                shutil.copyfileobj(source, plain)
+            whole = plain.tell() > 0
+        except (OSError, EOFError):
+            whole = False
+    temporary.finish(failed=not whole)
+    return whole
 
 def jq_step(values: List[Any], step: str, path: str) -> List[Any]:
     if step == "[]":
