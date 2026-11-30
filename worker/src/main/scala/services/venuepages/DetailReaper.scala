@@ -69,20 +69,12 @@ class DetailReaper(
    *  enqueues failed (a run with any is not a completed one). */
   def tick(nowMillis: Long = clock.millis()): Enqueued = {
     val now      = Instant.ofEpochMilli(nowMillis)
-    val cap      = maxEnqueuePerTick.value
-    var enqueued = Enqueued.Zero
-    val rows = cache.entries.iterator
-    while (rows.hasNext && enqueued.added < cap) {
-      val (key, record) = rows.next()
+    val enqueued = Enqueued.upTo(maxEnqueuePerTick.value, cache.entries.iterator) { case ((key, record), room) =>
       // Drive off the row's OWN venues, not the whole enricher list — see
       // `DetailPages` — remembered per row while the cache holds the same record: asking
       // every film each tick re-derived its venues (`cinemaData`, a sort and a Map rebuild) though
       // almost none had changed — 2.6% of the UK worker's CPU (JFR 2026-10-01).
-      val asks = asksOf(key, record).iterator
-      while (asks.hasNext && enqueued.added < cap) {
-        val ask = asks.next()
-        enqueued += schedule.enqueueIfDue(ask.dedupKey, ask.payload(key), now)
-      }
+      Enqueued.upTo(room, asksOf(key, record).iterator)((ask, _) => schedule.enqueueIfDue(ask.dedupKey, ask.payload(key), now))
     }
     if (enqueued.added > 0) logger.info(s"DetailReaper enqueued ${enqueued.added} due detail(s).")
     if (enqueued.failed > 0) logger.warn(s"DetailReaper: ${enqueued.failed} detail enqueue(s) failed this tick.")

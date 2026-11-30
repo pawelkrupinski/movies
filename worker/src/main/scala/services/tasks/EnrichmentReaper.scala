@@ -73,13 +73,9 @@ class EnrichmentReaper(
    *  enqueues failed (logged by the queue; a run with any is not a completed one). An injectable `nowMillis`, so tests
    *  can drive time. */
   def tick(nowMillis: Long = clock.millis()): Enqueued = {
-    val cap      = maxEnqueuePerTick.value
     val now      = Instant.ofEpochMilli(nowMillis)
-    var enqueued = Enqueued.Zero
-    val rows = cache.entries.iterator
-    while (rows.hasNext && enqueued.added < cap) {
-      val (key, record) = rows.next()
-      enqueued += enqueuer.enqueueDueFor(key, record, now, cap - enqueued.added)
+    val enqueued = Enqueued.upTo(maxEnqueuePerTick.value, cache.entries.iterator) { case ((key, record), room) =>
+      enqueuer.enqueueDueFor(key, record, now, room)
     }
     if (enqueued.added > 0) logger.info(s"EnrichmentReaper enqueued ${enqueued.added} due rating-refresh task(s).")
     if (enqueued.failed > 0) logger.warn(s"EnrichmentReaper: ${enqueued.failed} rating-refresh enqueue(s) failed this tick.")

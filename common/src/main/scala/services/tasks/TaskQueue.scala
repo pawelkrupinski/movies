@@ -43,6 +43,14 @@ final case class Enqueued(added: Int, failed: Int) {
 object Enqueued {
   val Zero: Enqueued = Enqueued(0, 0)
 
+  /** `items` enqueued in turn until `cap` tasks are added or none are left: each asked with the room still under the
+   *  cap, so one item adding several cannot overshoot it. What they came to. */
+  def upTo[A](cap: Int, items: Iterator[A])(enqueue: (A, Int) => Enqueued): Enqueued = {
+    var enqueued = Zero
+    while (items.hasNext && enqueued.added < cap) enqueued += enqueue(items.next(), cap - enqueued.added)
+    enqueued
+  }
+
   def of(result: EnqueueResult): Enqueued = result match {
     case EnqueueResult.Added     => Enqueued(1, 0)
     case EnqueueResult.Duplicate => Zero

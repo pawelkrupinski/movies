@@ -58,11 +58,8 @@ class RatingEnqueuer(
    *  the ineligible sources puts the row in the same schedule state as a film
    *  resolving for the FIRST time (no stamps at all), which is the whole intent of a
    *  forced re-enrich. */
-  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued = {
-    var enqueued = Enqueued.Zero
-    val it = sources.iterator
-    while (it.hasNext && enqueued.added < limit) {
-      val s         = it.next()
+  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued =
+    Enqueued.upTo(limit, sources.iterator) { (s, _) =>
       val dedupKey  = RatingTasks.dedupKey(s.kind, key, record.tmdbId)
       val legacyKey = RatingTasks.dedupKey(s.kind, key)
       // A forced refresh clears both stamps so the source reads as never-fetched
@@ -80,10 +77,8 @@ class RatingEnqueuer(
         // tmdbId-keyed freshness doesn't re-queue a row that's fresh under its old
         // key. (Drop the fallback once no legacy stamps remain — see EnrichmentReaper.)
         val lastFetched = freshness.lastFetchedAt(dedupKey).orElse(freshness.lastFetchedAt(legacyKey))
-        if (dueWindow.isDue(dedupKey, lastFetched, now))
-          enqueued += queue.enqueued(s.taskType, dedupKey, RatingTasks.payload(key), submittedAt = now)
-      }
+        if (dueWindow.isDue(dedupKey, lastFetched, now)) queue.enqueued(s.taskType, dedupKey, RatingTasks.payload(key), submittedAt = now)
+        else Enqueued.Zero
+      } else Enqueued.Zero
     }
-    enqueued
-  }
 }
