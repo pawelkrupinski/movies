@@ -9,8 +9,9 @@ import java.time.{Clock, LocalDateTime, ZoneId}
 
 /**
  * Locks the per-city served-film gauges appended to `/metrics`. The counts are
- * the real serving join ([[MovieControllerService.toSchedules]]) so the metric
- * can't drift from what `/:city/` renders. The load-bearing behaviour: the
+ * the serving join's ([[MovieControllerService.servedFilms]], held to
+ * [[MovieControllerService.toSchedules]] by `WebMovieMetricsSamplingSpec`) so the
+ * metric can't drift from what `/:city/` renders. The load-bearing behaviour: the
  * `all` vs `tomorrow` scope split, that only future showings count, and that a
  * city with no films emits an explicit `0` (a vanished series would defeat the
  * swing/floor Grafana alerts).

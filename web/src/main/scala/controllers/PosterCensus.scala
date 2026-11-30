@@ -42,10 +42,11 @@ object PosterCensus {
   val NoPoster = "none"
   val Other    = "other"
 
-  def of(schedules: Seq[FilmSchedule], floor: Int): PosterCensus = {
+  /** The census of `posters`: each served film's key (its slug, else its title) and the poster its card draws
+   *  (`FilmSchedule.posterHref`), every city's films in turn; a key seen again is the same film, its last poster kept. */
+  def of(posters: Seq[(String, Option[String])], floor: Int): PosterCensus = {
     // One poster per film: a film listed in five cities is one of the country's films.
-    val posterByFilm: Map[String, Option[String]] =
-      schedules.map(s => s.slug.getOrElse(s.movie.title) -> s.posterHref.map(_.url)).toMap
+    val posterByFilm: Map[String, Option[String]] = posters.toMap
     val hostByFilm = posterByFilm.view.mapValues(_.flatMap(tools.PosterHost.family)).toMap
     val counts     = hostByFilm.values.flatten.groupMapReduce(identity)(_ => 1)(_ + _)
     def label(host: String): String = if (counts.getOrElse(host, 0) >= floor) host else Other

@@ -70,6 +70,10 @@ case class FilmSchedule(
   override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.caseClassHash(this)
 }
 
+/** A film [[MovieControllerService.servedFilms]] finds a city listing: its resolved movie, its corpus-wide slug
+ *  (`FilmSchedule.slug`), and whether it shows on the day asked about. */
+final case class ServedFilm(resolved: ResolvedMovie, slug: Option[String], showsOnDay: Boolean)
+
 /**
  * Builds the per-city [[FilmSchedule]] view from the denormalised read model:
  * this city's [[CityScreening]] documents joined to their [[ResolvedMovie]]. The web
@@ -149,6 +153,22 @@ class MovieControllerService(
     val films = ArrayBuffer.empty[(LocalDateTime, FilmSchedule)]
     byFilm.forEach((filmId, screenings) => scheduleOf(city, filmId, screenings, asOf, cutoff).foreach(films += _))
     films.sortInPlaceWith(MovieControllerService.earlierInListing)
+    films.iterator.map(_._2).toList
+  }
+
+  /** The films [[toSchedules]] would list for `city` at `now`, in its order, each with whether it shows on `day` —
+   *  read from the rows alone: no schedule built, the schedule cache neither read nor filled. What the served-film
+   *  gauges count ([[WebMovieMetrics]]), every city of the country every minute: through [[toSchedules]] that sweep
+   *  rebuilt most of the US's 46,863 schedules a minute (its 10,000-entry cache holds a fifth of them) and evicted
+   *  what the pages had cached. Same [[StartedShowtimeCut]], same venues and same join as [[schedulesFor]]. */
+  def servedFilms(city: City, now: LocalDateTime, day: LocalDate): Seq[ServedFilm] = {
+    val upcoming = MovieControllerService.upcomingByFilm(readModel.screeningsForCity(city.slug), StartedShowtimeCut(city, now), day)
+    val films    = ArrayBuffer.empty[(LocalDateTime, ServedFilm)]
+    upcoming.forEach { (filmId, seen) =>
+      readModel.movie(filmId).foreach(resolved =>
+        films += seen.earliest -> ServedFilm(resolved, readModel.filmSlugs.slugFor(resolved._id), seen.onDay))
+    }
+    films.sortInPlaceWith((a, b) => MovieControllerService.listedBefore(a._1, a._2.resolved, b._1, b._2.resolved))
     films.iterator.map(_._2).toList
   }
 
@@ -283,11 +303,43 @@ object MovieControllerService {
   /** Earliest showtime, then title, then film id — a total order, so two same-titled films
    *  tied on their earliest showing never take the grouping map's iteration order, which moves
    *  with the city's row count. Compared field by field, not as a tuple built per comparison. */
-  private def earlierInListing(a: (LocalDateTime, FilmSchedule), b: (LocalDateTime, FilmSchedule)): Boolean = {
-    val byTime = a._1.compareTo(b._1)
+  private def earlierInListing(a: (LocalDateTime, FilmSchedule), b: (LocalDateTime, FilmSchedule)): Boolean =
+    listedBefore(a._1, a._2.resolved, b._1, b._2.resolved)
+
+  /** The listing's order of two films by their earliest upcoming showtime and resolved movie (a schedule's title is
+   *  its resolved movie's). */
+  private def listedBefore(aEarliest: LocalDateTime, a: ResolvedMovie, bEarliest: LocalDateTime, b: ResolvedMovie): Boolean = {
+    val byTime = aEarliest.compareTo(bEarliest)
     if (byTime != 0) return byTime < 0
-    val byTitle = a._2.movie.title.compareTo(b._2.movie.title)
-    if (byTitle != 0) byTitle < 0 else a._2.resolved._id.compareTo(b._2.resolved._id) < 0
+    val byTitle = a.title.compareTo(b.title)
+    if (byTitle != 0) byTitle < 0 else a._id.compareTo(b._id) < 0
+  }
+
+  /** A film's upcoming showtimes in a city, as far as [[servedFilms]] reads them: the earliest, and whether one is on its day. */
+  private final class Upcoming(var earliest: LocalDateTime, var onDay: Boolean)
+
+  /** Each film's [[Upcoming]] among `screenings`: [[upcomingPerCinema]]'s showtimes (a known venue's, after its cut), folded. */
+  private def upcomingByFilm(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut, day: LocalDate): java.util.HashMap[String, Upcoming] = {
+    val byFilm = new java.util.HashMap[String, Upcoming](screenings.size * 2)
+    // The day as two instants, not a LocalDate made per showtime to compare with it.
+    val (dayStart, dayEnd) = (day.atStartOfDay, day.plusDays(1).atStartOfDay)
+    screenings.foreach(sc => cinemaByName(sc.cinema).foreach { cinema =>
+      val venueCut = cutoff.at(cinema)
+      sc.showtimes.foreach { st =>
+        val at = st.dateTime
+        if (at.isAfter(venueCut)) noteUpcoming(byFilm, sc.filmId, at, !at.isBefore(dayStart) && at.isBefore(dayEnd))
+      }
+    })
+    byFilm
+  }
+
+  private def noteUpcoming(byFilm: java.util.HashMap[String, Upcoming], filmId: String, at: LocalDateTime, onDay: Boolean): Unit = {
+    val seen  = byFilm.get(filmId)
+    if (seen == null) byFilm.put(filmId, new Upcoming(at, onDay))
+    else {
+      if (at.isBefore(seen.earliest)) seen.earliest = at
+      seen.onDay = seen.onDay || onDay
+    }
   }
 
   /** One film's upcoming showtimes in this city, by date and then by cinema: dates

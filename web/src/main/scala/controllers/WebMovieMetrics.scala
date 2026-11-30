@@ -17,8 +17,9 @@ import tools.{ThreadPools, ScheduledTick, TickRecorder}
  * monitoring-1 and graphed/alerted on by the Grafana beside it
  * (`infra/nix/modules/roles/grafana.nix`).
  *
- * The counts come from the real serving path
- * ([[MovieControllerService.toSchedules]]), so the metric can't drift from what
+ * The counts come from the serving join's own reading of the rows
+ * ([[MovieControllerService.servedFilms]], equivalent to counting [[MovieControllerService.toSchedules]]
+ * by `WebMovieMetricsSamplingSpec`), so the metric can't drift from what
  * users actually see on `/:city/`. The motivating signal is the read-model
  * outage: a malformed `web_movies` document empties the whole corpus and every
  * city silently drops to zero — invisible to host metrics. A per-city gauge
@@ -52,22 +53,17 @@ class WebMovieMetrics(
   private val posters = new AtomicReference[Option[PosterCensus]](None)
   private val scheduler = threadPools.scheduler("web-movie-metrics")
 
-  /** Recompute every city's served-film counts from the live read model. Cheap
-   *  (the read model is in-memory), and bounded to once a minute by the
-   *  scheduler regardless of how often Fly scrapes `/metrics`. */
+  /** Recompute every city's served-film counts from the live read model, bounded to once a minute by the
+   *  scheduler regardless of how often `/metrics` is scraped. Counted from the rows
+   *  ([[MovieControllerService.servedFilms]]), never by building schedules: over the US's 1,995 cities that
+   *  rebuilt ~48,000 schedules a minute through a 10,000-entry cache (121 MB and 122 ms a sample). */
   def sample(): Unit = {
-    val perCity = cities.map(c => c -> service.toSchedules(c, service.nowIn(c)))
-    latest.set(perCity.map { case (c, schedules) => countsFor(c, schedules) })
-    posters.set(Some(PosterCensus.of(perCity.flatMap(_._2), posterHostFloor)))
-  }
-
-  private def countsFor(city: City, schedules: Seq[FilmSchedule]): WebMovieMetrics.CityCounts = {
-    val tomorrow = service.nowIn(city).toLocalDate.plusDays(1)
-    WebMovieMetrics.CityCounts(
-      city.slug,
-      all      = schedules.size,
-      tomorrow = schedules.count(_.showsOn(tomorrow))
-    )
+    val perCity = cities.map { c =>
+      val now = service.nowIn(c)
+      c -> service.servedFilms(c, now, now.toLocalDate.plusDays(1))
+    }
+    latest.set(perCity.map { case (c, films) => WebMovieMetrics.CityCounts(c.slug, all = films.size, tomorrow = films.count(_.showsOnDay)) })
+    posters.set(Some(PosterCensus.of(perCity.flatMap(_._2).map(WebMovieMetrics.posterOf), posterHostFloor)))
   }
 
   /** Prometheus text exposition of the latest sample, appended to `/metrics`. */
@@ -94,6 +90,10 @@ object WebMovieMetrics {
   private val Name = "kinowo_web_movies_served"
 
   case class CityCounts(citySlug: String, all: Int, tomorrow: Int)
+
+  /** A served film's [[PosterCensus]] entry: its key, and the poster its card draws (`FilmSchedule.posterHref`). */
+  private def posterOf(film: ServedFilm): (String, Option[String]) =
+    film.slug.getOrElse(film.resolved.title) -> film.resolved.posterUrl.flatMap(WebHref.of).map(_.url)
 
   /** Below this many of a country's films, a poster host is counted under `other`. Twenty keeps
    *  every CDN and chain that a whole-source outage would matter for (kinoheld.de ~2,000 DE films,
