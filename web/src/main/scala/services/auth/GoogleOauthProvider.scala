@@ -3,7 +3,7 @@ package services.auth
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.JsValue
 import tools.HttpFetch
 
 /**
@@ -59,10 +59,11 @@ class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClient
       "redirect_uri"  -> redirectUri
     ))
     val tokenJson   = http.post(TokenEndpoint, tokenBody, "application/x-www-form-urlencoded")
-    val accessToken = (Json.parse(tokenJson) \ "access_token").asOpt[String]
-      .getOrElse(throw new RuntimeException(s"Google token response missing access_token: ${tokenJson.take(200)}"))
+    val tokenAnswer = ProviderAnswer.parse(tokenJson, "Google token")
+    val accessToken = (tokenAnswer \ "access_token").asOpt[String]
+      .getOrElse(throw ProviderAnswer.tokenRefused("Google token", tokenAnswer))
 
-    profile(Json.parse(http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}")), "userinfo")
+    profile(ProviderAnswer.parse(http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}"), "Google userinfo"), "userinfo")
   }
 }
 
@@ -78,7 +79,7 @@ object GoogleOauthProvider {
   def profile(js: JsValue, answer: String): OauthProfile =
     OauthProfile(
       sub         = (js \ "sub").asOpt[String]
-                     .getOrElse(throw new RuntimeException(s"Google $answer missing sub: ${js.toString().take(200)}")),
+                     .getOrElse(throw ProviderAnswer.missing(s"Google $answer", "sub", js)),
       email       = (js \ "email").asOpt[String],
       displayName = (js \ "name").asOpt[String],
       avatarUrl   = (js \ "picture").asOpt[String]

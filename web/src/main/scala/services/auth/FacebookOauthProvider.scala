@@ -1,6 +1,5 @@
 package services.auth
 
-import play.api.libs.json.Json
 import services.auth.GoogleOauthProvider.{formEncode, urlEncode}
 import tools.HttpFetch
 
@@ -48,8 +47,9 @@ class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookApp
       "code"          -> code
     ))
     val tokenJson   = http.get(tokenUrl)
-    val accessToken = (Json.parse(tokenJson) \ "access_token").asOpt[String]
-      .getOrElse(throw new RuntimeException(s"Facebook token response missing access_token: ${tokenJson.take(200)}"))
+    val tokenAnswer = ProviderAnswer.parse(tokenJson, "Facebook token")
+    val accessToken = (tokenAnswer \ "access_token").asOpt[String]
+      .getOrElse(throw ProviderAnswer.tokenRefused("Facebook token", tokenAnswer))
 
     profile(http, accessToken)
   }
@@ -62,10 +62,10 @@ object FacebookOauthProvider {
 
   /** The profile `/me` answers for `accessToken` — the web flow's token and a native app's alike. */
   def profile(http: HttpFetch, accessToken: String): OauthProfile = {
-    val js = Json.parse(http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"))
+    val js = ProviderAnswer.parse(http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"), "Facebook /me")
     OauthProfile(
       sub         = (js \ "id").asOpt[String]
-                     .getOrElse(throw new RuntimeException(s"Facebook /me missing id: ${js.toString().take(200)}")),
+                     .getOrElse(throw ProviderAnswer.missing("Facebook /me", "id", js)),
       email       = (js \ "email").asOpt[String],
       displayName = (js \ "name").asOpt[String],
       avatarUrl   = (js \ "picture" \ "data" \ "url").asOpt[String]

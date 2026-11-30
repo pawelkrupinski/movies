@@ -65,7 +65,29 @@ class FacebookOauthProviderSpec extends AnyFlatSpec with Matchers {
     val exception = intercept[RuntimeException] {
       new FacebookOauthProvider(fake, AppId, Secret).exchangeCode("X", "https://k/cb")
     }
-    exception.getMessage should include ("missing id")
+    exception.getMessage should include ("without id")
+  }
+
+  it should "name the fields of a /me answer without id, never a value" in {
+    val fake = scripted(Map(
+      "graph.facebook.com/v18.0/oauth/access_token" -> """{"access_token":"t"}""",
+      "graph.facebook.com/v18.0/me"                 -> """{"name":"Ada Lovelace","email":"ada@example.com","picture":{"data":{"url":"https://fb/ada.jpg"}}}"""
+    ))
+    val message = intercept[RuntimeException](new FacebookOauthProvider(fake, AppId, Secret).exchangeCode("X", "https://k/cb")).getMessage
+    message should include ("without id; fields: name, email, picture")
+    message should not include "ada@example.com"
+    message should not include "Ada"
+    message should not include "ada.jpg"
+  }
+
+  it should "say only the length of a /me answer that is not JSON" in {
+    val fake = scripted(Map(
+      "graph.facebook.com/v18.0/oauth/access_token" -> """{"access_token":"t"}""",
+      "graph.facebook.com/v18.0/me"                 -> "Ada Lovelace ada@example.com"
+    ))
+    val message = intercept[RuntimeException](new FacebookOauthProvider(fake, AppId, Secret).exchangeCode("X", "https://k/cb")).getMessage
+    message should include ("not JSON (28 characters)")
+    message should not include "Ada"
   }
 
   "Facebook.name" should "be 'facebook' (matches the route :provider segment)" in {

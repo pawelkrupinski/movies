@@ -92,8 +92,9 @@ class GoogleOauthProviderSpec extends AnyFlatSpec with Matchers {
     ))
     val p  = new GoogleOauthProvider(fake, Client, Secret)
     val exception = intercept[RuntimeException](p.exchangeCode("X", "https://k/cb"))
-    exception.getMessage should include ("missing access_token")
+    exception.getMessage should include ("without access_token")
     exception.getMessage should include ("invalid_grant")
+    exception.getMessage should not include "code expired"
   }
 
   it should "throw when /userinfo omits sub — the User upsert key would be empty" in {
@@ -103,7 +104,33 @@ class GoogleOauthProviderSpec extends AnyFlatSpec with Matchers {
     ))
     val p  = new GoogleOauthProvider(fake, Client, Secret)
     val exception = intercept[RuntimeException](p.exchangeCode("X", "https://k/cb"))
-    exception.getMessage should include ("missing sub")
+    exception.getMessage should include ("without sub")
+  }
+
+  it should "name the fields of a profile without sub, never a value" in {
+    val fake = scripted(Map(
+      "oauth2.googleapis.com/token"       -> """{"access_token":"t"}""",
+      "googleapis.com/oauth2/v3/userinfo" -> """{"email":"ada@example.com","name":"Ada Lovelace","picture":"https://lh3/ada.jpg"}"""
+    ))
+    val message = intercept[RuntimeException](new GoogleOauthProvider(fake, Client, Secret).exchangeCode("X", "https://k/cb")).getMessage
+    message should include ("without sub; fields: email, name, picture")
+    message should not include "ada@example.com"
+    message should not include "Ada"
+    message should not include "ada.jpg"
+  }
+
+  it should "say only the length of a token answer that is not JSON" in {
+    val fake = scripted(Map("oauth2.googleapis.com/token" -> "<html>secret-token-page</html>"))
+    val message = intercept[RuntimeException](new GoogleOauthProvider(fake, Client, Secret).exchangeCode("X", "https://k/cb")).getMessage
+    message should include ("not JSON (30 characters)")
+    message should not include "secret-token-page"
+  }
+
+  it should "keep a refused token answer's error code but no other value" in {
+    val fake = scripted(Map("oauth2.googleapis.com/token" -> """{"error":"invalid_grant","id_token":"eyJ.SECRET.sig"}"""))
+    val message = intercept[RuntimeException](new GoogleOauthProvider(fake, Client, Secret).exchangeCode("X", "https://k/cb")).getMessage
+    message should include ("fields: error, id_token; error: invalid_grant")
+    message should not include "SECRET"
   }
 
   it should "treat email / name / picture as optional — a sub-only response yields a valid profile" in {
