@@ -67,14 +67,12 @@ class CinemaSlotBuilderCarrySpec extends AnyFlatSpec with Matchers {
       posterUrl = Some("https://www.iluzjon.fn.org.pl/lalka.jpg"), genres = Seq("Dramat"))
     val read     = models.SourceData(releaseYear = Some(1968), director = Seq("Wojciech Jerzy Has"), runtimeMinutes = Some(159),
       cast = Seq("Mariusz Dmochowski"), synopsis = Some("Wokulski"))
-    val facts: VenuePageFacts = (cinema, p) => Option.when(cinema == KinoApollo && p == page)(read)
-    val built    = new CinemaSlotBuilder(Country.Poland.language, new StringPool, facts)
     val has      = CinemaMovie(Movie("Lalka"), KinoApollo, None, Some(page), None, Nil, Nil, Nil)
-    val slot     = built.build(has, "Lalka", Some(polluted))
+    val slot     = slots.build(has, "Lalka", Some(polluted), Some(read))
     (slot.releaseYear, slot.director, slot.runtimeMinutes, slot.cast, slot.synopsis) shouldBe
       ((Some(1968), Seq("Wojciech Jerzy Has"), Some(159), Seq("Mariusz Dmochowski"), Some("Wokulski")))
     (slot.posterUrl, slot.genres) shouldBe ((polluted.posterUrl, Seq("Dramat")))   // what the page does not state is carried
-    built.build(has.copy(director = Seq("W. J. Has")), "Lalka", Some(polluted)).director shouldBe Seq("W. J. Has") // the listing's own wins
+    slots.build(has.copy(director = Seq("W. J. Has")), "Lalka", Some(polluted), Some(read)).director shouldBe Seq("W. J. Has") // the listing's own wins
     slots.build(has, "Lalka", Some(polluted)).releaseYear shouldBe Some(2026)    // no read: carried, as before
   }
 }

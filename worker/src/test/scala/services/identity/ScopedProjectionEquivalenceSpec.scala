@@ -1,15 +1,15 @@
 package services.identity
 
-import models.{CacheKey, StringPool}
+import models.CacheKey
 
 import tools.SpecPool
 import services.identityprojection.IdentityProjection
 import tools.SpecClock.given
 
-import models.{Cinema, CinemaCityChain, CinemaCityKinepolis, CinemaMovie, CinemaShowing, Country, Helios, KinoApollo, KinoMuza, KinoPalacowe, Movie, MovieRecord, Multikino, Rialto, Showtime, Source, SourceData, Tmdb, ListingKey}
+import models.{Cinema, CinemaCityChain, CinemaCityKinepolis, CinemaMovie, CinemaShowing, Helios, KinoApollo, KinoMuza, KinoPalacowe, Movie, MovieRecord, Multikino, Rialto, Showtime, Source, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{CinemaSlotBuilder, InMemoryMovieRepository, VenuePageFacts}
+import services.movies.{InMemoryMovieRepository, VenuePageFacts}
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.util.Random
 import services.identity.vocabulary.Question
@@ -441,7 +441,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     stored(w) shouldBe held
   }
 
-  // Prod 2026-10-26 (PL): a venue page read again moves the slot its listing builds (`CinemaSlotBuilder.pages`), with
+  // Prod 2026-10-26 (PL): a venue page read again moves the slot its listing builds (`VenueSlots.VenueRows.pages`), with
   // nothing of the listing moved — Kino KDK's films, their pages re-read after each hourly scrape. Only the hourly
   // projection of the whole corpus rebuilt those slots, and counted every one as drift.
   // The feed may have dropped the filings since the projection last asked (`IndexedVenuePageFacts.takeMoved` None): every
@@ -461,7 +461,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       def pageWorld(between: Int) = new ProjectionWorld(new InMemoryMovieRepository(
         screenings = Some(new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
         slots = Some(new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = normalizer), venues, clock,
-        s.resolve, s.details, scopedBetweenWhole = between, slots = new CinemaSlotBuilder(Country.Poland.language, new StringPool, facts),
+        s.resolve, s.details, scopedBetweenWhole = between, pages = facts,
         pagesMoved = () => { val taken = unread(between); unread(between) = Nil; if (taken.isEmpty) Some(Nil) else tell(taken) })
       val (scoped, whole) = (pageWorld(IdentityProjection.ScopedBetweenWhole), pageWorld(0))
       def both[A](f: ProjectionWorld => A): (A, A) = (f(scoped), f(whole))

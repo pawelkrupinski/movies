@@ -195,22 +195,40 @@ object VenueSlotMemo {
 /** How one film's slots at one venue are built from the venue's rows ([[IdentityProjectionPlan.draftOf]]). */
 object VenueSlots {
   /** The projection's [[VenueSlotSource]] over the venues' rows as the scrape archive holds them (`rows`, read a batch of
-   *  venues at a time): keyed by `normalizer` ([[rowsByKey]]), a film's slots built by `slots` and `tokens`
-   *  ([[buildVenue]]). */
+   *  venues at a time) and what their pages state (`pages`, read with them: [[VenueRows.read]]): keyed by `normalizer`, a
+   *  film's slots built by `slots` and `tokens` from what was read ([[buildVenue]], which reads nothing itself). */
   final class FromArchive(normalizer: TitleNormalizer, slots: CinemaSlotBuilder, tokens: ScreeningTokens,
-                          rows: Set[Cinema] => Map[Cinema, Seq[CinemaMovie]])(using LatestTitleYear) extends VenueSlotSource {
+                          rows: Set[Cinema] => Map[Cinema, Seq[CinemaMovie]], pages: VenuePageFacts = VenuePageFacts.none)
+                         (using LatestTitleYear) extends VenueSlotSource {
     private[identity] def rowsOf(cinemas: Set[Cinema]): Map[Cinema, VenueRows] =
-      rows(cinemas).map { case (cinema, fetched) => cinema -> rowsByKey(cinema, fetched, normalizer) }
-    private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[ListingKey], byKey: VenueRows): Seq[(Source, SourceData)] =
-      buildVenue(cinema, keys, byKey, index.previousOf, index.storedById, normalizer, slots, tokens)
-    private[identity] def pagesDigest(cinema: Cinema, keys: Seq[ListingKey]): Int = slots.pages.digest(cinema, keys)
+      rows(cinemas).map { case (cinema, fetched) => cinema -> VenueRows.read(cinema, fetched, normalizer, pages) }
+    private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[ListingKey], venue: VenueRows): Seq[(Source, SourceData)] =
+      buildVenue(cinema, keys, venue, index.previousOf, index.storedById, normalizer, slots, tokens)
+    private[identity] def pagesDigest(cinema: Cinema, keys: Seq[ListingKey]): Int = pages.digest(cinema, keys)
   }
 
-  /** A venue's rows now, by the listing key each is published under: grouped once per venue a projection reads, for
-   *  every film it builds there — grouped once per film, a venue with many changed films regrouped its whole programme
-   *  for each. */
-  type VenueRows = Map[ListingKey, Seq[CinemaMovie]]
-  def rowsByKey(cinema: Cinema, fetched: Seq[CinemaMovie], normalizer: TitleNormalizer): VenueRows =
+  /** A venue's rows now, by the listing key each is published under (`byKey`), and what the pages they link state, by
+   *  the page (`pages`): read together, once per venue a projection reads, for every film it builds there — grouped once
+   *  per film, a venue with many changed films regrouped its whole programme for each — so a slot is built from values
+   *  and the build reads nothing. */
+  final case class VenueRows(byKey: Map[ListingKey, Seq[CinemaMovie]], pages: Map[String, SourceData] = Map.empty) {
+    /** What `cm`'s own page states, as venue_pages last read it: none for a row with no page, or a page not read. */
+    def pageOf(cm: CinemaMovie): Option[SourceData] = VenueRows.page(cm).flatMap(pages.get)
+  }
+
+  object VenueRows {
+    val empty: VenueRows = VenueRows(Map.empty)
+
+    /** `cinema`'s rows `fetched`, keyed by `normalizer`, with every page they link read off `facts`. */
+    def read(cinema: Cinema, fetched: Seq[CinemaMovie], normalizer: TitleNormalizer, facts: VenuePageFacts): VenueRows =
+      VenueRows(rowsByKey(cinema, fetched, normalizer),
+        fetched.flatMap(page).distinct.flatMap(url => facts.of(cinema, url).map(url -> _)).toMap)
+
+    /** The page a row links, as a page is looked up: trimmed, and none when blank. */
+    def page(cm: CinemaMovie): Option[String] = cm.filmUrl.map(_.trim).filter(_.nonEmpty)
+  }
+
+  def rowsByKey(cinema: Cinema, fetched: Seq[CinemaMovie], normalizer: TitleNormalizer): Map[ListingKey, Seq[CinemaMovie]] =
     fetched.groupBy(cm => Listing.keyOf(cinema, cm, normalizer))
   /** `record`'s venue slots by the venue showing them. */
   def byVenue(record: MovieRecord): Map[Cinema, Seq[(Source, SourceData)]] =
@@ -230,23 +248,23 @@ object VenueSlots {
 
   /** Whether `byKey` holds exactly the rows `listed` were read from (no re-scrape landed between the two reads), so
    *  what is built from it may be kept under their key. */
-  private[identity] def readAsListed(cinema: Cinema, listed: Seq[ProjectedListing], byKey: VenueRows, normalizer: TitleNormalizer): Boolean =
+  private[identity] def readAsListed(cinema: Cinema, listed: Seq[ProjectedListing], venue: VenueRows, normalizer: TitleNormalizer): Boolean =
     listed.forall { l =>
-      byKey.get(l.listing.key).exists { rows =>
+      venue.byKey.get(l.listing.key).exists { rows =>
         val one = if (rows.sizeIs == 1) rows.head else first(cinema, rows, normalizer)
         ProjectedListing.rowDigest(one) == l.row &&
           (if (rows.sizeIs == 1) rows.head.showtimes.## else rows.map(_.showtimes.##).sorted.##) == l.showtimes
       }
     }
 
-  /** `cinema`'s slots on a film from the rows it publishes under `keys` (of `byKey`, its rows now): per slot,
+  /** `cinema`'s slots on a film from the rows it publishes under `keys` (of `venue`, its rows and pages now): per slot,
    *  the venue's rows unioned as the landing's fold unions them (every showtime kept), built over the slot the
-   *  representative listing's previous film held there. */
-  private[identity] def buildVenue(cinema: Cinema, keys: Seq[ListingKey], byKey: VenueRows, previousOf: Map[ListingKey, StoredFilmRef],
+   *  representative listing's previous film held there and what its page states. */
+  private[identity] def buildVenue(cinema: Cinema, keys: Seq[ListingKey], venue: VenueRows, previousOf: Map[ListingKey, StoredFilmRef],
                          storedById: Map[String, StoredMovieRecord], normalizer: TitleNormalizer, slots: CinemaSlotBuilder,
                          tokens: ScreeningTokens)(using LatestTitleYear): Seq[(Source, SourceData)] = {
-    val rows     = keys.flatMap(key => byKey.get(key).map(merged(cinema, _, normalizer)))
-    val apart    = filmPages(cinema, rows, normalizer, slots.pages)
+    val rows     = keys.flatMap(key => venue.byKey.get(key).map(merged(cinema, _, normalizer)))
+    val apart    = filmPages(cinema, rows, normalizer, venue)
     val pageOf: CinemaMovie => Option[String] = cm => cm.filmUrl.map(_.trim).filter(apart)
     val prepared = ScrapeListing.prepare(cinema, rows, normalizer, tokens, pageOf)
     prepared.movies.groupBy(cm => slotKey(cinema, prepared.cleaned(cm), pageOf(cm), normalizer)).toSeq
@@ -254,7 +272,7 @@ object VenueSlots {
         val representative = ScrapeListing.folded(group)
         val prior = previousOf.get(ListingKey.of(cinema, representative)).flatMap(ref => storedById.get(ref.id))
           .flatMap(_.record.data.get(source))
-        (source: Source) -> slots.build(representative, prepared.cleaned(representative), prior)
+        (source: Source) -> slots.build(representative, prepared.cleaned(representative), prior, venue.pageOf(representative))
       }
   }
 
@@ -264,17 +282,15 @@ object VenueSlots {
    *  one slot, the representative's detail on both. A venue that prints one film under a page per date (Kino Nowe
    *  Horyzonty's "Lalka" at `op.s?id=22790` and `id=23157`, 25 such titles in PL on 2026-10-06) reads one film from each
    *  and keeps its one slot: the exception moves no other key. */
-  private[identity] def filmPages(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer,
-                                  pages: VenuePageFacts): Set[String] = {
-    def page(cm: CinemaMovie) = cm.filmUrl.map(_.trim).filter(_.nonEmpty)
+  private[identity] def filmPages(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer, venue: VenueRows): Set[String] = {
     def twoFilms(a: SourceData, b: SourceData) =
       a.releaseYear.zip(b.releaseYear).exists { case (x, y) => (x - y).abs > YearWindow.ProductionToRelease } ||
         ListingConstraints.venueCreditsApart(a.director, b.director, normalizer).isDefined
     rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)).valuesIterator.flatMap { ofTitle =>
-      val paged = ofTitle.flatMap(page).distinct
+      val paged = ofTitle.flatMap(VenueRows.page).distinct
       if (paged.sizeIs < 2) Nil
       else {
-        val reads = paged.flatMap(pages.of(cinema, _))
+        val reads = paged.flatMap(venue.pages.get)
         if (reads.combinations(2).exists(pair => twoFilms(pair.head, pair.last))) paged else Nil
       }
     }.toSet

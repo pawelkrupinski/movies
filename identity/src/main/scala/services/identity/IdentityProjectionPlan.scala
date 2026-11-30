@@ -91,9 +91,9 @@ final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], v
     filmsAt.keys.toSeq.sortBy(_.displayName).grouped(IdentityProjectionPlan.RowBatch).foreach { batch =>
       val rows = slotSource.rowsOf(batch.toSet)
       batch.foreach { cinema =>
-        val byKey = rows.getOrElse(cinema, Map.empty)
+        val venue = rows.getOrElse(cinema, VenueSlots.VenueRows.empty)
         filmsAt(cinema).foreach { film =>
-          built((film.counter, cinema)) = slotSource.build(index, cinema, venues.getOrElse(film.counter, Map.empty).getOrElse(cinema, Nil), byKey)
+          built((film.counter, cinema)) = slotSource.build(index, cinema, venues.getOrElse(film.counter, Map.empty).getOrElse(cinema, Nil), venue)
         }
       }
     }

@@ -41,17 +41,22 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
     pending.groupBy(_.cinema).toSeq.sortBy(_._1.displayName).grouped(RowBatch).foreach(buildBatch)
   }
 
+  /** One batch of venues: their rows and pages read, every group's lean slots built from them, then kept — here and in
+   *  the memo. */
   private def buildBatch(batch: Seq[(Cinema, Seq[VenueGroup])]): Unit = {
     val fetched = slotSource.rowsOf(batch.map(_._1).toSet)
-    batch.foreach { case (cinema, groups) =>
-      val rows = fetched.getOrElse(cinema, Map.empty)
-      groups.foreach { group =>
-        // Over the whole index: a slot's prior is its representative listing's film's, whichever of the venue's listings that is.
-        val lean = slotSource.build(index, cinema, group.rows.map(_.listing.key), rows).map { case (source, slot) => source -> ShowtimesDigest.stripSlot(slot) }
-        venueSlots(group.key) = lean
-        memo.store(group.key, lean, keep = VenueSlots.readAsListed(cinema, group.rows, rows, normalizer), writtenAs = Some(group.counter))
-      }
+    val built   = batch.flatMap { case (cinema, groups) => groups.map(buildLean(cinema, _, fetched.getOrElse(cinema, VenueSlots.VenueRows.empty))) }
+    built.foreach { case (group, lean, keep) =>
+      venueSlots(group.key) = lean
+      memo.store(group.key, lean, keep, writtenAs = Some(group.counter))
     }
   }
+
+  /** `group`'s lean slots at `cinema` from the venue's rows and pages (`venue`), and whether they may be kept under its key:
+   *  `venue` holds exactly the rows its listings were read from. Over the whole index: a slot's prior is its
+   *  representative listing's film's, whichever of the venue's listings that is. */
+  private def buildLean(cinema: Cinema, group: VenueGroup, venue: VenueSlots.VenueRows): (VenueGroup, Seq[(Source, SourceData)], Boolean) =
+    (group, slotSource.build(index, cinema, group.rows.map(_.listing.key), venue).map { case (source, slot) => source -> ShowtimesDigest.stripSlot(slot) },
+      VenueSlots.readAsListed(cinema, group.rows, venue, normalizer))
 }
 

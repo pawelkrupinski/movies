@@ -5,7 +5,7 @@ import models.{CacheKey, StringPool}
 import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics}
 
 import models.{Cinema, CinemaMovie, CinemaShowing, Country, MovieRecord, ScrapeAttempt}
-import services.movies.{CaffeineMovieCache, CinemaSlotBuilder, InMemoryScrapeGuardLedger, ScreeningTokens, SingleCountryNormalizer}
+import services.movies.{CaffeineMovieCache, CinemaSlotBuilder, InMemoryScrapeGuardLedger, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, LocalDateTime}
@@ -27,7 +27,7 @@ private[identity] final class ProjectionWorld(
   val filmIds:       InMemoryFilmIdCounterStore = new InMemoryFilmIdCounterStore,
   val fingerprints:  VenueSlotFingerprints = new InMemoryVenueSlotFingerprints,
   scopedBetweenWhole: Int = IdentityProjection.ScopedBetweenWhole,
-  slots:             CinemaSlotBuilder = new CinemaSlotBuilder(Country.Poland.language, new StringPool),
+  pages:             VenuePageFacts = VenuePageFacts.none,
   backlog:           () => Boolean = () => false,
   pagesMoved:        () => Option[Seq[(Cinema, String)]] = () => Some(Nil),
   slotMemoOf:        Long => VenueSlotMemo = new VenueSlotMemo(_),
@@ -39,7 +39,7 @@ private[identity] final class ProjectionWorld(
    *  listings, the projection's slot memo and what it last read) built afresh. */
   def restarted: ProjectionWorld =
     new ProjectionWorld(repository, venues, clock, resolve, details, listingsRead, announceFails, archive, accepted, filmIds, fingerprints,
-      scopedBetweenWhole, slots, backlog, pagesMoved, slotMemoOf, history)
+      scopedBetweenWhole, pages, backlog, pagesMoved, slotMemoOf, history)
 
   val refusals   = scala.collection.mutable.ListBuffer.empty[IdentityProjectionMetrics.Refusal]
   val drifts     = scala.collection.mutable.ListBuffer.empty[Int]
@@ -73,8 +73,8 @@ private[identity] final class ProjectionWorld(
   }
   private val logger = play.api.Logger(classOf[IdentityProjection])
   private given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear(clock)
-  private val slotSource = new VenueSlots.FromArchive(normalizer, slots, ScreeningTokens.of(Country.Poland),
-    venues => { rowsRead ++= venues; intake.rowsOf(venues) })
+  private val slotSource = new VenueSlots.FromArchive(normalizer, new CinemaSlotBuilder(Country.Poland.language, new StringPool),
+    ScreeningTokens.of(Country.Poland), venues => { rowsRead ++= venues; intake.rowsOf(venues) }, pages)
   val projection = new IdentityProjection(
     listings = () => { listingsRead(); intake.projectedByVenue(venues) },
     changedListings = () => { listingsRead(); intake.projectedChanged(venues) },

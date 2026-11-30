@@ -7,7 +7,7 @@ import tools.SpecClock.given
 import models.{Cinema, CinemaMovie, CinemaShowing, Country, Filmweb, Helios, Imdb, KinoApollo, KinoMuza, Movie, MovieRecord, Multikino, Rialto, Showtime, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{CinemaSlotBuilder, ScreeningTokens, SingleCountryNormalizer}
+import services.movies.{CinemaSlotBuilder, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
 import java.time.{Instant, LocalDateTime}
 import services.identity.measures.{DecisionTrace, Listing, Resolution, ResolverDecision}
 
@@ -27,9 +27,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   private def draftWhole(listings: Seq[ProjectedListing], resolution: Resolution, stored: Seq[StoredMovieRecord],
                          counters: FilmIdCounters, normalizer: services.titles.TitleNormalizer, slots: CinemaSlotBuilder,
                          tokens: ScreeningTokens, rowsOf: Set[Cinema] => Map[Cinema, Seq[CinemaMovie]],
-                         memo: VenueSlotMemo = VenueSlotMemo.none): ProjectionDraft = {
+                         memo: VenueSlotMemo = VenueSlotMemo.none, pages: VenuePageFacts = VenuePageFacts.none): ProjectionDraft = {
     val whole = ProjectionIndexing.index(listings, resolution, stored, counters, normalizer)
-    IdentityProjectionPlan.draftOf(whole, whole.everything, normalizer, new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf), memo)
+    IdentityProjectionPlan.draftOf(whole, whole.everything, normalizer, new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf, pages), memo)
   }
   private val start      = LocalDateTime.of(2026, 9, 27, 18, 0)
 
@@ -67,11 +67,11 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     film.copy(record = film.record.copy(data = film.record.data + (Tmdb -> SourceData(title = Some(title), releaseYear = Some(year)))))
 
   private def plan(listings: Seq[ProjectedListing], r: Resolution, stored: Seq[StoredMovieRecord] = Nil,
-                   counters: FilmIdCounters = FilmIdCounters.empty, slots: CinemaSlotBuilder = slots): ProjectionPlan = {
-    val d = draftWhole(listings, r, stored, counters, normalizer, slots, tokens, rowsOf(listings))
+                   counters: FilmIdCounters = FilmIdCounters.empty, pages: VenuePageFacts = VenuePageFacts.none): ProjectionPlan = {
+    val d = draftWhole(listings, r, stored, counters, normalizer, slots, tokens, rowsOf(listings), pages = pages)
     val p = FilmKeys.finish(d, normalizer, id => stored.exists(_.id == id))
     p.copy(films = d.complete(p.films, id => stored.find(_.id == id).map(_.record),
-      ProjectionIndexing.index(listings, r, stored, counters, normalizer), new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf(listings))))
+      ProjectionIndexing.index(listings, r, stored, counters, normalizer), new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf(listings), pages)))
   }
 
   private def storedOf(p: ProjectionPlan): Seq[StoredMovieRecord] =
@@ -367,8 +367,8 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   private val kawalskiPage = "https://www.iluzjon.fn.org.pl/filmy/info/7917/lalka.html"
   private val hasRead      = SourceData(releaseYear = Some(1968), director = Seq("Wojciech Jerzy Has"), runtimeMinutes = Some(159))
   private val kawalskiRead = SourceData(releaseYear = Some(2026), director = Seq("Maciej Kawalski"), runtimeMinutes = Some(162))
-  private def readingPages(reads: String => Option[SourceData]): CinemaSlotBuilder =
-    new CinemaSlotBuilder(Country.Poland.language, new StringPool, (cinema, page) => if (cinema == KinoApollo) reads(page) else None)
+  private def readingPages(reads: String => Option[SourceData]): VenuePageFacts =
+    (cinema, page) => if (cinema == KinoApollo) reads(page) else None
   private val bothRead = readingPages(Map(hasPage -> hasRead, kawalskiPage -> kawalskiRead).get)
   private def detailOf(slot: SourceData) = (slot.filmUrl, slot.releaseYear, slot.director, slot.runtimeMinutes)
 
@@ -378,7 +378,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val polluted = slotOf(has) match { case (source, slot) => source -> slot.copy(releaseYear = Some(2026),
       director = Seq("Maciej Kawalski"), runtimeMinutes = Some(162)) }
     val stored   = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(1968), data = Map(polluted)), FilmId("f-has"), Some("lalka|1968"))
-    val p = plan(Seq(has, kawalski), resolution(decision(Some(1968), has), decision(Some(2026), kawalski)), Seq(stored), slots = bothRead)
+    val p = plan(Seq(has, kawalski), resolution(decision(Some(1968), has), decision(Some(2026), kawalski)), Seq(stored), pages = bothRead)
     def venueSlotsOf(film: Int) = p.films.find(_.record.tmdbId.contains(film)).get.record.data.collect {
       case (CinemaShowing(KinoApollo, _), slot) => detailOf(slot) }
     venueSlotsOf(1968) shouldBe Seq((Some(hasPage), Some(1968), Seq("Wojciech Jerzy Has"), Some(159)))
@@ -390,14 +390,14 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   it should "keep two slots, each its own page's, when one film is drafted with both — and one slot for one film's two pages" in {
     val has      = row(KinoApollo, "Lalka", page = Some(hasPage))
     val kawalski = row(KinoApollo, "Lalka", page = Some(kawalskiPage), hours = Seq(3))
-    val folded   = plan(Seq(has, kawalski), resolution(decision(Some(2026), has, kawalski)), slots = bothRead)
+    val folded   = plan(Seq(has, kawalski), resolution(decision(Some(2026), has, kawalski)), pages = bothRead)
     val atVenue  = folded.films.head.record.data.toSeq.collect { case (s @ CinemaShowing(KinoApollo, _), slot) => s -> slot }
     atVenue.map(s => detailOf(s._2)) should contain theSameElementsAs Seq(
       (Some(hasPage), Some(1968), Seq("Wojciech Jerzy Has"), Some(159)), (Some(kawalskiPage), Some(2026), Seq("Maciej Kawalski"), Some(162)))
     atVenue.map(_._2.showtimes.size).sum shouldBe 3
 
     val oneFilm = plan(Seq(has, kawalski), resolution(decision(Some(2026), has, kawalski)),
-      slots = readingPages(Map(hasPage -> kawalskiRead, kawalskiPage -> kawalskiRead).get))
+      pages = readingPages(Map(hasPage -> kawalskiRead, kawalskiPage -> kawalskiRead).get))
     oneFilm.films.head.record.data.keySet shouldBe Set(normalizer.slotKey(KinoApollo, "Lalka"))
   }
 
@@ -420,7 +420,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val memo  = new VenueSlotMemo(0L)
     val r     = resolution(decision(Some(1968), has))
     def yearDrafted = {
-      val d = draftWhole(Seq(has), r, Nil, FilmIdCounters.empty, normalizer, built, tokens, rowsOf(Seq(has)), memo)
+      val d = draftWhole(Seq(has), r, Nil, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(Seq(has)), memo, built)
       memo.endTick()
       d.drafts.head.record.data.values.flatMap(_.releaseYear).toSeq
     }

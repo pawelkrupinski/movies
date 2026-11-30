@@ -14,8 +14,7 @@ import tools.{PersonName, TextNormalization}
  * are canonicalised into (`CountryNames.canonical`); `stringPool` is where the strings a slot
  * repeats across venues are interned.
  */
-final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: StringPool,
-                              val pages: VenuePageFacts = VenuePageFacts.none) {
+final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: StringPool) {
 
   /** Build one cinema's `SourceData` slot for a scraped film, by the same rules for every
    *  path that builds one:
@@ -24,7 +23,7 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
    *      (cast/director/runtime/originalTitle/countries/genres) as None/empty on
    *      the listing tick — keep whatever the detail refresher already wrote
    *      (`priorSlot` carry-forward); else a listing tick WIPES the enrichment. Where the listing's page has
-   *      been read (`pages`), a field the page states is carried from that read, not from the slot built over;
+   *      been read (`page`: what [[VenuePageFacts]] state of it, read by the caller), a field the page states is carried from that read, not from the slot built over;
    *    - year fallback: keep the prior slot's year when the listing carries none — a tick that
    *      drops it (Helios' REST year flakes), or a venue page's year the detail enrichment wrote
    *      — treating a missing year as loss, not a change; a listing with no page keeps neither its
@@ -35,9 +34,10 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
   def build(
     cm:            CinemaMovie,
     displayTitle:  String,
-    builtOver:     Option[SourceData]
+    builtOver:     Option[SourceData],
+    page:          Option[SourceData] = None
   ): SourceData = {
-    val carried  = carriedFor(cm, builtOver)
+    val carried  = carriedFor(cm, builtOver, page)
     // The venue's page for the film: what a link it printed relative to its own site resolves against.
     val filmPage = SlotFields.url(cm.filmUrl, None)
     SourceData(
@@ -96,10 +96,10 @@ final class CinemaSlotBuilder(enrichmentLanguage: java.util.Locale, stringPool: 
       page.map(field).filter(_.nonEmpty).orElse(prior.map(field)).getOrElse(Seq.empty)
   }
 
-  private def carriedFor(cm: CinemaMovie, builtOver: Option[SourceData]): Carried =
+  private def carriedFor(cm: CinemaMovie, builtOver: Option[SourceData], page: Option[SourceData]): Carried =
     Carried(
       prior = builtOver.filterNot(prior => otherPage(prior.filmUrl, cm.filmUrl)),
-      page  = cm.filmUrl.map(_.trim).filter(_.nonEmpty).flatMap(pages.of(cm.cinema, _)),
+      page  = page,
       keyed = cm.filmUrl.exists(_.trim.nonEmpty))
 
   private def orCarried[A](fresh: Seq[A], carried: => Seq[A]): Seq[A] = if (fresh.nonEmpty) fresh else carried

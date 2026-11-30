@@ -52,7 +52,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
     given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear(clock)
     // how a film's venue slots are built from the venues' rows: what the draft builds and the write completes them by
     val slotSource = new services.identity.VenueSlots.FromArchive(titleNormalizer,
-      new CinemaSlotBuilder(country.language, workerMetrics.stringPool, venuePageFacts), screeningTokens, identityListingIntake.rowsOf)
+      new CinemaSlotBuilder(country.language, workerMetrics.stringPool), screeningTokens, identityListingIntake.rowsOf, venuePageFacts)
     new IdentityProjection(
       listings    = () => identityListingIntake.projectedByVenue(liveCinemas),
       changedListings = () => identityListingIntake.projectedChanged(liveCinemas),

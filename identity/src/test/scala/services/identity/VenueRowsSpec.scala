@@ -1,0 +1,41 @@
+package services.identity
+
+import models.{CinemaMovie, KinoApollo, Movie, SourceData}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.movies.{SingleCountryNormalizer, VenuePageFacts}
+
+/** [[VenueSlots.VenueRows]]: a venue's rows and every page they link, read together, so a slot's build reads nothing;
+ *  and [[VenueSlots.filmPages]], decided over what was read. */
+class VenueRowsSpec extends AnyFlatSpec with Matchers {
+  private val normalizer = SingleCountryNormalizer.titleNormalizer
+  private val has        = "https://www.iluzjon.fn.org.pl/filmy/info/2457/lalka.html"
+  private val kawalski   = "https://www.iluzjon.fn.org.pl/filmy/info/7917/lalka.html"
+  private val hasRead      = SourceData(releaseYear = Some(1968), director = Seq("Wojciech Jerzy Has"))
+  private val kawalskiRead = SourceData(releaseYear = Some(2026), director = Seq("Maciej Kawalski"))
+  private def row(title: String, page: Option[String]) = CinemaMovie(Movie(title), KinoApollo, None, page, None, Nil, Nil, Nil)
+
+  "A venue's rows" should "read each page they link once, trimmed, and no blank one" in {
+    val asked = scala.collection.mutable.ListBuffer.empty[String]
+    val facts: VenuePageFacts = (_, page) => { asked += page; Option.when(page == has)(hasRead) }
+    val rows  = Seq(row("Lalka", Some(has)), row("Lalka 2D", Some(s" $has ")), row("Obcy", Some("  ")), row("Diuna", None),
+      row("Lalka", Some(kawalski)))
+    val read  = VenueSlots.VenueRows.read(KinoApollo, rows, normalizer, facts)
+    asked.toSeq shouldBe Seq(has, kawalski)
+    read.pages shouldBe Map(has -> hasRead)
+    read.pageOf(rows(1)) shouldBe Some(hasRead)
+    read.pageOf(rows(4)) shouldBe None   // read, and stating nothing
+    read.pageOf(rows(3)) shouldBe None   // no page
+    read.byKey.values.flatten.toSet shouldBe rows.toSet
+  }
+
+  "A title's pages" should "be kept apart only when what they state names two films" in {
+    val rows = Seq(row("Lalka", Some(has)), row("Lalka", Some(kawalski)))
+    def apart(pages: Map[String, SourceData]) = VenueSlots.filmPages(KinoApollo, rows, normalizer, VenueSlots.VenueRows(Map.empty, pages))
+    apart(Map(has -> hasRead, kawalski -> kawalskiRead)) shouldBe Set(has, kawalski)
+    apart(Map(has -> hasRead, kawalski -> hasRead)) shouldBe Set.empty     // one film under a page per date
+    apart(Map(has -> hasRead)) shouldBe Set.empty                          // one page unread: nothing to tell apart
+    VenueSlots.filmPages(KinoApollo, rows.take(1), normalizer, VenueSlots.VenueRows(Map.empty, Map(has -> hasRead, kawalski -> kawalskiRead))) shouldBe
+      Set.empty                                                            // one page of the title
+  }
+}
