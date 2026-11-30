@@ -5,9 +5,8 @@ with descriptor 7 open rides it (KINOWO_JVM_SLOT_HELD names it), and a Python to
 the shell's. Every collaborator is injected (the environment, the commands it runs, the clock, where it speaks); the
 composition root is the tool's main().
 
-  FileLock(path, fd).take() / .give()   the JVM gate's lock_take / lock_give: a kernel lock on `path`, held on `fd`
-                                        (any free one when None), the holder's pid written in
-  lock_busy(path)                       0 there: whether some process holds `path`'s lock
+  FileLock(path, fd).take() / .give()   the JVM gate's lock_take / lock_give (seams/tool_locks.py, re-exported here)
+  lock_busy(path)                       0 there: whether some process holds `path`'s lock (the same)
   Governor                              `agentctl gov` (probe, admit, route, usage): governor_bin, governor_has
   JvmGate                               slot_take, slot_try, take_if_free, riding, release, hand_off, keeper_start,
                                         cpu_take, width (gov_width, with THE GRANTED WIDTH: agentctl's --min-cores),
@@ -16,7 +15,6 @@ composition root is the tool's main().
                                         directory): what every tool's composition root builds"""
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import platform
@@ -30,6 +28,8 @@ from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
+from seams.tool_locks import FileLock, write_pid
+from seams.tool_locks import lock_busy as lock_busy  # re-exported: the JVM gate's callers import it from here
 
 SLOT_FD = 7
 LOCAL_FILES = Files(LocalDisk(), os.sep)  # the real disk, absolute paths: JvmGate's unless a test injects one
@@ -41,74 +41,6 @@ def descriptor_open(fd: int) -> bool:
     except OSError:
         return False
     return True
-
-
-def flock_now(fd: int, mode: int) -> bool:
-    """Whether the open file description on `fd` now holds the lock `mode` (never waiting)."""
-    try:
-        fcntl.flock(fd, mode | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
-def lock_busy(path: str) -> bool:
-    """Whether some process holds `path`'s kernel lock (a probe on a description of its own, never kept)."""
-    if not os.path.exists(path):
-        return False
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-    except OSError:
-        return False
-    try:
-        return not flock_now(fd, fcntl.LOCK_EX)
-    finally:
-        os.close(fd)
-
-
-def write_pid(path: str, pid: Optional[int]) -> None:
-    with open(path, "w") as f:
-        f.write(f"{pid}\n" if pid is not None else "")
-
-
-class FileLock:
-    """A kernel lock on a file (the JVM gate's THE LOCKS): free the moment every holder of its descriptor has ended."""
-
-    def __init__(self, path: str, fd: Optional[int] = None) -> None:
-        self.path, self.want, self.fd = path, fd, -1
-
-    @property
-    def held(self) -> bool:
-        return self.fd >= 0
-
-    def take(self, pid: int) -> bool:
-        """Whether this process now holds the lock (`pid` written in); false at once when another does."""
-        try:
-            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-        except OSError:
-            return False
-        if self.want is not None and fd != self.want:
-            os.dup2(fd, self.want)
-            os.close(fd)
-            fd = self.want
-        os.set_inheritable(fd, True)
-        if not flock_now(fd, fcntl.LOCK_EX):
-            os.close(fd)
-            return False
-        self.fd = fd
-        write_pid(self.path, pid)
-        return True
-
-    def give(self) -> None:
-        """The lock given back: the pid cleared, the descriptor closed."""
-        if self.held:
-            write_pid(self.path, None)
-            self.close()
-
-    def close(self) -> None:
-        if self.held:
-            os.close(self.fd)
-            self.fd = -1
 
 
 class Commands(Protocol):

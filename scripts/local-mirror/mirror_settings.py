@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from mongo import mongo_local  # noqa: E402
 from mongo import port_probe  # noqa: E402
 from mongo import prod_tunnel  # noqa: E402
+from seams.tool_locks import Locks  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAG = "mirror"
@@ -119,18 +120,21 @@ class Settings:
     parent: Optional[int]
     targets_file: str
     probe: port_probe.PortProbe
+    locks: Locks  # this process's prod-tunnel port locks: the keeper's claim holds its port's (prod_tunnel.py's header)
 
     @staticmethod
     def for_parent(env: Mapping[str, str], source_uri: str, probe: port_probe.PortProbe) -> "Settings":
-        port = prod_tunnel.free_port(env, os.getpid(), probe) or "27017"
+        locks = prod_tunnel.port_locks(env)
+        port = prod_tunnel.free_port(env, os.getpid(), probe, locks) or "27017"
         return Settings(dict(env), prod_tunnel.tunnel_uri(source_uri, port),
                         env.get("MONGODB_MOVIES_MIRROR_URI") or mongo_local.local_mongo_uri(env, "kinowo_prod_mirror"),
-                        os.getpid(), "", probe)
+                        os.getpid(), "", probe, locks)
 
     @staticmethod
     def for_child(env: Mapping[str, str], probe: port_probe.PortProbe) -> "Settings":
         return Settings(dict(env), env["KINOWO_MIRROR_SOURCE"], env["KINOWO_MIRROR_TARGET"],
-                        int(env["KINOWO_MIRROR_PARENT"]), env.get("KINOWO_MIRROR_TARGETS_FILE", ""), probe)
+                        int(env["KINOWO_MIRROR_PARENT"]), env.get("KINOWO_MIRROR_TARGETS_FILE", ""), probe,
+                        prod_tunnel.port_locks(env))
 
     def child_env(self) -> Dict[str, str]:
         return {**self.env, "KINOWO_MIRROR_SOURCE": self.source, "KINOWO_MIRROR_TARGET": self.target,
@@ -165,7 +169,7 @@ class Settings:
 
     def tunnel(self, pause: Pauses) -> prod_tunnel.ProdTunnel:
         return prod_tunnel.ProdTunnel(TAG, self.source, self.env, [here("mongosh-at.sh")], pause,
-                                      self.probe)
+                                      self.probe, self.locks)
 
     def nodb(self, *args: str) -> str:
         """A check that needs no server, under plain node (nodb.js), never mongosh: each mongosh start checks in with

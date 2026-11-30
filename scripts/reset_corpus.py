@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 sys.path.insert(0, HERE)
 from processes import machine  # noqa: E402
 from mongo import port_probe, prod_tunnel  # noqa: E402
+from seams.tool_locks import Locks  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
 import vault_env  # noqa: E402
@@ -104,13 +105,13 @@ class Fatal(Exception):
 
 class Reset:
     def __init__(self, env: Mapping[str, str], options: Options, uri: str, runner: tool_process.Runner,
-                 probe: port_probe.PortProbe) -> None:
+                 probe: port_probe.PortProbe, locks: Locks) -> None:
         self.env, self.options, self.runner = env, options, runner
         self.namespace = env.get("KUBE_NAMESPACE") or "kinowo"
         self.country = env.get("KINOWO_RESET_COUNTRY") or "pl"
         self.database = country_database(self.country)
         self.tunnel = prod_tunnel.ProdTunnel("reset", uri, env, [MONGOSH_AT], lambda seconds: time.sleep(float(seconds)),
-                                         probe)
+                                         probe, locks)
         self.uri = uri
         self.scaled_down = False
 
@@ -198,8 +199,8 @@ class Reset:
             self.scale_back_up()
 
 
-def tunnel_form(uri: str, env: Mapping[str, str], probe: port_probe.PortProbe) -> str:
-    return prod_tunnel.tunnel_uri(uri, prod_tunnel.free_port(env, os.getpid(), probe) or "27017")
+def tunnel_form(uri: str, env: Mapping[str, str], probe: port_probe.PortProbe, locks: Locks) -> str:
+    return prod_tunnel.tunnel_uri(uri, prod_tunnel.free_port(env, os.getpid(), probe, locks) or "27017")
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
@@ -220,8 +221,9 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
         return 1
     tool_cli.raise_on_signals()
     try:
-        probe = port_probe.SocketProbe()
-        return Reset(env, options, tunnel_form(env["MONGODB_URI"], env, probe), tool_process.SubprocessRunner(), probe).run()
+        probe, locks = port_probe.SocketProbe(), prod_tunnel.port_locks(env)
+        return Reset(env, options, tunnel_form(env["MONGODB_URI"], env, probe, locks), tool_process.SubprocessRunner(), probe,
+                     locks).run()
     except tool_cli.Interrupted as e:
         return 128 + e.signum
 

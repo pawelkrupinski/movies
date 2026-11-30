@@ -5,8 +5,19 @@ an authenticated ping and not a TCP probe, and why each ssh option: the frozen s
 says, in its header. Its callers (with-prod-mongo.sh, identity_capture.py, identity_calibrate.py, the mirror) use this file.
 
   tunnel_uri(uri, port)    the laptop's view of a prod URI: 127.0.0.1:<port>, directConnection=true, the rest kept
-  free_port(env, pid, probe)   PROD_TUNNEL_PORT, else the first port nothing accepts on (`probe`) from a pid-derived start
-  ProdTunnel(tag, probe_uri, env, mongosh_at, pause, probe)   .answers(), .ensure(), .close(), .alive(): ONE caller's forward
+  first_free(order, held, listening)   THE PICK, pure: the first port of `order` no caller's lock holds and nothing listens on
+  free_port(env, pid, probe, locks)    PROD_TUNNEL_PORT, else the pick from a pid-derived start (taking nothing)
+  take_port(env, pid, probe, locks)    the same, its port's lock taken: held from the pick until the tunnel's close()
+  ProdTunnel(tag, probe_uri, env, mongosh_at, pause, probe, locks)   .answers(), .claim(), .ensure(), .close(), .alive():
+                           ONE caller's forward
+
+THE PORT LOCKS (the owner, 2026-11-30). Two callers whose pids land on one slot picked the same free port, and the second's
+ensure() took over the first's forward: whoever closed first broke the other. So every port's forward has an owner, the
+holder of its lock (`port_locks`: a kernel lock per port under KINOWO_PROD_TUNNEL_LOCKS, else
+~/.cache/kinowo/prod-tunnel-locks, free when its holder ends however it ends). The pick skips a port another caller holds;
+`run` and `with` take theirs at the pick, and ProdTunnel.claim() takes it before the tunnel adopts, opens or restarts a
+forward there -- so a forward answering on a port is reused only by the lock's holder (the mirror's keeper included). A
+pinned PROD_TUNNEL_PORT is the documented SHARED forward (README.md, e.g. `sbt run`'s): no lock, anyone may use it.
 
 The command line (prod-tunnel.sh's two stateless functions call the first two; the secrets stay out of argv):
   prod_tunnel.py uri --pid <caller's pid> [--pin $PROD_TUNNEL_PORT] <prod uri>   the laptop's URI (exit 1, nothing printed: no free port)
@@ -29,10 +40,11 @@ import time
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from types import FrameType
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mongo import port_probe  # noqa: E402
+from seams.tool_locks import KernelLockFiles, Locks  # noqa: E402
 
 DEFAULT_TARGET = "root@178.105.221.61"  # mongo-1's public address (infra/nix/hosts/mongo-1/default.nix)
 PORT_LOW, PORT_HIGH, PORT_TRIES = 27100, 27900, 200
@@ -60,15 +72,43 @@ def tunnel_uri(uri: str, port: str) -> str:
     return f"mongodb://{creds}127.0.0.1:{port}{tail}?{query + '&' if query else ''}directConnection=true"
 
 
-def free_port(env: Mapping[str, str], pid: int, probe: port_probe.PortProbe) -> Optional[str]:
+def port_order(pid: int) -> List[str]:
+    """The ports a caller tries, in order: PORT_TRIES of them from its pid's slot, wrapping in PORT_LOW..PORT_HIGH-1."""
+    start = pid % (PORT_HIGH - PORT_LOW)
+    return [str(PORT_LOW + (start + step) % (PORT_HIGH - PORT_LOW)) for step in range(PORT_TRIES)]
+
+
+def first_free(order: Sequence[str], held: Callable[[str], bool], listening: Callable[[str], bool]) -> Optional[str]:
+    """THE PICK: the first port of `order` whose lock no other caller holds and on which nothing listens (asked in that
+    order, so a held port costs no connect)."""
+    return next((port for port in order if not held(port) and not listening(port)), None)
+
+
+def free_port(env: Mapping[str, str], pid: int, probe: port_probe.PortProbe, locks: Locks) -> Optional[str]:
     if env.get("PROD_TUNNEL_PORT"):
         return env["PROD_TUNNEL_PORT"]
-    port = PORT_LOW + pid % (PORT_HIGH - PORT_LOW)
-    for _ in range(PORT_TRIES):
-        if not probe.answers(str(port)):
-            return str(port)
-        port = port + 1 if port + 1 < PORT_HIGH else PORT_LOW
-    return None
+    return first_free(port_order(pid), locks.busy, probe.answers)
+
+
+def take_port(env: Mapping[str, str], pid: int, probe: port_probe.PortProbe, locks: Locks) -> Optional[str]:
+    """free_port with its lock taken; a port another caller locked between the pick and the take is passed over."""
+    if env.get("PROD_TUNNEL_PORT"):
+        return env["PROD_TUNNEL_PORT"]
+    order = port_order(pid)
+    while True:
+        port = first_free(order, locks.busy, probe.answers)
+        if port is None or locks.take(port):
+            return port
+        order = order[order.index(port) + 1:]
+
+
+def lock_directory(env: Mapping[str, str]) -> str:
+    return env.get("KINOWO_PROD_TUNNEL_LOCKS") or os.path.join(env.get("HOME") or "/tmp", ".cache/kinowo/prod-tunnel-locks")
+
+
+def port_locks(env: Mapping[str, str]) -> Locks:
+    """The real port locks (a composition root's): this process's holder over the machine's lock directory."""
+    return Locks(KernelLockFiles.at(lock_directory(env)))
 
 
 def target(env: Mapping[str, str]) -> str:
@@ -83,16 +123,17 @@ def shell_status(code: int) -> int:
 class ProdTunnel:
     """One caller's forward. `mongosh_at` is the argv prefix that runs mongosh at a URI (mongosh-at.sh); `pause`
     waits the seconds given; `probe`
-    says whether a local port is taken."""
+    says whether a local port is taken; `locks` are this process's port locks (the header's THE PORT LOCKS)."""
 
     def __init__(self, tag: str, probe_uri: str, env: Mapping[str, str], mongosh_at: List[str],
-                 pause: Callable[[str], None], probe: port_probe.PortProbe) -> None:
+                 pause: Callable[[str], None], probe: port_probe.PortProbe, locks: Locks) -> None:
         self.tag = tag
         self.probe_uri = probe_uri
         self.env = env
         self.mongosh_at = mongosh_at
         self.pause = pause
         self.probe = probe
+        self.locks = locks
         self.ssh: Optional[subprocess.Popen[bytes]] = None
         self.port = ""
 
@@ -106,7 +147,7 @@ class ProdTunnel:
         if self.env.get("PROD_TUNNEL_PORT"):
             return self.env["PROD_TUNNEL_PORT"]
         found = URI_PORT.match(self.probe_uri)
-        return found.group(2) if found else free_port(self.env, os.getpid(), self.probe)
+        return found.group(2) if found else free_port(self.env, os.getpid(), self.probe, self.locks)
 
     def answers(self) -> bool:
         if not self.probe.answers(self.current_port() or "27017"):
@@ -126,18 +167,31 @@ class ProdTunnel:
     def alive(self) -> bool:
         return self.ssh is not None and self.ssh.poll() is None
 
+    def claim(self) -> bool:
+        """Whether this caller owns its port's forward: its lock taken (kept until close()), or the port pinned (shared).
+        False, said once a call, when another caller holds it: its forward is not ours to adopt, restart or close."""
+        port = self.current_port()
+        if port is None:
+            return False
+        self.port = port
+        if self.env.get("PROD_TUNNEL_PORT") or self.locks.take(port):
+            return True
+        self.warn(f":{port} belongs to another caller's prod tunnel (its lock is held) — not adopting its forward")
+        return False
+
     def ensure(self) -> bool:
         """Up if prod answers, ours if we open it: True when prod answers through 127.0.0.1:<port>. Never raises."""
         port = self.current_port()
         if port is None:
             self.warn(f"no free local port in {PORT_LOW}-{PORT_HIGH - 1} for the prod tunnel")
             return False
-        self.port = port
+        if not self.claim():
+            return False
         if self.answers():
             return True
         if self.ssh is not None:
             self.say("tunnel to prod Mongo is down — restarting it")
-            self.close()
+            self.end_forward()
         elif self.probe.answers(port):
             self.warn(f":{port} is held by another process but prod does NOT answer through it.")
             self.warn(f"Find the holder with 'lsof -nP -iTCP:{port} -sTCP:LISTEN' and stop that one pid yourself,")
@@ -164,7 +218,12 @@ class ProdTunnel:
         return False
 
     def close(self) -> None:
-        """Ends ONLY a forward we started; safe to call more than once."""
+        """Ends ONLY a forward we started, and gives its port's lock back; safe to call more than once."""
+        self.end_forward()
+        if self.port:
+            self.locks.give(self.port)
+
+    def end_forward(self) -> None:
         ssh, self.ssh = self.ssh, None
         if ssh is None:
             return
@@ -235,13 +294,14 @@ def execute(command: List[str], env: Mapping[str, str]) -> int:
             signal.signal(number, handler)
 
 
-def serve(plan: Plan, probe: port_probe.PortProbe, env: Mapping[str, str], pause: Callable[[str], None]) -> int:
-    port = free_port(env, os.getpid(), probe)
+def serve(plan: Plan, probe: port_probe.PortProbe, locks: Locks, env: Mapping[str, str],
+          pause: Callable[[str], None]) -> int:
+    port = take_port(env, os.getpid(), probe, locks)
     if port is None:
         print(f"[{plan.tag}] no free local port in {PORT_LOW}-{PORT_HIGH - 1} for the prod tunnel", file=sys.stderr)
         return 1
     exports = {var: tunnel_uri(uri, port) for var, uri in plan.uris.items()}
-    tunnel = ProdTunnel(plan.tag, next(iter(exports.values())), env, [MONGOSH_AT], pause, probe)
+    tunnel = ProdTunnel(plan.tag, next(iter(exports.values())), env, [MONGOSH_AT], pause, probe, locks)
     before = signal.signal(signal.SIGTERM, lambda signum, _frame: sys.exit(128 + signum))  # the `finally` runs on TERM
     try:
         with redirect_stdout(sys.stderr if plan.lines_to_stderr else sys.stdout):
@@ -256,7 +316,7 @@ def serve(plan: Plan, probe: port_probe.PortProbe, env: Mapping[str, str], pause
         signal.signal(signal.SIGTERM, before)
 
 
-def pure_main(argv: List[str], probe: port_probe.PortProbe) -> int:
+def pure_main(argv: List[str], probe: port_probe.PortProbe, locks: Locks) -> int:
     """`uri --pid N [--pin PORT] <prod uri>` or `free-port --pid N [--pin PORT]`: what the shell library asks of this
     file (see the header); --pin is its $PROD_TUNNEL_PORT, when set."""
     rest = argv[1:]
@@ -268,7 +328,7 @@ def pure_main(argv: List[str], probe: port_probe.PortProbe) -> int:
     if len(rest) < 2 or argv[0] not in ("uri", "free-port") or rest[0] != "--pid" or not rest[1].isdigit():
         print("usage: prod_tunnel.py uri --pid N [--pin PORT] <prod uri> | free-port --pid N [--pin PORT]", file=sys.stderr)
         return 64
-    port = free_port(pinned, int(rest[1]), probe)
+    port = free_port(pinned, int(rest[1]), probe, locks)
     if port is None:
         print(f"no free local port in {PORT_LOW}-{PORT_HIGH - 1} for the prod tunnel", file=sys.stderr)
         return 1
@@ -292,19 +352,19 @@ def run_command(python: str, tag: str, var: str, prod_uri: str, command: List[st
 USAGE = "usage: prod_tunnel.py uri|free-port ... | run <tag> <VAR> <command...> | with [--root | --both] <command...>"
 
 
-def main(argv: List[str], probe: port_probe.PortProbe, env: Optional[Mapping[str, str]] = None,
+def main(argv: List[str], probe: port_probe.PortProbe, locks: Locks, env: Optional[Mapping[str, str]] = None,
          pause: Optional[Callable[[str], None]] = None) -> int:
     if argv[:1] not in (["run"], ["with"]):
-        return pure_main(argv, probe)
+        return pure_main(argv, probe, locks)
     environment = env or {}
     plan = (run_plan if argv[0] == "run" else with_plan)(argv[1:], environment)
     if plan is None:
         print(USAGE, file=sys.stderr)
         return 64
-    return serve(plan, probe, environment, pause or (lambda _seconds: None))
+    return serve(plan, probe, locks, environment, pause or (lambda _seconds: None))
 
 
 if __name__ == "__main__":
     tunnelled = sys.argv[1:2] in (["run"], ["with"])
-    sys.exit(main(sys.argv[1:], port_probe.NcProbe() if tunnelled else port_probe.SocketProbe(), dict(os.environ),
-                  lambda seconds: time.sleep(float(seconds))))
+    sys.exit(main(sys.argv[1:], port_probe.NcProbe() if tunnelled else port_probe.SocketProbe(), port_locks(os.environ),
+                  dict(os.environ), lambda seconds: time.sleep(float(seconds))))

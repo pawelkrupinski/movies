@@ -127,7 +127,7 @@ class Parent:
         handle, path = tempfile.mkstemp(prefix="kinowo-mirror-targets.", dir=os.environ.get("TMPDIR") or "/tmp")
         os.close(handle)
         self.settings = Settings(self.settings.env, self.settings.source, self.settings.target, self.settings.parent,
-                                 path, self.settings.probe)
+                                 path, self.settings.probe, self.settings.locks)
         self.publish(mirror_upkeep.targets_fingerprint(self.settings))
         code = mirror_upkeep.code_fingerprint()
         poll = self.settings.knob("TARGETS_POLL", "60")

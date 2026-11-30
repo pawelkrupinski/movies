@@ -390,7 +390,7 @@ effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
 effect	scripts/lib/code_tools/scalafix_tree.py:files	4
 effect	scripts/lib/code_tools/touched_tree.py	2
 effect	scripts/lib/code_tools/touched_tree.py:files	13
-effect	scripts/lib/governor/jvm_gate.py:files	6
+effect	scripts/lib/governor/jvm_gate.py:files	4
 effect	scripts/lib/governor/jvm_memory.py:files	1
 effect	scripts/lib/harness/cli_harness.py:files	18
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
@@ -1151,12 +1151,12 @@ mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree._overlay	3
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.close	6
 mixed	scripts/lib/code_tools/touched_tree.py:TouchedTree.open	6
 mixed	scripts/lib/code_tools/touched_tree.py:_lines	3
+mixed	scripts/lib/governor/jvm_gate.py:JvmGate.gov_take	8
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate.keeper_start	3
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate.release	3
 mixed	scripts/lib/governor/jvm_gate.py:JvmGate.slot_try	4
 mixed	scripts/lib/governor/jvm_gate.py:SubprocessCommands.status	4
 mixed	scripts/lib/governor/jvm_gate.py:granted	4
-mixed	scripts/lib/governor/jvm_gate.py:lock_busy	3
 mixed	scripts/lib/governor/jvm_memory.py:holders	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5

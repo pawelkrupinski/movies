@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""mirror_keeper.Keeper.step and THE PORT LOCKS (prod_tunnel.py's header): the keeper never adopts a forward another
+caller's lock holds on its port, however well prod answers through it; once that caller frees the port the keeper takes
+the lock and keeps it until it closes. No ssh, no mongosh (its ping is `true`), no pause."""
+from __future__ import annotations
+
+import io
+import os
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mirror_keeper import Keeper  # noqa: E402
+from mirror_settings import Settings  # noqa: E402
+from mongo import port_probe, prod_tunnel  # noqa: E402
+from seams.tool_locks import InMemoryLockTable, Locks  # noqa: E402
+
+PORT = "27150"
+
+
+class KeeperLockTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.table = InMemoryLockTable()
+        self.other = Locks(self.table)
+        self.mine = Locks(self.table)
+        probe = port_probe.OpenPorts({PORT})  # a forward listens there, prod answering through it
+        source = f"mongodb://u:p@127.0.0.1:{PORT}/kinowo"
+        settings = Settings({}, source, "mongodb://127.0.0.1:28017/kinowo_prod_mirror", None, "", probe, self.mine)
+        self.keeper = Keeper(settings)
+        self.keeper.tunnel = prod_tunnel.ProdTunnel("mirror", source, {}, ["true"], lambda _s: None, probe, self.mine)
+
+    def step(self) -> str:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            self.keeper.step()
+        return out.getvalue()
+
+    def test_a_forward_held_by_another_callers_lock_is_never_adopted(self) -> None:
+        self.assertTrue(self.other.take(PORT))
+        said = self.step()
+        self.assertIn(f":{PORT} belongs to another caller's prod tunnel", said)
+        self.assertIn("tunnel keeper: attempt 1 failed", said)
+        self.assertEqual(1, self.keeper.failures)
+        self.assertFalse(self.keeper.tunnel.alive())
+
+    def test_the_keeper_takes_the_port_once_freed_and_holds_it_until_it_closes(self) -> None:
+        self.assertTrue(self.other.take(PORT))
+        self.step()
+        self.other.give(PORT)
+        self.assertIn("prod answers again after 1 failed attempt(s)", self.step())
+        self.assertEqual(0, self.keeper.failures)
+        self.assertTrue(self.other.busy(PORT))
+        self.keeper.tunnel.close()
+        self.assertFalse(self.other.busy(PORT))
+
+
+if __name__ == "__main__":
+    unittest.main()

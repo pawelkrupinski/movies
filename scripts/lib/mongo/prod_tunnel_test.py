@@ -18,6 +18,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mongo import port_probe, prod_tunnel  # noqa: E402
+from seams.tool_locks import InMemoryLockTable, Locks  # noqa: E402
+
+
+def no_locks() -> Locks:
+    return Locks(InMemoryLockTable())
 
 
 class AnswersTest(unittest.TestCase):
@@ -36,7 +41,7 @@ class AnswersTest(unittest.TestCase):
             out.write("#!/bin/sh\n" + body + "\n")
         os.chmod(stub, os.stat(stub).st_mode | stat.S_IXUSR)
         uri = f"mongodb://u:p@127.0.0.1:{self.port}/db"
-        return prod_tunnel.ProdTunnel("t", uri, {}, [stub], lambda _s: None, port_probe.SocketProbe())
+        return prod_tunnel.ProdTunnel("t", uri, {}, [stub], lambda _s: None, port_probe.SocketProbe(), no_locks())
 
     def test_a_ping_that_stalls_is_no_answer_not_a_hang(self) -> None:
         tunnel = self.tunnel("exec sleep 30")
@@ -55,7 +60,7 @@ class CommandLineTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         pin = ["--pin", env["PROD_TUNNEL_PORT"]] if "PROD_TUNNEL_PORT" in env else []
         with redirect_stdout(out), redirect_stderr(err):
-            code = prod_tunnel.main(argv[:1] + pin + argv[1:], probe)
+            code = prod_tunnel.main(argv[:1] + pin + argv[1:], probe, no_locks())
         return code, out.getvalue(), err.getvalue()
 
     def test_uri_names_the_pinned_port_and_keeps_the_rest(self) -> None:
@@ -78,6 +83,56 @@ class CommandLineTest(unittest.TestCase):
     def test_a_bad_command_line_is_a_usage_error(self) -> None:
         self.assertEqual(64, self.run_main(["uri"], {})[0])
         self.assertEqual(64, self.run_main(["uri", "--pid", "9"], {"PROD_TUNNEL_PORT": "1"})[0])
+
+
+class PortLockTest(unittest.TestCase):
+    """THE PORT LOCKS (prod_tunnel.py's header): two callers whose pids share a slot never share a port's forward."""
+
+    def setUp(self) -> None:
+        self.table = InMemoryLockTable()
+        self.listening: set = set()
+
+    def caller(self) -> Locks:
+        return Locks(self.table)
+
+    def tunnel(self, locks: Locks, port: str) -> prod_tunnel.ProdTunnel:
+        """A tunnel whose prod always answers (mongosh is `true`) wherever something listens."""
+        return prod_tunnel.ProdTunnel("t", f"mongodb://u:p@127.0.0.1:{port}/db", {}, ["true"], lambda _s: None,
+                                      port_probe.OpenPorts(self.listening), locks)
+
+    def test_the_pick_passes_over_a_held_port_and_a_listening_one(self) -> None:
+        order = ["27100", "27101", "27102", "27103"]
+        self.assertEqual("27102", prod_tunnel.first_free(order, {"27100"}.__contains__, {"27101"}.__contains__))
+        self.assertIsNone(prod_tunnel.first_free(order[:2], {"27100"}.__contains__, {"27101"}.__contains__))
+
+    def test_two_concurrent_callers_of_one_slot_take_different_ports(self) -> None:
+        first = prod_tunnel.take_port({}, 5, port_probe.OpenPorts(self.listening), self.caller())
+        second = prod_tunnel.take_port({}, 5 + prod_tunnel.PORT_HIGH - prod_tunnel.PORT_LOW,
+                                       port_probe.OpenPorts(self.listening), self.caller())
+        self.assertEqual(str(prod_tunnel.PORT_LOW + 5), first)
+        self.assertEqual(str(prod_tunnel.PORT_LOW + 6), second)
+
+    def test_a_closed_caller_frees_its_port_for_the_next(self) -> None:
+        first = self.caller()
+        port = prod_tunnel.take_port({}, 5, port_probe.OpenPorts(self.listening), first)
+        assert port is not None
+        tunnel = self.tunnel(first, port)
+        self.assertTrue(tunnel.claim())
+        self.assertTrue(self.caller().busy(port))
+        tunnel.close()
+        self.assertEqual(port, prod_tunnel.take_port({}, 5, port_probe.OpenPorts(self.listening), self.caller()))
+
+    def test_a_forward_another_caller_holds_is_never_adopted_and_a_pinned_one_is_shared(self) -> None:
+        owner = self.caller()
+        self.assertTrue(owner.take("27150"))
+        self.listening.add("27150")  # the owner's forward, prod answering through it
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertFalse(self.tunnel(self.caller(), "27150").ensure())
+        self.assertIn(":27150 belongs to another caller's prod tunnel (its lock is held)", err.getvalue())
+        shared = prod_tunnel.ProdTunnel("t", "mongodb://u:p@127.0.0.1:27150/db", {"PROD_TUNNEL_PORT": "27150"}, ["true"],
+                                        lambda _s: None, port_probe.OpenPorts(self.listening), self.caller())
+        self.assertTrue(shared.ensure())
 
 
 class FilePorts:
@@ -116,8 +171,8 @@ class TunnelledCommandTest(unittest.TestCase):
     def invoke(self, argv: list, env: dict, taken: tuple = ()) -> tuple:
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            code = prod_tunnel.main(argv, FilePorts(self.dir.name, taken), {"PROD_TUNNEL_PORT": "27555", **env},
-                                    self.settle)
+            code = prod_tunnel.main(argv, FilePorts(self.dir.name, taken), no_locks(),
+                                    {"PROD_TUNNEL_PORT": "27555", **env}, self.settle)
         return code, out.getvalue(), err.getvalue()
 
     @staticmethod

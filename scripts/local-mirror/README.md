@@ -194,8 +194,10 @@ asks again. The secret lives only in that process's environment — never in the
 plist or the log.
 
 `mirror.sh` is a self-healing daemon: it brings up its **own**
-ssh tunnel on a free local port of its own (`PROD_TUNNEL_PORT`, 27100-27899; and uses an existing
-one — e.g. `sbt run`'s — when there is, never fighting it), re-ensures the native
+ssh tunnel on a free local port of its own (27100-27899, its lock held by the tunnel keeper so no other
+caller's tunnel takes it, and it adopts no forward another caller's lock holds: `scripts/lib/mongo/prod_tunnel.py`,
+THE PORT LOCKS; a pinned `PROD_TUNNEL_PORT` -- e.g. `sbt run`'s -- is the shared forward it uses without a lock, never
+fighting it), re-ensures the native
 Mongo via `brew services` if it's stopped, re-seeds when a mirror is empty (while prod is not) **or
 has drifted** (below), and reconnects the tunnel / change stream on every drop.
 So a dropped tunnel, a stopped Mongo, or a stale resume token all recover on

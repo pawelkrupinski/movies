@@ -3,7 +3,9 @@ restarts or closes the forward -- the supervisors only ask whether it answers. A
 still alive is not a dead tunnel (restarting it drops every database's stream at once): KINOWO_MIRROR_TUNNEL_MISSES
 misses in a row replace it, a dead ssh none. While prod cannot be reached at all the retry interval doubles from
 KINOWO_MIRROR_TUNNEL_POLL up to KINOWO_MIRROR_TUNNEL_MAX_BACKOFF. It runs until TERMed or its parent is gone, and
-closes the forward it holds either way."""
+closes the forward it holds either way. It holds its port's lock (prod_tunnel.py, THE PORT LOCKS) from its first step to
+its close, and trusts a forward answering there only while it does: another caller's forward on that port is never
+adopted (each try fails and backs off until that caller closes and frees the port)."""
 from __future__ import annotations
 
 import signal
@@ -41,7 +43,9 @@ class Keeper:
         return 0
 
     def step(self) -> None:
-        if self.tunnel.answers():
+        if not self.tunnel.claim():
+            self.failed()
+        elif self.tunnel.answers():
             if self.failures:
                 say(f"tunnel keeper: prod answers again after {self.failures} failed attempt(s)")
             self.misses, self.failures, self.wait = 0, 0, self.poll
@@ -58,9 +62,12 @@ class Keeper:
                 say(f"tunnel keeper: tunnel back after {self.failures} failed attempt(s)")
             self.failures, self.wait = 0, self.poll
         else:
-            self.failures += 1
-            self.wait = min(self.wait * 2, self.max_backoff)
-            say(f"tunnel keeper: attempt {self.failures} failed — next try in {seconds(self.wait)}s")
+            self.failed()
+
+    def failed(self) -> None:
+        self.failures += 1
+        self.wait = min(self.wait * 2, self.max_backoff)
+        say(f"tunnel keeper: attempt {self.failures} failed — next try in {seconds(self.wait)}s")
 
 
 def keep_tunnel(env: Dict[str, str]) -> int:

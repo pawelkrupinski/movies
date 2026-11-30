@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""tool_locks.py: ONE contract suite run against both lock tables -- kernel lock files in a temporary directory and the
+in-memory set -- so the in-memory `Locks` a unit test hands a tool behaves as the real one: one holder a name, a name
+this holder owns taken again at once and never busy to it, a given-back name free to the next. Beside it, the kernel
+table's own boundary: a lock another PROCESS holds is busy, and is free once that process has ended."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from seams.tool_locks import InMemoryLockTable, KernelLockFiles, LockTable, Locks  # noqa: E402
+
+
+class Contract:
+    """Holds the suite out of unittest's discovery: only its subclasses run."""
+
+    class LocksContract(unittest.TestCase):
+        """A subclass gives `table()`: a fresh table two holders share."""
+
+        def table(self) -> LockTable:
+            raise NotImplementedError
+
+        def setUp(self) -> None:
+            shared = self.table()
+            self.first, self.second = Locks(shared), Locks(shared)
+
+        def test_one_holder_a_name(self) -> None:
+            self.assertTrue(self.first.take("27150"))
+            self.assertFalse(self.second.take("27150"))
+            self.assertTrue(self.second.take("27151"))
+
+        def test_a_name_held_is_taken_again_by_its_holder_and_busy_only_to_the_other(self) -> None:
+            self.assertFalse(self.second.busy("27150"))
+            self.assertTrue(self.first.take("27150"))
+            self.assertTrue(self.first.take("27150"))
+            self.assertFalse(self.first.busy("27150"))
+            self.assertTrue(self.second.busy("27150"))
+
+        def test_a_name_given_back_is_free_to_the_next_holder(self) -> None:
+            self.assertTrue(self.first.take("27150"))
+            self.first.give("27150")
+            self.first.give("27150")  # giving back what is not held is nothing
+            self.assertFalse(self.second.busy("27150"))
+            self.assertTrue(self.second.take("27150"))
+
+
+class InMemoryLocksTest(Contract.LocksContract):
+    def table(self) -> LockTable:
+        return InMemoryLockTable()
+
+
+class KernelLocksTest(Contract.LocksContract):
+    def table(self) -> LockTable:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return KernelLockFiles(os.path.join(directory.name, "made-by-the-first-hold"), os.getpid())
+
+    def test_a_lock_another_process_holds_is_busy_until_that_process_ends(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        holder = ("import sys; sys.path.insert(0, sys.argv[1]); from seams.tool_locks import KernelLockFiles, Locks; "
+                  "locks = Locks(KernelLockFiles.at(sys.argv[2])); print(locks.take('27150'), flush=True); sys.stdin.read()")
+        library = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        child = subprocess.Popen([sys.executable, "-c", holder, library, directory.name], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, text=True)
+        self.addCleanup(child.kill)
+        assert child.stdout is not None and child.stdin is not None
+        self.assertEqual("True", child.stdout.readline().strip())
+        here = Locks(KernelLockFiles.at(directory.name))
+        self.assertTrue(here.busy("27150"))
+        self.assertFalse(here.take("27150"))
+        child.stdin.close()
+        self.assertEqual(0, child.wait(timeout=30))
+        child.stdout.close()
+        self.assertFalse(here.busy("27150"))
+        self.assertTrue(here.take("27150"))
+
+
+if __name__ == "__main__":
+    unittest.main()

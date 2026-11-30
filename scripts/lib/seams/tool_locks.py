@@ -1,0 +1,158 @@
+"""LOCKS, INJECTED (scripts/lib; CLAUDE.md, "Design rules": side effects at the leaves): a named lock one holder at a
+time owns across processes, free the moment its holder ends however it ends. `Locks` holds every rule (a name this
+holder already owns is taken again at once, a busy name is one ANOTHER holder owns, giving back what is not held is
+nothing); a `LockTable` is only the boundary: `KernelLockFiles` (a kernel flock on `<directory>/<name>.flock`, the
+holder's pid written in) or `InMemoryLockTable` (a set; two `Locks` over one table are two processes), held alike by
+tool_locks_test.py's contract suite.
+
+  locks.take(name) -> bool     whether this holder now owns `name` (never waits)
+  locks.give(name)             `name` given back, when held
+  locks.busy(name) -> bool     whether another holder owns `name`
+
+The kernel lock itself (the JVM gate's THE LOCKS, which governor/jvm_gate.py uses and re-exports):
+  FileLock(path, fd).take(pid) / .give()   a kernel lock on `path`, held on `fd` (any free one when None)
+  lock_busy(path)                          whether some process holds `path`'s lock
+  flock_now(fd, mode) / write_pid(path, pid)"""
+from __future__ import annotations
+
+import fcntl
+import os
+from typing import Callable, Dict, Optional, Protocol, Set
+
+Release = Callable[[], None]
+
+
+def flock_now(fd: int, mode: int) -> bool:
+    """Whether the open file description on `fd` now holds the lock `mode` (never waiting)."""
+    try:
+        fcntl.flock(fd, mode | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+def lock_busy(path: str) -> bool:
+    """Whether some process holds `path`'s kernel lock (a probe on a description of its own, never kept)."""
+    if not os.path.exists(path):
+        return False
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    except OSError:
+        return False
+    try:
+        return not flock_now(fd, fcntl.LOCK_EX)
+    finally:
+        os.close(fd)
+
+
+def write_pid(path: str, pid: Optional[int]) -> None:
+    with open(path, "w") as f:
+        f.write(f"{pid}\n" if pid is not None else "")
+
+
+class FileLock:
+    """A kernel lock on a file (the JVM gate's THE LOCKS): free the moment every holder of its descriptor has ended."""
+
+    def __init__(self, path: str, fd: Optional[int] = None) -> None:
+        self.path, self.want, self.fd = path, fd, -1
+
+    @property
+    def held(self) -> bool:
+        return self.fd >= 0
+
+    def take(self, pid: int) -> bool:
+        """Whether this process now holds the lock (`pid` written in); false at once when another does."""
+        try:
+            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        except OSError:
+            return False
+        if self.want is not None and fd != self.want:
+            os.dup2(fd, self.want)
+            os.close(fd)
+            fd = self.want
+        os.set_inheritable(fd, True)
+        if not flock_now(fd, fcntl.LOCK_EX):
+            os.close(fd)
+            return False
+        self.fd = fd
+        write_pid(self.path, pid)
+        return True
+
+    def give(self) -> None:
+        """The lock given back: the pid cleared, the descriptor closed."""
+        if self.held:
+            write_pid(self.path, None)
+            self.close()
+
+    def close(self) -> None:
+        if self.held:
+            os.close(self.fd)
+            self.fd = -1
+
+
+class LockTable(Protocol):
+    def hold(self, name: str) -> Optional[Release]: ...
+
+    def busy(self, name: str) -> bool: ...
+
+
+class KernelLockFiles:
+    """The real table: one kernel-locked file a name, in a directory made by the first hold (a busy() alone writes
+    nothing)."""
+
+    def __init__(self, directory: str, pid: int) -> None:
+        self.directory, self.pid = directory, pid
+
+    @staticmethod
+    def at(directory: str) -> "KernelLockFiles":
+        return KernelLockFiles(directory, os.getpid())
+
+    def path(self, name: str) -> str:
+        return os.path.join(self.directory, name + ".flock")
+
+    def hold(self, name: str) -> Optional[Release]:
+        os.makedirs(self.directory, exist_ok=True)
+        lock = FileLock(self.path(name))
+        return lock.give if lock.take(self.pid) else None
+
+    def busy(self, name: str) -> bool:
+        return lock_busy(self.path(name))
+
+
+class InMemoryLockTable:
+    def __init__(self) -> None:
+        self.held: Set[str] = set()
+
+    def hold(self, name: str) -> Optional[Release]:
+        if name in self.held:
+            return None
+        self.held.add(name)
+        return lambda: self.held.discard(name)
+
+    def busy(self, name: str) -> bool:
+        return name in self.held
+
+
+class Locks:
+    """One holder's locks over a table: what it owns, and the rules every table shares."""
+
+    def __init__(self, table: LockTable) -> None:
+        self.table = table
+        self.mine: Dict[str, Release] = {}
+
+    def take(self, name: str) -> bool:
+        if name in self.mine:
+            return True
+        release = self.table.hold(name)
+        if release is None:
+            return False
+        self.mine[name] = release
+        return True
+
+    def give(self, name: str) -> None:
+        release = self.mine.pop(name, None)
+        if release is not None:
+            release()
+
+    def busy(self, name: str) -> bool:
+        return name not in self.mine and self.table.busy(name)
