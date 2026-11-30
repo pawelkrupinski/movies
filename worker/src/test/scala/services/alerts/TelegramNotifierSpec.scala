@@ -1,6 +1,6 @@
 package services.alerts
 
-import clients.tools.ScriptedByUrlHttpFetch
+import clients.tools.{ConstantHttpFetch, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
 import settings.{TelegramBotToken, TelegramChatId, TelegramRoute, TelegramTopicId}
 
 import ch.qos.logback.classic.Level
@@ -9,15 +9,12 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.PrometheusExposition
-import tools.{GetOnlyHttpFetch, HttpFetch, LogCapture}
+import tools.{HttpFetch, LogCapture}
 
 class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
 
-  /** Captures the URL the notifier fetches (and returns empty). */
-  private class CapturingFetch extends GetOnlyHttpFetch {
-    var url: String = ""
-    def get(u: String): String = { url = u; "" }
-  }
+  /** Logs the URLs the notifier fetches (and answers empty). */
+  private def capturingFetch = new RequestLogHttpFetch(new ConstantHttpFetch(""))
 
   private val failing: HttpFetch = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("network down"))
 
@@ -35,21 +32,21 @@ class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
   }
 
   "TelegramNotifier" should "build a sendMessage URL with chat id, topic and URL-encoded text" in {
-    val http = new CapturingFetch
+    val http = capturingFetch
     new TelegramNotifier(http, TelegramRoute(TelegramBotToken("BOT:TOKEN"), TelegramChatId(-1003950886618L), Some(TelegramTopicId(2))),
       "pl", (_, _) => ()).send(TelegramAlertKind.GoneVenue)("Kino Praha down → Filmweb")
 
-    http.url should startWith ("https://api.telegram.org/botBOT:TOKEN/sendMessage?")
-    http.url should include ("chat_id=-1003950886618")
-    http.url should include ("message_thread_id=2")
-    http.url should include ("text=Kino+Praha+down+%E2%86%92+Filmweb")   // space→+, arrow + spaces encoded
+    http.gets.last should startWith ("https://api.telegram.org/botBOT:TOKEN/sendMessage?")
+    http.gets.last should include ("chat_id=-1003950886618")
+    http.gets.last should include ("message_thread_id=2")
+    http.gets.last should include ("text=Kino+Praha+down+%E2%86%92+Filmweb")   // space→+, arrow + spaces encoded
   }
 
   it should "omit message_thread_id when no topic is set" in {
-    val http = new CapturingFetch
+    val http = capturingFetch
     new TelegramNotifier(http, route(123L), "pl", (_, _) => ()).send(TelegramAlertKind.GoneVenue)("hi")
-    http.url should include ("chat_id=123")
-    http.url should not include "message_thread_id"
+    http.gets.last should include ("chat_id=123")
+    http.gets.last should not include "message_thread_id"
   }
 
   it should "swallow a delivery failure (never throw into the scrape tick)" in {
@@ -59,7 +56,7 @@ class TelegramNotifierSpec extends AnyFlatSpec with Matchers {
   // A delivered page used to leave no trace at all, so nobody could count what was sent; and
   // without its text on one line, nobody could say which venue a burst of pages was about.
   it should "log a delivered page at INFO and count it as sent, under its kind and country" in {
-    val (metrics, events) = sendOnce(new CapturingFetch, "us", TelegramAlertKind.fallback("ENTER"))
+    val (metrics, events) = sendOnce(capturingFetch, "us", TelegramAlertKind.fallback("ENTER"))
 
     events.map(e => (e.getLevel, e.getFormattedMessage)) shouldBe
       Seq((Level.INFO, """Telegram notify sent: kind=fallback_enter country=us text="Kino Praha down → Filmweb""""))

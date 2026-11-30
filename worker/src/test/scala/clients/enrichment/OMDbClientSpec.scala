@@ -3,17 +3,14 @@ package clients.enrichment
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.{InMemoryOmdbBudget, OMDbClient, OmdbAsk, OmdbBudget}
-import tools.GetOnlyHttpFetch
+import clients.tools.{RequestLogHttpFetch, ScriptedByUrlHttpFetch}
 
 class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
-  /** Stub whose `get` is a url→body function; records every requested url. */
-  private class FnFetch(f: String => String) extends GetOnlyHttpFetch {
-    val urls = scala.collection.mutable.ListBuffer.empty[String]
-    def get(url: String): String = { urls += url; f(url) }
-  }
+  /** An upstream answering each url with `f(url)`, logging every url asked (`gets`). */
+  private def fnFetch(f: String => String) = new RequestLogHttpFetch(new ScriptedByUrlHttpFetch(f))
   private def client(f: String => String, key: Option[settings.OmdbApiKey] = Some(settings.OmdbApiKey("k"))) =
-    new OMDbClient(new FnFetch(f), apiKey = key, clock = tools.SpecClock.Pinned)
+    new OMDbClient(fnFetch(f), apiKey = key, clock = tools.SpecClock.Pinned)
 
   private def tParam(url: String): String =
     java.net.URLDecoder.decode(url.split("[?&]").find(_.startsWith("t=")).map(_.drop(2)).getOrElse(""), "UTF-8")
@@ -33,9 +30,9 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "restrict the search to type=movie (never a series)" in {
-    val fetch = new FnFetch(_ => """{"Response":"False","Error":"Movie not found!"}""")
+    val fetch = fnFetch(_ => """{"Response":"False","Error":"Movie not found!"}""")
     new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned).findImdbId(Seq("Bodyguard"), None, Set.empty)
-    fetch.urls.head should include ("type=movie")
+    fetch.gets.head should include ("type=movie")
   }
 
   it should "throw, not answer None, when OMDb cannot be read — a spent quota is no verdict on the film" in {
@@ -97,7 +94,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "NOT walk (no ?s= call) when we have no director to corroborate with" in {
-    val fetch = new FnFetch(url => if (url.contains("?s=")) fail("must not search without a director") else """{"Response":"False","Error":"Movie not found!"}""")
+    val fetch = fnFetch(url => if (url.contains("?s=")) fail("must not search without a director") else """{"Response":"False","Error":"Movie not found!"}""")
     new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned).findImdbId(Seq("Whatever"), None, Set.empty) shouldBe None
   }
 
@@ -153,7 +150,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   private val t0 = java.time.Instant.parse("2026-10-20T08:00:00Z")
   private def gated(f: String => String) = {
     val clock = new tools.MutableClock(t0)
-    val fetch = new FnFetch(f)
+    val fetch = fnFetch(f)
     (new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = clock), fetch, clock)
   }
   private def ask(omdb: OMDbClient): Option[Throwable] =
@@ -164,7 +161,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     // each a call the quota would count again once it reset.
     val (omdb, fetch, _) = gated(url => throw new tools.HttpStatusException(401, "GET", url, None))
     val failures = (1 to 20).map(_ => ask(omdb))
-    fetch.urls.size shouldBe OMDbClient.RefusalsBeforePause
+    fetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
     every(failures) shouldBe defined
     failures.last.get.getMessage should include("OMDb refused")
   }
@@ -172,12 +169,12 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "count OMDb's own 'Request limit reached!' / 'Invalid API key!' documents, and a fallback chain's 401" in {
     val (byDocument, docFetch, _) = gated(_ => recorded("invalid_api_key.json"))
     (1 to 20).foreach(_ => ask(byDocument))
-    docFetch.urls.size shouldBe OMDbClient.RefusalsBeforePause
+    docFetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
     // FallbackHttpFetch's composite when every leg was refused: a plain RuntimeException naming each leg's 401.
     val (byChain, chainFetch, _) = gated(url => throw new RuntimeException(
       s"All 2 backends failed for get $url:\n  direct: HttpStatusException: HTTP 401 for GET $url\n  proxy: IOException: WWW-Authenticate header missing for response code 401"))
     (1 to 20).foreach(_ => ask(byChain))
-    chainFetch.urls.size shouldBe OMDbClient.RefusalsBeforePause
+    chainFetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
   }
 
   it should "ask once more after the pause, and keep asking once OMDb answers again" in {
@@ -187,25 +184,25 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       """{"Title":"Aftersun","Year":"2022","Director":"Charlotte Wells","imdbID":"tt19770238","Response":"True"}"""
     }
     (1 to 10).foreach(_ => ask(omdb))
-    val paused = fetch.urls.size
+    val paused = fetch.gets.size
     clock.advanceMillis(OMDbClient.RefusalPause.toMillis)
     ask(omdb) shouldBe defined // the one probe after the pause, still refused: paused again
-    fetch.urls.size shouldBe paused + 1
+    fetch.gets.size shouldBe paused + 1
     ask(omdb)
-    fetch.urls.size shouldBe paused + 1
+    fetch.gets.size shouldBe paused + 1
     refusing = false
     clock.advanceMillis(OMDbClient.RefusalPause.toMillis)
     (1 to 5).foreach(_ => ask(omdb) shouldBe None)
-    fetch.urls.size shouldBe paused + 1 + 5
+    fetch.gets.size shouldBe paused + 1 + 5
   }
 
   /** A fetch whose reads on the thread named `slow` wait at a gate; every other read answers `f` at once. */
-  private class GatedFetch(f: String => String) extends GetOnlyHttpFetch {
+  private class GatedFetch(f: String => String) extends tools.GetOnlyHttpFetch {
     val entered = new java.util.concurrent.CountDownLatch(1)
     val release = new java.util.concurrent.CountDownLatch(1)
-    val urls    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val gets    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     def get(url: String): String = {
-      urls.add(url)
+      gets.add(url)
       if (Thread.currentThread.getName == "slow") { entered.countDown(); release.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
       f(url)
     }
@@ -225,18 +222,18 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     val clock = new tools.MutableClock(t0)
     val omdb  = new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = clock)
     (1 to 10).foreach(_ => ask(omdb))
-    val paused = fetch.urls.size
+    val paused = fetch.gets.size
     clock.advanceMillis(OMDbClient.RefusalPause.toMillis)
     refusing = false
     val (probe, probed) = slowAsk(omdb)
     fetch.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     (1 to 5).foreach(_ => ask(omdb) shouldBe defined) // the probe is in flight: not asked again
-    fetch.urls.size shouldBe paused + 1
+    fetch.gets.size shouldBe paused + 1
     fetch.release.countDown()
     probe.join(tools.SpecTimeouts.Io.toMillis)
     probed.get shouldBe None
     ask(omdb) shouldBe None // the probe answered: asked again
-    fetch.urls.size shouldBe paused + 2
+    fetch.gets.size shouldBe paused + 2
   }
 
   it should "lift the pause when a read already in flight is answered" in {
@@ -253,32 +250,32 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     fetch.release.countDown()
     slow.join(tools.SpecTimeouts.Io.toMillis)
     slowResult.get shouldBe None
-    val before = fetch.urls.size
+    val before = fetch.gets.size
     ask(omdb) shouldBe None // the key answered, so the pause is over without waiting it out
-    fetch.urls.size shouldBe before + 1
+    fetch.gets.size shouldBe before + 1
   }
 
   it should "never pause on failures that say nothing about the key" in {
     val (omdb, fetch, _) = gated(url => throw new tools.HttpStatusException(503, "GET", url, None))
     (1 to 20).foreach(_ => ask(omdb))
-    fetch.urls.size shouldBe 20
+    fetch.gets.size shouldBe 20
   }
 
   // ── the fleet's OMDb budget ───────────────────────────────────────────────────
 
   "a request the budget has no permit for" should "not be made, and say when to ask again rather than fail as OMDb" in {
-    val fetch  = new FnFetch(_ => """{"Title":"Sirat","Year":"2025","Director":"Oliver Laxe","imdbID":"tt32298285","Response":"True"}""")
+    val fetch  = fnFetch(_ => """{"Title":"Sirat","Year":"2025","Director":"Oliver Laxe","imdbID":"tt32298285","Response":"True"}""")
     val budget = new InMemoryOmdbBudget(limit = 1)
     val omdb   = new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned, budget = budget)
     omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.NewFilm) shouldBe Some("tt32298285")
     val spent = the [OMDbClient.BudgetSpentException] thrownBy omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.NewFilm)
     spent.retryAt shouldBe OmdbBudget.nextReset(tools.SpecClock.Pinned.instant())
-    fetch.urls should have size 1
+    fetch.gets should have size 1
   }
 
   "OMDb refusing a spent quota" should "spend the fleet's budget for the day, so nobody asks again until it turns" in {
     val budget = new InMemoryOmdbBudget(limit = 1000)
-    val omdb = new OMDbClient(new FnFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)),
+    val omdb = new OMDbClient(fnFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)),
       apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned, budget = budget)
     a [tools.HttpStatusException] should be thrownBy omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
     budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe a [OmdbBudget.Spent]
@@ -286,7 +283,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "not spend it for a bad key, which no new day fixes" in {
     val budget = new InMemoryOmdbBudget(limit = 1000)
-    val keyed = new OMDbClient(new FnFetch(_ => """{"Response":"False","Error":"Invalid API key!"}"""),
+    val keyed = new OMDbClient(fnFetch(_ => """{"Response":"False","Error":"Invalid API key!"}"""),
       apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned, budget = budget)
     an [Exception] should be thrownBy keyed.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
     budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe OmdbBudget.Granted
