@@ -57,19 +57,6 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
   private def acceptsGzip(request: RequestHeader): Boolean =
     AcceptEncoding.acceptsGzip(request.headers.get("Accept-Encoding"))
 
-  /** Is the client's `If-Modified-Since` still current for `version` — at the second an
-   *  HTTP-date carries, so it cannot tell two versions inside one second apart. Hence it is
-   *  not consulted at all when the request carries `If-None-Match` (RFC 9110 §13.1.3): the
-   *  ETag carries the full version and decides alone. */
-  private def ifModifiedSinceCurrent(request: RequestHeader, version: Instant): Boolean =
-    request.headers.get("If-None-Match").isEmpty &&
-      request.headers.get("If-Modified-Since").exists { ims =>
-        scala.util.Try(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.parse(ims))
-          .map(Instant.from)
-          .toOption
-          .exists(!version.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).isAfter(_))
-      }
-
   /** The conditional response for `request`: a 304 when the client already holds
    *  the current version, otherwise `body` — gzipped from the cache when
    *  `cacheBody` and the client takes gzip, gzipped as it is written when only
@@ -139,7 +126,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
   // burst well inside one second, and a page rendered mid-burst would otherwise share its
   // version with the finished one — kept by the cache and 304'd to every client holding it
   // until the city next changed in another second. Only `Last-Modified` is second-grained,
-  // which is why `If-None-Match`, when sent, decides alone (`ifModifiedSinceCurrent`).
+  // which is why `If-None-Match`, when sent, decides alone (`ConditionalResponse.clientHolds`).
   private def validatorFor(city: Option[City], instant: Instant): Instant =
     ConditionalResponse.dayFlooredValidator(modelStamp(city), city.map(_.zoneId), instant)
 
@@ -266,15 +253,11 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
         (if (version.getNano == 0) "" else "." + version.getNano.toHexString) + "\""
 
     // `Last-Modified` is second-grained by its format; the ETag carries the full version.
-    def at(version: Instant): Seq[(String, String)] = {
-      val httpDate = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
-        .format(version.atOffset(java.time.ZoneOffset.UTC))
-      ("Last-Modified" -> httpDate) +: ("ETag" -> etag(version)) +: cacheControl
-    }
+    def at(version: Instant): Seq[(String, String)] =
+      ("Last-Modified" -> ConditionalResponse.httpDate(version)) +: ("ETag" -> etag(version)) +: cacheControl
 
     def clientHolds(request: RequestHeader, version: Instant): Boolean =
-      ConditionalResponse.offersValidator(request.headers.get("If-None-Match"), etag(version)) ||
-        ifModifiedSinceCurrent(request, version)
+      ConditionalResponse.clientHolds(request, etag(version), version)
 
     def notModified(version: Instant): Result =
       NotModified.withHeaders((("Vary" -> Vary) +: at(version))*)
@@ -312,6 +295,28 @@ object ConditionalResponse {
       header.trim == "*" ||
         OfferedEntityTag.findAllMatchIn(header).exists(_.group(1) == opaqueTag(etag))
     }
+
+  /** Does `request` already hold the representation `etag` names, last modified at `version`?
+   *  Its `If-None-Match` decides when it sends one ([[offersValidator]]). Only without one is
+   *  `If-Modified-Since` consulted (RFC 9110 §13.1.3), at the second an HTTP-date carries, as
+   *  `Last-Modified` was written: it cannot tell two versions inside one second apart, which
+   *  the ETag can. */
+  def clientHolds(request: RequestHeader, etag: String, version: Instant): Boolean =
+    request.headers.get("If-None-Match") match {
+      case Some(ifNoneMatch) => offersValidator(Some(ifNoneMatch), etag)
+      case None              =>
+        request.headers.get("If-Modified-Since").flatMap(parseHttpDate)
+          .exists(!version.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).isAfter(_))
+    }
+
+  /** `instant` as an RFC 9110 HTTP-date, for the `Last-Modified` header. */
+  def httpDate(instant: Instant): String =
+    java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(instant.atOffset(java.time.ZoneOffset.UTC))
+
+  /** The inverse of [[httpDate]], for `If-Modified-Since`. `None` on anything
+   *  malformed — an unparseable validator is simply not "still current". */
+  private def parseHttpDate(value: String): Option[Instant] =
+    scala.util.Try(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.parse(value)).map(Instant.from).toOption
 
   /** The validator instant for a payload, floored at the start of the day it was
    *  rendered for.

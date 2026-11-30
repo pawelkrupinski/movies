@@ -1,7 +1,6 @@
 package controllers
 
 import java.time.Instant
-import java.time.format.DateTimeFormatter
 
 import models.UserState
 import play.api.Logging
@@ -88,24 +87,16 @@ class UserStateController(
    */
   def hiddenFilms(country: String): Action[AnyContent] = Action { request =>
     inSignedInCountry(request, country) { (userId, signedInCountry) =>
-      val ifNoneMatch     = request.headers.get("If-None-Match")
-      val ifModifiedSince = request.headers.get("If-Modified-Since").flatMap(parseHttpDate)
-      readState(userId)(hiddenFilmsAnswer(_, signedInCountry.code, ifNoneMatch, ifModifiedSince))
+      readState(userId)(hiddenFilmsAnswer(_, signedInCountry.code, request))
     }
   }
 
   /** The read-through answer: a 304 when the request's validators still match `state`, else the bucket. */
-  private def hiddenFilmsAnswer(state: UserState, countryCode: String, ifNoneMatch: Option[String],
-                                ifModifiedSince: Option[Instant]): Result = {
+  private def hiddenFilmsAnswer(state: UserState, countryCode: String, request: RequestHeader): Result = {
     val hidden = state.hiddenFilmsByCountry.getOrElse(countryCode, Set.empty)
     val etag   = hiddenFilmsETag(hiddenFilmsJson(hidden))
-    val notModified = ifNoneMatch match {
-      case Some(inm) => ConditionalResponse.offersValidator(Some(inm), etag)
-      // At the second an HTTP-date carries, as `Last-Modified` was written; so two
-      // changes inside one second are one version to a client sending no ETag.
-      case None      => ifModifiedSince.exists(!state.updatedAt.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).isAfter(_))
-    }
-    if (notModified) NotModified.withHeaders("ETag" -> etag, "Last-Modified" -> httpDate(state.updatedAt))
+    if (ConditionalResponse.clientHolds(request, etag, state.updatedAt))
+      NotModified.withHeaders("ETag" -> etag, "Last-Modified" -> ConditionalResponse.httpDate(state.updatedAt))
     else respondWithHiddenFilms(hidden, state.updatedAt)
   }
 
@@ -181,7 +172,7 @@ class UserStateController(
    *  share: the hiddenFilms-only body plus fresh `ETag`/`Last-Modified`. */
   private def respondWithHiddenFilms(hidden: Set[String], updatedAt: Instant): Result = {
     val body = hiddenFilmsJson(hidden)
-    Ok(body).withHeaders("ETag" -> hiddenFilmsETag(body), "Last-Modified" -> httpDate(updatedAt))
+    Ok(body).withHeaders("ETag" -> hiddenFilmsETag(body), "Last-Modified" -> ConditionalResponse.httpDate(updatedAt))
   }
 
   /** `PUT /api/me/state` — the language pick. `language` present and a known
@@ -243,15 +234,6 @@ object UserStateController {
    */
   def hiddenFilmsETag(body: JsValue): String =
     tools.Digest.contentEtag(Json.stringify(body))
-
-  /** `instant` as an RFC 7231 HTTP-date, for the `Last-Modified` header. */
-  def httpDate(instant: Instant): String =
-    DateTimeFormatter.RFC_1123_DATE_TIME.format(instant.atOffset(java.time.ZoneOffset.UTC))
-
-  /** The inverse of [[httpDate]], for `If-Modified-Since`. `None` on anything
-   *  malformed — an unparseable validator is simply not "still current". */
-  def parseHttpDate(value: String): Option[Instant] =
-    scala.util.Try(DateTimeFormatter.RFC_1123_DATE_TIME.parse(value)).map(Instant.from).toOption
 
   /** The language change a `PUT /api/me/state` body asks for: `None` when the
    *  body carries no `language` (keep the stored pick), `Some(None)` for an

@@ -328,7 +328,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.unhideFilm("pl", "Never Hidden")(FakeRequest("DELETE", "/api/me/pl/hidden-films/x").withSession("userId" -> "u1"))
 
     repository.find("u1").value.updatedAt shouldBe stamp.plusMillis(1)
-    header("Last-Modified", result).value shouldBe UserStateController.httpDate(stamp.plusMillis(1))
+    header("Last-Modified", result).value shouldBe ConditionalResponse.httpDate(stamp.plusMillis(1))
   }
 
   it should "503 when the store could not write at all" in {
