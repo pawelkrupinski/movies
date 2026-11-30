@@ -7,6 +7,7 @@ import scala.util.Try
 
 import models.MovieRecord
 import models.{CacheKey, FilmId, StoredMovieRecord}
+import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 import settings.{BootHydrateMaxAttempts, BootHydrateRetryInterval, CacheRehydrateInterval}
 import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
@@ -85,7 +86,7 @@ final class CorpusMirror(
     /** Set once a rehydrate's corpus read has been answered whole, and never cleared ([[CorpusHydrate]]). */
     def hydrated: Boolean = hydrate.hydrated
     /** The boot hydrate ([[CorpusHydrate]]): the cache calls it from its constructor. */
-    def bootHydrate(): Unit = hydrate.bootHydrate()
+    def bootHydrate()(using LatestTitleYear): Unit = hydrate.bootHydrate()
     /** Put every stored row and evict the keys gone from the store; how many rows it put ([[CorpusHydrate]]). */
     def rehydrate(): Int = hydrate.rehydrate()
     /** The change stream's applies ([[CorpusStreamApplies]]). */

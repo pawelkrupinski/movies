@@ -36,7 +36,7 @@ import tools.StampedRows
  */
 final class OrphanFilmStateSweep(
   stores:      Seq[(String, StampedRows)],
-  liveTmdbIds: () => Option[Set[Int]],
+  liveTmdbIds: LatestTitleYear => Option[Set[Int]],
   clock:       Clock,
   keepFor:     FiniteDuration = OrphanFilmStateSweep.KeepFor
 ) extends Logging {
@@ -44,9 +44,10 @@ final class OrphanFilmStateSweep(
 
   /** Rows deleted per store; `None` when the corpus read was incomplete (nothing deleted, and not a completed run). */
   def sweep(): Option[Map[String, Int]] = {
-    val cutoff  = clock.instant().minusMillis(keepFor.toMillis)
+    val now     = clock.instant() // the sweep's one read of the clock: its cutoff and the year its scan reads under
+    val cutoff  = now.minusMillis(keepFor.toMillis)
     val scanned = stores.map((name, rows) => (name, rows, rows.stampedBefore(cutoff)))
-    val swept   = liveTmdbIds().map(live => scanned.map((name, rows, stamped) => name -> rows.deleteIfStill(orphaned(stamped, live))).toMap)
+    val swept   = liveTmdbIds(LatestTitleYear.at(now)).map(live => scanned.map((name, rows, stamped) => name -> rows.deleteIfStill(orphaned(stamped, live))).toMap)
     swept.fold(logger.warn("orphan film-state sweep: the corpus read was incomplete — nothing deleted"))(deleted =>
       logger.info(s"orphan film-state sweep: ${deleted.toSeq.sortBy(_._1).map((n, c) => s"$n $c").mkString(", ")} " +
         s"deleted (TMDB-keyed rows of films gone from the corpus, unwritten for ${keepFor.toDays}d)"))
@@ -74,8 +75,8 @@ object OrphanFilmStateSweep {
 
   /** The tmdbIds of every film the repository holds, or `None` when it could not be read whole — read
    *  from `movies` alone, the cheapest scan there is: a tmdbId is the row's own field, not a side row's. */
-  def liveTmdbIds(repository: MovieRepositoryReader, clock: Clock): () => Option[Set[Int]] = () => {
-    given LatestTitleYear = LatestTitleYear.of(clock) // the scan's one read of the year (CLAUDE.md, "Read once")
+  def liveTmdbIds(repository: MovieRepositoryReader): LatestTitleYear => Option[Set[Int]] = year => {
+    given LatestTitleYear = year
     val ids      = Set.newBuilder[Int]
     val complete = repository.foreachRecordWithoutShowtimes(_.record.tmdbId.foreach(ids += _))
     Option.when(complete.isComplete)(ids.result())

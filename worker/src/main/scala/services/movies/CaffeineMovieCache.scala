@@ -115,7 +115,7 @@ class CaffeineMovieCache(
   // Hydrate from Mongo on construction, here — after the funnels and the index it fills, before
   // the HTTP request that could read the cache (see `CorpusMirror.Attached.bootHydrate`).
   private val mirrored = mirror.attach(resident, logger)
-  mirrored.bootHydrate()
+  mirrored.bootHydrate()(using LatestTitleYear.of(clock)) // the boot's one read of the year, held across its retries
 
   /** Set once a rehydrate's corpus read has been answered whole, and never cleared. */
   def hydrated: Boolean = mirrored.hydrated
@@ -241,12 +241,11 @@ class CaffeineMovieCache(
    *  EMPTY and null the scores the `*Ratings` refreshers own (and the cinema
    *  slots) — the "ratings keep disappearing" clobber. On a warm cache it's just
    *  `get`; the `movies` read only happens on a miss. */
-  private[services] def storedChecked(key: CacheKey): tools.ReadOutcome[MovieRecord] =
+  private[services] def storedChecked(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[MovieRecord] =
     get(key).fold(findStoredChecked(key).map(_.record))(tools.ReadOutcome.Answered(_))
 
   /** The stored row behind `key` — by id when the index knows it, by key otherwise. */
-  private def findStoredChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] =
-    given LatestTitleYear = LatestTitleYear.of(clock)
+  private def findStoredChecked(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     corpusIndex.idOf(key).fold(repository.findByKeyChecked(key))(repository.findByIdChecked(_))
 
   /** Conditional write — applies `updater` to the row if it currently exists
@@ -415,17 +414,15 @@ class CaffeineMovieCache(
 
   /** Drop a row from the resident corpus + Mongo — used by the TMDB stage to clear
    *  a stale row before re-keying it under a corrected (title, year). */
-  private[services] def invalidate(key: CacheKey): Unit = {
-    given LatestTitleYear = LatestTitleYear.of(clock)
+  private[services] def invalidate(key: CacheKey)(using LatestTitleYear): Unit = {
     val id = corpusIndex.idOf(key)
     evict(key)
     id.orElse(repository.findByKeyChecked(key).answered.map(_.id)).foreach(repository.delete)
     touch()
   }
 
-  private[services] override def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean): Boolean =
+  private[services] override def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean)(using LatestTitleYear): Boolean =
     withTitleLock(key.cleanTitle) {
-      given LatestTitleYear = LatestTitleYear.of(clock)
       get(key).forall(gone) && {
         val deleted = corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).answered.map(_.id))
           .forall(repository.delete(_) == WriteOutcome.Written)

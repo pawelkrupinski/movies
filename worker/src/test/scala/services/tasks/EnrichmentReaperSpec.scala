@@ -1,6 +1,7 @@
 package services.tasks
 
 import models.MovieRecord
+import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.freshness.{FreshnessKind, FreshnessStore, InMemoryFreshnessStore}

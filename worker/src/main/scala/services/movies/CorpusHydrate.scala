@@ -45,7 +45,7 @@ private[movies] final class CorpusHydrate(
   // in-memory fold / settle, so its duplicate sits stranded forever. Bounded, so
   // a genuinely empty corpus still proceeds after the attempts. Default 0
   // attempts = one plain hydrate (tests, cold start); prod sets the env.
-  def bootHydrate(): Unit = {
+  def bootHydrate()(using LatestTitleYear): Unit = {
     // Each read's pages go to the boot readers as they are read; the first complete, non-empty read is
     // the corpus. An empty answer is not the corpus: at boot it is as likely a Mongo that is not ready
     // yet as an empty store, so its pages are forgotten and the hydrate reads again.
@@ -64,10 +64,13 @@ private[movies] final class CorpusHydrate(
   /** Put every stored row and evict the keys gone from the store; how many rows it put. An incomplete
    *  read (a page the scan could not read is skipped whole) changes nothing — no row put, none
    *  evicted: its missing films are not gone. The next backstop tick reads again. */
-  def rehydrate(): Int = rehydrateFrom(_ => ()).getOrElse(0)
+  def rehydrate(): Int = rehydrateFrom(_ => ())(using yearOfThisRead).getOrElse(0)
 
   /** [[rehydrate]], as a tick's run: [[TickRun.Incomplete]] when the read could not complete or was refused (logged). */
-  def rehydrateTick(): TickRun = TickRun.completedWhen(rehydrateFrom(_ => ()).isDefined)
+  def rehydrateTick(): TickRun = TickRun.completedWhen(rehydrateFrom(_ => ())(using yearOfThisRead).isDefined)
+
+  /** The year a read of the corpus starts with: the one read of its unit of work (CLAUDE.md, "Read once"). */
+  private def yearOfThisRead: LatestTitleYear = LatestTitleYear.of(corpus.clock)
 
   /** [[rehydrate]], handing each page of its read to `onPage` as it is read.
    *
@@ -77,13 +80,12 @@ private[movies] final class CorpusHydrate(
    *  derivation after it: long enough at boot that the corpus's showtimes were promoted into the old
    *  generation only to die there (see [[BootCorpusReader]]). Nothing is put or evicted until the
    *  read is complete. */
-  private def rehydrateFrom(onPage: Seq[StoredMovieRecord] => Unit): Option[Int] = {
+  private def rehydrateFrom(onPage: Seq[StoredMovieRecord] => Unit)(using LatestTitleYear): Option[Int] = {
     // Additive sync — never blank the cache mid-rehydrate. The backstop
     // tick (see `start()` below) runs while readers walk `snapshot()`;
     // an `invalidateAll()` window would briefly show them an empty corpus. Instead: put every Mongo row (cache's
     // copy gets overwritten if it changed), then evict only the keys
     // that disappeared from Mongo since the last sync.
-    given LatestTitleYear = LatestTitleYear.of(corpus.clock) // the rehydrate's one read of the year (CLAUDE.md, "Read once")
     val findingAll = tools.Stopwatch.start()
     // Marked BEFORE the read: a row this cache writes while `findAll` runs is newer than the
     // snapshot, and storing (or evicting) it from the snapshot would undo the write — see

@@ -117,7 +117,7 @@ trait CorpusWiring { self: WorkerWiring =>
   lazy val orphanFilmStateSweep: services.movies.OrphanFilmStateSweep = new services.movies.OrphanFilmStateSweep(
     Seq("freshness" -> freshnessStore.retention, "enrichment_attempts" -> enrichmentAttemptStore.retention,
       "rating_cadence" -> ratingCadenceStore.retention),
-    services.movies.OrphanFilmStateSweep.liveTmdbIds(movieRepository, clock), clock)
+    services.movies.OrphanFilmStateSweep.liveTmdbIds(movieRepository), clock)
   lazy val orphanFilmStateSweepSchedule: services.tasks.ClaimedPeriodicTask = managedResources.stopping(
     new services.tasks.ClaimedPeriodicTask("orphan-film-state-sweep", () => tools.TickRun.completedWhen(orphanFilmStateSweep.sweep().isDefined),
       services.movies.OrphanFilmStateSweep.Interval, WorkerWiring.OrphanSweepInitialDelay, scheduledRunStore, clock, ticks, threadPools))

@@ -14,7 +14,22 @@ final class MutableClock(start: Instant) extends Clock {
   def advanceMillis(millis: Long): Unit   = advance(Duration.ofMillis(millis))
   /** Jump to `at` — backwards too, for a spec proving a rewound clock changes nothing. */
   def setTo(at: Instant): Unit            = now = at
-  override def instant(): Instant         = { beforeRead.filter(_._1 eq Thread.currentThread).foreach { (_, action) => beforeRead = None; action() }; now }
+  override def instant(): Instant         = {
+    beforeRead.filter(_._1 eq Thread.currentThread).foreach { (_, action) => beforeRead = None; action() }
+    val answered = now
+    reads.incrementAndGet()
+    now = now.plus(movesEachRead)
+    answered
+  }
+
+  /** How many times the clock was read: a unit of work that reads once leaves 1 here (CLAUDE.md, "Read once"). */
+  def readCount: Int = reads.get
+  private val reads = new java.util.concurrent.atomic.AtomicInteger(0)
+
+  /** Move by `d` after every read, so a unit of work that reads the clock twice gets two different answers: a spec
+   *  of "read once" sets a year and asserts the work saw one. */
+  def movingEachReadBy(d: Duration): this.type = { movesEachRead = d; this }
+  @volatile private var movesEachRead: Duration = Duration.ZERO
 
   /** Run `action` inside the next read `thread` makes, before it gets its answer: a spec holds a caller
    *  exactly between two of its steps (RefreshingSnapshotSpec: a staleness judged, its refresh not yet

@@ -34,7 +34,7 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
   "a sweep" should "delete the old rows of films the corpus no longer holds, and nothing else" in {
     val (freshness, attempts) = stores()
     new OrphanFilmStateSweep(Seq("freshness" -> freshness.retention, "attempts" -> attempts.retention),
-      () => Some(Set(1)), clock).sweep() shouldBe Some(Map("freshness" -> 1, "attempts" -> 1))
+      _ => Some(Set(1)), clock).sweep() shouldBe Some(Map("freshness" -> 1, "attempts" -> 1))
     freshness.lastFetchedAt("imdb|tmdb:2") shouldBe None
     Seq("imdb|tmdb:1", "imdb|tmdb:3", "imdb|Lalka|1968", "scrape|Kino Muza").foreach(k => freshness.lastFetchedAt(k) should not be None)
     attempts.all() shouldBe empty
@@ -42,16 +42,25 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
 
   it should "delete nothing when the corpus read was incomplete" in {
     val (freshness, attempts) = stores()
-    new OrphanFilmStateSweep(Seq("freshness" -> freshness.retention, "attempts" -> attempts.retention), () => None, clock)
+    new OrphanFilmStateSweep(Seq("freshness" -> freshness.retention, "attempts" -> attempts.retention), _ => None, clock)
       .sweep() shouldBe None
     freshness.lastFetchedAt("imdb|tmdb:2") should not be None
     attempts.all() should have size 1
   }
 
+  it should "read the clock once: the scan reads under the year of the very instant its cutoff was taken at" in {
+    val (freshness, _) = stores()
+    val yearly         = new tools.MutableClock(now).movingEachReadBy(java.time.Duration.ofDays(366)) // every read lands a year later
+    var scannedUnder   = Option.empty[services.evidence.LatestTitleYear]
+    new OrphanFilmStateSweep(Seq("freshness" -> freshness.retention), year => { scannedUnder = Some(year); Some(Set(1)) }, yearly).sweep()
+    yearly.readCount shouldBe 1
+    scannedUnder shouldBe Some(services.evidence.LatestTitleYear.at(now))
+  }
+
   it should "keep a row written again after the scan read it" in {
     val (freshness, _) = stores()
     val sweep = new OrphanFilmStateSweep(Seq("freshness" -> freshness.retention),
-      () => { freshness.markFresh("imdb|tmdb:2", FreshnessKind.ImdbRating, now); Some(Set(1)) }, clock)
+      _ => { freshness.markFresh("imdb|tmdb:2", FreshnessKind.ImdbRating, now); Some(Set(1)) }, clock)
     sweep.sweep() shouldBe Some(Map("freshness" -> 0))
     freshness.lastFetchedAt("imdb|tmdb:2") shouldBe Some(now)
   }
@@ -64,9 +73,9 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
 
   "the live ids" should "come from a complete scan of the repository, and be None for an incomplete one" in {
     val repository = new InMemoryMovieRepository(Seq(("Lalka", Some(1968), models.MovieRecord(tmdbId = Some(7)))), normalizer = SingleCountryNormalizer.titleNormalizer)
-    OrphanFilmStateSweep.liveTmdbIds(repository, tools.SpecClock.Pinned)() shouldBe Some(Set(7))
+    OrphanFilmStateSweep.liveTmdbIds(repository)(tools.SpecClock.latestTitleYear) shouldBe Some(Set(7))
     val failing = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer) { override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear) = tools.ScanOutcome.Incomplete(new RuntimeException("short")) }
-    OrphanFilmStateSweep.liveTmdbIds(failing, tools.SpecClock.Pinned)() shouldBe None
+    OrphanFilmStateSweep.liveTmdbIds(failing)(tools.SpecClock.latestTitleYear) shouldBe None
   }
 
   "the orphans of a scan" should "be the TMDB-keyed rows of films the corpus no longer holds, never a title-keyed row" in {

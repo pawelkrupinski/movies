@@ -2,6 +2,7 @@ package services.movies
 
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.{Cinema, CinemaMovie, MovieRecord, Source, SourceData}
+import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 /**
@@ -112,20 +113,20 @@ trait MovieCache extends MovieCacheReader {
    *  hold `key`. The TMDB resolve's carry-forward reads this rather than the
    *  Caffeine-only `get`, so a cold / evicted / re-keyed entry can't make the
    *  rebuild read EMPTY and null a persisted rating (or cinema slot). */
-  private[services] def stored(key: CacheKey): Option[MovieRecord] = storedChecked(key).toOptionOrThrow
+  private[services] def stored(key: CacheKey)(using LatestTitleYear): Option[MovieRecord] = storedChecked(key).toOptionOrThrow
 
   /** [[stored]] as the read it is — absent ("this film is new") told apart from failed. A failed
    *  read taken for absent makes a caller rebuild a live film from scratch, carrying only what
    *  the current scrape saw. See [[MovieRepository.findByIdChecked]]. */
-  private[services] def storedChecked(key: CacheKey): tools.ReadOutcome[MovieRecord]
+  private[services] def storedChecked(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[MovieRecord]
 
-  private[services] def invalidate(key: CacheKey): Unit
+  private[services] def invalidate(key: CacheKey)(using LatestTitleYear): Unit
 
   /** Drop the row at `key` from the resident corpus and the store only while `gone` holds of it, judged under the
    *  title lock every write of it takes — so a write landing between a caller's own check and this drop (a scrape
    *  giving the film a cinema) is never deleted with it. Whether the row is gone: false when `gone` no longer held,
    *  or the store refused the delete (the row then stays resident too). */
-  private[services] def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean): Boolean
+  private[services] def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean)(using LatestTitleYear): Boolean
   /** Run `body` under the per-normalised-title lock. Any read-modify-write
    *  across the cache's surface for keys sharing this `cleanTitle` must
    *  happen inside this block to be serialised against `recordCinemaScrape`,
