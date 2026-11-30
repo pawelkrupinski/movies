@@ -99,10 +99,7 @@ trait FilmIdCounterStore {
 abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[String, Long]) extends FilmIdCounterStore with Logging {
   def allChecked(): tools.ReadOutcome[Seq[FilmIdCounter]] = {
     val read = tools.ReadOutcome.of(entries.all().map { case (filmId, counter) => FilmIdCounter(filmId, counter) })
-    read match {
-      case tools.ReadOutcome.Failed(cause) => logger.warn(s"${MongoFilmIdCounterStore.Collection}: read failed: ${cause.explain}")
-      case _                               => ()
-    }
+    if (read.isFailed) logger.warn(s"${MongoFilmIdCounterStore.Collection}: read ${read.explain}")
     read
   }
 
@@ -194,9 +191,9 @@ object MongoFilmIdCounterStore extends Logging {
 final class FilmIdMapping(store: FilmIdCounterStore) {
 
   /** The stored map, or why it cannot be read. */
-  def load(): Either[String, FilmIdCounters] = store.allChecked() match {
-    case tools.ReadOutcome.Answered(entries) => FilmIdCounters.of(entries)
-    case other                 => Left(s"the stored map could not be read: ${other.explain}")
+  def load(): Either[String, FilmIdCounters] = {
+    val read = store.allChecked()
+    read.answered.toRight(s"the stored map could not be read: ${read.explain}").flatMap(FilmIdCounters.of)
   }
 
   /** What appending `films` would add — the dry run. */
