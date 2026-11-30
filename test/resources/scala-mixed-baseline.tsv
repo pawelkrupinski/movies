@@ -308,7 +308,7 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:Agre
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
 mixed	worker/src/main/scala/services/alerts/BurstLimitedNotifier.scala:BurstLimitedNotifier.send	5
-mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	7
+mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/alerts/TelegramNotifier.scala:TelegramNotifier.send	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.retire	5
@@ -353,7 +353,7 @@ mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.pe
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.recheck	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.rediscover	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.refreshOne	5
-mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.rescore	8
+mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.rescore	3
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.scoreFrom	3
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.store	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.take	5
@@ -375,7 +375,7 @@ mixed	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:Id
 mixed	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.wakeAfter	5
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.departing	7
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.persistDepartures	4
-mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	8
+mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	4
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.retaining	6
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.admit	6
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.hold	4
@@ -404,7 +404,6 @@ mixed	worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala:Ven
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	6
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.round	3
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start	4
-mixed	worker/src/main/scala/services/lookupfill/LookupFillLedger.scala:LookupFillLedger.remember	8
 mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.releaseDay	4
 mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.storedFirst	4
 mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.unlessGivenUp	3
@@ -473,7 +472,6 @@ mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPo
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.fetchAndCache	6
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.load	4
 mixed	worker/src/main/scala/services/sharecards/RenderCityCardHandler.scala:RenderCityCardHandler.handle	5
-mixed	worker/src/main/scala/services/sharecards/RescrapeFilmExpansion.scala:RescrapeFilmExpansion.expand	8
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
 mixed	worker/src/main/scala/services/sharecards/RescrapeReplies.scala:RescrapeReplies.answered	7
 mixed	worker/src/main/scala/services/sharecards/ShareCardAudit.scala:ShareCardAudit.problems	5
@@ -516,7 +514,6 @@ mixed	worker/src/main/scala/services/tasks/RatingEnqueuer.scala:RatingEnqueuer.e
 mixed	worker/src/main/scala/services/tasks/RatingSources.scala:RatingSources.all	5
 mixed	worker/src/main/scala/services/tasks/RatingTasks.scala:RatingTasks.recordAttempt	4
 mixed	worker/src/main/scala/services/tasks/RecheckedAudit.scala:RecheckedAudit.handle	5
-mixed	worker/src/main/scala/services/tasks/RecheckedAudit.scala:RecheckedAudit.sample	8
 mixed	worker/src/main/scala/services/tasks/ReducedRun.scala:ReducedRun.of	4
 mixed	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala:RetriggerEnqueuer.enqueue	3
 mixed	worker/src/main/scala/services/tasks/ScrapeChunkReduceHandler.scala:ScrapeChunkReduceHandler.handle	3

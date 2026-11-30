@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import scala.util.{Failure, Success, Try}
 
@@ -22,21 +22,13 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String =>
       .foldLeft(tools.TickRun.Completed)((all, one) => if (one == tools.TickRun.Incomplete) one else all)
 
   private def expand(film: RescrapeEntry): tools.TickRun = {
-    val filmId = film.target match { case RescrapeTarget.FilmPages(_, id) => id; case other => other.key }
-    Try(previewed(pages(filmId))) match {
-      case Success(urls) =>
-        store.add(urls.map { case (url, seen) => RescrapeEntry(country, RescrapeTarget.Page(url, seen), clock.instant()) })
-        store.complete(film)
-        tools.TickRun.Completed
-      case Failure(e) if film.attempts >= MaxAttempts =>
-        logger.warn(s"share card: re-scrape of $filmId dropped, its pages could not be read ${film.attempts} times: ${e.getMessage}")
-        store.complete(film)
-        tools.TickRun.Incomplete
-      case Failure(e) =>
-        logger.info(s"share card: re-scrape of $filmId deferred, its pages could not be read: ${e.getMessage}")
-        store.retry(film, clock.instant().plusMillis(backoff(film.attempts).toMillis), countAttempt = true)
-        tools.TickRun.Incomplete
-    }
+    val filmId    = RescrapeFilmExpansion.filmIdOf(film)
+    val expansion = RescrapeFilmExpansion.expansion(film, filmId, Try(previewed(pages(filmId))), country, clock.instant())
+    expansion.warning.foreach(logger.warn(_))
+    expansion.deferral.foreach(logger.info(_))
+    store.add(expansion.pages)
+    expansion.retryAt.fold(store.complete(film))(store.retry(film, _, countAttempt = true))
+    expansion.run
   }
 
   /** Each of `urls` with whether Facebook holds a preview of it — fetched within its preview's lifetime. */
@@ -44,4 +36,33 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String =>
     val seen = fetches.fetchedSince(urls, clock.instant().minusMillis(FacebookFetches.PreviewLifetime.toMillis))
     urls.map(url => url -> seen(url))
   }
+}
+
+object RescrapeFilmExpansion {
+  import RescrapePacing.*
+
+  /** What expanding one claimed film writes: its `pages` queued, then the film completed -- or, when `retryAt`, put back
+   *  due then; `warning` / `deferral` are its log lines. */
+  final case class Expansion(pages: Seq[RescrapeEntry], retryAt: Option[Instant], run: tools.TickRun,
+                             warning: Option[String] = None, deferral: Option[String] = None)
+
+  /** The film a claimed film entry names. */
+  def filmIdOf(film: RescrapeEntry): String = film.target match {
+    case RescrapeTarget.FilmPages(_, id) => id
+    case other                           => other.key
+  }
+
+  /** `film`'s expansion from its pages read at `now` (each with whether Facebook holds a preview): queued, or -- when they
+   *  could not be read -- put back on its backoff, and dropped after [[RescrapePacing.MaxAttempts]]. */
+  def expansion(film: RescrapeEntry, filmId: String, read: Try[Seq[(String, Boolean)]], country: String, now: Instant): Expansion =
+    read match {
+      case Success(urls) =>
+        Expansion(urls.map { case (url, seen) => RescrapeEntry(country, RescrapeTarget.Page(url, seen), now) }, None, tools.TickRun.Completed)
+      case Failure(e) if film.attempts >= MaxAttempts =>
+        Expansion(Nil, None, tools.TickRun.Incomplete,
+          warning = Some(s"share card: re-scrape of $filmId dropped, its pages could not be read ${film.attempts} times: ${e.getMessage}"))
+      case Failure(e) =>
+        Expansion(Nil, Some(now.plusMillis(backoff(film.attempts).toMillis)), tools.TickRun.Incomplete,
+          deferral = Some(s"share card: re-scrape of $filmId deferred, its pages could not be read: ${e.getMessage}"))
+    }
 }

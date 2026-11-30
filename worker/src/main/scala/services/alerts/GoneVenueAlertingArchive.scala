@@ -32,17 +32,11 @@ final class GoneVenueAlertingArchive(
   import GoneVenueAlertingArchive._
 
   override protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit = {
-    // A seasonal venue's page going away off its season is the season ending, not the venue.
-    val watched = attempt.outcome == ScrapeOutcome.Failed && !pagedElsewhere(cinema.displayName) &&
-      !cinema.opening.offSeasonAt(attempt.at)
-    // The attempt before this one, so only the attempt that MOVES the count onto the threshold —
-    // or is the first in season to find it there — pages: the retries of that run would page again.
-    val before  = if (watched) underlying.find(cinema).flatMap(_.lastBarren) else None
-    val alreadyPaged = before.exists(previous =>
-      previous.failedRuns.exists(_ >= GoneUpstream.PagedAfterRuns) && !cinema.opening.offSeasonAt(previous.at))
+    // The attempt before this one is read only for a watched venue's attempt.
+    val pageOwed = watched(cinema, attempt, pagedElsewhere) && !alreadyPaged(cinema, underlying.find(cinema).flatMap(_.lastBarren))
     // Filed as every forwarding archive files it, so the source's word that it lists no schedule reaches the store.
     super.storeBarren(cinema, city, attempt)
-    if (watched && !alreadyPaged)
+    if (pageOwed)
       // Read back rather than re-derive, so the count paged on is the one the archive
       // holds. Neither step can fail the scrape: the Mongo archive's reads and the
       // Telegram send each handle their own failures.
@@ -51,6 +45,17 @@ final class GoneVenueAlertingArchive(
 }
 
 object GoneVenueAlertingArchive {
+  /** A failed attempt of a venue no other alert pages for, in its season: a seasonal venue's page going away off its
+   *  season is the season ending, not the venue. */
+  private[alerts] def watched(cinema: Cinema, attempt: BarrenAttempt, pagedElsewhere: Set[String]): Boolean =
+    attempt.outcome == ScrapeOutcome.Failed && !pagedElsewhere(cinema.displayName) && !cinema.opening.offSeasonAt(attempt.at)
+
+  /** The attempt `before` this one already paged: it was in season and its count on the threshold. So only the attempt
+   *  that MOVES the count onto the threshold -- or is the first in season to find it there -- pages: the retries of
+   *  that run would page again. */
+  private[alerts] def alreadyPaged(cinema: Cinema, before: Option[BarrenAttempt]): Boolean =
+    before.exists(previous => previous.failedRuns.exists(_ >= GoneUpstream.PagedAfterRuns) && !cinema.opening.offSeasonAt(previous.at))
+
   private[alerts] def messageFor(cinema: Cinema, barren: BarrenAttempt): Option[String] =
     barren.failedRuns.filter(_ => GoneUpstream.pagedAsGone(barren)).map(runs =>
       s"🚨 ${cinema.displayName} — its page has answered gone on $runs scrape runs in a row " +

@@ -86,4 +86,11 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     audit.handle(task, () => Some(Seq("a", "b"))) shouldBe HandlerOutcome.Done
     counts shouldBe (2.0, 1.0, 0.0)
   }
+
+  "the re-check's enqueue" should "be noted as joined, refused while running, or as the queue answered" in {
+    RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = true) shouldBe "joined the waiting re-check"
+    RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = false) shouldBe "NOT queued: the re-check is running"
+    RecheckedAudit.queuedNote(EnqueueResult.Added, joined = false) shouldBe "Added"
+    RecheckedAudit.suspectsOf(Seq("a" -> Nil, "b" -> Seq("title differs"))) shouldBe Seq("b")
+  }
 }

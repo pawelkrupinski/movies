@@ -130,4 +130,14 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     underlying.find(KinoMuza).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
     underlying.contentStamps().get(KinoMuza.displayName).map(_.noScheduleListed) shouldBe Some(true)
   }
+
+  "The page decision" should "watch only a failed attempt of a venue no other alert pages, and see a run already paged" in {
+    val failed = models.BarrenAttempt(Start, models.ScrapeOutcome.Failed, Some(Gone), failedRuns = Some(3))
+    GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set.empty) shouldBe true
+    GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set(KinoMuza.displayName)) shouldBe false
+    GoneVenueAlertingArchive.watched(KinoMuza, failed.copy(outcome = models.ScrapeOutcome.Empty), Set.empty) shouldBe false
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed)) shouldBe true
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed.copy(failedRuns = Some(2)))) shouldBe false
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, None) shouldBe false
+  }
 }

@@ -47,25 +47,24 @@ final class RecheckedAudit(
   def sample(ids: Seq[String]): Seq[String] = {
     // Twice the sample drawn at most, so a run over ids that mostly cannot be judged still ends.
     val judged   = random.shuffle(ids).iterator.take(sampleSize.value * 2).flatMap(id => check(id).map(id -> _)).take(sampleSize.value).toSeq
-    val suspects = judged.collect { case (id, problems) if problems.nonEmpty => id }
+    val suspects = suspectsOf(judged)
     metrics.audited(judged.size)
     metrics.suspected(suspects.size)
-    if (suspects.nonEmpty) {
-      // Each sample's suspects under a field of their own, so a re-check still WAITING (one
-      // dedup key per audit) takes them on beside its own instead of the enqueue deduping them
-      // away unchecked.
-      val dedupKey = s"$name-recheck"
-      val fields   = Map(s"$IdsKey.${java.util.UUID.randomUUID()}" -> suspects.mkString(Separator))
-      val queued = queue.enqueue(taskType, dedupKey, fields,
-        submittedAt = clock.instant(), notBefore = Some(clock.instant().plusMillis(recheckAfter.value.toMillis))) match {
-        case EnqueueResult.Duplicate if queue.amendWaiting(dedupKey, fields) => "joined the waiting re-check"
-        case EnqueueResult.Duplicate => "NOT queued: the re-check is running"
-        case other                   => other.toString
-      }
-      logger.info(s"$name audit: ${suspects.size} of ${judged.size} sampled differ, re-checked in ${recheckAfter.value.toMinutes}m " +
-        s"($queued): ${suspects.take(LoggedIds).mkString(", ")}")
-    }
+    if (suspects.nonEmpty) queueRecheck(suspects, judged.size)
     suspects
+  }
+
+  /** Queue `suspects` (of `judged` sampled) for the re-check `recheckAfter` from now. Each sample's suspects go under a
+   *  field of their own, so a re-check still WAITING (one dedup key per audit) takes them on beside its own instead of
+   *  the enqueue deduping them away unchecked. */
+  private def queueRecheck(suspects: Seq[String], judged: Int): Unit = {
+    val dedupKey = s"$name-recheck"
+    val fields   = Map(s"$IdsKey.${new java.util.UUID(random.nextLong(), random.nextLong())}" -> suspects.mkString(Separator))
+    val now      = clock.instant()
+    val enqueued = queue.enqueue(taskType, dedupKey, fields, submittedAt = now, notBefore = Some(now.plusMillis(recheckAfter.value.toMillis)))
+    val joined   = enqueued == EnqueueResult.Duplicate && queue.amendWaiting(dedupKey, fields)
+    logger.info(s"$name audit: ${suspects.size} of $judged sampled differ, re-checked in ${recheckAfter.value.toMinutes}m " +
+      s"(${queuedNote(enqueued, joined)}): ${suspects.take(LoggedIds).mkString(", ")}")
   }
 
   /** The re-check: every id that still violates is CONFIRMED — counted, and logged with what
@@ -98,6 +97,17 @@ object RecheckedAudit {
 
   /** How long a suspect finding waits before it is re-checked and counted. */
   final case class RecheckDelay(value: FiniteDuration) extends AnyVal
+
+  /** The sampled ids whose invariant did not hold. */
+  private[tasks] def suspectsOf(judged: Seq[(String, Seq[String])]): Seq[String] =
+    judged.collect { case (id, problems) if problems.nonEmpty => id }
+
+  /** What became of a re-check's enqueue, for the log: `joined` when a duplicate's waiting task took the suspects on. */
+  private[tasks] def queuedNote(enqueued: EnqueueResult, joined: Boolean): String = enqueued match {
+    case EnqueueResult.Duplicate if joined => "joined the waiting re-check"
+    case EnqueueResult.Duplicate           => "NOT queued: the re-check is running"
+    case other                             => other.toString
+  }
 
   /** The ids a re-check task carries — every sample's that joined it — or None for a sample task. */
   private def carriedIds(payload: Map[String, String]): Option[Seq[String]] = {

@@ -181,25 +181,24 @@ class SiteRatings[A](
     val current = cache.get(key).getOrElse(snapshot)
     columns.url(current).foreach { url =>
       Try(verdict(key, url, site.walkRead(key, current, url))) match {
-        case Success(Some(read)) =>
-          val fresh = read match {
-            case PageRead.Read(page)    => page.score
-            case PageRead.Scored(score) => score.orElse(columns.score(current)) // none read: the row's is kept
-            case PageRead.Denied(_) | PageRead.Shell(_) => None // both answered by `verdict`, never handed back
-          }
-          if (fresh != columns.score(current)) {
-            logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${columns.score(current).getOrElse("—")} → ${fresh.getOrElse("—")}")
-            cache.putIfPresent(key, columns.withScore(_, fresh))
-            fresh.foreach(score => recordCadenceChange(key, snapshot.tmdbId, Some(columns.badge(score))))
-            counts.changed.incrementAndGet()
-          }
-        case Success(None) => ()
+        case Success(read) =>
+          read.foreach(r => rescored(key, snapshot.tmdbId, url, columns.score(current), SiteRatings.scoreAfter(r, columns.score(current)), counts))
         case Failure(exception) =>
           counts.failed.incrementAndGet()
           logger.debug(s"${site.walkLabel}: $url lookup failed: ${exception.getMessage}")
       }
     }
   }
+
+  /** The walk's re-read score `fresh` written over `stored` when it moved, and the cadence told of it. */
+  private def rescored(key: CacheKey, tmdbId: Option[Int], url: String, stored: Option[A], fresh: Option[A],
+                       counts: SiteRatings.WalkCounts): Unit =
+    if (fresh != stored) {
+      logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.getOrElse("—")} → ${fresh.getOrElse("—")}")
+      cache.putIfPresent(key, columns.withScore(_, fresh))
+      fresh.foreach(score => recordCadenceChange(key, tmdbId, Some(columns.badge(score))))
+      counts.changed.incrementAndGet()
+    }
 
   // ── The audit ──────────────────────────────────────────────────────────────
 
@@ -323,6 +322,14 @@ object SiteRatings {
     case Scored(score: Option[A])
     /** The page read whole (a row holding no content slot for its link). */
     case Read(page: Page[A])
+  }
+
+  /** The score a walk's re-read of a stored link leaves on a row whose score is `stored`: a page read whole's own, a
+   *  score read off the page, or `stored` kept when the page carried none. */
+  def scoreAfter[A](read: PageRead[A], stored: Option[A]): Option[A] = read match {
+    case PageRead.Read(page)                    => page.score
+    case PageRead.Scored(score)                 => score.orElse(stored)
+    case PageRead.Denied(_) | PageRead.Shell(_) => None // both answered by `verdict`, never handed back
   }
 
   /** The row's columns a site owns.

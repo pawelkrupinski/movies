@@ -134,4 +134,12 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
     site.events.asScala.toSeq shouldBe Seq(s"persist $urlA")
     cache.get(key).flatMap(_.metascore) shouldBe Some(6)
   }
+
+  "A walk's re-read" should "leave the page's score, the score read off it, or the stored one when it read none" in {
+    val page = SiteRatings.Page[Int](score = None, slot = None)
+    SiteRatings.scoreAfter(SiteRatings.PageRead.Read(page), stored = Some(70)) shouldBe None
+    SiteRatings.scoreAfter(SiteRatings.PageRead.Read(page.copy(score = Some(81))), stored = Some(70)) shouldBe Some(81)
+    SiteRatings.scoreAfter(SiteRatings.PageRead.Scored(Some(64)), stored = Some(70)) shouldBe Some(64)
+    SiteRatings.scoreAfter(SiteRatings.PageRead.Scored(None), stored = Some(70)) shouldBe Some(70)
+  }
 }

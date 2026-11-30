@@ -380,4 +380,15 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(77).answered.flatten.map(_.title) shouldBe
       Some("Siedemdziesiąt siedem")
   }
+
+  "A round's asks" should "sort into unanswered, answered and failed by host, and give up a record its answering host keeps failing" in {
+    val (a, b, c, d) = (Question.FilmRecord(1), Question.FilmRecord(2), Question.FilmRecord(3), Question.Person(4))
+    LookupFillLedger.Round.of(Seq(a -> (LookupFill.Asked.Unanswered, None), b -> (LookupFill.Asked.Answered, None),
+        c -> (LookupFill.Asked.Failed, Some("imdb")), d -> (LookupFill.Asked.Settled, None))) shouldBe
+      LookupFillLedger.Round(Seq(a), Set(b), Map(Some("imdb") -> Seq(c)))
+    val giveUp = QuestionPolicies.RecordGiveUpFailures
+    val hosts  = Map(QuestionMemory.TmdbHost -> (3, 1, 0), "imdb" -> (0, 4, 0))
+    LookupFillLedger.givenUp(Seq((a, None, giveUp), (b, None, giveUp - 1), (c, Some("imdb"), giveUp), (d, None, giveUp)), hosts) shouldBe
+      Seq(1 -> giveUp)
+  }
 }

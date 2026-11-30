@@ -117,20 +117,15 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
 
   /** [[resumed]] of what the store `read` (none: never written). */
   private def resumedFrom(read: Option[Seq[ListingRetention.Departed]], present: Seq[Listing]): Seq[Listing] = {
-    val now     = clock.millis()
-    val stored  = read.getOrElse(heldBefore().map(ListingRetention.Departed(_, ListingRetention.Unknown)))
-    val dated   = stored.map(d => if (d.at == ListingRetention.Unknown) d.copy(at = now) else d)
-    val billed  = present.iterator.map(_.key).toSet
-    val (inputs, aged) = dated.filterNot(d => billed(d.listing.key)).partition(ListingRetention.live(_, now, retentionWindow))
-    val twins = ListingRetention.returnedUnderAnotherKey(inputs.map(_.listing), present).iterator.map(_.key).toSet
-    val live  = inputs.filterNot(d => twins(d.listing.key))
-    if (twins.nonEmpty) deleteTwins(twins, atBoot = true)
-    live.foreach(d => departed.put(d.listing.key, d))
-    if (read.isEmpty || stored.exists(_.at == ListingRetention.Unknown) || aged.nonEmpty || live.size + twins.size != stored.size)
-      persist(retainedStore.replace(live))
-    val kept = ListingRetention.retainedAt(live, present, now, normalizer, formsOf, retentionWindow)
+    val now       = clock.millis()
+    val stored    = read.getOrElse(heldBefore().map(ListingRetention.Departed(_, ListingRetention.Unknown)))
+    val resumed   = ListingRetainer.resumption(written = read.isDefined, stored, present, now, retentionWindow)
+    if (resumed.twins.nonEmpty) deleteTwins(resumed.twins, atBoot = true)
+    resumed.live.foreach(d => departed.put(d.listing.key, d))
+    if (resumed.rewrite) persist(retainedStore.replace(resumed.live))
+    val kept = ListingRetention.retainedAt(resumed.live, present, now, normalizer, formsOf, retentionWindow)
     kept.foreach(l => retained.add(l.key))
-    if (stored.nonEmpty) logger.info(s"identity model: ${kept.size} kept listing(s) resumed of ${live.size} departed, ${aged.size} past ${retentionWindow.toDays} days")
+    if (stored.nonEmpty) logger.info(s"identity model: ${kept.size} kept listing(s) resumed of ${resumed.live.size} departed, ${resumed.aged} past ${retentionWindow.toDays} days")
     kept
   }
 
@@ -160,6 +155,24 @@ object ListingRetainer {
   object Settings {
     /** The departed listings kept in memory, none held before, the default window: a fresh store each call. */
     def inMemory: Settings = Settings()
+  }
+
+  /** What a take-up resumes of the departed listings `stored` (as the store holds them, `written`, else the history's last
+   *  held, dated [[ListingRetention.Unknown]]) against `present` (the listings billed now) at `now`: the `live` ones --
+   *  not billed, within `window`, and not billed again under another key (those are `twins`, deleted) -- how many have
+   *  `aged` past the window, and whether the store is to be rewritten with the live ones (never written, any undated,
+   *  any aged, billed or a twin). */
+  final case class Resumption(live: Seq[ListingRetention.Departed], twins: Set[models.ListingKey], aged: Int, rewrite: Boolean)
+
+  def resumption(written: Boolean, stored: Seq[ListingRetention.Departed], present: Seq[Listing], now: Long,
+                 window: java.time.Duration): Resumption = {
+    val dated          = stored.map(d => if (d.at == ListingRetention.Unknown) d.copy(at = now) else d)
+    val billed         = present.iterator.map(_.key).toSet
+    val (inputs, aged) = dated.filterNot(d => billed(d.listing.key)).partition(ListingRetention.live(_, now, window))
+    val twins          = ListingRetention.returnedUnderAnotherKey(inputs.map(_.listing), present).iterator.map(_.key).toSet
+    val live           = inputs.filterNot(d => twins(d.listing.key))
+    Resumption(live, twins, aged.size,
+      rewrite = !written || stored.exists(_.at == ListingRetention.Unknown) || aged.nonEmpty || live.size + twins.size != stored.size)
   }
 
   /** The kept listings `settings` set up, reading titles with `normalizer`, on `clock`, reporting to `metrics`. */
