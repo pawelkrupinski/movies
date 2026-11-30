@@ -50,8 +50,8 @@ import baseline_ratchet  # noqa: E402
 import trailers  # noqa: E402
 from trailers import text_at as file_at  # noqa: E402
 from coupling_reasons import GENERIC_REASONS, ISO_DATE  # noqa: E402
+from coupling_rows import Rows, of_kind, parse  # noqa: E402  (the Scala ratchets' integer rows, the coupling ratchet's too)
 
-Rows = Dict[Tuple[str, str], int]
 UPDATE_COMMAND = "scripts/quality-report --update"
 
 
@@ -207,14 +207,6 @@ def check_tables(current: Rows, ranges: List[str]) -> bool:
         return False
     print(f"data tables: {len(declared)} declared, every one read as data")
     return True
-
-
-def parse(text: str) -> Rows:
-    return baseline_ratchet.parse_rows(text, int)
-
-
-def of_kind(rows: Rows, kind: str) -> Dict[str, int]:
-    return {key: value for (k, key), value in rows.items() if k == kind}
 
 
 # Renames -- git's rename detection followed to a key's source -- and the rows' violations, growth and falls are
