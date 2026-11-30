@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import os
 import sys
@@ -19,6 +20,9 @@ GATE_WORKFLOWS = ["main.yml", "identity-model-convergence.yml", "identity-takes.
 CACHE_SECONDS = 30
 GH_TIMEOUT = 60
 OK = ("success", "skipped", "neutral")
+NO_RUNNER = "not acquired by Runner"
+# how far back a run that still held the label during the queue may have started: a hosted job's longest timeout
+PEER_LOOKBACK = datetime.timedelta(hours=6)
 
 
 def gh_binary() -> str:
@@ -105,6 +109,62 @@ def job_annotations(api: CachedApi, job_id):
     return seen
 
 
+def parse_stamp(value: str) -> datetime.datetime:
+    return datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+
+
+def queue_end(job: Dict[str, Any]) -> str:
+    return job.get("completed_at") or "9999"
+
+
+def runs_query(job: Dict[str, Any]) -> str:
+    """The runs that may have held the job's label while it queued: created up to PEER_LOOKBACK before it."""
+    created = parse_stamp(job["created_at"]) - PEER_LOOKBACK
+    return f"actions/runs?created={created:%Y-%m-%dT%H:%M:%SZ}..{queue_end(job)}&per_page=100"
+
+
+def runs_in_queue(job: Dict[str, Any], runs):
+    """Those not already finished when the job was queued (a run without updated_at is kept)."""
+    return [r for r in runs if (r.get("updated_at") or "9999") >= job["created_at"]]
+
+
+def held_the_label(job: Dict[str, Any], other: Dict[str, Any]) -> bool:
+    """`other`, on the same labels, ran (had a runner) at some time inside `job`'s queue."""
+    if other.get("id") == job.get("id") or other.get("labels") != job.get("labels") or not other.get("started_at"):
+        return False
+    return other["started_at"] < queue_end(job) and queue_end(other) > job["created_at"]
+
+
+def no_runner_line(job: Dict[str, Any], others, repository: str) -> str:
+    """Why a hosted job got no runner, as far as this repository says: its own jobs on the label during the queue
+    (Tool self-tests #750, run 46443667165: 17 min queued, then "not acquired"; the cause had to be looked up by hand)."""
+    label = ",".join(job.get("labels") or []) or "-"
+    minutes = round((parse_stamp(job["completed_at"]) - parse_stamp(job["created_at"])).total_seconds() / 60) \
+        if job.get("completed_at") else "?"
+    peers = [o for o in others if held_the_label(job, o)]
+    if not peers:
+        return (f"  no runner: no other {label} job of {repository} ran in its {minutes} min queue -- GitHub's hosted "
+                "capacity or the account's other repositories, not this repository's jobs")
+    named = ", ".join(f"run {o.get('run_id')} {o.get('name')}" for o in peers)
+    return (f"  no runner: {len(peers)} other {label} job(s) of {repository} ran in its {minutes} min queue (this "
+            f"repository's own concurrency): {named}")
+
+
+def label_peers_line(api: CachedApi, job: Dict[str, Any]) -> str:
+    runs = (api.get(runs_query(job)) or {}).get("workflow_runs", [])
+    jobs = [other for run in runs_in_queue(job, runs)
+            for other in (api.get(f"actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs", [])]
+    return no_runner_line(job, jobs, api.repository)
+
+
+def stepless_job_lines(api: CachedApi, job: Dict[str, Any]):
+    """A job with no failed step: its annotations, and for one never given a hosted runner, who held its label."""
+    annotations = job_annotations(api, job["id"])
+    if job.get("created_at") and any(NO_RUNNER in a for a in annotations):
+        return annotations + [label_peers_line(api, job)]
+    return annotations
+
+
 def job_line(job: Dict[str, Any], steps: str) -> str:
     return "\t".join([job["name"], str(job.get("id", "-")), job.get("status") or "-", job.get("conclusion") or "-",
                       steps or "-"])
@@ -126,7 +186,7 @@ def run_lines(api: CachedApi, run_id):
         steps = failed_steps(job)
         lines.append(job_line(job, steps))
         if not steps and job.get("id") is not None:
-            lines += job_annotations(api, job["id"])
+            lines += stepless_job_lines(api, job)
     lines.append(f"why (reads the failed step's log): ~/bin/agentctl ci-why {run_id}")
     return lines
 

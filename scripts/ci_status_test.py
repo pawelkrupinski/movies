@@ -16,7 +16,8 @@ RUNS = '''{"workflow_runs":[
 JOBS = '''{"jobs":[
  {"id":11,"name":"scope","status":"completed","conclusion":"success","steps":[]},
  {"id":12,"name":"test (worker)","status":"completed","conclusion":"failure","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Run sbt","conclusion":"failure"}]},
- {"id":13,"name":"ui-tests","status":"completed","conclusion":"cancelled","steps":[]}]}'''
+ {"id":13,"name":"ui-tests","status":"completed","conclusion":"cancelled","steps":[],"labels":["macos-latest"],
+  "created_at":"2026-11-15T09:50:00Z","started_at":"2026-11-15T09:50:00Z","completed_at":"2026-11-15T10:07:00Z"}]}'''
 # iOS #526's ui-tests (run 43903912001): no runner, no step, its cause only in its annotations.
 ANNOTATIONS = '''[
  {"annotation_level":"failure","message":"The job was not acquired by Runner of type hosted even after multiple attempts"},
@@ -96,6 +97,16 @@ esac
                       "even after multiple attempts\n  notice: Due to capacity constraints", out)
         self.assertEqual(out.count("capacity constraints"), 1)  # each distinct annotation once
 
+    def test_a_job_never_given_a_runner_says_whether_its_label_was_busy_here(self):
+        # Tool self-tests #750 (run 46443667165): the macOS job sat 17 min with no runner; whether this repository's
+        # own macos-latest jobs filled the label then was found by hand. Every run's jobs here are the same, so the
+        # job meets only itself: no peer.
+        _, out = self.ci("--run", "2")
+        self.assertIn("  no runner: no other macos-latest job of o/r ran in its 17 min queue", out)
+        with open(self.counter) as f:
+            asked = f.read()
+        self.assertIn("actions/runs?created=2026-11-15T03:50:00Z..2026-11-15T10:07:00Z", asked)
+
     def test_a_job_with_a_failed_step_asks_for_no_annotations(self):
         self.ci("--run", "2")
         with open(self.counter) as f:
@@ -128,6 +139,45 @@ class Gh:
     def capture(self, command):
         self.asked.append(list(command.argv))
         return tool_process.Captured(self.code, self.stdout, "")
+
+
+def job(job_id, labels, created, started, completed, name="j", run_id=1):
+    return {"id": job_id, "name": name, "run_id": run_id, "labels": labels, "created_at": created,
+            "started_at": started, "completed_at": completed}
+
+
+class NoRunnerTest(unittest.TestCase):
+    """Why a hosted job got no runner: this repository's own jobs on its label during its queue (its concurrency), or
+    none (GitHub's capacity, beyond the repository)."""
+
+    QUEUED = job(1, ["macos-latest"], "2026-11-30T14:51:59Z", "2026-11-30T14:51:59Z", "2026-11-30T15:09:19Z")
+
+    def test_a_peer_running_through_the_queue_is_named(self):
+        peer = job(2, ["macos-latest"], "2026-11-30T14:40:00Z", "2026-11-30T14:41:00Z", "2026-11-30T15:20:00Z",
+                   name="ui-tests", run_id=77)
+        line = ci_status.no_runner_line(self.QUEUED, [self.QUEUED, peer], "o/r")
+        self.assertEqual(line, "  no runner: 1 other macos-latest job(s) of o/r ran in its 17 min queue (this "
+                               "repository's own concurrency): run 77 ui-tests")
+
+    def test_other_labels_and_jobs_outside_the_queue_are_no_peers(self):
+        linux = job(3, ["ubuntu-26.04"], "2026-11-30T14:50:00Z", "2026-11-30T14:50:00Z", "2026-11-30T15:00:00Z")
+        before = job(4, ["macos-latest"], "2026-11-30T14:20:42Z", "2026-11-30T14:20:59Z", "2026-11-30T14:36:01Z")
+        after = job(5, ["macos-latest"], "2026-11-30T15:10:00Z", "2026-11-30T15:10:00Z", "2026-11-30T15:30:00Z")
+        never = job(6, ["macos-latest"], "2026-11-30T14:55:00Z", None, "2026-11-30T15:05:00Z")
+        line = ci_status.no_runner_line(self.QUEUED, [linux, before, after, never], "o/r")
+        self.assertEqual(line, "  no runner: no other macos-latest job of o/r ran in its 17 min queue -- GitHub's "
+                               "hosted capacity or the account's other repositories, not this repository's jobs")
+
+    def test_a_peer_still_running_overlaps(self):
+        running = job(7, ["macos-latest"], "2026-11-30T14:00:00Z", "2026-11-30T14:00:10Z", None)
+        self.assertIn("1 other", ci_status.no_runner_line(self.QUEUED, [running], "o/r"))
+
+    def test_the_runs_asked_reach_back_six_hours_and_skip_runs_done_before_the_queue(self):
+        self.assertEqual(ci_status.runs_query(self.QUEUED),
+                         "actions/runs?created=2026-11-30T08:51:59Z..2026-11-30T15:09:19Z&per_page=100")
+        runs = [{"id": 1, "updated_at": "2026-11-30T14:00:00Z"}, {"id": 2, "updated_at": "2026-11-30T14:52:00Z"},
+                {"id": 3}]
+        self.assertEqual([r["id"] for r in ci_status.runs_in_queue(self.QUEUED, runs)], [2, 3])
 
 
 class CachedApiTest(unittest.TestCase):
