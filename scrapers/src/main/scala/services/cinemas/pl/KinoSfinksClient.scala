@@ -87,7 +87,11 @@ class KinoSfinksClient(http: HttpFetch, override val cinema: Cinema
     val extraPaths = nextPagePaths(firstDocument)
     val documents = firstDocument +:
       ListingPages.readMore("kino-sfinks-pages", extraPaths, (p: String) => BaseUrl + p)(url => Jsoup.parse(HttpRead.page(http, url))).map(_._2)
+    moviesOf(documents)
+  }
 
+  /** The films the read pages list; a schedule the pages do not account for is a failure. */
+  private def moviesOf(documents: Seq[Document]): Seq[CinemaMovie] = {
     val slots = documents.flatMap(parseDocument)
 
     // A zero-screening parse is only believable when the page ACCOUNTS for being

@@ -64,6 +64,19 @@ object HttpRead {
   def page(fetch: HttpFetch, url: String, headers: Map[String, String] = Map.empty): String =
     text(fetch, url, headers)(ReadOutcome.Answered(_)).required
 
+  /** [[page]] for a site whose first read may be refused until a session exists: on any failure `warmup` runs
+   *  against the same fetch (best effort -- its own failure is ignored, the second read tells) and the page is read
+   *  once more. */
+  def pageAfterWarmup(fetch: HttpFetch, url: String)(warmup: HttpFetch => Any): String =
+    try page(fetch, url)
+    catch { case _: Exception =>
+      ignoringFailure(warmup(fetch))
+      page(fetch, url)
+    }
+
+  private def ignoringFailure(attempt: => Any): Unit =
+    try attempt catch { case _: Exception => () }
+
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL
    *  listing query): its body, and a throw for anything else, a challenge page included. */
   def postPage(fetch: HttpFetch, url: String, body: String, contentType: String = "application/json"): String =

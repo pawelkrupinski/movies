@@ -78,11 +78,7 @@ class VueCinemasPlatformClient(
    *  See the token-bootstrap note in the class doc for why this is optimistic
    *  rather than an unconditional POST-then-GET. */
   private def filmsJsonWithTokenBootstrap(): String =
-    try HttpRead.page(http, filmsUrl)
-    catch { case _: Exception =>
-      try http.post(tokenUrl, EmptyTokenRequestBody) catch { case _: Exception => () } // best-effort
-      HttpRead.page(http, filmsUrl)
-    }
+    HttpRead.pageAfterWarmup(http, filmsUrl)(_.post(tokenUrl, EmptyTokenRequestBody))
 }
 
 object VueCinemasPlatformClient {

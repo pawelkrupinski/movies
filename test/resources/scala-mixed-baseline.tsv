@@ -151,12 +151,7 @@ mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperC
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.chainScraper	6
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
-mixed	scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala:SourceUrlResolution.resolveAll	3
-mixed	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformClient.scala:VueCinemasPlatformClient.filmsJsonWithTokenBootstrap	3
-mixed	scrapers/src/main/scala/services/cinemas/pl/FilmwebProgrammes.scala:FilmwebProgrammes.resolving	3
 mixed	scrapers/src/main/scala/services/cinemas/pl/KinoBulgarskaClient.scala:KinoBulgarskaClient.parseHtml	4
-mixed	scrapers/src/main/scala/services/cinemas/pl/KinoSfinksClient.scala:KinoSfinksClient.fetch	3
-mixed	scrapers/src/main/scala/services/cinemas/pl/MultikinoClient.scala:MultikinoClient.getApiWithRetry	3
 mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
 mixed	scrapers/src/main/scala/tools/ParallelDetailFetch.scala:ParallelDetailFetch.timed	5
 mixed	web/src/main/scala/controllers/AdminAction.scala:AdminAction.invokeBlock	3
@@ -436,6 +431,7 @@ clock-reads	common/src/main/scala/services/readmodel/ReadModelStreams.scala:Read
 clock-reads	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.reopenDeadStreams	3
 clock-reads	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.reopenFrom	2
 clock-reads	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.applyScreeningDelete	2
+clock-reads	http/src/main/scala/tools/HttpRead.scala:HttpRead.pageAfterWarmup	2
 clock-reads	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.toNextAddress	2
 clock-reads	http/src/main/scala/tools/ProxyChain.scala:ProxyChain.proxyPrimary	2
 clock-reads	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDetailFetch.get	3
@@ -459,7 +455,6 @@ clock-reads	scrapers/src/main/scala/services/cinemas/common/DayPickerProgramme.s
 clock-reads	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	2
 clock-reads	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.fetch	3
 clock-reads	scrapers/src/main/scala/services/cinemas/common/KinoprogrammClient.scala:KinoprogrammClient.fetch	2
-clock-reads	scrapers/src/main/scala/services/cinemas/common/VueCinemasPlatformClient.scala:VueCinemasPlatformClient.filmsJsonWithTokenBootstrap	3
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala:BiletynaClient.fromPlacePage	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala:BiletynaClient.remainingEvents	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/BokClient.scala:BokClient.fetch	3
@@ -484,7 +479,6 @@ clock-reads	scrapers/src/main/scala/services/cinemas/pl/KinoTatryClient.scala:Ki
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/KinoZakClient.scala:KinoZakClient.fetch	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/KinoZamekClient.scala:KinoZamekClient.fetchUnfiltered	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/ModernEventsCalendarClient.scala:ModernEventsCalendarClient.fetchUnfiltered	2
-clock-reads	scrapers/src/main/scala/services/cinemas/pl/MultikinoClient.scala:MultikinoClient.getApiWithRetry	3
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/PromKepaClient.scala:PromKepaClient.fetch	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/RialtoClient.scala:RialtoClient.fetch	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/SdkClient.scala:SdkClient.fetch	2

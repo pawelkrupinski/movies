@@ -46,11 +46,7 @@ class MultikinoClient(
   def fetch(): Seq[CinemaMovie] = MultikinoParser.parse(getApiWithRetry(), cinema, titles)
 
   private def getApiWithRetry(): String =
-    try HttpRead.page(http, apiUrl)
-    catch { case _: Exception =>
-      try HttpRead.page(http, HomeUrl) catch { case _: Exception => () }
-      HttpRead.page(http, apiUrl)
-    }
+    HttpRead.pageAfterWarmup(http, apiUrl)(HttpRead.page(_, HomeUrl))
 }
 
 object MultikinoClient {

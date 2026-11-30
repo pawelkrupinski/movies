@@ -24,13 +24,20 @@ final class SourceUrlResolution(executionContext: ExecutionContext, timeout: Fin
     val resolving = scrapers.flatMap(_.sourceUrlResolving)
     if (resolving.isEmpty) Map.empty
     else {
-      given ExecutionContext = executionContext
-      val futures = resolving.map(r => Future(r.cinema.displayName -> r.resolveSourceUrl()))
-      val pairs   = Try(Await.result(Future.sequence(futures), timeout))
-        .getOrElse { logger.warn("source-url resolve timed out; using fallbacks"); Seq.empty }
-      val resolved = pairs.collect { case (name, Some(url)) => name -> url }.toMap
+      val resolved = canonical(resolveEach(resolving))
       logger.debug(s"source URLs: resolved ${resolved.size}/${resolving.size} canonical links")
       resolved
     }
   }
+
+  /** Each scraper asked for its link side by side; none at all when the batch outlasts `timeout`. */
+  private def resolveEach(resolving: Seq[SourceUrlResolving]): Seq[(String, Option[String])] = {
+    given ExecutionContext = executionContext
+    val futures = resolving.map(r => Future(r.cinema.displayName -> r.resolveSourceUrl()))
+    Try(Await.result(Future.sequence(futures), timeout))
+      .getOrElse { logger.warn("source-url resolve timed out; using fallbacks"); Seq.empty }
+  }
+
+  private def canonical(pairs: Seq[(String, Option[String])]): Map[String, String] =
+    pairs.collect { case (name, Some(url)) => name -> url }.toMap
 }

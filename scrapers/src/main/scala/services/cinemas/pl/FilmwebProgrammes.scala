@@ -47,10 +47,13 @@ object FilmwebProgrammes {
    *  ([[FilmwebCinemaIdResolver]]) — for a harness with no worker's boot-time resolution to read; dated by `today`,
    *  the day the harness reads Filmweb's programmes on. */
   def resolving(http: HttpFetch, today: () => LocalDate): FilmwebProgrammes = {
-    lazy val ids: Map[String, Int] = new FilmwebCinemaIdResolver(http).resolveAll().collect {
-      case resolution if resolution.resolved => resolution.cinema.displayName -> resolution.filmwebId.get }.toMap
+    lazy val ids: Map[String, Int] = resolvedIds(new FilmwebCinemaIdResolver(http).resolveAll())
     new FilmwebProgrammes(http, venue => ids.get(venue), townsOf, today)
   }
+
+  /** Each resolved venue's Filmweb id, by display name. */
+  private def resolvedIds(resolutions: Seq[FilmwebCinemaIdResolver.Resolution]): Map[String, Int] =
+    resolutions.collect { case resolution if resolution.resolved => resolution.cinema.displayName -> resolution.filmwebId.get }.toMap
 
   def cinemaUrl(cinemaId: Int, date: LocalDate): String = s"$Showtimes/cinema/$cinemaId?date=$date"
   def townUrl(townId: Int, date: LocalDate): String     = s"$Showtimes/city/$townId?date=$date"

@@ -176,4 +176,24 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
     an[UnexpectedBodyException] should be thrownBy HttpRead.pageBytes(graph, url)
     new String(HttpRead.pageBytes(answering("caf\u00e9"), url), "UTF-8") shouldBe "caf\u00e9"
   }
+
+  "pageAfterWarmup" should "read once when the first read answers, warming nothing" in {
+    var warmed = 0
+    HttpRead.pageAfterWarmup(answering("<p>ok</p>"), url)(_ => warmed += 1) shouldBe "<p>ok</p>"
+    warmed shouldBe 0
+  }
+
+  it should "warm up after a failed read, then read once more, ignoring the warmup's own failure" in {
+    val reads = scala.collection.mutable.ListBuffer.empty[String]
+    val fetch = new GetOnlyHttpFetch {
+      def get(u: String): String = { reads += u; if (reads.size == 1) throw new RuntimeException("no session") else "<p>ok</p>" }
+    }
+    HttpRead.pageAfterWarmup(fetch, url)(_ => throw new RuntimeException("warmup refused")) shouldBe "<p>ok</p>"
+    reads.toList shouldBe List(url, url)
+  }
+
+  it should "fail with the second read's failure when it fails too" in {
+    val thrown = intercept[RuntimeException](HttpRead.pageAfterWarmup(throwing(new RuntimeException("down")), url)(_ => ()))
+    thrown.getMessage shouldBe "down"
+  }
 }
