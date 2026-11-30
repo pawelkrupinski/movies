@@ -4,7 +4,12 @@ The owner decided on 2026-11-30 to plan this as a design project: the identity r
 it decides, and decides over a frozen snapshot of answers instead. The owner also asked what problem this solves. This
 page answers that first, with evidence, then gives the design, how to prove it equivalent, and the stages.
 
-Status: design only. Nothing here is implemented. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+Status: stage 1 landed (2026-12-01): `AnswerSnapshot` and `AnswerSource` (`identity/.../AnswerSnapshot.scala`), the
+lookups' fetch adapter (`LookupsAnswerSource`), and `CandidateGeneration`'s rounds read eagerly while it is built --
+pages, searches, then the record of every hit. Round 4 (`filedSince`) folded into round 3: a region's families read
+every record its hits name anyway (`CopiedTitleDenial` reads `recorded`), so a region's record and the one it scores
+are now one read. A page read outside the rounds is a miss, asked and counted (`CandidateGeneration.misses`). The
+rest is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence
