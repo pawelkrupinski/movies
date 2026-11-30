@@ -15,8 +15,14 @@ trait VenueSlotSource {
   private[identity] def rowsOf(cinemas: Set[Cinema]): Map[Cinema, VenueSlots.VenueRows]
   /** `cinema`'s slots on the film of `keys` from its `rows`, over the films `index` stored: built from what was read. */
   private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[ListingKey],
-                              rows: VenueSlots.VenueRows)(using services.evidence.LatestTitleYear): Seq[(Source, SourceData)]
+                              rows: VenueSlots.VenueRows): Seq[(Source, SourceData)]
   /** A digest of the detail pages the listings `keys` publish at `cinema`: a venue's slots are built from them beside its
    *  rows, so a page that moved is a change. */
   private[identity] def pagesDigest(cinema: Cinema, keys: Seq[ListingKey]): Int
+}
+
+/** The [[VenueSlotSource]] of one projection, under the latest year a title may name as that projection read it once
+ *  (CLAUDE.md, "Read once"): no slot source keeps a year across projections. */
+trait VenueSlotSources {
+  def at(latestYear: services.evidence.LatestTitleYear): VenueSlotSource
 }

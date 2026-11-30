@@ -2,7 +2,6 @@ package services.identity
 
 import models.FilmId
 import models.ListingKey
-import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 /** One run of [[IdentityProjectionPlan.draftOf]]: the drafts of the films `scope` names over `index`, worked out in its
@@ -58,7 +57,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   }
 
   /** The draft: plan every film, build the venue slots the plans need, then draft each film's record. */
-  def draft(using LatestTitleYear): ProjectionDraft = {
+  def draft: ProjectionDraft = {
     val planned = new FilmPlans(index, scope, shapes, slotSource, changed, assigned).all
     venueSlots.buildAll(planned.flatMap(_.groups.collect { case (_, Left(venue)) => venue }),
       planned.flatMap(_.groups.collect { case (_, Right((group, _, _))) => group }))

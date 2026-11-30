@@ -5,7 +5,6 @@ import java.time.Instant
 import models.TmdbAttempt
 import models.{Cinema, CinemaMovie, CinemaShowing, MovieRecord, Source, SourceData, ListingKey}
 import models.{FilmId, LeanRecords}
-import services.evidence.LatestTitleYear
 import services.identity.measures.Listing
 import services.identity.vocabulary.ContentHash
 import services.titles.TitleNormalizer
@@ -76,7 +75,7 @@ final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], v
    *  own — so a film at hundreds of venues that changed at one rebuilds that one. Built by `rebuild` over the `index`
    *  the draft was drafted over: the draft holds no behaviour of its own. */
   def complete(films: Seq[ProjectedFilm], stored: FilmId => Option[MovieRecord], index: ProjectionIndex,
-               slotSource: VenueSlotSource)(using LatestTitleYear): Seq[ProjectedFilm] = {
+               slotSource: VenueSlotSource): Seq[ProjectedFilm] = {
     val wanted = films.map { film =>
       // Of a film whose untouched slots are the ones written last ([[ProjectedFilm.touched]]), only the touched can differ.
       val slots = film.touched.fold(film.record.data.iterator)(_.iterator.flatMap(s => film.record.data.get(s).map(s -> _)))
@@ -151,7 +150,7 @@ object IdentityProjectionPlan {
    *  closed gives each of its films exactly the draft the whole corpus would. */
   def draftOf(index: ProjectionIndex, scope: ProjectionScope, normalizer: TitleNormalizer, slotSource: VenueSlotSource,
               memo: VenueSlotMemo = VenueSlotMemo.none, shapes: FilmShapes = FilmShapes.none,
-              changed: Set[ListingKey] = Set.empty)(using LatestTitleYear): ProjectionDraft =
+              changed: Set[ListingKey] = Set.empty): ProjectionDraft =
     new ScopeDrafting(index, scope, normalizer, slotSource, memo, shapes, changed).draft
 
   /** How many venues' rows a projection reads at once to build their slots: a batch's rows are let go before the next. */

@@ -9,6 +9,7 @@ clients.TmdbResponses	collaborator
 controllers.AcceptEncoding	data
 controllers.AccountController	collaborator
 controllers.AdminAction	collaborator
+controllers.AdminGate	collaborator
 controllers.AgentJudgedCards	collaborator
 controllers.AgentJudgedController	collaborator
 controllers.AgentJudgedTakes	collaborator
@@ -64,6 +65,7 @@ controllers.FilmCardFragments	collaborator
 controllers.FilmDeepLinks	collaborator
 controllers.FilmFormat	data
 controllers.FilmHref	data
+controllers.FilmPageAnswer	data
 controllers.FilmPageController	collaborator
 controllers.FilmPageMeta	data
 controllers.FilmPreviewText	data
@@ -118,8 +120,10 @@ controllers.RefreshingSnapshot	collaborator
 controllers.RehydrateController	collaborator
 controllers.ResponseBody	collaborator
 controllers.ReviewAnswerController	collaborator
+controllers.ReviewAnswerReply	data
 controllers.ReviewCardsPage	collaborator
 controllers.ReviewLabels	collaborator
+controllers.ReviewListingAnswer	collaborator
 controllers.ReviewListingController	collaborator
 controllers.ReviewListingReads	collaborator
 controllers.ReviewQueueController	collaborator
@@ -147,6 +151,7 @@ controllers.SnapshotStore	collaborator
 controllers.SourceAttemptStatus	data
 controllers.SpeculationRules	data
 controllers.SsoController	collaborator
+controllers.SsoHandoff	collaborator
 controllers.StartedShowtimeCut	data
 controllers.StreamedHtml	collaborator
 controllers.StructuredData	collaborator
@@ -786,6 +791,7 @@ models.RatingChange	data
 models.RatingChangeStats	data
 models.RatingLinks	data
 models.RatingSearchUrls	data
+models.RecordFacts	data
 models.RegalChain	data
 models.ResizedPoster	collaborator
 models.ResolvedMovie	data
@@ -975,6 +981,7 @@ services.attempts.InMemoryEnrichmentAttemptStore	collaborator
 services.attempts.KeyedEnrichmentAttemptStore	collaborator
 services.attempts.MongoEnrichmentAttemptStore	collaborator
 services.attempts.RatingKeys	data
+services.auth.AppleJwt	collaborator
 services.auth.AppleTokenValidator	collaborator
 services.auth.AuthExchangeCodeStore	collaborator
 services.auth.AuthExchangeCodes	collaborator
@@ -1346,7 +1353,7 @@ services.config.TimeKnobFormat	collaborator
 services.corpus.CensusGauges	collaborator
 services.corpus.CensusParts	collaborator
 services.corpus.CensusReading	collaborator
-services.corpus.CensusSubsets	collaborator
+services.corpus.CensusSubsets	data
 services.corpus.CensusTally	collaborator
 services.corpus.CinemaCorroboration	data
 services.corpus.CorpusCensus	collaborator
@@ -1412,9 +1419,9 @@ services.events.ImdbIdMissing	data
 services.events.InProcessEventBus	collaborator
 services.events.TaskFinished	data
 services.events.VenueDetailRead	data
-services.evidence.CinemaSlotReadings	collaborator
+services.evidence.CinemaSlotReadings	data
 services.evidence.FilmEvidence	collaborator
-services.evidence.LatestTitleYear	collaborator
+services.evidence.LatestTitleYear	data
 services.evidence.ListingConstraints	data
 services.evidence.MixedFilmDetector	collaborator
 services.evidence.TmdbLessEligibility	data
@@ -1448,6 +1455,7 @@ services.identity.AcceptanceRule	collaborator
 services.identity.AcceptanceRuleTable	collaborator
 services.identity.AcceptanceStageRules	collaborator
 services.identity.AcceptanceTitleRules	collaborator
+services.identity.ArchiveSlotSources	collaborator
 services.identity.Authority	collaborator
 services.identity.Backer	collaborator
 services.identity.BilledPiece	collaborator
@@ -1587,6 +1595,7 @@ services.identity.VenueShape	data
 services.identity.VenueSlotFingerprints	collaborator
 services.identity.VenueSlotMemo	collaborator
 services.identity.VenueSlotSource	collaborator
+services.identity.VenueSlotSources	collaborator
 services.identity.VenueSlots	collaborator
 services.identity.WholeCorpusContext	collaborator
 services.identity.agreement.AgreedFilm	data
@@ -1732,6 +1741,7 @@ services.identity.vocabulary.Denial	data
 services.identity.vocabulary.Dependency	collaborator
 services.identity.vocabulary.DetailFacts	data
 services.identity.vocabulary.DocumentDigest	collaborator
+services.identity.vocabulary.EventBursts	data
 services.identity.vocabulary.EventTrigger	collaborator
 services.identity.vocabulary.FamilyClosure	collaborator
 services.identity.vocabulary.FilmCast	data
@@ -2316,6 +2326,7 @@ services.titles.FormatTags	collaborator
 services.titles.NonMovieEventClassifier	collaborator
 services.titles.PersonKey	data
 services.titles.RelayBanner	collaborator
+services.titles.RepresentativeSlots	data
 services.titles.SamePerson	collaborator
 services.titles.SearchTitles	data
 services.titles.SequelMarker	collaborator

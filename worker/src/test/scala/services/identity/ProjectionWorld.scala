@@ -72,19 +72,21 @@ private[identity] final class ProjectionWorld(
     def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()
   }
   private val logger = play.api.Logger(classOf[IdentityProjection])
-  private val slotSource = new VenueSlots.FromArchive(normalizer, new CinemaSlotBuilder(Country.Poland.language, new StringPool),
+  private val slotBuilder = new CinemaSlotBuilder(Country.Poland.language, new StringPool)
+  private val slotSource = new ArchiveSlotSources(normalizer, slotBuilder,
     ScreeningTokens.of(Country.Poland), venues => { rowsRead ++= venues; intake.rowsOf(venues) }, pages)
+  private val drafter = new services.identityprojection.ProjectionDrafter(normalizer, slotSource, details,
+    new services.identityprojection.RecordedSlotFingerprints(fingerprints, logger), slotMemoOf)
   val projection = new IdentityProjection(
     listings = () => { listingsRead(); intake.projectedByVenue(venues) },
     changedListings = () => { listingsRead(); intake.projectedChanged(venues) },
     resolve = resolve,
     cache = cache, filmIds = filmIds,
     scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved),
-    drafter = new services.identityprojection.ProjectionDrafter(normalizer, slotSource, details,
-      new services.identityprojection.RecordedSlotFingerprints(fingerprints, logger), slotMemoOf),
+    drafter = drafter,
     writer = new services.identityprojection.ProjectionWrite(cache, filmIds,
       (k, _) => { if (announceFails) throw new IllegalStateException(s"bus down for ${k.cleanTitle}"); announced += k; () },
-      normalizer, slotSource, backlog, logger),
+      normalizer, drafter, backlog, logger),
     drift = new services.identityprojection.ProjectionDrift(normalizer, metrics, logger),
     // as the worker's: each take kept as the projection moves it (AsyncIdentityHistory writes takes before it returns),
     // the reversal count seeded from them at construction

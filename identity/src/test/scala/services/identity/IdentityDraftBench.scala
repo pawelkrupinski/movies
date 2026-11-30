@@ -13,6 +13,7 @@ import services.identity.measures.{Listing, Resolution, ResolverDecision}
  *  venue spread), timed and allocation-counted per tick: run with
  *  `sbt "identity/Test/runMain services.identity.IdentityDraftBench"`. Not a spec — a measuring tool. */
 object IdentityDraftBench {
+  private val SpecYear = tools.SpecClock.latestTitleYear.value
   // `sbt "identity/Test/runMain services.identity.IdentityDraftBench 8 300 <dir> [adopt]"` projects 8 ticks, re-reading 300 venues
   // a tick, scopes after the first as production does, and writes class histograms of the state kept between ticks to
   // <dir> (optional); a trailing `whole` projects the whole corpus every tick. `shifts=N` moves N rows a tick (200);
@@ -151,7 +152,7 @@ object IdentityDraftBench {
       }
       val held = modelled.keys
       val ((index, changes), indexS, indexMB) = timed {
-        val changes = live.update(byVenue(), held, resolution.decisions, stored.values.toSeq)
+        val changes = live.update(byVenue(), held, resolution.decisions, stored.values.toSeq, SpecYear)
         (live.index(counters), changes)
       }
       val (scope, scopeS, scopeMB) = timed(if (!lastOk || !scoped) ProjectionScope.Whole else
@@ -182,7 +183,7 @@ object IdentityDraftBench {
         f.id -> StoredMovieRecord(f.title, f.year, f.record.copy(data = data), f.id, Some(f.key))
       }
       counters = counters.appended(plan.counterAdditions).toOption.get
-      val (_, writtenS, writtenMB) = timed(live.written(changed, plan.retired))
+      val (_, writtenS, writtenMB) = timed(live.written(changed, plan.retired, SpecYear))
       println(f"  written ${writtenS}%.3fs ${writtenMB}%.0fMB")
       shapes.commit(whole = scope.whole)
       lastOk   = true

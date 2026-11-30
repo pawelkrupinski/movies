@@ -3,7 +3,6 @@ package services.identity
 import scala.collection.mutable
 
 import models.{LeanRecords, ListingKey, Source, SourceData, StoredMovieRecord}
-import services.evidence.LatestTitleYear
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.StoredSlots
 import services.titles.TitleNormalizer
@@ -112,9 +111,10 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
       }
     }
 
-  /** Move the index to what these inputs say, and say what moved. `held`: the keys of the listings the model holds. */
+  /** Move the index to what these inputs say, and say what moved. `held`: the keys of the listings the model holds;
+   *  `latestYear`: the latest year a title may name, as the projection read it once. */
   def update(venues: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey], resolved: Seq[ResolverDecision],
-             stored: Seq[StoredMovieRecord])(using LatestTitleYear): ProjectionScope.Changes = {
+             stored: Seq[StoredMovieRecord], latestYear: Int): ProjectionScope.Changes = {
     val keys = mutable.HashSet.empty[ListingKey]   // whose published listing (or whether it is published) moved
     val heldUnindexed = markHeld(held, keys)
     val byKeyAt = mutable.HashMap.empty[String, Map[ListingKey, ProjectedListing]]
@@ -125,7 +125,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val (films, freed, reslot) = restoreStored(stored)
 
     // 3. Previous films: of every listing whose publication, slot or film moved.
-    val moved = repoint(republished.iterator ++ reslot.iterator)
+    val moved = repoint(republished.iterator ++ reslot.iterator, latestYear)
 
     val regrouped = recluster(resolved, republished)
     val changed = ProjectionScope.Changes((republished ++ moved ++ regrouped ++ afterWrites).toSet, films.toSet, freed.toSet)
@@ -333,7 +333,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  `joined` when another listing of its cluster was on one). A listing re-pointed to another film of the same TMDB
    *  film, or onto none (it left), changed no take. Only the listings the writes re-pointed are read: none on a quiet
    *  tick. */
-  def written(films: Seq[ProjectedFilm], retired: Seq[models.FilmId])(using LatestTitleYear): Seq[TakeChange] = {
+  def written(films: Seq[ProjectedFilm], retired: Seq[models.FilmId], latestYear: Int): Seq[TakeChange] = {
     unplacedLast = Nil
     val reslot = mutable.HashSet.empty[ListingKey]
     retired.foreach(id => unstore(id.value, reslot))
@@ -345,7 +345,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     // film — and drafts its cluster again.
     val writtenInto = films.iterator.flatMap(f => f.members.iterator.map(_ -> f.id.value)).toMap
     val before      = mutable.HashMap.empty[ListingKey, Option[StoredFilmRef]]
-    val moved       = repoint(reslot.iterator, Some(before))
+    val moved       = repoint(reslot.iterator, latestYear, Some(before))
     def placedAsWritten(k: ListingKey): Boolean = writtenInto.get(k).exists(id => entries.previousAt(k).exists(_.id == id))
     afterWrites ++= moved.filterNot(placedAsWritten)
     afterWrites ++= writtenInto.keysIterator.filterNot(placedAsWritten)
@@ -395,7 +395,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
 
   /** Work out `keys`' previous films again: the film whose slot each is, else the one whose slot it folds into — the
    *  builder's rule ([[ProjectionIndexing.index]]). The ones that moved. */
-  private def repoint(keys: Iterator[ListingKey], before: Option[mutable.HashMap[ListingKey, Option[StoredFilmRef]]] = None)(using LatestTitleYear)
+  private def repoint(keys: Iterator[ListingKey], latestYear: Int, before: Option[mutable.HashMap[ListingKey, Option[StoredFilmRef]]] = None)
       : mutable.HashSet[ListingKey] = {
     val moved = mutable.HashSet.empty[ListingKey]
     keys.foreach { k =>
@@ -403,7 +403,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
         val l = e.listing
         Option.when(e.owners.nonEmpty)(e.owners).flatMap(StoredFilmRef.ownerOf).orElse(
           slots.get(StoredFilmSlots.slotOf(l.listing, normalizer)).filter(_.films.nonEmpty).flatMap(at => StoredFilmSlots.pick(l.listing,
-            at.films.values.toSeq.flatMap { case (ref, source) => storedById.get(ref.id).flatMap(_.record.data.get(source)).map(ref -> _) }, normalizer)))
+            at.films.values.toSeq.flatMap { case (ref, source) => storedById.get(ref.id).flatMap(_.record.data.get(source)).map(ref -> _) }, normalizer, latestYear)))
       }
       val was = entries.previousAt(k)
       if (next != was) {

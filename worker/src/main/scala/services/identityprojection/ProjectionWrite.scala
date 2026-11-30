@@ -5,17 +5,16 @@ import scala.util.chaining.scalaUtilChainingOps
 
 import models.MovieRecord
 import models.{CacheKey, FilmId, LeanRecords, StoredMovieRecord}
-import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.Resolution
 import services.movies.MovieCache
 import services.titles.TitleNormalizer
 
 /** The WRITE stage of THE IDENTITY PROJECTION ([[IdentityProjection]]): the FilmId map extended, the films that changed
- *  completed (their venue slots built in full by `slotSource` over the projection's index) and written, the ids no film
+ *  completed by the drafter (their venue slots built in full at the projection's year, over the projection's index) and written, the ids no film
  *  carries retired, a film newly identified announced, and the write logged. Logs under the projection's `logger`. */
 final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, announce: (CacheKey, MovieRecord) => Unit,
-                            normalizer: TitleNormalizer, slotSource: VenueSlotSource, agreementBacklog: () => Boolean,
+                            normalizer: TitleNormalizer, drafter: ProjectionDrafter, agreementBacklog: () => Boolean,
                             logger: play.api.Logger) {
   private val writes = new ProjectedFilmWrites(cache, logger)
 
@@ -30,7 +29,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
 
   def apply(resolution: Resolution, index: ProjectionIndex, detailed: ProjectionDraft, plan: ProjectionPlan, stored: Seq[StoredMovieRecord], listings: Int,
             films: Int, started: tools.Stopwatch.Started,
-            phases: ProjectionPhases, patch: Boolean, movedElsewhere: Set[String])(using LatestTitleYear): ProjectionTick = {
+            phases: ProjectionPhases, patch: Boolean, movedElsewhere: Set[String], at: java.time.Instant): ProjectionTick = {
     val before    = stored.map(r => r.id -> r).toMap
     // A film another writer moved since this projection last wrote it may differ anywhere: compared and written whole. So
     // is every film of a store holding showtimes in the record: an untouched slot drafted lean is not the one it holds.
@@ -44,7 +43,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     // and a film whose built slots are the ones stored moved nothing. Written, every hourly projection rewrote it as it
     // was and counted it as drift — "(key)", nothing of it named — where a scoped one left it (prod PL, 2026-10-27).
     val (changed, unmoved) = phases("compare")(drafted.filter(moved)
-      .pipe(films => detailed.complete(films, id => before.get(id).map(_.record), index, slotSource)).partition(moved))
+      .pipe(films => drafter.complete(detailed, films, id => before.get(id).map(_.record), index, at)).partition(moved))
     if (unmoved.nonEmpty) warnUnbuilt(unmoved, drafted)
     // A scoped projection writes a film it keeps under its key as only what moved; a projection of the whole corpus writes
     // every changed film whole — the hourly rewrite that puts right anything a patch could not see.

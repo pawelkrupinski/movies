@@ -49,12 +49,16 @@ object StoredFilmSlots {
 
   /** The film `listing` is on among those holding a slot at [[slotOf]] it (`held`, never empty): the one film, or of
    *  several the one whose slot's year and directors the listing's agree with, the smallest first. */
-  def pick[F](listing: Listing, held: Seq[(F, SourceData)], normalizer: TitleNormalizer)(using Ordering[F], LatestTitleYear): Option[F] = held match {
+  def pick[F](listing: Listing, held: Seq[(F, SourceData)], normalizer: TitleNormalizer)(using Ordering[F], LatestTitleYear): Option[F] =
+    pick(listing, held, normalizer, LatestTitleYear.current)
+
+  /** [[pick]] under `latestYear`, the latest year a title may name, as its unit of work read it. */
+  def pick[F](listing: Listing, held: Seq[(F, SourceData)], normalizer: TitleNormalizer, latestYear: Int)(using Ordering[F]): Option[F] = held match {
     case Seq((f, _)) => Some(f)
     case several =>
-      val year = listing.year.orElse(EmbeddedYear.ofAll(Seq(listing.rawTitle, listing.cleanTitle), LatestTitleYear.current))
+      val year = listing.year.orElse(EmbeddedYear.ofAll(Seq(listing.rawTitle, listing.cleanTitle), latestYear))
       val fits = several.filter { case (_, sd) =>
-        val slotYear = ScrapeListing.yearOf(sd)
+        val slotYear = ScrapeListing.yearOf(sd, latestYear)
         (year.isEmpty || slotYear.isEmpty || math.abs(year.get - slotYear.get) <= YearWindow.ProductionToRelease) &&
           ListingConstraints.venueCreditsApart(listing.directors, sd.director, normalizer).isEmpty
       }

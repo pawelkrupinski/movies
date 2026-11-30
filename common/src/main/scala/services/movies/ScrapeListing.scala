@@ -165,7 +165,9 @@ object ScrapeListing {
   def yearOf(cm: CinemaMovie)(using LatestTitleYear): Option[Int] =
     cm.movie.releaseYear.orElse(EmbeddedYear.ofAll(cm.movie.rawTitle.toSeq :+ cm.movie.title, LatestTitleYear.current))
   /** The same reading off a stored slot, so a slot and the listing that wrote it agree. */
-  def yearOf(sd: SourceData)(using LatestTitleYear): Option[Int] = sd.releaseYear.orElse(EmbeddedYear.ofAll(sd.rawTitle ++ sd.title, LatestTitleYear.current))
+  def yearOf(sd: SourceData)(using LatestTitleYear): Option[Int] = yearOf(sd, LatestTitleYear.current)
+  /** [[yearOf]] under `latestYear`, the latest year a title may name. */
+  def yearOf(sd: SourceData, latestYear: Int): Option[Int] = sd.releaseYear.orElse(EmbeddedYear.ofAll(sd.rawTitle ++ sd.title, latestYear))
 
   /** A listed title as the venue's slot will carry it — cleaned by the venue's rules, its
    *  format tags peeled off — with those tags. The one definition [[prepare]] folds on. */

@@ -49,9 +49,13 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
     // every piece logs under the projection's own logger, as its lines always have
     val logger  = play.api.Logger(classOf[IdentityProjection])
     val metrics = workerMetrics.identityProjection.forCountry(country.code)
-    // how a film's venue slots are built from the venues' rows: what the draft builds and the write completes them by
-    val slotSource = new services.identity.VenueSlots.FromArchive(titleNormalizer,
-      new CinemaSlotBuilder(country.language, workerMetrics.stringPool), screeningTokens, identityListingIntake.rowsOf, venuePageFacts)
+    // how a film's venue slots are built from the venues' rows, under the latest title year a projection read once:
+    // what the draft builds and the write completes them by
+    val slotBuilder = new CinemaSlotBuilder(country.language, workerMetrics.stringPool)
+    val slotSource = new services.identity.ArchiveSlotSources(titleNormalizer, slotBuilder, screeningTokens,
+      identityListingIntake.rowsOf, venuePageFacts)
+    val drafter = new services.identityprojection.ProjectionDrafter(titleNormalizer, slotSource, movieService.withFilmDetails,
+      new services.identityprojection.RecordedSlotFingerprints(venueSlotFingerprints, logger))
     new IdentityProjection(
       listings    = () => identityListingIntake.projectedByVenue(liveCinemas),
       changedListings = () => identityListingIntake.projectedChanged(liveCinemas),
@@ -62,10 +66,9 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       cache       = movieCache,
       filmIds     = filmIdCounterStore,
       scoping     = new services.identityprojection.ProjectionScoping(titleNormalizer, venuePageFacts.takeMoved),
-      drafter     = new services.identityprojection.ProjectionDrafter(titleNormalizer, slotSource, movieService.withFilmDetails,
-        new services.identityprojection.RecordedSlotFingerprints(venueSlotFingerprints, logger)),
+      drafter     = drafter,
       writer      = new services.identityprojection.ProjectionWrite(movieCache, filmIdCounterStore, movieService.announceReidentified,
-        titleNormalizer, slotSource, () => agreementStage.backlog, logger),
+        titleNormalizer, drafter, () => agreementStage.backlog, logger),
       drift       = new services.identityprojection.ProjectionDrift(titleNormalizer, metrics, logger),
       takeReports = new services.identityprojection.ProjectionTakeReports(metrics,
         changeFeed = { val projections = new java.util.concurrent.atomic.AtomicLong

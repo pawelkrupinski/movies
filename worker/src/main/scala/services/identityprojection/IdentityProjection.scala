@@ -10,7 +10,6 @@ import scala.util.{Failure, Success, Try}
 import models.StoredMovieRecord
 import models.{Cinema, ListingKey}
 import play.api.Logging
-import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.{Listing, Resolution}
 import services.movies.MovieCache
@@ -229,7 +228,6 @@ final class IdentityProjection(
   def asked(trigger: IdentityProjection.Trigger): Unit = triggers.asked(trigger)
 
   private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant): ProjectionTick = {
-    given LatestTitleYear = LatestTitleYear.at(at)
     // Until this projection has written everything it planned, the next one projects the whole corpus.
     val previous = last
     last = None
@@ -253,7 +251,7 @@ final class IdentityProjection(
     ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), run.phases.all)
   }
 
-  private def resolveAndProject(run: Run, counters: FilmIdCounters)(using LatestTitleYear): ProjectionTick =
+  private def resolveAndProject(run: Run, counters: FilmIdCounters): ProjectionTick =
     Try(run.phases("resolve")(resolve(() => run.read))) match {
       case Failure(crossing: IdentityResolver.FamilyCrossing) =>
         refuse(run, IdentityProjectionMetrics.Refusal.Crossing, crossing.getMessage, keep = true)
@@ -267,7 +265,7 @@ final class IdentityProjection(
 
   /** The resolution as projected, the scope it moved, and the drafts of that scope. */
   private def planned(run: Run, counters: FilmIdCounters, modelResolution: Resolution,
-                      held: Iterable[ListingKey])(using LatestTitleYear): IdentityProjection.Planned = {
+                      held: Iterable[ListingKey]): IdentityProjection.Planned = {
     val phases = run.phases
     // what a venue re-published with a poster, days or names the model's decisions do not move with — unknown
     // to a projection with nothing to build on, whose index is read afresh
@@ -279,17 +277,17 @@ final class IdentityProjection(
     val at          = run.at
     if (run.previous.isEmpty) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
-      building = run.previous.exists(_.counters == counters.size), phases)
+      building = run.previous.exists(_.counters == counters.size), phases, at)
     val reconciling = run.mode.reconciles(scopedSinceWhole, scopedBetweenWhole)
     val reconcile   = scoped.moved.isDefined && reconciling
     val drafted     = drafter.drafted(scoped.moved.filterNot(_ => reconcile).getOrElse(ProjectionScope.Whole), scoped.freed,
-      scoped.listings, scoped.index, run.mode.periodic, phases)
+      scoped.listings, scoped.index, run.mode.periodic, phases, at)
     IdentityProjection.Planned(resolution, at, scoped, reconciling, reconcile, drafted)
   }
 
   /** The planned projection, held back by the shrink guard or written. */
   private def projectResolution(run: Run, counters: FilmIdCounters,
-                                p: IdentityProjection.Planned)(using LatestTitleYear): ProjectionTick = {
+                                p: IdentityProjection.Planned): ProjectionTick = {
     import p.drafted.scope
     val scopeStored = if (scope.whole) run.stored else run.stored.filter(s => scope.films(s.id.value))
     run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored, LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored)) match {
@@ -310,11 +308,11 @@ final class IdentityProjection(
   /** Write the planned projection, then hand on its suspect takes, check its drift, and — once every write was taken —
    *  move what the next projection builds on. */
   private def writePlanned(run: Run, counters: FilmIdCounters, p: IdentityProjection.Planned,
-                           scopeStored: Seq[StoredMovieRecord])(using LatestTitleYear): ProjectionTick = {
+                           scopeStored: Seq[StoredMovieRecord]): ProjectionTick = {
     import p.drafted.{scope, plan}
     val films = run.stored.size - scopeStored.size + plan.films.size
     val tick  = writer(p.resolution, p.scoped.index, p.drafted.detailed, plan, run.stored, run.listed, films, run.started, run.phases, patch = !scope.whole,
-      movedElsewhere = p.scoped.movedElsewhere)
+      movedElsewhere = p.scoped.movedElsewhere, at = run.at)
     metrics.projected(films, run.listed, plan.regroupings, run.started.seconds)
     // the corpus's suspect takes, of a projection of the whole of it once written — what is served, never what the
     // guard held back — handed to a count of its own, off this projection's path: never a reason to stop one
@@ -325,7 +323,7 @@ final class IdentityProjection(
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
     val written = writer.written(tick.changed)
-    takeReports(scoping.live.written(written, plan.retired), p.resolution, run.stored, written, scoping.live, trigger, ownTakes,
+    takeReports(scoping.written(written, plan.retired, run.at), p.resolution, run.stored, written, scoping.live, trigger, ownTakes,
       fresh = run.previous.isEmpty)
     if (tick.declined == 0) {
       ownTakes = true

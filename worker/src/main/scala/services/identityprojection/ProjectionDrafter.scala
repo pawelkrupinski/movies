@@ -8,12 +8,12 @@ import services.identity.*
 import services.titles.TitleNormalizer
 
 /** The DRAFT stage of THE IDENTITY PROJECTION ([[IdentityProjection]]): how it drafts the films a scope names — each film's
- *  record from its venues' slots ([[IdentityProjectionPlan.draftOf]], built by `slotSource`) — the venue slot memo's where nothing a slot is built from moved,
+ *  record from its venues' slots ([[IdentityProjectionPlan.draftOf]], built by `slotSources` at the projection's year) — the venue slot memo's where nothing a slot is built from moved,
  *  its fingerprints recorded ([[RecordedSlotFingerprints]]) so a restarted worker reuses them, and each film as last
  *  drafted ([[FilmShapes]]) so a scoped projection works out only the venues that moved — then its TMDB details fetched
  *  by id ([[ProjectionDrafter.detailed]]), then titled and keyed ([[FilmKeys.finish]]). `details` is a
  *  film's record with the TMDB details of `film`. */
-final class ProjectionDrafter(normalizer: TitleNormalizer, slotSource: VenueSlotSource,
+final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlotSources,
                               details: (MovieRecord, Int) => Option[MovieRecord], fingerprints: RecordedSlotFingerprints,
                               /** The venue slot memo, made under its environment (`VenueSlotMemo.environment`). */
                               slotMemoOf: Long => VenueSlotMemo = new VenueSlotMemo(_)) {
@@ -42,15 +42,24 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSource: VenueSlot
     (slotCounts, misses)
   }
 
+  /** `films` of the draft `detailed` completed, their venue slots built in full ([[ProjectionDraft.complete]]) at the
+   *  projection's instant `at`'s latest title year: what the write stage writes. */
+  def complete(detailed: ProjectionDraft, films: Seq[ProjectedFilm], stored: models.FilmId => Option[MovieRecord],
+               index: ProjectionIndex, at: java.time.Instant): Seq[ProjectedFilm] =
+    detailed.complete(films, stored, index, slotSources.at(LatestTitleYear.at(at)))
+
   /** The drafts of `start`, detailed and titled, and what the venue slot memo reused and built for them (its
    *  fingerprints recorded on a `periodic` projection). A scope is closed again over every stored film outside it under
    *  one of its films' plain title keys, new or old — the older of two films of one title and year keeps the plain key,
    *  so their keys are decided together — until none is left outside. */
   def drafted(start: ProjectionScope, freed: Set[String], changed: Set[ListingKey], index: ProjectionIndex, periodic: Boolean,
-              phases: ProjectionPhases)(using LatestTitleYear): ProjectionDrafter.Drafted = {
+              phases: ProjectionPhases, at: java.time.Instant): ProjectionDrafter.Drafted = {
+    // the latest year a title may name, off the projection's one read of the clock, and the slots built under it
+    given LatestTitleYear = LatestTitleYear.at(at)
+    val slotSource = slotSources.at(summon[LatestTitleYear])
     phases("seed")(fingerprints.seed(slotMemo))
     @scala.annotation.tailrec
-    def loop(scope: ProjectionScope)(using LatestTitleYear): (ProjectionScope, ProjectionDraft, ProjectionDraft, ProjectionPlan) = {
+    def loop(scope: ProjectionScope): (ProjectionScope, ProjectionDraft, ProjectionDraft, ProjectionPlan) = {
       val draft    = phases("draft")(IdentityProjectionPlan.draftOf(index, scope, normalizer, slotSource, slotMemo, shapes, changed))
       val detailed = phases("details")(draft.withDrafts(ProjectionDrafter.detailed(draft.drafts, details)))
       // a fresh id never one a film stored in `index` holds

@@ -1,7 +1,6 @@
 package services.identity
 
 import models.{Cinema, Source, SourceData, ListingKey, ShowtimesDigest}
-import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 import IdentityProjectionPlan.{RowBatch, VenueGroup}
@@ -35,7 +34,7 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
 
   /** Every planned venue's lean slots: a kept venue's as kept (`kept`), a worked-out one's (`worked`) from the memo,
    *  else built from its venue's rows, read a batch of venues at a time. */
-  def buildAll(kept: Seq[VenueShape], worked: Seq[VenueGroup])(using LatestTitleYear): Unit = {
+  def buildAll(kept: Seq[VenueShape], worked: Seq[VenueGroup]): Unit = {
     kept.foreach(venue => venueSlots(venue.memoKey) = venue.lean)
     val pending = worked.filter(group =>
       memo.lookup(group.key, storedAt(group)).fold(true) { lean => venueSlots(group.key) = lean; false })
@@ -44,7 +43,7 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
 
   /** One batch of venues: their rows and pages read, every group's lean slots built from them, then kept — here and in
    *  the memo. */
-  private def buildBatch(batch: Seq[(Cinema, Seq[VenueGroup])])(using LatestTitleYear): Unit = {
+  private def buildBatch(batch: Seq[(Cinema, Seq[VenueGroup])]): Unit = {
     val fetched = slotSource.rowsOf(batch.map(_._1).toSet)
     val built   = batch.flatMap { case (cinema, groups) => groups.map(buildLean(cinema, _, fetched.getOrElse(cinema, VenueSlots.VenueRows.empty))) }
     built.foreach { case (group, lean, keep) =>
@@ -56,7 +55,7 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
   /** `group`'s lean slots at `cinema` from the venue's rows and pages (`venue`), and whether they may be kept under its key:
    *  `venue` holds exactly the rows its listings were read from. Over the whole index: a slot's prior is its
    *  representative listing's film's, whichever of the venue's listings that is. */
-  private def buildLean(cinema: Cinema, group: VenueGroup, venue: VenueSlots.VenueRows)(using LatestTitleYear): (VenueGroup, Seq[(Source, SourceData)], Boolean) =
+  private def buildLean(cinema: Cinema, group: VenueGroup, venue: VenueSlots.VenueRows): (VenueGroup, Seq[(Source, SourceData)], Boolean) =
     (group, slotSource.build(index, cinema, group.rows.map(_.listing.key), venue).map { case (source, slot) => source -> ShowtimesDigest.stripSlot(slot) },
       VenueSlots.readAsListed(cinema, group.rows, venue, normalizer))
 }
