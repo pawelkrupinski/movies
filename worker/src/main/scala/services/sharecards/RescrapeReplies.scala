@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import play.api.Logging
 import services.facebook.{AppUsage, FacebookReply, FacebookScrape, FacebookUsageBrake}
@@ -12,36 +12,15 @@ import services.facebook.{AppUsage, FacebookReply, FacebookScrape, FacebookUsage
  *  backing off, and is dropped after [[RescrapePacing.MaxAttempts]]. */
 final class RescrapeReplies(store: FacebookRescrapeStore, brake: FacebookUsageBrake, metrics: ShareCardMetrics, clock: Clock)
   extends Logging {
-  import RescrapePacing.*
 
   /** Act on `reply`, Facebook's answer to the re-scrape of the claimed `page`. */
   def answered(page: RescrapeEntry, reply: FacebookReply): Unit = {
-    val url = page.url
-    reply.outcome match {
-      case FacebookScrape.Accepted =>
-        metrics.rescrape(ShareCardMetrics.RescrapeOutcome.Sent)
-        store.complete(page)
-      case FacebookScrape.RateLimited(why) =>
-        metrics.rescrape(ShareCardMetrics.RescrapeOutcome.RateLimited)
-        val until = clock.instant().plusMillis(RateLimitHold.toMillis)
-        logger.warn(s"share card: Facebook rate-limited the re-scrape of $url ($why) — every country waits until $until")
-        store.holdSlots(until)
-        store.retry(page, until, countAttempt = false)
-      case FacebookScrape.Unavailable(why) =>
-        metrics.rescrape(ShareCardMetrics.RescrapeOutcome.Failed)
-        val until = clock.instant().plusMillis(UnavailableHold.toMillis)
-        logger.info(s"share card: Facebook unavailable for the re-scrape of $url ($why) — every country waits until $until")
-        store.holdSlots(until)
-        store.retry(page, until, countAttempt = false)
-      case FacebookScrape.Refused(why) if page.attempts >= MaxAttempts =>
-        metrics.rescrape(ShareCardMetrics.RescrapeOutcome.Failed)
-        logger.warn(s"share card: Facebook re-scrape of $url dropped after ${page.attempts} attempts: $why")
-        store.complete(page)
-      case FacebookScrape.Refused(why) =>
-        metrics.rescrape(ShareCardMetrics.RescrapeOutcome.Failed)
-        logger.info(s"share card: Facebook re-scrape of $url failed: $why")
-        store.retry(page, clock.instant().plusMillis(backoff(page.attempts).toMillis), countAttempt = true)
-    }
+    val handling = RescrapeReplies.handling(page, reply.outcome, clock.instant())
+    metrics.rescrape(handling.outcome)
+    handling.warning.foreach(logger.warn(_))
+    handling.note.foreach(logger.info(_))
+    handling.holdUntil.foreach(store.holdSlots)
+    handling.retryAt.fold(store.complete(page))((at, countAttempt) => store.retry(page, at, countAttempt))
     // After the page's own outcome is stored: a hold the fleet database refuses fails the tick,
     // and must not leave a page Facebook accepted claimed, to be sent again.
     reply.usage.foreach(paceOn)
@@ -53,5 +32,36 @@ final class RescrapeReplies(store: FacebookRescrapeStore, brake: FacebookUsageBr
     metrics.appUsage(usage.percent)
     brake.observe(usage).foreach(until =>
       logger.info(s"share card: Facebook says ${usage.percent}% of the app's hourly allowance is spent — every country waits until $until"))
+  }
+}
+
+object RescrapeReplies {
+  import RescrapePacing.*
+
+  /** What one reply does: its `outcome` metered, the whole fleet's quota held until `holdUntil`, and the page completed
+   *  -- or, with `retryAt`, put back due then (spending an attempt or not); `warning` / `note` are its log lines. */
+  final case class Handling(outcome: String, holdUntil: Option[Instant] = None,
+                            retryAt: Option[(Instant, Boolean)] = None, warning: Option[String] = None, note: Option[String] = None)
+
+  /** What Facebook's `outcome` for the claimed `page` does, at `now`. */
+  def handling(page: RescrapeEntry, outcome: FacebookScrape, now: Instant): Handling = {
+    val url = page.url
+    outcome match {
+      case FacebookScrape.Accepted => Handling(ShareCardMetrics.RescrapeOutcome.Sent)
+      case FacebookScrape.RateLimited(why) =>
+        val until = now.plusMillis(RateLimitHold.toMillis)
+        Handling(ShareCardMetrics.RescrapeOutcome.RateLimited, Some(until), Some(until -> false),
+          warning = Some(s"share card: Facebook rate-limited the re-scrape of $url ($why) — every country waits until $until"))
+      case FacebookScrape.Unavailable(why) =>
+        val until = now.plusMillis(UnavailableHold.toMillis)
+        Handling(ShareCardMetrics.RescrapeOutcome.Failed, Some(until), Some(until -> false),
+          note = Some(s"share card: Facebook unavailable for the re-scrape of $url ($why) — every country waits until $until"))
+      case FacebookScrape.Refused(why) if page.attempts >= MaxAttempts =>
+        Handling(ShareCardMetrics.RescrapeOutcome.Failed,
+          warning = Some(s"share card: Facebook re-scrape of $url dropped after ${page.attempts} attempts: $why"))
+      case FacebookScrape.Refused(why) =>
+        Handling(ShareCardMetrics.RescrapeOutcome.Failed, retryAt = Some(now.plusMillis(backoff(page.attempts).toMillis) -> true),
+          note = Some(s"share card: Facebook re-scrape of $url failed: $why"))
+    }
   }
 }
