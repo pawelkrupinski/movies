@@ -52,6 +52,7 @@ from trailers import text_at as file_at  # noqa: E402
 from coupling_reasons import GENERIC_REASONS, ISO_DATE  # noqa: E402
 
 Rows = Dict[Tuple[str, str], int]
+UPDATE_COMMAND = "scripts/quality-report --update"
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,14 @@ class Ratchet:
     kinds: Tuple[str, ...]
     header: str
     hint: str
+
+    @property
+    def spec(self) -> baseline_ratchet.Spec:
+        """The ratchet as the engine's spec: its kinds under its trailer, every row held."""
+        return baseline_ratchet.Spec(
+            title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header, hint=self.hint,
+            update_command=UPDATE_COMMAND, held_rows="rows past a limit", trailers={self.trailer: self.kinds},
+            held=lambda _: True)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -208,67 +217,29 @@ def of_kind(rows: Rows, kind: str) -> Dict[str, int]:
     return {key: value for (k, key), value in rows.items() if k == kind}
 
 
-def limit_of(rows: Rows, kind: str) -> int:
-    limits = of_kind(rows, "limit")
-    if kind not in limits:
-        raise ValueError(f"no `limit<TAB>{kind}<TAB>N` row")
-    return limits[kind]
-
-
-# Renames and moved_from -- git's rename detection followed to a key's source -- are baseline_ratchet's,
-# which the Python and JS/TS ratchets share.
-from baseline_ratchet import Renames, moved_from  # noqa: E402
-
-
-def _kind_violations(ratchet: Ratchet, kind: str, current: Rows, baseline: Rows, renames: Renames) -> List[str]:
-    """The measured rows of one kind past the baseline."""
-    limit = limit_of(baseline, kind)
-    out = [f"the measure's {kind} limit {limit_of(current, kind)} is past the baseline's {limit}"] \
-        if limit_of(current, kind) > limit else []
-    base, now = of_kind(baseline, kind), of_kind(current, kind)
-    for key, value in sorted(now.items()):
-        if key in base and value > base[key]:
-            out.append(f"{kind} {key}: {value}, past its baseline {base[key]}")
-        elif key not in base and value > limit and not moved_from(key, value, base, now, renames):
-            out.append(f"{kind} {key}: {value}, past the limit {limit} (no baseline row)")
-    return out
+# Renames -- git's rename detection followed to a key's source -- and the rows' violations, growth and falls are
+# baseline_ratchet's, which the Python and JS/TS ratchets share: every Scala row is held (no path is reported only).
+from baseline_ratchet import Renames  # noqa: E402
 
 
 def violations(ratchet: Ratchet, current: Rows, baseline: Rows, renames: Renames) -> List[str]:
     """The measured rows past the baseline, one sentence each."""
-    return [v for kind in ratchet.kinds for v in _kind_violations(ratchet, kind, current, baseline, renames)]
-
-
-def _kind_growth(ratchet: Ratchet, kind: str, old: Rows, new: Rows, renames: Renames) -> List[str]:
-    """How one kind's rows grew from `old` to `new`: its limit raised, a row added past the old limit or raised."""
-    out = []
-    old_limit = of_kind(old, "limit").get(kind)
-    new_limit = limit_of(new, kind)
-    if old_limit is not None and new_limit > old_limit:
-        out.append(f"limit {kind} raised {old_limit} -> {new_limit}")
-    allowed_new = old_limit if old_limit is not None else new_limit
-    before = of_kind(old, kind)
-    after = of_kind(new, kind)
-    for key, value in sorted(after.items()):
-        if value > before.get(key, allowed_new) and not (key not in before and moved_from(key, value, before, after, renames)):
-            out.append(f"{kind} {key} raised {before.get(key, f'<={allowed_new}')} -> {value}")
-    return out
+    return baseline_ratchet.violations(ratchet.spec, _floats(current), _floats(baseline), renames)
 
 
 def growth(ratchet: Ratchet, old: Rows, new: Rows, renames: Renames) -> List[str]:
     """How the baseline grew from `old` to `new`: a limit raised, a row added past the old limit or raised."""
-    return [g for kind in ratchet.kinds for g in _kind_growth(ratchet, kind, old, new, renames)]
+    return baseline_ratchet.growth(ratchet.spec, ratchet.kinds, _floats(old), _floats(new), renames)
 
 
 def falls(ratchet: Ratchet, current: Rows, baseline: Rows) -> List[str]:
     """The baseline rows the measured code is below (or no longer past the limit): falls `update` would record."""
-    out = []
-    for kind in ratchet.kinds:
-        now = of_kind(current, kind)
-        for key, value in sorted(of_kind(baseline, kind).items()):
-            if now.get(key, 0) < value:
-                out.append(f"{kind} {key} {value} -> {now.get(key, 'within the limit')}")
-    return out
+    return baseline_ratchet.falls(ratchet.spec, _floats(current), _floats(baseline))
+
+
+def _floats(rows: Rows) -> baseline_ratchet.Rows:
+    """The integer rows as the engine's (an int is a float to it: `show` prints it unchanged)."""
+    return {key: float(value) for key, value in rows.items()}
 
 
 def _print_violations(ratchet: Ratchet, found: List[str]) -> None:
@@ -310,7 +281,7 @@ def check_one(ratchet: Ratchet, current: Rows, ranges: List[str], renames: Renam
     if found:
         _print_violations(ratchet, found)
     grew = [_range_grew_unjustified(ratchet, rng, baseline, renames) for rng in ranges]
-    fell = baseline_ratchet.refused_falls(ratchet.name.upper(), ratchet.baseline, "scripts/quality-report --update",
+    fell = baseline_ratchet.refused_falls(ratchet.name.upper(), ratchet.baseline, UPDATE_COMMAND,
                                           falls(ratchet, current, baseline))
     failed = bool(found) or any(grew) or fell
     if not failed:
@@ -320,12 +291,8 @@ def check_one(ratchet: Ratchet, current: Rows, ranges: List[str], renames: Renam
 
 
 def update_one(ratchet: Ratchet, current: Rows) -> None:
-    lines = [ratchet.header]
-    lines += [f"limit\t{kind}\t{limit_of(current, kind)}" for kind in ratchet.kinds]
-    for kind in ratchet.kinds:
-        lines += [f"{kind}\t{key}\t{value}" for key, value in sorted(of_kind(current, kind).items())]
     with open(ratchet.baseline, "w") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(baseline_ratchet.baseline_text(ratchet.spec, _floats(current)))
     print(f"{ratchet.name}: wrote {ratchet.baseline} -- a rise is committed with a `{ratchet.trailer}: <why>` trailer")
 
 
