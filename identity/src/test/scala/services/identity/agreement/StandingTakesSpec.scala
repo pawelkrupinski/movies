@@ -1,10 +1,11 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import models.{KinoMuza, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
-import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.{PosterAnswers, Question}
 
 /** A cluster's last settled take stands while its take waits ([[StandingTakes]]): served in the waiting take's place,
@@ -18,16 +19,12 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
 
   private def took(film: Option[Int], listings: Listing*) =
     ResolverDecision(listings.map(_.key), film, 0.9, ResolverDecision.Basis.Agreed, Nil)()
-  private def resolution(decisions: ResolverDecision*) = {
-    val keys = decisions.flatMap(_.members)
-    Resolution(decisions, keys.size, keys.zipWithIndex.toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
-  }
 
   /** One apply: `model` keyed "7", taken as `take`, served by `standing` while the cluster waits on `waits`. */
   private def served(standing: StandingTakes, model: ResolverDecision, take: ResolverDecision, waits: Set[Question] = Set.empty) = {
     val pass = new AgreementPass(1L, 1, new AgreementPass.Read(new AgreementSources.PosterSource with AgreementSources.FamilySource { val posters = PosterAnswers.Silent; val families = Map.empty }, None))
     pass.keys.put(model, "7")
-    val got = standing.served(resolution(model), Seq(take), pass, _ => Seq(waits).filter(_.nonEmpty)).head
+    val got = standing.served(ModelResolution.of(model), Seq(take), pass, _ => Seq(waits).filter(_.nonEmpty)).head
     (got, pass)
   }
 

@@ -21,6 +21,12 @@ final class HeldFamilyAnswers(val family: VoterFamily, records: Map[String, Sour
     if (unanswered) Answer.Unknown else programmes.get(venue).fold[Answer[Seq[Showing]]](Answer.Unknown)(Answer.Known(_))
 }
 
+object HeldFamilyAnswers {
+  /** Every family holding nothing: each search finds no film and each record is none. */
+  def silent: Map[VoterFamily, FamilyAnswers] =
+    VoterFamily.values.map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
+}
+
 /** The posters' hashes held: a venue poster or a film not held is not hashed yet; one `unreadable` was given up on (filed
  *  as no poster after its fetch kept failing); one `stale` is read, and due to be asked again. */
 final class HeldPosters(venues: Map[String, Option[PosterHash]], films: Map[Int, Seq[PosterHash]],

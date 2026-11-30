@@ -1,10 +1,11 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import models.{KinoMuza, KinoPalacowe, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, StoredFamily}
-import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import services.identity.measures.{Listing, ResolverDecision}
 import models.ListingKey
 
 import scala.collection.mutable
@@ -19,16 +20,12 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
   private val Seq(muza, multikino, palacowe) = Seq(KinoMuza, Multikino, KinoPalacowe).map(listing(_, "Klondike", year = Some(2022))).sortBy(_.key)(using ListingKey.ordering)
 
   private def cluster(listings: Listing*) = ResolverDecision(listings.map(_.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()
-  private def resolution(decisions: ResolverDecision*) = {
-    val keys = decisions.flatMap(_.members)
-    Resolution(decisions, keys.size, keys.zipWithIndex.toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
-  }
 
   /** One apply's keying: what [[ClusterKeys.assign]] gave each decision, and the merges it named, published. */
   private def applied(keys: ClusterKeys, first: Boolean, decisions: ResolverDecision*): (Seq[String], Seq[(String, String)]) = {
     val assigned = new java.util.IdentityHashMap[ResolverDecision, String]()
     val merged   = mutable.ArrayBuffer.empty[(String, String)]
-    keys.assign(resolution(decisions*), first, assigned, merged)
+    keys.assign(ModelResolution.of(decisions*), first, assigned, merged)
     keys.publish(assigned)
     (decisions.map(assigned.get), merged.toSeq)
   }

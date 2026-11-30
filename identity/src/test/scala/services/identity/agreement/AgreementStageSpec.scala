@@ -1,8 +1,9 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.{FilmTable, IdentityCalibration}
-import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, PosterQuestion, Question, VoterFamily}
 import models.{KinoMuza, ListingKey}
@@ -24,10 +25,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     VoterFamily.Filmweb        -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike))),
     VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike)), unanswered = !rtAnswered))
 
-  private def resolution = Resolution(Seq(
+  private def resolution = ModelResolution.of(
     ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(),
-    ResolverDecision(Seq(matched.key), Some(438631), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()),
-    2, Map(bare.key -> 0, matched.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    ResolverDecision(Seq(matched.key), Some(438631), 0.99, ResolverDecision.Basis.OwnMatch, Nil)())
   private def listingOf = Map(bare.key -> bare, matched.key -> matched).get
 
   "an unmatched cluster no families agree on" should "take, by the selected fill rule, the one guard-passing film billed widely as a current release" in {
@@ -37,8 +37,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
     def decided(title: String, venues: Seq[models.Cinema], rules: services.identity.agreement.UnifiedRules) = {
       val listings = venues.map(venue => listing(venue, title))
-      val model = Resolution(Seq(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size,
-        listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(imdb, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
         clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails), rules = rules).apply(model, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head
     }
@@ -69,8 +68,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> record))) ++
       Seq(VoterFamily.Wiki, VoterFamily.Filmweb).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
-    val model = Resolution(Seq(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size,
-      listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     def decided(families: Map[VoterFamily, FamilyAnswers]) =
       AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
         clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails),
@@ -98,8 +96,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       def film(tmdbId: Int) = Answer.Known(None)
     }
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
-    val model = Resolution(Seq(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size,
-      listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     val stored = new InMemoryAgreementVerdicts
     val stage  = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), stored,
       clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb), rules = services.identity.agreement.UnifiedRules("t", services.identity.agreement.UnifiedEvidence.Guards, Seq("venues.current")))
@@ -122,8 +119,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
       Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
-    val model = Resolution(Seq(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size,
-      listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     var now   = java.time.Instant.parse("2026-12-31T12:00:00Z")
     val clock = new java.time.Clock {
       def getZone: java.time.ZoneId = java.time.ZoneOffset.UTC
@@ -151,8 +147,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("10063391" -> SourceRecord(agent.copy(year = Some(year))))),
       VoterFamily.Wiki    -> new HeldFamilyAnswers(VoterFamily.Wiki, Map.empty))
     val one   = listing(KinoMuza, "TAJNY AGENT")
-    val model = Resolution(Seq(ResolverDecision(Seq(one.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()), 1, Map(one.key -> 0),
-      Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(ResolverDecision(Seq(one.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     def decided(year: Int, rules: services.identity.agreement.UnifiedRules) =
       AgreementStageFixture(families(year), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(1220564)),
         new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails), rules = rules)
@@ -174,8 +169,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Wiki -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> SourceRecord(film, Map("tmdb" -> "1483101")))),
       VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty))
     def decided(one: services.identity.measures.Listing, rules: services.identity.agreement.UnifiedRules) = {
-      val model = Resolution(Seq(ResolverDecision(Seq(one.key), None, 0.14, ResolverDecision.Basis.BelowThreshold, Nil)()), 1, Map(one.key -> 0),
-        Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model = ModelResolution.of(ResolverDecision(Seq(one.key), None, 0.14, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
         new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails), rules = rules)
         .apply(model, Map(one.key -> one).get, version = 1).decisions.head
@@ -222,8 +216,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     }
     val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
     def decided(one: Listing, lookups: IdentityLookups, rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver) = {
-      val model = Resolution(Seq(ResolverDecision(Seq(one.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)()), 1, Map(one.key -> 0),
-        Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model = ModelResolution.of(ResolverDecision(Seq(one.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(families, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
         clock = _root_.tools.SpecClock.Pinned, tmdb = Some(lookups), rules = rules).apply(model, Map(one.key -> one).get, version = 1).decisions.head
     }
@@ -286,8 +279,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // the cluster the model left unmatched: an event while the model's searches found no film of its title, the families'
     // to read once they did
     def basis(filmTitled: Set[ListingKey]) = {
-      val model = Resolution(Seq(ResolverDecision(Seq(skidRow.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil,
-        filmTitled = filmTitled)()), 1, Map(skidRow.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model = ModelResolution.of(ResolverDecision(Seq(skidRow.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil,
+        filmTitled = filmTitled)())
       stage.apply(model, Map(skidRow.key -> skidRow).get, version = 1).decisions.head.basis
     }
     basis(Set.empty) shouldBe ResolverDecision.Basis.Event
@@ -348,8 +341,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     }
     def decided(lookups: IdentityLookups) = {
       val billed = listing(KinoMuza, "Binti")
-      val model  = Resolution(Seq(ResolverDecision(Seq(billed.key), None, 0.5, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-        Map(billed.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model  = ModelResolution.of(ResolverDecision(Seq(billed.key), None, 0.5, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(families, lookups, normalizer, IdentityCalibration.resolver,
         tmdbOf = imdb => Answer.Known(Option.when(imdb == "tt11867140")(855156)), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned,
         tmdb = Some(lookups)).apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
@@ -367,8 +359,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // piece names — the billing is a documentary its subtitle names
     def decided(title: String, year: Option[Int] = None) = {
       val billed = listing(KinoMuza, title, year)
-      val model  = Resolution(Seq(ResolverDecision(Seq(billed.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-        Map(billed.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model  = ModelResolution.of(ResolverDecision(Seq(billed.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver,
         tmdbOf = imdb => Answer.Known(Option.when(imdb == "tt16315948")(913760)), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned)
         .apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
@@ -385,8 +376,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "say why it takes no film the families agree on that a guard refuses, and keep that reason with its verdict" in {
     // a year the title bills four years from the agreed film's ([[services.identity.PosterEvidence.datingApart]])
     val billed   = listing(KinoMuza, "Klondike 2026")
-    val model    = Resolution(Seq(ResolverDecision(Seq(billed.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-      Map(billed.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model    = ModelResolution.of(ResolverDecision(Seq(billed.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
     val verdicts = new InMemoryAgreementVerdicts
     val decided  = AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver,
       tmdbOf = imdb => Answer.Known(Option.when(imdb == "tt16315948")(913760)), verdicts, clock = _root_.tools.SpecClock.Pinned)
@@ -485,8 +475,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       def film(tmdbId: Int) = Answer.Known(None)
     }
     def decided(facts: Option[services.identity.vocabulary.DetailFacts]) = {
-      val model = Resolution(Seq(ResolverDecision(Seq(undated.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-        Map(undated.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val model = ModelResolution.of(ResolverDecision(Seq(undated.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(alone, page(facts), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
         new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned).apply(model, Map(undated.key -> undated).get, version = 1).decisions.head
     }
@@ -508,8 +497,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
       def film(tmdbId: Int) = Answer.Known(None)
     }
-    val model = Resolution(Seq(ResolverDecision(Seq(flicks.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-      Map(flicks.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(ResolverDecision(Seq(flicks.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
     val taken = AgreementStageFixture(alone, page, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
       new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned).apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head
     taken.explanation.mkString("\n") should not include "corroborated by listing"
@@ -693,8 +681,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Wiki    -> new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q2" -> record)),
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880001" -> SourceRecord(roots))))
     val billed  = listing(KinoMuza, "Internationales Gitarrenfestival Tübingen - Eröffnungskonzert - Raíces")
-    val model   = Resolution(Seq(ResolverDecision(Seq(billed.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)()), 1,
-      Map(billed.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model   = ModelResolution.of(ResolverDecision(Seq(billed.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
     // the verdicts as Mongo keeps them: each written as its document and read back
     val kept    = new InMemoryAgreementVerdicts
     val stored  = new AgreementVerdicts {
@@ -758,8 +745,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // the backlog said until none is left, and how many are left reported
   it should "decide verdicts stored under other rules again a budget an apply at a time, the rest standing meanwhile" in {
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "Klondike", year = Some(2022)))
-    val model = Resolution(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 3,
-      listings.zipWithIndex.map { case (l, i) => l.key -> i }.toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val byKey    = listings.map(l => l.key -> l).toMap
     val verdicts = new InMemoryAgreementVerdicts
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts,
@@ -781,8 +767,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "decide again the same verdicts stored under other rules first, however they and the decisions are read" in {
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "Klondike", year = Some(2022)))
     val byKey    = listings.map(l => l.key -> l).toMap
-    def model(in: Seq[Listing]) = Resolution(in.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 3,
-      in.zipWithIndex.map { case (l, i) => l.key -> i }.toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    def model(in: Seq[Listing]) = ModelResolution.of(in.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val decided = new InMemoryAgreementVerdicts
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), decided,
       clock = _root_.tools.SpecClock.Pinned).apply(model(listings), byKey.get, version = 1)
@@ -807,8 +792,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // spent the budget again on every apply while its cluster waited: the backfill never reached the verdicts behind it
   it should "drop a verdict stored under other rules once it is decided again to a wait, spending no later budget on it" in {
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "Klondike", year = Some(2022)))
-    val model = Resolution(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()), 3,
-      listings.zipWithIndex.map { case (l, i) => l.key -> i }.toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val model = ModelResolution.of(listings.map(l => ResolverDecision(Seq(l.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val byKey    = listings.map(l => l.key -> l).toMap
     val verdicts = new InMemoryAgreementVerdicts
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts,
@@ -1080,9 +1064,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(913760)
     // a scrape adds a listing billed under a title no family was asked about: the cluster keeps its key
     val joined   = listing(models.Multikino, "Klondike: wojna w Donbasie", year = Some(2022))
-    val reshaped = Resolution(Seq(
-      ResolverDecision(Seq(bare.key, joined.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(),
-      resolution.decisions(1)), 3, Map(bare.key -> 0, joined.key -> 0, matched.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val reshaped =
+      ModelResolution.of(ResolverDecision(Seq(bare.key, joined.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(), resolution.decisions(1))
     val taken = stage.apply(reshaped, Map(bare.key -> bare, joined.key -> joined, matched.key -> matched).get, version = 3).decisions.head
     taken.film shouldBe Some(913760)
     answeredTitles should contain ("Klondike: wojna w Donbasie")
@@ -1129,9 +1112,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(913760)
     // a scrape adds a listing billed under a title no family answered yet: the reshaped cluster waits on it
     val joined   = listing(models.Multikino, "Klondike: wojna w Donbasie", year = Some(2022))
-    val reshaped = Resolution(Seq(
-      ResolverDecision(Seq(bare.key, joined.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(),
-      resolution.decisions(1)), 3, Map(bare.key -> 0, joined.key -> 0, matched.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val reshaped =
+      ModelResolution.of(ResolverDecision(Seq(bare.key, joined.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)(), resolution.decisions(1))
     val waited = stage.apply(reshaped, Map(bare.key -> bare, joined.key -> joined, matched.key -> matched).get, version = 2).decisions.head
     stage.waits.waitingOn(waited).questions should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike: wojna w Donbasie"))
     // the listing goes again: the first shape's verdict stands, and what the other shape waited on is no wait of this one

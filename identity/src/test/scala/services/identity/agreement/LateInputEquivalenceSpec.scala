@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import HeldFamilyAnswers.silent
 import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityLookups}
 import services.identity.measures.Listing
 import services.identity.measures.Film
@@ -92,8 +93,6 @@ object LateInputEquivalenceSpec {
    */
   val Pending: Map[String, String] = Map.empty
 
-  private def silent: Map[VoterFamily, FamilyAnswers] =
-    VoterFamily.values.map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
   private def holding(records: (VoterFamily, Map[String, SourceRecord])*): Map[VoterFamily, FamilyAnswers] =
     silent ++ records.map { case (family, held) => family -> new HeldFamilyAnswers(family, held) }
   private def of(kind: Kind): Input => Boolean = _.kind == kind

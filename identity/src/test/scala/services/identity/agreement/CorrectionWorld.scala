@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import services.identity.FilmTable
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.measures.Film
@@ -86,6 +87,5 @@ object CorrectionWorld {
 
   /** The model's take: its own match, the 2026 film, over every listing it holds. */
   def model(listings: Seq[Listing]): Resolution =
-    Resolution(Seq(ResolverDecision(listings.map(_.key), Some(ModelFilm), 0.46, ResolverDecision.Basis.OwnMatch, Seq(s"own match $ModelFilm"))()),
-      1, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    ModelResolution.of(ResolverDecision(listings.map(_.key), Some(ModelFilm), 0.46, ResolverDecision.Basis.OwnMatch, Seq(s"own match $ModelFilm"))())
 }

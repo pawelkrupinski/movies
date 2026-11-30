@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
 import services.identity.measures.{Listing, Resolution, ResolverDecision, TakeOutcome}
 import services.identity.measures.Film
@@ -111,8 +112,7 @@ object SearchRefreshHoldReplaySpec {
       changes = _ => Some(filed.toSet), rules = UnifiedRules("t", UnifiedEvidence.Guards, Seq("venues.current")))
     val stage: AgreementStage = fresh()
     /** The model's decision: none, as prod's `pooled:no-film` -- a new object each projection, as a refreshed search hands. */
-    def model(over: Seq[Listing]): Resolution = Resolution(Seq(ResolverDecision(over.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)()),
-      over.size, over.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    def model(over: Seq[Listing]): Resolution = ModelResolution.of(ResolverDecision(over.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     private var lastModel = model(listings)
     /** One projection's apply: a new version, unless `sameVersion` (a tick with nothing filed). */
     def applied(sameVersion: Boolean = false, listings: Seq[Listing] = this.listings): ResolverDecision = {

@@ -1,7 +1,8 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
 import services.identity.{FilmTable, IdentityCalibration, IdentityLookups}
-import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, DetailFacts, Hit, Question, VoterFamily}
 import models.{Kinoteka, Multikino}
@@ -43,8 +44,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       case _                => Map.empty
     })).toMap[VoterFamily, FamilyAnswers]
 
-  private def resolutionOf(listing: Listing) = Resolution(Seq(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)()),
-    1, Map(listing.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+  private def resolutionOf(listing: Listing) = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
 
   /** TMDB's find of the IMDb ids these specs name. */
   private val finds: String => Answer[Option[Int]] =
@@ -107,8 +107,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     def taken(listings: Seq[Listing]) = {
       val s = AgreementStageFixture(families(), none, normalizer, IdentityCalibration.resolver, tmdbOf = finds, new InMemoryAgreementVerdicts,
         clock = _root_.tools.SpecClock.Pinned, tmdb = Some(none), catalogue = held)
-      val resolution = Resolution(Seq(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)()),
-        listings.size, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+      val resolution = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
       s.apply(resolution, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film
     }
     val fed = listing(director = Some("Kukla Kesting"))

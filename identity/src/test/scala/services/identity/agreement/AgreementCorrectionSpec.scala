@@ -1,7 +1,9 @@
 package services.identity.agreement
 
+import services.identity.ModelResolution
+import HeldFamilyAnswers.silent
 import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration}
-import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, VoterFamily}
 import models.Multikino
@@ -25,12 +27,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1968, hasDirector, 159)), normalizer)
   private val day     = java.time.LocalDate.parse("2026-10-06")
   private val listing = FilmTable.listing(Multikino, "Lalka").copy(poster = Some(venuePoster), screenings = ScreeningDays.of(Seq(day)))
-  private val model   = Resolution(Seq(ResolverDecision(Seq(listing.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))()),
-    1, Map(listing.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+  private val model   = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))())
   private def listingOf: models.ListingKey => Option[Listing] = Map(listing.key -> listing).get
 
   private val has = SourceRecord(Film("Lalka", None, Seq("The Doll"), Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None), Map("tmdb" -> "1002"))
-  private def silent = VoterFamily.values.map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap[VoterFamily, FamilyAnswers]
   /** IMDb and Wikidata take Has's film; the rest find nothing. */
   private def takingHas = silent ++ Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map("x" -> has)))
   /** The venue's poster is Has's film's: far from Kawalski's. */
@@ -212,8 +212,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
       clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
     val other  = FilmTable.listing(models.KinoMuza, "Akira")
-    val both   = Resolution(model.decisions :+ ResolverDecision(Seq(other.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)(), 2,
-      Map(listing.key -> 0, other.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val both   = ModelResolution.of((model.decisions :+ ResolverDecision(Seq(other.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val listed = Map(listing.key -> listing, other.key -> other).get
     var tried  = false
     val rtOpen = takingHas + (VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true))
@@ -240,8 +239,8 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private val relay = FilmTable.listing(Multikino, "NT Live: Hamlet", year = Some(2015))
     .copy(screenings = ScreeningDays.of(Seq(java.time.LocalDate.parse("2026-11-24"))), page = Some("https://www.flicks.us/movie/nt-live-hamlet/"))
   /** Has's "Lalka" and the Hamlet relay, two model takes each read against the evidence. */
-  private val both = Resolution(model.decisions :+ ResolverDecision(Seq(relay.key), Some(cumberbatch.id), 0.17, ResolverDecision.Basis.OwnMatch,
-    Seq(s"own match ${cumberbatch.id}"))(), 2, Map(listing.key -> 0, relay.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+  private val both = ModelResolution.of((model.decisions :+ ResolverDecision(Seq(relay.key), Some(cumberbatch.id), 0.17, ResolverDecision.Basis.OwnMatch,
+    Seq(s"own match ${cumberbatch.id}"))())*)
   private val bothListed = Map(listing.key -> listing, relay.key -> relay).get
   private def relayStage(verdicts: AgreementVerdicts, perApply: Int) = AgreementStageFixture(takingHas, relayed, normalizer, IdentityCalibration.resolver,
     tmdbOf = _ => Answer.Known(None), verdicts, clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(relayed), correctionsPerApply = perApply)
@@ -317,8 +316,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
         clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = perApply, clusterKeys = new ClusterKeys(keyStore))
     // a cluster sorting before the take's, keyed first, then gone: the take's key is the counter's second
     val before  = FilmTable.listing(Multikino, "Akira")
-    val both    = Resolution(ResolverDecision(Seq(before.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)() +: model.decisions, 2,
-      Map(before.key -> 0, listing.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val both    = ModelResolution.of((ResolverDecision(Seq(before.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)() +: model.decisions)*)
     val running = stageOver(AgreementStage.CorrectionsPerApply, keys)
     running.apply(both, Map(before.key -> before, listing.key -> listing).get, 1)
     decided(running).basis shouldBe ResolverDecision.Basis.Corrected
@@ -406,8 +404,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
                         film: Int = oldVic.id, director: Option[String] = Some("Jeremy Herrin"), year: Option[Int] = Some(2019)) = {
     val relay = FilmTable.listing(Multikino, title, year = year, director = director)
       .copy(screenings = ScreeningDays.of(on.map(java.time.LocalDate.parse)), page = page)
-    val taken = Resolution(Seq(ResolverDecision(Seq(relay.key), Some(film), 0.39, ResolverDecision.Basis.OwnMatch, Seq(s"own match $film"))()),
-      1, Map(relay.key -> 0), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val taken = ModelResolution.of(ResolverDecision(Seq(relay.key), Some(film), 0.39, ResolverDecision.Basis.OwnMatch, Seq(s"own match $film"))())
     stage(silent, PosterAnswers.Silent, new FilmTable(records, normalizer)).apply(taken, Map(relay.key -> relay).get, 1).decisions.head
   }
 
@@ -534,10 +531,8 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // a scrape adds a listing to the take, and another take, first in content order, is met in the same apply
     val joined  = FilmTable.listing(Multikino, "Lalka", year = Some(2026)).copy(screenings = ScreeningDays.of(Seq(day)))
     val other   = FilmTable.listing(Multikino, "Klondike").copy(screenings = ScreeningDays.of(Seq(day)))
-    val reshape = Resolution(Seq(
-      ResolverDecision(Seq(other.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))(),
-      ResolverDecision(Seq(listing.key, joined.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))()),
-      3, Map(other.key -> 0, listing.key -> 1, joined.key -> 1), Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val reshape = ModelResolution.of(ResolverDecision(Seq(other.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))(),
+      ResolverDecision(Seq(listing.key, joined.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))())
     val byKey   = Map(listing.key -> listing, joined.key -> joined, other.key -> other)
     val decisions = s.apply(reshape, byKey.get, version = 2).decisions
     val reshaped = decisions.find(_.members.contains(joined.key)).get
