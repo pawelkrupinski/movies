@@ -1107,7 +1107,7 @@ mixed	scripts/identity_what_if_cli_mirror.py:Mirror.other_runs	9
 mixed	scripts/identity_what_if_cli_mirror.py:Mirror.tail_state	4
 mixed	scripts/identity_what_if_cli_mirror.py:expired	3
 mixed	scripts/identity_what_if_cli_mirror.py:fence_line	4
-mixed	scripts/identity_what_if_cli_resolve.py:Resolver.code_stamp	4
+mixed	scripts/identity_what_if_cli_resolve.py:Resolver.code_stamp	3
 mixed	scripts/identity_what_if_cli_resolve.py:Resolver.resolve	5
 mixed	scripts/identity_what_if_cli_resolve.py:Resolver.served	6
 mixed	scripts/identity_what_if_cli_sides.py:Sides.cached_at	8
