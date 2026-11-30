@@ -103,8 +103,12 @@ def tagged(root: str, path: str) -> Found:
 def discover(root: str, roots: Sequence[str]) -> List[Found]:
     """Every self-test under the roots, sorted as bytes, each with its tag: a tool named as one aside (really_a_test)."""
     paths = {p: beside for top in roots if os.path.isdir(os.path.join(root, top)) for p, beside in under(root, top).items()}
-    found = [tagged(root, p) for p in sorted(paths, key=lambda p: p.encode())]
-    return [f for f in found if really_a_test(os.path.basename(f.path), f.tag, paths[f.path])]
+    return tests_only([tagged(root, p) for p in sorted(paths, key=lambda p: p.encode())], paths)
+
+
+def tests_only(found: Sequence[Found], beside: Dict[str, List[str]]) -> List[Found]:
+    """`found` less the tools only named as tests (really_a_test), each read with the names `beside` it."""
+    return [f for f in found if really_a_test(os.path.basename(f.path), f.tag, beside[f.path])]
 
 
 def declared_reads(root: str, paths: Iterable[str]) -> Dict[str, List[str]]:
