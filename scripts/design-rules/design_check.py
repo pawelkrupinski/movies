@@ -12,7 +12,8 @@ fall; a new row, or a frozen row rising, fails unless its commit carries the kin
   A `Coupling: split of <X> into <A>[, <B>]` commit may raise its importers' fan-out where splits.py proves the use
   moved from X into the pieces (the owner, 2026-11-27: the split credit for importers); nothing else of it rises.
   An exemption (test/resources/design-exemptions.tsv: kind, key, added date, a SPECIFIC why -- coupling_reasons.py's
-  lint) admits one NEW row; its row added carries the kind's trailer too.
+  lint -- and its LIMIT, the value it was exempted at) admits one NEW row up to its limit and no further; its row added
+  or loosened carries the kind's trailer too, and a fall below the limit is refused until the limit is lowered.
 
 Scala's own fan-out, distance, layers, cycles and data guard stay project/Coupling.scala's (read from the class files);
 Scala is held here for its names and its `mixed` functions (scala_names.py reads both from the text).
@@ -92,12 +93,27 @@ def limits(rules: rules_table.Rules) -> List[Row]:
     return out + [("limit", kind, rules.limit(kind)) for kind in ("fanout", "distance", "databag", "datafanout")]
 
 
-def current_rows(git: tool_git.Git, args: argparse.Namespace) -> List[Row]:
+def measured_rows(git: tool_git.Git, args: argparse.Namespace) -> List[Row]:
+    """Every row past a rule of the asked languages, the exempted ones too."""
     rules = rules_table.load(git.root)
     found = extractors.by_language(git, languages(args), args.range, args.js_modules)
-    rows = [r for language, modules in found.items() for r in language_rows(language, modules, rules)]
+    return [r for language, modules in found.items() for r in language_rows(language, modules, rules)]
+
+
+def current_rows(git: tool_git.Git, measured: List[Row]) -> List[Row]:
+    """The rows the baseline holds: the limits, then every measured row but the exempted ones."""
     admitted = exemptions.keys(git.root)
-    return limits(rules) + [r for r in rows if (r[0], r[1]) not in admitted]
+    return limits(rules_table.load(git.root)) + [r for r in measured if (r[0], r[1]) not in admitted]
+
+
+def exemption_problems(args: argparse.Namespace, measured: List[Row]) -> List[str]:
+    """The exemption table's refusals: its rows' lint, rows added or loosened without the kind's trailer, and every
+    exempted key of the asked languages measured off its limit."""
+    asked = languages(args)
+    held = exemptions.limit_problems(exemptions.limits(exemptions.text_of(args.root)),
+                                     {(kind, key): value for kind, key, value in measured},
+                                     lambda key: extractors.language_of(key) in asked)
+    return exemptions.problems(args.root, args.range, TRAILERS) + held
 
 
 def write(rows: Iterable[Row], path: str) -> None:
@@ -153,12 +169,13 @@ def spec_for(asked: Set[str], git: tool_git.Git) -> baseline_ratchet.Spec:
 
 
 def ratchet(git: tool_git.Git, args: argparse.Namespace) -> int:
-    problems = exemptions.problems(args.root, args.range, TRAILERS)
+    measured = measured_rows(git, args)
+    problems = exemption_problems(args, measured)
     for p in problems:
         print(f"DESIGN EXEMPTION REFUSED: {p}")
     with tempfile.TemporaryDirectory(prefix="design-") as out:
         current = os.path.join(out, "current.tsv")
-        write(current_rows(git, args), current)
+        write(current_rows(git, measured), current)
         status = baseline_ratchet.run(spec_for(languages(args), git), args.command, current, args.range)
     return 1 if problems and status == 0 else status
 

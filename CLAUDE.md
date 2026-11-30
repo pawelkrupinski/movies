@@ -232,7 +232,8 @@ language), and for Python and JS/TS collaborator-only fan-out, distance D (V2), 
 guard (`databag`, `datafanout`) and THE DESIGN LINT (`effect`: the clock, a process or the environment touched outside
 an `adapter` row's module -- inject it; `state`: module-level names a function writes -- no stateful singletons;
 `import-io`: IO when a module loads). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
-exemptions' dated, specific why; its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
+exemptions' dated, specific why and their limit (the value exempted: a rise past it refused, a fall recorded by
+lowering it); its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
 file (`scripts/design-rules/*`, `scripts/ci/baseline_ratchet.py`, `scripts/ci/trailers.py`, `scripts/lib/ps_table.py`,
 `scripts/lib/atomic.py`) is followed by agentctl's automatic sync: agentctl's `VENDOR_DRIFT` escalation (ef8d8bb). No
 manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,

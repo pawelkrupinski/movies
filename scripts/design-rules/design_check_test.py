@@ -312,6 +312,35 @@ class ExemptionsTest(unittest.TestCase):
                                 " reader, which receive its runner\n")
         self.assertEqual([], exemptions.row_problems(good))
 
+    def test_an_exempted_key_is_held_to_its_limit(self) -> None:
+        """An exemption admits its key up to the value it was exempted at, not for good: a rise past it, a fall below
+        it, a key gone and a row with no limit are each refused; at its limit it passes."""
+        why = "test-world builder: makes each scenario's temp root and removes it whole"
+        table = exemptions.limits(f"effect\ttools/t.py:files\t2026-11-27\t{why}\t2\neffect\ttools/u.py\t2026-11-27\t{why}\n")
+        self.assertEqual({("effect", "tools/t.py:files"): 2.0, ("effect", "tools/u.py"): None}, table)
+        at = {("effect", "tools/t.py:files"): 2.0, ("effect", "tools/u.py"): 1.0}
+        self.assertEqual(["effect tools/u.py: no `limit` column (the value it measured when exempted: 1)"],
+                         exemptions.limit_problems(table, at))
+        rose = exemptions.limit_problems(table, {**at, ("effect", "tools/t.py:files"): 3.0}, lambda key: key != "tools/u.py")
+        self.assertEqual(["effect tools/t.py:files: 3, past its exemption's limit 2 -- cut it back, or raise the limit"
+                          " with the kind's trailer"], rose)
+        fell = exemptions.limit_problems(table, {("effect", "tools/t.py:files"): 1.0}, lambda key: key != "tools/u.py")
+        self.assertIn("fell to 1, below its exemption's limit 2", fell[0])
+        gone = exemptions.limit_problems(table, {}, lambda key: key != "tools/u.py")
+        self.assertEqual(["effect tools/t.py:files: within its rule now (or gone): strike its exemption"], gone)
+        self.assertEqual([], exemptions.limit_problems(table, {}, lambda _key: False), "a language not measured: not judged")
+
+    def test_a_limit_raised_or_dropped_is_a_row_loosened_and_one_written_where_none_was_is_not(self) -> None:
+        why = "test-world builder: makes each scenario's temp root and removes it whole"
+        rose = exemptions.added_rows(("effect",))
+        bare, at_two = f"effect\ttools/t.py\t2026-11-27\t{why}\n", f"effect\ttools/t.py\t2026-11-27\t{why}\t2\n"
+        self.assertEqual(["exemption effect tools/t.py added"], rose("", at_two))
+        self.assertEqual([], rose(bare, at_two), "the limit backfilled")
+        self.assertEqual([], rose(at_two, at_two.replace("\t2\n", "\t1\n")), "a lowered limit")
+        self.assertEqual(["exemption effect tools/t.py loosened"], rose(at_two, at_two.replace("\t2\n", "\t3\n")))
+        self.assertEqual(["exemption effect tools/t.py loosened"], rose(at_two, bare))
+        self.assertEqual({("effect", "tools/t.py"): ("2026-11-27", why)}, exemptions.parse(at_two), "parse's columns unchanged")
+
     def test_another_repositorys_table_path_is_read(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "rules"))
