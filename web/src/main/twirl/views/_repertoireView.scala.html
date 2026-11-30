@@ -256,18 +256,18 @@
     grid.appendChild(frag);
   }
 
-  // The per-day preview's cinema: slots set straight on the clone's elements. Returns how many
-  // stay on and the earliest as "<date>T<HH:MM>".
+  // The preview's cinema: slots on, earliest "<date>T<HH:MM>". With no badge filter all stay, the
+  // first is the earliest (as `keepAllBadges`) and no facts are parsed.
   function previewCinema(state, group, cg) {
-    let count = 0, earliest = null;
+    const perBadge = needsBadgeLoop(state); let count = 0, earliest = null;
     cg.querySelectorAll('.badge-time').forEach(b => {
-      const badge = badgeFacts(b, cg.dataset.cinema, slotTime(b));
-      const ok = badgeAllowed(state, badge);
+      const time = perBadge || earliest === null ? slotTime(b) : null;
+      const ok = !perBadge || badgeAllowed(state, badgeFacts(b, cg.dataset.cinema, time));
       b.style.display = ok ? '' : 'none';
       if (!ok) return;
       count++;
-      const key = group.dataset.date + 'T' + badge.time;
-      if (earliest === null || key < earliest) earliest = key;
+      const key = group.dataset.date + 'T' + time;
+      if (time !== null && (earliest === null || key < earliest)) earliest = key;
     });
     cg.style.display = count > 0 ? '' : 'none';
     return { count, earliest };
