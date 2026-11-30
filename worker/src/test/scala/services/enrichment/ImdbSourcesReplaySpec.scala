@@ -1,20 +1,14 @@
 package services.enrichment
 
-import models.CacheKey
-
 import clients.tools.FixtureFile
 import models.{Imdb, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.enrichment.RatingReplay._
+import services.movies.CaffeineMovieCache
 import tools.{GetOnlyHttpFetch, HttpFetch, HttpStatusException, RoutingHttpFetch}
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Paths}
 import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters._
-import scala.util.Try
 
 /**
  * The IMDb sources' whole flows -- `ImdbRatings` (the rating and the details slot off a row's IMDb id) and
@@ -36,23 +30,6 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
   private val Golden = "test/resources/fixtures/imdb-sources-replay.txt"
 
   private def fixture(path: String): String = FixtureFile.read(s"test/resources/fixtures/$path")
-
-  private final case class Row(title: String, year: Option[Int], record: MovieRecord)
-
-  private def cacheOf(rows: Seq[Row]): (CaffeineMovieCache, InMemoryMovieRepository) = {
-    val repository = new InMemoryMovieRepository(rows.map(r => (r.title, r.year, r.record)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    repository.upserts.clear()
-    (cache, repository)
-  }
-
-  private type Cadence = (CacheKey, Option[Int], Option[String]) => Unit
-
-  private def cadenceInto(sink: ConcurrentLinkedQueue[String]): Cadence =
-    (k, id, v) => { sink.add(s"${k.cleanTitle}|${id.getOrElse("-")}|${v.getOrElse("-")}"); () }
-
-  private def answer(run: => Option[String]): String =
-    Try(run).fold(e => s"threw ${e.getClass.getSimpleName}", v => s"answered ${v.getOrElse("-")}")
 
   // ── IMDb ───────────────────────────────────────────────────────────────────
 
@@ -111,12 +88,10 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
       val writes = repository.upserts.size
       val second = answer(ratings.refreshOneSync(key))
       s"IMDb row '${row.title}' (${row.year.getOrElse("-")}): $first; ${cache.get(key).fold("gone")(imdbOwned)}; " +
-        s"writes=$writes; again $second, writes=${repository.upserts.size - writes}" +
-        (if (cadence.isEmpty) "" else s"; cadence=${cadence.asScala.toSeq.sorted.mkString(",")}")
+        s"writes=$writes; again $second, writes=${repository.upserts.size - writes}" + cadenceSuffix(cadence)
     }
     perRow ++ imdbWalk("walk", (ratings, _) => ratings.refreshAllNow()) ++
-      imdbWalk("recheck", (ratings, cache) => ratings.recheck(imdbRows.flatMap(row => {
-        val key = cache.keyOf(row.title, row.year); cache.get(key).map(key -> _) })))
+      imdbWalk("recheck", (ratings, cache) => ratings.recheck(keyed(cache, imdbRows)))
   }
 
   private def imdbWalk(name: String, run: (ImdbRatings, CaffeineMovieCache) => services.tasks.BulkRefreshResult): Seq[String] = {
@@ -124,14 +99,8 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
     val cadence = new ConcurrentLinkedQueue[String]
     val summary = run(imdbRatings(cache, cadenceInto(cadence)), cache)
     Seq(s"IMDb $name: ${summaryOf(summary)} writes=${repository.upserts.size}") ++
-      imdbRows.map(row => s"  ${row.title} (${row.year.getOrElse("-")}): " +
-        cache.get(cache.keyOf(row.title, row.year)).fold("gone")(imdbOwned)) ++
-      cadence.asScala.toSeq.sorted.map(c => s"  cadence $c")
+      rowLines(cache, imdbRows, imdbOwned) ++ cadenceLines(cadence)
   }
-
-  private def summaryOf(summary: services.tasks.BulkRefreshResult): String =
-    s"walked=${summary.walked} changed=${summary.changed} discovered=${summary.discovered} failed=${summary.failed} " +
-      s"message=${summary.message.replaceAll("""\d+ms""", "Nms")}"
 
   // ── OMDb ───────────────────────────────────────────────────────────────────
 
@@ -189,18 +158,11 @@ class ImdbSourcesReplaySpec extends AnyFlatSpec with Matchers {
     val attempts = new InMemoryOmdbAttemptStore
     val summary = ImdbSourcesOf.backfill(cache, omdbClient(budget), attempts, clock = _root_.tools.SpecClock.Pinned).refreshAllNow()
     Seq(s"OMDb $name: ${summaryOf(summary)} writes=${repository.upserts.size} attempts=${attemptsOf(attempts)}") ++
-      rows.map(row => s"  ${row.title} (${row.year.getOrElse("-")}): " +
-        cache.get(cache.keyOf(row.title, row.year)).fold("gone")(omdbOwned))
+      rowLines(cache, rows, omdbOwned)
   }
 
   "the IMDb sources' refresh and walk, replayed" should "do what they did before the coupling split" in {
     val actual = (imdbReplay ++ omdbReplay).mkString("", "\n", "\n")
-    val golden = Try(new String(Files.readAllBytes(Paths.get(Golden)), StandardCharsets.UTF_8)).getOrElse("")
-    if (actual != golden) {
-      val out = Paths.get("target/imdb-sources-replay.actual.txt")
-      Files.createDirectories(out.getParent)
-      Files.write(out, actual.getBytes(StandardCharsets.UTF_8))
-    }
-    actual shouldBe golden
+    actual shouldBe golden(Golden, "target/imdb-sources-replay.actual.txt", actual)
   }
 }

@@ -1,7 +1,5 @@
 package services.enrichment
 
-import models.CacheKey
-
 import tools.SpecClock.given
 
 import clients.HttpTmdbClient
@@ -9,15 +7,13 @@ import clients.tools.{FailingHttpFetch, FixtureFile}
 import models.{Filmweb, Imdb, Multikino, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.enrichment.RatingReplay._
+import services.movies.CaffeineMovieCache
+import services.tasks.BulkRefreshResult
 import tools.{HttpFetch, RoutingHttpFetch}
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Paths}
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
-import scala.util.Try
 
 /**
  * Every rating site's whole enrichment flow -- the per-row refresh and the full-corpus walk -- replayed over the
@@ -46,9 +42,6 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   }
 
   private val disabledTmdb = new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None)
-
-  /** A row as the scenario names it: its title, year and record. */
-  private final case class Row(title: String, year: Option[Int], record: MovieRecord)
 
   private val nolan  = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Christopher Nolan")))
   private val holland = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Agnieszka Holland")))
@@ -139,7 +132,7 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   private final case class Site(
     name: String,
     rows: Seq[Row],
-    build: (CaffeineMovieCache, (CacheKey, Option[Int], Option[String]) => Unit) => CacheRefresher,
+    build: (CaffeineMovieCache, Cadence) => CacheRefresher,
     owned: MovieRecord => String)
 
   private val sites = Seq(
@@ -159,13 +152,6 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
 
   private val imdbMissing = new ConcurrentLinkedQueue[String]
 
-  private def cacheOf(rows: Seq[Row]): (CaffeineMovieCache, InMemoryMovieRepository) = {
-    val repository = new InMemoryMovieRepository(rows.map(r => (r.title, r.year, r.record)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    repository.upserts.clear()
-    (cache, repository)
-  }
-
   private def drainMissing(): Seq[String] = {
     val all = imdbMissing.asScala.toSeq.sorted
     imdbMissing.clear()
@@ -176,53 +162,29 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
     val perRow = site.rows.flatMap { row =>
       val (cache, repository) = cacheOf(Seq(row))
       val cadence = new ConcurrentLinkedQueue[String]
-      val refresher = site.build(cache, (k, id, v) => cadence.add(s"${k.cleanTitle}|${id.getOrElse("-")}|${v.getOrElse("-")}"))
+      val refresher = site.build(cache, cadenceInto(cadence))
       val key = cache.keyOf(row.title, row.year)
-      val answer = Try(refresher.refreshOneSync(key)).fold(e => s"threw ${e.getClass.getSimpleName}", v => s"answered ${v.getOrElse("-")}")
-      Seq(s"${site.name} row '${row.title}' (${row.year.getOrElse("-")}): $answer; " +
-        s"${cache.get(key).fold("gone")(site.owned)}; writes=${repository.upserts.size}" +
-        (if (cadence.isEmpty) "" else s"; cadence=${cadence.asScala.toSeq.sorted.mkString(",")}")) ++
+      val answered = answer(refresher.refreshOneSync(key))
+      Seq(s"${site.name} row '${row.title}' (${row.year.getOrElse("-")}): $answered; " +
+        s"${cache.get(key).fold("gone")(site.owned)}; writes=${repository.upserts.size}" + cadenceSuffix(cadence)) ++
         drainMissing().map(m => s"  imdb-missing $m")
     }
-    val (cache, _) = cacheOf(site.rows)
-    val cadence = new ConcurrentLinkedQueue[String]
-    val refresher = site.build(cache, (k, id, v) => cadence.add(s"${k.cleanTitle}|${id.getOrElse("-")}|${v.getOrElse("-")}"))
-    val summary = refresher.refreshAllNow()
-    val message = summary.message.replaceAll("""\d+ms""", "Nms")
-    val walk = Seq(s"${site.name} walk: walked=${summary.walked} changed=${summary.changed} discovered=${summary.discovered} " +
-      s"failed=${summary.failed} message=$message") ++
-      site.rows.map(row => s"  ${row.title} (${row.year.getOrElse("-")}): " +
-        cache.get(cache.keyOf(row.title, row.year)).fold("gone")(site.owned)) ++
-      cadence.asScala.toSeq.sorted.map(c => s"  cadence $c") ++
-      drainMissing().map(m => s"  imdb-missing $m")
-    perRow ++ walk ++ recheck(site)
+    perRow ++ walk(site, "walk", (refresher, _) => refresher.refreshAllNow()) ++
+      // The operator's re-check of given rows (`recheck`), keyed as the per-row refresh is -- the walk's own keys are
+      // the repository's, which no site's slug probe finds.
+      walk(site, "recheck", (refresher, cache) => refresher.recheck(keyed(cache, site.rows)))
   }
 
-  /** The operator's re-check of given rows (`recheck`), keyed as the per-row refresh is -- the walk's own keys are the
-   *  repository's, which no site's slug probe finds. */
-  private def recheck(site: Site): Seq[String] = {
+  private def walk(site: Site, name: String, run: (CacheRefresher, CaffeineMovieCache) => BulkRefreshResult): Seq[String] = {
     val (cache, _) = cacheOf(site.rows)
     val cadence = new ConcurrentLinkedQueue[String]
-    val refresher = site.build(cache, (k, id, v) => cadence.add(s"${k.cleanTitle}|${id.getOrElse("-")}|${v.getOrElse("-")}"))
-    val rows = site.rows.flatMap(row => { val key = cache.keyOf(row.title, row.year); cache.get(key).map(key -> _) })
-    val summary = refresher.recheck(rows)
-    val message = summary.message.replaceAll("""\d+ms""", "Nms")
-    Seq(s"${site.name} recheck: walked=${summary.walked} changed=${summary.changed} discovered=${summary.discovered} " +
-      s"failed=${summary.failed} message=$message") ++
-      site.rows.map(row => s"  ${row.title} (${row.year.getOrElse("-")}): " +
-        cache.get(cache.keyOf(row.title, row.year)).fold("gone")(site.owned)) ++
-      cadence.asScala.toSeq.sorted.map(c => s"  cadence $c") ++
+    val summary = run(site.build(cache, cadenceInto(cadence)), cache)
+    Seq(s"${site.name} $name: ${summaryOf(summary)}") ++ rowLines(cache, site.rows, site.owned) ++ cadenceLines(cadence) ++
       drainMissing().map(m => s"  imdb-missing $m")
   }
 
   "every rating site's refresh and walk, replayed over the recorded pages" should "do what they did before the port redesign" in {
     val actual = sites.flatMap(replay).mkString("", "\n", "\n")
-    val golden = Try(new String(Files.readAllBytes(Paths.get(Golden)), StandardCharsets.UTF_8)).getOrElse("")
-    if (actual != golden) {
-      val out = Paths.get("target/rating-sites-replay.actual.txt")
-      Files.createDirectories(out.getParent)
-      Files.write(out, actual.getBytes(StandardCharsets.UTF_8))
-    }
-    actual shouldBe golden
+    actual shouldBe golden(Golden, "target/rating-sites-replay.actual.txt", actual)
   }
 }
