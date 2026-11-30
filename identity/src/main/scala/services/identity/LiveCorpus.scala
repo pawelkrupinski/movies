@@ -233,25 +233,39 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
     // candidate only a no-match's fallback scores, never a record the corpus's titles, seasons or houses are read off
     private def filmKeysOf(candidate: Candidate) = if (candidate.isFallback) Set.empty[String] else candidate.film.ownTitleKeys
 
-    /** Each touched film's base candidate made again: the title keys they were or are filed under. */
+    /** Each touched film's base candidate made again: the title keys they were or are filed under. A slice of films at
+     *  a time: the records it reads anew read first, then each film refiled over them, then the records of the films no
+     *  search reaches any more released. */
     private def refile(): mutable.HashSet[String] = {
       val filedUnder = mutable.HashSet.empty[String]
       films.toSeq.sorted.grouped(slices.records).foreach { slice =>
-        lookups.prefetch(Nil, slice.filter(id => bestHits.contains(id) && (rerecorded(id) || !records.contains(id))), Nil)
-        slice.foreach { id =>
-          base.remove(id).foreach(old => filmKeysOf(old).foreach { key => filedUnder += key; filmsByKey.removeValue(key, id) })
-          bestHits.get(id) match {
-            case Some(byQuery) =>
-              if (rerecorded(id) || !records.contains(id)) records(id) = lookups.film(id)
-              val candidate = Candidate.of(id, byQuery.values.toSeq, records(id))
-              base(id) = candidate
-              filmKeysOf(candidate).foreach { key => filedUnder += key; filmsByKey.addValue(key, id) }
-            case None => records.remove(id); lookups.released(Nil, Seq(id), Nil)
-          }
-        }
+        val reread = slice.filter(readsRecord)
+        lookups.prefetch(Nil, reread, Nil)
+        val fresh  = reread.map(id => id -> lookups.film(id)).toMap
+        lookups.released(Nil, refiled(slice, fresh, filedUnder), Nil)
       }
       filedUnder
     }
+
+    /** Whether film `id`'s record is read anew: a search still reaches it, and it was re-recorded or never read. */
+    private def readsRecord(id: Int): Boolean = bestHits.contains(id) && (rerecorded(id) || !records.contains(id))
+
+    /** `slice`'s films refiled, each record read anew taken from `fresh`: each one's base candidate made again, the
+     *  title keys it was or is filed under noted in `filedUnder`. The films no search reaches any more, whose records
+     *  are dropped. */
+    private def refiled(slice: Seq[Int], fresh: Map[Int, Answer[Option[Film]]], filedUnder: mutable.HashSet[String]): Seq[Int] =
+      slice.filter { id =>
+        base.remove(id).foreach(old => filmKeysOf(old).foreach { key => filedUnder += key; filmsByKey.removeValue(key, id) })
+        bestHits.get(id) match {
+          case Some(byQuery) =>
+            fresh.get(id).foreach(record => records(id) = record)
+            val candidate = Candidate.of(id, byQuery.values.toSeq, records(id))
+            base(id) = candidate
+            filmKeysOf(candidate).foreach { key => filedUnder += key; filmsByKey.addValue(key, id) }
+            false
+          case None => records.remove(id); true
+        }
+      }
 
     /** 3. venue titles of every title key a touched node carries, whose original a touched film files under,
      *  or whose nodes reach a touched film (the titles their facts give it): the films retitled. */
