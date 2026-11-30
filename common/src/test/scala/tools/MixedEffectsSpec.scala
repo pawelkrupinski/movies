@@ -30,7 +30,7 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   "an effect site" should "be every call reaching IO outside an adapter: through a port, in a lambda, in an orchestrator, a direct touch" in {
     sites.map(_.line).toSet shouldBe marked.values.toSet
     sites.find(_.line == marked("port")).map(_.reaches) shouldBe Some(s"$fixture.ClockStamps#now -> java.time.Clock#instant")
-    sites.find(_.line == marked("direct")).map(_.reaches) shouldBe Some("java.time.LocalDate#now()")
+    sites.find(_.line == marked("direct")).map(_.reaches) shouldBe Some("java.nio.file.Files#exists")
     sites.find(_.line == marked("lambda")).map(_.method) shouldBe Some(s"$fixture.MixedRefresher#stamped$$$$anonfun$$1")
   }
 

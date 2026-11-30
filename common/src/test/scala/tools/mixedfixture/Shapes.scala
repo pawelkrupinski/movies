@@ -1,6 +1,7 @@
 package tools.mixedfixture
 
-import java.time.{Clock, Instant, LocalDate}
+import java.nio.file.{Files, Path}
+import java.time.{Clock, Instant}
 
 // MixedEffectsSpec's fixture: the shapes the Scala `mixed` measure tells apart (CLAUDE.md, "Side effects live at the
 // leaves"), read from their class files. Each effect site's line is asserted by the marker comment on it.
@@ -30,8 +31,8 @@ final class SplitRefresher(stamps: Stamps) {
 }
 
 /** A direct touch of the world, with no port: no adapter, so its call is a site. */
-object Today {
-  def weekend(): Boolean = { val day = LocalDate.now(); day.getDayOfWeek.getValue > 5 } // site: direct
+object Present {
+  def nested(path: Path): Boolean = { val there = Files.exists(path); there && path.getNameCount > 1 } // site: direct
 }
 
 /** Logging only: an effect, never one that makes a method mixed. */
