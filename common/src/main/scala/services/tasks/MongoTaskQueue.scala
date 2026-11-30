@@ -65,11 +65,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
   /** The effective write concern of the `tasks` collection — for diagnostics/tests. */
   def collectionWriteConcern: Option[WriteConcern] = coll.map(_.writeConcern)
 
-  for (database <- db; c <- coll) {
-    val thread = new Thread(() => createIndexes(database, c), "tasks-init")
-    thread.setDaemon(true)
-    thread.start()
-  }
+  for (database <- db; c <- coll) tools.OffThreadInit.start("tasks-init")(createIndexes(database, c))
 
   private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = Try {
     tools.MongoIndex.ensure(database, collectionName, Indexes.ascending("dedupKey"),

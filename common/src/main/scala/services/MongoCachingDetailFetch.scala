@@ -49,15 +49,10 @@ class MongoCachingDetailFetch(
   // durations silently did not take on any collection that had already been indexed: the
   // constructor argument said 2h and Mongo went on expiring at 6h, with one warning line
   // to show for it. See that helper's comment for the same defect in two other places.
-  coll.foreach { c =>
-    val thread = new Thread(() => {
-      // One index for every chain, expiring each document AT its `expireAt`: whatever TTL a chain asks
-      // for is written on the documents, so no two owners ever disagree about the index.
-      MongoTtlIndex.reconcile(c, "expireAt", 0L, "Detail-cache", ttlMismatches)
-    }, "detail-cache-init")
-    thread.setDaemon(true)
-    thread.start()
-  }
+  // One index for every chain, expiring each document AT its `expireAt`: whatever TTL a chain asks
+  // for is written on the documents, so no two owners ever disagree about the index.
+  coll.foreach(c => tools.OffThreadInit.start("detail-cache-init")(
+    MongoTtlIndex.reconcile(c, "expireAt", 0L, "Detail-cache", ttlMismatches)))
 
   // A remembered 404/410 is stored here, not only in-process: one server learning a page is gone spares the whole
   // fleet, which is the point of this class. Without a database nothing is remembered: every GET passes through.

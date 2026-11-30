@@ -84,11 +84,7 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCa
   private val coll: Option[MongoCollection[Document]] =
     db.map(_.getCollection(RatingCadenceReader.Collection).withWriteConcern(tools.MongoWriteConcerns.Bookkeeping))
 
-  coll.foreach { c =>
-    val thread = new Thread(() => hydrate(c), "rating-cadence-init")
-    thread.setDaemon(true)
-    thread.start()
-  }
+  coll.foreach(c => tools.OffThreadInit.start("rating-cadence-init")(hydrate(c)))
 
   override def statsFor(key: String): Option[RatingChangeStats] = Option(mirror.get(key))
 

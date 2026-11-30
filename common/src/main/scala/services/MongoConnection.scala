@@ -259,11 +259,7 @@ object MongoConnection {
     else ""
 
   /** The production reconnect starter: a daemon thread, so it never holds shutdown open. */
-  def startDaemon(name: String, body: Runnable): Unit = {
-    val thread = new Thread(body, name)
-    thread.setDaemon(true)
-    thread.start()
-  }
+  def startDaemon(name: String, body: Runnable): Unit = tools.OffThreadInit.start(name)(body.run())
 
   /** Is this init failure worth waiting out? Pure classifier, and the other half of
    *  the boot-failure decision alongside [[MongoRequirement.of]].
