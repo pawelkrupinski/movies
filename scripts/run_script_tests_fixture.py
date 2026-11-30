@@ -12,7 +12,8 @@ from harness import cli_harness  # noqa: E402
 
 ROOT = cli_harness.ROOT
 RUNNER = cli_harness.tool_path("scripts/run-script-tests")
-# the base tree: five untagged tests to find, one tagged, and what discovery must pass over
+# the base tree: five untagged tests to find, one tagged (its tool beside it), and what discovery must pass over -- a
+# tool only named as a test (`manual`, no tool beside it) among them
 C_TEST = "\n".join([". scripts/ci/lib.sh",
                     'echo "  ✗ an early case"; echo "     expected: yes"; echo "     actual:   no"',
                     'for n in $(seq 1 100); do echo "line $n"; done', "echo boom; exit 1"])
@@ -23,6 +24,8 @@ BASE_TREE: Dict[str, str] = {
     "scripts/ci/lib.sh": "echo a library",
     "scripts/c-test.sh": C_TEST,
     "scripts/d-test.sh": "#!/usr/bin/env bash\n# script-test: manual needs a live server\nexit 1",
+    "scripts/d.sh": "echo tool d",
+    "scripts/lab-test.sh": "#!/usr/bin/env bash\n# script-test: manual not a self-test: submits to a device farm\nexit 1",
     ".github/actions/x/e-test.sh": "exit 0",
     "android/scripts/f-test.sh": "exit 0",
     "scripts/helper.sh": "exit 1",

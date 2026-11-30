@@ -35,9 +35,11 @@
 # `<tool>_test.py`, beside its tool, under one of the roots below, and nothing needs wiring.
 #
 # TAGS. A `# script-test: <tag> <why>` line in a test's first 40 lines keeps it out of the default
-# run: `manual` for one that needs what no CI job has (a live replica set, a device farm) or is not a
-# self-test at all; any other tag (`own-job`, ...) for one a workflow runs by name where its toolchain
-# is (ScriptSelfTestsRunInCiSpec holds those to it). `--tag <tag>` runs them; `--all` lists everything.
+# run: `manual` for one that needs what no CI job has (a live replica set, a device farm); any other tag
+# (`own-job`, ...) for one a workflow runs by name where its toolchain is (ScriptSelfTestsRunInCiSpec holds
+# those to it). `--tag <tag>` runs them; `--all` lists everything. A `manual` file with no tool of its name
+# beside it is no self-test but a tool named as one: never run here, and held by the shell gate as a tool
+# (script_tests_found.really_a_test; android/scripts/firebase-test.sh was one).
 #
 # READS. A test holding the repository's own files to a rule (every workflow, every .py, every Scala spec) names none of
 # them, so --changed never selected it for the edit it exists to catch, and the pre-push hook let that edit land: 18 of

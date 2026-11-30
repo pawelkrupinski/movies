@@ -9,7 +9,7 @@ import fnmatch
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Collection, Dict, Iterable, List, Optional, Sequence
 
 HEADER_LINES = 40
 PRUNED = ("node_modules", "build", ".build", "target")
@@ -49,32 +49,62 @@ def is_self_test(name: str) -> bool:
     return name.endswith("-test.sh") or name.endswith("_test.py")
 
 
-def under(root: str, top: str) -> List[str]:
-    """Every self-test under `top` (a root, relative to `root`), its directories named in PRUNED passed over."""
-    found: List[str] = []
+def stem(name: str) -> str:
+    """A name without its extension, `_` read as `-`."""
+    return os.path.splitext(name)[0].replace("_", "-")
+
+
+def tool_beside(name: str, beside: Collection[str]) -> bool:
+    """Whether a tool the self-test `name` is named for lies among the names `beside` it: its name less `-test` /
+    `_test` (`x-test.sh`: `x`, `x.sh`, `x_y.py` for `x-y-test.sh` alike), or a part of that ending at a `-` / `_`
+    (mirror-sync-test.sh: mirror.sh)."""
+    words = stem(name)[: -len("-test")].split("-")
+    tools = {"-".join(words[:n]) for n in range(1, len(words) + 1)}
+    return any(stem(other) in tools for other in beside if other != name)
+
+
+def really_a_test(name: str, tag: str, beside: Collection[str]) -> bool:
+    """Whether a file named as a self-test IS one: its tool lies beside it, or it is not `manual` -- the default run or
+    a workflow runs it, where a tool in disguise would show. One that is neither is a TOOL: run-script-tests never runs
+    it, and the shell gate holds it (android/scripts/firebase-test.sh, a Test Lab submission tagged `manual not a
+    self-test`, was held by neither)."""
+    return is_self_test(name) and (tag != "manual" or tool_beside(name, beside))
+
+
+def under(root: str, top: str) -> Dict[str, List[str]]:
+    """Every self-test under `top` (a root, relative to `root`), its directories named in PRUNED passed over: each
+    with the names beside it."""
+    found: Dict[str, List[str]] = {}
     for directory, dirs, files in os.walk(os.path.join(root, top)):
         dirs[:] = [d for d in dirs if d not in PRUNED]
         relative = os.path.relpath(directory, root)
         for name in files:
             if is_self_test(name) and not os.path.islink(os.path.join(directory, name)):
-                found.append(os.path.join(relative, name))
+                found[os.path.join(relative, name)] = files
     return found
 
 
-def tagged(root: str, path: str) -> Found:
-    for line in header(os.path.join(root, path)):
+def tag_of(lines: Iterable[str]) -> Optional[Found]:
+    """The `# script-test: <tag> <why>` a test's first lines declare, as a Found with no path; None for none."""
+    for line in lines:
         marker = TAG.match(line)
         if marker:
             text = marker.group(1)
             tag = text.split()[0] if text.split() else ""
-            return Found(path, tag, text[len(tag):].lstrip()) if tag else Found(path)
-    return Found(path)
+            return Found("", tag, text[len(tag):].lstrip()) if tag else Found("")
+    return None
+
+
+def tagged(root: str, path: str) -> Found:
+    declared = tag_of(header(os.path.join(root, path)))
+    return Found(path, declared.tag, declared.reason) if declared else Found(path)
 
 
 def discover(root: str, roots: Sequence[str]) -> List[Found]:
-    """Every self-test under the roots, sorted as bytes, each with its tag."""
-    paths = {p for top in roots if os.path.isdir(os.path.join(root, top)) for p in under(root, top)}
-    return [tagged(root, p) for p in sorted(paths, key=lambda p: p.encode())]
+    """Every self-test under the roots, sorted as bytes, each with its tag: a tool named as one aside (really_a_test)."""
+    paths = {p: beside for top in roots if os.path.isdir(os.path.join(root, top)) for p, beside in under(root, top).items()}
+    found = [tagged(root, p) for p in sorted(paths, key=lambda p: p.encode())]
+    return [f for f in found if really_a_test(os.path.basename(f.path), f.tag, paths[f.path])]
 
 
 def declared_reads(root: str, paths: Iterable[str]) -> Dict[str, List[str]]:

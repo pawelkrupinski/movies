@@ -22,6 +22,7 @@ class DiscoveryTest(ScriptTestsCase):
                          "scripts/ci/b_test.py", self.listed())
         done = self.runner("--list", "--all")
         self.assertIn("scripts/d-test.sh\tmanual\tneeds a live server\n", done.stdout)
+        self.assertNotIn("lab-test", done.stdout, "a manual `*-test.sh` with no tool beside it is a tool, never run")
 
     def test_a_failing_test_fails_the_run_its_row_output_and_whole_log_kept(self) -> None:
         done = self.runner()

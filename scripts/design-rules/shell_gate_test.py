@@ -119,6 +119,14 @@ class ShellGateTest(unittest.TestCase):
         self.assertIn(f"KEEP scripts/big\t2026-11-28\t{why}", queue)
         self.assertNotIn("\nscripts/big\t", "\n" + queue)
 
+    def test_a_tool_named_as_a_self_test_is_held(self) -> None:
+        """A `manual` `*-test.sh` with no tool beside it is no test run-script-tests runs: a tool, held (it was
+        android/scripts/firebase-test.sh); a `manual` one whose tool lies beside it stays a test."""
+        manual = "#!/bin/bash\n# script-test: manual not a self-test: submits a run to a device farm\n" + branches(12)
+        self.write({"scripts/lab-test.sh": manual, "scripts/big-sync-test.sh": manual})
+        out = self.assert_refused("shell-decisions scripts/lab-test.sh:<top>: 12, past the limit 10", "migrate it to Python")
+        self.assertNotIn("big-sync-test.sh", out)
+
     def test_a_keep_of_a_script_within_the_limits_is_stale(self) -> None:
         why = "git runs it before any Python venv exists, so it stays shell"
         self.write({"test/resources/shell-keeps.tsv": f"scripts/small.sh\t2026-11-28\t{why}\n"})

@@ -39,6 +39,7 @@ import baseline_ratchet  # noqa: E402
 import rules_table  # noqa: E402
 import shell_measure  # noqa: E402
 import workflow_runs  # noqa: E402
+from script_tests.select import script_tests_found  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 import trailers  # noqa: E402
@@ -47,7 +48,7 @@ BASELINE = "test/resources/shell-baseline.tsv"
 KEEPS = "test/resources/shell-keeps.tsv"
 KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
 SHELL_SHEBANG = re.compile(r"^#!.*[/ ](ba|da|k|z)?sh( |$)")
-TEST = re.compile(r"(-test\.sh|_test\.sh)$|(^|/)test_[^/]*$|(^|/)tests?/")
+TEST_PLACE = re.compile(r"(^|/)test_[^/]*$|(^|/)tests?/")
 NOT_MEASURED = re.compile(r"(^|/)(fixtures|node_modules)/|^android/gradlew$")
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MIGRATE = ("migrate it to Python (scripts/shell-py-progress/migrate-tools.tsv: the same path, CLI and output, plus a"
@@ -61,8 +62,21 @@ Rows = Dict[Tuple[str, str], float]
 
 
 def held(part: str) -> bool:
-    """A key's file is a shell tool's: a self-test's is measured, never held."""
-    return not TEST.search(part.split(":", 1)[0])
+    """A key's file is a shell tool's unless it lies in a test place (a self-test named as one is left out of the measure
+    itself: self_tests)."""
+    return not TEST_PLACE.search(part.split(":", 1)[0])
+
+
+def self_tests(sources: Dict[str, str], tracked: Sequence[str]) -> Set[str]:
+    """The shell files that are self-tests, never held: exactly what scripts/run-script-tests runs as one
+    (script_tests_found.really_a_test: a `<tool>-test.sh` whose tool lies beside it, or that is not `manual`). A file
+    only NAMED as one is a tool, and held."""
+    beside: Dict[str, List[str]] = {}
+    for path in tracked:
+        beside.setdefault(os.path.dirname(path), []).append(os.path.basename(path))
+    tags = {p: script_tests_found.tag_of(t.split("\n")[:script_tests_found.HEADER_LINES]) for p, t in sources.items()}
+    return {p for p, tag in tags.items()
+            if script_tests_found.really_a_test(os.path.basename(p), tag.tag if tag else "-", beside[os.path.dirname(p)])}
 
 
 SPEC = baseline_ratchet.Spec(
@@ -97,9 +111,12 @@ def read_or_empty(files: tool_files.Files, path: str) -> str:
 
 
 def shell_files(git: tool_git.Git, files: tool_files.Files) -> Dict[str, str]:
-    """Every shell file of the checkout, path -> text."""
-    texts = {p: read_or_empty(files, p) for p in git.lines("ls-files") if candidate(p)}
-    return {p: t for p, t in texts.items() if is_shell(p, t)}
+    """Every shell file of the checkout but its self-tests, path -> text."""
+    tracked = git.lines("ls-files")
+    texts = {p: read_or_empty(files, p) for p in tracked if candidate(p)}
+    shell = {p: t for p, t in texts.items() if is_shell(p, t)}
+    tests = self_tests(shell, tracked)
+    return {p: t for p, t in shell.items() if p not in tests}
 
 
 def run_blocks(git: tool_git.Git, files: tool_files.Files) -> Dict[str, str]:
