@@ -295,17 +295,17 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       }
     override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch) {
+        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("rt"); None }
       }
     override lazy val metascoreRatings: services.enrichment.SiteRatings[Int] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock),
-        services.enrichment.RatingColumns.Metacritic, stopwatch) {
+        services.enrichment.RatingColumns.Metacritic, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("mc"); None }
       }
     override lazy val filmwebRatings: services.enrichment.SiteRatings[Double] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.Filmweb, stopwatch) {
+        services.enrichment.RatingColumns.Filmweb, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = { record("filmweb"); None }
       }
     def sources: Seq[String] = refreshed.toArray(Array.empty[String]).toSeq
@@ -376,17 +376,17 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       }
     override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch) {
+        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
       }
     override lazy val metascoreRatings: services.enrichment.SiteRatings[Int] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock),
-        services.enrichment.RatingColumns.Metacritic, stopwatch) {
+        services.enrichment.RatingColumns.Metacritic, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
       }
     override lazy val filmwebRatings: services.enrichment.SiteRatings[Double] =
       new services.enrichment.SiteRatings(movieCache, new services.enrichment.FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.Filmweb, stopwatch) {
+        services.enrichment.RatingColumns.Filmweb, stopwatch, clock) {
         override def refreshOneSync(t: String, y: Option[Int]): Option[String] = occupyASlot()
       }
   }
@@ -451,7 +451,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new RatingSourceRecordingWiring {
       override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
         new services.enrichment.SiteRatings(movieCache, new services.enrichment.RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer),
-        services.enrichment.RatingColumns.RottenTomatoes, stopwatch) {
+        services.enrichment.RatingColumns.RottenTomatoes, stopwatch, clock) {
           override def refreshOneSync(t: String, y: Option[Int]): Option[String] =
             throw new RuntimeException("RT slug probe 404'd")
         }

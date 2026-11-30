@@ -50,8 +50,8 @@ object FilmwebUrlAudit {
     val cache   = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val tmdb    = new HttpTmdbClient(new RealHttpFetch, apiKey = configuration.tmdbApiKey)
     val filmweb = new FilmwebClient(new RealHttpFetch)
-    val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer, clock), filmweb, cache.normalizer),
-      RatingColumns.Filmweb, tools.Stopwatch.System)
+    val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer), filmweb, cache.normalizer),
+      RatingColumns.Filmweb, tools.Stopwatch.System, clock)
 
     val candidates = repository.findAll()
       .filter(_.record.filmwebUrl.isDefined)

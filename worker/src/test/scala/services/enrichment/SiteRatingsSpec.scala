@@ -34,12 +34,12 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
       withScore = (row, score) => { events.add(s"persist ${row.metacriticUrl.get}"); row.copy(metascore = score) },
       badge     = score => s"$score!")
 
-    def find(key: CacheKey, row: MovieRecord): Option[SiteRatings.Found[Int]] = {
+    def find(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Option[SiteRatings.Found[Int]] = {
       events.add(s"resolve ${key.cleanTitle}")
       discover.get(key).map(found => SiteRatings.Found.Link(found.get))
     }
 
-    def read(key: CacheKey, row: MovieRecord, url: String): SiteRatings.PageRead[Int] = {
+    def read(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): SiteRatings.PageRead[Int] = {
       events.add(s"fetch $url")
       SiteRatings.PageRead.Scored(scores.getOrElse(url, throw new RuntimeException(s"HTTP 503 $url")))
     }
@@ -58,7 +58,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
     val site = new RecordingSite(
       scores   = Map(urlA -> Some(9), urlB -> Some(2), urlC -> Some(7)),
       discover = Map(keyOf("C") -> Success(urlC)))
-    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, (key, tmdbId, value) => cadence.add((key, tmdbId, value)))
+    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned, (key, tmdbId, value) => cadence.add((key, tmdbId, value)))
 
     val result = refresher.refreshAll()
 
@@ -94,7 +94,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
       scores   = Map(urlA -> Some(6)),
       discover = Map(key -> Failure(new RuntimeException("soft-blocked"))))
 
-    val result = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen).refreshAll()
+    val result = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned).refreshAll()
 
     site.events.asScala.toSeq shouldBe Seq(s"resolve ${key.cleanTitle}", s"fetch $urlA", s"persist $urlA")
     cache.get(key).flatMap(_.metascore) shouldBe Some(6)
@@ -112,7 +112,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
     val key = cache.keyOf("G", None)
     val site = new RecordingSite(scores = Map(urlA -> None), discover = Map.empty)
 
-    val result = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen).refreshAll()
+    val result = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned).refreshAll()
 
     cache.get(key).flatMap(_.metascore) shouldBe Some(5)
     result.changed shouldBe Some(0)
@@ -124,7 +124,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val key = cache.keyOf("F", None)
     val site = new RecordingSite(scores = Map.empty, discover = Map.empty)
-    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen)
+    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned)
 
     refresher.persistIfMoved(key, urlA, stored = Some(5), fresh = 5) shouldBe None
     site.events.asScala shouldBe empty

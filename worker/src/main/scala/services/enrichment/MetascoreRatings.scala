@@ -5,6 +5,7 @@ import java.time.{Clock, Duration}
 import models.CacheKey
 import models.MovieRecord
 import services.enrichment.SiteRatings.{Found, PageRead}
+import services.evidence.LatestTitleYear
 import services.resolution.{ResolutionCache, ResolutionKeys}
 import services.titles.TitleNormalizer
 
@@ -30,7 +31,7 @@ final class MetascoreRatings(
 
   /** A canonical /movie/ URL, probed with TMDB's title data, and the Metascore the probe already parsed off the page
    *  (on a link-cache MISS, where the page was just fetched; on a HIT the flow reads it). */
-  def find(key: CacheKey, row: MovieRecord): Option[Found[Int]] = {
+  def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Int]] = {
     val film = films.of(key, row)
     film.tmdbTitles.fold(findWithoutTmdb(film)) { titles =>
       // The link cache stores the URL only; the Metascore the resolving probe parsed is threaded out-of-band, set ONLY
@@ -73,7 +74,7 @@ final class MetascoreRatings(
    *
    *  Its CREDIT is checked, though: prod's "Bogaci i martwi" (Romain Gavras, 2026) held /movie/sacrifice-2021, and
    *  nothing else would ever replace it (see `RatingPageIdentity`). */
-  def read(key: CacheKey, row: MovieRecord, url: String): PageRead[Int] = {
+  def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Int] = {
     val page = metacritic.pageFor(url)
     if (page.exists(!_.describesFilm)) shellRead(row)
     else if (page.exists(p => films.of(key, row).deniedBy(p.directors)))

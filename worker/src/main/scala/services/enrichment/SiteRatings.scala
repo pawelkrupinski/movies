@@ -29,6 +29,9 @@ class SiteRatings[A](
   columns: SiteRatings.Columns[A],
   // Times the walk, read off the wiring's clock source (tools.Stopwatch).
   stopwatch: Stopwatch,
+  // What each row's refresh, walk step or audit reads the latest title year off: once, at its start (CLAUDE.md,
+  // "Read once"), handed to every ask of the site it makes.
+  clock: java.time.Clock,
   recordBulkChange: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, recordBulkChange) {
 
@@ -41,6 +44,7 @@ class SiteRatings[A](
   // ── Per row ────────────────────────────────────────────────────────────────
 
   protected def refreshOne(key: CacheKey): Option[String] =
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock)
     cache.get(key).flatMap { row =>
       columns.url(row) match {
         case Some(url) => scoreFrom(key, row, url)
@@ -53,7 +57,7 @@ class SiteRatings[A](
 
   /** A found page stored on the row as it stood (`row`), then scored: a link's score is the one its probe read, else
    *  the page's own; a page read whole is stored whole. Returns the badge the score became if it moved. */
-  private def take(key: CacheKey, row: MovieRecord, found: Found[A]): Option[String] = found match {
+  private def take(key: CacheKey, row: MovieRecord, found: Found[A])(using services.evidence.LatestTitleYear): Option[String] = found match {
     case Found.Link(url, probed, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
       cache.putIfPresent(key, columns.withUrl(_, url))
@@ -69,7 +73,7 @@ class SiteRatings[A](
   }
 
   /** The page at the row's stored `url`, read and written; the badge its score became if it moved. */
-  private def scoreFrom(key: CacheKey, row: MovieRecord, url: String): Option[String] =
+  private def scoreFrom(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): Option[String] =
     verdict(key, url, site.read(key, row, url)).flatMap { read =>
       val moved = read match {
         case PageRead.Read(page) =>
@@ -142,6 +146,7 @@ class SiteRatings[A](
     val resolvable = rows.count { case (_, row) => row.tmdbId.isDefined }
     logger.info(s"${site.walkLabel}: starting tick over ${rows.size} cached row(s) ($resolvable re-resolving their URL first).")
     val counts = new SiteRatings.WalkCounts
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock) // the walk's one read
     walkEach(site.walkLabel.replace(' ', '-'), rows) { case (key, row) =>
       if (row.tmdbId.isDefined) rediscover(key, row, counts)
       rescore(key, row, counts)
@@ -157,7 +162,7 @@ class SiteRatings[A](
    *  when it gave the row a link it lacked, and the score it moved is told to the cadence. A search that THROWS (a
    *  failed read: tools.ReadOutcome) is that row's failure, never the walk's: BoundedParallel loses the whole batch to
    *  one throwing row. */
-  private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts): Unit =
+  private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts)(using services.evidence.LatestTitleYear): Unit =
     Try(site.find(key, row).exists(store(key, row, _))) match {
       case Success(discovered) => if (discovered) counts.urlDiscovered.incrementAndGet()
       case Failure(exception) =>
@@ -166,7 +171,7 @@ class SiteRatings[A](
     }
 
   /** A page step 1 found, stored; whether it counts as discovered. */
-  private def store(key: CacheKey, row: MovieRecord, found: Found[A]): Boolean = found match {
+  private def store(key: CacheKey, row: MovieRecord, found: Found[A])(using services.evidence.LatestTitleYear): Boolean = found match {
     case Found.Link(url, _, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
       cache.putIfPresent(key, columns.withUrl(_, url))
@@ -177,7 +182,7 @@ class SiteRatings[A](
   }
 
   /** Step 2: the score re-read off whatever link the row NOW holds — possibly the one just found. */
-  private def rescore(key: CacheKey, snapshot: MovieRecord, counts: SiteRatings.WalkCounts): Unit = {
+  private def rescore(key: CacheKey, snapshot: MovieRecord, counts: SiteRatings.WalkCounts)(using services.evidence.LatestTitleYear): Unit = {
     val current = cache.get(key).getOrElse(snapshot)
     columns.url(current).foreach { url =>
       Try(verdict(key, url, site.walkRead(key, current, url))) match {
@@ -215,6 +220,7 @@ class SiteRatings[A](
    *    - Dropped   — found none the search's bar now accepts; link, score and content cleared.
    *    - NoUrl     — nothing stored and nothing found, or the row is gone. */
   def auditOneSync(title: String, year: Option[Int]): SiteRatings.AuditOutcome = {
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock) // the audit's one read
     val key = cache.keyOf(title, year)
     cache.get(key).fold(SiteRatings.NoUrl) { row =>
       (columns.url(row), site.find(key, row)) match {
@@ -281,17 +287,17 @@ object SiteRatings {
     /** The film's page on the site, found afresh: its link (with what the search already read of it), or `None` when
      *  the site has no page the guards accept. Asked for a row with no link, and by the walk for every row with a TMDB id
      *  (a better match replaces a stored link). */
-    def find(key: CacheKey, row: MovieRecord): Option[Found[A]]
+    def find(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Option[Found[A]]
 
     /** The page at the row's stored `url`, read: its score, the whole page, or `Denied` when it is another film's. */
-    def read(key: CacheKey, row: MovieRecord, url: String): PageRead[A]
+    def read(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): PageRead[A]
 
     /** The walk's read of a stored `url`: [[read]] unless the site reads more cheaply there. */
-    def walkRead(key: CacheKey, row: MovieRecord, url: String): PageRead[A] = read(key, row, url)
+    def walkRead(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): PageRead[A] = read(key, row, url)
 
     /** Told after a page of the site was taken for the row as it stood before (`row`): found and stored, or read and
      *  not denied. Filmweb asks the IMDb id resolver for a film TMDB found but IMDb did not. */
-    def pageTaken(key: CacheKey, row: MovieRecord): Unit = ()
+    def pageTaken(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Unit = ()
   }
 
 

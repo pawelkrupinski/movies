@@ -12,10 +12,10 @@ import services.titles.TitleNormalizer
  * them, never for a row that does not. One per row a site is asked about ([[of]]); the site keeps only what is its own
  * (its search ladder, its page reads, its link cache).
  */
-final class RatingSiteFilms(tmdb: TmdbClient, normalizer: TitleNormalizer, clock: java.time.Clock) {
-  /** The film a site's ask is about, under the latest title year read once for that ask (CLAUDE.md, "Read once"). */
-  def of(key: CacheKey, row: MovieRecord): RatingSiteFilms.Film =
-    new RatingSiteFilms.Film(key, row, tmdb, normalizer)(using LatestTitleYear.of(clock))
+final class RatingSiteFilms(tmdb: TmdbClient, normalizer: TitleNormalizer) {
+  /** The film a site's ask is about, under the latest title year its unit of work read (CLAUDE.md, "Read once"). */
+  def of(key: CacheKey, row: MovieRecord)(using LatestTitleYear): RatingSiteFilms.Film =
+    new RatingSiteFilms.Film(key, row, tmdb, normalizer)
 }
 
 object RatingSiteFilms {

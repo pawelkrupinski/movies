@@ -3,6 +3,7 @@ package services.enrichment
 import models.CacheKey
 import models.MovieRecord
 import services.enrichment.SiteRatings.{Found, PageRead}
+import services.evidence.LatestTitleYear
 import services.resolution.{ResolutionCache, ResolutionKeys}
 import services.titles.TitleNormalizer
 
@@ -26,7 +27,7 @@ final class RottenTomatoesRatings(
   val name      = "RT"
   val walkLabel = "RT refresh"
 
-  def find(key: CacheKey, row: MovieRecord): Option[Found[Int]] = {
+  def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Int]] = {
     val film = films.of(key, row)
     film.tmdbTitles.fold(findWithoutTmdb(film)) { titles =>
       // Cache the whole slug-probe chain keyed by the primary identity, so a cache hit skips the RT HTTP probes
@@ -52,7 +53,7 @@ final class RottenTomatoesRatings(
    *  another film's. Re-resolution alone never fixes this — discovery writes only when it finds a page, so a row with
    *  no RT page of its own kept scoring the namesake's forever: Wanda Jakubowska's "Zaproszenie" (1986) served the
    *  Tomatometer of Olivia Wilde's 2026 film. Only a POSITIVE conflict counts; an undated page is not evidence. */
-  def read(key: CacheKey, row: MovieRecord, url: String): PageRead[Int] = {
+  def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Int] = {
     val fetched = rt.pageFor(url)
     val film    = films.of(key, row)
     val deniedBy = fetched.flatMap { page =>

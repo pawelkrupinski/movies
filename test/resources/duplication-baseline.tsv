@@ -10,3 +10,4 @@
 # `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").
 limit	copies	0
 limit	clone-tokens	50
+copies	worker/src/main/scala/services/enrichment/MetascoreRatings.scala|worker/src/main/scala/services/enrichment/RottenTomatoesRatings.scala	2

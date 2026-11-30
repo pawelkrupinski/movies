@@ -28,17 +28,17 @@ trait RatingsWiring { self: WorkerWiring =>
     BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.ImdbRating, clock))
   // Every URL-keyed rating site is its port (`*Ratings`: find, read) and its row columns, run by the one shared flow
   // (SiteRatings); every site searches and judges pages by the same film, the row and what TMDB knows of it.
-  lazy val ratingSiteFilms = new RatingSiteFilms(tmdbClient, movieCache.normalizer, clock)
+  lazy val ratingSiteFilms = new RatingSiteFilms(tmdbClient, movieCache.normalizer)
   lazy val rottenTomatoesRatings = new SiteRatings(movieCache,
     new RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer, rtLinkCache), RatingColumns.RottenTomatoes,
-    stopwatch, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.RtRating, clock))
+    stopwatch, clock, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.RtRating, clock))
   lazy val metascoreRatings = new SiteRatings(movieCache,
     new MetascoreRatings(ratingSiteFilms, metacriticClient, movieCache.normalizer, clock, mcLinkCache), RatingColumns.Metacritic,
-    stopwatch, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.McRating, clock))
+    stopwatch, clock, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.McRating, clock))
   lazy val filmwebRatings = new SiteRatings(movieCache,
     new FilmwebRatings(ratingSiteFilms, filmwebClient, movieCache.normalizer, filmwebLinkCache,
       onImdbIdMissing = (title, year, searchTitle) => eventBus.publish(ImdbIdMissing(title, year, searchTitle))), RatingColumns.Filmweb,
-    stopwatch, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.FilmwebRating, clock))
+    stopwatch, clock, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.FilmwebRating, clock))
   // OMDb IDENTIFIER backfill — feature-gated by the OMDB_API_KEY secret. `Some`
   // only when the key is set, so nothing references the OMDb path on the default
   // (key-absent) deployment and the feature is completely inert. When present it

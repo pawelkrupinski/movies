@@ -3,6 +3,7 @@ package services.enrichment
 import models.CacheKey
 import models.MovieRecord
 import services.enrichment.SiteRatings.{Found, PageRead}
+import services.evidence.LatestTitleYear
 import services.resolution.{ResolutionCache, ResolutionKeys}
 import services.titles.TitleNormalizer
 
@@ -40,7 +41,7 @@ final class FilmwebRatings(
 
   /** The film's page, read whole by the lookup (search → /info per candidate → /preview per candidate when verifying
    *  directors → rating). */
-  def find(key: CacheKey, row: MovieRecord): Option[Found[Double]] = {
+  def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Double]] = {
     val film = films.of(key, row)
     (if (row.tmdbId.isEmpty && row.filmwebUrl.isEmpty) findWithoutTmdb(film) else findWithTmdbHints(film))
       .map(info => Found.Whole(info.url, FilmwebPages.page(info)))
@@ -57,18 +58,18 @@ final class FilmwebRatings(
    *  (the resolver's Filmweb fallback, `FilmRecordDrafts.heldLinks`, drops the slot of the page it replaces) arrives
    *  as a URL alone, and a rating-only read never fills its content -- PL "Flow" (2024) showed no original title,
    *  genres or plot, which the same page found by a title search first had stored. */
-  def read(key: CacheKey, row: MovieRecord, url: String): PageRead[Double] =
+  def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
     if (films.of(key, row).otherFilmsYear(FilmwebClient.yearInUrl(url), FilmwebPages.credit(row)))
       PageRead.Denied(s"URL names ${FilmwebClient.yearInUrl(url).getOrElse("?")}")
     else if (!FilmwebPages.hasSlot(row)) filmweb.detailsFor(url).fold(PageRead.Scored(None))(info => PageRead.Read(FilmwebPages.page(info)))
     else walkRead(key, row, url)
 
   /** The walk reads the rating alone, one request a row. */
-  override def walkRead(key: CacheKey, row: MovieRecord, url: String): PageRead[Double] =
+  override def walkRead(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
     PageRead.Scored(filmweb.ratingFor(url).map(FilmwebPages.rating))
 
   // A film TMDB has no record of takes its IMDb id from the identity resolver's fallback source, never from a title search.
-  override def pageTaken(key: CacheKey, row: MovieRecord): Unit =
+  override def pageTaken(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Unit =
     if (row.imdbId.isEmpty && row.tmdbId.isDefined)
       onImdbIdMissing(key.cleanTitle, key.year, films.of(key, row).imdbSearchTitle)
 
