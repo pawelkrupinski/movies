@@ -77,6 +77,10 @@ class DebugController(cc: ControllerComponents,
     devOnly {
       implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
       val stack = debugCountries.stackFor(debugCountries.resolve(request))
+      // the request's one read of the clock (CLAUDE.md, "Read once"): its instant and the latest year a title may name,
+      // which the row read and the row details cap a title's year by
+      val now = clock.instant()
+      given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
       stack.movieRepository.findById(models.FilmId(id)) match {
         case Some(row) =>
           // The per-source enrichment log, joined on the tmdbId-keyed rating key.
@@ -86,11 +90,8 @@ class DebugController(cc: ControllerComponents,
           // is the whole cost (see `buildFrom`).
           scala.util.Try(stack.attemptReport(row.record.tmdbId)) match {
             case scala.util.Success(statuses) =>
-              // the request's one read of the clock (CLAUDE.md, "Read once"): its instant and the latest year a title
-              // may name, which the row details cap a title's year by
-              val now = clock.instant()
               Ok(views.html.debugDetails(row.title, row.year, row.record,
-                stack.movieRepository.normalizer, cinemaSourceUrls(), statuses, services.evidence.LatestTitleYear.at(now), now))
+                stack.movieRepository.normalizer, cinemaSourceUrls(), statuses, summon[services.evidence.LatestTitleYear], now))
             // Not an empty report: that reads as "never attempted".
             case scala.util.Failure(e) =>
               ServiceUnavailable(s"could not read the enrichment log for this row: ${e.getMessage}")

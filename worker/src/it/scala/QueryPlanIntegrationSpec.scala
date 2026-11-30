@@ -20,6 +20,7 @@ import services.tasktypes.TaskType
 import java.time.LocalDateTime
 import scala.concurrent.Await
 import scala.concurrent.duration._
+import tools.SpecClock.given
 
 /**
  * Every query and write filter a store sends on its hot path, planned by a real Mongo: each must be

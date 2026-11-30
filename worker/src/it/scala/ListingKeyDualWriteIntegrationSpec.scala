@@ -15,6 +15,7 @@ import tools._
 
 import java.time.LocalDateTime
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /**
  * Phase 4 of the identity migration (docs/design/identity-resolver.md): `movie_slots` and

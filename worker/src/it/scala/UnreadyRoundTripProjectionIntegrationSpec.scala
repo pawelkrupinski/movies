@@ -11,6 +11,7 @@ import models.TmdbAttempt
 import tools.Eventually
 
 import java.time.{Instant, LocalDateTime}
+import tools.SpecClock.given
 
 /**
  * A row that goes unready and comes back ready gets its card back from the change stream,

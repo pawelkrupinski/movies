@@ -87,9 +87,9 @@ class ReadModelProjector private[readmodel] (
    *  and its memo. The composition root builds the sweeper over it; a projector constructs none. */
   val projection: SweptProjection = new SweptProjection {
     def movieRepository: MovieRepositoryReader & MovieChangeFeed = ReadModelProjector.this.movieRepository
-    def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit): tools.ScanOutcome =
+    def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
       if (withShowtimes) movieRepository.foreachRecord(row) else movieRepository.foreachRecordWithSlots(row)
-    def read(id: models.FilmId, withShowtimes: Boolean): tools.ReadOutcome[StoredMovieRecord] =
+    def read(id: models.FilmId, withShowtimes: Boolean)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
       if (withShowtimes) movieRepository.findByIdChecked(id) else movieRepository.findByIdWithSlotsChecked(id)
     def reader: ReadModelReader = ReadModelProjector.this.reader
     def metrics: ReadModelProjectionMetrics = ReadModelProjector.this.metrics

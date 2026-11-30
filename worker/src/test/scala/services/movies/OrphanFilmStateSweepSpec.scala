@@ -64,9 +64,9 @@ class OrphanFilmStateSweepSpec extends AnyFlatSpec with Matchers {
 
   "the live ids" should "come from a complete scan of the repository, and be None for an incomplete one" in {
     val repository = new InMemoryMovieRepository(Seq(("Lalka", Some(1968), models.MovieRecord(tmdbId = Some(7)))), normalizer = SingleCountryNormalizer.titleNormalizer)
-    OrphanFilmStateSweep.liveTmdbIds(repository)() shouldBe Some(Set(7))
-    val failing = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer) { override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit) = tools.ScanOutcome.Incomplete(new RuntimeException("short")) }
-    OrphanFilmStateSweep.liveTmdbIds(failing)() shouldBe None
+    OrphanFilmStateSweep.liveTmdbIds(repository, tools.SpecClock.Pinned)() shouldBe Some(Set(7))
+    val failing = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer) { override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear) = tools.ScanOutcome.Incomplete(new RuntimeException("short")) }
+    OrphanFilmStateSweep.liveTmdbIds(failing, tools.SpecClock.Pinned)() shouldBe None
   }
 
   "the orphans of a scan" should "be the TMDB-keyed rows of films the corpus no longer holds, never a title-keyed row" in {

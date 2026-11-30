@@ -12,6 +12,7 @@ import tools.{DaemonExecutors, RealHttpFetch}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.ExecutionContextExecutorService
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 /**
  * Audit + backfill: walk every row in Mongo that has a `filmwebUrl` and

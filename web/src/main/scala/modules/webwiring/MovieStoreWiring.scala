@@ -31,6 +31,6 @@ final class MovieStoreWiring(clock: java.time.Clock, stopwatch: tools.Stopwatch)
         normalizer = normalizer,
         stopwatch = stopwatch),
       tuning = MovieStoreTuning(decodeFailures = decodeFailures))
-    MovieStores(screenings, slots, repository, new MongoMovieListingReader(database, Some(slots), normalizer, clock))
+    MovieStores(screenings, slots, repository, new MongoMovieListingReader(database, Some(slots), normalizer))
   }
 }

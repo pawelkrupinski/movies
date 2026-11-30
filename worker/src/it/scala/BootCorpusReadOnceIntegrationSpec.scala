@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
+import tools.SpecClock.given
 
 /**
  * A worker boot reads the corpus ONCE. Its whole-corpus readers — the cache hydrate, the read-model

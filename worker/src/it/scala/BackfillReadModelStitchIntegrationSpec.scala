@@ -14,6 +14,7 @@ import services.readmodel.MongoReadModelRepository
 import tools.IsolatedMongoDatabase
 
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /**
  * That `scripts.BackfillReadModel`, which PRUNES the read model, reads the corpus the

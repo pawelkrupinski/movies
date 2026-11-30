@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.movies.{InMemoryMovieRepository, MovieChangeFeed, MovieRepositoryReader}
 import tools.costs.{CostScaling, Work}
+import tools.SpecClock.given
 
 /**
  * Projecting ONE changed film costs the same whatever the corpus holds.

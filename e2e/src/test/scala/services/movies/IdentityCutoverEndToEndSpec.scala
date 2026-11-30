@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
 import services.identityprojection.ProjectionTick
 import tools.{CutoverProperties, FixtureTestWiring}
+import tools.SpecClock.given
 
 /**
  * The recorded Poznań corpus through the identity projection (docs/design/identity-resolver.md §8):

@@ -13,6 +13,7 @@ import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import services.venuepages.{MongoVenuePageStore, VenuePage, VenuePageKey}
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
+import tools.SpecClock.given
 
 /**
  * A venue slot whose detail is another page's heals through the projection alone, over the real `movies` /

@@ -18,6 +18,7 @@ import services.movies.DecodeFailureMetrics
 import tools.{IsolatedMongoDatabase, MalformedChangeEventProbe}
 
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /** ONE document a watched collection's codec cannot decode must not end that collection's
  *  change stream. Every watcher used to decode inside the driver's cursor, so a `screenings`

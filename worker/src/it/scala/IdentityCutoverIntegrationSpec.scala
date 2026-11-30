@@ -13,6 +13,7 @@ import tools._
 
 import scala.collection.mutable
 import scala.util.{Random, Try}
+import tools.SpecClock.given
 
 /**
  * The identity projection over the HARD CLUSTERS (docs/design/identity-resolver.md §8, §10):

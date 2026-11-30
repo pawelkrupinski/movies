@@ -18,7 +18,7 @@ class StoredRowsRepository(rows: => Seq[StoredMovieRecord],
   override val changeStreamLiveness: ChangeStreamLiveness = ChangeStreamLiveness.unwatched(tools.SpecClock.Pinned)
   val upserts = mutable.ListBuffer.empty[(FilmId, String, MovieRecord)]
   def enabled: Boolean = true
-  def findAll(): Seq[StoredMovieRecord] = rows
+  def findAll()(using services.evidence.LatestTitleYear): Seq[StoredMovieRecord] = rows
   def delete(id: FilmId): WriteOutcome = WriteOutcome.Written
   def upsert(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = { upserts += ((id, key.cleanTitle, e)); WriteOutcome.Written }
   def updateIfPresent(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = false

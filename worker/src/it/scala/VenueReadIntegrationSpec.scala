@@ -5,6 +5,7 @@ import modules.moviestore.{MongoMovies, MovieStoreSources}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 /**
  * A film's slots at some venues read alone — `readVenues`, what a change confined to those venues'

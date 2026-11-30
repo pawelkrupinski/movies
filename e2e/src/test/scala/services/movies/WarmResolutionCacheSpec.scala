@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.resolution.{InMemoryResolutionStore, ResolutionCache, UnresolvedPolicy, WriteThroughResolutionCache}
 import tools.{FixpointPass, FixtureTestWiring}
+import tools.SpecClock.given
 
 /**
  * The fixture pipeline with production's MEMOISING resolution caches, against the same

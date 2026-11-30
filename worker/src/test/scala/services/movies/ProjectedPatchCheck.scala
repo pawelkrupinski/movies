@@ -4,6 +4,7 @@ import models.{CacheKey, FilmId}
 
 import models.{CinemaShowing, Helios, KinoMuranow, KinoMuza, MovieRecord, Multikino, Showtime, Source, SourceData, ShowtimesDigest}
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /**
  * What `MovieCache.patchProjected` must do, over any store with the showtimes and slots split: leave the store exactly as

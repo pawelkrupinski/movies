@@ -5,6 +5,7 @@ import java.time.Clock
 import scala.concurrent.duration.*
 
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import tools.StampedRows
 
 /**
@@ -73,7 +74,8 @@ object OrphanFilmStateSweep {
 
   /** The tmdbIds of every film the repository holds, or `None` when it could not be read whole — read
    *  from `movies` alone, the cheapest scan there is: a tmdbId is the row's own field, not a side row's. */
-  def liveTmdbIds(repository: MovieRepositoryReader): () => Option[Set[Int]] = () => {
+  def liveTmdbIds(repository: MovieRepositoryReader, clock: Clock): () => Option[Set[Int]] = () => {
+    given LatestTitleYear = LatestTitleYear.of(clock) // the scan's one read of the year (CLAUDE.md, "Read once")
     val ids      = Set.newBuilder[Int]
     val complete = repository.foreachRecordWithoutShowtimes(_.record.tmdbId.foreach(ids += _))
     Option.when(complete.isComplete)(ids.result())

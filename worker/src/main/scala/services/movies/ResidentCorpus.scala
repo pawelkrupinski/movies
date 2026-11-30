@@ -18,7 +18,7 @@ import services.titles.TitleNormalizer
 private[movies] final class ResidentCorpus(
   val repository: MovieRepositoryReader & MovieChangeFeed,
   val normalizer: TitleNormalizer,
-  clock: java.time.Clock,
+  val clock: java.time.Clock,
   stringPool: StringPool
 ) extends MirroredCorpus with Logging {
   // `recordStats` so the resident corpus can report its hit ratio — a read served

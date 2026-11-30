@@ -10,6 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import tools.SpecClock.given
 
 /**
  * A resolution that collides with a SIBLING document's `tmdbId` must refuse the

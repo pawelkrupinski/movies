@@ -187,7 +187,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val registry   = new PrometheusRegistry()
     val counter    = CorpusCensus.incompleteCounter(registry)
     val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked(): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
+      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
         services.movies.UnreadableRepositories.failed
     }
     val cache  = cacheOver(unreadable)
@@ -272,7 +272,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     def tick(census: CorpusCensus): Unit =
       tools.ScheduledTick.recorded("corpus-census", CorpusCensus.DefaultPublishInterval, play.api.Logger(getClass), ticks)(census.publish())
     val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked(): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
+      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
         services.movies.UnreadableRepositories.failed
     }
     val missing = censusOver(cacheOver(unreadable), new PrometheusRegistry())

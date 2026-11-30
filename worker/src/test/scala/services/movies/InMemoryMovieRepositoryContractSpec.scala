@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /**
  * The in-memory repository must make the same WRITE DECISIONS as the Mongo one, because a

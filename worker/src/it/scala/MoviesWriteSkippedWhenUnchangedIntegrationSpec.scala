@@ -18,6 +18,7 @@ import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, WriteOu
 
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /**
  * An `upsert` that changes nothing about a film must not rewrite the film's `movies`

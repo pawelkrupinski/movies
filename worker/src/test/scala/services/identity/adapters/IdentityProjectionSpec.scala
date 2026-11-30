@@ -15,6 +15,7 @@ import services.scrapes.InMemoryScrapeArchiveRepository
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import services.identity.vocabulary.Question
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
+import tools.SpecClock.given
 
 /**
  * The identity projection wired over the real cache and an in-memory store: what a cut-over

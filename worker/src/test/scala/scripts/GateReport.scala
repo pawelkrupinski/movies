@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{Executors, TimeUnit}
 import scala.concurrent.ExecutionContext
 import scala.util.Try
+import tools.SpecClock.given
 
 /**
  * THROWAWAY investigation harness (re-derived 2026-06-28 from the original

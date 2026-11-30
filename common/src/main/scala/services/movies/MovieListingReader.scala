@@ -17,23 +17,22 @@ import services.titles.TitleNormalizer
  *  roughly halves what the scan transfers and holds. Callers that NEED showtimes (cache hydrate, read-model
  *  projection) read the [[MovieRepositoryReader]] whole. */
 trait MovieListingReader {
-  def findAllForListing(): Seq[StoredMovieRecord]
+  def findAllForListing()(using LatestTitleYear): Seq[StoredMovieRecord]
 }
 
 object MovieListingReader {
   /** The listing of any store, stripped in-process via `StoredMovieRecord.withoutShowtimes` — the in-memory store's
    *  view, identical to [[MongoMovieListingReader]]'s. */
-  def stripping(reader: MovieRepositoryReader): MovieListingReader = () => reader.findAll().map(_.withoutShowtimes)
+  def stripping(reader: MovieRepositoryReader): MovieListingReader = new MovieListingReader { def findAllForListing()(using LatestTitleYear) = reader.findAll().map(_.withoutShowtimes) }
 }
 
 /** The `movies` listing read SERVER-SIDE, so the showtimes never cross the wire, its slots stitched from `slots`
  *  (`movie_slots`) like every other reader's. The database is the composition root's, as [[MongoMovieRepository]]'s;
- *  `None` lists nothing. `normalizer` is the rules the rows were keyed under; `clock` the root's. */
+ *  `None` lists nothing. `normalizer` is the rules the rows were keyed under. */
 final class MongoMovieListingReader(
   sharedDb:   Option[MongoDatabase],
   slots:      Option[SlotsRepository],
-  normalizer: TitleNormalizer,
-  clock:      java.time.Clock
+  normalizer: TitleNormalizer
 ) extends MovieListingReader with Logging {
   private val stitch = new MovieSideStitch(screenings = None, slots, normalizer, logger)
   private lazy val coll = sharedDb.map(_.withCodecRegistry(MovieCodecs.registry).getCollection[StoredMovieDto](MovieRepository.Collection))
@@ -46,7 +45,7 @@ final class MongoMovieListingReader(
    *  [[MongoMovieRepository.findAll]]. A missing `showtimes` decodes to
    *  `Seq.empty` (`MovieCodecs.BackwardCompatibleSourceDataCodec`), so the result
    *  round-trips through the normal `StoredMovieDto` codec. */
-  def findAllForListing(): Seq[StoredMovieRecord] = coll match {
+  def findAllForListing()(using LatestTitleYear): Seq[StoredMovieRecord] = coll match {
     case Some(c) =>
       // A failed read THROWS, and /debug shows the error: an empty table read as an empty corpus.
       val stripShowtimes = org.bson.Document.parse(
@@ -58,7 +57,6 @@ final class MongoMovieListingReader(
           |    "as": "f",
           |    "cond": { "$ne": ["$$f.k", "showtimes"] } } } } } } } } } }""".stripMargin)
       val pipeline = Seq[Bson](Aggregates.sort(Sorts.ascending("_id")), stripShowtimes)
-      given LatestTitleYear = LatestTitleYear.of(clock) // the listing's one read of the year (CLAUDE.md, "Read once")
       val rows = Await.result(c.aggregate[StoredMovieDto](pipeline).batchSize(tools.MongoReplies.Films).toFuture(), 60.seconds)
       // Stitch slots like every other reader. This one reads `movies.sourceData`
       // straight out of an aggregation, so a migrated film — whose slots have moved to

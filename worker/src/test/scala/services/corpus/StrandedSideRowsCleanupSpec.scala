@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.util.concurrent.{ScheduledFuture, ScheduledThreadPoolExecutor, TimeUnit}
+import tools.SpecClock.given
 
 /**
  * `StrandedSideRowsCleanup` is the schedule around `MovieRepository.deleteStrandedSideRows`

@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.titles.TitleNormalizer
 import tools.MutableClock
+import tools.SpecClock.given
 
 /** The web tier reads every country's corpus through one wiring: the boot country's mirror and each /debug extra get alike-built stores. */
 class MovieStoreWiringSpec extends AnyFlatSpec with Matchers {

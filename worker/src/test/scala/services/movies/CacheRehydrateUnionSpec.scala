@@ -65,7 +65,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   private final class FailingReadRepository(row: StoredMovieRecord) extends StoredRowsRepository(Seq(row), titleNormalizer) {
     @volatile var failing = true
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
-    override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
+    override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
       reads.incrementAndGet()
       if (failing) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
       else super.findAllChecked()
@@ -134,11 +134,11 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
                                       rowNormalizer: TitleNormalizer = titleNormalizer)
       extends StoredRowsRepository((0 until pages).map(page), rowNormalizer) {
     override def hasScreenings: Boolean = true
-    override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = {
+    override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
       (0 until pages).foreach { i => if (i > 0) between(i); onPage(Seq(page(i))) }
       tools.ScanOutcome.complete
     }
-    override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
+    override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
       val rows = Vector.newBuilder[StoredMovieRecord]
       foreachPage(rows ++= _).collected(rows.result())
     }
@@ -193,6 +193,40 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
     cache.entries should have size 1
     cache.entries.head._2.cinemaData.values.map(ShowtimesDigest.slotShowtimeCount).toSeq shouldBe Seq(2)
+  }
+
+  /** A store that notes the year each read hands it to cap titles by, over rows a late rule collides. */
+  private final class YearNotingRepository(rows: Seq[StoredMovieRecord]) extends StoredRowsRepository(rows, titleNormalizer) {
+    val years = scala.collection.mutable.ListBuffer.empty[Int]
+    override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using year: services.evidence.LatestTitleYear): tools.ScanOutcome = {
+      years += year.value; onPage(rows); tools.ScanOutcome.complete
+    }
+    override def findByIdChecked(id: models.FilmId)(using year: services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = {
+      years += year.value; super.findByIdChecked(id)
+    }
+  }
+
+  /** A clock a year further on at every read, as one that passes New Year between any two reads: a unit of work that
+   *  reads it twice has two years. */
+  private def aYearLaterEachRead: java.time.Clock = new java.time.Clock {
+    private val reads = new java.util.concurrent.atomic.AtomicInteger(0)
+    def getZone: java.time.ZoneId = java.time.ZoneOffset.UTC
+    override def withZone(zone: java.time.ZoneId): java.time.Clock = this
+    def instant(): java.time.Instant = java.time.Instant.parse("2026-06-01T00:00:00Z").plus(java.time.Duration.ofDays(366L * reads.getAndIncrement()))
+  }
+
+  // Read once (CLAUDE.md): the page read and the re-reads of the documents a late rule collides are one unit of work, so
+  // a clock passing New Year between them must not give the second read another year's cap.
+  "a rehydrate" should "read the store under one year, though the clock passes New Year between any two of its reads" in {
+    val repository = new YearNotingRepository(Seq(
+      showingAt("Takie jest życie/Kino Cafe", Multikino, Seq(evening(1, "https://book/a"))),
+      showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b")))))
+    val cache = new CaffeineMovieCache(repository, clock = aYearLaterEachRead,
+      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
+    repository.years.clear()
+    cache.rehydrate()
+    repository.years.size should be >= 3     // the page read, then each collided document read again
+    repository.years.distinct should have size 1
   }
 
   // A boot read the whole corpus three times before (the hydrate, the projector's missing-card check,

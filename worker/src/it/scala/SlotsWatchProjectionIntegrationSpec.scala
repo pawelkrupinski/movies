@@ -16,6 +16,7 @@ import tools.Eventually
 
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
+import tools.SpecClock.given
 
 /**
  * A `movie_slots` row written AFTER the film's last projection — with nothing about the film

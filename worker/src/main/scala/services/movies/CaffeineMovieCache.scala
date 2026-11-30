@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import models.{CacheKey, FilmId, LeanRecords, StoredMovieRecord, StringPool}
 import models.{MovieRecord, Source, SourceData, ShowtimesDigest}
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 import tools.Stoppable
 
@@ -66,7 +67,7 @@ class CaffeineMovieCache(
    *  a fresh one for a row this cache is about to create. Ids are never re-derived from
    *  a key — see [[FilmId]]. */
   private def idFor(key: CacheKey): Option[FilmId] =
-    corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).fold(
+    corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key)(using LatestTitleYear.of(clock)).fold(
       answered = row => Some(row.id),
       absent   = Some(FilmId.fresh(key, corpusIndex.holdsId)),
       // The store could not say whether a document holds this key. Minting an id
@@ -245,7 +246,8 @@ class CaffeineMovieCache(
 
   /** The stored row behind `key` — by id when the index knows it, by key otherwise. */
   private def findStoredChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] =
-    corpusIndex.idOf(key).fold(repository.findByKeyChecked(key))(repository.findByIdChecked)
+    given LatestTitleYear = LatestTitleYear.of(clock)
+    corpusIndex.idOf(key).fold(repository.findByKeyChecked(key))(repository.findByIdChecked(_))
 
   /** Conditional write — applies `updater` to the row if it currently exists
    *  in the cache, otherwise a no-op. Returns true if the write landed.
@@ -414,6 +416,7 @@ class CaffeineMovieCache(
   /** Drop a row from the resident corpus + Mongo — used by the TMDB stage to clear
    *  a stale row before re-keying it under a corrected (title, year). */
   private[services] def invalidate(key: CacheKey): Unit = {
+    given LatestTitleYear = LatestTitleYear.of(clock)
     val id = corpusIndex.idOf(key)
     evict(key)
     id.orElse(repository.findByKeyChecked(key).answered.map(_.id)).foreach(repository.delete)
@@ -422,6 +425,7 @@ class CaffeineMovieCache(
 
   private[services] override def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean): Boolean =
     withTitleLock(key.cleanTitle) {
+      given LatestTitleYear = LatestTitleYear.of(clock)
       get(key).forall(gone) && {
         val deleted = corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).answered.map(_.id))
           .forall(repository.delete(_) == WriteOutcome.Written)

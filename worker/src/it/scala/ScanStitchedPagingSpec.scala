@@ -12,6 +12,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.Await
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 /**
  * `foreachRecord` promises its callers it never holds more than one page of the corpus.

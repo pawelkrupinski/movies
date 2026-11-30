@@ -9,6 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
 import scala.util.Random
+import tools.SpecClock.given
 
 /**
  * A change confined to some venues' showtimes, applied from those venues alone

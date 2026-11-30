@@ -9,6 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import tools.SpecClock.given
 
 /**
  * An `upsert` that leaves a film's showtimes exactly where they were must not rewrite the

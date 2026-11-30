@@ -16,6 +16,7 @@ import tools.ProdCoverage
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /**
  * That the production baseline counts a film whichever of the TWO homes its cinema

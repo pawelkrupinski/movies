@@ -3,6 +3,7 @@ package services.movies
 import scala.annotation.unused
 
 import models.{CacheKey, FilmId, StoredMovieRecord}
+import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 /**
@@ -28,20 +29,23 @@ trait MovieRepositoryReader {
    *  use the in-memory cache but writes are no-ops. */
   def enabled: Boolean
 
+  // Every read below decodes rows under the title-year cap the CALLER read once for its unit of work (a request, a
+  // sweep, a task: CLAUDE.md, "Read once"): two reads of one unit of work across New Year give one answer.
+
   /** Snapshot of every persisted record. Returns empty when disabled. */
-  def findAll(): Seq[StoredMovieRecord]
+  def findAll()(using LatestTitleYear): Seq[StoredMovieRecord]
 
   /** [[findAll]] as the read it is: failed when the scan was incomplete. `findAll` answers an
    *  incomplete scan with `Seq.empty`, which a caller deciding "is the corpus empty?" must not
    *  take at its word. The in-memory store cannot fail. */
-  def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = tools.ReadOutcome.Answered(findAll())
+  def findAllChecked()(using LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = tools.ReadOutcome.Answered(findAll())
 
   /** [[findAllChecked]] a page at a time: every row, fully stitched, handed to `onPage` as each
    *  page is read, so a caller that keeps less than a row (the cache hydrate keeps rows without
    *  their showtimes) never holds the whole stitched corpus. Same completeness contract as
    *  [[foreachRecord]]: on `Incomplete` the pages delivered so far are not the corpus. The default
    *  hands [[findAllChecked]]'s answer over as one page. */
-  def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = findAllChecked() match {
+  def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using LatestTitleYear): tools.ScanOutcome = findAllChecked() match {
     case tools.ReadOutcome.Answered(rows) => onPage(rows); tools.ScanOutcome.complete
     case tools.ReadOutcome.Failed(cause)  => tools.ScanOutcome.Incomplete(cause.exception)
     case absent                           => tools.ScanOutcome.of(whole = false, s"the corpus read was ${absent.explain}")
@@ -53,7 +57,7 @@ trait MovieRepositoryReader {
    *  up front — rendering the whole corpus's details in one Twirl pass OOM'd the
    *  view. The default scans [[findAll]] (fine for the in-memory store);
    *  `MongoMovieRepository` overrides it with an indexed `_id` lookup. */
-  def findById(id: FilmId): Option[StoredMovieRecord] = findByIdChecked(id).toOptionOrThrow
+  def findById(id: FilmId)(using LatestTitleYear): Option[StoredMovieRecord] = findByIdChecked(id).toOptionOrThrow
 
   /** [[findById]] as the read it is — absent ("no such film") told apart from failed ("could
    *  not look").
@@ -70,7 +74,7 @@ trait MovieRepositoryReader {
    *  fell to a third across every country.
    *
    *  The in-memory store cannot fail. */
-  def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
+  def findByIdChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findAll().find(_.id == id).fold[tools.ReadOutcome[StoredMovieRecord]](tools.ReadOutcome.none(s"film $id"))(tools.ReadOutcome.Answered(_))
 
   /** [[findByIdChecked]] stitching the cinema slots but NOT the showtimes — the by-id
@@ -79,12 +83,12 @@ trait MovieRepositoryReader {
    *  nothing but card fields): a card never reads a showtime (`ReadModelProjection.metadataHash`),
    *  and skipping the `screenings` read skips most of a whole-row read's bytes — 260 of the US
    *  corpus's 341 MB (2026-09-26). Default delegates to the fully stitched read. */
-  def findByIdWithSlotsChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] = findByIdChecked(id)
+  def findByIdWithSlotsChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = findByIdChecked(id)
 
   /** Whether a live document holds `id` — the question minting a fresh id asks of each
    *  candidate. THROWS when the row cannot be read: counting "unknown" as free lets the
    *  write that follows replace the film that holds it. */
-  final def holdsId(id: FilmId): Boolean = findByIdChecked(id) match {
+  final def holdsId(id: FilmId)(using LatestTitleYear): Boolean = findByIdChecked(id) match {
     case tools.ReadOutcome.Answered(_)          => true
     case tools.ReadOutcome.Absent(_)   => false
     case tools.ReadOutcome.Failed(cause) => throw new IllegalStateException(s"cannot read whether id $id is taken", cause.exception)
@@ -94,7 +98,7 @@ trait MovieRepositoryReader {
    *  film stored?" before it knows the id. Same checked contract as
    *  [[findByIdChecked]]. At most one row holds a key (the cache keeps its map by it);
    *  the default scans [[findAll]], `MongoMovieRepository` uses the `key` index. */
-  def findByKeyChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] = {
+  def findByKeyChecked(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = {
     val k = StoredMovieRecord.keyFor(key)
     findAll().find(_.key(normalizer) == k).fold[tools.ReadOutcome[StoredMovieRecord]](tools.ReadOutcome.none(s"film keyed $k"))(tools.ReadOutcome.Answered(_))
   }
@@ -127,7 +131,7 @@ trait MovieRepositoryReader {
    *  read-model reconcile — MUST treat an incomplete scan as "this set is not the complete
    *  corpus" and skip the destructive step, or a transient Mongo read failure deletes live
    *  rows. The in-memory store never fails, so the default reports a complete scan. */
-  def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome = { findAll().foreach(f); tools.ScanOutcome.complete }
+  def foreachRecord(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = { findAll().foreach(f); tools.ScanOutcome.complete }
 
   /** Like [[foreachRecord]] but stitching NEITHER side collection — so under the split
    *  each row has empty showtimes AND NO CINEMA SLOTS AT ALL. The name undersells that:
@@ -140,7 +144,7 @@ trait MovieRepositoryReader {
    *  display-title variants included — must use [[foreachRecordWithSlots]], or it will
    *  compute its answer from a film that appears to screen nowhere. Default delegates to
    *  the (fully stitched, safe) [[foreachRecord]]. */
-  def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit): tools.ScanOutcome = foreachRecord(f)
+  def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = foreachRecord(f)
 
   /** Like [[foreachRecord]] but WITHOUT re-injecting showtimes from `screenings` — the
    *  cinema slots ARE stitched, so `.data` is complete and everything derived from it is
@@ -158,7 +162,7 @@ trait MovieRepositoryReader {
    *  too would have the prune compute FEWER live ids than the read model holds and delete
    *  live cards — the shape that has already cost this repository a 129-film outage.
    *  Default delegates to the (fully stitched, safe) [[foreachRecord]]. */
-  def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = foreachRecord(f)
+  def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = foreachRecord(f)
 
   /** Like [[foreachRecord]] — fully stitched, showtimes included — but only the rows whose
    *  `updatedAt` is strictly after `since`. The BOUNDED catch-up read for a silent change
@@ -171,5 +175,5 @@ trait MovieRepositoryReader {
    *  cursor did deliver has `updatedAt` before that stamp and is not read again. Same
    *  completeness contract as [[foreachRecord]]. Default: every row — a store that keeps no
    *  timestamp can only over-approximate "changed since", never under. */
-  def foreachRecordUpdatedSince(@unused since: java.time.Instant)(f: StoredMovieRecord => Unit): tools.ScanOutcome = foreachRecord(f)
+  def foreachRecordUpdatedSince(@unused since: java.time.Instant)(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = foreachRecord(f)
 }

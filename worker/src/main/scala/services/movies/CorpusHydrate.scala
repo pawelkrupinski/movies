@@ -5,6 +5,7 @@ import scala.concurrent.duration.FiniteDuration
 import models.MovieRecordMerge
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.{MovieRecord, ShowtimesDigest}
+import services.evidence.LatestTitleYear
 import settings.{BootHydrateMaxAttempts, BootHydrateRetryInterval}
 import tools.TickRun
 
@@ -82,6 +83,7 @@ private[movies] final class CorpusHydrate(
     // an `invalidateAll()` window would briefly show them an empty corpus. Instead: put every Mongo row (cache's
     // copy gets overwritten if it changed), then evict only the keys
     // that disappeared from Mongo since the last sync.
+    given LatestTitleYear = LatestTitleYear.of(corpus.clock) // the rehydrate's one read of the year (CLAUDE.md, "Read once")
     val findingAll = tools.Stopwatch.start()
     // Marked BEFORE the read: a row this cache writes while `findAll` runs is newer than the
     // snapshot, and storing (or evicting) it from the snapshot would undo the write — see
@@ -173,7 +175,7 @@ private[movies] final class CorpusHydrate(
    *  The colliding rows are unioned instead, so the cache is lossless the moment the rule lands (the
    *  orphaned Mongo `_id` is reconciled by a later scrape / the reaper). Each row is kept as the cache
    *  keeps it; a key two rows share is read again whole, since their union needs the showtimes. */
-  private def readByKey(onPage: Seq[StoredMovieRecord] => Unit, reading: tools.Stopwatch.Started)
+  private def readByKey(onPage: Seq[StoredMovieRecord] => Unit, reading: tools.Stopwatch.Started)(using LatestTitleYear)
       : Option[(java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], Int)] = {
     import scala.jdk.CollectionConverters._
     val byKey = new java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows]()
@@ -202,10 +204,10 @@ private[movies] final class CorpusHydrate(
    *  when one of them could not be read: a union of what could be read would drop the rest's
    *  showtimes, the loss the union exists to prevent. A document deleted since the scan is no
    *  longer part of the film. */
-  private def unionCollided(collided: Seq[(CacheKey, Seq[FilmId])]): Option[Seq[(CacheKey, MovieRecord)]] =
+  private def unionCollided(collided: Seq[(CacheKey, Seq[FilmId])])(using LatestTitleYear): Option[Seq[(CacheKey, MovieRecord)]] =
     collided.foldLeft(Option(Vector.empty[(CacheKey, MovieRecord)])) { case (acc, (key, ids)) =>
       acc.flatMap { done =>
-        val reads = ids.map(repository.findByIdChecked)
+        val reads = ids.map(repository.findByIdChecked(_))
         Option.when(reads.forall(read => read.answered.isDefined || read.isInstanceOf[tools.ReadOutcome.Absent])) {
           reads.flatMap(_.answered).map(_.record) match {
             case Seq()  => done

@@ -48,7 +48,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val rm = new InMemoryReadModelRepository()
     val written = new java.util.concurrent.atomic.AtomicBoolean(false)
     lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
         val complete = super.foreachRecordWithSlots(f)
         if (written.compareAndSet(false, true)) {
           repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))

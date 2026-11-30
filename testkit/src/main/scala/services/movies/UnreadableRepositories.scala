@@ -89,7 +89,7 @@ class UnwritableSlotsRepository extends InMemorySlotsRepository(tools.SpecClock.
 class IncompleteScanMovieRepository(delivered: Seq[(String, Option[Int], MovieRecord)] = Seq.empty,
                                     titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(delivered, normalizer = titleNormalizer) with FailsOnPurpose {
-  override def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  override def foreachRecord(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
     super.foreachRecord(f).andThen(tools.ScanOutcome.of(whole = false, "the corpus scan stops short on purpose"))
 }
 
@@ -121,11 +121,11 @@ class UnreadableByIdMovieRepository(seed: Seq[(String, Option[Int], MovieRecord)
                                     titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(seed, normalizer = titleNormalizer) with FailsOnPurpose {
   @volatile var failing: Boolean = true
-  override def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
+  override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     if (failing) UnreadableRepositories.failed else super.findByIdChecked(id)
   /** `keyReadsFail = false` fails only the by-ID read: the key lookup answers, and a
    *  caller then asks whether a candidate id is free — the read that must not pass. */
-  override def findByKeyChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] =
+  override def findByKeyChecked(key: CacheKey)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     if (failing && keyReadsFail) UnreadableRepositories.failed else super.findByKeyChecked(key)
 }
 

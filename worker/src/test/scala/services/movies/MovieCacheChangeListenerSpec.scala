@@ -7,6 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /** [[MovieCache.onChanged]] tells the identity projection of a film another writer moved — the projection has no period to
  *  find it on — and never of the projection's own writes or their echo, or every projection would set off another. */

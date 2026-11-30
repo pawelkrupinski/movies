@@ -200,7 +200,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
         screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
         slots = Some(new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = titleNormalizer) {
       private var landed = false
-      override def findByKeyChecked(key: models.CacheKey) = {
+      override def findByKeyChecked(key: models.CacheKey)(using services.evidence.LatestTitleYear) = {
         val read = super.findByKeyChecked(key)
         if (!landed) { landed = true; cache.putSlotsIfPresent(key, Seq(Helios))((_, _) => cinemaSlot("Racing")) }
         read

@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /** A `movies` document the codec cannot decode fails every read that meets it: the point read
  *  answers "unreadable", and the keyset corpus scan — every page retried, then the whole scan

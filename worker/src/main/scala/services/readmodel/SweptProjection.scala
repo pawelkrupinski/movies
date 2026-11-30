@@ -12,9 +12,9 @@ trait SweptProjection {
   /** The source store the projection reads. */
   def movieRepository: MovieRepositoryReader & MovieChangeFeed
   /** Every source row, read whole (`withShowtimes`) or slots-only — the `screenings` collection unread. */
-  def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit): tools.ScanOutcome
+  def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome
   /** One source row by id, read whole (`withShowtimes`) or slots-only. */
-  def read(id: FilmId, withShowtimes: Boolean): tools.ReadOutcome[StoredMovieRecord]
+  def read(id: FilmId, withShowtimes: Boolean)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord]
   /** The read model it reads back (it writes only through the methods below). */
   def reader: ReadModelReader
   def metrics: ReadModelProjectionMetrics

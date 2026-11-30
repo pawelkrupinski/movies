@@ -19,6 +19,8 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
 private[movies] trait MirroredCorpus {
   def repository: MovieRepositoryReader & MovieChangeFeed
   def normalizer: TitleNormalizer
+  /** The clock a unit of work of the mirror (a rehydrate) reads the year off, once, at its start (CLAUDE.md, "Read once"). */
+  def clock: java.time.Clock
   /** How a row is shaped to be held resident ([[ResidentRecords]]). */
   def shape: ResidentRecords
   def index: CorpusIndex

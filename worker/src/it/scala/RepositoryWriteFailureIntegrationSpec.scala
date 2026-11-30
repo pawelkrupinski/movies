@@ -13,6 +13,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /**
  * The 2026-09-24 incident against REAL Mongo: a `movies` write that the server refuses must

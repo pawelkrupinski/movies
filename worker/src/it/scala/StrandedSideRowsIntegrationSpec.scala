@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /** The Mongo half of the stranded-row sweep: the `$group` id read, the `_id`-projected
  *  keyset scan (forced onto several pages) and the `$in` delete, against the real

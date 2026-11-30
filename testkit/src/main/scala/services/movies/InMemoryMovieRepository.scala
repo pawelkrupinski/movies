@@ -126,12 +126,11 @@ class InMemoryMovieRepository(
   // non-determinism — because the fake's title could never drift and was always
   // deterministic where Mongo's re-derivation isn't. The fake differs from Mongo
   // only at the infra boundary (a HashMap, not BSON), never in read semantics.
-  def findAll(): Seq[StoredMovieRecord] = readRows(_ => true)
+  def findAll()(using LatestTitleYear): Seq[StoredMovieRecord] = readRows(_ => true)
 
   /** The rows whose id passes `wanted`, stitched and re-derived — the filter runs BEFORE the
    *  read-side work, as a Mongo filter does, so a range read pays for its matches only. */
-  private def readRows(wanted: String => Boolean): Seq[StoredMovieRecord] = lock.synchronized {
-    given LatestTitleYear = LatestTitleYear.of(clock)
+  private def readRows(wanted: String => Boolean)(using LatestTitleYear): Seq[StoredMovieRecord] = lock.synchronized {
     val allScreenings = screenings.map(_.findAll()).getOrElse(Map.empty)
     val allSlots      = slots.map(_.findAll()).getOrElse(Map.empty)
     store.iterator.filter { case (id, _) => wanted(id) }.map { case (id, s) =>
@@ -183,13 +182,13 @@ class InMemoryMovieRepository(
    *  checked reads a subclass may be failing on purpose. A spec's seed is an out-of-band
    *  write to the storage itself, and must land whatever the fake is telling the cache
    *  about its reads. */
-  override def upsert(t: String, y: Option[Int], e: MovieRecord): WriteOutcome = lock.synchronized {
+  override def upsert(t: String, y: Option[Int], e: MovieRecord)(using LatestTitleYear): WriteOutcome = lock.synchronized {
     upsert(FilmId(idOf(t, y)), CacheKey(t, y, normalizer), e)
   }
-  override def updateIfPresent(t: String, y: Option[Int], before: MovieRecord, after: MovieRecord): Boolean = lock.synchronized {
+  override def updateIfPresent(t: String, y: Option[Int], before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Boolean = lock.synchronized {
     updateIfPresent(FilmId(idOf(t, y)), CacheKey(t, y, normalizer), before, after)
   }
-  override def delete(t: String, y: Option[Int]): WriteOutcome = lock.synchronized {
+  override def delete(t: String, y: Option[Int])(using LatestTitleYear): WriteOutcome = lock.synchronized {
     delete(FilmId(idOf(t, y)))
   }
 
@@ -346,13 +345,13 @@ class InMemoryMovieRepository(
    *  stitched them made the read-model sweep look convergent in every spec while
    *  production re-projected the same ~333 Polish rows every 30 minutes (2026-09-08).
    *  A repository with no screenings store is not split, so it stitches as before. */
-  override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = {
+  override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = {
     findAll().foreach(row => f(if (screenings.isEmpty) row else row.copy(record = row.record.copy(data = ScreeningsSplit.stripShowtimes(row.record.data)))))
     tools.ScanOutcome.complete
   }
 
   /** The same range read as Mongo's, over the stamp kept above: strictly after `since`. */
-  override def foreachRecordUpdatedSince(since: java.time.Instant)(f: StoredMovieRecord => Unit): tools.ScanOutcome = {
+  override def foreachRecordUpdatedSince(since: java.time.Instant)(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = {
     readRows(id => updatedAtById.get(id).exists(_.isAfter(since))).foreach(f)
     tools.ScanOutcome.complete
   }

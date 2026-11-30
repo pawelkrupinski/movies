@@ -4,6 +4,7 @@ import scala.concurrent.duration.*
 
 import models.{CacheKey, FilmId}
 import models.{MovieRecord, Source, SourceData}
+import services.evidence.LatestTitleYear
 
 /**
  * Persistent store for `(title, year) → MovieRecord` records: the writer contract,
@@ -88,7 +89,7 @@ trait MovieRepository extends MovieRepositoryReader {
  * — a failed read is not "absent", and writing could make a second document.
  */
 trait KeyAddressedMovieWrites { self: MovieRepository =>
-  def upsert(title: String, year: Option[Int], e: MovieRecord): WriteOutcome = {
+  def upsert(title: String, year: Option[Int], e: MovieRecord)(using LatestTitleYear): WriteOutcome = {
     val key = CacheKey(title, year, normalizer)
     findByKeyChecked(key) match {
       case tools.ReadOutcome.Answered(row)       => upsert(row.id, key, e)
@@ -101,10 +102,10 @@ trait KeyAddressedMovieWrites { self: MovieRepository =>
     }
   }
 
-  def updateIfPresent(title: String, year: Option[Int], before: MovieRecord, after: MovieRecord): Boolean =
+  def updateIfPresent(title: String, year: Option[Int], before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Boolean =
     findByKeyChecked(CacheKey(title, year, normalizer)).answered.exists(row => updateIfPresent(row.id, row.cacheKey(normalizer), before, after))
 
-  def delete(title: String, year: Option[Int]): WriteOutcome =
+  def delete(title: String, year: Option[Int])(using LatestTitleYear): WriteOutcome =
     findByKeyChecked(CacheKey(title, year, normalizer)) match {
       case tools.ReadOutcome.Answered(row)      => delete(row.id)
       case tools.ReadOutcome.Absent(_) => WriteOutcome.Written                   // nothing under the key: already gone

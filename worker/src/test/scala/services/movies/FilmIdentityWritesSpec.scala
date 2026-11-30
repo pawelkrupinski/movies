@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
+import tools.SpecClock.given
 
 /** The write-time identity gate when the store cannot be read: a write on a cold key is
  *  deferred rather than minting a second document for it once the store recovers. */

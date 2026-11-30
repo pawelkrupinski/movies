@@ -13,6 +13,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.Instant
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /** The bounded catch-up read for a silent change stream: every `movies` row whose
  *  `updatedAt` is after an instant, through the same stitched path every other scan

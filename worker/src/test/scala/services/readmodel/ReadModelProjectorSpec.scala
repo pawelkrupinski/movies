@@ -170,10 +170,10 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // Mirrors the Mongo impl on a mid-scan read failure: deliver nothing further and
     // report the scan INCOMPLETE (rows before the failure would still have reached `f`;
     // here the very first batch dies, so none do).
-    override def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+    override def foreachRecord(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
       if (failScan) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecord(f)
     // The prune's slots-only scan, failing alike.
-    override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+    override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
       if (failScan) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecordWithSlots(f)
   }
 
@@ -650,7 +650,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val landed = new java.util.concurrent.atomic.AtomicBoolean(false)
     lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
         slots = Some(new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
         val complete = super.foreachRecordWithSlots(f)
         if (landed.compareAndSet(false, true))
           repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
@@ -679,7 +679,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val deleted = new java.util.concurrent.atomic.AtomicBoolean(false)
     lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
         slots = Some(new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
         val complete = super.foreachRecordWithSlots(f)
         if (deleted.compareAndSet(false, true)) repository.delete("Foo", Some(2024))
         complete
@@ -707,8 +707,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "the boot reads" should "heal and learn from the boot hydrate's read, reading no corpus themselves" in {
     val scans = new java.util.concurrent.atomic.AtomicInteger(0)
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecord(f) }
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecordWithSlots(f) }
+      override def foreachRecord(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecord(f) }
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecordWithSlots(f) }
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -736,7 +736,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   it should "read the corpus themselves when the hydrate had no complete read to hand over" in {
     val scans = new java.util.concurrent.atomic.AtomicInteger(0)
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecordWithSlots(f) }
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = { scans.incrementAndGet(); super.foreachRecordWithSlots(f) }
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
@@ -1324,7 +1324,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // that never happened.
   it should "meter only the rows it actually projected, not one that vanished before it was read" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
-      override def findByIdChecked(id: models.FilmId): tools.ReadOutcome[StoredMovieRecord] = {
+      override def findByIdChecked(id: models.FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = {
         val found = super.findByIdChecked(id)
         if (found.answered.exists(_.title == "Bar")) tools.ReadOutcome.none("Bar") else found
       }

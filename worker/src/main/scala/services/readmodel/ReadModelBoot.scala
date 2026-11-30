@@ -3,6 +3,7 @@ package services.readmodel
 import scala.util.Try
 
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import tools.Stoppable
 
 /**
@@ -88,6 +89,7 @@ final class ReadModelBoot(
   private def releaseBootHold(): Unit = {
     var rows = bootHold.take()
     while (rows.nonEmpty) {
+      given LatestTitleYear = LatestTitleYear.of(projection.clock) // this round's one read of the year (CLAUDE.md, "Read once")
       rows.foreach { rowId =>
         val id = models.FilmId(rowId)
         continuing(s"read model: applying the change to $rowId held through the boot reads failed") {

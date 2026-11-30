@@ -4,6 +4,7 @@ import java.time.Instant
 
 import com.mongodb.WriteConcern
 import models.{CacheKey, FilmId, MovieRecord, StoredMovieRecord}
+import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 
 /**
@@ -82,12 +83,12 @@ class MongoMovieRepository(
    *  acting on a partial corpus. The 60s per-batch timeout (vs the 10s on point writes)
    *  still covers a cold WiredTiger first read after a process boot (10–20 s even when
    *  steady-state finds are <100 ms). */
-  def findAll(): Seq[StoredMovieRecord] = findAllChecked().answered.getOrElse(Seq.empty)
+  def findAll()(using LatestTitleYear): Seq[StoredMovieRecord] = findAllChecked().answered.getOrElse(Seq.empty)
 
-  override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = reads.findAllChecked()
+  override def findAllChecked()(using LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = reads.findAllChecked()
 
   /** The stitched scan's own pages, as each is read — see the trait. */
-  override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = reads.foreachPage(onPage)
+  override def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using LatestTitleYear): tools.ScanOutcome = reads.foreachPage(onPage)
 
   /** Indexed single-document lookup by `_id` — the `/debug` lazy-details endpoint
    *  fetches one row's per-source breakdown when its table row is expanded.
@@ -96,15 +97,15 @@ class MongoMovieRepository(
    *  absent row from an unreadable one — see the trait doc for what conflating them
    *  costs. A row whose SLOT read failed counts as unreadable too: `MovieSideStitch.decode`
    *  declines to build it, and that `None` means "could not look", not "no such film". */
-  override def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
+  override def findByIdChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     reads.findById(id)
 
   /** The indexed `_id` lookup without the `screenings` read — see the trait. */
-  override def findByIdWithSlotsChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
+  override def findByIdWithSlotsChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     reads.findByIdWithSlots(id)
 
   /** Indexed lookup by the `key` field — see the trait. */
-  override def findByKeyChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] =
+  override def findByKeyChecked(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     reads.findByKey(key)
 
   /** Stream every persisted record through `f`, one keyset page at a time (via
@@ -123,22 +124,22 @@ class MongoMovieRepository(
    *  screenings (un-stitched empty showtimes would make it prune every film's
    *  `web_screenings`), and `WorkerShowtimesMetrics` counts them. Prune-safety +
    *  bounded-heap guarantees live in `StitchedCorpusScan.scanStitched`. */
-  override def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  override def foreachRecord(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
     reads.foreachRecord(f)
 
   /** Count-only scan: pages the movies cursor WITHOUT the `screenings` load [[foreachRecord]]
    *  does, so each row's showtimes are empty. Cheap enough to run on a 5-min metrics timer
    *  without a repeated full-collection screenings read. See the trait doc for the invariant. */
-  override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  override def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
     reads.foreachRecordWithoutShowtimes(f)
 
-  override def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
     reads.foreachRecordWithSlots(f)
 
   /** The `updatedAt` range read, through the same stitched scan as [[foreachRecord]] — the
    *  catch-up re-projects what it reads, so a row from here must be as whole as one the
    *  change stream would have delivered. */
-  override def foreachRecordUpdatedSince(since: Instant)(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  override def foreachRecordUpdatedSince(since: Instant)(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
     reads.foreachRecordUpdatedSince(since)(f)
 
   /** Remove the film `id` with its side-collection rows. */

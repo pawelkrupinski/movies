@@ -5,6 +5,7 @@ import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.SpecClock.given
 
 /** A title-addressed upsert with no row under its key creates one under the key's legacy
  *  id, or a fresh one — whichever no document holds. An unreadable answer to "does one?"
@@ -13,7 +14,7 @@ class KeyAddressedIdUnreadableSpec extends AnyFlatSpec with Matchers {
 
   "A title-addressed upsert" should "decline, not write, when it cannot read whether its id is taken" in {
     val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
-      override def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
+      override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
     }
     repo.upsert("Kumotry", Some(2026), MovieRecord(tmdbId = Some(7))) shouldBe WriteOutcome.Declined("id-unreadable")
     repo.upserts shouldBe empty
@@ -21,7 +22,7 @@ class KeyAddressedIdUnreadableSpec extends AnyFlatSpec with Matchers {
 
   "MovieRepository.holdsId" should "throw on an unreadable row, never answer 'free'" in {
     val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
-      override def findByIdChecked(id: FilmId): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
+      override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
     }
     an[IllegalStateException] should be thrownBy repo.holdsId(FilmId("f1"))
     new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer).holdsId(FilmId("f1")) shouldBe false
@@ -31,7 +32,7 @@ class KeyAddressedIdUnreadableSpec extends AnyFlatSpec with Matchers {
   // Written, the caller took a row it never looked for as gone.
   "A title-addressed delete" should "decline, not report a delete, when it cannot read the key" in {
     val repo = new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer) {
-      override def findByKeyChecked(key: CacheKey): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
+      override def findByKeyChecked(key: CacheKey)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable")))
     }
     repo.delete("Kumotry", Some(2026)) shouldBe WriteOutcome.Declined("key-unreadable")
     new StoredRowsRepository(Seq.empty, normalizer = SingleCountryNormalizer.titleNormalizer).delete("Kumotry", Some(2026)) shouldBe WriteOutcome.Written

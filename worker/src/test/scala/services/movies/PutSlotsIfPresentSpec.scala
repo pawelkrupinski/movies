@@ -3,6 +3,7 @@ package services.movies
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.SpecClock.given
 
 /**
  * `putSlotsIfPresent` is `putIfPresent` of an update to some of a row's slots, made cheap: it compares,

@@ -57,7 +57,7 @@ module-edge	web->geodata	1
 module-edge	web->http	20
 module-edge	web->identity	42
 module-edge	worker->base	80
-module-edge	worker->common	1760
+module-edge	worker->common	1764
 module-edge	worker->http	179
 module-edge	worker->identity	549
 module-edge	worker->scrapers	148

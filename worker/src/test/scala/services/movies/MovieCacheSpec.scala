@@ -6,6 +6,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.SpecClock.given
 
 class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
@@ -187,9 +188,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // Missing is not deleted: evicting them would drop live films from the cache.
     final class HidingRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
       var hiding = false
-      override def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] =
+      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] =
         if (hiding) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable"))) else tools.ReadOutcome.Answered(super.findAll())
-      override def findAll(): Seq[StoredMovieRecord] =
+      override def findAll()(using services.evidence.LatestTitleYear): Seq[StoredMovieRecord] =
         if (hiding) super.findAll().filterNot(_.title == "Ghost") else super.findAll()
     }
     val repository = new HidingRepository
@@ -304,7 +305,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
    *  the caller gets them — the window in which the backstop rehydrate's snapshot goes stale. */
   private final class RacedSnapshotRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
     @volatile var afterRead: () => Unit = () => ()
-    override def findAll(): Seq[StoredMovieRecord] = {
+    override def findAll()(using services.evidence.LatestTitleYear): Seq[StoredMovieRecord] = {
       val rows = super.findAll()
       val hook = afterRead; afterRead = () => (); hook()
       rows

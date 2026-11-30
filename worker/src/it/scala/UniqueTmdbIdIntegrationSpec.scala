@@ -12,6 +12,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import scala.concurrent.Await
+import tools.SpecClock.given
 
 /** One document per film, enforced by the store. The write-time fold merges a
  *  same-tmdbId duplicate before it is written; the unique sparse `tmdbId` index is what

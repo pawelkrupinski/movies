@@ -10,6 +10,7 @@ import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, LocalDateTime}
 import services.identity.measures.Listing
+import tools.SpecClock.given
 
 /** A cut-over country's worker, as far as its identity projection goes: the real projection over the real cache, an
  *  in-memory store, intake and FilmId map. The resolver is the whole one over lookups that know no film (every

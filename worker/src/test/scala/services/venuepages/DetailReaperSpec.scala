@@ -18,6 +18,7 @@ import tools.{CachingDetailFetch, HttpStatusException}
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 class DetailReaperSpec extends AnyFlatSpec with Matchers {
 

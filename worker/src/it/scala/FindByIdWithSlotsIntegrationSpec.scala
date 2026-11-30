@@ -5,6 +5,7 @@ import modules.moviestore.{MongoMovies, MovieStoreSources}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 /**
  * The by-id read a cards-only derivation pass makes: the film with its cinema slots stitched from

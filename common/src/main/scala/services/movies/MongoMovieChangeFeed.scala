@@ -4,6 +4,7 @@ import com.mongodb.client.model.changestream.FullDocument
 import models.{FilmId, StoredMovieRecord}
 import org.bson.BsonDocument
 import org.mongodb.scala.{Document, MongoCollection}
+import services.evidence.LatestTitleYear
 import tools.{ChangeStreamLiveness, MonotonicStampSequence}
 
 /**
@@ -51,7 +52,7 @@ trait MongoMovieChangeFeed(
       },
       screenings          = screeningsStore,
       slots               = slotsStore,
-      reread              = id => findByIdChecked(FilmId(id)),
+      reread              = id => findByIdChecked(FilmId(id))(using LatestTitleYear.of(clock)), // one read of the year per re-read (CLAUDE.md, "Read once")
       fence               = writeFence,
       // The `screenings` and `movie_slots` streams each persist their own sibling token.
       resumeToken         = options.moviesResumeToken(stopwatch),

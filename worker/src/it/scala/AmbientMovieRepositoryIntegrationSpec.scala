@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.SpecClock.given
 
 /**
  * The read-and-patch scripts' store reads a film as the worker wrote it. Under the read/write split
