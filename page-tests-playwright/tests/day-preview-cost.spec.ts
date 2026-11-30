@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { waitForCards } from './helpers';
+import { gotoAndWaitForCards } from './helpers';
 
 // The neighbour-day preview (`applyFiltersForDay`, run on a clone of `#film-grid` at swipe
 // start) parses a slot's facts (`badgeFacts`: a format Set and a time parse per pill) only when
@@ -7,8 +7,7 @@ import { waitForCards } from './helpers';
 // count of `badgeFacts` calls of one preview pass.
 test.describe('neighbour-day preview cost', { tag: '@agnostic' }, () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/poznan/many-showtimes', { waitUntil: 'domcontentloaded' });
-    await waitForCards(page);
+    await gotoAndWaitForCards(page, '/poznan/many-showtimes');
   });
 
   const previewFactsParsed = (page: import('@playwright/test').Page) =>
