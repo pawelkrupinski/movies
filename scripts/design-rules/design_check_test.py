@@ -249,9 +249,10 @@ NET = "import urllib.request\n\ndef get(u):\n    return urllib.request.urlopen(u
 class SplitTest(unittest.TestCase):
     """The split credit (splits.py): `split of lib/core.py into lib/gitrepo.py`, an importer's use of run_git moved."""
 
-    def sides(self, head_user: str, head_imports: Tuple[str, ...], extra: str = ""):
+    def sides(self, head_user: str, head_imports: Tuple[str, ...], extra: str = "",
+              base_user: str = "import core\ncore.run_git(1)\ncore.keep(2)\n"):
         base = {m.path: m for m in [py("lib/core.py", CORE), py("lib/net.py", NET),
-                                    py("tools/t.py", "import core\ncore.run_git(1)\ncore.keep(2)\n", ("lib/core.py",))]}
+                                    py("tools/t.py", base_user, ("lib/core.py",))]}
         head = {m.path: m for m in [py("lib/core.py", "import subprocess\n\ndef keep(a):\n    return subprocess.run(a)\n"),
                                     py("lib/gitrepo.py", GITREPO + extra), py("lib/net.py", NET),
                                     py("tools/t.py", head_user, head_imports)]}
@@ -278,6 +279,18 @@ class SplitTest(unittest.TestCase):
         user = "import core\nimport gitrepo\ngitrepo.fresh(1)\ncore.keep(2)\n"
         found = self.refusals(user, ("lib/core.py", "lib/gitrepo.py"), "\ndef fresh(a):\n    return a\n")
         self.assertEqual(["tools/t.py reads fresh from lib/gitrepo.py: not code it read from lib/core.py at the base"], found)
+
+    def test_a_name_x_held_that_the_importer_never_read_from_x_is_refused(self) -> None:
+        user = "import core\nimport gitrepo\ngitrepo.run_git(1)\ncore.keep(2)\n"
+        sides, found, fanouts = self.sides(user, ("lib/core.py", "lib/gitrepo.py"), base_user="import core\ncore.keep(2)\n")
+        refused = splits.refusals("split of lib/core.py into gitrepo", [("fanout", "tools/t.py", None, 2)], sides, found,
+                                  fanouts)
+        self.assertIn("tools/t.py reads run_git from lib/gitrepo.py: not code it read from lib/core.py at the base", refused)
+
+    def test_a_piece_naming_no_measured_module_is_refused(self) -> None:
+        sides, found, fanouts = self.sides("import core\ncore.keep(2)\n", ("lib/core.py",))
+        self.assertEqual(["`split of lib/core.py into gitrepo, nowhere`: each must name one measured module"],
+                         splits.refusals("split of lib/core.py into gitrepo, nowhere", [], sides, found, fanouts))
 
     def test_another_kinds_rise_and_a_malformed_split_are_refused(self) -> None:
         user = "import core\nimport gitrepo\ngitrepo.run_git(1)\ncore.keep(2)\n"

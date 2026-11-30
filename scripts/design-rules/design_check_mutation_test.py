@@ -70,6 +70,8 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "split credits any collaborator": ("splits.py", 'out = [f"{importer} gained {other}, no piece of {x}" for other in sorted(gained - set(pieces))]', "out: List[str] = []"),
     "split credits names x never held": ("splits.py", "foreign = read_from(after, piece) - (moved & read_from(before, x))", "foreign: Set[str] = set()"),
     "split excuses any kind": ("splits.py", 'if kind != "fanout":', "if False:"),
+    "split credits names the importer never read from x": ("splits.py", "- (moved & read_from(before, x))", "- moved"),
+    "split takes a piece it cannot find": ("splits.py", "if x is None or None in pieces:", "if x is None:"),
     "split ignores the rise count": ("splits.py", "if fanout[1] - fanout[0] > len(gained & set(pieces)):", "if False:"),
     "python references not read": ("python_facts.py", "out.update((\".\".join(parts[:i]), parts[i]) for i in range(1, len(parts)))", "pass"),
     "js references not read": ("../js-quality/facts.js", "if (name) found.add(JSON.stringify([bound.module, name]));", ";"),
