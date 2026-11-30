@@ -992,6 +992,7 @@ services.auth.OauthAccounts	collaborator
 services.auth.OauthProfile	data
 services.auth.OauthProvider	collaborator
 services.auth.PendingExchangeCode	data
+services.auth.ProviderAnswer	data
 services.cadence.CadenceReport	collaborator
 services.cadence.InMemoryRatingCadenceStore	collaborator
 services.cadence.MongoRatingCadenceReader	collaborator
@@ -1313,6 +1314,7 @@ services.closure.ClosureEvidence	data
 services.closure.ClosureLedger	collaborator
 services.closure.ClosureLedgerReader	collaborator
 services.closure.ClosureRetirement	collaborator
+services.closure.ClosureRuling	collaborator
 services.closure.ClosureSweep	collaborator
 services.closure.GitHubRetirementDispatch	collaborator
 services.closure.InMemoryClosureLedger	collaborator
@@ -2154,7 +2156,7 @@ services.sharecards.NewerAskOnDisk	data
 services.sharecards.NoRoomForShareCard	data
 services.sharecards.PosterDownload	collaborator
 services.sharecards.PosterFailure	data
-services.sharecards.PosterPipeline	collaborator
+services.sharecards.PosterPipeline	data
 services.sharecards.PosterRendition	collaborator
 services.sharecards.PosterShrinker	collaborator
 services.sharecards.PruneShareCardsHandler	collaborator
@@ -2585,6 +2587,7 @@ tools.IncompleteScanException	data
 tools.IssuerCertificateFetching	collaborator
 tools.JsonBodies	collaborator
 tools.JsonLdBlocks	data
+tools.JsonLdNodes	data
 tools.JsonLineEncoder	collaborator
 tools.JsonScalars	data
 tools.KeyCodec	collaborator

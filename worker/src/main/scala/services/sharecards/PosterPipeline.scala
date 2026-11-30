@@ -261,7 +261,7 @@ trait PosterShrinker {
 class VipsPosterShrinker(
   // The `vips` binary, if any — see [[VipsPosterShrinker.locate]]; None decodes on the JDK.
   binary:        Option[VipsPosterShrinker.Binary],
-  memoryCap:     settings.PosterDecodeMemoryCap = settings.PosterDecodeMemoryCap(PosterPipeline.DefaultDecodeMemoryCapMb),
+  memoryCap:     settings.PosterDecodeMemoryCap = VipsPosterShrinker.DefaultMemoryCap,
   timeout:       VipsPosterShrinker.Timeout     = VipsPosterShrinker.Timeout(30.seconds),
   val gate:      PosterDecodeGate = VipsPosterShrinker.newGate()
 ) extends PosterShrinker with Logging {
@@ -304,6 +304,9 @@ class VipsPosterShrinker(
 }
 
 object VipsPosterShrinker {
+  /** The decode's memory cap unless configured otherwise ([[PosterPipeline.DefaultDecodeMemoryCapMb]]). */
+  val DefaultMemoryCap: settings.PosterDecodeMemoryCap = settings.PosterDecodeMemoryCap(PosterPipeline.DefaultDecodeMemoryCapMb)
+
   /** The image formats vips reads, told by the ASCII their files start with at an offset: PNG, GIF, TIFF (either
    *  byte order) and the ISO media formats (AVIF, HEIF). JPEG and WebP are told apart from these. */
   private[sharecards] val Signatures: Seq[(Int, String)] = Seq(1 -> "PNG", 0 -> "GIF8", 0 -> "II*", 0 -> "MM\u0000*", 4 -> "ftyp")

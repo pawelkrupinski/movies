@@ -9,7 +9,7 @@ import services.sharecards.*
 import services.tasks.{ClaimedEnqueueReaper, Enqueued, TaskHandler}
 import services.tasktypes.TaskType
 import settings.MongoTuning
-import settings.{PosterDecodeMemoryCap, ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardStorageBudget}
+import settings.{ShareCardBackfillMaxBacklog, ShareCardMinimumFree, ShareCardStorageBudget}
 
 /** ── Film and city share cards ──────────────────────────────────────────────
  *  The worker renders each film's and each city's Open Graph card into this country's share-card directory
@@ -58,7 +58,7 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val posterShrinker: VipsPosterShrinker =
     new VipsPosterShrinker(
       binary      = VipsPosterShrinker.locate(configuration.executableSearchPath),
-      memoryCap   = configuration.posterDecodeMemoryCap(PosterDecodeMemoryCap(PosterPipeline.DefaultDecodeMemoryCapMb)),
+      memoryCap   = configuration.posterDecodeMemoryCap(VipsPosterShrinker.DefaultMemoryCap),
       gate        = posterShrinkGate)
 
   lazy val shareCardService: ShareCardService = new ShareCardService(
