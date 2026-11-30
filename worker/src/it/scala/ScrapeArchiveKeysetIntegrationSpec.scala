@@ -68,15 +68,13 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
   "scan" should "read its pages side by side, every row once" in {
     val outstanding = new java.util.concurrent.atomic.AtomicInteger(0)
     val most        = new java.util.concurrent.atomic.AtomicInteger(0)
-    val listening = org.mongodb.scala.MongoClient(com.mongodb.MongoClientSettings.builder()
-      .applyConnectionString(new com.mongodb.ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(new com.mongodb.event.CommandListener {
-        private def page(name: String) = name == "find" || name == "getMore"
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
-          if (page(event.getCommandName)) { most.accumulateAndGet(outstanding.incrementAndGet(), math.max); () }
-        override def commandSucceeded(event: com.mongodb.event.CommandSucceededEvent): Unit =
-          if (page(event.getCommandName)) { outstanding.decrementAndGet(); () }
-      }).build())
+    val listening = tools.ListeningMongo.client(mongoTarget, new com.mongodb.event.CommandListener {
+      private def page(name: String) = name == "find" || name == "getMore"
+      override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
+        if (page(event.getCommandName)) { most.accumulateAndGet(outstanding.incrementAndGet(), math.max); () }
+      override def commandSucceeded(event: com.mongodb.event.CommandSucceededEvent): Unit =
+        if (page(event.getCommandName)) { outstanding.decrementAndGet(); () }
+    })
     val db         = listening.getDatabase(tools.RunScopedDatabaseName.fresh("kinowo_isolated_archivescan"))
     val repository = new MongoScrapeArchiveRepository(Some(db))
     val cinemas    = Cinema.all.take(MongoScrapeArchiveRepository.FindAllBatchSize * 6)
@@ -99,18 +97,14 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
   // row to drop most of them was half of the 2.6 GB a US projection tick decoded.
   "scanVenues" should "fetch the rows of the venues it keeps, and no other" in {
     val requested = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
-    val listening = org.mongodb.scala.MongoClient(com.mongodb.MongoClientSettings.builder()
-      .applyConnectionString(new com.mongodb.ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(new com.mongodb.event.CommandListener {
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
-          if (event.getCommandName == "find") {
-            val id = Option(event.getCommand.getDocument("filter", null)).flatMap(f => Option(f.get("_id")))
-            id.collect { case d: org.bson.BsonDocument if d.containsKey("$in") =>
-              d.getArray("$in").getValues.forEach(v => { requested.add(v.asString.getValue); () })
-            }
-            ()
-          }
-      }).build())
+    val listening = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") {
+        val id = Option(event.getCommand.getDocument("filter", null)).flatMap(f => Option(f.get("_id")))
+        id.collect { case d: org.bson.BsonDocument if d.containsKey("$in") =>
+          d.getArray("$in").getValues.forEach(v => { requested.add(v.asString.getValue); () })
+        }
+        ()
+      }))
     val db         = listening.getDatabase(tools.RunScopedDatabaseName.fresh("kinowo_isolated_archivevenues"))
     val repository = new MongoScrapeArchiveRepository(Some(db))
     val cinemas    = Cinema.all.take(MongoScrapeArchiveRepository.FindAllBatchSize * 3)

@@ -2,13 +2,13 @@ package integration
 
 import tools.{MongoTtlIndex, SpecTimeouts, TtlIndexMismatches}
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent}
+import com.mongodb.event.CommandStartedEvent
 import com.mongodb.connection.{ClusterId, ConnectionDescription, ServerId}
-import com.mongodb.{ConnectionString, MongoClientSettings, ServerAddress}
+import com.mongodb.ServerAddress
 import java.util.concurrent.ConcurrentHashMap
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.Indexes
-import org.mongodb.scala.{MongoClient, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
+import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.Eventually
 import org.scalatest.time.{Millis, Span}
@@ -54,25 +54,13 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
    *  else. */
   private val commands = new ConcurrentHashMap[String, java.util.concurrent.ConcurrentHashMap.KeySetView[java.lang.Long, java.lang.Boolean]]()
 
-  private val listener = new CommandListener {
-    override def commandStarted(event: CommandStartedEvent): Unit = {
-      commands.computeIfAbsent(event.getCommandName, _ => java.util.concurrent.ConcurrentHashMap.newKeySet[java.lang.Long]())
-        .add(event.getOperationId)
-      ()
-    }
+  private val listener = tools.ListeningMongo.onStarted { event =>
+    commands.computeIfAbsent(event.getCommandName, _ => java.util.concurrent.ConcurrentHashMap.newKeySet[java.lang.Long]())
+      .add(event.getOperationId)
+    ()
   }
 
-  // `codecRegistry` EXPLICITLY, because building settings by hand skips what
-  // `MongoClient(uri)` does for you: without it the java driver's bare registry
-  // cannot decode into a scala `Document` and every read dies with "The BsonCodec
-  // can only encode to Bson".
-  private val client = MongoClient(
-    MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY)
-      .addCommandListener(listener)
-      .build()
-  )
+  private val client = tools.ListeningMongo.client(mongoTarget, listener)
 
   // A database of its own (named per suite, since this client needs the listener above),
   // dropped whole in `afterAll` — including the `uptimeBuckets` the UptimeMonitor case drops

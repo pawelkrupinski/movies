@@ -1,10 +1,9 @@
 package integration
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
 import org.bson.{BsonArray, BsonDocument}
-import org.mongodb.scala.{MongoClient, MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.{MongoReadModelRepository, TestReadModel}
@@ -55,9 +54,7 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
 
   private def withDatabase(body: (MongoDatabase, ScreeningRows) => Unit): Unit = {
     val rows   = new ScreeningRows
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(rows).build())
+    val client = tools.ListeningMongo.client(mongoTarget, rows)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "web_served_fields"))
     try body(db, rows)
     finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }

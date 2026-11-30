@@ -2,13 +2,9 @@ package services
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{Cinema, CinemaMovie, Movie, ScrapeAttempt, Showtime}
-import org.bson.BsonBinaryWriter
-import org.bson.codecs.{BsonDocumentCodec, EncoderContext}
-import org.bson.io.BasicOutputBuffer
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.scrapes.MongoScrapeArchiveRepository
@@ -34,15 +30,12 @@ class ScrapeArchiveReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wi
     }
     override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(finds.remove(event.getRequestId)).filter(_ == "cinema_scrapes")
       .foreach { _ =>
-        val out = new BasicOutputBuffer()
-        new BsonDocumentCodec().encode(new BsonBinaryWriter(out), event.getResponse, EncoderContext.builder().build())
-        largest.accumulateAndGet(out.getSize.toLong, math.max); ()
+        largest.accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()
       }
   }
 
   "a large chain's venues read with their showtimes" should "come back in replies of a megabyte at most" in {
-    val client = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new Replies).build())
+    val client = tools.ListeningMongo.client(mongoTarget, new Replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "archive-replies"))
     try {
       val archive = new MongoScrapeArchiveRepository(Some(db))

@@ -2286,23 +2286,17 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // pinned beside it: the upserts remain ONE update command, the stale slots ONE delete,
   // never one per slot.
   it should "replace a film's slots in one bulk round-trip, reading once to write only what moved" in {
-    import com.mongodb.event.{CommandListener, CommandStartedEvent}
-    import com.mongodb.{ConnectionString, MongoClientSettings}
     import services.movies.MongoScreeningsRepository
     import java.util.concurrent.ConcurrentHashMap
     import java.util.concurrent.atomic.AtomicInteger
 
     val commands = new ConcurrentHashMap[String, AtomicInteger]()
-    val listener = new CommandListener {
-      override def commandStarted(event: CommandStartedEvent): Unit = {
-        commands.computeIfAbsent(event.getCommandName, _ => new AtomicInteger(0)).incrementAndGet(); ()
-      }
+    val listener = tools.ListeningMongo.onStarted { event =>
+      commands.computeIfAbsent(event.getCommandName, _ => new AtomicInteger(0)).incrementAndGet(); ()
     }
     def count(name: String): Int = Option(commands.get(name)).map(_.get()).getOrElse(0)
 
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(listener).build())
+    val client = tools.ListeningMongo.client(mongoTarget, listener)
     val sink = new RecordingScreeningsMetrics
     val screenings = new MongoScreeningsRepository(Some(screeningsDb(client)), metrics = sink, clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
     val film       = "__it-screenings-bulk-roundtrips__"

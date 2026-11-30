@@ -2,13 +2,9 @@ package services
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{Showtime, SourceData}
-import org.bson.codecs.{BsonDocumentCodec, EncoderContext}
-import org.bson.io.BasicOutputBuffer
-import org.bson.BsonBinaryWriter
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{ListedShowtimes, MongoScreeningsRepository, MongoSlotsRepository}
@@ -39,9 +35,7 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
       case _         => ()
     }
     override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(collectionOf.remove(event.getRequestId)).foreach { c =>
-      val out = new BasicOutputBuffer()
-      new BsonDocumentCodec().encode(new BsonBinaryWriter(out), event.getResponse, EncoderContext.builder().build())
-      largest.computeIfAbsent(c, _ => new AtomicLong()).accumulateAndGet(out.getSize.toLong, math.max); ()
+      largest.computeIfAbsent(c, _ => new AtomicLong()).accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()
     }
     def of(collection: String): Long = Option(largest.get(collection)).fold(0L)(_.get())
     def reset(): Unit = largest.clear()
@@ -49,8 +43,7 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "a wide film's screenings and slots" should "come back in replies of a megabyte at most" in {
     val replies = new Replies
-    val client  = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(replies).build())
+    val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-replies"))
     try {
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
@@ -79,8 +72,7 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "a presale's wide rows" should "come back in replies of half a megabyte at most, once their store knows the film" in {
     val replies = new Replies
-    val client  = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(replies).build())
+    val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "presale-replies"))
     try {
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)

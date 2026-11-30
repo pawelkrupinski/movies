@@ -1,7 +1,6 @@
 package tools
 
 import com.mongodb.event.{CommandListener, CommandSucceededEvent}
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import org.mongodb.scala.MongoClient
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,12 +18,9 @@ class MongoAuthenticateOnceIntegrationSpec extends AnyFlatSpec with Matchers wit
 
   "authenticateOnce" should "complete a round trip on the fresh client before it returns" in {
     val succeeded = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(new CommandListener {
-        override def commandSucceeded(event: CommandSucceededEvent): Unit = succeeded.add(event.getCommandName)
-      })
-      .build())
+    val client = tools.ListeningMongo.client(mongoTarget, new CommandListener {
+      override def commandSucceeded(event: CommandSucceededEvent): Unit = succeeded.add(event.getCommandName)
+    })
     try {
       MongoClients.authenticateOnce(client)
       succeeded.asScala.toSeq should contain ("ping")

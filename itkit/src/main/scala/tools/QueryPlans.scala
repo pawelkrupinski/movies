@@ -7,9 +7,8 @@ import scala.concurrent.Await
 import scala.jdk.CollectionConverters.*
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import org.bson.{BsonArray, BsonDocument, BsonString, BsonValue}
-import org.mongodb.scala.{MongoClient, MongoDatabase, ObservableFuture, SingleObservableFuture}
+import org.mongodb.scala.{MongoDatabase, ObservableFuture, SingleObservableFuture}
 
 /**
  * The query plan of every command a piece of code sends to Mongo, read with `explain` against a real
@@ -108,13 +107,7 @@ object QueryPlans {
    *  database is dropped afterwards. */
   private def listening[A](target: IntegrationMongoTarget, purpose: String, listener: CommandListener)(body: MongoDatabase => A): A = {
     target.requireThrowaway()
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(target.uri.value))
-      // The Scala driver's registry, as `MongoClient(uri)` has it: the Java default would encode a Scala
-      // `Document` with its generic `Bson` codec, which cannot decode one.
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY)
-      .addCommandListener(listener)
-      .build())
+    val client = ListeningMongo.client(target, listener)
     val database = client.getDatabase(IntegrationCorpusDatabase.named(target, purpose))
     try body(database)
     finally { Await.result(database.drop().toFuture(), SpecTimeouts.Io); client.close() }

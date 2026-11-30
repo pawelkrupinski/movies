@@ -2,9 +2,7 @@ package services.identity
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
-import com.mongodb.event.{CommandListener, CommandStartedEvent}
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
@@ -34,12 +32,7 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
 
   private def withStore(label: String)(body: (MongoIdentityModelStore, () => Seq[String]) => Unit): Unit = {
     val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY)
-      .addCommandListener(new CommandListener {
-        override def commandStarted(event: CommandStartedEvent): Unit = { commands.add(event.getCommandName); () }
-      }).build())
+    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
     try body(new MongoIdentityModelStore(db), () => commands.asScala.toSeq)
     finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
@@ -93,12 +86,7 @@ class MongoIdentityModelStoreOplogIntegrationSpec extends AnyFlatSpec with Match
     finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
   }
 
-  private def documentBytes(family: StoredFamily): Int = {
-    val out = new org.bson.io.BasicOutputBuffer()
-    new org.bson.codecs.BsonDocumentCodec().encode(new org.bson.BsonBinaryWriter(out), MongoIdentityModelStore.encode(family),
-      org.bson.codecs.EncoderContext.builder().build())
-    out.getSize
-  }
+  private def documentBytes(family: StoredFamily): Int = tools.ListeningMongo.encodedSize(MongoIdentityModelStore.encode(family))
 
   "a large family's write" should "log only its changed digest when its corpus digest alone moved" in withStore("model-oplog-digest") { (store, oplog) =>
     val family = large(venues, digest = 1L)

@@ -5,11 +5,10 @@ import tools.SpecClock.given
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.bson.BsonDocument
-import org.mongodb.scala.{MongoClient, MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.{WorkerCitySeasonMetrics, WorkerCorpusMetrics, WorkerShowtimesMetrics, WorkerSlotFanoutMetrics, WorkerSourceFilmsMetrics}
@@ -69,10 +68,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
 
   private def withDatabase(label: String)(body: (MongoDatabase, Returned) => Unit): Unit = {
     val returned = new Returned
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY)
-      .addCommandListener(returned).build())
+    val client = tools.ListeningMongo.client(mongoTarget, returned)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
     try body(db, returned)
     finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }

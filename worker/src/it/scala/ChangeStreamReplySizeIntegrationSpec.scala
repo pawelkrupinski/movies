@@ -2,13 +2,9 @@ package services
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.Showtime
-import org.bson.BsonBinaryWriter
-import org.bson.codecs.{BsonDocumentCodec, EncoderContext}
-import org.bson.io.BasicOutputBuffer
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{ChangeStreamDemand, ListedShowtimes, MongoScreeningsRepository}
@@ -36,16 +32,13 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
         if (cursor.getString("ns").getValue.endsWith(".screenings")) { streamCursors.add(cursor.getInt64("id").getValue); () }
       }
       Option(getMores.remove(event.getRequestId)).filter(streamCursors.contains).foreach { _ =>
-        val out = new BasicOutputBuffer()
-        new BsonDocumentCodec().encode(new BsonBinaryWriter(out), event.getResponse, EncoderContext.builder().build())
-        largest.accumulateAndGet(out.getSize.toLong, math.max); ()
+        largest.accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()
       }
     }
   }
 
   "a burst of wide venue rows" should "reach the change stream in replies of a megabyte at most" in {
-    val client = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new Replies).build())
+    val client = tools.ListeningMongo.client(mongoTarget, new Replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "stream-replies"))
     try {
       val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)

@@ -2,10 +2,8 @@ package integration
 
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
-import com.mongodb.event.{CommandListener, CommandStartedEvent}
 import models.CityScreening
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.MongoReadModelRepository
@@ -19,11 +17,7 @@ class ReadModelScreeningsBulkWriteIntegrationSpec extends AnyFlatSpec with Match
 
   "upsertScreenings" should "write a card's screenings in one round trip, each replacing its own document" in {
     val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(new CommandListener {
-        override def commandStarted(event: CommandStartedEvent): Unit = { commands.add(event.getCommandName); () }
-      }).build())
+    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "readmodel-bulk-screenings"))
     val rm = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     def screening(i: Int, cinema: String) =

@@ -3,8 +3,7 @@ package integration
 import services.tmdb.{MongoTmdbDocuments, TmdbDocuments, TmdbKind}
 import tools.SpecTimeouts
 
-import com.mongodb.{ConnectionString, MongoClientSettings}
-import org.mongodb.scala.{MongoClient, MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 
 import org.scalatest.BeforeAndAfterAll
 import tools.{IntegrationMongoSuite, IsolatedMongoDatabase}
@@ -30,11 +29,8 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   // store batches fetching and decoding (UK: 12.4 s of a 21 s context).
   "an answer's read" should "ask the server for the kind's answer fields only" in {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val watched = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new com.mongodb.event.CommandListener {
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
-          if (event.getCommandName == "find") finds.add(event.getCommand.clone())
-      }).build())
+    val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     try {
       val documents = new MongoTmdbDocuments(watched.getDatabase(database.name))
       newDocuments()
@@ -49,11 +45,8 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   // A take-up asks every film its searches name for its hit; read whole, each record was most of the bytes fetched.
   "a film's hit" should "be read off the hit's fields alone, as the whole document reads it" in {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val watched = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new com.mongodb.event.CommandListener {
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
-          if (event.getCommandName == "find") finds.add(event.getCommand.clone())
-      }).build())
+    val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     try {
       val stored   = newDocuments()
       val record   = services.identity.IdentityAnswerBson.film(Some(services.identity.measures.Film("Lalka", Some("Lalka"),
@@ -81,10 +74,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   // and a write each: coalesced, those are a few commands, not one per film (`CoalescedTmdbDocuments`).
   "coalesced filings" should "land every caller's document in far fewer commands than callers" in {
     val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val watched = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new com.mongodb.event.CommandListener {
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit = commands.add(event.getCommandName)
-      }).build())
+    val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => commands.add(event.getCommandName)))
     try {
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new MongoTmdbDocuments(watched.getDatabase(database.name)))
@@ -110,11 +100,8 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   // across ticks, a document is asked of the server again only once something wrote it.
   "cached answers" should "send no find for documents read before and unwritten since, and one for those written" in {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val watched = MongoClient(MongoClientSettings.builder().applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY).addCommandListener(new com.mongodb.event.CommandListener {
-        override def commandStarted(event: com.mongodb.event.CommandStartedEvent): Unit =
-          if (event.getCommandName == "find") finds.add(event.getCommand.getString("find").getValue)
-      }).build())
+    val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") finds.add(event.getCommand.getString("find").getValue)))
     try {
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new services.tmdb.CachedTmdbDocuments(

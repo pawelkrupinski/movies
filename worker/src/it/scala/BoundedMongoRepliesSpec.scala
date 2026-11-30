@@ -2,9 +2,7 @@ package services.movies
 
 import tools.SpecTimeouts
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent}
-import com.mongodb.{ConnectionString, MongoClientSettings}
-import org.mongodb.scala.{MongoClient, SingleObservableFuture}
+import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.MongoIdentityModelStore
@@ -24,13 +22,8 @@ class BoundedMongoRepliesSpec extends AnyFlatSpec with Matchers with tools.Integ
 
   private def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, () => Seq[org.bson.BsonDocument]) => Unit): Unit = {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val client = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(mongoTarget.uri.value))
-      .addCommandListener(new CommandListener {
-        override def commandStarted(event: CommandStartedEvent): Unit =
-          if (event.getCommandName == "find") finds.add(event.getCommand.clone())
-      })
-      .build())
+    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
     try body(db, () => finds.asScala.toSeq)
     finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }

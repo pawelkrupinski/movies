@@ -7,7 +7,6 @@ import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
 import com.mongodb.event.{CommandFailedEvent, CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import com.mongodb.{ConnectionString, MongoClientSettings}
 import org.mongodb.scala.{MongoClient, MongoDatabase}
 
 /**
@@ -55,10 +54,7 @@ object ConcurrentInstances {
       ()
     }
 
-    val client: MongoClient = MongoClient(MongoClientSettings.builder()
-      .applyConnectionString(new ConnectionString(uri)).addCommandListener(listener)
-      .codecRegistry(MongoClient.DEFAULT_CODEC_REGISTRY)   // what `MongoClient(uri)` gives every other spec
-      .build())
+    val client: MongoClient = MongoClient(ListeningMongo.settings(uri, listener))
     val database: MongoDatabase = client.getDatabase(dbName)
 
     /** Every command this pod has sent so far, in completion order. */
