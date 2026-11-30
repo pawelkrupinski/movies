@@ -1,7 +1,7 @@
 package modules.webwiring
 
 import controllers.{NativeSignInController, OauthSignInController, SessionController, SsoController}
-import services.auth.{AppleTokenValidator, FacebookOauthProvider, FacebookTokenValidator, GoogleOauthProvider, GoogleTokenValidator, NativeTokenVerifier, OauthAccounts, OauthProvider}
+import services.auth.{AppleTokenValidator, FacebookOauthProvider, FacebookTokenValidator, GoogleOauthProvider, GoogleTokenValidator, NativeSignIn, NativeTokenVerifier, OauthAccounts, OauthProvider}
 
 /** ── Sign-in ───────────────────────────────────────────────────────────────
  *  How a visitor signs in: the OAuth providers and the native apps' token validators, the account a profile signs in
@@ -35,11 +35,18 @@ trait AuthWiring { self: Wiring =>
   lazy val appleTokenValidator: Option[AppleTokenValidator] =
     Some(new AppleTokenValidator(httpFetch, processConfiguration.appleBundleId, clock))
 
+  /** The native sign-in table: per provider, its token validator and the web flow's code exchange. */
+  lazy val nativeSignIns: Map[String, NativeSignIn] = Map(
+    "apple"    -> NativeSignIn("Apple", appleTokenValidator.map(v => (token, fullName) => v.validate(token, fullName)), None, codeOnRedirect = false),
+    "google"   -> NativeSignIn("Google", googleTokenValidator.map(v => (token, _) => v.validate(token)), oauthProviders.get("google"), codeOnRedirect = true),
+    "facebook" -> NativeSignIn("Facebook", facebookTokenValidator.map(v => (token, _) => v.validate(token)), oauthProviders.get("facebook"), codeOnRedirect = true)
+  )
+
   /** The account a provider's profile signs in as. */
   lazy val oauthAccounts: OauthAccounts = new OauthAccounts(userRepository, clock)
   lazy val oauthSignInController = new OauthSignInController(controllerComponents, oauthProviders, oauthAccounts, authExchangeCodes, country, clock)
   lazy val nativeSignInController = new NativeSignInController(controllerComponents, userRepository, oauthAccounts, authExchangeCodes,
-    new NativeTokenVerifier(oauthProviders, googleTokenValidator, facebookTokenValidator, appleTokenValidator))
+    new NativeTokenVerifier(nativeSignIns))
   lazy val sessionController = new SessionController(controllerComponents, userRepository)
   lazy val ssoController    = new SsoController(controllerComponents, userRepository, authExchangeCodes, country)
 
