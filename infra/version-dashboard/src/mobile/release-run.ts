@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { systemEnvironment } from "../host/system.js";
+import { processAlive } from "../shared/exec.js";
 import { NOTES_LANGUAGES, PLAY_NOTES_LIMIT, plannedVersion, type ReleaseNotes, type ReleaseRun } from "./model.js";
 
 /** A plan older than this is not acted on: the stores it read may have moved since. */
@@ -50,14 +51,7 @@ export const realDetachedProcesses: DetachedProcesses = {
       closeSync(out);
     }
   },
-  alive(pid) {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "EPERM";
-    }
-  },
+  alive: processAlive,
 };
 
 export interface ReleaseRunsOptions {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { androidStateFrom, type PlayTrack } from "../../src/mobile-release/android.js";
+import type { PlayTrack } from "../../src/app-stores/clients.js";
+import { androidStateFrom } from "../../src/mobile-release/android.js";
 import { iosStateFrom } from "../../src/mobile-release/ios.js";
 import { planRelease, type PlanInput } from "../../src/mobile-release/plan.js";
 import { ascVersions } from "./fakes.js";

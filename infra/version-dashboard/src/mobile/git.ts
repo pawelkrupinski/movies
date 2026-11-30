@@ -3,7 +3,7 @@
  * landed in that platform's directory since.
  */
 import { RELEASE_REMOTE } from "../shared/config.js";
-import { runCommand } from "../shared/exec.js";
+import { runCommand, type CommandResult } from "../shared/exec.js";
 import type { Commit } from "./model.js";
 
 const GIT_TIMEOUT_MS = 30_000;
@@ -34,12 +34,16 @@ export async function fetchMobileTags(repoDir: string): Promise<boolean> {
   return result.code === 0;
 }
 
+/** The one commit `result` printed, or null when git failed or printed none. */
+function shaFrom(result: CommandResult): string | null {
+  const sha = result.stdout.trim();
+  return result.code === 0 && sha ? sha : null;
+}
+
 /** The commit a `mobile-<platform>-<version>` tag points at, or null if there is no such tag. */
 export async function mobileTagSha(repoDir: string, platform: string, version: string | null): Promise<string | null> {
   if (!platform || !version) return null;
-  const result = await git(repoDir, ["rev-parse", "-q", "--verify", `mobile-${platform}-${version}^{commit}`]);
-  const sha = result.stdout.trim();
-  return result.code === 0 && sha ? sha : null;
+  return shaFrom(await git(repoDir, ["rev-parse", "-q", "--verify", `mobile-${platform}-${version}^{commit}`]));
 }
 
 /** Whether `sha` is HEAD or an ancestor of it -- the precondition `unreleasedCommits`'s
@@ -83,9 +87,7 @@ export async function releaseCommitFor(
     const sha = tagSha === undefined ? await mobileTagSha(repoDir, subdir, version) : tagSha;
     if (sha && (await reachableFromHead(repoDir, sha))) return sha;
   }
-  const result = await git(repoDir, ["log", "-1", "--format=%H", `--grep=^Release mobile ${escapeBasicRegex(version)}$`]);
-  const sha = result.stdout.trim();
-  return result.code === 0 && sha ? sha : null;
+  return shaFrom(await git(repoDir, ["log", "-1", "--format=%H", `--grep=^Release mobile ${escapeBasicRegex(version)}$`]));
 }
 
 /** Commits touching `subdir` since `baseline` up to `until`, newest first. [] when up to date; null

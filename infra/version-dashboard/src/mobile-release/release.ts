@@ -16,7 +16,7 @@ import { copyFile, mkdir, open, readFile, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE_REMOTE } from "../shared/config.js";
-import { describeFailure, type Executor } from "../shared/exec.js";
+import { describeFailure, processAlive, type Executor } from "../shared/exec.js";
 import { retryingReads, type AscApi, type PlayApi, type Secrets, type Sleep } from "../app-stores/clients.js";
 import { inspectAndroid, internalBuildFor, nextVersionCode, promoteAndroid, type AndroidState } from "./android.js";
 import { deliveryUuid, describeIosPlan, existingBuild, inspectIos, planIosVersion, submitIos, type IosState } from "./ios.js";
@@ -163,20 +163,11 @@ async function lockVersion(workDir: string, version: string): Promise<string> {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const holder = Number((await readFile(lock, "utf8").catch(() => "")).trim());
-      if (holder > 0 && alive(holder)) throw new Error(`a release of ${version} is already running (pid ${holder}); its lock is ${lock}`);
+      if (holder > 0 && processAlive(holder)) throw new Error(`a release of ${version} is already running (pid ${holder}); its lock is ${lock}`);
       await unlink(lock).catch(() => {});
     }
   }
   throw new Error(`could not take the release lock ${lock}`);
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
 }
 
 async function releaseVersion(deps: ReleaseDeps, options: ReleaseOptions, inspection: Inspection, version: string): Promise<void> {

@@ -158,6 +158,19 @@ export function ascApi(secrets: Secrets = vaultSecrets().get, now: () => number 
   };
   return { get: (path) => send("GET", path), send };
 }
+/** A release as a Play track lists it. */
+export interface PlayRelease {
+  readonly name?: string;
+  readonly status?: string;
+  readonly versionCodes?: readonly string[];
+}
+
+/** One Play track, as an edit reads it. */
+export interface PlayTrack {
+  readonly track: string;
+  readonly releases?: readonly PlayRelease[];
+}
+
 export interface PlayApi {
   token(): Promise<string>;
   get(path: string, token: string): Promise<unknown>;

@@ -8,20 +8,9 @@
  * back in a fresh edit, never trust the exit status.
  */
 import { HttpError } from "../shared/http.js";
-import type { PlayApi } from "../app-stores/clients.js";
+import type { PlayApi, PlayTrack } from "../app-stores/clients.js";
 import { PLAY_NOTES_LIMIT, type Notes } from "./notes.js";
 import { isVersion } from "./version.js";
-
-export interface PlayRelease {
-  readonly name?: string;
-  readonly status?: string;
-  readonly versionCodes?: readonly string[];
-}
-
-export interface PlayTrack {
-  readonly track: string;
-  readonly releases?: readonly PlayRelease[];
-}
 
 export interface AndroidState {
   readonly tracks: readonly PlayTrack[];

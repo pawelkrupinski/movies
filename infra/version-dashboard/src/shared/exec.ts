@@ -23,6 +23,16 @@ export interface CommandOptions {
   readonly env?: Readonly<Record<string, string>>;
 }
 
+/** Whether process `pid` is running (one of another user's counts: signalling it is refused, not absent). */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 export type Executor = (argv: readonly string[], options: CommandOptions) => Promise<CommandResult>;
 
 /**

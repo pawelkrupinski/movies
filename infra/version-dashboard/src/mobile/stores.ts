@@ -9,7 +9,7 @@
  * serving, and each platform is diffed from ITS OWN baseline (see build.ts).
  */
 import type { Pending } from "./model.js";
-import { IOS_APP_ID, VaultLockedError, type PlayApi, type Sleep } from "../app-stores/clients.js";
+import { IOS_APP_ID, VaultLockedError, type PlayApi, type PlayRelease, type PlayTrack, type Sleep } from "../app-stores/clients.js";
 import { describeError, isTransientNetworkError, withNetworkRetries } from "../app-stores/network.js";
 
 /** What one store says: live and pending, or why it could not be asked. */
@@ -69,11 +69,6 @@ function iosStoreState(versions: readonly AscVersion[]): StoreState {
     : null;
   return { error: null, liveVersion: live?.versionString ?? null, liveExtra: live?.appStoreState ?? null, pending };
 }
-interface PlayRelease {
-  readonly name?: string;
-  readonly status?: string;
-  readonly versionCodes?: readonly string[];
-}
 
 /**
  * The production track's own view of what is live, read through a throwaway EDIT because the Play
@@ -82,7 +77,7 @@ interface PlayRelease {
  * change what is live, however it fails. The whole token → edit → track sequence is retried as one.
  */
 export async function androidReleaseState(play: PlayApi, sleep: Sleep = realSleep): Promise<StoreState> {
-  let track: { releases?: PlayRelease[] };
+  let track: PlayTrack;
   try {
     track = (await withNetworkRetries(async () => {
       const token = await play.token();
