@@ -148,6 +148,7 @@
   <script type="application/json" id="uptime-bars">@controllers.ScriptJson.embedSerialized(controllers.UptimeBarPayload(
     failing.map(_.row) ++ gone.map(_.row) ++ zero.map(_.row) ++ thin.map(_.row) ++ cinemasByCity.flatMap(_._2) ++ services ++ other))</script>
 
+  <script src="@routes.Assets.versioned("js/adminText.js")"></script>
   <script>
     var overlay = document.getElementById('overlay');
     var statusLabels = {green:'All OK',yellow:'Degraded',red:'Unavailable',zero:'No screenings',empty:'No data'};
@@ -178,8 +179,8 @@
     var EMPTY_BUCKET = {status:'empty', successes:0, failures:0, zeroes:0, errors:[], fallback:false, thin:false};
 
     function barOverlayHtml(service, slot, d) {
-      return '<div class="ov-service">' + esc(service) + '</div>'
-        + '<div class="ov-time">' + esc(slot.dateLabel) + ', ' + esc(slot.timeFrom) + ' – ' + esc(slot.timeTo) + '</div>'
+      return '<div class="ov-service">' + escapeHtml(service) + '</div>'
+        + '<div class="ov-time">' + escapeHtml(slot.dateLabel) + ', ' + escapeHtml(slot.timeFrom) + ' – ' + escapeHtml(slot.timeTo) + '</div>'
         + '<div class="ov-status ' + d.status + '">' + statusLabels[d.status] + '</div>'
         + (d.fallback ? '<div class="ov-fallback">↳ served via Filmweb</div>' : '')
         + (d.thin ? '<div class="ov-thin">↳ screenings, but nothing in the next 72h</div>' : '')
@@ -192,7 +193,7 @@
     function barErrorsHtml(errors) {
       if (!errors || errors.length === 0) return '';
       return '<div class="ov-errors"><div class="ov-errors-label">Errors:</div>'
-        + errors.map(function(e) { return '<div class="ov-error">' + esc(e) + '</div>'; }).join('')
+        + errors.map(function(e) { return '<div class="ov-error">' + escapeHtml(e) + '</div>'; }).join('')
         + '</div>';
     }
 
@@ -228,10 +229,6 @@
       if (x + overlay.offsetWidth > window.innerWidth - 8) x = ev.clientX - overlay.offsetWidth - 12;
       overlay.style.left = x + 'px';
       overlay.style.top = y + 'px';
-    }
-
-    function esc(s) {
-      var d = document.createElement('div'); d.textContent = s; return d.innerHTML;
     }
 
     // Build every row's bars: one per slot, coloured by its recorded bucket — as
