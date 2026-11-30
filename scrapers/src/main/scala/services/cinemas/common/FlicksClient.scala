@@ -116,17 +116,7 @@ class FlicksClient(
    *  (`no-streaming-sessions`) inside the timetable block — what a drive-in closed for
    *  the season renders. An empty plan without that notice (only far-out tabs, or a
    *  bare block) vouches for nothing and stays a plain empty. */
-  override def planSchedule(): ChunkPlan = {
-    val html  = HttpRead.page(http, programmeUrl)
-    val all   = parseProgrammeDates(html)
-    val day   = today
-    val dates = all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong)))
-    if (dates.isEmpty && !hasTimetable(html))
-      throw new IllegalStateException(
-        s"Flicks programme page for '$cinemaSlug' carried no timetable block")
-    if (all.isEmpty && saysNoSessions(html)) ChunkPlan.NoScheduleListed
-    else ChunkPlan.of(dates.map(_.toString))
-  }
+  override def planSchedule(): ChunkPlan = schedulePlan(HttpRead.page(http, programmeUrl), today, cinemaSlug)
 
   /** Fetch + parse ONE day's sessions fragment into that day's films. The fetch
    *  THROWS on failure so ONLY that day's chunk task reschedules (the per-day
@@ -224,6 +214,18 @@ object FlicksClient {
   // and without listings), so its absence — not the absence of day tabs — is what
   // marks a page we failed to parse. See `planChunks`.
   private val TimetableBlock = """class="timetable timetable--cinema"""".r
+
+  /** The programme page's plan ([[FlicksClient.planSchedule]]) on `day`: its day tabs within the horizon. A page with
+   *  none in it and no timetable block either is not a programme page, and fails. */
+  def schedulePlan(html: String, day: LocalDate, cinemaSlug: String): ChunkPlan = {
+    val all   = parseProgrammeDates(html)
+    val dates = all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong)))
+    if (dates.isEmpty && !hasTimetable(html))
+      throw new IllegalStateException(
+        s"Flicks programme page for '$cinemaSlug' carried no timetable block")
+    if (all.isEmpty && saysNoSessions(html)) ChunkPlan.NoScheduleListed
+    else ChunkPlan.of(dates.map(_.toString))
+  }
 
   /** The days a venue has a programme on, read off the programme page's
    *  `<div class="timetable__day" data-date="YYYY-MM-DD">` day tabs — a sparse,

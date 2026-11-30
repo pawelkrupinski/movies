@@ -19,30 +19,35 @@ class NearTermProgrammeSpec extends AnyFlatSpec with Matchers {
   // 10:00 UTC = 12:00 in Warsaw, Multikino's zone.
   private val clock    = Clock.fixed(Instant.parse("2026-09-25T10:00:00Z"), ZoneOffset.UTC)
   private val localNow = LocalDateTime.parse("2026-09-25T12:00")
+  private val localNowAtVenue = new VenueClock(clock).nowAt(Multikino, ZoneOffset.UTC)
+
+  "VenueClock.nowAt" should "read the clock on Multikino's own zone, the `now` isThin is judged on" in {
+    localNowAtVenue shouldBe localNow
+  }
 
   private def listing(times: LocalDateTime*): Seq[CinemaMovie] = Seq(CinemaMovie(
     movie = Movie("Lalka"), cinema = Multikino, posterUrl = None, filmUrl = None, synopsis = None,
     cast = Seq.empty, director = Seq.empty, showtimes = times.map(t => Showtime(t, None))))
 
   "NearTermProgramme.isThin" should "flag screenings that only start after the next 72 hours (the Polonez shape)" in {
-    NearTermProgramme.isThin(Multikino, listing(localNow.plusHours(112), localNow.plusHours(115)), clock) shouldBe true
+    NearTermProgramme.isThin(listing(localNow.plusHours(112), localNow.plusHours(115)), localNowAtVenue) shouldBe true
   }
 
   it should "not flag a listing with a screening inside the next 72 hours" in {
-    NearTermProgramme.isThin(Multikino, listing(localNow.plusHours(71), localNow.plusDays(9)), clock) shouldBe false
+    NearTermProgramme.isThin(listing(localNow.plusHours(71), localNow.plusDays(9)), localNowAtVenue) shouldBe false
   }
 
   it should "flag a listing whose only showtimes have already passed" in {
-    NearTermProgramme.isThin(Multikino, listing(localNow.minusHours(2)), clock) shouldBe true
+    NearTermProgramme.isThin(listing(localNow.minusHours(2)), localNowAtVenue) shouldBe true
   }
 
   it should "leave an empty listing alone — a white bar already says it" in {
-    NearTermProgramme.isThin(Multikino, Seq.empty, clock) shouldBe false
+    NearTermProgramme.isThin(Seq.empty, localNowAtVenue) shouldBe false
   }
 
   // Showtimes are city-local wall-clock times: judged against a UTC "now", a
   // screening 71h away in Warsaw would read as 73h away and be wrongly flagged.
   it should "judge the window on the venue's own clock, not UTC" in {
-    NearTermProgramme.isThin(Multikino, listing(localNow.plusHours(71).plusMinutes(30)), clock) shouldBe false
+    NearTermProgramme.isThin(listing(localNow.plusHours(71).plusMinutes(30)), localNowAtVenue) shouldBe false
   }
 }

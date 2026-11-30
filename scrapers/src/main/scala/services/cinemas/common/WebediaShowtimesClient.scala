@@ -97,12 +97,7 @@ class WebediaShowtimesClient(
    *  horizon vouch for nothing and stay a plain empty; a missing attribute still throws. */
   override def planSchedule(): ChunkPlan = {
     val url  = sourceUrl.getOrElse(throw new IllegalStateException("WebediaShowtimesClient has no sourceUrl"))
-    val html = HttpRead.page(http, url)
-    val day  = today
-    val all  = parseShowtimeDates(html).getOrElse(throw new IllegalStateException(
-      s"$url carries no data-showtimes-dates attribute — ${market.host} markup changed?"))
-    if (all.isEmpty) ChunkPlan.NoScheduleListed
-    else ChunkPlan.of(all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong))).map(_.toString))
+    schedulePlan(url, HttpRead.page(http, url), today, market)
   }
 
   /** Fetch + parse ONE day into that day's films. A page-1 fetch failure THROWS
@@ -162,6 +157,15 @@ class WebediaShowtimesClient(
 }
 
 object WebediaShowtimesClient {
+
+  /** The theatre page's plan on `day`: its days within the horizon, or none listed. A page naming no days at all is
+   *  not the markup this reads, and fails. */
+  def schedulePlan(url: String, html: String, day: LocalDate, market: WebediaMarket): ChunkPlan = {
+    val all = parseShowtimeDates(html).getOrElse(throw new IllegalStateException(
+      s"$url carries no data-showtimes-dates attribute — ${market.host} markup changed?"))
+    if (all.isEmpty) ChunkPlan.NoScheduleListed
+    else ChunkPlan.of(all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong))).map(_.toString))
+  }
 
   /** A venue's client, planning from the venue's OWN calendar day (its city's zone) per
    *  scrape. Spain has two zones: on the peninsula's "today" a Canary venue (an hour

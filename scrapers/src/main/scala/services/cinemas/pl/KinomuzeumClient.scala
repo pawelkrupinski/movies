@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
+import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
@@ -35,9 +35,10 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
 
   protected def siteUrl: String = BaseUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
-    val document = Jsoup.parse(HttpRead.page(http, ListingUrl))
+  protected def fetchUnfiltered(): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, ListingUrl)), today)
 
+  /** The listing page's films, its day titles placed against `today`. */
+  private def listing(document: Document, today: LocalDate): Seq[CinemaMovie] = {
     var date: Option[LocalDate] = None
     val slots = document.select("div.section_title_small, h3.h4").asScala.toSeq.flatMap { element =>
       if (element.hasClass("section_title_small")) { date = KinomuzeumClient.parseDate(element.text, today); Seq.empty }

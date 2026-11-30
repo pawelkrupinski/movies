@@ -57,17 +57,19 @@ class Bilety24SubdomainClient(
         .toOption.exists(_.nonEmpty)
     }
     ListingPages.requireAnyReached(byDate.values)
+    acrossDays(byDate.values.toSeq.flatMap(_.toOption))
+  }
 
-    // Merge across days: the same film recurs on several dates, so union each
-    // title's showtimes (deduped, sorted) into a single row.
-    byDate.values.toSeq.flatMap(_.toOption).flatten
-      .groupBy(_.movie.title).toSeq
-      .flatMap { case (_, group) =>
+  /** The days' films merged: the same film recurs on several dates, so each title's showtimes are unioned (deduped,
+   *  sorted) into a single row. */
+  private def acrossDays(days: Seq[Seq[CinemaMovie]]): Seq[CinemaMovie] =
+    days.flatten
+      .groupBy(_.movie.title).values.toSeq
+      .flatMap { group =>
         val showtimes = group.flatMap(_.showtimes)
           .distinctBy(s => (s.dateTime, s.bookingUrl))
           .sortBy(_.dateTime)
         group.headOption.filter(_ => showtimes.nonEmpty).map(_.copy(showtimes = showtimes))
       }
       .sortBy(_.movie.title)
-  }
 }

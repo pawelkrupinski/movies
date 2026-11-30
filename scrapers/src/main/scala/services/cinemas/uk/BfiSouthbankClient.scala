@@ -4,9 +4,8 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
 
-import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -63,27 +62,27 @@ class BfiSouthbankClient(
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val day   = today
-    val cards = listCards(1, Vector.empty)
+    val cards = listCards()
     val dates = ListingPages.readMore("bfi-southbank-films", cards.map(_.slug), filmUrl, maxConcurrent = FilmPagesAtOnce)(url =>
       performances(HttpRead.page(http, url), day)).toMap
     films(cards, dates, cinema)
   }
 
-  /** Every film card, page by page until one comes back empty. Page 1 failing fails the
+  /** Every film card, page by page until one adds no card ([[moreCards]]). Page 1 failing fails the
    *  scrape; a later one failing ends the walk with the listing marked incomplete. */
-  @tailrec
-  private def listCards(page: Int, acc: Vector[Card]): Vector[Card] =
-    if (page > MaxPages) acc
-    else Try(HttpRead.page(http, listUrl(page))) match {
-      case Failure(e) if page == 1 => throw e
-      case Failure(e)              => ListingPages.reportFailed(Seq(Failure(e))); acc
-      case Success(html) =>
-        val cards = parseCards(html).filterNot(c => acc.exists(_.slug == c.slug))
-        if (cards.isEmpty) acc else listCards(page + 1, acc ++ cards)
-    }
+  private def listCards(): Vector[Card] =
+    newCards(ListingPages.walk(page => parseCards(HttpRead.page(http, listUrl(page))))(moreCards))
 }
 
 object BfiSouthbankClient {
+
+  /** The list pages' cards, each page's in turn, less any card an earlier page already listed. */
+  def newCards(pages: Seq[Seq[Card]]): Vector[Card] =
+    pages.foldLeft(Vector.empty[Card])((cards, page) => cards ++ page.filterNot(card => cards.exists(_.slug == card.slug)))
+
+  /** Does another list page follow `pages`: fewer than [[MaxPages]] read, and the last one added a card. */
+  def moreCards(pages: Seq[Seq[Card]]): Boolean =
+    pages.size < MaxPages && pages.last.exists(card => !pages.init.exists(_.exists(_.slug == card.slug)))
 
   val BaseUrl = "https://cinemas.bfi.org.uk"
 

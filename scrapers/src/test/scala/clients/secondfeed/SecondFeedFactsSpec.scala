@@ -164,4 +164,13 @@ class SecondFeedFactsSpec extends AnyFlatSpec with Matchers with LoneElement {
     }
     new SecondFeedFacts(linkedOnly, unread, _ => scala.util.Success(Nil)).fetch() shouldBe linkedOnly.fetch()
   }
+
+  "SecondFeedFacts.lenders" should "lend the second feed's read, else the stored listing's rows it lent, else nothing" in {
+    val (primary, second) = feeds("Cinema Borken")
+    val rows   = primary.fetch()
+    val failed = scala.util.Failure(new IOException("429"))
+    SecondFeedFacts.lenders(scala.util.Success(rows), failed, second) shouldBe rows
+    SecondFeedFacts.lenders(failed, scala.util.Success(rows), second) shouldBe rows.filter(SecondFeedFacts.lentBy(second))
+    SecondFeedFacts.lenders(failed, failed, second) shouldBe Nil
+  }
 }

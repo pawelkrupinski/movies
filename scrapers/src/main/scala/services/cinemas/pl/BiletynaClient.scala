@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import play.api.Logging
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies, ScrapeRuntime}
+import services.cinemas.common.{CinemaScraper, ListingPages, OnlyMovieEventsFilter, SlotsToMovies, ScrapeRuntime}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
 import tools.{HttpFetch, HttpRead}
@@ -249,27 +249,30 @@ object BiletynaClient {
    *  names no hall, or the feed never ends: a venue silently cut at 50 events is the failure this exists to
    *  prevent, so it fails loudly instead. */
   private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[JsValue] =
-    if (pageEventCount(html) < PageEventCap) Seq.empty
-    else {
-      val hall = HallFilter.findFirstMatchIn(html)
+    hallToPage(page, html).toSeq.flatMap { hall =>
+      ListingPages.walkWhole(MaxFeedPages, s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")(
+        hallFeedPage(http, page, hall, _))(_.last.size >= FeedPageSize).flatten
+    }
+
+  /** The hall whose event feed holds the rest of a capped place page's events: None when the page is not full. A full
+   *  page naming no hall fails -- a venue silently cut at 50 events is the failure the feed is read to prevent. */
+  private def hallToPage(page: BiletynaPlacePage, html: String): Option[HallId] =
+    Option.when(pageEventCount(html) >= PageEventCap) {
+      HallFilter.findFirstMatchIn(html)
         .flatMap(m => (Json.parse(m.group(1)) \ "0" \ "hall_id").asOpt[Long]).map(HallId(_))
         .getOrElse(throw new IllegalStateException(s"${page.url} lists $PageEventCap events but names no hall to page the rest from"))
-      @annotation.tailrec
-      def fetchFrom(feedPage: Int, acc: Vector[JsValue]): Vector[JsValue] = {
-        if (feedPage > MaxFeedPages)
-          throw new IllegalStateException(s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")
-        val records = hallFeedPage(http, page, hall, feedPage)
-        if (records.size < FeedPageSize) acc ++ records else fetchFrom(feedPage + 1, acc ++ records)
-      }
-      fetchFrom(1, Vector.empty)
     }
 
   /** Page `feedPage` of `hall`'s event feed, on the place page's own host. Records none of which read (a renamed
    *  field, a new date format) throw: they would cut the venue at 50 again as surely as an error would. */
   private def hallFeedPage(http: HttpFetch, page: BiletynaPlacePage, hall: HallId, feedPage: Int): Seq[JsValue] = {
     val origin  = CinemaScraper.hostsOf(page.url).headOption.fold(BiletynaOrigin)(host => s"https://$host")
-    val records = feedRecords(page.url, HttpRead.page(http,
-      s"$origin/ajax/events?params%5Bh%5D=${hall.value}&h=${hall.value}&ipp=$FeedPageSize&page=$feedPage"))
+    readable(page, feedPage, feedRecords(page.url, HttpRead.page(http,
+      s"$origin/ajax/events?params%5Bh%5D=${hall.value}&h=${hall.value}&ipp=$FeedPageSize&page=$feedPage")))
+  }
+
+  /** Event-feed page `feedPage`'s `records`, when any of them reads. */
+  private def readable(page: BiletynaPlacePage, feedPage: Int, records: Seq[JsValue]): Seq[JsValue] = {
     if (records.nonEmpty && records.flatMap(parseFeedEvent).isEmpty)
       throw new IllegalStateException(s"${page.url}: none of the ${records.size} records on event-feed page $feedPage parse")
     records

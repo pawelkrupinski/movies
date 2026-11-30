@@ -76,25 +76,12 @@ class KinoheldClient(
     toMovies(shows, cinema)
   }
 
-  /** Every page of the programme. The first page failing fails the scrape — the source
-   *  answered nothing; a later one failing keeps what came before it and marks the
-   *  listing incomplete, so the cache does not prune the films only that page held. */
-  private def readAllPages(latestYear: Int): Seq[Show] = {
-    val shows = Seq.newBuilder[Show]
-    var page  = 1
-    var more  = true
-    while (more) {
-      val read = Try(parsePage(HttpRead.postPage(http, ApiUrl, requestBody(venue.cinemaId, page)), latestYear))
-      if (page == 1) read.failed.foreach(throw _)
-      read.failed.foreach(ListingReads.pageFailed)
-      read.foreach(p => shows ++= p.shows)
-      // An empty page ends the walk whatever it claims: a paginator that never says
-      // "no more" must not spin the scrape forever.
-      more = read.toOption.exists(p => p.hasMorePages && p.shows.nonEmpty)
-      page += 1
-    }
-    shows.result()
-  }
+  /** Every page of the programme ([[ListingPages.walk]]: page 1 failing fails the scrape -- the source answered
+   *  nothing; a later one failing keeps what came before it and marks the listing incomplete, so the cache does not
+   *  prune the films only that page held), until one says it is the last ([[morePages]]). */
+  private def readAllPages(latestYear: Int): Seq[Show] =
+    ListingPages.walk(page => parsePage(HttpRead.postPage(http, ApiUrl, requestBody(venue.cinemaId, page)), latestYear))(morePages)
+      .flatMap(_.shows)
 }
 
 object KinoheldClient {
@@ -136,6 +123,10 @@ object KinoheldClient {
 
   /** One page of a programme: its shows and whether another page follows. */
   final case class Page(shows: Seq[Show], hasMorePages: Boolean)
+
+  /** Does another page follow `pages`: the last one says so and lists a show -- an empty page ends the walk whatever
+   *  it claims, so a paginator that never says "no more" cannot spin the scrape forever. */
+  def morePages(pages: Seq[Page]): Boolean = pages.last.hasMorePages && pages.last.shows.nonEmpty
 
   /** One screening, the film it shows already decided ([[linkTrusted]]); `renamedEntry` the catalogue id of a linked
    *  entry its venue renamed for this show ([[entryRenamed]]), `guessedEntry` that of an event's entry kinoheld filled

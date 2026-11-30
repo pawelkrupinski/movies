@@ -50,28 +50,32 @@ class SecondFeedFacts(primary: CinemaScraper, second: CinemaScraper, lastListing
   def fetch(): Seq[CinemaMovie] = {
     val listing = primary.fetch()
     if (!listing.exists(bare)) listing
-    else ListingReads.during(Try(second.fetch()))._1 match {
-      case Success(rows) =>
-        val lent = listing.map(lend(_, rows))
-        val filled = lent.zip(listing).count((after, before) => after ne before)
-        if (filled > 0) logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
-        lent
-      case Failure(t) =>
-        val kept   = lastListing(cinema) match {
-          case Success(stored) => stored.filter(lentBy(second))
-          // the archive unread: no facts known to keep, the listing as it came -- what a failed read left before
-          case Failure(e) => logger.warn(s"${cinema.displayName}: its last stored listing not read, no second-feed facts kept: $e"); Nil
-        }
-        val lent   = listing.map(lend(_, kept))
-        val filled = lent.zip(listing).count((after, before) => after ne before)
-        logger.info(s"${cinema.displayName}: the second feed ${second.getClass.getSimpleName} failed, the facts it lent last time kept on " +
-          s"$filled bare row(s): ${t.getClass.getSimpleName}: ${t.getMessage}")
-        lent
+    else {
+      val read   = ListingReads.during(Try(second.fetch()))._1
+      val stored = read.fold(_ => lastListing(cinema), _ => Success(Nil))
+      val lent   = listing.map(lend(_, lenders(read, stored, second)))
+      reportLent(read, stored, lent.zip(listing).count((after, before) => after ne before))
+      lent
     }
+  }
+
+  private def reportLent(read: Try[Seq[CinemaMovie]], stored: Try[Seq[CinemaMovie]], filled: Int): Unit = (read, stored) match {
+    case (Success(_), _) =>
+      if (filled > 0) logger.info(s"${cinema.displayName}: ${second.getClass.getSimpleName} lent its facts to $filled bare row(s)")
+    case (Failure(t), stored) =>
+      stored.failed.foreach(e => logger.warn(s"${cinema.displayName}: its last stored listing not read, no second-feed facts kept: $e"))
+      logger.info(s"${cinema.displayName}: the second feed ${second.getClass.getSimpleName} failed, the facts it lent last time kept on " +
+        s"$filled bare row(s): ${t.getClass.getSimpleName}: ${t.getMessage}")
   }
 }
 
 object SecondFeedFacts {
+
+  /** The second-feed rows whose facts a bare row may take: the feed's own `read`; when that failed, the rows of the
+   *  venue's `stored` listing carrying `second`'s page -- the facts it lent last time ([[lentBy]]) -- or none when the
+   *  archive was not read either, the listing then as it came. */
+  def lenders(read: Try[Seq[CinemaMovie]], stored: Try[Seq[CinemaMovie]], second: CinemaScraper): Seq[CinemaMovie] =
+    read.getOrElse(stored.map(_.filter(lentBy(second))).getOrElse(Nil))
 
   /** Does `row` carry `second`'s page: facts that feed lent it ([[lend]] lends its page with them)? */
   def lentBy(second: CinemaScraper)(row: CinemaMovie): Boolean =

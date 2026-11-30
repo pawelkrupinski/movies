@@ -142,4 +142,10 @@ class UptimeRecordingScraperSpec extends AnyFlatSpec with Matchers {
     nested.length should be > 200 // the case that broke the old cap
     UptimeRecordingScraper.errorLabel(new RuntimeException(nested)) should include ("HTTP 404")
   }
+
+  "UptimeRecordingScraper.outcomeOf" should "call an answer with no screening empty, and any screening a success" in {
+    UptimeRecordingScraper.outcomeOf(Nil) shouldBe ScrapeOutcome.Empty
+    UptimeRecordingScraper.outcomeOf(NoShowtimes) shouldBe ScrapeOutcome.Empty
+    UptimeRecordingScraper.outcomeOf(OneMovie) shouldBe ScrapeOutcome.Success
+  }
 }

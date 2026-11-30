@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
+import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
@@ -42,9 +42,10 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
-    val document = Jsoup.parse(HttpRead.page(http, ListingUrl))
+  def fetch(): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, ListingUrl)), today)
 
+  /** The listing page's films, its date headers placed against `today`. */
+  private def listing(document: Document, today: LocalDate): Seq[CinemaMovie] = {
     // h3 date headers and screening rows in document order; fold to attach each
     // row to the most recent date.
     val slots = ScrapeDates.underDayHeaders(document.select("h3, tr:has(span.hour)").asScala) {

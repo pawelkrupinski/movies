@@ -132,4 +132,13 @@ class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues
     // UEA Film50's talk on the James Bond franchise, 30 Nov, in the Reuben Library
     BfiSouthbankClient.performances(shows("reuben-library-talk-james-bond-franchise"), today) shouldBe empty
   }
+
+  "BfiSouthbankClient's list walk" should "keep each card once, and go on only while a page adds one" in {
+    def card(slug: String) = BfiSouthbankClient.Card(slug, slug, None, None, None, None)
+    val pages = Seq(Seq(card("a"), card("b")), Seq(card("b"), card("c")), Seq(card("a")))
+    BfiSouthbankClient.newCards(pages).map(_.slug) shouldBe Seq("a", "b", "c")
+    BfiSouthbankClient.moreCards(pages.take(2)) shouldBe true
+    BfiSouthbankClient.moreCards(pages) shouldBe false
+    BfiSouthbankClient.moreCards(Seq(Nil)) shouldBe false
+  }
 }

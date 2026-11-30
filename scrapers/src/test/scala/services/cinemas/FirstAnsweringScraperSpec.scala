@@ -70,4 +70,16 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
     third.movies shouldBe listing("kinoheld")       // Filmstarts threw; kinoheld listed it
     store.get(Multikino.displayName).map(_.fallbackSource) shouldBe Some("Filmstarts → kinoheld")
   }
+
+  "FirstAnsweringScraper.answer" should "decide over the links' attempts alone, reading none past the one that answers" in {
+    val reads   = ListingReads.during(())._2
+    var asked   = 0
+    val attempts = Seq[Try[Seq[CinemaMovie]]](scala.util.Failure(boom("Filmstarts")), scala.util.Success(Nil),
+      scala.util.Success(listing("kinoheld")), scala.util.Success(listing("kinoprogramm")))
+    FirstAnsweringScraper.answer(attempts.iterator.map { attempt => asked += 1; attempt -> reads }) shouldBe Right(listing("kinoheld") -> reads)
+    asked shouldBe 3
+    FirstAnsweringScraper.answer(Iterator(scala.util.Failure(boom("a")) -> reads, scala.util.Success(Nil) -> reads)) shouldBe Right(Nil -> reads)
+    FirstAnsweringScraper.answer(Iterator(scala.util.Failure(boom("a")) -> reads, scala.util.Failure(boom("b")) -> reads))
+      .left.map(_.getMessage) shouldBe Left("a down")
+  }
 }

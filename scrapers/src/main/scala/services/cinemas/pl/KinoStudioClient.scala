@@ -4,7 +4,7 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
+import scala.util.{Failure, Try}
 
 import models.*
 import org.jsoup.Jsoup
@@ -41,38 +41,30 @@ class KinoStudioClient(
 
   protected def siteUrl: String = KinoStudioClient.RepertoireUrl
 
-  def fetch(): Seq[CinemaMovie] = {
-    var lastFailure = Option.empty[Throwable]
-
-    // Take the FIRST page that actually rendered the CMS content div, fetching
-    // lazily so a healthy in-season page costs one request. MDK moves the cinema
-    // between two slugs (`kino-studio` in season, `kino-studio-przerwa` over a
-    // break) and leaves whichever one is currently dead 404ing — and the site's
-    // "Strona nie znaleziona" body carries `ckeditor` elements of its own, so
-    // only the content div tells a real page from it.
-    val content = KinoStudioClient.PageUrls.iterator.map { url =>
-      val body = Try(HttpRead.page(http, url))
-      body.failed.foreach(error => lastFailure = Some(error))
-      body.toOption.filter(KinoStudioClient.hasContent)
-    }.collectFirst { case Some(html) => html }
-
-    content match {
-      case Some(html) => KinoStudioClient.parse(html, cinema, today)
-      case None       =>
-        // NEITHER slug rendered content. That is a dead source, not a venue with
-        // no films — report it as a failure so it surfaces RED on /uptime rather
-        // than white, where it would be indistinguishable from a genuinely
-        // film-dormant venue. Same guard as MsiClient / KinoAwangarda2Client /
-        // KinoPatriaClient.
-        lastFailure.foreach(throw _)
-        throw new IllegalStateException(
-          s"No repertoire content at any of ${KinoStudioClient.PageUrls.mkString(", ")} " +
-          s"— every page rendered without a `${KinoStudioClient.ContentSelector}` block (404 body?)")
-    }
-  }
+  // The first page that actually rendered the CMS content div, read lazily so a healthy in-season page costs one
+  // request ([[KinoStudioClient.firstContent]]).
+  def fetch(): Seq[CinemaMovie] =
+    KinoStudioClient.parse(KinoStudioClient.firstContent(KinoStudioClient.PageUrls.iterator.map(url => Try(HttpRead.page(http, url)))).get,
+      cinema, today)
 }
 
 object KinoStudioClient {
+
+  /** Of the slugs' page reads `attempts`, each read only once the one before it was passed over, the first that
+   *  rendered the CMS content div. MDK moves the cinema between two slugs (`kino-studio` in season,
+   *  `kino-studio-przerwa` over a break) and leaves whichever one is currently dead 404ing -- and the site's "Strona
+   *  nie znaleziona" body carries `ckeditor` elements of its own, so only the content div tells a real page from it.
+   *  NEITHER slug rendering content is a dead source, not a venue with no films: a failure (the last read's error,
+   *  else the missing content's), so it surfaces RED on /uptime rather than white, where it would be
+   *  indistinguishable from a genuinely film-dormant venue. Same guard as MsiClient / KinoAwangarda2Client /
+   *  KinoPatriaClient. */
+  def firstContent(attempts: Iterator[Try[String]]): Try[String] = {
+    val (passedOver, rest) = attempts.span(!_.toOption.exists(hasContent))
+    val failures = passedOver.toVector.flatMap(_.failed.toOption)
+    rest.nextOption().getOrElse(Failure(failures.lastOption.getOrElse(new IllegalStateException(
+      s"No repertoire content at any of ${PageUrls.mkString(", ")} " +
+        s"— every page rendered without a `$ContentSelector` block (404 body?)"))))
+  }
 
   val BaseUrl       = "https://mdk.opole.pl"
   val RepertoireUrl = s"$BaseUrl/kino-studio"

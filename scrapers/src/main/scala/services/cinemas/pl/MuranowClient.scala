@@ -8,7 +8,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
+import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -27,34 +27,55 @@ class MuranowClient(http: HttpFetch, today: => LocalDate
 
   val cinema: Cinema = KinoMuranow
 
+  import MuranowClient.{BaseUrl, RepertoireUrl}
+
+  protected def siteUrl: String = BaseUrl
+
+  def fetch(): Seq[CinemaMovie] = MuranowClient.repertoire(Jsoup.parse(HttpRead.page(http, RepertoireUrl)), today, cinema)
+
+  override val detailGroup: String = "muranow"
+
+  /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
+   *  movie's filmUrl (e.g. `https://kinomuranow.pl/film/<slug>`). None on fetch
+   *  failure so the task stays stale and is retried rather than recording an
+   *  empty result as fresh.
+   *
+   *  A durable 404/410 escapes rather than folding into None, so a page that is
+   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
+    DetailFetchOutcome.page(http, ref).map(MuranowClient.parseDetail)
+}
+
+object MuranowClient {
+
   private val BaseUrl       = "https://kinomuranow.pl"
   private val RepertoireUrl = s"$BaseUrl/repertuar/"
 
   private case class RawSlot(slug: String, title: String, dateTime: LocalDateTime, poster: Option[String], bookingUrl: Option[String])
 
-  protected def siteUrl: String = BaseUrl
+  private def onSite(href: String): String = if (href.startsWith("http")) href else BaseUrl + href
 
-  def fetch(): Seq[CinemaMovie] = {
-    val document  = Jsoup.parse(HttpRead.page(http, RepertoireUrl))
-    val year = MuranowClient.yearFromLabel(Option(document.selectFirst("p.calendar-seance-full__month-label")).map(_.text).getOrElse(""), today.getYear)
+  /** The repertoire page's films, its month label's year placed against `today`'s. */
+  def repertoire(document: Document, today: LocalDate, cinema: Cinema): Seq[CinemaMovie] = {
+    val year = yearFromLabel(Option(document.selectFirst("p.calendar-seance-full__month-label")).map(_.text).getOrElse(""), today.getYear)
 
     val slots = document.select("div.calendar-seance-full__day--filled").asScala.toSeq.flatMap { day =>
-      MuranowClient.dayDate(day, year) match {
+      dayDate(day, year) match {
         case None => Seq.empty[RawSlot]
         case Some(date) =>
           day.select("div.movie-calendar-info").asScala.toSeq.flatMap { info =>
             for {
               _     <- Option(info.selectFirst("div.movie-calendar-info__inner"))  // only a slot with an inner block
               time  <- Option(info.selectFirst("span.movie-calendar-info__date")).map(_.text.trim)
-              dt    <- MuranowClient.parseTime(date, time)
+              dt    <- parseTime(date, time)
               title <- Option(info.selectFirst("h5.movie-calendar-info__title")).map(_.text.trim).filter(_.nonEmpty)
             } yield {
               val expand  = Option(info.selectFirst("div.movie-calendar-info-expand"))
               val thumb   = expand.flatMap(e => Option(e.selectFirst("a.movie-calendar-info-expand__thumb")))
-              val slug    = thumb.map(_.attr("href")).flatMap(MuranowClient.slugOf).getOrElse(title)
+              val slug    = thumb.map(_.attr("href")).flatMap(slugOf).getOrElse(title)
               val poster  = thumb.flatMap(t => Option(t.selectFirst("img[src]"))).flatMap(ScrapeImages.largestImageSource)
               val booking = expand.flatMap(e => Option(e.selectFirst("a[href][class*=c-button-tickets--buy-link]")))
-                              .map(_.attr("href")).filter(_.nonEmpty).map(abs)
+                              .map(_.attr("href")).filter(_.nonEmpty).map(onSite)
               RawSlot(slug, title, dt, poster, booking)
             }
           }
@@ -73,23 +94,6 @@ class MuranowClient(http: HttpFetch, today: => LocalDate
       )
     }
   }
-
-  override val detailGroup: String = "muranow"
-
-  /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
-   *  movie's filmUrl (e.g. `https://kinomuranow.pl/film/<slug>`). None on fetch
-   *  failure so the task stays stale and is retried rather than recording an
-   *  empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(MuranowClient.parseDetail)
-
-  private def abs(href: String): String = if (href.startsWith("http")) href else BaseUrl + href
-}
-
-object MuranowClient {
 
   private val YearPat = """\b(20\d{2})\b""".r
 

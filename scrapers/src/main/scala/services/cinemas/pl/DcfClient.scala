@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
+import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
@@ -42,9 +42,10 @@ class DcfClient(http: HttpFetch
 
   def fetch(): Seq[CinemaMovie] = parseListing()
 
-  private def parseListing(): Seq[CinemaMovie] = {
-    val document = Jsoup.parse(HttpRead.page(http, RepertoireUrl))
+  private def parseListing(): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, RepertoireUrl)))
 
+  /** The repertoire page's films. */
+  private def listing(document: Document): Seq[CinemaMovie] = {
     // A film can repeat under several date sections; each repeat is its own
     // `.film__item` block. Group by the numeric film id so all its slots merge.
     case class Block(filmId: String, title: String, poster: Option[String], slots: Seq[RawSlot])

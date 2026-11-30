@@ -1,10 +1,10 @@
 package services.cinemas.common
 
-import java.time.Clock
+import java.time.LocalDateTime
 
 import scala.concurrent.duration.*
 
-import models.{Cinema, CinemaMovie, VenueClock}
+import models.CinemaMovie
 
 /**
  * Does a scrape that DID return screenings hold none in the next [[Window]]?
@@ -30,10 +30,9 @@ object NearTermProgramme {
   val Window: FiniteDuration = 72.hours
 
   /** Screenings exist, but none from now (on the venue's own clock) until
-   *  [[Window]] from now. An empty listing is not thin — the white bar already
-   *  says it. */
-  def isThin(cinema: Cinema, movies: Seq[CinemaMovie], clock: Clock): Boolean = {
-    val now   = new VenueClock(clock).nowAt(cinema, clock.getZone)
+   *  [[Window]] from now (`now`, the venue's [[models.VenueClock.nowAt]]). An empty listing is not thin — the white bar
+   *  already says it. */
+  def isThin(movies: Seq[CinemaMovie], now: LocalDateTime): Boolean = {
     val until = now.plusSeconds(Window.toSeconds)
     val times = movies.iterator.flatMap(_.showtimes).map(_.dateTime).toSeq
     times.nonEmpty && !times.exists(t => !t.isBefore(now) && t.isBefore(until))

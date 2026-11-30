@@ -290,4 +290,11 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
     // a distributor's entry, its year and runtime not yet known
     KinoheldClient.entryGuessed("MINIONS & MONSTER", Some("Minions 3"), None, None, countries = Seq("Vereinigte Staaten")) shouldBe false
   }
+
+  "KinoheldClient.morePages" should "go on while the last page says so and lists a show, never past an empty one" in {
+    val show = KinoheldClient.Show(KinoheldClient.Film(id = None, title = "Film"), LocalDateTime.of(2026, 11, 5, 20, 0), None, None, Nil)
+    KinoheldClient.morePages(Seq(KinoheldClient.Page(Seq(show), hasMorePages = true))) shouldBe true
+    KinoheldClient.morePages(Seq(KinoheldClient.Page(Seq(show), hasMorePages = true), KinoheldClient.Page(Nil, hasMorePages = true))) shouldBe false
+    KinoheldClient.morePages(Seq(KinoheldClient.Page(Seq(show), hasMorePages = false))) shouldBe false
+  }
 }

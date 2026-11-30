@@ -140,4 +140,15 @@ class KinoStudioClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val error = intercept[IllegalStateException](client.fetch())
     error.getMessage should include ("ckeditor")
   }
+
+  "KinoStudioClient.firstContent" should "take the first page with content, reading no further, else fail with the last error" in {
+    var asked = 0
+    def counted(attempts: scala.util.Try[String]*) = attempts.iterator.map { attempt => asked += 1; attempt }
+    val withContent = scala.util.Success("""<html><body><div class="ckeditor clearfix"></div></body></html>""")
+    KinoStudioClient.firstContent(counted(scala.util.Success("<html>Strona nie znaleziona</html>"), withContent, withContent)) shouldBe withContent
+    asked shouldBe 2
+    val gone = new java.io.IOException("404")
+    KinoStudioClient.firstContent(Iterator(scala.util.Failure(gone), scala.util.Success("<html></html>"))) shouldBe scala.util.Failure(gone)
+    KinoStudioClient.firstContent(Iterator(scala.util.Success("<html></html>"))).failed.get shouldBe an[IllegalStateException]
+  }
 }

@@ -65,13 +65,10 @@ class KinoWarsClient(http: HttpFetch, override val cinema: Cinema = KinoWars) ex
 
   @tailrec
   private def pages(url: String, read: Vector[Document]): Seq[Document] = {
-    val document = Jsoup.parse(HttpRead.page(http, url), BaseUrl)
-    val all      = read :+ document
-    nextPageUrl(document) match {
-      case Some(_) if all.size >= MaxPages =>
-        throw new IllegalStateException(s"$RepertoireUrl did not end after $MaxPages pages")
+    val all = read :+ Jsoup.parse(HttpRead.page(http, url), BaseUrl)
+    followingPage(all) match {
       case Some(next) => pages(next, all)
-      case None       => all
+      case _          => all
     }
   }
 }
@@ -84,6 +81,14 @@ object KinoWarsClient {
   /** A runaway-pagination backstop; the live programme spans two pages. Hitting it
    *  fails the scrape: a programme cut here would have its later pages pruned. */
   private val MaxPages = 10
+
+  /** The page after `read`'s last, if it links one. A programme still linking one after [[MaxPages]] pages fails the
+   *  scrape: cut there, its later pages' films would be pruned. */
+  private def followingPage(read: Seq[Document]): Option[String] =
+    nextPageUrl(read.last).map { next =>
+      if (read.size >= MaxPages) throw new IllegalStateException(s"$RepertoireUrl did not end after $MaxPages pages")
+      next
+    }
 
   /** A screening-day line opens with `DD.MM.YYYY r.`; its `HH:MM` tokens are
    *  that day's shows ("godz. 17:00 i 20:00"). Anchored so a date quoted inside

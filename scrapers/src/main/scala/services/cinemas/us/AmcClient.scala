@@ -118,16 +118,7 @@ class AmcClient(
    *     we are. A FAILURE, so it throws.
    *   - picker present, no day options → the venue simply has nothing on.
    *     EXPECTED DATA, so it returns empty. */
-  def planChunks(): Seq[String] = {
-    val html  = HttpRead.page(http, venueUrl(marketSlug, theatreSlug))
-    val day   = today
-    val dates = AmcParser.parseDates(html)
-      .filter(ScrapeHorizon.includes(day))
-    if (dates.isEmpty && !AmcParser.hasDatePicker(html))
-      throw new IllegalStateException(
-        s"AMC venue page for '$theatreSlug' carried no date picker")
-    dates.map(_.toString)
-  }
+  def planChunks(): Seq[String] = chunksOf(HttpRead.page(http, venueUrl(marketSlug, theatreSlug)), today, theatreSlug)
 
   /** Fetch + parse ONE day's programme. The POST THROWS on failure so ONLY that
    *  day's chunk task reschedules (the per-day retry); the other days are
@@ -143,6 +134,16 @@ object AmcClient {
 
   val SiteUrl  = "https://www.amctheatres.com"
   val GraphUrl = "https://graph.amctheatres.com/"
+
+  /** The venue page's plan on `day`: its date picker's days within the horizon. A page with none in it and no date
+   *  picker either is not a venue page, and fails. */
+  def chunksOf(html: String, day: LocalDate, theatreSlug: String): Seq[String] = {
+    val dates = AmcParser.parseDates(html).filter(ScrapeHorizon.includes(day))
+    if (dates.isEmpty && !AmcParser.hasDatePicker(html))
+      throw new IllegalStateException(
+        s"AMC venue page for '$theatreSlug' carried no date picker")
+    dates.map(_.toString)
+  }
 
   /** A venue's public showtimes page, and the day-list source. */
   def venueUrl(marketSlug: String, theatreSlug: String): String =

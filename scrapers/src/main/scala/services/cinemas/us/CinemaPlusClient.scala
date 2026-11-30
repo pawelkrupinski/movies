@@ -65,8 +65,7 @@ class CinemaPlusClient(
     // The venue page answered, so a later day's page that fails drops only that day and
     // leaves the listing incomplete.
     val others = ListingPages.readMore("cinemaplus-days", days.filterNot(shown.contains), dayUrl(pageUrl, _))(read).toMap
-    val pages  = days.flatMap(day => if (shown.contains(day)) Some(day -> venue) else others.get(day).map(day -> _))
-    toMovies(pages.flatMap { case (day, page) => slots(page, day) }, cinema)
+    toMovies(dayPages(days, shown, venue, others).flatMap(slots(_, _)), cinema)
   }
 
   private def read(url: String): Document =
@@ -87,6 +86,11 @@ object CinemaPlusClient {
     label.filterNot(l => SeatingClasses.contains(l.toLowerCase(java.util.Locale.ROOT))).toList
 
   def dayUrl(pageUrl: String, day: LocalDate): String = s"$pageUrl?date=$day"
+
+  /** Each of `days` with its page, in order: the `venue` page for the day it shows (`shown`), the day's own page
+   *  (`others`) for the rest; a day whose page was not read left out. */
+  def dayPages(days: Seq[LocalDate], shown: Option[LocalDate], venue: Document, others: Map[LocalDate, Document]): Seq[(Document, LocalDate)] =
+    days.flatMap(day => (if (shown.contains(day)) Some(venue) else others.get(day)).map(_ -> day))
 
   private val DayId = """js-(\d{4}-\d{2}-\d{2})""".r
   private val ShowtimeButton = raw"""(?i)^${ScrapeClock.ClockParts}\s*([ap])\.?m?\.?$$""".r

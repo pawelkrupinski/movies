@@ -4,7 +4,7 @@ import java.time.Clock
 
 import scala.util.control.NonFatal
 
-import models.CinemaMovie
+import models.{CinemaMovie, VenueClock}
 import services.UptimeRecorder
 
 /**
@@ -50,19 +50,24 @@ class UptimeRecordingScraper(
           notifyOutcome(ScrapeOutcome.Failure)
           throw t
       }
-    val ms = t0.millis
-    if (result.iterator.map(_.showtimes.size).sum == 0) {
-      monitor.recordEmpty(cinema.displayName, ms)
-      notifyOutcome(ScrapeOutcome.Empty)
-    } else {
-      monitor.recordSuccess(cinema.displayName, ms, thin = NearTermProgramme.isThin(cinema, result, clock))
-      notifyOutcome(ScrapeOutcome.Success)
-    }
+    recorded(UptimeRecordingScraper.outcomeOf(result), t0.millis, NearTermProgramme.isThin(result, new VenueClock(clock).nowAt(cinema, clock.getZone)))
     result
+  }
+
+  /** The answered tick's `outcome` stamped on the monitor -- a success marked `thin` when it held nothing near -- and
+   *  told the listener. */
+  private def recorded(outcome: ScrapeOutcome, ms: Long, thin: Boolean): Unit = {
+    if (outcome == ScrapeOutcome.Empty) monitor.recordEmpty(cinema.displayName, ms)
+    else monitor.recordSuccess(cinema.displayName, ms, thin = thin)
+    notifyOutcome(outcome)
   }
 }
 
 object UptimeRecordingScraper {
+  /** An answered tick's outcome: empty when its films hold no screening, else a success. */
+  def outcomeOf(result: Seq[CinemaMovie]): ScrapeOutcome =
+    if (result.iterator.map(_.showtimes.size).sum == 0) ScrapeOutcome.Empty else ScrapeOutcome.Success
+
   /** Compact `ClassName: message` label (capped at 1000 chars) for the uptime
    *  errors list. A `FallbackHttpFetch` message nests one line per backend
    *  (each repeating the full request URL), so a 200-char cap used to chop

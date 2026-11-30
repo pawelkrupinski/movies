@@ -78,13 +78,9 @@ class KinoprogrammClient(
   /** The film's catalogue page, parsed; an empty detail when it cannot be read. */
   private def filmDetail(filmPath: String): FilmDetail =
     catalogueUrl(filmPath).fold(FilmDetail()) { url =>
-      HttpRead.html(filmPages, url, FilmPageMarker)(body => ReadOutcome.Answered(parseFilmPage(body))) match {
-        case ReadOutcome.Answered(detail) => detail
-        case ReadOutcome.Absent(_)        => FilmDetail()
-        case failed: ReadOutcome.Failed   =>
-          logger.warn(s"kinoprogramm.com film page $url unreadable, serving the grid's fields alone: ${failed.explain}")
-          FilmDetail()
-      }
+      val read = HttpRead.html(filmPages, url, FilmPageMarker)(body => ReadOutcome.Answered(parseFilmPage(body)))
+      if (read.isFailed) logger.warn(s"kinoprogramm.com film page $url unreadable, serving the grid's fields alone: ${read.explain}")
+      read.answered.getOrElse(FilmDetail())
     }
 
   private def weekUrl(weekStart: LocalDate): String = s"$BaseUrl$path?datum=$weekStart"

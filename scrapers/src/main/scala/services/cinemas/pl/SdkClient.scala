@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -28,6 +27,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   private val BaseUrl    = "https://sdk.waw.pl"
   private val ListingUrl = s"$BaseUrl/wydarzenia/rodzaj-wydarzenia/kino"
   private val PageSize   = 11
+  private val MaxStart   = 200
   private val DateTimePat = raw"""(\d{2}\.\d{2}\.\d{4})\s*/\s*\S+\s*/\s*${ScrapeClock.ClockPartsDotted}""".r
 
   private case class Item(title: String, dateTime: LocalDateTime, detailUrl: String, poster: Option[String])
@@ -35,7 +35,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   protected def siteUrl: String = BaseUrl
 
   def fetch(): Seq[CinemaMovie] = {
-    val items = listingPages().flatMap(parseListPage)
+    val items = listingItems()
 
     val details = ListingPages.readMore("sdk-details", items.map(_.detailUrl).distinct, identity[String], timeout = 1.minute) { url =>
       Option(HttpRead.page(http, url)).map(Jsoup.parse)
@@ -63,24 +63,14 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     }
   }
 
-  private def listingPages(): Seq[String] = {
-    val buf = scala.collection.mutable.ListBuffer[String]()
-    var start = 0
-    var more  = true
-    val attempts = Seq.newBuilder[Try[String]]
-    while (more && start <= 200) {
-      val page  = Try(HttpRead.page(http, s"$ListingUrl?start=$start"))
-      attempts += page
-      val html  = page.getOrElse("")
-      val items = parseListPage(html)
-      if (items.isEmpty) more = false
-      else { buf += html; more = items.size >= PageSize; start += PageSize }
-    }
-    // A later page failing ends the walk with what was read; the FIRST failing means
-    // the listing is down, which must fail the scrape rather than read as empty.
-    ListingPages.requireAnyReached(attempts.result())
-    buf.toSeq
-  }
+  /** The listing's items, `?start=` page after page ([[ListingPages.walk]]) until [[moreItems]] ends it. */
+  private def listingItems(): Seq[Item] =
+    ListingPages.walk(page => parseListPage(HttpRead.page(http, s"$ListingUrl?start=${(page - 1) * PageSize}")))(moreItems).flatten
+
+  /** Does another listing page follow `pages`: the last one was full, and the next one's offset is within the
+   *  listing's first 200 items. */
+  private def moreItems(pages: Seq[Seq[Item]]): Boolean =
+    pages.last.size >= PageSize && pages.size * PageSize <= MaxStart
 
   private def parseListPage(html: String): Seq[Item] =
     for {

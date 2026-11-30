@@ -8,6 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import play.api.libs.json.JsObject
 import services.cinemas.common.{ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
@@ -62,15 +63,7 @@ class KinoKreskaClient(
    *  white scrape instead of a red one. Only the envelope's own empty answer (`status: 0`,
    *  no `items`, `allItemsAmount: 0`) is a week with nothing scheduled. */
   def fetch(): Seq[CinemaMovie] =
-    HttpRead.postJsonObject(http, TermsUrl, PostBody, "application/x-www-form-urlencoded") { envelope =>
-      def unexpected(why: String) = ReadOutcome.unexpectedBody(TermsUrl, why, envelope.toString)
-      val total = (envelope \ "allItemsAmount").asOpt[Int]
-      ((envelope \ "status").asOpt[Int], (envelope \ "items").asOpt[String].map(_.trim)) match {
-        case (Some(0), Some(""))   => if (total.contains(0)) ReadOutcome.Answered(Seq.empty) else unexpected(s"no items for $total events")
-        case (Some(0), Some(html)) => ReadOutcome.Answered(parse(html, cinema))
-        case (status, items)       => unexpected(s"not the listing envelope (status $status, items ${items.isDefined})")
-      }
-    }.required
+    HttpRead.postJsonObject(http, TermsUrl, PostBody, "application/x-www-form-urlencoded")(listingOf(_, cinema)).required
 }
 
 object KinoKreskaClient {
@@ -80,6 +73,18 @@ object KinoKreskaClient {
 
   // Percent-encoded form body: filters[category]=Repertuar kinowy, returns only cinema events.
   val PostBody = "offset=0&itemsPerLoading=200&filters%5Bcategory%5D=Repertuar+kinowy&orderBy=&lang=pl"
+
+  /** The terms endpoint's `envelope` read: its listing, the envelope's own empty answer (`status: 0`, no `items`,
+   *  `allItemsAmount: 0`) a week with nothing scheduled, and anything else an unexpected body. */
+  def listingOf(envelope: JsObject, cinema: Cinema): ReadOutcome[Seq[CinemaMovie]] = {
+    def unexpected(why: String) = ReadOutcome.unexpectedBody(TermsUrl, why, envelope.toString)
+    val total = (envelope \ "allItemsAmount").asOpt[Int]
+    ((envelope \ "status").asOpt[Int], (envelope \ "items").asOpt[String].map(_.trim)) match {
+      case (Some(0), Some(""))   => if (total.contains(0)) ReadOutcome.Answered(Seq.empty) else unexpected(s"no items for $total events")
+      case (Some(0), Some(html)) => ReadOutcome.Answered(parse(html, cinema))
+      case (status, items)       => unexpected(s"not the listing envelope (status $status, items ${items.isDefined})")
+    }
+  }
 
   private case class RawSlot(
     title:    String,

@@ -66,14 +66,12 @@ class SystemBiletowyClient(http: HttpFetch, portal: VisualSoftPortal, override v
   protected def fetchUnfiltered(): Seq[CinemaMovie] =
     SystemBiletowyClient.parse(feed(), cinema, portal, titles, filmGroups, institution)
 
+  /** The advanced feed, or -- on an instance that ships no advanced template -- the plain one ([[plainFeedWanted]]). */
   private def feed(): String = {
     val advanced = HttpRead.page(http, SystemBiletowyClient.advancedFeedUrl(portal))
-    if (!SystemBiletowyClient.lacksAdvancedTemplate(advanced)) advanced
-    else if (institution.nonEmpty || filmGroups.nonEmpty)
-      // The plain feed carries no venue or category to scope by, so every record
-      // would be filtered out and the venue would read empty.
-      throw new IllegalStateException(s"${portal.url} has no advanced feed, which ${cinema.displayName}'s scope needs")
-    else HttpRead.page(http, SystemBiletowyClient.basicFeedUrl(portal))
+    if (SystemBiletowyClient.plainFeedWanted(advanced, scoped = institution.nonEmpty || filmGroups.nonEmpty, portal, cinema))
+      HttpRead.page(http, SystemBiletowyClient.basicFeedUrl(portal))
+    else advanced
   }
 }
 
@@ -89,6 +87,16 @@ object SystemBiletowyClient {
   // isn't JSON at all throws here — a failed scrape, not an empty one.
   private[pl] def lacksAdvancedTemplate(json: String): Boolean =
     (Json.parse(json) \ "error").asOpt[String].exists(_.contains("listAdvancedSuccess"))
+
+  /** Whether the `advanced` feed's answer sends the read to the plain feed: when the instance ships no advanced
+   *  template. A venue `scoped` to an institution or film groups cannot take the plain feed -- it carries no venue or
+   *  category to scope by, so every record would be filtered out and the venue would read empty -- and fails. */
+  private[pl] def plainFeedWanted(advanced: String, scoped: Boolean, portal: VisualSoftPortal, cinema: Cinema): Boolean = {
+    val lacking = lacksAdvancedTemplate(advanced)
+    if (lacking && scoped)
+      throw new IllegalStateException(s"${portal.url} has no advanced feed, which ${cinema.displayName}'s scope needs")
+    lacking
+  }
 
   private case class RawSlot(title: String, dateTime: LocalDateTime, booking: Option[String], format: List[String],
                              poster: Option[String], identity: Identity)

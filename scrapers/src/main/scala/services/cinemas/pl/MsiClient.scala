@@ -134,14 +134,8 @@ class MsiClient(
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val (found, namesLabelsFeed) = monthSlots()
-    // Only a portal with screenings is asked for their labels, so a dormant venue
-    // still costs just its month walk.
-    val labels =
-      if (found.isEmpty) EventLabels.Empty
-      else if (!namesLabelsFeed && otherVenueLocations.isEmpty) EventLabels.Empty // a skin with no feed to ask
-      else readLabels()
-    val ownSlots = found.filterNot(slot => slot.eventId.exists(id => labels.locations.getOrElse(id, Nil).exists(otherVenueLocations)))
-    MsiScraper.toMovies(ownSlots.filterNot(slot => isStagedSlot(slot, labels.kinds)), cinema)
+    val labels = if (labelsWanted(found, namesLabelsFeed, otherVenueLocations)) readLabels() else EventLabels.Empty
+    MsiScraper.toMovies(ownFilmSlots(found, labels, otherVenueLocations), cinema)
   }
 
   /** Every month's slots, and whether a month page names the labels feed.
@@ -179,19 +173,8 @@ class MsiClient(
   }
 
   private def readLabels(): EventLabels =
-    HttpRead.jsonObject(http, eventLabelsUrl(baseUrl, mvcPath))(feed => ReadOutcome.Answered(parseEventLabels(feed))) match {
-      case ReadOutcome.Answered(byEvent) => byEvent
-      case unread if otherVenueLocations.nonEmpty =>
-        throw new IllegalStateException(
-          s"${cinema.displayName}: no event labels, so the shared portal cannot be split from ${otherVenueLocations.mkString(", ")}: ${unread.explain}")
-      // Unread labels leave every screening's kind unknown, and an unknown kind
-      // is kept — what the scrape did before it read labels — since dropping a
-      // film costs more than listing a play. Logged, so a portal that stops
-      // serving the feed is seen rather than silently unfiltered.
-      case unread =>
-        logger.info(s"${cinema.displayName}: no event labels, so only titles filter its stage events: ${unread.explain}")
-        EventLabels.Empty
-    }
+    labelsRead(HttpRead.jsonObject(http, eventLabelsUrl(baseUrl, mvcPath))(feed => ReadOutcome.Answered(parseEventLabels(feed))),
+      cinema, otherVenueLocations).fold(unread => { logger.info(unread); EventLabels.Empty }, identity)
 }
 
 object MsiClient {
@@ -242,6 +225,30 @@ object MsiClient {
    *  (the portal's "Lokalizacja" — empty for a single-venue portal). */
   private[cinemas] case class EventLabels(kinds: Map[Long, Seq[String]], locations: Map[Long, Seq[String]])
   private[cinemas] object EventLabels { val Empty: EventLabels = EventLabels(Map.empty, Map.empty) }
+
+  /** Whether the portal's screenings `found` need its event labels: only a portal with screenings is asked, so a
+   *  dormant venue still costs just its month walk, and only one whose month pages name the feed or that shares its
+   *  portal with `otherVenueLocations` (a skin with no feed has nothing to ask). */
+  private def labelsWanted(found: Seq[MsiScraper.RawSlot], namesLabelsFeed: Boolean, otherVenueLocations: Set[String]): Boolean =
+    found.nonEmpty && (namesLabelsFeed || otherVenueLocations.nonEmpty)
+
+  /** The screenings `found` that are this venue's films: none at `otherVenueLocations`, none a staged event. */
+  private def ownFilmSlots(found: Seq[MsiScraper.RawSlot], labels: EventLabels, otherVenueLocations: Set[String]): Seq[MsiScraper.RawSlot] =
+    found.filterNot(slot => slot.eventId.exists(id => labels.locations.getOrElse(id, Nil).exists(otherVenueLocations)))
+      .filterNot(slot => isStagedSlot(slot, labels.kinds))
+
+  /** The labels feed's `outcome`: its labels, or -- unread -- why, logged by the caller. Unread labels leave every
+   *  screening's kind unknown, and an unknown kind is kept -- what the scrape did before it read labels -- since
+   *  dropping a film costs more than listing a play; logged, so a portal that stops serving the feed is seen rather
+   *  than silently unfiltered. A portal shared with `otherVenueLocations` cannot be split without them, and fails. */
+  private def labelsRead(outcome: ReadOutcome[EventLabels], cinema: Cinema, otherVenueLocations: Set[String]): Either[String, EventLabels] =
+    outcome match {
+      case ReadOutcome.Answered(byEvent) => Right(byEvent)
+      case unread if otherVenueLocations.nonEmpty =>
+        throw new IllegalStateException(
+          s"${cinema.displayName}: no event labels, so the shared portal cannot be split from ${otherVenueLocations.mkString(", ")}: ${unread.explain}")
+      case unread => Left(s"${cinema.displayName}: no event labels, so only titles filter its stage events: ${unread.explain}")
+    }
 
   /** The two filters that say what an event is; the others are its audience, price and location. */
   private val KindFilters    = Set("category-filter", "event-details-type-filter")

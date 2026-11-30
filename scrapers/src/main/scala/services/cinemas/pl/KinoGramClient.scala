@@ -36,11 +36,14 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
   def fetch(): Seq[CinemaMovie] = {
     val body = Json.obj("query" -> Query).toString
     // A failed POST propagates: swallowed into `{}` it read as a venue with no screenings.
-    val json = Json.parse(HttpRead.postPage(http, ApiUrl, body, "application/json"))
-    val screenings = (json \ "data" \ "getScreeningList").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+    listing(Json.parse(HttpRead.postPage(http, ApiUrl, body, "application/json")))
+  }
 
-    screenings.groupBy(s => (s \ "movie" \ "id").asOpt[String].getOrElse("")).toSeq.flatMap { case (movieId, group) =>
-      if (movieId.isEmpty) None else movieOf(group).filter(_.showtimes.nonEmpty)
+  /** The screening list's films, one per linked movie that has a showtime. */
+  private def listing(json: JsValue): Seq[CinemaMovie] = {
+    val screenings = (json \ "data" \ "getScreeningList").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+    screenings.groupBy(s => (s \ "movie" \ "id").asOpt[String].getOrElse("")).toSeq.flatMap { (movieId, group) =>
+      Option.when(movieId.nonEmpty)(group).flatMap(movieOf).filter(_.showtimes.nonEmpty)
     }
   }
 

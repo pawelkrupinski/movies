@@ -40,13 +40,8 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
   override def sourceUrl: Option[String] = Some(BaseUrl)
 
   def fetch(): Seq[CinemaMovie] = {
-    val main  = HttpRead.page(http, s"$BaseUrl/")
-    val nonce = NoncePat.findFirstMatchIn(main).map(_.group(1)).getOrElse("")
-    val dates = DatePat.findAllMatchIn(main).map(_.group(1)).toSeq.distinct
-    if (nonce.isEmpty || dates.isEmpty) return Seq.empty
-
-    val slots = ListingPages.readMore("kino-kultura-days", dates, (d: String) => s"$PostersUrl?ajax=1&u_time=$nonce&rep_date=$d")(HttpRead.page(http, _))
-      .flatMap { case (_, page) => parseDay(page) }
+    val days  = dayUrls(HttpRead.page(http, s"$BaseUrl/"))
+    val slots = ListingPages.readMore("kino-kultura-days", days, identity[String])(HttpRead.page(http, _)).map(_._2).flatMap(parseDay)
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, Some(s.booking), s.room, Nil),
       distinctBy = s => (s.dateTime, s.room), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
@@ -59,6 +54,13 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
       )
     }
   }
+
+  /** Each programme day's poster-page URL, as the main page's posters script names them under its nonce: none when it
+   *  names no nonce or no day. */
+  private def dayUrls(main: String): Seq[String] =
+    NoncePat.findFirstMatchIn(main).map(_.group(1)).filter(_.nonEmpty).toSeq.flatMap { nonce =>
+      DatePat.findAllMatchIn(main).map(_.group(1)).toSeq.distinct.map(date => s"$PostersUrl?ajax=1&u_time=$nonce&rep_date=$date")
+    }
 
   private def parseDay(html: String): Seq[RawSlot] = {
     val document = Jsoup.parse(html)

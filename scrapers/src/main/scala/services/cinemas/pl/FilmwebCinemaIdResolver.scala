@@ -49,23 +49,28 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
   private def readTowns(): Seq[FilmwebTown] = parseTowns(HttpRead.page(http, TownsUrl))
 
   private def resolveOver(towns: Seq[FilmwebTown], cityFilter: Set[String]): Seq[Resolution] = {
-    val cinemas = City.all
+    val cinemas  = venueTowns(cityFilter)
+    val townIds  = towns.groupMap(_.name)(_.id)
+    val listings = new ConcurrentHashMap[Int, Seq[FilmwebCinema]]()
+    BoundedParallel.foreach("filmweb-town-cinemas", cinemas.flatMap((_, towns) => idsOf(townIds, towns)).distinct, MaxConcurrent) { id =>
+      Try(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
+    }
+    resolutions(cinemas, townIds, listings.asScala.toMap)
+  }
+
+  /** Every modelled Polish cinema (in the cities `cityFilter` names, every city when empty) with the towns it sits in. */
+  private def venueTowns(cityFilter: Set[String]): Seq[(Cinema, Seq[String])] =
+    City.all
       .filter(c => c.country == Country.Poland && (cityFilter.isEmpty || cityFilter(c.slug)))
       .flatMap(city => city.cinemas.map(cinema => cinema -> city.townsOf(cinema)))
 
-    val townIds: Map[String, Seq[Int]] = towns.groupMap(_.name)(_.id)
-    def idsOf(towns: Seq[String]): Seq[Int] = towns.flatMap(townIds.getOrElse(_, Nil)).distinct
+  /** Filmweb's ids of the `towns` named, by `townIds`. */
+  private def idsOf(townIds: Map[String, Seq[Int]], towns: Seq[String]): Seq[Int] = towns.flatMap(townIds.getOrElse(_, Nil)).distinct
 
-    val listings = new ConcurrentHashMap[Int, Seq[FilmwebCinema]]()
-    BoundedParallel.foreach("filmweb-town-cinemas", cinemas.flatMap((_, towns) => idsOf(towns)).distinct, MaxConcurrent) { id =>
-      Try(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
-    }
-    val listingOf = listings.asScala
-
-    cinemas.map { (cinema, towns) =>
-      resolveOne(cinema, idsOf(towns).flatMap(listingOf.getOrElse(_, Nil)).distinctBy(_.id))
-    }
-  }
+  /** Each of `cinemas` resolved against the listings (`listingOf`, by town id) of its towns. */
+  private def resolutions(cinemas: Seq[(Cinema, Seq[String])], townIds: Map[String, Seq[Int]],
+                          listingOf: Map[Int, Seq[FilmwebCinema]]): Seq[Resolution] =
+    cinemas.map((cinema, towns) => resolveOne(cinema, idsOf(townIds, towns).flatMap(listingOf.getOrElse(_, Nil)).distinctBy(_.id)))
 
   /** Override first, else fuzzy-match against this cinema's towns' listings. */
   def resolveOne(cinema: Cinema, listing: Seq[FilmwebCinema]): Resolution =

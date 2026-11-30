@@ -8726,6 +8726,9 @@ services.cinemas.common.FilmDetail$
 services.cinemas.common.FilmPageCard
 services.cinemas.common.FilmPageCard$
 services.cinemas.common.FirstAnsweringScraper
+services.cinemas.common.FirstAnsweringScraper$
+services.cinemas.common.FirstAnsweringScraper$$anon$1
+services.cinemas.common.FirstAnsweringScraper$$anon$2
 services.cinemas.common.FlicksClient
 services.cinemas.common.FlicksClient$
 services.cinemas.common.FlicksDayPage

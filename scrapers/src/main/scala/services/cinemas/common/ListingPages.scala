@@ -2,8 +2,9 @@ package services.cinemas.common
 
 import java.util.concurrent.TimeoutException
 
+import scala.annotation.tailrec
 import scala.concurrent.duration.*
-import scala.util.{Failure, Try}
+import scala.util.{Failure, Success, Try}
 
 import tools.ParallelDetailFetch
 
@@ -55,6 +56,37 @@ object ListingPages {
                         (read: String => P): Seq[T] = {
     val first = read(urlOf(1))
     items(first) ++ readMore(label, 2 to pageCount(first), urlOf)(read).flatMap { case (_, page) => items(page) }
+  }
+
+  /** A listing read page after page, each page number's page (`read`) answered before the next is asked, until
+   *  `more`, over every page read so far, says they end it. Page 1 failing fails the scrape -- the source answered
+   *  nothing; a later page failing ends the walk with the pages before it, reported ([[reportFailed]]): the listing
+   *  is incomplete. Whether another page follows is `more`'s decision over pages already read, never the reading's. */
+  def walk[P](read: Int => P)(more: Seq[P] => Boolean): Seq[P] = {
+    @tailrec
+    def from(number: Int, pages: Vector[P]): Vector[P] =
+      Try(read(number)) match {
+        case Success(page) =>
+          val all = pages :+ page
+          if (more(all)) from(number + 1, all) else all
+        case Failure(failure) if number == 1 => throw failure
+        case failed                          => reportFailed(Seq(failed)); pages
+      }
+    from(1, Vector.empty)
+  }
+
+  /** A listing read WHOLE, page after page like [[walk]], or not at all: any page failing fails the scrape (a
+   *  programme cut short would have its later pages' films pruned), and so does one that still has `more` after
+   *  `maxPages` -- a feed ignoring its paging, never a programme -- failing with `runaway`. */
+  def walkWhole[P](maxPages: Int, runaway: => String)(read: Int => P)(more: Seq[P] => Boolean): Seq[P] = {
+    @tailrec
+    def from(number: Int, pages: Vector[P]): Vector[P] = {
+      val all = pages :+ read(number)
+      if (!more(all)) all
+      else if (number >= maxPages) throw new IllegalStateException(runaway)
+      else from(number + 1, all)
+    }
+    from(1, Vector.empty)
   }
 
   /** Pages that only ENRICH films the listing already holds — a release year, a poster, an

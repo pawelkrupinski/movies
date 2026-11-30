@@ -97,38 +97,31 @@ class EkobiletClient(
   // `title<US>detailUrl` because the title (tags and all) comes from the listing, not
   // the detail page.
   def planChunks(): Seq[String] = {
-    val landing    = HttpRead.page(http, s"$BaseUrl/$slug")
-    val chronoRows = parseChronoRows(landing, today)
-    if (chronoRows.nonEmpty)
-      chronoRows.map { case (title, dateTime, booking) =>
-        s"$ChronoMarker$title$KeySep$dateTime$KeySep${booking.getOrElse("")}"
-      }
-    else {
-      // Per-date discovery is best-effort — a failed day just contributes no films —
-      // unless every day failed: then the strip is down, and the landing alone (often
-      // today's films only, or none) must not read as the venue's whole programme.
-      val days = availableDates(landing).map(d => Try(parseLanding(HttpRead.page(http, s"$BaseUrl/$slug?date=$d"))))
-      ListingPages.requireAnyReached(days)
-      val films = (parseLanding(landing) ++ days.flatMap(_.getOrElse(Nil))).distinctBy(_._2)
-      films.map { case (title, url) => s"$title$KeySep$url" }
-    }
+    val landing = HttpRead.page(http, s"$BaseUrl/$slug")
+    val chrono  = chronoKeys(landing, today)
+    if (chrono.nonEmpty) chrono else cardGridKeys(landing)
+  }
+
+  /** The card-grid skin's plan: the landing's films and each listed date's. Per-date discovery is best-effort -- a
+   *  failed day just contributes no films -- unless every day failed: then the strip is down, and the landing alone
+   *  (often today's films only, or none) must not read as the venue's whole programme. */
+  private def cardGridKeys(landing: String): Seq[String] = {
+    val days = availableDates(landing).map(d => Try(parseLanding(HttpRead.page(http, s"$BaseUrl/$slug?date=$d"))))
+    ListingPages.requireAnyReached(days)
+    filmKeys(landing, days.flatMap(_.toOption))
   }
 
   /** Either a chrono-row showtime (already fully known — no fetch) or one
    *  card-grid film's detail page → its showtimes. A throw reschedules just this
    *  chunk. */
   def fetchChunk(key: String): Seq[CinemaMovie] =
-    if (key.startsWith(ChronoMarker)) {
-      val Array(rawTitle, dateTime, booking) = key.stripPrefix(ChronoMarker).split(KeySep.toString, 3)
-      Seq(film(rawTitle, None, Seq(Showtime(LocalDateTime.parse(dateTime), Option(booking).filter(_.nonEmpty)))))
-    } else {
-      val i        = key.indexOf(KeySep)
-      val rawTitle = key.substring(0, i)
-      val url      = key.substring(i + 1)
-      val showtimes = parseShowtimes(HttpRead.page(http, url), today)
-      if (showtimes.isEmpty) Seq.empty
-      else Seq(film(rawTitle, Some(url), showtimes))
-    }
+    chunkOf(key).fold(
+      (rawTitle, showtime) => Seq(film(rawTitle, None, Seq(showtime))),
+      (rawTitle, url) => filmOf(rawTitle, url, parseShowtimes(HttpRead.page(http, url), today)).toSeq)
+
+  /** A card-grid film's row, when its detail page lists a showtime. */
+  private def filmOf(rawTitle: String, url: String, showtimes: Seq[Showtime]): Option[CinemaMovie] =
+    Option.when(showtimes.nonEmpty)(film(rawTitle, Some(url), showtimes))
 
   /** One film's row off its listing title as the venue typed it: the tags peeled
    *  off (see [[EkobiletClient.parseTitle]]), the version stamped on every
@@ -166,6 +159,25 @@ object EkobiletClient {
    *  card-grid `title$KeySep$detailUrl` key without a fetch. A start-of-text
    *  control character never appears in a real title. */
   private val ChronoMarker = "\u0002"
+
+  /** The chrono-row skin's plan off the `landing`: one self-contained chunk per showtime -- none when the landing is
+   *  the card-grid skin. */
+  private[cinemas] def chronoKeys(landing: String, today: LocalDate): Seq[String] =
+    parseChronoRows(landing, today).map((title, dateTime, booking) => s"$ChronoMarker$title$KeySep$dateTime$KeySep${booking.getOrElse("")}")
+
+  /** The card-grid skin's plan: one chunk per film the `landing` or a dated page (`days`) lists, by its detail URL. */
+  private[cinemas] def filmKeys(landing: String, days: Seq[Seq[(String, String)]]): Seq[String] =
+    (parseLanding(landing) ++ days.flatten).distinctBy(_._2).map((title, url) => s"$title$KeySep$url")
+
+  /** A chunk key read back: a chrono-row's title and showtime (Left), or a card-grid film's title and detail URL. */
+  private[cinemas] def chunkOf(key: String): Either[(String, Showtime), (String, String)] =
+    if (key.startsWith(ChronoMarker)) {
+      val Array(rawTitle, dateTime, booking) = key.stripPrefix(ChronoMarker).split(KeySep.toString, 3)
+      Left(rawTitle -> Showtime(LocalDateTime.parse(dateTime), Option(booking).filter(_.nonEmpty)))
+    } else {
+      val i = key.indexOf(KeySep)
+      Right(key.substring(0, i) -> key.substring(i + 1))
+    }
 
   /** A listing title as the venue typed it, whitespace collapsed. The tags stay
    *  on until [[parseTitle]], which needs them for the format and the rating. */

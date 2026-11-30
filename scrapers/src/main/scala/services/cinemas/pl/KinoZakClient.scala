@@ -54,28 +54,30 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
     // the Seans block for the real times. Single cards are already complete.
     // The same detail HTML also carries the `reż. …` credits line, so we read
     // the director and production year out of it in that one fetch.
-    val detailUrls = cards.filter(_.listingTimes.isEmpty).map(_.detailUrl).distinct
-    val detailByUrl =
-      if (detailUrls.isEmpty) Map.empty[String, Detail]
-      else ListingPages.readMore("kino-zak-details", detailUrls, identity, timeout = 1.minute) { url =>
-        Option(HttpRead.page(http, url)).map(parseDetail).getOrElse(Detail.empty)
-      }.toMap
+    val detailUrls  = cards.filter(_.listingTimes.isEmpty).map(_.detailUrl).distinct
+    val detailByUrl = ListingPages.readMore("kino-zak-details", detailUrls, identity, timeout = 1.minute) { url =>
+      Option(HttpRead.page(http, url)).map(parseDetail).getOrElse(Detail.empty)
+    }.toMap
+    movies(cards, detailByUrl, today)
+  }
 
+  /** The listing's films: each card's showtimes -- its own listing hours, else its detail page's Seans block -- with
+   *  the detail page's director and year; a card with no showtime left out. */
+  private def movies(cards: Seq[Card], detailByUrl: Map[String, Detail], day: LocalDate): Seq[CinemaMovie] =
     cards.flatMap { c =>
       val detail = detailByUrl.getOrElse(c.detailUrl, Detail.empty)
       val showtimes =
         if (c.listingTimes.nonEmpty)
-          c.listingTimes.flatMap(t => slotsFor(Seq(c.day -> c.month), t))
+          c.listingTimes.flatMap(t => slotsFor(Seq(c.day -> c.month), t, day))
         else
-          detail.seans.flatMap(seg => slotsFor(seg.days.map(d => d -> seg.month), seg.time))
+          detail.seans.flatMap(seg => slotsFor(seg.days.map(d => d -> seg.month), seg.time, day))
 
       val sorted = showtimes
         .map(dt => Showtime(dt, Some(c.detailUrl)))
         .distinctBy(s => (s.dateTime, s.bookingUrl))
         .sortBy(_.dateTime)
 
-      if (sorted.isEmpty) None
-      else Some(CinemaMovie(
+      Option.when(sorted.nonEmpty)(CinemaMovie(
         movie     = Movie(c.title, releaseYear = detail.year),
         cinema    = cinema,
         posterUrl = c.poster,
@@ -84,13 +86,12 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
         showtimes = sorted
       ))
     }.sortBy(_.movie.title)
-  }
 
   /** Resolve (day, month) pairs at one time into `LocalDateTime`s, inferring
-   *  the year from `today`. */
-  private def slotsFor(days: Seq[(Int, Int)], time: LocalTime): Seq[LocalDateTime] =
-    days.flatMap { case (day, month) =>
-      ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingMonthDate(_, today)).map(LocalDateTime.of(_, time))
+   *  the year from `day`, today. */
+  private def slotsFor(days: Seq[(Int, Int)], time: LocalTime, day: LocalDate): Seq[LocalDateTime] =
+    days.flatMap { case (dayOfMonth, month) =>
+      ScrapeDates.monthDay(dayOfMonth, month).flatMap(ScrapeDates.upcomingMonthDate(_, day)).map(LocalDateTime.of(_, time))
     }
 
   // ── Listing ─────────────────────────────────────────────────────────────

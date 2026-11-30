@@ -8,6 +8,7 @@ import scala.util.Try
 
 import com.github.benmanes.caffeine.cache.{AsyncCache, Expiry, Ticker}
 import play.api.libs.json.*
+import services.cinemas.common.ListingPages
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -72,25 +73,9 @@ class BiletynaNationalFeed(http: HttpFetch, halls: Set[BiletynaPlacePage], loadO
   private def ours(page: Seq[JsValue]): Seq[(HallPath, JsValue)] =
     page.flatMap(r => (r \ "v2_hall_seo_url").asOpt[String].map(HallPath(_)).filter(wanted).map(_ -> r))
 
-  private def load(): Map[HallPath, Vector[JsValue]] = {
-    // The walk ends on a page shorter than the page size. If the server served fewer per page
-    // than `ipp` asked — a clamp — the FIRST page is already short, and stopping there kept a
-    // slice of the country as the whole of it. So a short first page is checked against the
-    // second: anything there means the server's own page size is the first page's.
-    val first           = records(1)
-    lazy val secondPage = records(2)
-    val pageSize        = if (first.size < PageSize && first.nonEmpty && secondPage.nonEmpty) first.size else PageSize
-    def recordsOn(feedPage: Int) = if (feedPage == 2) secondPage else records(feedPage)
-    @annotation.tailrec
-    def fetchFrom(feedPage: Int, page: Seq[JsValue], acc: Vector[(HallPath, JsValue)]): Vector[(HallPath, JsValue)] = {
-      val merged = acc ++ ours(page)
-      if (page.size < pageSize) merged
-      else if (feedPage >= MaxPages)
-        throw new IllegalStateException(s"biletyna's national event feed did not end after $MaxPages pages of $pageSize")
-      else fetchFrom(feedPage + 1, recordsOn(feedPage + 1), merged)
-    }
-    fetchFrom(1, first, Vector.empty).groupMap(_._1)(_._2)
-  }
+  private def load(): Map[HallPath, Vector[JsValue]] =
+    ListingPages.walkWhole(MaxPages, s"biletyna's national event feed did not end after $MaxPages pages")(records)(morePages)
+      .flatMap(ours).toVector.groupMap(_._1)(_._2)
 }
 
 object BiletynaNationalFeed {
@@ -103,8 +88,20 @@ object BiletynaNationalFeed {
   val FailureHold: FiniteDuration = 5.minutes
 
   // 16,254 events in 7 pages; the ceiling is headroom, not a guess at growth.
-  private[pl] val PageSize = 2500
+  val PageSize = 2500
   private val MaxPages     = 20
+
+  /** Does another feed page follow `pages`: the last one is full. The walk ends on a page shorter than the page size;
+   *  if the server served fewer per page than `ipp` asked -- a clamp -- the FIRST page is already short, and stopping
+   *  there kept a slice of the country as the whole of it. So a short first page is checked against the second:
+   *  anything there means the server's own page size is the first page's. */
+  def morePages(pages: Seq[Seq[JsValue]]): Boolean = pages match {
+    case Seq(first) => first.nonEmpty
+    case _ =>
+      val (first, second) = (pages.head, pages(1))
+      val pageSize = if (first.size < PageSize && first.nonEmpty && second.nonEmpty) first.size else PageSize
+      pages.last.size >= pageSize
+  }
 
   def pageUrl(feedPage: Int): String = s"https://biletyna.pl/ajax/events?ipp=$PageSize&page=$feedPage"
 

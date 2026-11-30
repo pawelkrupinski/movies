@@ -24,21 +24,24 @@ class FirstAnsweringScraper(sources: Seq[CinemaScraper]) extends DelegatingCinem
   override def scrapeHosts: Set[String] = sources.flatMap(_.scrapeHosts).toSet
 
   def fetch(): Seq[CinemaMovie] = {
-    val attempts = sources.iterator.map(source => ListingReads.during(Try(source.fetch())))
-    var firstEmpty: Option[(Seq[CinemaMovie], ListingReads)] = None
-    var firstError: Option[Throwable] = None
-    while (attempts.hasNext) {
-      attempts.next() match {
-        case (Success(movies), reads) if movies.exists(_.showtimes.nonEmpty) =>
-          reads.failed.foreach(ListingReads.pageFailed)
-          return movies
-        case (Success(movies), reads) => if (firstEmpty.isEmpty) firstEmpty = Some((movies, reads))
-        case (Failure(t), _)          => if (firstError.isEmpty) firstError = Some(t)
-      }
-    }
-    firstEmpty match {
-      case Some((movies, reads)) => reads.failed.foreach(ListingReads.pageFailed); movies
-      case None                  => throw firstError.get
+    val (movies, reads) =
+      FirstAnsweringScraper.answer(sources.iterator.map(source => ListingReads.during(Try(source.fetch())))).fold(throw _, identity)
+    reads.failed.foreach(ListingReads.pageFailed)
+    movies
+  }
+}
+
+object FirstAnsweringScraper {
+
+  /** The chain's answer from its sources' `attempts`, each one read only once every source before it was passed over:
+   *  the first listing a showtime; else, when none does, the first that answered at all (the venue is dark
+   *  everywhere); else -- every source threw -- the first source's error. */
+  def answer(attempts: Iterator[(Try[Seq[CinemaMovie]], ListingReads)]): Either[Throwable, (Seq[CinemaMovie], ListingReads)] = {
+    val (passedOver, rest) = attempts.span { case (attempt, _) => !attempt.toOption.exists(_.exists(_.showtimes.nonEmpty)) }
+    val seen = passedOver.toVector
+    rest.nextOption().orElse(seen.collectFirst { case answered @ (Success(_), _) => answered }) match {
+      case Some((attempt, reads)) => attempt.map(_ -> reads).toEither
+      case None                   => Left(seen.collectFirst { case (Failure(error), _) => error }.get)
     }
   }
 }

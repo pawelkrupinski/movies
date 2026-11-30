@@ -109,4 +109,25 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
       wrapped.fetchWithSource().complete shouldBe false
     } finally pool.shutdown()
   }
+
+  "ListingPages.walk" should "read page after page until the pages read say they end, each decided over pages already read" in {
+    val asked = scala.collection.mutable.ListBuffer.empty[Int]
+    val (pages, reads) = ListingReads.during(ListingPages.walk { number => asked += number; number }(_.size < 3))
+    pages shouldBe Seq(1, 2, 3)
+    asked.toList shouldBe List(1, 2, 3)
+    reads.complete shouldBe true
+  }
+
+  it should "end at a later page that failed, the listing incomplete, and fail the scrape when page 1 did" in {
+    val (pages, reads) = ListingReads.during(ListingPages.walk(number => if (number == 2) throw down else number)(_ => true))
+    pages shouldBe Seq(1)
+    reads.failed shouldBe Seq(down)
+    an[IOException] should be thrownBy ListingPages.walk[Int](_ => throw down)(_ => true)
+  }
+
+  "ListingPages.walkWhole" should "read until the pages end, fail on any page failing, and fail a walk past its cap" in {
+    ListingPages.walkWhole(5, "runaway")(identity)(_.size < 3) shouldBe Seq(1, 2, 3)
+    an[IOException] should be thrownBy ListingPages.walkWhole(5, "runaway")(number => if (number == 2) throw down else number)(_ => true)
+    the[IllegalStateException] thrownBy ListingPages.walkWhole(2, "runaway")(identity)(_ => true) should have message "runaway"
+  }
 }

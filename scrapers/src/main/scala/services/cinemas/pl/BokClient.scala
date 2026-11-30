@@ -51,24 +51,23 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
 
     // Fetch every day page (today's is the listing we already have); parse the
     // showing cards on each into per-slug, per-day screenings.
-    val dayHtml = listing :: days.tail.map { case (_, url) =>
-      Try(HttpRead.page(http, url)).toOption.getOrElse("")
-    }
-    val showings: Seq[DayShowing] =
-      days.map(_._1).zip(dayHtml).flatMap { case (date, html) => showingsOn(html, date) }
-
-    val slugs = showings.map(_.slug).distinct
-
+    val dayHtml = listing :: days.tail.map(day => Try(HttpRead.page(http, day._2)).toOption.getOrElse(""))
+    val showings = showingsOf(days.map(_._1), dayHtml)
+    val slugs    = showings.map(_.slug).distinct
     val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = 1.minute) { url =>
       Option(HttpRead.page(http, url))
     }.toMap
+    movies(showings, slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap)
+  }
 
-    val details = slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap
-    // Biletyna booking links live on the detail page's `movieshow-list` blocks,
-    // keyed by their date+time — match each day-page screening to its link.
-    val bookings = details.map { case (slug, detail) => slug -> detail.toSeq.flatMap(detailBookings).toMap }
+  /** The showing cards of each day page, `dates` paired with `dayHtml` in order, as per-slug, per-day screenings. */
+  private def showingsOf(dates: Seq[LocalDate], dayHtml: Seq[String]): Seq[DayShowing] =
+    dates.zip(dayHtml).flatMap((date, html) => showingsOn(html, date))
 
-    // One CinemaMovie per slug, showtimes aggregated across the week.
+  /** One CinemaMovie per slug, showtimes aggregated across the week, each matched to the Biletyna booking link its
+   *  film's detail page (`details`) files under its date and time on the `movieshow-list` blocks. */
+  private def movies(showings: Seq[DayShowing], details: Map[String, Option[Document]]): Seq[CinemaMovie] = {
+    val bookings = details.map((slug, detail) => slug -> detail.toSeq.flatMap(detailBookings).toMap)
     SlotsToMovies.foldBlocks(showings, _.slug, s => s.dateTimes.map(dt => Showtime(dt, bookings(s.slug).get(dt))),
       distinctBy = _.dateTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
       buildMovie(slug, group, details(slug), showtimes)

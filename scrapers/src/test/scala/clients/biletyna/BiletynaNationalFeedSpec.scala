@@ -142,4 +142,16 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     awaitRead()
     http.gets.count(_ == BiletynaNationalFeed.pageUrl(1)) shouldBe 2
   }
+
+  "BiletynaNationalFeed.morePages" should "go on past a full page, check a short first page against the second, and stop on a short one" in {
+    def page(size: Int) = Seq.fill(size)(play.api.libs.json.JsNull)
+    val full = BiletynaNationalFeed.PageSize
+    BiletynaNationalFeed.morePages(Seq(page(full))) shouldBe true
+    BiletynaNationalFeed.morePages(Seq(page(0))) shouldBe false
+    BiletynaNationalFeed.morePages(Seq(page(3))) shouldBe true                     // a clamp? ask the second
+    BiletynaNationalFeed.morePages(Seq(page(3), page(3))) shouldBe true            // the server's page size is 3
+    BiletynaNationalFeed.morePages(Seq(page(3), page(2))) shouldBe false
+    BiletynaNationalFeed.morePages(Seq(page(3), page(0))) shouldBe false           // no clamp: the country is that short
+    BiletynaNationalFeed.morePages(Seq(page(full), page(full - 1))) shouldBe false
+  }
 }

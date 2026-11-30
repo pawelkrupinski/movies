@@ -52,18 +52,19 @@ class KinoTatryClient(
   def fetch(): Seq[CinemaMovie] = {
     // The homepage IS the listing: a failed fetch fails the scrape (red), not an empty one.
     val cards = parseHomepage(HttpRead.page(http, HomepageUrl), today, cinema)
-    if (cards.isEmpty) return Seq.empty
-
-    val detailUrls = cards.flatMap(_.filmUrl).distinct
     // A detail page carries only the release year: one that fails drops no film.
-    val yearByUrl = ListingPages.readEnrichment("kino-tatry-detail", detailUrls, identity, timeout = 1.minute) { url =>
+    val years = ListingPages.readEnrichment("kino-tatry-detail", cards.flatMap(_.filmUrl).distinct, identity, timeout = 1.minute) { url =>
       yearOf(HttpRead.page(http, url))
-    }.flatMap { case (url, attempt) => attempt.toOption.map(url -> _) }.toMap
+    }
+    withYears(cards, years.flatMap((url, attempt) => attempt.toOption.map(url -> _)).toMap)
+  }
+
+  /** The homepage's `cards`, each with the release year its detail page states. */
+  private def withYears(cards: Seq[CinemaMovie], yearByUrl: Map[String, Option[Int]]): Seq[CinemaMovie] =
     cards.map { card =>
       val year = card.filmUrl.flatMap(yearByUrl.getOrElse(_, None))
       card.copy(movie = card.movie.copy(releaseYear = year))
     }
-  }
 }
 
 object KinoTatryClient {
