@@ -16,6 +16,7 @@ from harness import cli_harness  # noqa: E402
 from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
 from governor.jvm_gate import SLOT_FD, FileLock, Governor, Host, JvmGate, gov_job, lock_busy, whole  # noqa: E402
 from governor.jvm_memory import Clock, MemoryGate, SlotWait  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOLD = ("import os, sys; sys.path.insert(0, sys.argv[1]); from governor.jvm_gate import FileLock; "
@@ -53,6 +54,18 @@ class GrantingCommands(FakeCommands):
         return super().status(argv, pass_fds, quiet, out_to_err)
 
 
+class SweptDisk(LocalDisk):
+    """The real disk, where another admitter's sweep removes each file just before this process does."""
+
+    def __init__(self) -> None:
+        self.removed: List[str] = []
+
+    def remove(self, path: str) -> None:
+        os.remove(path)  # the sweep's
+        self.removed.append(path)
+        super().remove(path)
+
+
 class Case(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory(prefix="jvm-gate-")
@@ -69,12 +82,23 @@ class Case(unittest.TestCase):
         except OSError:
             pass
 
-    def gate(self, commands: Optional[FakeCommands] = None, system: str = "Darwin") -> JvmGate:
+    def governed(self) -> str:
+        """The case governed: an agentctl the gate can run (its commands answered by a FakeCommands), tickets in the
+        work directory; the agentctl's path."""
+        agentctl = os.path.join(self.work, "agentctl")
+        with open(agentctl, "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(agentctl, 0o755)
+        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOVERNOR_BIN": agentctl, "AGENTCTL_GOV_DIR": self.work})
+        return agentctl
+
+    def gate(self, commands: Optional[FakeCommands] = None, system: str = "Darwin",
+             files: Optional[Files] = None) -> JvmGate:
         host = Host(self.env, os.getpid(), system, self.work, lambda: self.work, self.said.append)
         governor = Governor(host, commands or FakeCommands())
         memory = MemoryGate(self.env, Clock(lambda _s: None), self.said.append, lambda: False, system)
         slots = os.path.join(self.work, "slots")
-        return JvmGate(host, governor, memory, SlotWait(memory, slots), slots, lambda: own_tree_meter(0.1))
+        return JvmGate(host, governor, memory, SlotWait(memory, slots), slots, lambda: own_tree_meter(0.1), files)
 
     def holder(self, path: str) -> "subprocess.Popen[str]":
         """Another process that takes the lock file and holds it until killed; its first line says whether it took it."""
@@ -141,12 +165,8 @@ class SlotsTest(Case):
 
 class GovernorTest(Case):
     def test_a_ticket_is_admitted_as_the_shell_gate_asks_for_it(self) -> None:
-        agentctl = os.path.join(self.work, "agentctl")
-        with open(agentctl, "w") as f:
-            f.write("#!/bin/sh\n")
-        os.chmod(agentctl, 0o755)
-        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOVERNOR_BIN": agentctl, "AGENTCTL_GOV_DIR": self.work,
-                         "KINOWO_GOV_CLASS": "check", "PWD": "/here"})
+        agentctl = self.governed()
+        self.env.update({"KINOWO_GOV_CLASS": "check", "PWD": "/here"})
         commands = FakeCommands()
         gate = self.gate(commands)
         self.env["KINOWO_GOV_JOB"] = "keeper"
@@ -166,6 +186,18 @@ class GovernorTest(Case):
         self.assertEqual(f"[tool] the governor ({agentctl} gov admit) failed: starting without a ticket", self.said[-1])
         self.assertEqual([], os.listdir(self.env["AGENTCTL_GOV_DIR"]), "a refused ticket's file removed")
 
+    def test_a_core_given_back_after_a_sweep_removed_its_ticket_is_no_error(self) -> None:
+        self.governed()
+        disk = SweptDisk()
+        gate = self.gate(FakeCommands(), files=Files(disk, self.work))
+        held = gate.core_try("pool", "tests")
+        assert held is not None
+        gate.core_give(held)  # the sweep removed the file first: FileNotFoundError before the fix
+        self.assertEqual([held[1]], disk.removed)
+        self.assertFalse(os.path.exists(held[1]))
+        with self.assertRaises(OSError):
+            os.fstat(held[0])  # the descriptor closed all the same
+
     def test_jobs_cores_and_cpu_options(self) -> None:
         self.assertEqual(["keeper", "keeper", "what-if", "slice", "measure", "compile", "job"],
                          [gov_job({}, label) for label in ("sbt-warm", "keeper", "identity-what-if x", "identity-slice",
@@ -181,13 +213,9 @@ class GovernorTest(Case):
         """sbt-warm under a parent's ticket hands its (absent) slot to its keeper, then takes its command's cores: the
         shell gate's hand-off and release did nothing without a slot of this process's own, so it still rode the
         parent's ticket and took none -- never a second one, its descriptor 7 dup2'd over the parent's."""
-        agentctl = os.path.join(self.work, "agentctl")
-        with open(agentctl, "w") as f:
-            f.write("#!/bin/sh\n")
-        os.chmod(agentctl, 0o755)
+        agentctl = self.governed()
         parents = os.path.join(self.work, "parents-ticket.lock")
-        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOVERNOR_BIN": agentctl, "AGENTCTL_GOV_DIR": self.work,
-                         "KINOWO_JVM_SLOT_HELD": parents})
+        self.env["KINOWO_JVM_SLOT_HELD"] = parents
         inherited = os.open(parents, os.O_WRONLY | os.O_CREAT, 0o644)
         os.dup2(inherited, SLOT_FD)
         os.close(inherited)
@@ -206,11 +234,7 @@ class GovernorTest(Case):
 class GrantTest(Case):
     def granting(self, cores: int) -> FakeCommands:
         """The case governed by a GrantingCommands."""
-        agentctl = os.path.join(self.work, "agentctl")
-        with open(agentctl, "w") as f:
-            f.write("#!/bin/sh\n")
-        os.chmod(agentctl, 0o755)
-        self.env.update({"KINOWO_GOVERNOR": "1", "KINOWO_GOVERNOR_BIN": agentctl, "AGENTCTL_GOV_DIR": self.work})
+        self.governed()
         return GrantingCommands(cores)
 
     def test_a_grant_narrower_than_the_ask_sizes_the_pool_down(self) -> None:

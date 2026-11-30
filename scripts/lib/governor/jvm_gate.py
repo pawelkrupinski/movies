@@ -26,6 +26,7 @@ from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
 from governor.jvm_memory import MemoryGate, SlotWait
+from seams.tool_files import Files
 
 SLOT_FD = 7
 
@@ -207,8 +208,9 @@ class JvmGate:
     """One process's JVM slot or governor ticket, on descriptor 7 (the JVM gate's JVM_SLOT)."""
 
     def __init__(self, host: Host, governor: Governor, memory: MemoryGate, slot_wait: SlotWait, slot_dir: str,
-                 own_tree_meter: Optional[Callable[[], CpuMeter]] = None) -> None:
+                 own_tree_meter: Optional[Callable[[], CpuMeter]] = None, files: Optional[Files] = None) -> None:
         self.host, self.governor, self.memory, self.slot_wait, self.slot_dir = host, governor, memory, slot_wait, slot_dir
+        self.files = files or Files.here()  # the ticket files' disk: only discard removes through it
         self.own_tree_meter = own_tree_meter or (
             lambda: cpu_meter.own_tree_meter(float(host.env.get("KINOWO_CPU_METER_POLL") or 2)))
         self.metered: Optional[Tuple[CpuMeter, str, float]] = None  # the meter of this process's tree, its job, its start
@@ -383,9 +385,10 @@ class JvmGate:
         self.discard(lock)
 
     def discard(self, lock: FileLock) -> None:
-        """A ticket never admitted, or given back: its descriptor closed, its file removed."""
+        """A ticket never admitted, or given back: its file removed while still held, then its descriptor closed. Another
+        admitter's sweep may remove an unheld ticket's file at any moment, so one already gone is no error."""
+        self.files.remove(lock.path)
         lock.close()
-        os.remove(lock.path)
 
     def slot_try(self, label: str = "tool") -> bool:
         """One pass over the slots, never waiting (with the governor: one look, its --try)."""
