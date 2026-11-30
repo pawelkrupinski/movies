@@ -51,8 +51,8 @@ import scala.util.control.NonFatal
 // and the try/catch below exits the JVM cleanly instead of throwing
 // across the JVM boundary.
 object MeasureStartup {
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(java.time.Clock.systemUTC())
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(java.time.Clock.systemUTC())
 
   private def ms(nanos: Long): String = f"${nanos / 1e6}%9.2f ms"
   private def fmt(label: String, nanos: Long): Unit =

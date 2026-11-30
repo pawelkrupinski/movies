@@ -72,7 +72,6 @@ private[identity] final class ProjectionWorld(
     def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()
   }
   private val logger = play.api.Logger(classOf[IdentityProjection])
-  private given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear(clock)
   private val slotSource = new VenueSlots.FromArchive(normalizer, new CinemaSlotBuilder(Country.Poland.language, new StringPool),
     ScreeningTokens.of(Country.Poland), venues => { rowsRead ++= venues; intake.rowsOf(venues) }, pages)
   val projection = new IdentityProjection(

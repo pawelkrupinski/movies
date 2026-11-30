@@ -717,7 +717,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val before = rm.movieUpserts.size
     scans.set(0)
 
-    val study  = new BootCorpusStudy(titleNormalizer)
+    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val bootedSweeper = ReadModelSweeper(booted.projection)
@@ -740,7 +740,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-    val study  = new BootCorpusStudy(titleNormalizer)
+    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val bootedSweeper = ReadModelSweeper(booted.projection)
@@ -761,7 +761,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val Seq(first, second) = repository.findAll(): @unchecked
-    val study = new BootCorpusStudy(titleNormalizer)
+    val study = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     study.bootPage(Seq(first))                                  // a read that failed after its first page
     study.bootReadEnded(services.movies.BootReadEnd.Retrying)
     study.bootPage(Seq(second))
@@ -775,7 +775,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   it should "hold none of the rows once the boot reads have taken them" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    val study = new BootCorpusStudy(titleNormalizer)
+    val study = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     study.bootPage(repository.findAll())
     study.bootReadEnded(services.movies.BootReadEnd.Whole)
     study.take().map(_.size) shouldBe Some(1)

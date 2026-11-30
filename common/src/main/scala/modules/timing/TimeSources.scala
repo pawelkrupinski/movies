@@ -10,8 +10,4 @@ trait TimeSources {
   lazy val stopwatch: tools.Stopwatch = tools.Stopwatch.System
   /** The one blocking sleep this wiring's waits and back-offs are built on — the stopwatch's twin for waiting. */
   lazy val sleep: scala.concurrent.duration.FiniteDuration => Unit = tools.Sleep.Blocking
-
-  /** The latest year a title may name, read off [[clock]] at each ask: what every title reader the wiring builds (and
-   *  the record accessors they reach, the debug pages' display titles among them) caps a year by. */
-  given latestTitleYear: services.evidence.LatestTitleYear = services.evidence.LatestTitleYear(clock)
 }

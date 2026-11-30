@@ -24,8 +24,8 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 object SnapshotProdTitlesToFixture {
   private val clock = java.time.Clock.systemUTC()
 
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(clock)
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(clock)
   private val Out = Paths.get("common/src/test/resources/fixtures/prod-movies/titles.txt")
 
   def main(args: Array[String]): Unit = {

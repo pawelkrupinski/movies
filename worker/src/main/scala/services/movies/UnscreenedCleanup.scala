@@ -73,8 +73,10 @@ import tools.Stoppable
 class UnscreenedCleanup(
   cache:      MovieCache,
   repository: MovieRepositoryReader,
-  scheduler:  ScheduledExecutorService
-)(using LatestTitleYear) extends Stoppable with Logging {
+  scheduler:  ScheduledExecutorService,
+  // What each pass, and each write's nomination, reads the latest title year off: once, at its start.
+  clock:      java.time.Clock
+) extends Stoppable with Logging {
 
   // Keys a write nominated that no drain has judged yet, and whether a drain is queued for them.
   private val nominated   = ConcurrentHashMap.newKeySet[CacheKey]()
@@ -88,7 +90,7 @@ class UnscreenedCleanup(
    *  it. Every candidate is corroborated against the durable record, and a row
    *  dies only when THAT reports no cinemas either, on a read that actually
    *  succeeded. See the class doc for why. */
-  def removeUnscreened(): Int = removeAmong(cache.entries)
+  def removeUnscreened(): Int = removeAmong(cache.entries)(using LatestTitleYear.of(clock))
 
   /** Judge the rows writes nominated since the last drain, as the cache holds them NOW: a row written
    *  again with a cinema since, or gone from the cache, is no candidate any more. */
@@ -96,7 +98,7 @@ class UnscreenedCleanup(
     drainQueued.set(false)
     val keys = nominated.asScala.toSeq
     keys.foreach(nominated.remove)
-    removeAmong(keys.flatMap(key => cache.get(key).map(key -> _)))
+    removeAmong(keys.flatMap(key => cache.get(key).map(key -> _)))(using LatestTitleYear.of(clock))
   }
 
   /** Called on the writer's thread, under its locks: only queue the key. */
@@ -109,9 +111,9 @@ class UnscreenedCleanup(
   private def quietly(what: String)(body: => Int): Runnable = () =>
     Try(body).failed.foreach(exception => logger.warn(s"Unscreened-row $what failed: ${exception.getMessage}"))
 
-  private def unscreened(record: MovieRecord): Boolean = !record.cinemaData.values.exists(alive)
+  private def unscreened(record: MovieRecord)(using LatestTitleYear): Boolean = !record.cinemaData.values.exists(alive)
 
-  private def removeAmong(rows: Seq[(CacheKey, MovieRecord)]): Int = {
+  private def removeAmong(rows: Seq[(CacheKey, MovieRecord)])(using LatestTitleYear): Int = {
     val candidates = rows.collect { case (k, e) if unscreened(e) => k }
     val checked    = candidates.map(key => key -> repository.findByKeyChecked(key))
 
@@ -142,7 +144,7 @@ class UnscreenedCleanup(
   /** Does the stored row still name a cinema? The same `cinemaData` view the cache
    *  nominated on, so the two witnesses answer the same question of different stores
    *  rather than two questions of one. */
-  private def holdsCinemas(row: Option[StoredMovieRecord]): Boolean =
+  private def holdsCinemas(row: Option[StoredMovieRecord])(using LatestTitleYear): Boolean =
     row.exists(_.record.cinemaData.values.exists(alive))
 
   /** Is this cinema slot evidence that a cinema still HAS this film, or is it a husk?
@@ -172,7 +174,7 @@ class UnscreenedCleanup(
   private def label(key: CacheKey): String = s"${key.cleanTitle} (${key.year.getOrElse("—")})"
 
   def start(): Unit = {
-    cache.onResident((key, film) => film.foreach(f => if (unscreened(f.record)) nominate(key)))
+    cache.onResident((key, film) => film.foreach(f => if (unscreened(f.record)(using LatestTitleYear.of(clock))) nominate(key)))
     logger.info("Unscreened-row cleanup: on each film the cache holds with no cinema, the ones held at boot included.")
   }
 

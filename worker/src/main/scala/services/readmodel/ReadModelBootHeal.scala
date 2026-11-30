@@ -3,6 +3,7 @@ package services.readmodel
 import scala.util.Try
 
 import play.api.Logging
+import services.evidence.LatestTitleYear
 
 /** THE BOOT HEAL of the read model: every ready row one of whose cards or venues the read model lacks, projected
  *  before the first prune sweep ([[ReadModelSweeper]]) can delete the card it has under an old id. Asks exactly
@@ -34,6 +35,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
    *  card did not is still short, and the change stream only revisits it on its next
    *  scrape change. */
   def healMissingCards(study: Option[Seq[BootRow]]): Unit = Try {
+    given LatestTitleYear = LatestTitleYear.of(projection.clock) // the heal's one read (CLAUDE.md, "Read once")
     val cardIds = reader.findAllMovieIdsChecked().answered
     val refs    = reader.findAllScreeningRefsChecked().answered
     val (missing, complete) = findMissingAtBoot(study, cardIds, refs)
@@ -52,7 +54,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
    *  read heals nothing: "no cards" and "could not read" differ. The boot hydrate's rows when it
    *  handed them over (see [[BootCorpusStudy]]); otherwise a read of its own. */
   private def findMissingAtBoot(study: Option[Seq[BootRow]], cardIds: Option[Seq[String]],
-                                refs: Option[Seq[ScreeningRef]]): (Seq[MissingAtBoot], Boolean) = {
+                                refs: Option[Seq[ScreeningRef]])(using LatestTitleYear): (Seq[MissingAtBoot], Boolean) = {
     val cards   = cardIds.fold(Set.empty[String])(_.toSet)
     val venues  = refs.map(_.map(_._id).toSet)
     // Each (card, venue) the read model serves, whichever city it is filed under: a missing venue row

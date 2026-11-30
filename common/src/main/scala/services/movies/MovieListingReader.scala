@@ -35,7 +35,6 @@ final class MongoMovieListingReader(
   normalizer: TitleNormalizer,
   clock:      java.time.Clock
 ) extends MovieListingReader with Logging {
-  private given LatestTitleYear = LatestTitleYear(clock)
   private val stitch = new MovieSideStitch(screenings = None, slots, normalizer, logger)
   private lazy val coll = sharedDb.map(_.withCodecRegistry(MovieCodecs.registry).getCollection[StoredMovieDto](MovieRepository.Collection))
 
@@ -59,6 +58,7 @@ final class MongoMovieListingReader(
           |    "as": "f",
           |    "cond": { "$ne": ["$$f.k", "showtimes"] } } } } } } } } } }""".stripMargin)
       val pipeline = Seq[Bson](Aggregates.sort(Sorts.ascending("_id")), stripShowtimes)
+      given LatestTitleYear = LatestTitleYear.of(clock) // the listing's one read of the year (CLAUDE.md, "Read once")
       val rows = Await.result(c.aggregate[StoredMovieDto](pipeline).batchSize(tools.MongoReplies.Films).toFuture(), 60.seconds)
       // Stitch slots like every other reader. This one reads `movies.sourceData`
       // straight out of an aggregation, so a migrated film — whose slots have moved to

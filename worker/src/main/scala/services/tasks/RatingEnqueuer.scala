@@ -34,7 +34,7 @@ class RatingEnqueuer(
   // behaviour; the worker wiring passes the actual per-country value so a non-Filmweb
   // country (UK) never enqueues a handler-less FilmwebRating task (see RatingSources).
   country: Country = Country.default
-)(using LatestTitleYear) {
+) {
   // The eligibility rule lives in RatingSources so the metrics census can't drift
   // from what this actually enqueues (see RatingSources). `forCountry` also drops
   // sources this country doesn't wire a handler for (Filmweb outside Poland).
@@ -58,7 +58,8 @@ class RatingEnqueuer(
    *  the ineligible sources puts the row in the same schedule state as a film
    *  resolving for the FIRST time (no stamps at all), which is the whole intent of a
    *  forced re-enrich. */
-  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued =
+  def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued = {
+    given LatestTitleYear = LatestTitleYear.at(now) // the caller's one read of the time (CLAUDE.md, "Read once")
     Enqueued.upTo(limit, sources.iterator) { (s, _) =>
       val dedupKey  = RatingTasks.dedupKey(s.kind, key, record.tmdbId)
       val legacyKey = RatingTasks.dedupKey(s.kind, key)
@@ -81,4 +82,5 @@ class RatingEnqueuer(
         else Enqueued.Zero
       } else Enqueued.Zero
     }
+  }
 }

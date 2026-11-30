@@ -1,7 +1,6 @@
 package services
 
 import services.corpus.CorpusCensus
-import tools.SpecClock.given
 
 import tools.SpecTimeouts
 
@@ -89,7 +88,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
     val started    = System.nanoTime()
     val repository = repositoryOn(db)
     val readModel  = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-    val study      = new BootCorpusStudy(titleNormalizer)
+    val study      = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = _root_.tools.SpecClock.Pinned)
     val projectorBoot = new services.readmodel.ReadModelBoot(projector, services.readmodel.ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val sweeper    = ReadModelSweeper(projector.projection)

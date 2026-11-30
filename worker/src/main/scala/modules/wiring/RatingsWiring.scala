@@ -28,7 +28,7 @@ trait RatingsWiring { self: WorkerWiring =>
     BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.ImdbRating, clock))
   // Every URL-keyed rating site is its port (`*Ratings`: find, read) and its row columns, run by the one shared flow
   // (SiteRatings); every site searches and judges pages by the same film, the row and what TMDB knows of it.
-  lazy val ratingSiteFilms = new RatingSiteFilms(tmdbClient, movieCache.normalizer)
+  lazy val ratingSiteFilms = new RatingSiteFilms(tmdbClient, movieCache.normalizer, clock)
   lazy val rottenTomatoesRatings = new SiteRatings(movieCache,
     new RottenTomatoesRatings(ratingSiteFilms, rottenTomatoesClient, movieCache.normalizer, rtLinkCache), RatingColumns.RottenTomatoes,
     stopwatch, BulkCadenceRecorder(ratingCadenceStore, FreshnessKind.RtRating, clock))
@@ -56,7 +56,7 @@ trait RatingsWiring { self: WorkerWiring =>
   lazy val omdbAttemptStore: OmdbAttemptStore = new MongoOmdbAttemptStore(mongoConnection.database)
   lazy val omdbBackfill: Option[OmdbBackfill] =
     configuration.omdbApiKey.map(_ => new OmdbBackfill(movieCache, new OmdbSearch(omdbClient, movieCache.normalizer),
-      new OmdbBackoff(omdbAttemptStore, clock)))
+      new OmdbBackoff(omdbAttemptStore, clock), clock))
 
   // OMDb identifier backfill runs as a coarse worker TASK (TaskType.RefreshAllOmdb,
   // handled by the BulkRefreshHandler in OperatorWiring). This reaper is just the

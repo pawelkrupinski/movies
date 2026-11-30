@@ -15,7 +15,7 @@ import java.time.{Clock, Instant, ZoneOffset}
 class LatestTitleYearSpec extends AnyFlatSpec with Matchers {
 
   private def in(year: Int): LatestTitleYear =
-    LatestTitleYear(Clock.fixed(Instant.parse(s"$year-06-01T00:00:00Z"), ZoneOffset.UTC))
+    LatestTitleYear.of(Clock.fixed(Instant.parse(s"$year-06-01T00:00:00Z"), ZoneOffset.UTC))
 
   "a slot's bracketed year" should "be read only when the caller's clock makes it at most next year" in {
     val slot = SourceData(title = Some("Avatar: Fire and Ash (2027)"))

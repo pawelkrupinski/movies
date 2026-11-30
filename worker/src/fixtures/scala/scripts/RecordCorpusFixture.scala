@@ -28,8 +28,8 @@ import tools.{Alongside, CommandLine, CorpusFixture, CorpusSample, CountryScrape
 object RecordCorpusFixture {
   private val clock = java.time.Clock.systemUTC()
 
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(clock)
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(clock)
 
   val commandLine: CommandLine = CommandLine("RecordCorpusFixture", "Records a country's scrape corpus fixture from the scrape archive.")
     .withPositionals(CommandLine.Positional("country", "the country recorded (default: the configured KINOWO_COUNTRY)"))

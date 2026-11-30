@@ -16,7 +16,7 @@ import services.titles.TitleNormalizer
 final class ProjectionDrafter(normalizer: TitleNormalizer, slotSource: VenueSlotSource,
                               details: (MovieRecord, Int) => Option[MovieRecord], fingerprints: RecordedSlotFingerprints,
                               /** The venue slot memo, made under its environment (`VenueSlotMemo.environment`). */
-                              slotMemoOf: Long => VenueSlotMemo = new VenueSlotMemo(_))(using LatestTitleYear) {
+                              slotMemoOf: Long => VenueSlotMemo = new VenueSlotMemo(_)) {
   /** The venue slots the last projection built, so this one rebuilds only the films whose listings changed. */
   private val slotMemo = slotMemoOf(VenueSlotMemo.environment(normalizer))
   /** Each film as last drafted, so a scoped projection works out only the venues of a film that moved. */
@@ -47,10 +47,10 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSource: VenueSlot
    *  one of its films' plain title keys, new or old — the older of two films of one title and year keeps the plain key,
    *  so their keys are decided together — until none is left outside. */
   def drafted(start: ProjectionScope, freed: Set[String], changed: Set[ListingKey], index: ProjectionIndex, periodic: Boolean,
-              phases: ProjectionPhases): ProjectionDrafter.Drafted = {
+              phases: ProjectionPhases)(using LatestTitleYear): ProjectionDrafter.Drafted = {
     phases("seed")(fingerprints.seed(slotMemo))
     @scala.annotation.tailrec
-    def loop(scope: ProjectionScope): (ProjectionScope, ProjectionDraft, ProjectionDraft, ProjectionPlan) = {
+    def loop(scope: ProjectionScope)(using LatestTitleYear): (ProjectionScope, ProjectionDraft, ProjectionDraft, ProjectionPlan) = {
       val draft    = phases("draft")(IdentityProjectionPlan.draftOf(index, scope, normalizer, slotSource, slotMemo, shapes, changed))
       val detailed = phases("details")(draft.withDrafts(ProjectionDrafter.detailed(draft.drafts, details)))
       // a fresh id never one a film stored in `index` holds

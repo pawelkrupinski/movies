@@ -24,8 +24,10 @@ class DebugStreamController(
   // `movies` (the sticky `debugCountry` cookie the /debug page
   // set carries the selection here, since an EventSource sends no query string).
   debugCountries:   DebugCountries,
-  environment:      Mode
-)(using mat: Materializer, latestYear: services.evidence.LatestTitleYear) extends AbstractController(cc) {
+  environment:      Mode,
+  // What each frame reads the latest title year off ([[DebugRowFeed]]).
+  clock:            java.time.Clock
+)(using mat: Materializer) extends AbstractController(cc) {
 
   def stream: Action[AnyContent] = Action { request =>
     DevMode.gate(environment)(Ok.chunked(eventSource(request)).as("text/event-stream"))
@@ -33,7 +35,7 @@ class DebugStreamController(
 
   private[controllers] def eventSource(request: RequestHeader): Source[String, NotUsed] = {
     val country = debugCountries.resolve(request)
-    val feed    = new DebugRowFeed(debugCountries.stackFor(country), country)
+    val feed    = new DebugRowFeed(debugCountries.stackFor(country), country, clock)
     val (queue, source) =
       Source.queue[String](DebugStreamController.BufferSize, OverflowStrategy.dropHead).preMaterialize()
     val watches = feed.open(frame => { queue.offer(frame); () }).toSeq

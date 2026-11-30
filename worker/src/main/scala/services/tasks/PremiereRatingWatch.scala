@@ -40,7 +40,7 @@ final class PremiereRatingWatch(
   country:      Country,
   clock:        Clock,
   rebuildEvery: FiniteDuration = PremiereRatingWatch.RebuildEvery
-)(using LatestTitleYear) extends Logging {
+) extends Logging {
   private val sources = RatingSources.forCountry(country)
 
   @volatile private var held: Option[(Instant, Set[String])] = None
@@ -68,6 +68,7 @@ final class PremiereRatingWatch(
   }
 
   private def build(now: Instant): Set[String] = {
+    given LatestTitleYear = LatestTitleYear.at(now) // the rebuild's one instant (CLAUDE.md, "Read once")
     val today   = now.atZone(country.zone).toLocalDate
     val unrated = cache.entries.flatMap { case (_, record) =>
       record.tmdbId.map(_ -> sources.filter(s => s.eligible(record) && !s.rated(record)))

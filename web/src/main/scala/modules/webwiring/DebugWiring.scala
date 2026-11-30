@@ -71,14 +71,14 @@ trait DebugWiring { self: Wiring =>
       debugSnapshotStore)(using debugSnapshotPool)
 
   private lazy val bootDebugListing = debugSnapshot(s"/debug listing ${country.code}", mirrorFreshnessOf(movieMirrorConnection))(
-    CorpusListing.read(movieListingReader, movieRepository.normalizer))
+    CorpusListing.read(movieListingReader, movieRepository.normalizer)(using services.evidence.LatestTitleYear.of(clock)))
   private lazy val bootDebugCadence = debugSnapshot(s"/debug/cadence ${country.code}", mirrorFreshnessOf(movieMirrorConnection))(
     ratingCadenceReader.all())
   private lazy val bootDebugStack: DebugStack = new DebugStack(
     country, movieRepository, ratingCadenceReader, enrichmentAttemptReader,
     mirrorFreshness        = mirrorFreshnessOf(movieMirrorConnection),
     corpusListing          = Some(() => bootDebugListing.get()),
-    ratingCadenceSnapshot  = Some(() => bootDebugCadence.get()))
+    ratingCadenceSnapshot  = Some(() => bootDebugCadence.get()), clock = clock)
   // One shared client for the extra countries: None in prod, when only one country
   // is deployed, or when MONGODB_URI is unset — then there are no extras and the
   // debug switch stays off. The root's `stop()` closes it.
@@ -101,7 +101,7 @@ trait DebugWiring { self: Wiring =>
         // Watched: the /debug live view streams the corpus's changes (its cursor position ephemeral).
         val stores     = movieStoreWiring.readOnly(conn.database, normalizer)
         val freshness  = mirrorFreshnessOf(conn)
-        val listing    = debugSnapshot(s"/debug listing ${country.code}", freshness)(CorpusListing.read(stores.listingReader, normalizer))
+        val listing    = debugSnapshot(s"/debug listing ${country.code}", freshness)(CorpusListing.read(stores.listingReader, normalizer)(using services.evidence.LatestTitleYear.of(clock)))
         val cadence    = debugSnapshot(s"/debug/cadence ${country.code}", freshness)(
           new services.cadence.MongoRatingCadenceReader(conn.database).all())
         val stack = new DebugStack(country, stores.repository,
@@ -109,7 +109,7 @@ trait DebugWiring { self: Wiring =>
           new services.attempts.MongoEnrichmentAttemptStore(conn.database),
           ratingCadenceSnapshot  = Some(() => cadence.get()),
           mirrorFreshness        = freshness,
-          corpusListing          = Some(() => listing.get()))
+          corpusListing          = Some(() => listing.get()), clock = clock)
         (country, conn, stack, Seq(listing, cadence))
       }
     }
@@ -167,7 +167,7 @@ trait DebugWiring { self: Wiring =>
   // `movies` via the same per-country stacks the /debug page
   // renders from. The live row's details cell ships empty (lazily fetched on
   // expand), so no cinema-URL snapshot is needed.
-  lazy val debugStreamController = new DebugStreamController(controllerComponents, debugCountries, environmentMode)(using materializer)
+  lazy val debugStreamController = new DebugStreamController(controllerComponents, debugCountries, environmentMode, clock)(using materializer)
 
   // Every country's identity staging (/debug/identity/staging): what each country's worker publishes to its own
   // database's `identity_staging`, read through the same per-country mirror connections the /debug stacks use.

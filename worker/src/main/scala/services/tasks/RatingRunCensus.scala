@@ -49,8 +49,6 @@ class RatingRunCensus(
   override protected val ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
   override protected val threadPools: tools.ThreadPools
 ) extends SampledCensus {
-  // The latest year a title may name, read off this class's clock at each ask (`LatestTitleYear`).
-  private given LatestTitleYear = LatestTitleYear(clock)
   import RatingRunCensus._
 
   private val countryCode = country.code
@@ -82,6 +80,7 @@ class RatingRunCensus(
    *  gauges. Read-only, in-memory; bounded to once per `sampleInterval`. */
   def sample(): Unit = {
     val now  = clock.instant()
+    given LatestTitleYear = LatestTitleYear.at(now) // the walk's one read of the time (CLAUDE.md, "Read once")
     val seen = scala.collection.mutable.Map.empty[(String, CacheKey), Instant]
     val sighting: (String, CacheKey) => Instant = (site, key) => {
       val at = firstSeen.getOrElse((site, key), now)

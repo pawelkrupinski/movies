@@ -50,8 +50,6 @@ class DetailReaper(
   maxEnqueuePerTick: => DetailMaxEnqueuePerTick = DetailMaxEnqueuePerTick(Int.MaxValue),
   clock:     Clock
 ) extends Logging {
-  // The latest year a title may name, read off this class's clock at each ask (`LatestTitleYear`).
-  private given LatestTitleYear = LatestTitleYear(clock)
 
   /** Whether a tick may run: the detail stamps have hydrated ([[DetailSchedule.ready]]). The scrape analogue is
    *  ScrapeReaper.awaitReadyThenStart. */
@@ -69,6 +67,7 @@ class DetailReaper(
    *  enqueues failed (a run with any is not a completed one). */
   def tick(nowMillis: Long = clock.millis()): Enqueued = {
     val now      = Instant.ofEpochMilli(nowMillis)
+    given LatestTitleYear = LatestTitleYear.at(now) // the tick's one read of the time (CLAUDE.md, "Read once")
     val enqueued = Enqueued.upTo(maxEnqueuePerTick.value, cache.entries.iterator)((row, room) => enqueueDue(row, now, room))
     if (enqueued.added > 0) logger.info(s"DetailReaper enqueued ${enqueued.added} due detail(s).")
     if (enqueued.failed > 0) logger.warn(s"DetailReaper: ${enqueued.failed} detail enqueue(s) failed this tick.")
@@ -79,21 +78,21 @@ class DetailReaper(
    *  list — see `DetailPages` — remembered per row while the cache holds the same record: asking every film each tick
    *  re-derived its venues (`cinemaData`, a sort and a Map rebuild) though almost none had changed — 2.6% of the UK
    *  worker's CPU (JFR 2026-10-01). */
-  private def enqueueDue(row: (CacheKey, MovieRecord), now: Instant, room: Int): Enqueued = {
+  private def enqueueDue(row: (CacheKey, MovieRecord), now: Instant, room: Int)(using LatestTitleYear): Enqueued = {
     val (key, record) = row
     Enqueued.upTo(room, asksOf(key, record).iterator)((ask, _) => schedule.enqueueIfDue(ask.dedupKey, ask.payload(key), now))
   }
 
-  // Each row's detail asks, with the record they were derived from; ticks run one at a time.
-  private val asksByRow = new java.util.concurrent.ConcurrentHashMap[CacheKey, (MovieRecord, Seq[DetailPages.Ask])]()
+  // Each row's detail asks, with the record and the year they were derived under; ticks run one at a time.
+  private val asksByRow = new java.util.concurrent.ConcurrentHashMap[CacheKey, (MovieRecord, LatestTitleYear, Seq[DetailPages.Ask])]()
 
   /** `pages.of` for `key`, reused while the cache still holds `record` itself — records are immutable,
-   *  a changed row is a new one. A row the cache no longer holds is forgotten when next replaced or
-   *  by [[forgetGone]]. */
-  private def asksOf(key: CacheKey, record: MovieRecord): Seq[DetailPages.Ask] =
-    Option(asksByRow.get(key)).collect { case (seen, asks) if seen eq record => asks }.getOrElse {
+   *  a changed row is a new one — and the tick's year is the one they were derived under (New Year passing derives
+   *  them again). A row the cache no longer holds is forgotten when next replaced or by [[forgetGone]]. */
+  private def asksOf(key: CacheKey, record: MovieRecord)(using year: LatestTitleYear): Seq[DetailPages.Ask] =
+    Option(asksByRow.get(key)).collect { case (seen, at, asks) if (seen eq record) && at == year => asks }.getOrElse {
       val asks = pages.of(key, record)
-      asksByRow.put(key, record -> asks)
+      asksByRow.put(key, (record, year, asks))
       asks
     }
 

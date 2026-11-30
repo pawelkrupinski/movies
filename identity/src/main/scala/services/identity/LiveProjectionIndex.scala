@@ -26,7 +26,7 @@ import services.titles.TitleNormalizer
  *
  * Single-threaded: the projection's tick holds it.
  */
-final class LiveProjectionIndex(normalizer: TitleNormalizer)(using LatestTitleYear) {
+final class LiveProjectionIndex(normalizer: TitleNormalizer) {
   import ProjectionIndexing.oneByKey
 
   // Listings: each venue's listing as last read (the object, to tell it unmoved) — one listing per key at it is worked
@@ -114,7 +114,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer)(using LatestTitleYe
 
   /** Move the index to what these inputs say, and say what moved. `held`: the keys of the listings the model holds. */
   def update(venues: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey], resolved: Seq[ResolverDecision],
-             stored: Seq[StoredMovieRecord]): ProjectionScope.Changes = {
+             stored: Seq[StoredMovieRecord])(using LatestTitleYear): ProjectionScope.Changes = {
     val keys = mutable.HashSet.empty[ListingKey]   // whose published listing (or whether it is published) moved
     val heldUnindexed = markHeld(held, keys)
     val byKeyAt = mutable.HashMap.empty[String, Map[ListingKey, ProjectedListing]]
@@ -333,7 +333,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer)(using LatestTitleYe
    *  `joined` when another listing of its cluster was on one). A listing re-pointed to another film of the same TMDB
    *  film, or onto none (it left), changed no take. Only the listings the writes re-pointed are read: none on a quiet
    *  tick. */
-  def written(films: Seq[ProjectedFilm], retired: Seq[models.FilmId]): Seq[TakeChange] = {
+  def written(films: Seq[ProjectedFilm], retired: Seq[models.FilmId])(using LatestTitleYear): Seq[TakeChange] = {
     unplacedLast = Nil
     val reslot = mutable.HashSet.empty[ListingKey]
     retired.foreach(id => unstore(id.value, reslot))
@@ -395,7 +395,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer)(using LatestTitleYe
 
   /** Work out `keys`' previous films again: the film whose slot each is, else the one whose slot it folds into — the
    *  builder's rule ([[ProjectionIndexing.index]]). The ones that moved. */
-  private def repoint(keys: Iterator[ListingKey], before: Option[mutable.HashMap[ListingKey, Option[StoredFilmRef]]] = None)
+  private def repoint(keys: Iterator[ListingKey], before: Option[mutable.HashMap[ListingKey, Option[StoredFilmRef]]] = None)(using LatestTitleYear)
       : mutable.HashSet[ListingKey] = {
     val moved = mutable.HashSet.empty[ListingKey]
     keys.foreach { k =>

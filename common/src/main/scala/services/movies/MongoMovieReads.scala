@@ -26,8 +26,13 @@ final class MongoMovieReads(
   pages:      MoviesKeysetPages,
   scan:       StitchedCorpusScan,
   normalizer: TitleNormalizer,
-  logger:     play.api.Logger
-)(using LatestTitleYear) {
+  logger:     play.api.Logger,
+  // What each read caps a title's year by: read ONCE at the read's start (CLAUDE.md, "Read once"), a whole-corpus
+  // scan included, so its rows are titled under one year.
+  clock:      java.time.Clock
+) {
+  private def yearNow(): LatestTitleYear = LatestTitleYear.of(clock)
+
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
   def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
 
@@ -43,26 +48,29 @@ final class MongoMovieReads(
   def findAllChecked(): tools.ReadOutcome[Seq[StoredMovieRecord]] = coll match {
     case Some(_) =>
       val buf = Vector.newBuilder[StoredMovieRecord]
-      scan.scanStitched(batch => buf ++= batch).collected(buf.result())
+      scan.scanStitched(batch => buf ++= batch)(using yearNow()).collected(buf.result())
     case None => tools.ReadOutcome.Answered(Seq.empty)
   }
 
   def foreachPage(onPage: Seq[StoredMovieRecord] => Unit): tools.ScanOutcome = coll match {
-    case Some(_) => scan.scanStitched(onPage)
+    case Some(_) => scan.scanStitched(onPage)(using yearNow())
     case None    => onPage(Seq.empty); tools.ScanOutcome.complete
   }
 
   def foreachRecord(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f))
+    scan.scanStitched(_.foreach(f))(using yearNow())
 
   def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit): tools.ScanOutcome =
+  {
+    given LatestTitleYear = yearNow()
     scan.scanByKeyset(Filters.empty())(_.foreach(dto => f(StoredMovieDto.toDomain(dto, normalizer))))
+  }
 
   def foreachRecordWithSlots(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f), withShowtimes = false)
+    scan.scanStitched(_.foreach(f), withShowtimes = false)(using yearNow())
 
   def foreachRecordUpdatedSince(since: Instant)(f: StoredMovieRecord => Unit): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f), filter = Filters.gt("updatedAt", BsonDateTime(since.toEpochMilli)))
+    scan.scanStitched(_.foreach(f), filter = Filters.gt("updatedAt", BsonDateTime(since.toEpochMilli)))(using yearNow())
 
   def findById(id: FilmId): tools.ReadOutcome[StoredMovieRecord] =
     findOneChecked(Filters.eq("_id", id.value), s"findById($id)")
@@ -78,7 +86,7 @@ final class MongoMovieReads(
       tools.MongoRead.one(what, 10.seconds)(c.find(filter).headOption()) match {
         case tools.ReadOutcome.Answered(dto) =>
           // A row whose slots or screenings could not be read is not readable either.
-          stitch.decode(dto, withShowtimes).fold[tools.ReadOutcome[StoredMovieRecord]](
+          stitch.decode(dto, withShowtimes)(using yearNow()).fold[tools.ReadOutcome[StoredMovieRecord]](
             tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new IllegalStateException(s"$what: a side-collection read failed"))))(tools.ReadOutcome.Answered(_))
         case absent: tools.ReadOutcome.Absent => absent
         case failed @ tools.ReadOutcome.Failed(cause) =>

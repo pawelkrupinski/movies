@@ -48,8 +48,6 @@ class InMemoryMovieRepository(
   // spec that does not care which instant it reads never reads the wall clock.
   clock: java.time.Clock = tools.SpecClock.Pinned
 ) extends MovieRepository with MovieChangeFeed with KeyAddressedMovieWrites {
-  // The latest year a title may name, read off this class's clock at each ask (`LatestTitleYear`).
-  private given LatestTitleYear = LatestTitleYear(clock)
   // Fold titles with the rules the corpus was keyed under, not a process default.
 
   override def hasScreenings: Boolean = screenings.isDefined
@@ -64,6 +62,7 @@ class InMemoryMovieRepository(
   // (`tools.BsonRoundTrip`); the row's title, year and key stay as written.
   private def put(id: String, row: StoredMovieRecord): Unit = {
     val at     = clock.instant()
+    given LatestTitleYear = LatestTitleYear.at(at) // each read and write reads it once, as MongoMovieReads does
     val stored = tools.BsonRoundTrip.throughCodec(MovieCodecs.registry.get(classOf[StoredMovieDto]))(StoredMovieDto.fromDomain(id, row.record, at))
     store.put(id, row.copy(record = StoredMovieDto.toDomain(stored, normalizer).record)); updatedAtById.put(id, at); ()
   }
@@ -91,6 +90,7 @@ class InMemoryMovieRepository(
   override val changeStreamLiveness: ChangeStreamLiveness = new ChangeStreamLiveness(clock)
   private def notifyWatcher(id: String, t: String, y: Option[Int], e: MovieRecord): Unit = {
     changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+    given LatestTitleYear = LatestTitleYear.of(clock)
     // Watchers get the record a READER would see, not the shrunken `movies` document —
     // the real change stream re-decodes the row and `decodeStitched` puts its slots and
     // showtimes back. A fake that dispatched the stripped record would have every
@@ -131,6 +131,7 @@ class InMemoryMovieRepository(
   /** The rows whose id passes `wanted`, stitched and re-derived — the filter runs BEFORE the
    *  read-side work, as a Mongo filter does, so a range read pays for its matches only. */
   private def readRows(wanted: String => Boolean): Seq[StoredMovieRecord] = lock.synchronized {
+    given LatestTitleYear = LatestTitleYear.of(clock)
     val allScreenings = screenings.map(_.findAll()).getOrElse(Map.empty)
     val allSlots      = slots.map(_.findAll()).getOrElse(Map.empty)
     store.iterator.filter { case (id, _) => wanted(id) }.map { case (id, s) =>

@@ -1,6 +1,5 @@
 package services.readmodel
 
-import tools.SpecClock.given
 
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -154,7 +153,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
     Seq(beforeRm, afterRm).foreach (rm => projector(rm).onMovieUpsert(row))
     val whole = projector(beforeRm)                          // a projector that keeps projecting whole
     whole.onMovieUpsert(row)
-    val study  = new BootCorpusStudy(titleNormalizer)
+    val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     study.bootPage(Seq(row))                                 // the restarted worker's hydrate read, before any change
     study.bootReadEnded(services.movies.BootReadEnd.Whole)
     val booted = projector(afterRm)                          // the restarted worker's
@@ -211,7 +210,7 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
         w.record.data.keys.count { case CinemaShowing(c, _) => c == w.cinema; case _ => false } == 1
     }.get
     import world.*
-    val missing = new BootCorpusStudy(titleNormalizer)
+    val missing = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
     missing.bootReadEnded(services.movies.BootReadEnd.GaveUp)
     // Its own copy of the store as it stood at the boot, so the change below reaches it only through the venue path.
     val source = new InMemoryMovieRepository(Seq(("Foo", Some(2024), record)), normalizer = titleNormalizer)

@@ -101,7 +101,7 @@ trait CorpusWiring { self: WorkerWiring =>
   lazy val enrichmentRetrigger = new services.tasks.QueueEnrichmentRetrigger(
     new services.tasks.RetriggerEnqueuer(taskQueue, freshnessStore, clock), services.tasks.RatingSources.forCountry(country), titleNormalizer)
 
-  lazy val unscreenedCleanup = managedResources.stopping(new UnscreenedCleanup(movieCache, movieRepository, scheduler = threadPools.scheduler("unscreened-cleanup")))
+  lazy val unscreenedCleanup = managedResources.stopping(new UnscreenedCleanup(movieCache, movieRepository, scheduler = threadPools.scheduler("unscreened-cleanup"), clock = clock))
 
   // Daily: side-collection rows filed under a venue this country's roster no longer lists. Weekly, on
   // the same tick: the backstop for rows whose film is gone, which a film's delete carries with it.

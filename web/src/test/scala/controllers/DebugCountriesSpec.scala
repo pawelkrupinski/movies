@@ -1,6 +1,5 @@
 package controllers
 
-import tools.SpecClock.given
 
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +21,7 @@ class DebugCountriesSpec extends AnyFlatSpec with Matchers {
     country,
     new services.movies.InMemoryMovieRepository(Nil, normalizer = services.titles.TitleNormalizer.forCountry(country)),
     services.cadence.RatingCadenceReader.empty,
-    services.attempts.EnrichmentAttemptReader.empty)
+    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)
 
   private val switching = DebugCountries.of(
     stack(Country.Poland), Map(Country.UnitedKingdom -> stack(Country.UnitedKingdom)), devMode = true)

@@ -2,6 +2,7 @@ package services.readmodel
 
 import models.{FilmId, StoredMovieRecord}
 import play.api.Logging
+import services.evidence.LatestTitleYear
 
 /**
  * One whole-corpus pass of a [[ReadModelSweeper]] — the FULL reconcile (`reproject = true`) or the
@@ -56,7 +57,7 @@ private[readmodel] final class CorpusSweep(
    *  A row that fails to project must not abort the prune (the prune is what removes the
    *  duplicates), so each projection is guarded individually. Returns the rows it healed, whether
    *  it completed (scan, projections and prune), and the unlisted venue rows it pruned. */
-  def sweep(reproject: Boolean): (Seq[String], Boolean, Seq[ScreeningRef]) = projection.exclusively {
+  def sweep(reproject: Boolean)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) = projection.exclusively {
     // Log-only label. The reconcile-sweep metric now tracks ONLY the prune (the live,
     // scheduled backstop); the reproject path survives as a test/backfill seed and is
     // no longer metered — the reproject retirement gate it fed has been removed.
@@ -112,7 +113,7 @@ private[readmodel] final class CorpusSweep(
 
   /** Caller holds the projection lock. One row of a sweep's scan: note its live ids and the venues it no longer
    *  lists, then re-project it (a reproject sweep) or heal what it is missing (a prune sweep). */
-  private def sweepRow(row: StoredMovieRecord, reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit =
+  private def sweepRow(row: StoredMovieRecord, reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit =
     if (row.readyToProject) {
       // Card ids, venue ids and the projection all come off ONE partition of the row.
       val partition = projection.partition(row)
@@ -135,7 +136,7 @@ private[readmodel] final class CorpusSweep(
 
   /** Caller holds the projection lock. Heal a row one of whose cards or venues the baseline lacks. */
   private def healIfMissing(row: StoredMovieRecord, partition: ReadModelProjection.Partition, ids: Seq[String], kind: String,
-                            baseline: SweepBaseline, tally: SweepTally): Unit = {
+                            baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit = {
     val metadataHash = ReadModelProjection.metadataHash(row)
     val absentCards  = ids.filterNot(baseline.cardIds)
     val absentVenues =
@@ -153,7 +154,7 @@ private[readmodel] final class CorpusSweep(
    *  and re-projected, so a row whose stored projection has drifted is corrected within a day even
    *  though nothing about it changes again. Deterministic by row id, so the slices partition the
    *  corpus rather than sampling it, and every row is reached. */
-  private def checkContentSlice(kind: String, liveRowIds: collection.Seq[FilmId]): Unit = {
+  private def checkContentSlice(kind: String, liveRowIds: collection.Seq[FilmId])(using LatestTitleYear): Unit = {
     val slice = math.floorMod(sweepCount, SweptProjection.ContentSlices.toLong).toInt
     reprojectSlice(liveRowIds, slice, s"$kind sweep", projection.read(_, withShowtimes = true), projection.projectRow(_, ProjectTrigger.Content))
     derivationPass.foreach(_.armIfUnchecked(sliceWalk(liveRowIds.toVector)))
@@ -194,6 +195,7 @@ private[readmodel] final class CorpusSweep(
   private def sliceWalk(rowIds: Vector[FilmId]): ReadModelDerivationPass.SliceWalk = new ReadModelDerivationPass.SliceWalk {
     def rows: Int = rowIds.size
     def reproject(slice: Int, scope: DerivationScope): (Int, Boolean) =
+      given LatestTitleYear = LatestTitleYear.of(projection.clock) // the slice's one read (CLAUDE.md, "Read once")
       if (scope == DerivationScope.Cards)
         reprojectSlice(rowIds, slice, "derivation pass (cards)",
                        projection.read(_, withShowtimes = false), row => projection.projectCards(projection.partition(row)))

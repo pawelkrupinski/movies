@@ -24,8 +24,8 @@ import scala.jdk.CollectionConverters._
  * }}}
  */
 object BuildHardClusters {
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(java.time.Clock.systemUTC())
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(java.time.Clock.systemUTC())
 
   val commandLine: CommandLine.Commands = CommandLine.Commands("BuildHardClusters", "Builds and grows the hard-cluster corpus fixture.",
     CommandLine("select", "every seed, then the budget's automatic picks split across the countries whose corpus is given")

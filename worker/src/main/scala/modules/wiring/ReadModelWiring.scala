@@ -39,7 +39,7 @@ trait ReadModelWiring { self: WorkerWiring =>
   lazy val readModelDerivationPass: ReadModelDerivationPass = new ReadModelDerivationPass(readModelProjector.projection,
     derivationMarker = new MongoReadModelDerivationMarker(mongoConnection.database, clock))
   // What the projector's boot reads take from the cache's boot hydrate (see BootCorpusStudy).
-  lazy val readModelBootStudy: BootCorpusStudy = new BootCorpusStudy(titleNormalizer)
+  lazy val readModelBootStudy: BootCorpusStudy = new BootCorpusStudy(titleNormalizer, clock)
 
   // ── Identity phase 3: confidence-gated ratings (docs/design/identity-resolver.md §15) ──────
   // A staged migration, country by country ([[ReadModelWiring.RatingGateCountries]]): on, a card whose

@@ -52,7 +52,6 @@ object MongoMovies {
   private def assemble(sources: MovieStoreSources, tuning: MovieStoreTuning): Parts = {
     import sources.*
     import tuning.*
-    given LatestTitleYear = LatestTitleYear(clock)
     val logger = play.api.Logger(classOf[MongoMovieRepository])
     // Lazy so constructing the store touches no server: the index builds run on first use.
     lazy val collection: Option[MongoCollection[StoredMovieDto]] = sharedDb.map(MovieIndexes.open)
@@ -60,14 +59,16 @@ object MongoMovies {
     val stitch = new MovieSideStitch(screenings, slots, normalizer, logger)
     val pages  = new MoviesKeysetPages(findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, decodeFailures)
     val scan   = new StitchedCorpusScan(collection, pages, stitch, normalizer, stopwatch, logger)
-    val reads  = new MongoMovieReads(collection, stitch, pages, scan, normalizer, logger)
+    val reads  = new MongoMovieReads(collection, stitch, pages, scan, normalizer, logger, clock)
     val writes = new MongoMovieWrites(collection, screenings, slots, ScreeningsSplit.slotsForStorage(screenings.isDefined), stamps, writeMetrics,
-      dottedReplaceRead(storedDocument(normalizer)), logger)
+      dottedReplaceRead(storedDocument(normalizer, clock)), logger)
     Parts(() => collection, reads, writes, stamps)
   }
 
-  /** The stored document the dotted-name fallback patches, decoded under the store's title rules. */
-  private def storedDocument(normalizer: TitleNormalizer)(using LatestTitleYear): MovieStoreTuning.DottedReplaceRead = (c, id) =>
+  /** The stored document the dotted-name fallback patches, decoded under the store's title rules and the year `clock`
+   *  says at the read (its one read: CLAUDE.md, "Read once"). */
+  private def storedDocument(normalizer: TitleNormalizer, clock: java.time.Clock): MovieStoreTuning.DottedReplaceRead = (c, id) =>
+    given LatestTitleYear = LatestTitleYear.of(clock)
     Option(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", id)).first().toFuture(), 10.seconds))
       .map(whole => InPlaceMovieUpdate.ReadDocument(StoredMovieDto.toDomain(
         c.codecRegistry.get(classOf[StoredMovieDto]).decode(new org.bson.BsonDocumentReader(whole), org.bson.codecs.DecoderContext.builder().build()),

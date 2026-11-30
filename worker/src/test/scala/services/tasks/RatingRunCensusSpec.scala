@@ -170,6 +170,31 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
       gauge(relapsed, RatingRunCensus.OldestAgeName, "imdb") shouldBe Some(30.0))
   }
 
+  // Two films TMDB could not match, dated only by their titles' "(2027)": a rating site is asked about one only once
+  // 2027 is at most next year, so only from New Year 2026 (`TmdbLessEligibility`).
+  private val dated = Seq("Lawa", "Wesele").map(title =>
+    key(title, 2027) -> MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy),
+      data = Map(models.KinoMuza -> models.SourceData(title = Some(s"$title (2027)")))))
+
+  "a sample straddling New Year" should "read the year once, for every film alike, and the next sample the new one" in {
+    val registry            = new PrometheusRegistry()
+    val (notRun, oldestAge) = RatingRunCensus.gauges(registry)
+    // the last instant of 2025 at the sample's first read, New Year's Day 2026 from its second on
+    val clock  = new tools.MutableClock(Instant.parse("2025-12-31T23:59:59.999Z"))
+    val me     = Thread.currentThread
+    clock.onNextReadBy(me)(clock.onNextReadBy(me)(clock.setTo(Instant.parse("2026-01-01T00:00:00.001Z"))))
+    val census = new RatingRunCensus(cacheOf(dated), new InMemoryFreshnessStore, notRun, oldestAge, Country.Poland,
+      clock, threadPools = tools.ThreadPools.Unmanaged)
+
+    census.sample()
+    withClue("the walk began in 2025: neither film's (2027) is a year yet, though midnight passed during it: ")(
+      gauge(PrometheusExposition.render(registry), RatingRunCensus.NotRunName, "fw") shouldBe Some(0.0))
+
+    census.sample()
+    withClue("the next walk reads 2026, and both films are dated: ")(
+      gauge(PrometheusExposition.render(registry), RatingRunCensus.NotRunName, "fw") shouldBe Some(2.0))
+  }
+
   // ── helpers ────────────────────────────────────────────────────────────────
   private def cacheOf(rows: Seq[(CacheKey, MovieRecord)]): MovieCacheReader = new MovieCacheReader {
     val normalizer: services.titles.TitleNormalizer          = titleNormalizer

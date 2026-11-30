@@ -37,11 +37,13 @@ final class DebugStack(
   val mirrorFreshness:        MirrorFreshness = MirrorFreshness.notMirrored,
   corpusListing:              Option[() => DebugSnapshot[CorpusListing]] = None,
   ratingCadenceSnapshot:      Option[() => DebugSnapshot[Seq[(String, models.RatingChangeStats)]]] = None,
-)(using services.evidence.LatestTitleYear) {
+  // What the default listing's each read takes the latest title year off, once (CLAUDE.md, "Read once").
+  clock:                      java.time.Clock
+) {
   /** The `movies` corpus without showtimes — the `/debug` table, and the titles
    *  `/debug/cadence` names its films by. */
   val listing: () => DebugSnapshot[CorpusListing] =
-    corpusListing.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(CorpusListing.read(movieRepository)))
+    corpusListing.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(CorpusListing.read(movieRepository)(using services.evidence.LatestTitleYear.of(clock))))
 
   /** Every `rating_cadence` record — `/debug/cadence`. */
   val ratingCadence: () => DebugSnapshot[Seq[(String, models.RatingChangeStats)]] =

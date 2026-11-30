@@ -6,7 +6,6 @@ import org.scalatest.matchers.should.Matchers
 import services.cadence.InMemoryRatingCadenceStore
 import services.freshness.FreshnessKind
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, ListingSeed}
-import services.evidence.LatestTitleYear
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
@@ -14,7 +13,6 @@ import scala.concurrent.duration._
 
 class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
-  private given LatestTitleYear = LatestTitleYear(at("2026-10-23T00:00:00Z"))
 
   // "Jak żyć, żeby nie zwariować": PL release 2026-10-23, no Filmweb rating yet.
   private val TmdbId  = 1489938

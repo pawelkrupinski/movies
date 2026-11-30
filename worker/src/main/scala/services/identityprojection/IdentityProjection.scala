@@ -10,6 +10,7 @@ import scala.util.{Failure, Success, Try}
 import models.StoredMovieRecord
 import models.{Cinema, ListingKey}
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.{Listing, Resolution}
 import services.movies.MovieCache
@@ -159,7 +160,7 @@ final class IdentityProjection(
    *  `previous` is what the last projection left. */
   private final class Run(val mode: IdentityProjection.Mode, val previous: Option[Last], val started: tools.Stopwatch.Started,
                           val phases: ProjectionPhases, val venues: Seq[(Cinema, Seq[ProjectedListing])],
-                          val stored: Seq[StoredMovieRecord]) {
+                          val stored: Seq[StoredMovieRecord], val at: java.time.Instant) {
     val listed: Int = venues.iterator.map(_._2.size).sum
     // the listings read, and by venue name: each worked out once, when first asked for
     lazy val read: Seq[Listing] = venues.flatMap(_._2).map(_.listing)
@@ -208,8 +209,11 @@ final class IdentityProjection(
    *  mode and trigger ([[ProjectionTriggers.next]]) — what ties a tick's take changes, summary and warnings together in VictoriaLogs. */
   private def project(mode: IdentityProjection.Mode): ProjectionTick = synchronized {
     trigger = triggers.next(mode)
-    tools.LogFields.within("projection_id" -> clock.instant().toString, "projection_mode" -> mode.label,
-      "projection_trigger" -> trigger)(projectNow(mode))
+    // The projection's one read of the clock (CLAUDE.md, "Read once"): its id, its guard's instant and the latest year
+    // its titles are read under.
+    val at = clock.instant()
+    tools.LogFields.within("projection_id" -> at.toString, "projection_mode" -> mode.label,
+      "projection_trigger" -> trigger)(projectNow(mode, at))
   }
 
   /** What asked for each projection, as its `trigger` names it. */
@@ -224,14 +228,15 @@ final class IdentityProjection(
    *  stored film another writer moved. The next projection names it as its `trigger` ([[ProjectionTriggers.next]]). */
   def asked(trigger: IdentityProjection.Trigger): Unit = triggers.asked(trigger)
 
-  private def projectNow(mode: IdentityProjection.Mode): ProjectionTick = {
+  private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant): ProjectionTick = {
+    given LatestTitleYear = LatestTitleYear.at(at)
     // Until this projection has written everything it planned, the next one projects the whole corpus.
     val previous = last
     last = None
     val started  = tools.Stopwatch.start()
     val phases   = new ProjectionPhases
     val venues   = phases("listings")(if (mode.readsChanged) changedListings() else listings())
-    val run      = new Run(mode, previous, started, phases, venues, phases("snapshot")(cache.snapshot()))
+    val run      = new Run(mode, previous, started, phases, venues, phases("snapshot")(cache.snapshot()), at)
     mapping.load() match {
       case Left(why)       => refuse(run, IdentityProjectionMetrics.Refusal.UnreadableMap, why)
       case Right(counters) => resolveAndProject(run, counters)
@@ -248,7 +253,7 @@ final class IdentityProjection(
     ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), run.phases.all)
   }
 
-  private def resolveAndProject(run: Run, counters: FilmIdCounters): ProjectionTick =
+  private def resolveAndProject(run: Run, counters: FilmIdCounters)(using LatestTitleYear): ProjectionTick =
     Try(run.phases("resolve")(resolve(() => run.read))) match {
       case Failure(crossing: IdentityResolver.FamilyCrossing) =>
         refuse(run, IdentityProjectionMetrics.Refusal.Crossing, crossing.getMessage, keep = true)
@@ -262,7 +267,7 @@ final class IdentityProjection(
 
   /** The resolution as projected, the scope it moved, and the drafts of that scope. */
   private def planned(run: Run, counters: FilmIdCounters, modelResolution: Resolution,
-                      held: Iterable[ListingKey]): IdentityProjection.Planned = {
+                      held: Iterable[ListingKey])(using LatestTitleYear): IdentityProjection.Planned = {
     val phases = run.phases
     // what a venue re-published with a poster, days or names the model's decisions do not move with — unknown
     // to a projection with nothing to build on, whose index is read afresh
@@ -271,7 +276,7 @@ final class IdentityProjection(
     phases.all.lastOption.foreach(metrics.agreementPhase(run.mode.label, _))
     lastTaken = Some(IdentityProjection.Projected(modelResolution, resolution, { val venues = run.venues
       () => venues.iterator.flatMap(_._2).map(_.listing) }))
-    val at          = clock.instant()
+    val at          = run.at
     if (run.previous.isEmpty) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
       building = run.previous.exists(_.counters == counters.size), phases)
@@ -284,7 +289,7 @@ final class IdentityProjection(
 
   /** The planned projection, held back by the shrink guard or written. */
   private def projectResolution(run: Run, counters: FilmIdCounters,
-                                p: IdentityProjection.Planned): ProjectionTick = {
+                                p: IdentityProjection.Planned)(using LatestTitleYear): ProjectionTick = {
     import p.drafted.scope
     val scopeStored = if (scope.whole) run.stored else run.stored.filter(s => scope.films(s.id.value))
     run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored, LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored)) match {
@@ -305,7 +310,7 @@ final class IdentityProjection(
   /** Write the planned projection, then hand on its suspect takes, check its drift, and — once every write was taken —
    *  move what the next projection builds on. */
   private def writePlanned(run: Run, counters: FilmIdCounters, p: IdentityProjection.Planned,
-                           scopeStored: Seq[StoredMovieRecord]): ProjectionTick = {
+                           scopeStored: Seq[StoredMovieRecord])(using LatestTitleYear): ProjectionTick = {
     import p.drafted.{scope, plan}
     val films = run.stored.size - scopeStored.size + plan.films.size
     val tick  = writer(p.resolution, p.scoped.index, p.drafted.detailed, plan, run.stored, run.listed, films, run.started, run.phases, patch = !scope.whole,

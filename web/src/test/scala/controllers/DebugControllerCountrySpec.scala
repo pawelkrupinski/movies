@@ -25,7 +25,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
     new services.movies.InMemoryMovieRepository(Seq(
       (title, Some(2021), MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some(title)))))), normalizer = services.titles.TitleNormalizer.forCountry(country)),
     services.cadence.RatingCadenceReader.empty,
-    services.attempts.EnrichmentAttemptReader.empty)
+    services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)
 
   private val plStack = corpusStack(Country.Poland, "Pl Only Film")
   private val ukStack = corpusStack(Country.UnitedKingdom, "Uk Only Film")
@@ -86,7 +86,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
     val listing = CorpusListing.read(plStack.movieRepository)
     val stack   = new DebugStack(Country.Poland, plStack.movieRepository,
       plStack.ratingCadenceReader, plStack.attemptReader,
-      corpusListing = Some(() => DebugSnapshot(listing, Some(readAt.minusSeconds(10)), Some(readAt))))
+      corpusListing = Some(() => DebugSnapshot(listing, Some(readAt.minusSeconds(10)), Some(readAt))), clock = tools.SpecClock.Pinned)
     val html = contentAsString(TestDebugController.build(Seq.empty, Mode.Dev,
       debugCountries = Some(DebugCountries.single(stack)),
       clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))._1.debug().apply(FakeRequest(GET, "/debug")))

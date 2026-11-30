@@ -13,11 +13,11 @@ final class MovieSideStitch(
   slots:      Option[SlotsRepository],
   normalizer: TitleNormalizer,
   logger:     play.api.Logger
-)(using LatestTitleYear) {
+) {
 
   /** Re-inject a stored row's showtimes from `screenings` (its authority under the
    *  split), given that film's `slotKey -> showtimes` map. No-op without a split. */
-  def row(r: StoredMovieRecord, scr: Map[String, Seq[Showtime]], storedSlots: Map[String, SourceData]): StoredMovieRecord = {
+  def row(r: StoredMovieRecord, scr: Map[String, Seq[Showtime]], storedSlots: Map[String, SourceData])(using LatestTitleYear): StoredMovieRecord = {
     val withSlots = slotsInto(r, storedSlots)
     if (screenings.isEmpty) withSlots
     else withSlots.copy(record = withSlots.record.copy(
@@ -73,7 +73,7 @@ final class MovieSideStitch(
    *  2026-07-28), plus the change-stream and read-model fan-out behind them. Only
    *  a single-word ASCII title ("Interstellar") round-tripped `sanitize` and stayed
    *  quiet — which is why ~22% of the corpus never churned. */
-  def slotsInto(r: StoredMovieRecord, storedSlots: Map[String, SourceData]): StoredMovieRecord =
+  def slotsInto(r: StoredMovieRecord, storedSlots: Map[String, SourceData])(using LatestTitleYear): StoredMovieRecord =
     if (storedSlots.isEmpty) r
     else {
       val stitched = r.record.copy(data = SlotsRepository.merge(r.record.data, storedSlots))
@@ -92,7 +92,7 @@ final class MovieSideStitch(
    *  film has. Declining to produce a record costs one missed re-projection, which the
    *  film's next write repeats; producing an empty one empties a live film off the site.
    *  `withShowtimes = false` skips the `screenings` read entirely: the slots-only row. */
-  def decode(dto: StoredMovieDto, withShowtimes: Boolean = true): Option[StoredMovieRecord] =
+  def decode(dto: StoredMovieDto, withShowtimes: Boolean = true)(using LatestTitleYear): Option[StoredMovieRecord] =
     MovieSideStitch.read(slots)(_.findForFilmChecked(dto._id)) match {
       case None =>
         logger.warn(s"MovieRepository: skipping ${dto._id} — its movie_slots read failed, and serving the row " +

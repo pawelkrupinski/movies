@@ -199,10 +199,10 @@ object VenueSlots {
    *  film's slots built by `slots` and `tokens` from what was read ([[buildVenue]], which reads nothing itself). */
   final class FromArchive(normalizer: TitleNormalizer, slots: CinemaSlotBuilder, tokens: ScreeningTokens,
                           rows: Set[Cinema] => Map[Cinema, Seq[CinemaMovie]], pages: VenuePageFacts = VenuePageFacts.none)
-                         (using LatestTitleYear) extends VenueSlotSource {
+      extends VenueSlotSource {
     private[identity] def rowsOf(cinemas: Set[Cinema]): Map[Cinema, VenueRows] =
       rows(cinemas).map { case (cinema, fetched) => cinema -> VenueRows.read(cinema, fetched, normalizer, pages) }
-    private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[ListingKey], venue: VenueRows): Seq[(Source, SourceData)] =
+    private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[ListingKey], venue: VenueRows)(using LatestTitleYear): Seq[(Source, SourceData)] =
       buildVenue(cinema, keys, venue, index.previousOf, index.storedById, normalizer, slots, tokens)
     private[identity] def pagesDigest(cinema: Cinema, keys: Seq[ListingKey]): Int = pages.digest(cinema, keys)
   }

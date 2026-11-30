@@ -17,18 +17,18 @@ private[readmodel] final class CardProjection(
   metrics:       ReadModelProjectionMetrics,
   cpuClock:      tools.ThreadCpuClock,
   stopwatch:     tools.Stopwatch
-)(using services.evidence.LatestTitleYear) {
+) {
   import ReadModelProjectionMetrics.ProjectTrigger
   import memo.lastMetadata
 
   /** The row's cards, each with the venues it screens at and its screenings rows planned against what was last
    *  written. */
-  def plan(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Seq[CardProjection.Card] =
+  def plan(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using services.evidence.LatestTitleYear): Seq[CardProjection.Card] =
     timed(trigger)(reusingMetadata(partition, trigger).map((movie, venues) =>
       CardProjection.Card(movie, venues, screeningRows.plan(movie._id, venues))))
 
   /** The row's cards and the venues each screens at. */
-  def cards(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Seq[(ResolvedMovie, Seq[ReadModelProjection.VenueScreening])] =
+  def cards(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using services.evidence.LatestTitleYear): Seq[(ResolvedMovie, Seq[ReadModelProjection.VenueScreening])] =
     timed(trigger)(reusingMetadata(partition, trigger))
 
   /** Run a pure projection and measure it BOTH ways: wall-clock answers "how long did it take" (the
@@ -53,7 +53,7 @@ private[readmodel] final class CardProjection(
   // belt-and-suspenders fallback to recomputing: it can never pair a movie with the wrong
   // screenings. Reusing skips the resolve/synopsisByCity/ratings work; the venues' rows are
   // built (or not) afterwards, by `screeningRows.plan`.
-  private def reusingMetadata(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Seq[(ResolvedMovie, Seq[ReadModelProjection.VenueScreening])] = {
+  private def reusingMetadata(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using services.evidence.LatestTitleYear): Seq[(ResolvedMovie, Seq[ReadModelProjection.VenueScreening])] = {
     val stored = partition.stored
     // Keyed by the SOURCE ROW (`persistedId`, unique per `movies` document), NOT by the
     // projected `ReadModelProjection.filmId`: that id keys on `resolvedYear` and so

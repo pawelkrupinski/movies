@@ -2,7 +2,6 @@ package scripts
 
 import models.StoredMovieRecord
 
-import services.evidence.LatestTitleYear
 
 
 import clients.HttpTmdbClient
@@ -40,8 +39,6 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 object FilmwebUrlAudit {
 
   private val clock = java.time.Clock.systemUTC()
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(clock)
 
   def main(args: Array[String]): Unit = {
     val configuration = _root_.settings.ProcessConfiguration.resolve()
@@ -53,7 +50,7 @@ object FilmwebUrlAudit {
     val cache   = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val tmdb    = new HttpTmdbClient(new RealHttpFetch, apiKey = configuration.tmdbApiKey)
     val filmweb = new FilmwebClient(new RealHttpFetch)
-    val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer), filmweb, cache.normalizer),
+    val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer, clock), filmweb, cache.normalizer),
       RatingColumns.Filmweb, tools.Stopwatch.System)
 
     val candidates = repository.findAll()

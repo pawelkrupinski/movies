@@ -2,6 +2,7 @@ package services.readmodel
 
 import models.StoredMovieRecord
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import services.movies.MovieRepository
 import tools.ChangeStreamLiveness
 
@@ -32,7 +33,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
   import ReadModelProjectionMetrics.ProjectTrigger
 
   /** Caller holds the projection lock. Re-project what the `movies` cursor has not delivered. */
-  def catchUpUndelivered(kind: String): Unit = {
+  def catchUpUndelivered(kind: String)(using LatestTitleYear): Unit = {
     val liveness = projection.movieRepository.changeStreamLiveness
     if (liveness.isWatching(ChangeStreamLiveness.Movies)) {
       val readFrom = liveness.now()
@@ -55,13 +56,13 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
      *  write stamped under the floor may have committed after the last catch-up's scan (`MovieRepository.CatchUpOverlap`).
      *  A row there the stream or the last catch-up already projected writes nothing again; only one whose projection was
      *  stale counts as caught up, and only while no delivered event still waits for its apply (`backlogApplied`). */
-    def run(): tools.ScanOutcome =
+    def run()(using LatestTitleYear): tools.ScanOutcome =
       projection.movieRepository.foreachRecordUpdatedSince(floor) { row => past += row.id.value; catchUp(row)(_ => true) }
         .andThen(projection.movieRepository.foreachRecordUpdatedSince(floor.minus(MovieRepository.CatchUpOverlap)) { row =>
           if (!past(row.id.value)) catchUp(row)(written => written > 0 && backlogApplied)
         })
 
-    private def catchUp(row: StoredMovieRecord)(counted: Int => Boolean): Unit =
+    private def catchUp(row: StoredMovieRecord)(counted: Int => Boolean)(using LatestTitleYear): Unit =
       if (row.readyToProject)
         continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
           if (counted(projection.projectRow(row, ProjectTrigger.CatchUp))) caughtUp += 1 }.getOrElse { failed = true }

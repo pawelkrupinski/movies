@@ -33,8 +33,8 @@ object GenreLanguageAudit {
     genres.exists(g => PolishGenres.contains(g.trim.toLowerCase(java.util.Locale.ROOT)))
 
   private val clock = java.time.Clock.systemUTC()
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(clock)
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(clock)
 
   val commandLine: CommandLine = CommandLine("GenreLanguageAudit", "Reports which source supplies each row's genres, and each Tmdb slot's language.")
     .withPositionals(CommandLine.Positional("country", "the country audited (default: de)"),

@@ -35,7 +35,7 @@ trait EnrichmentRetrigger {
    *  the key, so the decision ([[MergeRetrigger.changedEnrichments]], its latest year read off `clock`)
    *  reduces to the input-field deltas. Nothing when no input moved. */
   final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord, clock: java.time.Clock): Unit = {
-    val kinds = MergeRetrigger.changedEnrichments(before, key, after, key)(using LatestTitleYear(clock))
+    val kinds = MergeRetrigger.changedEnrichments(before, key, after, key)(using LatestTitleYear.of(clock))
     if (kinds.nonEmpty) retrigger(key, after, kinds)
   }
 }

@@ -1,19 +1,20 @@
 package services.corpus
 
-import java.time.{Clock, Instant, LocalDateTime, ZoneId, ZoneOffset}
+import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 
-import models.{City, Showtime, ShowtimesDigest, VenueClock}
+import models.{City, Showtime, ShowtimesDigest}
 
 /** One census pass's running counts, film by film: the cards served per city and scope, the showtimes ahead per
  *  city, the unresolved films still screening and the widest film ([[CensusTally.at]]: against one instant). */
-private[corpus] final class CensusTally private (windows: Map[String, CensusTally.Window], venueClock: VenueClock) {
+private[corpus] final class CensusTally private (windows: Map[String, CensusTally.Window], now: Instant) {
   private val zoneCutoffs = scala.collection.mutable.HashMap.empty[ZoneId, Int]
   val served   = scala.collection.mutable.HashMap.empty[(String, String), Int].withDefaultValue(0)
   val upcoming = scala.collection.mutable.HashMap.empty[String, Int].withDefaultValue(0)
   var unresolvedScreening = 0
   var widest = 0
 
-  private def zoneCutoff(zone: ZoneId) = zoneCutoffs.getOrElseUpdate(zone, CensusTally.upcomingAfter(venueClock.now(zone)))
+  // The pass's one instant, seen in each venue's zone: no clock is read here (CLAUDE.md, "Read once").
+  private def zoneCutoff(zone: ZoneId) = zoneCutoffs.getOrElseUpdate(zone, CensusTally.upcomingAfter(LocalDateTime.ofInstant(now, zone)))
 
   def add(film: FilmCensus): Unit = {
     if (film.cinemaSlots > widest) widest = film.cinemaSlots
@@ -43,13 +44,11 @@ private[corpus] final class CensusTally private (windows: Map[String, CensusTall
 private[corpus] object CensusTally {
 
   /** A tally of `cities` against `instant`: each city's local tomorrow cut on its own clock. */
-  def at(cities: Seq[City], instant: Instant): CensusTally = {
-    val venueClock = new VenueClock(Clock.fixed(instant, ZoneOffset.UTC))
+  def at(cities: Seq[City], instant: Instant): CensusTally =
     new CensusTally(cities.map { c =>
-      val tomorrow = venueClock.nowIn(c).toLocalDate.plusDays(1)
+      val tomorrow = LocalDate.ofInstant(instant, c.zoneId).plusDays(1)
       c.slug -> Window(ShowtimesDigest.startMinute(tomorrow.atStartOfDay), ShowtimesDigest.startMinute(tomorrow.plusDays(1).atStartOfDay))
-    }.toMap, venueClock)
-  }
+    }.toMap, instant)
 
   /** One city's local tomorrow on a tick: a start in `[tomorrowFrom, tomorrowUntil)`, in [[ShowtimesDigest.startMinute]]s. */
   final case class Window(tomorrowFrom: Int, tomorrowUntil: Int)

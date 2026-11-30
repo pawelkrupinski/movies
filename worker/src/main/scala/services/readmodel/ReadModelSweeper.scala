@@ -3,6 +3,7 @@ package services.readmodel
 import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 
 import play.api.Logging
+import services.evidence.LatestTitleYear
 import settings.{ReadModelPruneBootDelay, ReadModelPruneInterval}
 import tools.{PeriodicLoop, TickRecorder, TickRun}
 
@@ -84,7 +85,8 @@ class ReadModelSweeper private[readmodel] (
    *  an orphan served, so a caller seeding a read model it then asserts on owes another reconcile
    *  once Mongo recovers. */
   def reconcile(): Boolean = {
-    val (_, complete, prunedUnlisted) = corpusSweep.sweep(reproject = true)
+    // the sweep's one read of the latest title year (CLAUDE.md, "Read once")
+    val (_, complete, prunedUnlisted) = corpusSweep.sweep(reproject = true)(using LatestTitleYear.of(projection.clock))
     verdict.reportUnlisted("reproject", prunedUnlisted, applied = _ => false)
     complete
   }
@@ -93,6 +95,7 @@ class ReadModelSweeper private[readmodel] (
    *  for the rows a silent change stream failed to deliver (see `sweep`). [[TickRun.Incomplete]] when the sweep's
    *  scan, a projection or the prune failed (logged by the sweep): the prune it skipped is not a completed run. */
   def pruneOrphans(): TickRun = {
+    given LatestTitleYear = LatestTitleYear.of(projection.clock) // the sweep's one read (CLAUDE.md, "Read once")
     projection.exclusively(verdict.begin())
     val (healed, complete, rewritten, prunedUnlisted) =
       tools.AnyThrowable.rethrownAfter {

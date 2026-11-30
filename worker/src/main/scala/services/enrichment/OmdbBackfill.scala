@@ -42,12 +42,15 @@ class OmdbBackfill(
   search:     OmdbSearch,
   // Durable per-film backoff so a film OMDb can't resolve isn't re-probed on every daily sweep.
   backoff:    OmdbBackoff,
+  // What each film's ask reads the latest title year off: once, at its start (CLAUDE.md, "Read once").
+  clock:      java.time.Clock,
   cadenceRecorder: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, cadenceRecorder) {
 
   override protected def sourceName: String = "OMDb"
 
   protected def refreshOne(key: CacheKey): Option[String] =
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock)
     cache.get(key).flatMap { e =>
       if (e.imdbId.isDefined || e.tmdbId.isEmpty) None // already identified, or the resolver's to identify
       else if (backoff.holds(key.cleanTitle, key.year)) None               // recently probed + missed → still backing off (no HTTP)

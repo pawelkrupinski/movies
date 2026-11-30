@@ -28,7 +28,7 @@ import services.titles.TitleNormalizer
  *
  *  It is separate from the projector so the hydrate can hand it the rows while the worker's
  *  composition root is still being built, before the projector has been built. */
-final class BootCorpusStudy(normalizer: TitleNormalizer, derivationWait: FiniteDuration = BootCorpusStudy.Wait)(using LatestTitleYear)
+final class BootCorpusStudy(normalizer: TitleNormalizer, clock: java.time.Clock, derivationWait: FiniteDuration = BootCorpusStudy.Wait)
   extends BootCorpusReader with Logging {
   import BootCorpusStudy.{NoRows, State, Taken}
 
@@ -38,15 +38,25 @@ final class BootCorpusStudy(normalizer: TitleNormalizer, derivationWait: FiniteD
   // The current read's pages, derived in the order they came. Written from the hydrate's thread, and
   // emptied by `take`.
   @volatile private var derived: Future[Vector[BootRow]] = NoRows
+  // The latest title year the whole study derives under: read once, as its first page opens it (CLAUDE.md, "Read
+  // once"), so a boot read straddling New Year partitions every row alike.
+  @volatile private var studyYear: Option[LatestTitleYear] = None
 
   def bootPage(rows: Seq[StoredMovieRecord]): Unit =
     // Only while the boot reads have not yet looked for it. If they have, they read for themselves,
     // and deriving it now would only cost CPU.
-    if (state.compareAndSet(State.Open, State.Studying(study.get.future)) || state.get.isInstanceOf[State.Studying])
-      derived = derived.map(_ ++ rows.collect { case row if row.readyToProject =>
-        val partition = ReadModelProjection.partition(row, normalizer)
-        BootRow(row.id, partition.filmIds, partition.screeningIds, ReadModelProjection.metadataHash(row), Lesson.of(partition))
-      })(using ExecutionContext.global)
+    if (state.compareAndSet(State.Open, State.Studying(study.get.future))) {
+      studyYear = Some(LatestTitleYear.of(clock))
+      derive(rows)
+    } else if (state.get.isInstanceOf[State.Studying]) derive(rows)
+
+  private def derive(rows: Seq[StoredMovieRecord]): Unit = studyYear.foreach { year =>
+    given LatestTitleYear = year
+    derived = derived.map(_ ++ rows.collect { case row if row.readyToProject =>
+      val partition = ReadModelProjection.partition(row, normalizer)
+      BootRow(row.id, partition.filmIds, partition.screeningIds, ReadModelProjection.metadataHash(row), Lesson.of(partition))
+    })(using ExecutionContext.global)
+  }
 
   def bootReadEnded(end: BootReadEnd): Unit = end match {
     case BootReadEnd.Whole    => study.get.completeWith(derived.map(Some(_))(using ExecutionContext.parasitic)); derived = NoRows

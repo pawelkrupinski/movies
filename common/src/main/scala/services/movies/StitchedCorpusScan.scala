@@ -18,7 +18,7 @@ import services.evidence.LatestTitleYear
  *  Built by the repository over its own paging, stitch, title rules and stopwatch, and logging under the
  *  repository's `logger`: a scan's timing and refusals read as the repository's, which they are. */
 final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]], pages: MoviesKeysetPages, stitch: MovieSideStitch, normalizer: services.titles.TitleNormalizer,
-                                               stopwatch: tools.Stopwatch, logger: play.api.Logger)(using LatestTitleYear) {
+                                               stopwatch: tools.Stopwatch, logger: play.api.Logger) {
 
   /** The ONE stitched corpus scan — keyset-paged movies + showtimes re-injected from
    *  `screenings` — shared by [[findAll]] and [[foreachRecord]] so the two can never
@@ -41,7 +41,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
    *  not the page: a caller that PRUNES on a row's absence must not act on a partial view, so one
    *  failed side read fails the scan exactly as a failed `movies` batch does. */
   def scanStitched(onBatch: Seq[StoredMovieRecord] => Unit,
-                   withShowtimes: Boolean = true, filter: Bson = Filters.empty()): tools.ScanOutcome = {
+                   withShowtimes: Boolean = true, filter: Bson = Filters.empty())(using LatestTitleYear): tools.ScanOutcome = {
     var sideReadsComplete = true
     val timing = new ScanTiming
     var films  = 0

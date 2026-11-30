@@ -11,7 +11,7 @@ import services.titles.TitleNormalizer
  *  reach — the scope a projection drafts ([[ProjectionScope.close]]). What moved under a projection refused and never
  *  written is carried to the next. `pagesMoved`: the venue pages whose read moved since the last call
  *  (`IndexedVenuePageFacts.takeMoved`), None when the feed no longer holds every filing since. */
-final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Option[Seq[(Cinema, String)]])(using LatestTitleYear) {
+final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Option[Seq[(Cinema, String)]]) {
   private var index = new LiveProjectionIndex(normalizer)
   /** What moved under projections that were refused and wrote nothing: still to project. */
   private var carried = ProjectionScope.Changes.none
@@ -35,7 +35,7 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
    *  is projected by the next tick, never left out of its film by this one. */
   def apply(venues: Seq[(Cinema, Seq[ProjectedListing])], byVenue: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey],
             decisions: Seq[ResolverDecision], stored: Seq[StoredMovieRecord], counters: FilmIdCounters, building: Boolean,
-            phases: ProjectionPhases): ProjectionScoping.Scoped = {
+            phases: ProjectionPhases)(using LatestTitleYear): ProjectionScoping.Scoped = {
     val updated = phases("index")(index.update(byVenue, held, decisions, stored) ++ pageChanges(venues))
     val now     = index.index(counters)
     // None when the last projection did not write all it planned, the FilmId map is not the one it left, or a stored

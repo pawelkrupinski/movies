@@ -15,9 +15,10 @@ import services.movies.MovieCache
  * is the identity resolver's fallback source's to give), or when the search returns nothing — we'd rather leave the row
  * imdbId-less than guess a wrong id. A lookup that FAILED throws ([[ImdbIdResolver]] retries it).
  */
-final class ImdbIdRecovery(cache: MovieCache, ladder: ImdbIdLadder)(using LatestTitleYear) extends Logging {
+final class ImdbIdRecovery(cache: MovieCache, ladder: ImdbIdLadder, clock: java.time.Clock) extends Logging {
 
   def resolve(title: String, year: Option[Int], searchTitle: String): Unit = tools.HttpPath.within(tools.HttpPath.Enrich) {
+    given LatestTitleYear = LatestTitleYear.of(clock) // the recovery's one read of the year (CLAUDE.md, "Read once")
     val key = cache.keyOf(title, year)
     // Only a TMDB film TMDB gave no IMDb id: a film TMDB has no record of takes its IMDb id from the identity
     // resolver's fallback source (`ResolverDecision.fallback`), on every fact it publishes, never from a title search.

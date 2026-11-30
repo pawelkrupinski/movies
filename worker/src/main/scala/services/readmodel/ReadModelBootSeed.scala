@@ -1,6 +1,7 @@
 package services.readmodel
 
 import play.api.Logging
+import services.evidence.LatestTitleYear
 
 /** THE BOOT SEED of a [[ReadModelProjector]]'s memo: what this process takes as already written from the read model
  *  ([[fromReadModel]]), and the corpus's rows learnt, from the boot hydrate's read ([[learnAtBoot]]) or a read of its
@@ -48,6 +49,7 @@ final class ReadModelBootSeed private[readmodel] (
    *  a time under the lock, so the change stream's applies interleave; a change at a row not learned yet meanwhile is
    *  re-read whole, as it would be anyway. */
   private[readmodel] def learnFromCorpus(): Unit = {
+    given LatestTitleYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")
     val read = projection.scan(withShowtimes = true) { row =>
       if (row.readyToProject)
         scala.util.Try(Lesson.of(projection.partition(row))).foreach(lesson =>

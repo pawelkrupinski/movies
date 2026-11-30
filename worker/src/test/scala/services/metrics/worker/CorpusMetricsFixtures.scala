@@ -4,7 +4,6 @@ import models.StoredMovieRecord
 
 import services.corpus.{CensusReading, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
-import tools.SpecClock.given
 
 import services.movies.SingleCountryNormalizer
 

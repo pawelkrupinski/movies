@@ -42,7 +42,7 @@ class TestWebWiring(
     val store = new InMemoryReadModelRepository()
     seed.foreach { case (title, year, record) =>
       val stored = StoredMovieRecord.synthesised(title, year, record, services.movies.SingleCountryNormalizer.titleNormalizer)
-      store.upsertMovie(ReadModelProjection.resolve(stored, titleNormalizer))
+      store.upsertMovie(ReadModelProjection.resolve(stored, titleNormalizer)(using services.evidence.LatestTitleYear.of(clock)))
       ReadModelProjection.screenings(stored).foreach(store.upsertScreening)
     }
     store

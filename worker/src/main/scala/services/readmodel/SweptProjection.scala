@@ -1,6 +1,7 @@
 package services.readmodel
 
 import models.{FilmId, StoredMovieRecord}
+import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
 /** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its lock,
@@ -24,16 +25,16 @@ trait SweptProjection {
   /** Run `body` under the projection lock: every change-stream apply waits for it. */
   def exclusively[A](body: => A): A
   /** The row split into its cards' display-title groups, under the repository's title rules. */
-  def partition(row: StoredMovieRecord): ReadModelProjection.Partition
+  def partition(row: StoredMovieRecord)(using LatestTitleYear): ReadModelProjection.Partition
   /** Project a ready row's partition and write what changed: the documents written. */
-  def project(partition: ReadModelProjection.Partition, trigger: ReadModelProjectionMetrics.ProjectTrigger): Int
+  def project(partition: ReadModelProjection.Partition, trigger: ReadModelProjectionMetrics.ProjectTrigger)(using LatestTitleYear): Int
   /** [[project]] a row read whole. */
-  def projectRow(row: StoredMovieRecord, trigger: ReadModelProjectionMetrics.ProjectTrigger): Int
+  def projectRow(row: StoredMovieRecord, trigger: ReadModelProjectionMetrics.ProjectTrigger)(using LatestTitleYear): Int
   /** Re-project only the cards of a row read without its showtimes: the cards rewritten. */
-  def projectCards(partition: ReadModelProjection.Partition): Int
+  def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int
   /** Re-project a row some of whose cards or venues are missing: whether it repaired one, `None`
    *  when nothing was projected. */
-  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String]): Option[Boolean]
+  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean]
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
   def phantomsOf(rowId: String, metadataHash: Int): Set[String]
   /** The card ids a row projects to, remembered when the projector has none for it yet. */

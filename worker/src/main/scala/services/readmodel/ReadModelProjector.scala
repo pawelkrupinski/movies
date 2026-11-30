@@ -69,7 +69,7 @@ class ReadModelProjector private[readmodel] (
   cardProjection:  CardProjection,
   // The card store, which the boot's seed ([[ReadModelBootSeed]]) fills from the read model as well.
   private[readmodel] val cardStore: CardStore
-)(using LatestTitleYear) extends Logging {
+) extends Logging {
   // The projection keys rows by the repository's own `_id` formula, so it must
   // fold titles with the same rules the repository writes under — take them from
   // it rather than accepting a second, separately-wired copy that could disagree.
@@ -96,11 +96,11 @@ class ReadModelProjector private[readmodel] (
     def clock: java.time.Clock = ReadModelProjector.this.clock
     private[readmodel] def reportTo(listener: SweptProjection.Listener): Unit = sweep = listener
     def exclusively[A](body: => A): A = lock.synchronized(body)
-    def partition(row: StoredMovieRecord): ReadModelProjection.Partition = ReadModelProjection.partition(row, normalizer)
-    def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Int = ReadModelProjector.this.project(partition, trigger)
-    def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger): Int = ReadModelProjector.this.projectRow(row, trigger)
-    def projectCards(partition: ReadModelProjection.Partition): Int = ReadModelProjector.this.projectCards(partition)
-    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String]): Option[Boolean] =
+    def partition(row: StoredMovieRecord)(using LatestTitleYear): ReadModelProjection.Partition = ReadModelProjection.partition(row, normalizer)
+    def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.project(partition, trigger)
+    def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.projectRow(row, trigger)
+    def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = ReadModelProjector.this.projectCards(partition)
+    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] =
       ReadModelProjector.this.heal(id, metadataHash, absentCards, absentVenues)
     def phantomsOf(rowId: String, metadataHash: Int): Set[String] = memo.phantomsOf(rowId, metadataHash)
     def noteRowCards(rowId: String, cards: Set[String]): Unit =
@@ -116,6 +116,7 @@ class ReadModelProjector private[readmodel] (
   /** Apply one source-row change from the change stream. */
   def onMovieUpsert(stored: StoredMovieRecord): Unit =
     lock.synchronized {
+      given LatestTitleYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
       sweep.noteApplied(stored.id.value)
       projectRow(stored, ProjectTrigger.Stream)
       // A second way out of a first-publish hold besides the task scheduled for its end: that
@@ -145,7 +146,7 @@ class ReadModelProjector private[readmodel] (
       case Right(byCard) =>
         sweep.noteApplied(rowId)
         byCard.foreach(cardStore.writeVenues)
-        if (shareCardGate.holdsAny) releaseExpired()
+        if (shareCardGate.holdsAny) releaseExpired()(using LatestTitleYear.of(clock))
         services.movies.VenueVerdict.Applied
     }
   }
@@ -164,7 +165,7 @@ class ReadModelProjector private[readmodel] (
   }
 
   /** Caller holds `lock`. [[project]] a row read whole. */
-  private def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger): Int =
+  private def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int =
     project(ReadModelProjection.partition(row, normalizer), trigger)
 
   // Caller holds `lock`. Project the row and write only what changed, movie
@@ -176,7 +177,7 @@ class ReadModelProjector private[readmodel] (
    *  0 when the projection was byte-identical to what's already stored. The
    *  reconcile sweep sums this to know whether a full re-projection caught
    *  anything the change stream missed. */
-  private def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Int = {
+  private def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = {
     val rowId = partition.stored.id.value
     if (!partition.stored.readyToProject) { retireUnready(rowId); return 0 }
     // A row fans out into one card per display-title variant (Cyrillic / English
@@ -213,7 +214,7 @@ class ReadModelProjector private[readmodel] (
 
   /** Caller holds `lock`. Project a ready row's cards and plan their screenings rows, remembering its
    *  title groups and dropping the holds on cards it no longer produces. */
-  private def planRow(partition: ReadModelProjection.Partition, trigger: ProjectTrigger): Seq[(ResolvedMovie, Seq[PlannedScreening])] = {
+  private def planRow(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Seq[(ResolvedMovie, Seq[PlannedScreening])] = {
     val rowId     = partition.stored.id.value
     val cards     = cardProjection.plan(partition, trigger)
     lastGroups.update(rowId, RowGroups(partition.anchorKey, partition.cardByGroup,
@@ -242,6 +243,7 @@ class ReadModelProjector private[readmodel] (
    *  current state — what the renderer calls once a card is written, which is also what
    *  publishes a card the first-publish gate was holding. */
   def refreshShareCard(filmId: String): Unit = lock.synchronized {
+    given LatestTitleYear = LatestTitleYear.of(clock)
     val row = shareCardGate.heldRow(filmId).getOrElse(filmId.takeWhile(_ != '~'))
     // A card held for its share card and published by the render landing is in flight like a
     // stream event: a sweep between the two found it absent (see [[SweepVerdict]]).
@@ -252,7 +254,9 @@ class ReadModelProjector private[readmodel] (
   /** End the hold on card `filmId` now — its card can't be made (every poster failed for good) —
    *  and publish it with the fallback. */
   def releaseShareCardHold(filmId: String): Unit = lock.synchronized {
-    shareCardGate.expireNow(filmId, clock.millis()).foreach { row =>
+    val now = clock.instant()
+    given LatestTitleYear = LatestTitleYear.at(now)
+    shareCardGate.expireNow(filmId, now.toEpochMilli).foreach { row =>
       movieRepository.findById(models.FilmId(row)).foreach(projectRow(_, ProjectTrigger.HoldRelease))
     }
   }
@@ -261,7 +265,7 @@ class ReadModelProjector private[readmodel] (
    *  the end of each hold, so a card whose render never finishes (or whose row never changes
    *  again) still goes public after its first-publish hold. */
   def releaseExpiredHolds(): Unit = {
-    val unread = releaseExpired()
+    val unread = releaseExpired()(using LatestTitleYear.of(clock))
     // Throw so the task that asked retries: the holds are still there to release.
     if (unread.nonEmpty)
       throw new IllegalStateException(s"could not read ${unread.size} held row(s) to publish (${unread.take(5).mkString(", ")}); holds kept")
@@ -270,7 +274,7 @@ class ReadModelProjector private[readmodel] (
   /** Publish every expired hold whose row reads, drop the ones whose row is GONE, and keep —
    *  returning — the ones whose row could not be READ. That last case used to count as gone:
    *  the hold was dropped, and the card was never published. */
-  private def releaseExpired(): Set[String] = lock.synchronized {
+  private def releaseExpired()(using LatestTitleYear): Set[String] = lock.synchronized {
     val now  = clock.millis()
     val rows = shareCardGate.expiredRows(now)
     rows.filter { row =>
@@ -297,7 +301,7 @@ class ReadModelProjector private[readmodel] (
    *  read them: a card's screenings, a card first published (the share-card gate asks whether it
    *  screens), a variant card that appears or goes (a derivation that moves those is not
    *  cards-only), and a row that lost its readiness. */
-  private def projectCards(partition: ReadModelProjection.Partition): Int = {
+  private def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = {
     if (!partition.stored.readyToProject) return 0
     val cards = cardProjection.cards(partition, ProjectTrigger.Derivation).map(_._1)
     cards.filter(card => lastMovie.contains(card._id) && !shareCardGate.holds(card._id))
@@ -326,7 +330,7 @@ class ReadModelProjector private[readmodel] (
    *
    *  `None` when nothing was projected -- the row is gone by the time it is read whole, or no
    *  longer ready; otherwise whether the absence was repaired. */
-  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String]): Option[Boolean] = {
+  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] = {
     absentCards.foreach(cardStore.forget)
     absentVenues.foreach(cardStore.forgetScreening)
     movieRepository.findById(id).flatMap { whole =>
@@ -360,8 +364,6 @@ object ReadModelProjector {
     // What the projection's and the writes' durations are measured on: the root's.
     stopwatch:       tools.Stopwatch
   ): ReadModelProjector = {
-    // The latest year a title may name, read off the projector's clock at each ask (`LatestTitleYear`).
-    given LatestTitleYear = LatestTitleYear(clock)
     val memo          = new ProjectionMemo
     val screeningRows = new ScreeningRowWrites(writer, metrics, memo.lastScreenings)
     new ReadModelProjector(movieRepository, writer, reader, metrics, shareCardGate, clock, stopwatch, memo,

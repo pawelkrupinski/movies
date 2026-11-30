@@ -2,7 +2,6 @@ package controllers
 
 import models.StoredMovieRecord
 
-import tools.SpecClock.given
 
 import tools.SpecTimeouts
 
@@ -43,8 +42,8 @@ class DebugStreamControllerSpec extends AnyFlatSpec with Matchers with BeforeAnd
     new DebugStreamController(Helpers.stubControllerComponents(),
       DebugCountries.single(new DebugStack(models.Country.default, repository,
         services.cadence.RatingCadenceReader.empty,
-        services.attempts.EnrichmentAttemptReader.empty)),
-      mode)
+        services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)),
+      mode, tools.SpecClock.Pinned)
 
   private def record(title: String) =
     MovieRecord(data = Map(CinemaCityWroclavia -> SourceData(title = Some(title))))

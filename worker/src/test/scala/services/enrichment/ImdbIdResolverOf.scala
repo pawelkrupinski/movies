@@ -29,7 +29,7 @@ object ImdbIdResolverOf {
             sleep: FiniteDuration => Unit)(using LatestTitleYear): ImdbIdResolverOf = {
     val ladder   = new ImdbIdLadder(new ImdbSuggestions(imdb, imdbIdCache, cache.normalizer),
       new ImdbCrossReferences(wikidata, letterboxdIdResolver, omdb, cinemeta))
-    val recovery = new ImdbIdRecovery(cache, ladder)
+    val recovery = new ImdbIdRecovery(cache, ladder, _root_.tools.SpecClock.Pinned)
     new ImdbIdResolverOf(new ImdbIdResolver(recovery, executionContext, retries, retriesFailures, random, stopwatch, sleep), recovery, ladder)
   }
 }

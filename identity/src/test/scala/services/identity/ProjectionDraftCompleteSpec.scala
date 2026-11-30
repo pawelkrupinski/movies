@@ -34,7 +34,7 @@ class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
       venues = Map(1L -> cinemas.map(_ -> Nil).toMap))
     val slotSource = new VenueSlotSource {
       private[identity] def rowsOf(cinemas: Set[Cinema]) = Map.empty
-      private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[models.ListingKey], rows: VenueSlots.VenueRows) =
+      private[identity] def build(index: ProjectionIndex, cinema: Cinema, keys: Seq[models.ListingKey], rows: VenueSlots.VenueRows)(using services.evidence.LatestTitleYear) =
         Seq(at(cinema) -> slot(20))
       private[identity] def pagesDigest(cinema: Cinema, keys: Seq[models.ListingKey]) = 0
     }

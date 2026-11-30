@@ -146,8 +146,8 @@ class WorkerWiring(
   def databaseBindings: Seq[services.DatabaseBinding] = Seq(mongoConnection, fleetMongoConnection)
 
   // `clock` (which this wiring's stamps are taken from — a no-match `TmdbAttempt`, an uptime bucket, a scheduled run;
-  // the fixture harness pins it, so a replayed corpus is byte-identical across arrival orders), `stopwatch`, `sleep`
-  // and the `latestTitleYear` cap come from [[modules.timing.TimeSources]].
+  // the fixture harness pins it, so a replayed corpus is byte-identical across arrival orders; each unit of work reads the
+  // latest title year off it once, CLAUDE.md "Read once"), `stopwatch` and `sleep` come from [[modules.timing.TimeSources]].
 
   // ── Shared due schedules (eager) ──────────────────────────────────────────
   // The per-venue cadence override `scrapeDueWindow` reads and `ScrapeFreshnessPolicy`

@@ -142,7 +142,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
       normalizer = normalizer, clock = tools.SpecClock.Pinned)
     val asked = mutable.Set.empty[String]
     val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None),
-      new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))(using tools.SpecClock.latestTitleYear)
+      new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))
     new RatingRefreshSource("rt", rt, cache, new Links).refresh(Seq("1368337"))
     asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again
     asked should contain(stored)                                           // and the score still read off the row's URL

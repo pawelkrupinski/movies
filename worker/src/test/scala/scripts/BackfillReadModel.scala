@@ -36,8 +36,8 @@ import services.readmodel.{MongoReadModelRepository, ReadModelProjection, ReadMo
 object BackfillReadModel {
   private val clock = java.time.Clock.systemUTC()
 
-  // The latest year a title may name (`LatestTitleYear`), read off this clock at each ask.
-  private given LatestTitleYear = LatestTitleYear(clock)
+  // The latest year a title may name (`LatestTitleYear`), read off this clock once: the run is one unit of work.
+  private given LatestTitleYear = LatestTitleYear.of(clock)
 
   /** Project every `movies` row into the read model and prune derived documents no
    *  longer produced. Pure over the repository traits, so `BackfillReadModelSpec`

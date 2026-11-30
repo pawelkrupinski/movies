@@ -36,8 +36,6 @@ class DebugController(cc: ControllerComponents,
                       // What "now" is for the pages' own age readings (the mirror badge).
                       clock: java.time.Clock,
                      ) extends AbstractController(cc) {
-  // The latest year a title may name, read off this controller's clock: what the row details cap a title's year by.
-  private val latestYear = services.evidence.LatestTitleYear(clock)
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
@@ -88,8 +86,11 @@ class DebugController(cc: ControllerComponents,
           // is the whole cost (see `buildFrom`).
           scala.util.Try(stack.attemptReport(row.record.tmdbId)) match {
             case scala.util.Success(statuses) =>
+              // the request's one read of the clock (CLAUDE.md, "Read once"): its instant and the latest year a title
+              // may name, which the row details cap a title's year by
+              val now = clock.instant()
               Ok(views.html.debugDetails(row.title, row.year, row.record,
-                stack.movieRepository.normalizer, cinemaSourceUrls(), statuses, latestYear, clock.instant()))
+                stack.movieRepository.normalizer, cinemaSourceUrls(), statuses, services.evidence.LatestTitleYear.at(now), now))
             // Not an empty report: that reads as "never attempted".
             case scala.util.Failure(e) =>
               ServiceUnavailable(s"could not read the enrichment log for this row: ${e.getMessage}")

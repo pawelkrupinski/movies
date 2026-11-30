@@ -1,6 +1,5 @@
 package controllers
 
-import services.evidence.LatestTitleYear
 
 
 import services.movies.SingleCountryNormalizer
@@ -32,13 +31,13 @@ object TestDebugController {
     // multi-country `DebugCountries` instead.
     debugCountries: Option[DebugCountries] = None,
     clock: java.time.Clock = java.time.Clock.fixed(java.time.Instant.parse("2026-10-03T12:00:00Z"), java.time.ZoneOffset.UTC),
-  )(using latestYear: LatestTitleYear = LatestTitleYear(java.time.Clock.fixed(java.time.Instant.parse("2026-10-03T12:00:00Z"), java.time.ZoneOffset.UTC))): (DebugPages, WebReadModel) = {
+  ): (DebugPages, WebReadModel) = {
     val readModel = TestReadModel.fromRecords(records)
     val cc        = Helpers.stubControllerComponents(messagesApi = testsupport.TestMessages.messagesApi)
     val countries = debugCountries.getOrElse(DebugCountries.single(new DebugStack(
       models.Country.default,
       movieRepository.getOrElse(new InMemoryMovieRepository(records, normalizer = SingleCountryNormalizer.titleNormalizer)),
-      ratingCadenceReader, attemptReader)))
+      ratingCadenceReader, attemptReader, clock = clock)))
     (new DebugPages(new DebugController(cc, countries, mode, () => cinemaSourceUrls, clock), new CadenceController(cc, countries, mode, clock)),
       readModel)
   }
