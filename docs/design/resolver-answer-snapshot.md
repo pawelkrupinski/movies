@@ -8,8 +8,15 @@ Status: stage 1 landed (2026-12-01): `AnswerSnapshot` and `AnswerSource` (`ident
 lookups' fetch adapter (`LookupsAnswerSource`), and `CandidateGeneration`'s rounds read eagerly while it is built --
 pages, searches, then the record of every hit. Round 4 (`filedSince`) folded into round 3: a region's families read
 every record its hits name anyway (`CopiedTitleDenial` reads `recorded`), so a region's record and the one it scores
-are now one read. A page read outside the rounds is a miss, asked and counted (`CandidateGeneration.misses`). The
-rest is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+are now one read. A page read outside the rounds is a miss, asked and counted (`CandidateGeneration.misses`).
+Stage 2 landed (2026-12-01): `IdentityLookups` answers a round at once (`fetch`, the `AnswerSource`); every
+`IncrementalResolver` batch and take-up reads through one `BatchAnswers`, shared by `LiveCorpus`'s refresh (its events
+take the batch's lookups) and every region, on every thread, each question asked once a batch
+(`OneVersionPerBatchSpec`); `TrackedLookups`' per-thread prefetch holdings and in-flight sharing are gone (its `fetch`
+asks a round side by side and holds nothing). `ObservationReads` is still filed when a question is asked, not from a
+ledger at commit: filed at commit, a change announced between the ask and the commit would wake no reader (the keys
+are not filed yet), unless the snapshot carried the change feed's position at fetch and the commit replayed the
+changes since -- not built. The rest is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence

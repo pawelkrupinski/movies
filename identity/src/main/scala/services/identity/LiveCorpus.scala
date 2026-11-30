@@ -22,7 +22,7 @@ import services.titles.TitleForms
  * `IdentityMeasures.venueTitles`, `Houses.learn`), so the context equals [[CorpusContext.of]] of the
  * listings held — `LiveCorpusSpec` asserts it after every event.
  */
-private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: TitleForms, pins: PinConstraints,
+private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstraints,
                                          decorations: TitleDecorations,
                                          slices: LiveCorpus.Slices = LiveCorpus.Slices.Default) extends CorpusContext {
   private type NodeKey = (String, Set[String])
@@ -125,14 +125,16 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
   }
 
   // ── events ──────────────────────────────────────────────────────────────────────────────────
-  def seen(arrived: Seq[Listing]): CorpusContext.Changed = {
+  // Each read through `lookups`, the answers of the event's batch (`IncrementalResolver`'s BatchAnswers):
+  // the context and the batch's regions read one version of every answer.
+  def seen(arrived: Seq[Listing], lookups: IdentityLookups): CorpusContext.Changed = {
     val touched = mutable.HashSet.empty[NodeKey]
-    // A slice of detail pages at a time: what a prefetch holds is bounded, however many listings arrive.
+    // A slice of detail pages at a time: what a round fetches is bounded, however many listings arrive.
     arrived.grouped(slices.details).foreach { slice =>
-      lookups.prefetch(Nil, Nil, slice.filter(lookups.hasDetail))
+      val details = lookups.detailsOf(slice)
       slice.foreach { listing =>
         listings.remove(listing.key).foreach(key => touched += leave(listing.key, key))
-        val evidence = derive(listing)
+        val evidence = Evidence.of(listing, details(listing.key), decorations)
         val derived  = CandidateGeneration.nodeKey(listing, evidence, pins)
         val group    = members.getOrElseUpdate(derived, new Members(derived))
         // The node's own key instance, not this listing's equal copy: one per node, not per listing.
@@ -144,17 +146,17 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
         touched += key
       }
     }
-    refresh(touched.toSet, Set.empty, Set.empty)
+    refresh(touched.toSet, Set.empty, Set.empty, lookups)
   }
 
-  def gone(keys: Seq[ListingKey]): CorpusContext.Changed = {
+  def gone(keys: Seq[ListingKey], lookups: IdentityLookups): CorpusContext.Changed = {
     val left = keys.flatMap(key => listings.remove(key).map(leave(key, _))).toSet
     lookups.released(Nil, Nil, keys)
-    refresh(left, Set.empty, Set.empty)
+    refresh(left, Set.empty, Set.empty, lookups)
   }
 
-  def answered(changed: AnswersChanged): CorpusContext.Changed =
-    refresh(Set.empty, changed.queries.filter(askers.contains), changed.films.filter(bestHits.contains))
+  def answered(changed: AnswersChanged, lookups: IdentityLookups): CorpusContext.Changed =
+    refresh(Set.empty, changed.queries.filter(askers.contains), changed.films.filter(bestHits.contains), lookups)
 
   private def leave(listing: ListingKey, key: NodeKey): NodeKey = {
     members.get(key).map(_.held).foreach { held =>
@@ -164,16 +166,16 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
     key
   }
 
-  private def derive(listing: Listing): Evidence =
+  private def derive(listing: Listing, lookups: IdentityLookups): Evidence =
     Evidence.of(listing, if (lookups.hasDetail(listing)) lookups.detail(listing).answered.flatten else None, decorations)
 
   /** Re-derive what the touched nodes, re-answered questions and re-recorded films reach; the keys
    *  whose facts moved. */
-  private def refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int]): CorpusContext.Changed =
-    new Refresh(touched, reasked, rerecorded).changed
+  private def refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int], lookups: IdentityLookups): CorpusContext.Changed =
+    new Refresh(touched, reasked, rerecorded, lookups).changed
 
   /** One [[refresh]]: its steps, in order, over what it has found moved so far. */
-  private final class Refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int]) {
+  private final class Refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int], lookups: IdentityLookups) {
     private val films     = mutable.HashSet.empty[Int] ++ rerecorded
     private val titleKeys = mutable.HashSet.empty[String]
     private val segments  = mutable.HashSet.empty[String]
@@ -199,10 +201,10 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
     }
 
     private def rebuildNodes(): Unit = {
-      rebuilt.foreach(key => nodes.remove(key).foreach(old => { noteBefore(old.pieces); films ++= unlink(key, old); titleKeys += old.titleKey; segments += old.whole }))
+      rebuilt.foreach(key => nodes.remove(key).foreach(old => { noteBefore(old.pieces); films ++= unlink(key, old, lookups); titleKeys += old.titleKey; segments += old.whole }))
       val built = rebuilt.toSeq.flatMap(key => members.get(key).map(_.held).map { held =>
         val listed  = held.values.toSeq
-        val head    = heads.get(key).filter(_._1 == listed.head.key).map(_._2).getOrElse(derive(listed.head))
+        val head    = heads.get(key).filter(_._1 == listed.head.key).map(_._2).getOrElse(derive(listed.head, lookups))
         heads(key)  = listed.head.key -> head
         val node    = new EvidenceNode(head, listed)
         (key, node, CandidateQueries.of(node.evidence))
@@ -213,9 +215,8 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
     }
 
     private def linkSlice(slice: Seq[(NodeKey, EvidenceNode, Seq[CandidateQuery])]): Unit = {
-      val answers = mutable.HashMap.empty[CandidateQuery, Answer[Seq[Hit]]]
-      val answer  = (query: CandidateQuery) => answers.getOrElseUpdate(query, lookups.candidates(query))
-      lookups.prefetch(slice.flatMap(_._3).distinct, Nil, Nil)
+      val answers = lookups.searchesOf(slice.flatMap(_._3).distinct)
+      val answer  = (query: CandidateQuery) => answers(query)
       slice.foreach { case (key, node, queries) =>
         // Film ids kept unboxed (`ArraySeq.ofInt`): a TMDB id is above the JVM's small-integer cache,
         // so a Seq[Int] of them held one Integer object per id for the node's lifetime.
@@ -240,8 +241,7 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
       val filedUnder = mutable.HashSet.empty[String]
       films.toSeq.sorted.grouped(slices.records).foreach { slice =>
         val reread = slice.filter(readsRecord)
-        lookups.prefetch(Nil, reread, Nil)
-        val fresh  = reread.map(id => id -> lookups.film(id)).toMap
+        val fresh  = lookups.recordsOf(reread)
         lookups.released(Nil, refiled(slice, fresh, filedUnder), Nil)
       }
       filedUnder
@@ -349,7 +349,7 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
   private def fresh(candidate: Candidate): Candidate = candidate.copy(film = candidate.film.copy())
 
   /** Unhook a node from every per-key fact; the films whose hits it took away. */
-  private def unlink(key: NodeKey, old: Node): Set[Int] = {
+  private def unlink(key: NodeKey, old: Node, lookups: IdentityLookups): Set[Int] = {
     old.queries.foreach(query => askers.removeValue(query, key))
     val dropped = old.queries.filterNot(askers.contains).distinct
     lookups.released(dropped, Nil, Nil)
@@ -413,7 +413,7 @@ private[identity] final class LiveCorpus(lookups: IdentityLookups, normalizer: T
 }
 
 private[identity] object LiveCorpus {
-  /** How many nodes, detail pages and records one prefetch — and one slice's answers — may hold. */
+  /** How many nodes, detail pages and records one fetch — and one slice's answers — may hold. */
   final case class Slices(nodes: Int, details: Int, records: Int)
   object Slices { val Default: Slices = Slices(nodes = 500, details = 1000, records = 2000) }
 }

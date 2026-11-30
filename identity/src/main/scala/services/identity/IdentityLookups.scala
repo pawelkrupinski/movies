@@ -10,7 +10,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, P
  * its argument alone — no argument carries a venue set, a group or a previous answer — which is
  * what lets the resolver enumerate every question from the listing set up front.
  */
-trait IdentityLookups {
+trait IdentityLookups extends AnswerSource {
   /** Whether the listing's venue publishes a detail page the source can answer for. */
   def hasDetail(listing: Listing): Boolean
   /** The questions a caller is about to ask, one by one — a source that can answer them together
@@ -26,6 +26,12 @@ trait IdentityLookups {
   def inBatch[A](body: => A): A = body
   /** `body` as one resolve of a region of the open batch, on the calling thread: where a source counts the repeats of one resolve. */
   def inResolve[A](body: => A): A = body
+  /** A round of questions answered together ([[AnswerSource]]): announced at once ([[prefetch]], one kind a prefetch as
+   *  a store's phases expect: pages, then searches, then records), then each asked once, in the order given, through
+   *  this source's own asks -- a wrapper changing a few answers changes them here too. A source that can ask them side
+   *  by side does (`TrackedLookups`); a model batch's holds every answer for the batch (`BatchAnswers`). */
+  def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
+    IdentityLookups.fetched(questions, this, IdentityLookups.OneByOne)(detail, candidates, film)
   /** The venue's own detail page for the listing. */
   def detail(listing: Listing): Answer[Option[DetailFacts]]
   /** Every film a query names. */
@@ -49,4 +55,40 @@ trait IdentityLookups {
    *  what the synopsis evidence reads ([[agreement.SynopsisEvidence]]), never the model. Read apart from its record, as
    *  the cast is. `Known(None)` where the source does not know it — a record filed before records kept the overview. */
   def overview(@unused tmdbId: Int): Answer[Option[ProseWords]] = Answer.Known(None)
+}
+
+object IdentityLookups {
+  /** How a round's questions of one kind (its name, as `TrackedLookups.Kinds` names it) are asked: announced through
+   *  the function given, then each asked through the other. */
+  type Round = [Q, A] => (String, Seq[Q], Seq[Q] => Unit, Q => A) => Map[Q, A]
+
+  /** Announced together, then each asked in turn: none announced, none asked, when there are none. */
+  val OneByOne: Round = [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
+    if (questions.isEmpty) Map.empty[Q, A]
+    else { announce(questions); questions.map(question => question -> ask(question)).toMap }
+
+  /** Each asked in turn, announced to no one: questions whose answers are held already. */
+  val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) =>
+    questions.map(question => question -> ask(question)).toMap
+
+  /** A round of `questions` as one snapshot: pages (where `announcing`'s venues publish one, each page once), then
+   *  searches, then records, each kind announced to `announcing` and asked through `detail`, `candidates` and `film` as
+   *  `round` asks them. */
+  def fetched(questions: AnswerSource.Questions, announcing: IdentityLookups, round: Round)(
+      detail: Listing => Answer[Option[DetailFacts]], candidates: CandidateQuery => Answer[Seq[Hit]], film: Int => Answer[Option[Film]]): AnswerSnapshot = {
+    val detailed = questions.pages.map(listing => listing.key -> announcing.hasDetail(listing)).toMap
+    val pages    = round(Kinds.Pages, questions.pages.filter(listing => detailed(listing.key)).distinctBy(AnswerSnapshot.Page.of),
+      announcing.prefetch(Nil, Nil, _), detail)
+    val searches = round(Kinds.Queries, questions.searches, announcing.prefetch(_, Nil, Nil), candidates)
+    val records  = round(Kinds.Records, questions.records, announcing.prefetch(Nil, _, Nil), film)
+    AnswerSnapshot(searches, records, pages.map { case (listing, answer) => AnswerSnapshot.Page.of(listing) -> answer }, detailed)
+  }
+
+  /** The kinds of question a round asks, as a take-up's log line names them. */
+  object Kinds {
+    val Queries = "queries"
+    val Records = "film records"
+    val Pages   = "detail pages"
+    val All: Seq[String] = Seq(Queries, Records, Pages)
+  }
 }

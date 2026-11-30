@@ -45,6 +45,16 @@ object AnswerSnapshot {
  */
 trait AnswerSource {
   def fetch(questions: AnswerSource.Questions): AnswerSnapshot
+  /** A round of `listings`' venue pages: each listing's detail facts, none where its venue publishes no page or it is
+   *  not answered. */
+  def detailsOf(listings: Seq[Listing]): Map[ListingKey, Option[DetailFacts]] = {
+    val read = fetch(AnswerSource.Questions(pages = listings))
+    listings.map(listing => listing.key -> read.page(listing).flatten.flatMap(_.answered.flatten)).toMap
+  }
+  /** A round of searches. */
+  def searchesOf(queries: Seq[CandidateQuery]): Map[CandidateQuery, Answer[Seq[Hit]]] = fetch(AnswerSource.Questions(searches = queries)).searches
+  /** A round of film records. */
+  def recordsOf(ids: Seq[Int]): Map[Int, Answer[Option[Film]]] = fetch(AnswerSource.Questions(records = ids)).records
   /** Does the source number its films by their TMDB ids ([[IdentityLookups.numbersFilmsByTmdbId]])? */
   def numbersFilmsByTmdbId: Boolean
 }

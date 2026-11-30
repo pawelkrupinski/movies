@@ -22,8 +22,8 @@ class LiveCorpusNodeKeySpec extends AnyFlatSpec with Matchers {
       n      <- 0 until Titles
       cinema <- Seq(Helios, KinoMuza, Kinoteka)
     } yield Listing.of(cinema, CinemaMovie(Movie(s"Film $n"), cinema, None, None, None, Nil, Nil, Seq(show)), normalizer)
-    val live = new LiveCorpus(NoFilmLookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
-    live.seen(listings)
+    val live = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+    live.seen(listings, NoFilmLookups)
     live.nodeCount shouldBe Titles
     val tuples = Reachable.count(live, outside = Seq(NoFilmLookups, normalizer)).getOrElse("scala.Tuple2", 0L)
     // Per node its key and its head; per listing its (venue, listing) group entry. 7,000 before: a

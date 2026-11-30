@@ -44,17 +44,17 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     counts.untracked shouldBe 0L
   }
 
-  "a filing landing between the context's read and the region's" should "show as answers read in two versions" in {
+  // Stage 0 counted these at the base: the corpus context and a region each asked the question, and a filing landing
+  // between them made two versions. Since stage 2 a batch asks each question once (`BatchAnswers`), so there are none.
+  "a filing landing between the context's read and the region's" should "be read in one version: the batch asks once" in {
     val reads    = new BatchReads
     val lookups  = new FilingAfterFirstRead(corpus.lookups)
     val (tracked, model) = modelOver(lookups, reads)
     model.batch(seen = corpus.listings)
     val counts = tracked.lastBatchReads
-    counts.contextRegion should be > 0L
-    // every question read first as Unknown and later as its answer, and no other, is a second version
-    counts.versions shouldBe lookups.answeredLater.toLong
-    counts.versions should be > 0L
-    counts.versions should be <= counts.asks
+    counts.asks should be > 0L
+    counts.versions shouldBe 0L
+    lookups.answeredLater shouldBe 0
   }
 
   "the counts" should "belong to the last batch only, and stay unchanged by what the lookups answer" in {

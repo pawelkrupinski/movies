@@ -36,8 +36,8 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
   "the live corpus" should "not box a TMDB id per film-keyed map" in {
     val listings = (0 until Films).map(n => Listing.of(Helios, CinemaMovie(Movie(s"Film $n"), Helios, None,
       Some(s"https://helios.pl/film/$n"), None, Nil, Nil, Seq(show)), normalizer))
-    val live   = new LiveCorpus(Lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
-    live.seen(listings)
+    val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+    live.seen(listings, Lookups)
     (0 until Films).filterNot(n => live.candidate(FirstId + n).isDefined) shouldBe empty
     // Counted from the corpus itself, not as a heap-wide delta: `itAll` runs suites in parallel in
     // one JVM, and their Integers landed in a heap-wide count (21,242 for this 12,000 once).

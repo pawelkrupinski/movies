@@ -394,6 +394,14 @@ clock-reads	http/src/main/scala/tools/HttpRead.scala:HttpRead.pageAfterWarmup	2
 clock-reads	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.toNextAddress	2
 clock-reads	http/src/main/scala/tools/ProxyChain.scala:ProxyChain.proxyPrimary	2
 clock-reads	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDetailFetch.get	3
+clock-reads	identity/src/main/scala/services/identity/Deciding.scala:Deciding.FamilyDecisions.decide	5
+clock-reads	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	5
+clock-reads	identity/src/main/scala/services/identity/IdentityResolver.scala:IdentityResolver.resolveRegion	2
+clock-reads	identity/src/main/scala/services/identity/IdentityResolver.scala:IdentityResolver.resolveScored	2
+clock-reads	identity/src/main/scala/services/identity/ListingExplanation.scala:ListingExplanation.of	3
+clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refresh.changed	2
+clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.seen	2
+clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	2
 clock-reads	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.applied	3
 clock-reads	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.apply	3
 clock-reads	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.familiesAsked	2

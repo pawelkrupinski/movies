@@ -45,13 +45,14 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
                          slices: LiveCorpus.Slices = LiveCorpus.Slices.Default,
                          observed: IdentityLookups => IdentityLookups = identity): Option[String] = {
     val lookups = FillingLookups.seeded(inner, seed)
-    val live    = new LiveCorpus(observed(lookups), normalizer, PinConstraints(Nil), TitleDecorations.None, slices)
+    val read    = observed(lookups)
+    val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None, slices)
     val random  = new RandomIdentityEvents(listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>
       event match {
-        case IdentityEvent.Seen(listings) => live.seen(listings)
-        case IdentityEvent.Gone(keys)     => live.gone(keys)
-        case IdentityEvent.Answered(c)    => live.answered(c)
+        case IdentityEvent.Seen(listings) => live.seen(listings, read)
+        case IdentityEvent.Gone(keys)     => live.gone(keys, read)
+        case IdentityEvent.Answered(c)    => live.answered(c, read)
       }
       differences(live, random.held.values, lookups).headOption.map(d => s"$label, step $step (${event.label}): $d")
     }.nextOption()

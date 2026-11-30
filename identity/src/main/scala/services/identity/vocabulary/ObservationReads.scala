@@ -9,8 +9,9 @@ import scala.collection.mutable
  * exactly the questions that read it ([[changedBy]]).
  *
  * Filled while the model asks ([[TrackedLookups]] names the question, the store's readers name the
- * keys) — on the model's thread, or on the threads a prefetch asks on: the question being asked is
- * each thread's own. A question read again is filed again, so a key it no longer reads is dropped
+ * keys) — on the model's thread, or on the threads a fetch's round asks on: the question being asked is
+ * each thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
+ * file over each other. A question read again is filed again, so a key it no longer reads is dropped
  * when its question is next asked ([[forget]]).
  */
 class ObservationReads {

@@ -150,8 +150,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${I}LiveCorpus.scala#moved"        -> Pass(PerRefresh),
     s"${I}LiveCorpus.scala#bannersBefore" -> Pass(PerRefresh),
     s"${I}vocabulary/ObservationReads.scala#readers" -> Name("store key → the questions that read it, forgotten when a question is asked again"),
-    s"${I}TrackedLookups.scala#films"   -> Content("prefetched records by TMDB id"),
-    s"${I}TrackedLookups.scala#details" -> Pass("prefetched venue pages: cleared at each prefetch and consumed in the same read"),
     // ── a resolve's scratch
     // ── one solve, update or stored decision's read: the state each builds and drops
     s"${I}ConstraintSolver.scala#cannot"    -> Pass("a field of ConstraintSolver's Partition, built per solve: each root's cannot-links"),

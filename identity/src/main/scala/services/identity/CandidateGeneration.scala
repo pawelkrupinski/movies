@@ -21,7 +21,7 @@ import services.titles.TitleForms
 private[identity] final class CandidateGeneration(ordered: Seq[Listing], lookups: IdentityLookups, val normalizer: TitleForms,
                                                   pins: PinConstraints, decorations: TitleDecorations, lazyLookups: Boolean,
                                                   corpus: Option[CorpusContext] = None) {
-  private val source: AnswerSource = new LookupsAnswerSource(lookups)
+  private val source: AnswerSource = lookups
   /** Are the films numbered by their TMDB ids ([[IdentityLookups.numbersFilmsByTmdbId]])? */
   val numbersFilmsByTmdbId: Boolean = source.numbersFilmsByTmdbId
   // Round 1: every listing's venue page (and whether its venue publishes one).
@@ -48,13 +48,11 @@ private[identity] final class CandidateGeneration(ordered: Seq[Listing], lookups
   val queriesOf: Map[String, Seq[CandidateQuery]] = nodes.map(node => node.id -> CandidateQueries.of(node.evidence)).toMap
   // Round 2: every node's searches -- or, under `Mutation.LazyLookups`, each asked in arrival order unless a node of
   // the same title shape was answered already (the order dependence the teeth tests must catch).
-  private val searched: (Seq[CandidateQuery], Map[CandidateQuery, Answer[Seq[Hit]]]) =
-    if (lazyLookups) CandidateGeneration.arrivalSearches(ordered, nodes, queriesOf, normalizer,
-      query => source.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query))
-    else {
-      val asked = queriesOf.values.flatten.toSeq.distinct.sorted
-      (asked, source.fetch(AnswerSource.Questions(searches = asked)).searches)
-    }
+  private val searched: (Seq[CandidateQuery], Map[CandidateQuery, Answer[Seq[Hit]]]) = {
+    val fetched = (asked: Seq[CandidateQuery]) => source.searchesOf(asked)
+    if (lazyLookups) CandidateGeneration.arrivalSearches(ordered, nodes, queriesOf, normalizer, query => fetched(Seq(query))(query))
+    else { val asked = queriesOf.values.flatten.toSeq.distinct.sorted; (asked, fetched(asked)) }
+  }
   /** The searches asked, in the order asked. */
   val issued: Seq[CandidateQuery] = searched._1
   val answers: Map[CandidateQuery, Answer[Seq[Hit]]] = searched._2

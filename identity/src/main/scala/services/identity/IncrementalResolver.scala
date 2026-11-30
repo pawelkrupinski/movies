@@ -49,7 +49,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   // listing's family still claims it until that family is forgotten.
   private val byKey         = mutable.HashMap.empty[ListingKey, IncrementalResolver.Keyed]
   private val atVenue       = mutable.HashMap.empty[String, Set[ListingKey]]
-  private val corpus        = new LiveCorpus(lookups, normalizer, pins, decorations)
+  private val corpus        = new LiveCorpus(normalizer, pins, decorations)
   private val families      = mutable.HashMap.empty[Int, Family]
   private val readersOf     = mutable.HashMap.empty[String, Set[Int]]
   // Which families asked each question and read each record: what an answer event re-resolves.
@@ -78,6 +78,10 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     lookups.inBatch(drained(seen, gone, answered))
 
   private def drained(seen: Seq[Listing], gone: Seq[ListingKey], answered: AnswersChanged): Unit = {
+    // One batch, one version of every answer: the context's refresh and every region resolved in it read them through
+    // one `BatchAnswers` (docs/design/resolver-answer-snapshot.md, stage 2); an answer filed meanwhile is the next
+    // batch's event.
+    val answers = new BatchAnswers(lookups)
     val left    = gone.filter(isHeld)
     // two listings under one key in a batch: the one a whole resolve keeps, the smallest by the total order
     // ([[Listing.distinct]]) — never the last to arrive
@@ -97,9 +101,9 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     val freshKeys  = fresh.iterator.map(_.key).toSet
     val arrived    = fresh ++ redetailed.filterNot(listing => freshKeys(listing.key))
     arrived.foreach(hold)
-    val moved   = clock.context(corpus.gone(left) ++ corpus.seen(arrived) ++ corpus.answered(answered))
+    val moved   = clock.context(corpus.gone(left, answers) ++ corpus.seen(arrived, answers) ++ corpus.answered(answered, answers))
     val asked   = answered.queries.flatMap(askersOf.getOrElse(_, Set.empty)) ++ answered.films.flatMap(filmReadersOf.getOrElse(_, Set.empty))
-    update((left ++ arrived.map(_.key)).flatMap(familyOf).toSet ++ asked, arrived.map(_.key).toSet, moved)
+    update((left ++ arrived.map(_.key)).flatMap(familyOf).toSet ++ asked, arrived.map(_.key).toSet, moved, answers)
   }
 
   /** Take up the model `store` kept, over the listings held now: every stored family whose listings
@@ -115,8 +119,10 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
    *  rules as it read them ([[TitleRuleChange]]): a title-rule change re-resolves the families that read what it moved. */
   def restore(taken: Seq[Listing]): Unit = lookups.inBatch {
     val listings = IncrementalResolver.onePerKey(taken)
+    // A take-up is one batch: one version of every answer it reads (as [[batch]]).
+    val answers  = new BatchAnswers(lookups)
     listings.foreach(hold)
-    clock.context(corpus.seen(listings))
+    clock.context(corpus.seen(listings, answers))
     val since = if (store.rulesVersion.contains(rules)) TitleRuleChange.since(store.titleRules, titleRules, normalizer) else None
     val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[String]))
     val titles = since.flatten
@@ -133,7 +139,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     // a rules change, when they were dropped first). In a `finally`, so a failed resolve still drops them.
     val dropped = outruled ++ fallen.map(_.id)
     try update(Set.empty, byKey.collect { case (key, k) if k.listing != null && k.family < 0 => key }.toSet, CorpusContext.Changed.None,
-      threads = takeUpThreads)
+      answers, threads = takeUpThreads)
     finally {
       val gone = dropped -- families.valuesIterator.map(_.storeId)
       store.replace(gone, Nil)
@@ -215,10 +221,11 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
    *  and comparing families' context slices. */
   def timings: IncrementalResolver.Timings = clock
 
-  private def update(touched: Set[Int], arrived: Set[ListingKey], moved: CorpusContext.Changed, threads: Int = regionThreads): Unit = {
+  private def update(touched: Set[Int], arrived: Set[ListingKey], moved: CorpusContext.Changed, answers: IdentityLookups,
+                     threads: Int = regionThreads): Unit = {
     val context: CorpusContext = corpus
     val stale  = staleOf(moved, context)
-    val rounds = new UpdateRounds(mutable.HashSet.empty[Int] ++ touched ++ stale, context, threads)
+    val rounds = new UpdateRounds(mutable.HashSet.empty[Int] ++ touched ++ stale, context, answers, threads)
     val loose  = arrived -- (touched ++ stale).flatMap(id => families(id).resolved.listings)
     // What is resolved together: each family whole, and the listings no family holds a title
     // component (or a batch's worth of one) at a time.
@@ -237,7 +244,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
    *  shares a block key with — one left alone, or one this update already settled — is pulled in and resolved again
    *  beside it, in the next round. Every other result is final. A region is so as large as the families it holds, never
    *  as every family an event touched. */
-  private final class UpdateRounds(val replaced: mutable.HashSet[Int], context: CorpusContext, threads: Int) {
+  private final class UpdateRounds(val replaced: mutable.HashSet[Int], context: CorpusContext, answers: IdentityLookups, threads: Int) {
     val settled = mutable.LinkedHashMap.empty[Set[ListingKey], RegionFamily]
     /** The titles each settled family's region read through the title forms: every family of a region is told all its
      *  region read, which holds what each read. */
@@ -259,7 +266,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
       val next = mutable.ArrayBuffer.empty[Set[ListingKey]]
       val regions = Regions.pack(units, regionBatch).map(batch => batch.toSeq.flatMap(heldListing)).filter(_.nonEmpty)
       val resolved = Regions.inOrder(regions, threads)(listings => TitleRuleChange.recorded(normalizer)(forms =>
-        clock.resolves(listings.size)(lookups.inResolve(IdentityResolver.resolveRegion(listings, lookups, forms, calibration, pins, decorations, context)))))
+        clock.resolves(listings.size)(answers.inResolve(IdentityResolver.resolveRegion(listings, answers, forms, calibration, pins, decorations, context)))))
       resolved.foreach { case (result, titles) =>
         reResolved += result.size
         result.foreach(family => fold(family, titles).foreach(next += _))

@@ -442,7 +442,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  then every film it names — as its own round-trip: 40.5k asks took 21 s of a UK restore's 28 s
    *  in production, against a fraction of a second for the same documents read in batches. The
    *  prefetch the model's lookups run must reach the store's own batched prefetch. */
-  "a prefetch through the model's lookups" should "read the store in a few batches, not a round-trip per document" in {
+  "a fetch through the model's lookups" should "read the store in a few batches, not a round-trip per document" in {
     val w     = new World
     val (gets, store) = w.countingStore()
     val titles = (1 to 30).map(i => s"Film $i")
@@ -456,16 +456,16 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Some(java.util.concurrent.Executors.newFixedThreadPool(4)))
     val queries = titles.map(CandidateQuery.Title(_))
 
-    lookups.prefetch(queries, Nil, Nil)
-    queries.map(lookups.candidates).map(_.answered.map(_.map(_.tmdbId).toSet)) shouldBe
+    val fetched = lookups.fetch(AnswerSource.Questions(searches = queries)).searches
+    queries.map(fetched).map(_.answered.map(_.map(_.tmdbId).toSet)) shouldBe
       titles.indices.map(i => Some(Set(100 + i, 200 + i)))
     gets.get should be <= 4
   }
 
   /** …and holds the documents no longer than the asks that read them. Kept until the next
-   *  prefetch, a slice's searches and every film they name sat in the heap through the slice's
+   *  round, a slice's searches and every film they name sat in the heap through the slice's
    *  whole build and the resolves after it — UK's take-up then spent 72% of its time in full GCs. */
-  it should "drop the documents it fetched once the prefetch's own asks are answered" in {
+  it should "drop the documents it fetched once the round's own asks are answered" in {
     val w       = new World
     val titles  = (1 to 5).map(i => s"Film $i")
     titles.zipWithIndex.foreach { case (text, i) =>
@@ -478,8 +478,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val lookups = new TrackedLookups(stored, reads, Some(java.util.concurrent.Executors.newFixedThreadPool(2)))
     val queries = titles.map(CandidateQuery.Title(_))
 
-    lookups.prefetch(queries, Nil, Nil)
-    // Each ask the store's lookups answer again reads the store again: nothing the prefetch fetched is held.
+    lookups.fetch(AnswerSource.Questions(searches = queries))
+    // Each ask the store's lookups answer again reads the store again: nothing the fetch read is held.
     queries.foreach { query =>
       gets.set(0)
       stored.candidates(query)
