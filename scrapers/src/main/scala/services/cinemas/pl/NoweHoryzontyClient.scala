@@ -110,19 +110,7 @@ class NoweHoryzontyClient(http: HttpFetch, today: => LocalDate
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = NoweHoryzontyClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        director       = detail.director,
-        runtimeMinutes = detail.runtimeMinutes,
-        releaseYear    = detail.year,
-        originalTitle  = detail.originalTitle,
-        countries      = detail.countries,
-        genres         = detail.genres,
-        posterUrl      = detail.poster
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(NoweHoryzontyClient.parseDetail)
 
   /** Pull the `lista` HTML blob out of a `rep.json` response. */
   private def listaHtml(body: String): Option[String] =
@@ -147,18 +135,6 @@ class NoweHoryzontyClient(http: HttpFetch, today: => LocalDate
 object NoweHoryzontyClient {
 
   private val EventIdPat = """eventId=(\d+)""".r
-
-  final case class Detail(
-    runtimeMinutes: Option[Int],
-    year:           Option[Int],
-    originalTitle:  Option[String],
-    countries:      Seq[String],
-    genres:         Seq[String],
-    director:       Seq[String],
-    synopsis:       Option[String],
-    poster:         Option[String]
-  )
-  object Detail { val empty: Detail = Detail(None, None, None, Seq.empty, Seq.empty, Seq.empty, None, None) }
 
   private val RuntimePat = """(\d+)""".r
   private val YearPat    = """\b((?:19|20)\d{2})\b""".r
@@ -194,7 +170,7 @@ object NoweHoryzontyClient {
 
   /** Parse the op.s film page for metadata. Selectors mirror the page's
    *  `czas:` / `produkcja:` / `gatunek:` credit rows plus the synopsis block. */
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
     val runtime = crrow(document, "czas").flatMap(s => RuntimePat.findFirstMatchIn(s).map(_.group(1).toInt))
     val prod    = crrow(document, "produkcja")
@@ -216,6 +192,7 @@ object NoweHoryzontyClient {
     val synopsis = Option(document.selectFirst("div.txt.wciecia.opisf")).map(synopsisProse).filter(_.length > 20)
     val poster   = Option(document.selectFirst("div.plakat img[src]")).map(_.attr("src"))
                     .filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else s"https://www.kinonh.pl/${u.stripPrefix("/")}")
-    Detail(runtime, year, original, countries, genres, director, synopsis, poster)
+    FilmDetail(synopsis = synopsis, director = director, runtimeMinutes = runtime, releaseYear = year, originalTitle = original,
+      countries = countries, genres = genres, posterUrl = poster)
   }
 }

@@ -73,19 +73,7 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = IluzjonClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        cast           = detail.cast,
-        director       = detail.director,
-        runtimeMinutes = detail.runtimeMinutes,
-        releaseYear    = detail.year,
-        originalTitle  = detail.originalTitle,
-        countries      = detail.countries,
-        posterUrl      = detail.poster
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(IluzjonClient.parseDetail)
 
   private def rowSlot(row: Element, date: LocalDate): Option[RawSlot] =
     Option(row.selectFirst("span.hour a")).flatMap { link =>
@@ -113,30 +101,18 @@ object IluzjonClient {
   def parseDate(raw: String, today: LocalDate): Option[LocalDate] =
     ScrapeDates.parseDayMonth(raw).flatMap(ScrapeDates.upcomingMonthDate(_, today))
 
-  final case class Detail(
-    runtimeMinutes: Option[Int],
-    year:           Option[Int],
-    countries:      Seq[String],
-    director:       Seq[String],
-    cast:           Seq[String],
-    originalTitle:  Option[String],
-    synopsis:       Option[String],
-    poster:         Option[String]
-  )
-  object Detail { val empty: Detail = Detail(None, None, Seq.empty, Seq.empty, Seq.empty, None, None, None) }
-
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
-    Detail(
+    FilmDetail(
       runtimeMinutes = ScraperParse.ddField(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
-      year           = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
+      releaseYear    = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
       countries      = ScraperParse.ddItems(document, "kraj produkcji"),
       director       = ScraperParse.ddItems(document, "reżyseria"),
       cast           = ScraperParse.ddItems(document, "obsada"),
       originalTitle  = ScraperParse.ddField(document, "tytuł oryg"),
       synopsis       = Option(document.selectFirst("h4:contains(Opis filmu) + div.content")).map(SynopsisProse.blockText(_).trim)
                          .orElse(Option(document.selectFirst("div.content p")).map(SynopsisProse.blockText(_).trim)).filter(_.length > 20),
-      poster         = Option(document.selectFirst("div.plakat img[src]")).flatMap(ScrapeImages.largestImageSource)
+      posterUrl      = Option(document.selectFirst("div.plakat img[src]")).flatMap(ScrapeImages.largestImageSource)
                          .map(ScraperParse.onSite("https://www.iluzjon.fn.org.pl"))
     )
   }

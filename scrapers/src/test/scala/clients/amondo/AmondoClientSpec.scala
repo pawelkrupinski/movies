@@ -79,7 +79,7 @@ class AmondoClientSpec extends AnyFlatSpec with Matchers {
     detail.runtimeMinutes shouldBe Some(148)
   }
 
-  private def recordedDetail(slug: String): AmondoClient.Detail = AmondoClient.parseDetail(
+  private def recordedDetail(slug: String): FilmDetail = AmondoClient.parseDetail(
     FixtureFile.read(s"test/resources/fixtures/amondo-detail/$slug"))
 
   // Recorded 2026-09-25 (Record scrape fixtures 36181020153). Amondo's page for "Miłość,
@@ -90,7 +90,7 @@ class AmondoClientSpec extends AnyFlatSpec with Matchers {
   it should "not take a details block that describes another film than the page's own header" in {
     val detail = recordedDetail("milosc-smierc-i-dojrzewanie-w-camp-miasma")
     detail.director       shouldBe empty
-    detail.year           shouldBe None
+    detail.releaseYear    shouldBe None
     detail.runtimeMinutes shouldBe None
     detail.synopsis.getOrElse("") should not include "Cognetti"
   }
@@ -98,6 +98,6 @@ class AmondoClientSpec extends AnyFlatSpec with Matchers {
   it should "still take the details block when it describes the header's film" in {
     val detail = recordedDetail("oslo-31-sierpnia")
     detail.director should not be empty
-    detail.year shouldBe defined
+    detail.releaseYear shouldBe defined
   }
 }

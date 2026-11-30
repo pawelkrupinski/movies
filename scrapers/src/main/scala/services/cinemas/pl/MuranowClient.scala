@@ -25,7 +25,6 @@ import tools.{HttpFetch, HttpRead}
 class MuranowClient(http: HttpFetch, today: => LocalDate
 ) extends SingleSiteScraper with DetailEnricher {
 
-
   val cinema: Cinema = KinoMuranow
 
   private val BaseUrl       = "https://kinomuranow.pl"
@@ -85,20 +84,7 @@ class MuranowClient(http: HttpFetch, today: => LocalDate
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = MuranowClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        cast           = detail.cast,
-        director       = detail.director,
-        runtimeMinutes = detail.runtimeMinutes,
-        releaseYear    = detail.year,
-        originalTitle  = detail.originalTitle,
-        countries      = detail.countries,
-        genres         = detail.genres,
-        trailerUrl     = detail.trailer
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(MuranowClient.parseDetail)
 
   private def abs(href: String): String = if (href.startsWith("http")) href else BaseUrl + href
 }
@@ -132,19 +118,6 @@ object MuranowClient {
   def parseTime(date: java.time.LocalDate, time: String): Option[LocalDateTime] =
     ScrapeClock.atClock(date, time)
 
-  final case class Detail(
-    runtimeMinutes: Option[Int],
-    year:           Option[Int],
-    countries:      Seq[String],
-    genres:         Seq[String],
-    director:       Seq[String],
-    cast:           Seq[String],
-    originalTitle:  Option[String],
-    synopsis:       Option[String],
-    trailer:        Option[String]
-  )
-  object Detail { val empty: Detail = Detail(None, None, Seq.empty, Seq.empty, Seq.empty, Seq.empty, None, None, None) }
-
   /** One running time per film the screening shows, "+"-joined: "36 min + 93 min" (a short before a feature). */
   private val FilmRuntimes = """\d+\s*min\.?(?:\s*\+\s*\d+\s*min\.?)+""".r
   private val Minutes      = """\d+""".r
@@ -165,11 +138,11 @@ object MuranowClient {
     document.select(s"div.field--name-$name .field__item").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
 
   /** Parse the Drupal `/film/<slug>` node for the metadata fields. */
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
-    Detail(
+    FilmDetail(
       runtimeMinutes = field(document, "field-movie-duration").flatMap(screeningRuntime),
-      year           = field(document, "field-movie-production-year").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      releaseYear    = field(document, "field-movie-production-year").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
       countries      = fields(document, "field-movie-production-country"),
       genres         = field(document, "field-movie-category").toSeq.flatMap(ScraperParse.commaItems)
                          .map(tools.TextNormalization.titleCaseIfAllLower),
@@ -184,7 +157,7 @@ object MuranowClient {
       // The Drupal remote-video paragraph renders the trailer as
       // `<div class="youtube-player" data-vid="<id>">`; build the canonical
       // watch URL from the id.
-      trailer        = Option(document.selectFirst("div.youtube-player[data-vid]")).map(_.attr("data-vid")).filter(_.nonEmpty)
+      trailerUrl     = Option(document.selectFirst("div.youtube-player[data-vid]")).map(_.attr("data-vid")).filter(_.nonEmpty)
                          .flatMap(id => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=$id"))
     )
   }

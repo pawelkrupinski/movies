@@ -24,7 +24,6 @@ import tools.{HttpFetch, HttpRead}
 class AmondoClient(http: HttpFetch
 ) extends SingleSiteScraper with DetailEnricher {
 
-
   val cinema: Cinema = KinoAmondo
 
   private val BaseUrl    = "https://kinoamondo.pl"
@@ -54,17 +53,7 @@ class AmondoClient(http: HttpFetch
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = AmondoClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        cast           = Seq.empty,
-        director       = detail.director,
-        runtimeMinutes = detail.runtimeMinutes,
-        releaseYear    = detail.year,
-        countries      = detail.countries
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(AmondoClient.parseDetail)
 
   private def blockSlots(block: Element, date: String): Seq[SluggedScreening] = {
     val title  = Option(block.selectFirst("h3.no-underline")).map(_.text.trim).filter(_.nonEmpty)
@@ -101,10 +90,6 @@ object AmondoClient {
 
   private def pad(s: String): String = if (s.length == 1) s"0$s" else s
 
-  final case class Detail(runtimeMinutes: Option[Int], year: Option[Int], countries: Seq[String],
-                          director: Seq[String], synopsis: Option[String])
-  object Detail { val empty: Detail = Detail(None, None, Seq.empty, Seq.empty, None) }
-
   private def infoLi(document: org.jsoup.nodes.Document, label: String): Option[String] =
     document.select("ul.movie-info li").asScala.find(_.text.toLowerCase(Locale.ROOT).contains(label))
       // `(?iu)`, not `(?i)`: Java folds ASCII only without UNICODE_CASE, so an
@@ -135,16 +120,16 @@ object AmondoClient {
       (header & plot).size.toDouble / math.min(header.size, plot.size) < 0.3
   }
 
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document  = Jsoup.parse(html)
-    if (detailsDescribeAnotherFilm(document)) return Detail.empty
+    if (detailsDescribeAnotherFilm(document)) return FilmDetail()
     val prod = infoLi(document, "produkcja")
     val year = prod.flatMap(s => """\b((?:19|20)\d{2})\b""".r.findFirstMatchIn(s).map(_.group(1).toInt))
     val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
                       .toSeq.flatMap(ScraperParse.commaItems)
-    Detail(
+    FilmDetail(
       runtimeMinutes = infoLi(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
-      year           = year,
+      releaseYear    = year,
       countries      = countries,
       director       = infoLi(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
       // The plot lives in `div.filmPosterSection__plot`, but the DOM varies:

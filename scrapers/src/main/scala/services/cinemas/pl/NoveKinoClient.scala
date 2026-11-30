@@ -75,19 +75,7 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = NoveKinoClient.parseDetail(html)
-      FilmDetail(
-        synopsis    = detail.synopsis,
-        cast        = detail.cast,
-        director    = detail.director,
-        runtimeMinutes = detail.runtime,
-        releaseYear = detail.year,
-        countries   = detail.countries,
-        genres      = detail.genres,
-        trailerUrl  = detail.trailer
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(NoveKinoClient.parseDetail)
 
   private def parsePage(html: String): Seq[RawSlot] =
     Jsoup.parse(html).select("tr.repertoire-movie-tr").asScala.toSeq.flatMap { row =>
@@ -127,28 +115,26 @@ object NoveKinoClient {
   def after(desc: String, label: String): Option[String] =
     s"(?i)$label:\\s*([^\\n]+?)(?:\\s{2,}|gatunek:|produkcja:|$$)".r.findFirstMatchIn(desc).map(_.group(1).trim).filter(_.nonEmpty)
 
-  final case class Detail(year: Option[Int], runtime: Option[Int], countries: Seq[String], genres: Seq[String],
-                          director: Seq[String], cast: Seq[String], synopsis: Option[String], trailer: Option[String])
 
 
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
-    Detail(
-      year      = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
-      runtime   = ScraperParse.ddField(document, "czas trwania").flatMap(ScrapeRuntime.runtimeMinutesIn),
-      countries = ScraperParse.ddItems(document, "kraj produkcji"),
-      genres    = ScraperParse.ddItems(document, "gatunek").map(tools.TextNormalization.titleCaseIfAllLower),
-      director  = ScraperParse.ddItems(document, "reżyseria"),
-      cast      = ScraperParse.ddItems(document, "obsada"),
+    FilmDetail(
+      releaseYear    = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
+      runtimeMinutes = ScraperParse.ddField(document, "czas trwania").flatMap(ScrapeRuntime.runtimeMinutesIn),
+      countries      = ScraperParse.ddItems(document, "kraj produkcji"),
+      genres         = ScraperParse.ddItems(document, "gatunek").map(tools.TextNormalization.titleCaseIfAllLower),
+      director       = ScraperParse.ddItems(document, "reżyseria"),
+      cast           = ScraperParse.ddItems(document, "obsada"),
       // `section.text_panel` wraps an "Opis filmu" header `<div class=panel-header>`
       // then the prose `<p>`s. `selectFirst("… p")` kept only the FIRST paragraph,
       // truncating multi-paragraph plots; select the whole panel, drop the header,
       // and let SynopsisProse.cleanSynopsis join every `<p>` with blank lines.
-      synopsis  = Option(document.selectFirst("section.text_panel"))
-                    .map(SynopsisProse.cleanSynopsis(_, ".panel-header")).filter(_.length > 20),
+      synopsis       = Option(document.selectFirst("section.text_panel"))
+                         .map(SynopsisProse.cleanSynopsis(_, ".panel-header")).filter(_.length > 20),
       // The film page embeds a single YouTube `/embed/` iframe in its slider.
-      trailer   = document.select("iframe[src]").asScala.iterator.map(_.attr("src")).filter(_.nonEmpty)
-                    .flatMap(ScraperParse.canonicalTrailer).nextOption()
+      trailerUrl     = document.select("iframe[src]").asScala.iterator.map(_.attr("src")).filter(_.nonEmpty)
+                         .flatMap(ScraperParse.canonicalTrailer).nextOption()
     )
   }
 }

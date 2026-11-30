@@ -25,7 +25,6 @@ import tools.{HttpFetch, HttpRead}
 class DcfClient(http: HttpFetch
 ) extends CinemaScraper with DetailEnricher {
 
-
   val cinema: Cinema = DolnoslaskieCentrumFilmowe
 
   private val RepertoireUrl = "https://dcf.wroclaw.pl/repertuar/"
@@ -83,19 +82,7 @@ class DcfClient(http: HttpFetch
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = DcfClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        cast           = Seq.empty,
-        director       = detail.director,
-        runtimeMinutes = detail.runtimeMinutes,
-        releaseYear    = detail.year,
-        countries      = detail.countries,
-        genres         = detail.genres,
-        trailerUrl     = detail.trailer
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(DcfClient.parseDetail)
 
   private def posterOf(block: Element): Option[String] =
     Option(block.selectFirst("div.film__poster .thumbnail-cover"))
@@ -128,23 +115,12 @@ object DcfClient {
     (if (i > 0) raw.substring(0, i) else raw).trim
   }
 
-  final case class Detail(
-    runtimeMinutes: Option[Int],
-    year:           Option[Int],
-    countries:      Seq[String],
-    genres:         Seq[String],
-    director:       Seq[String],
-    synopsis:       Option[String],
-    trailer:        Option[String]
-  )
-  object Detail { val empty: Detail = Detail(None, None, Seq.empty, Seq.empty, Seq.empty, None, None) }
-
   private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
   /** Parse the Bilety24 event page: a `p.movie-parameters` pipe line
    *  ("Dramat | Komedia | 120 min") and a description block whose first line is
    *  "reż. <director> | <country> | <year>" followed by the synopsis. */
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
 
     val (runtime, genres) = Bilety24Client.movieParameters(document)
@@ -155,7 +131,7 @@ object DcfClient {
                     .filter(_.nonEmpty).flatMap(ScraperParse.canonicalTrailer)
 
     Option(document.selectFirst("div.title-description-content")) match {
-      case None => Detail(runtime, None, Seq.empty, genres, Seq.empty, None, trailer)
+      case None => FilmDetail(runtimeMinutes = runtime, genres = genres, trailerUrl = trailer)
       case Some(desc) =>
         val lines    = desc.html.split("(?i)<br\\s*/?>").map(l => Jsoup.parseBodyFragment(l).text.trim).filter(_.nonEmpty)
         val infoLine = lines.headOption.getOrElse("")
@@ -170,7 +146,8 @@ object DcfClient {
         // residual plain-text URL so it never lands in the synopsis.
         val prose    = lines.drop(1).filterNot(_.matches("""(?i)^(?:więcej:?\s*)?(?:https?://|www\.)\S+$"""))
         val synopsis = Option(SynopsisProse.stripUrls(prose.mkString("\n")).trim).filter(_.length > 20)
-        Detail(runtime, year, country, genres, director, synopsis, trailer)
+        FilmDetail(synopsis = synopsis, director = director, runtimeMinutes = runtime, releaseYear = year, countries = country,
+          genres = genres, trailerUrl = trailer)
     }
   }
 }

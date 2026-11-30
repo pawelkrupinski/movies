@@ -24,7 +24,6 @@ import tools.{HttpFetch, HttpRead}
 class KinomuzeumClient(http: HttpFetch, today: => LocalDate
 ) extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
 
-
   val cinema: Cinema = Kinomuzeum
 
   private val BaseUrl    = "https://artmuseum.pl"
@@ -71,18 +70,7 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
    *  recording an empty result as fresh; a 404/410 escapes so a withdrawn event
    *  page is stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val detail = KinomuzeumClient.parseDetail(html)
-      FilmDetail(
-        synopsis       = detail.synopsis,
-        cast           = Seq.empty,
-        director       = detail.director,
-        runtimeMinutes = detail.runtime,
-        releaseYear    = detail.year,
-        countries      = detail.countries,
-        posterUrl      = detail.poster
-      )
-    }
+    DetailFetchOutcome.page(http, ref).map(KinomuzeumClient.parseDetail)
 
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
     val link  = Option(titleElement.selectFirst("a[href*=/wydarzenia/]"))
@@ -117,25 +105,21 @@ object KinomuzeumClient {
   def parseTime(date: LocalDate, time: String): Option[LocalDateTime] =
     ScrapeClock.atClock(date, time)
 
-  final case class Detail(runtime: Option[Int], year: Option[Int], countries: Seq[String],
-                          director: Seq[String], synopsis: Option[String], poster: Option[String])
-  object Detail { val empty: Detail = Detail(None, None, Seq.empty, Seq.empty, None, None) }
-
   private def meta(document: org.jsoup.nodes.Document, label: String): Option[String] =
     document.select("div.meta-data").asScala.find(_.text.toLowerCase(Locale.ROOT).contains(label))
       .flatMap(d => Option(d.selectFirst(".description"))).map(_.text.trim).filter(_.nonEmpty)
 
-  def parseDetail(html: String): Detail = {
+  def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
-    Detail(
-      runtime   = meta(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
-      year      = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
-      countries = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
-      director  = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
-      synopsis  = Option(document.selectFirst("div.block-element.text .description")).map(SynopsisProse.blockText(_).trim)
-                    .orElse(Option(document.selectFirst("meta[property=og:description]")).map(_.attr("content").trim))
-                    .filter(_.length > 20),
-      poster    = ScrapeImages.ogImage(document)
+    FilmDetail(
+      runtimeMinutes = meta(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      releaseYear    = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      countries      = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
+      director       = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
+      synopsis       = Option(document.selectFirst("div.block-element.text .description")).map(SynopsisProse.blockText(_).trim)
+                         .orElse(Option(document.selectFirst("meta[property=og:description]")).map(_.attr("content").trim))
+                         .filter(_.length > 20),
+      posterUrl      = ScrapeImages.ogImage(document)
     )
   }
 }
