@@ -158,7 +158,7 @@ mixed	identity/src/main/scala/services/identity/StoredFilmSlots.scala:StoredFilm
 mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
 mixed	identity/src/main/scala/services/identity/VenueSlots.scala:VenueSlots.filmPages	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.candidatesOf	5
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	4
+mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.productionsOf	7
