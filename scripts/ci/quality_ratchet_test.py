@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """quality_ratchet.py: a measured row past its baseline row fails, and so does a row-less key past its kind's limit (a
 NEW method over a limit) and a measure whose limit rose past the baseline's; a baseline grown in a range passes only
-when a commit changing it carries the ratchet's trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`), each ratchet
+when a commit changing it carries the ratchet's trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`,
+`Design: <why>` for the mixed rows), each ratchet
 judged on its own rows, baseline and trailer (a limit lowered, what is past it frozen, is no rise; a clone-tokens limit
 raised -- fewer clones counted -- is one); a source moved keeps its rows only when git's rename detection followed it
 and no value rose; falls pass and are said; `update` writes
@@ -21,6 +22,7 @@ COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
 DUPLICATION = "test/resources/duplication-baseline.tsv"
 DATA_TABLES = "test/resources/quality-data-tables.tsv"
+MIXED = "test/resources/scala-mixed-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -36,6 +38,8 @@ file-lines\ta/src/main/scala/A.scala\t900
 limit\tcopies\t0
 limit\tclone-tokens\t50
 copies\ta/src/main/scala/A.scala|a/src/main/scala/B.scala\t2
+limit\tmixed\t0
+mixed\ta/src/main/scala/A.scala:A.f\t12
 """
 
 
@@ -47,7 +51,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -257,6 +261,17 @@ class QualityRatchetTest(ScratchRepositoryCase):
         head = self.commit({COMPLEXITY: grown}, "a hairy method\n\nComplexity: the parser's one state machine\n"
                                                 "Co-Authored-By: A <a@b.c>")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
+
+    def test_a_new_mixed_method_fails_and_its_row_lands_only_under_design(self):
+        mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
+        self.assert_fails(mixed, "MIXED GREW", "B.scala:B.g")
+        bare = self.commit({MIXED: mixed}, "a decision beside its IO")
+        self.assert_fails(mixed, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
+
+    def test_a_mixed_row_with_the_design_trailer_passes(self):
+        mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
+        head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")
+        self.assert_passes(mixed, rng=f"{self.base}..{head}")
 
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))

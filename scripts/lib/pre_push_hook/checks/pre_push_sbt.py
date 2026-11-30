@@ -143,8 +143,12 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
                      f"{c.tmp('coupling.fanouts')} {c.tmp('coupling.collaborators')}")
     quality = ratchet_rows(c, "quality", "--quality-plan", "-d", "quality")
     if quality:
-        c.repo.files.remove(c.tmp("quality.rows"))
-        lines.append(f"quality/runMain quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')}")
+        for name in ("quality.rows", "effects.tsv"):
+            c.repo.files.remove(c.tmp(name))
+        # the effect sites from the class files first: the mixed rows join them with each method's complexity
+        lines.append(f"effectSites {c.tmp('effects.tsv')}")
+        lines.append(f"quality/runMain quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
+                     f"--effects {c.tmp('effects.tsv')}")
     return lines, coupling, quality
 
 

@@ -13,7 +13,7 @@
 #       -- what --measure passes.
 #
 # The metrics: cognitive, cyclomatic, inner-defs (complexity-baseline.tsv); method-lines, file-lines (length-baseline.tsv);
-# copies (duplication-baseline.tsv); fanout, distance, cycle-edge (coupling-baseline.tsv); the JS/TS ratchet's, each
+# copies (duplication-baseline.tsv); mixed (scala-mixed-baseline.tsv); fanout, distance, cycle-edge (coupling-baseline.tsv); the JS/TS ratchet's, each
 # printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, scripts/ci/mobile_quality_ratchet.py);
 # the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, config_quality_ratchet.py);
@@ -50,7 +50,7 @@ import tool_git  # noqa: E402
 COUPLING = coupling_ratchet.BASELINE_PATH
 # metric -> (baseline file, ratchet family); the order the tables print in
 METRICS: List[Tuple[str, str, str]] = [
-    (kind, r.baseline, "quality") for name in ("complexity", "length", "duplication")
+    (kind, r.baseline, "quality") for name in ("complexity", "length", "duplication", "mixed")
     for r in [quality_ratchet.RATCHETS[name]] for kind in r.kinds
 ] + [("fanout", COUPLING, "coupling"), ("distance", COUPLING, "coupling"), ("cycle-edge", COUPLING, "coupling")] + [
     (kind, js_quality_ratchet.BASELINE, "js") for kind in js_quality_ratchet.KINDS if kind != "clone-tokens"

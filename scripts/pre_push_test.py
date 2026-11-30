@@ -208,8 +208,9 @@ class RatchetPathsTest(PlanCase):
     def test_quality(self):
         paths = ["worker/src/main/scala/A.scala", "worker/src/main/java/B.java", "quality/src/main/scala/Q.scala",
                  "project/Dependencies.scala", "test/resources/length-baseline.tsv", "scripts/design-rules/naming.py",
-                 "scripts/lib/rules_table.py", "docs/a.md"]
-        self.assertEqual([paths[0]] + paths[2:7], self.plan("--quality-plan", paths))
+                 "scripts/lib/rules_table.py", "project/MixedEffects.scala", "test/resources/scala-mixed-baseline.tsv",
+                 "docs/a.md"]
+        self.assertEqual([paths[0]] + paths[2:9], self.plan("--quality-plan", paths))
 
     def test_js_quality(self):
         paths = ["web/src/main/assets/js/a.js", "infra/version-dashboard/src/a.ts", "scripts/js-quality-report",

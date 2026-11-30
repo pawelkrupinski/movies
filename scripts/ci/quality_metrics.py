@@ -15,7 +15,8 @@ re-measured -- as two OTLP gauges per repo, language, family and measure, pushed
                    errors), js-quality's, the Swift and Kotlin ratchets' (swift / kotlin-quality-baseline.tsv), the Nix,
                    Terraform and Twirl-markup ratchets' ({nix,terraform,twirl}-quality-baseline.tsv);
                    agentctl's quality/quality-baseline.tsv and its mypy-errors
-  family design    the general rule core's design-baseline.tsv, each key's language by its path; an `effect` row is
+  family design    the general rule core's design-baseline.tsv, each key's language by its path, and the Scala mixed
+                   measure's scala-mixed-baseline.tsv; an `effect` row is
                    effect-clock-process-env (ONE row a module for those three: the baseline does not split them) or
                    effect-files / effect-storage / effect-network
   family migration the shell-to-Python MIGRATE list (scripts/shell_py_progress.py): migrate-done (retired counted
@@ -101,6 +102,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/terraform-quality-baseline.tsv", "quality", "terraform"),
     Baseline("test/resources/twirl-quality-baseline.tsv", "quality", "twirl"),
     Baseline("test/resources/design-baseline.tsv", "design", ""),
+    Baseline("test/resources/scala-mixed-baseline.tsv", "design", "scala"),
     Baseline("test/resources/shell-baseline.tsv", "migration", "shell"),
 ), {
     ("quality", "scala"): FUNCTION_KINDS + ("fanout", "distance", "cycle-edge", "datafanout", "databag"),
@@ -112,7 +114,7 @@ MOVIES = Repo("movies", (
     ("quality", "terraform"): CONFIG_KINDS,
     ("quality", "twirl"): CONFIG_KINDS,
     ("migration", "shell"): SHELL_KINDS,
-    ("design", "scala"): NAMING,
+    ("design", "scala"): NAMING + ("mixed",),
     ("design", "py"): NAMING + MODULE_DESIGN + ("dircycle", "databag", "datafanout"),
     ("design", "js"): NAMING + MODULE_DESIGN,
 })

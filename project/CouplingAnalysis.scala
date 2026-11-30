@@ -92,6 +92,13 @@ object CouplingAnalysis {
     (files.groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }, topOfBinary)
   }
 
+  /** Every production source (its path from the repository root) and its class files: what the Scala `mixed` measure's
+   *  effect sites are read from (project/MixedEffects.scala). */
+  def sourceClasses(repo: File, units: Seq[(String, xsbti.compile.CompileAnalysis)], converter: xsbti.FileConverter): Seq[kinowo.build.MixedEffects.Source] = {
+    val all = units.map { case (module, a) => module -> a.asInstanceOf[sbt.internal.inc.Analysis] }
+    productionSources(repo, all).map { case (_, a, src, _, _) => kinowo.build.MixedEffects.Source(TestImpact.repoPath(repo, src), read(a, src, converter)) }
+  }
+
   /** Each module's sources under its `src/main/` (generated ones left out): the module, its analysis, the source, its
    *  class names and each one's top-level class (normalized). */
   private def productionSources(repo: File, all: Seq[(String, sbt.internal.inc.Analysis)]): Seq[(String, sbt.internal.inc.Analysis, xsbti.VirtualFileRef, Seq[String], Map[String, String])] =

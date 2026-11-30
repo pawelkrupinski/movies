@@ -103,3 +103,20 @@ couplingExemptionSlack := {
   }
   IO.write(file(args(0)), kinowo.build.ExemptionSlack.report(slacks, t => graph.collaboratorWhy.getOrElse(t, "")))
 }
+
+// `effectSites <out>` (project/MixedEffects.scala, scripts/quality-report): every call of the production class files that
+// performs an effect, on its source line, outside the adapters and composition roots -- `path<TAB>line<TAB>method<TAB>how`
+// a line, what quality.QualityReport's `--effects` joins with each method's cyclomatic complexity (the `mixed` rows).
+lazy val effectSites = inputKey[Unit]("effectSites <out>: the production code's effect sites, for the Scala mixed measure")
+
+effectSites := {
+  val args = Def.spaceDelimited("<out>").parsed
+  require(args.size == 1, "effectSites <out>")
+  val started = System.nanoTime
+  val sources = CouplingAnalysis.sourceClasses(baseDirectory.value, couplingUnits.value, fileConverter.value)
+  val adapterRows = kinowo.build.MixedEffects.adapterRows(IO.readLines(baseDirectory.value / "test" / "resources" / "design-rules.tsv"))
+  val sites = kinowo.build.MixedEffects.sites(sources, adapterRows)
+  IO.writeLines(file(args(0)), sites.map(_.row))
+  streams.value.log.info(s"effectSites: ${sites.size} effect sites in ${sites.map(_.path).distinct.size} of ${sources.size} sources, " +
+    s"${(System.nanoTime - started) / 1000000} ms after the compiles, to ${args(0)}")
+}

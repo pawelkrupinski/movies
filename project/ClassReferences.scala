@@ -41,9 +41,14 @@ object ClassReferences {
    *  dotted) and the calls its body makes (`owner#name`, as [[Shape]]'s). A lambda's body is a method of its own
    *  (`run$$anonfun$1`). `flags`: its access flags (what project/DeadCode.scala reads a public, non-synthetic method by).
    *  `branches`: the decisions its body takes (every conditional jump, every switch once) and `size`: its code's bytes --
-   *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. */
+   *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
+   *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
+   *  project/MixedEffects.scala places in the source's methods. */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
-                          branches: Int = 0, size: Int = 0)
+                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil) {
+    /** The first and last source line its body is on (0 and 0 without a line table). */
+    def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
+  }
   object Shape {
     val empty: Shape = Shape("java.lang.Object", Nil, isInterface = false, isAbstract = false, Nil, Set.empty, Set.empty)
   }
@@ -87,8 +92,12 @@ object ClassReferences {
     var methodCalls: scala.collection.mutable.Set[String] = null
     var methodBranches = 0
     var methodSize = 0
+    // the instruction being read (its code offset), each call's offset, and the line table's (offset, line) entries
+    var pc = 0
+    val callOffsets = scala.collection.mutable.ArrayBuffer.empty[(String, Int)]
+    val lineTable = scala.collection.mutable.ArrayBuffer.empty[(Int, Int)]
     def use(name: String): Unit = { uses += name; if (methodUses != null) methodUses += name }
-    def call(name: String): Unit = { calls += name; if (methodCalls != null) methodCalls += name }
+    def call(name: String): Unit = { calls += name; if (methodCalls != null) { methodCalls += name; callOffsets += (name -> pc) } }
     // a field write (putfield, putstatic) outside a constructor: the field's owner and name
     def written(index: Int): Unit = if (!inConstructor && index > 0 && index < count && tags(index) == 9)
       rewritten += ((className(first(index)), memberName(index)))
@@ -126,6 +135,8 @@ object ClassReferences {
         name match {
           case "Signature" => signature(in.readUnsignedShort())
           case "Code" if !code => body()
+          case "LineNumberTable" if code =>
+            (0 until in.readUnsignedShort()).foreach { _ => val from: Int = in.readUnsignedShort(); lineTable += (from -> in.readUnsignedShort()) }
           case "LocalVariableTable" | "LocalVariableTypeTable" if code =>
             val entries: Int = in.readUnsignedShort()
             (0 until entries).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); signature(in.readUnsignedShort()); in.readUnsignedShort() }
@@ -138,7 +149,7 @@ object ClassReferences {
       val code = new Array[Byte](in.readInt())
       in.readFully(code)
       methodSize = code.length
-      instructions(code, constant, written, () => methodBranches += 1)
+      instructions(code, at => pc = at, constant, written, () => methodBranches += 1)
       val handlers: Int = in.readUnsignedShort()
       (0 until handlers).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); classEntry(in.readUnsignedShort()) }
       attributes(code = true)
@@ -171,13 +182,13 @@ object ClassReferences {
       val descriptor: Int = in.readUnsignedShort()
       methodUses = scala.collection.mutable.Set.empty[String]
       methodCalls = scala.collection.mutable.Set.empty[String]
-      methodBranches = 0; methodSize = 0
+      methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear()
       // the mirror's signature and body are the compiler's, not the source's: read past them
       muted = isMirrorOrdinal(name, utf8(descriptor))
       signature(descriptor); attributes(code = false)
       muted = false
       val method = Method(name, utf8(descriptor), (flags & 0x0002) != 0, methodUses.toSet.map((u: String) => u.replace('/', '.')), methodCalls.toSet,
-        flags, methodBranches, methodSize)
+        flags, methodBranches, methodSize, lineOf(callOffsets.toSeq, lineTable.toSeq))
       methodUses = null; methodCalls = null
       method
     }
@@ -188,13 +199,22 @@ object ClassReferences {
     Compiled(name, uses.result().map(_.replace('/', '.')) - name, shape)
   }
 
-  /** Every constant-pool index a method body's instructions name, handed to `constant`; a field write's to `written` too; each decision (a conditional jump, a switch) to `branch`. */
-  private def instructions(code: Array[Byte], constant: Int => Unit, written: Int => Unit, branch: () => Unit): Unit = {
+  /** Each call at a code offset, placed on its source line: the line of the last line-table entry starting at or before
+   *  it (0 when none does). */
+  private def lineOf(calls: Seq[(String, Int)], table: Seq[(Int, Int)]): Seq[(String, Int)] = {
+    val sorted = table.sortBy(_._1)
+    calls.map { case (call, offset) => call -> sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0) }.distinct
+  }
+
+  /** Every constant-pool index a method body's instructions name, handed to `constant` (each instruction's offset to
+   *  `offset` first); a field write's to `written` too; each decision (a conditional jump, a switch) to `branch`. */
+  private def instructions(code: Array[Byte], offset: Int => Unit, constant: Int => Unit, written: Int => Unit, branch: () => Unit): Unit = {
     def u1(at: Int): Int = code(at) & 0xff
     def u2(at: Int): Int = (u1(at) << 8) | u1(at + 1)
     def s4(at: Int): Int = (u2(at) << 16) | u2(at + 2)
     var pc = 0
     while (pc < code.length) {
+      offset(pc)
       val op: Int = u1(pc)
       pc += (op match {
         case 0x12 => constant(u1(pc + 1)); 2

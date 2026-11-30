@@ -64,6 +64,7 @@ BY_PATTERN = (
              "test/resources/coupling-exemptions.tsv", "test/resources/coupling-fanout-refs.tsv",
              "test/resources/coupling-collaborators.tsv", "test/resources/complexity-baseline.tsv",
              "test/resources/length-baseline.tsv", "test/resources/duplication-baseline.tsv",
+             "test/resources/scala-mixed-baseline.tsv",
              "test/resources/quality-data-tables.tsv", "scripts/ci/quality_ratchet.py",
              "scripts/design-rules/naming_lint.py", "scripts/design-rules/naming.py",
              "scripts/design-rules/scala_names.py", "scripts/design-rules/extractors.py",

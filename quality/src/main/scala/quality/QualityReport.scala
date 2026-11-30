@@ -25,7 +25,11 @@ import scala.jdk.CollectionConverters.*
  *               tokens or more), limit 0 -- every clone group is a row; limit `clone-tokens` the shortest clone counted
  *               (a measure counting only longer ones would hide clones: the ratchet holds it like any limit)
  *
+ *   mixed       a method performing an effect and deciding (MixedMethods: `--effects`, `sbt effectSites`' output), its
+ *               cyclomatic complexity; limit 0 -- every mixed method is a row
+ *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
+ *                         [--effects <effect sites> [--mixed <ranked out>]]
  *
  * `--files` writes one line a source -- `path<TAB>lines<TAB>cognitive` (its methods' sum) -- for scripts/hotspots;
  * `--report` the counts over each limit, the worst methods, the longest sources and every clone group.
@@ -50,7 +54,7 @@ object QualityReport {
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(k, v) => k -> v }.toMap
     require(args.length % 2 == 0 && options.contains("--root") && options.contains("--rows"),
-      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]")
+      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>]]")
     val started = System.nanoTime
     val root    = Paths.get(options("--root"))
     val sources = productionSources(root)
@@ -62,11 +66,21 @@ object QualityReport {
         val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         (measure(sources), clones.get)
       } finally cpd.shutdown()
-    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups))
+    val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
+    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) })
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups)))
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
+      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
+    for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
+  }
+
+  /** The mixed methods of the effect sites file `effects`, and the design rules table's `mixed-cyclomatic` limit. */
+  private def mixedOf(root: Path, measured: Map[String, Seq[Measured]], effects: String): (Seq[MixedMethods.Mixed], Int) = {
+    def lines(p: Path): Seq[String] = Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toSeq
+    val limit = MixedMethods.threshold(lines(root.resolve("test/resources/design-rules.tsv")))
+    (MixedMethods.of(measured, MixedMethods.sites(lines(Paths.get(effects))), limit), limit)
   }
 
   /** Every production Scala source under `root`, sorted by path. */

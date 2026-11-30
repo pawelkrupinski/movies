@@ -226,19 +226,6 @@ class MixedTest(unittest.TestCase):
         self.assertEqual(4, facts["decide"].cyclomatic)
         self.assertEqual(frozenset({"git_repo.Repo.here"}), facts["through_the_adapter"].calls)
 
-    def test_a_scala_defs_own_lines_with_comments_and_strings_blanked(self) -> None:
-        source = ("package a\n\nfinal class Store(clock: Clock) {\n  def save(\n    p: Path\n  ): Unit = {\n"
-                  "    if (p.isAbsolute && clock.ok) Files.writeString(p, \"if || if\")\n"
-                  "    def nested(n: Int) = if (n > 0 || n < 9) Files.size(p) else 0\n  }\n\n"
-                  "  // if if Files.readString(p) if\n  def pure(n: Int): Int = if (n > 0 && n < 9) 1 else 0\n}\n")
-        m = scala_names.module("common/src/main/scala/a/Store.scala", source)
-        facts = {f.name: f for f in m.functions}
-        self.assertEqual(({"files": 1}, 3), (facts["Store.save"].effects, facts["Store.save"].cyclomatic))
-        self.assertEqual(({"files": 1}, 3), (facts["Store.save.nested"].effects, facts["Store.save.nested"].cyclomatic))
-        self.assertEqual(({}, 3), (facts["Store.pure"].effects, facts["Store.pure"].cyclomatic))
-        self.assertEqual({("mixed", "common/src/main/scala/a/Store.scala:Store.save"): 3,
-                          ("mixed", "common/src/main/scala/a/Store.scala:Store.save.nested"): 3},
-                         kinds(design_lint.mixed_rows(m, EXTRA)))
 
 
 CORE = "import subprocess\n\ndef run_git(a):\n    return subprocess.run(a)\n\ndef keep(a):\n    return subprocess.run(a)\n"

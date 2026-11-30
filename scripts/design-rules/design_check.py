@@ -75,8 +75,8 @@ Row = Tuple[str, str, float]
 
 def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
     out = naming.rows(modules.values(), rules)
-    if language == "scala":  # its coupling, data and other design measures are project/Coupling.scala's
-        return out + [r for m in modules.values() for r in design_lint.mixed_rows(m, rules)]
+    if language == "scala":  # its coupling, data, mixed and other design measures are the build's (project/Coupling.scala,
+        return out           # project/MixedEffects.scala with the quality module: scala-mixed-baseline.tsv)
     collaborating = collaborators.collaborators(modules, rules)
     out += design_lint.rows(modules.values(), rules)
     out += [("fanout", p, n) for p, m in sorted(modules.items())

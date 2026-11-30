@@ -1,0 +1,63 @@
+package tools
+
+import java.nio.file.{Files, Paths}
+
+import scala.jdk.CollectionConverters.*
+
+import kinowo.build.{ClassReferences, MixedEffects}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The Scala `mixed` measure's effect sites (project/MixedEffects.scala), read from the fixture's class files
+ *  (tools.mixedfixture, compiled into this test configuration): every call performing IO, on its line, outside the
+ *  adapters and composition roots. */
+class MixedEffectsSpec extends AnyFlatSpec with Matchers {
+
+  private val fixture = "tools.mixedfixture"
+  private val path = "common/src/test/scala/tools/mixedfixture/Shapes.scala"
+  private lazy val source = {
+    val dir = Paths.get(getClass.getResource("/" + fixture.replace('.', '/')).toURI)
+    MixedEffects.Source(path, Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p))))
+  }
+  /** The fixture's lines marked `// site: <what>`, by what. */
+  private lazy val marked: Map[String, Int] = {
+    // the test runs in the module's directory or the repository's
+    val file = Seq(Paths.get(path), Paths.get(path.stripPrefix("common/"))).find(Files.exists(_)).get
+    Files.readAllLines(file).asScala.zipWithIndex.collect { case (line, i) if line.contains("// site: ") => line.split("// site: ")(1).trim -> (i + 1) }.toMap
+  }
+  private lazy val sites = MixedEffects.sites(Seq(source), Nil)
+
+  "an effect site" should "be every call reaching IO outside an adapter: through a port, in a lambda, in an orchestrator, a direct touch" in {
+    sites.map(_.line).toSet shouldBe marked.values.toSet
+    sites.find(_.line == marked("port")).map(_.reaches) shouldBe Some(s"$fixture.ClockStamps#now -> java.time.Clock#instant")
+    sites.find(_.line == marked("direct")).map(_.reaches) shouldBe Some("java.time.LocalDate#now()")
+    sites.find(_.line == marked("lambda")).map(_.method) shouldBe Some(s"$fixture.MixedRefresher#stamped$$$$anonfun$$1")
+  }
+
+  it should "leave out the adapter (a port's implementation doing IO itself), the pure decision and logging" in {
+    MixedEffects.adapters(Seq(source), Nil) shouldBe Set(s"$fixture.ClockStamps")
+    sites.map(_.method).filter(m => m.contains("ClockStamps") || m.contains("Refresh$") || m.contains("Noted")) shouldBe empty
+  }
+
+  "an adapter row" should "name a source or a directory, for the language scala only" in {
+    val rows = MixedEffects.adapterRows(Seq("adapter\tscala\tlib/a/\tstorage", "adapter\tpy\tscripts/x.py\tfiles", "# adapter\tscala\tx"))
+    rows shouldBe Seq("lib/a/")
+    MixedEffects.adapterRow("lib/a/B.scala", rows) shouldBe true
+    MixedEffects.adapterRow("lib/ab/B.scala", rows) shouldBe false
+    MixedEffects.sites(Seq(source), Seq(path)) shouldBe empty
+  }
+
+  "a composition root" should "be a type of the modules packages or AppLoader" in {
+    Seq("modules.Wiring", "modules.wiring.Roots", "AppLoader", "loader.AppLoader").map(MixedEffects.isRoot) shouldBe Seq(true, true, true, true)
+    Seq("services.modules.X", "services.AppLoaderish", "modulesx.Y").map(MixedEffects.isRoot) shouldBe Seq(false, false, false)
+  }
+
+  "a driver call" should "be IO only when it runs a request, never a value it builds or reads" in {
+    Seq("org.mongodb.scala.MongoCollection#find", "org.mongodb.scala.ObservableImplicits$SingleObservableFuture#toFuture()",
+      "java.net.http.HttpClient#send", "play.api.libs.ws.StandaloneWSRequest#get", "java.nio.file.Files#readAllBytes")
+      .filterNot(MixedEffects.isIo) shouldBe empty
+    Seq("org.mongodb.scala.model.Filters$#eq", "org.mongodb.scala.MongoCollection#namespace", "org.mongodb.scala.MongoDatabase#getCollection",
+      "com.mongodb.MongoException#hasErrorLabel", "java.net.http.HttpResponse#body", "play.api.libs.ws.StandaloneWSRequest#withHttpHeaders",
+      "org.slf4j.Logger#info", "io.prometheus.metrics.core.metrics.Counter#inc").filter(MixedEffects.isIo) shouldBe empty
+  }
+}

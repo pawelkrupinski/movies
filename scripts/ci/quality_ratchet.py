@@ -9,6 +9,9 @@
 #   length       method-lines of a method, file-lines of a source   test/resources/length-baseline.tsv       Length:
 #   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  Duplication:
 #                (and clone-tokens, a limit only: the shortest clone counted)
+#   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  Design:
+#                (its cyclomatic complexity; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
+#                live at the leaves")
 #
 # THE DATA TABLES (test/resources/quality-data-tables.tsv; quality.DataTables): the hand-written tables kept as Scala
 # literals that the length ratchet does not hold. The measure writes `data-table<TAB>key<TAB>lines` for each declared
@@ -98,6 +101,18 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").""",
             "Extract the copied block (CLAUDE.md: extract at two uses; scripts/quality-report lists every group and its"
             " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
+    Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed",),
+            """# THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its cyclomatic
+# complexity (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
+#   limit  mixed 0: a method without a row performs no effect, or stays under the design rules' `mixed-cyclomatic`
+#   mixed  <path>:<Owner.method>, its cyclomatic complexity: it holds an effect site (`sbt effectSites`,
+#          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
+# `Design: <why>` (CLAUDE.md, "Side effects live at the leaves").""",
+            "Split it -- compute, then commit: a pure decision returning a value, a thin orchestrator doing read, decide,"
+            " write (docs/design/compute-then-commit.md) -- or record it: scripts/quality-report --update, committed with"
+            " a `Design: <why>` trailer."),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:

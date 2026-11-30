@@ -352,8 +352,8 @@ lazy val common = (project in file("common"))
     ),
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
     // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the coupling
-    // numbers `sbt couplingReport` writes (CouplingSpec) and the same-file edges the selection reads (SameFileEdgesSpec).
-    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala", "ClassCycles.scala", "CouplingSimulation.scala", "ExemptionSlack.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
+    // numbers `sbt couplingReport` writes (CouplingSpec) and the same-file edges the selection reads (SameFileEdgesSpec), and the Scala mixed measure's effect sites (MixedEffectsSpec).
+    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala", "ClassCycles.scala", "CouplingSimulation.scala", "ExemptionSlack.scala", "MixedEffects.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
