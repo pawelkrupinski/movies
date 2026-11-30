@@ -3,7 +3,7 @@ package services.auth
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-import play.api.libs.json.Json
+import play.api.libs.json.{JsValue, Json}
 import tools.HttpFetch
 
 /**
@@ -62,15 +62,7 @@ class GoogleOauthProvider(http: HttpFetch, googleClientId: settings.GoogleClient
     val accessToken = (Json.parse(tokenJson) \ "access_token").asOpt[String]
       .getOrElse(throw new RuntimeException(s"Google token response missing access_token: ${tokenJson.take(200)}"))
 
-    val userinfoJson = http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}")
-    val js           = Json.parse(userinfoJson)
-    OauthProfile(
-      sub         = (js \ "sub").asOpt[String]
-                     .getOrElse(throw new RuntimeException(s"Google userinfo missing sub: ${userinfoJson.take(200)}")),
-      email       = (js \ "email").asOpt[String],
-      displayName = (js \ "name").asOpt[String],
-      avatarUrl   = (js \ "picture").asOpt[String]
-    )
+    profile(Json.parse(http.get(s"$UserinfoEndpoint?access_token=${urlEncode(accessToken)}")), "userinfo")
   }
 }
 
@@ -81,6 +73,16 @@ object GoogleOauthProvider {
 
   private val PrivateIpPattern =
     """https?://(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|127\.)""".r.unanchored
+
+  /** The profile in a Google answer naming an account — `userinfo`'s and `tokeninfo`'s share the claims. */
+  def profile(js: JsValue, answer: String): OauthProfile =
+    OauthProfile(
+      sub         = (js \ "sub").asOpt[String]
+                     .getOrElse(throw new RuntimeException(s"Google $answer missing sub: ${js.toString().take(200)}")),
+      email       = (js \ "email").asOpt[String],
+      displayName = (js \ "name").asOpt[String],
+      avatarUrl   = (js \ "picture").asOpt[String]
+    )
 
   def isPrivateIp(uri: String): Boolean = PrivateIpPattern.findFirstIn(uri).isDefined
 

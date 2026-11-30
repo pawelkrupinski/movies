@@ -19,15 +19,6 @@ class FacebookTokenValidator(http: HttpFetch, facebookAppId: settings.FacebookAp
     if (tokenAppId != appId)
       throw new RuntimeException(s"Facebook token app_id mismatch: expected $appId, got $tokenAppId")
 
-    val profileUrl = s"https://graph.facebook.com/v18.0/me" +
-      s"?fields=id,name,email,picture&access_token=${GoogleOauthProvider.urlEncode(accessToken)}"
-    val js = Json.parse(http.get(profileUrl))
-    OauthProfile(
-      sub         = (js \ "id").asOpt[String]
-                      .getOrElse(throw new RuntimeException("Facebook /me missing id")),
-      email       = (js \ "email").asOpt[String],
-      displayName = (js \ "name").asOpt[String],
-      avatarUrl   = (js \ "picture" \ "data" \ "url").asOpt[String]
-    )
+    FacebookOauthProvider.profile(http, accessToken)
   }
 }

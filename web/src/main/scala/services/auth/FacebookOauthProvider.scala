@@ -51,9 +51,18 @@ class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookApp
     val accessToken = (Json.parse(tokenJson) \ "access_token").asOpt[String]
       .getOrElse(throw new RuntimeException(s"Facebook token response missing access_token: ${tokenJson.take(200)}"))
 
-    val userinfoUrl = UserinfoEndpoint +
-      s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"
-    val js = Json.parse(http.get(userinfoUrl))
+    profile(http, accessToken)
+  }
+}
+
+object FacebookOauthProvider {
+  val AuthEndpoint     = "https://www.facebook.com/v18.0/dialog/oauth"
+  val TokenEndpoint    = "https://graph.facebook.com/v18.0/oauth/access_token"
+  val UserinfoEndpoint = "https://graph.facebook.com/v18.0/me"
+
+  /** The profile `/me` answers for `accessToken` — the web flow's token and a native app's alike. */
+  def profile(http: HttpFetch, accessToken: String): OauthProfile = {
+    val js = Json.parse(http.get(UserinfoEndpoint + s"?fields=id,name,email,picture&access_token=${urlEncode(accessToken)}"))
     OauthProfile(
       sub         = (js \ "id").asOpt[String]
                      .getOrElse(throw new RuntimeException(s"Facebook /me missing id: ${js.toString().take(200)}")),
@@ -62,10 +71,4 @@ class FacebookOauthProvider(http: HttpFetch, facebookAppId: settings.FacebookApp
       avatarUrl   = (js \ "picture" \ "data" \ "url").asOpt[String]
     )
   }
-}
-
-object FacebookOauthProvider {
-  val AuthEndpoint     = "https://www.facebook.com/v18.0/dialog/oauth"
-  val TokenEndpoint    = "https://graph.facebook.com/v18.0/oauth/access_token"
-  val UserinfoEndpoint = "https://graph.facebook.com/v18.0/me"
 }

@@ -13,12 +13,6 @@ class GoogleTokenValidator(http: HttpFetch, googleClientId: settings.GoogleClien
       .getOrElse(throw new RuntimeException("Google tokeninfo missing aud"))
     if (aud != clientId)
       throw new RuntimeException(s"Google tokeninfo aud mismatch: expected $clientId, got $aud")
-    OauthProfile(
-      sub         = (js \ "sub").asOpt[String]
-                      .getOrElse(throw new RuntimeException("Google tokeninfo missing sub")),
-      email       = (js \ "email").asOpt[String],
-      displayName = (js \ "name").asOpt[String],
-      avatarUrl   = (js \ "picture").asOpt[String]
-    )
+    GoogleOauthProvider.profile(js, "tokeninfo")
   }
 }
