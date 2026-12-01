@@ -308,13 +308,14 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
                      titlesOf: collection.Map[Set[ListingKey], TitleFormInputs]): Unit = {
     val removed = replaced.flatMap(id => families.get(id).map(_.storeId)).toSet
     replaced.foreach(forget)
-    val byClean = mutable.HashMap.empty[String, Seq[String]]
+    // shared by the regions resolved side by side: a concurrent map, each cleaned title's tiers read once (or, raced, alike)
+    val byClean = scala.collection.concurrent.TrieMap.empty[String, Seq[String]]
     val traced = settled.map { family =>
       val id     = StoredFamily.idOf(family.listings)
       val titled = family.listings.iterator.flatMap(key => heldListing(key).map(listing => key -> (listing.cinema, listing.rawTitle))).toMap
       SettledFamily(id, family, key =>
         titled.get(key).fold(Seq.empty[String]) { case (cinema, raw) =>
-          byClean.synchronized(normalizer.firedRules(cinema, raw, byClean)) }, Some(calibration))
+          normalizer.firedRules(cinema, raw, byClean) }, Some(calibration))
     }
     clock.slices(settled.foreach(family => remember(family.copy(decisions = family.decisions.map(_.withTraceKept)),
       context.slice(family.reads).digest)))
@@ -434,15 +435,15 @@ object IncrementalResolver {
   final class Timings {
     private val contexts, resolving, slicing = tools.Stopwatch.total()
     // The slowest region resolves: (seconds, listings), the costliest few kept.
-    private var slowest = List.empty[(Double, Int)]
+    private val slowest = new tools.AtomicState(List.empty[(Double, Int)])
     def context[A](body: => A): A  = contexts(body)
     def resolves[A](listings: Int)(body: => A): A = {
       val started = tools.Stopwatch.start()
-      try resolving(body) finally synchronized { slowest = ((started.seconds, listings) :: slowest).sortBy(-_._1).take(5) }
+      try resolving(body) finally { val took = (started.seconds, listings); slowest.modify(held => ((took :: held).sortBy(-_._1).take(5), ())) }
     }
     def slices[A](body: => A): A   = slicing(body)
     def render: String = f"context ${contexts.seconds}%.1fs, resolves ${resolving.seconds}%.1fs, slices ${slicing.seconds}%.1fs; " +
-      s"slowest regions ${slowest.map { case (s, n) => f"$s%.1fs/$n" }.mkString(" ")}"
+      s"slowest regions ${slowest.get.map { case (s, n) => f"$s%.1fs/$n" }.mkString(" ")}"
   }
 
   /** The teeth tests' mutants: each drops one reason a family is re-resolved, and the

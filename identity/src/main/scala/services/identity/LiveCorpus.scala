@@ -81,18 +81,20 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   def candidate(id: Int): Option[Candidate] = candidates.get(id).map(fresh)
   /** The records of `ids` the corpus holds, each a fresh copy ([[candidate]]). */
   def films(ids: Seq[Int]): Map[Int, Film] = ids.flatMap(id => candidate(id).map(id -> _.film)).toMap
-  // Read many times per resolve, changed per event: each view is built once after it changes. Built under the corpus's
-  // lock: an update's regions may be resolved side by side (IncrementalResolver's `regionThreads`), each reading them.
-  private var housesView: Option[BannerHouses] = None
-  private val groupView   = mutable.HashMap.empty[String, Seq[(String, MeasuredListing)]]
-  private val reachedView = mutable.HashMap.empty[String, Seq[(String, Set[Int])]]
-  def houses: BannerHouses = synchronized(housesView.getOrElse { val built = BannerHouses(houseOf.toMap); housesView = Some(built); built })
+  // Read many times per resolve, changed per event: each view is built once after it changes. An update's regions may be
+  // resolved side by side (IncrementalResolver's `regionThreads`), each reading them -- so the views, the only state that
+  // phase writes, are concurrent; every other map is written by the model's thread between resolves alone, before the
+  // regions are handed to their pool. A view built twice by two regions at once is built alike: a function of those maps.
+  private val housesView  = new java.util.concurrent.atomic.AtomicReference[Option[BannerHouses]](None)
+  private val groupView   = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, MeasuredListing)]]
+  private val reachedView = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, Set[Int])]]
+  def houses: BannerHouses = housesView.get.getOrElse { val built = BannerHouses(houseOf.toMap); housesView.set(Some(built)); built }
   def houseRanking: Map[String, Seq[BannerHouses.Contender]] = rankingOf.toMap
   def titleGroup(key: String): Seq[(String, MeasuredListing)] =
-    synchronized(groupView.getOrElseUpdate(key, groups.get(key).fold(Seq.empty)(_.values.flatten.toSeq)))
+    groupView.computeIfAbsent(key, key => groups.get(key).fold(Seq.empty)(_.values.flatten.toSeq))
   def wholeTitle(sanitised: String): Boolean = wholes.contains(sanitised)
   def segmentSpread(sanitised: String): Int = spreads.get(sanitised).fold(0)(_.size)
-  def reachedBy(key: String): Seq[(String, Set[Int])] = synchronized(reachedView.getOrElseUpdate(key, reachedByKey.get(key).fold(Seq.empty)(_.toSeq)))
+  def reachedBy(key: String): Seq[(String, Set[Int])] = reachedView.computeIfAbsent(key, key => reachedByKey.get(key).fold(Seq.empty)(_.toSeq))
   def ranked(query: CandidateQuery): Option[Seq[Int]] = named.get(query).flatten
   override def evidenceOf(listing: Listing): Option[Evidence] =
     listings.get(listing.key).flatMap(heads.get).collect { case (head, evidence) if head == listing.key => evidence }
@@ -194,8 +196,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       val billed     = recandidate(retitled(filedUnder))
       val banners    = rebill(billed)
       relearnHouses(banners)
-      groupView --= titleKeys
-      reachedView --= titleKeys
+      titleKeys.foreach { key => groupView.remove(key); reachedView.remove(key) }
       segments ++= bannersBefore.collect { case (piece, before) if bits(piece) != before => piece }
       CorpusContext.Changed(titleKeys.toSet, segments.toSet, banners.toSet, moved.toSet)
     }
@@ -342,7 +343,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
         BannerHouses.learn(evidence).of.get(banner).fold(houseOf.remove(banner))(house => houseOf.put(banner, house))
         BannerHouses.ranking(evidence).get(banner).fold(rankingOf.remove(banner))(ranked => rankingOf.put(banner, ranked))
       }
-      if (banners.nonEmpty) housesView = None
+      if (banners.nonEmpty) housesView.set(None)
     }
   }
 

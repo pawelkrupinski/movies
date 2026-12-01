@@ -19,43 +19,42 @@ import services.titles.TitleNormalizer
  *  read in the caller's receipt and gaps exactly as reading it afresh does ([[AgreementEvidence.noted]]).
  *
  *  Kept for [[FamilyVerdicts.KeptApplies]] applies after its last use: a quiet production tick reads no verdict, so what a
- *  burst of applies (a boot, a settle) shares is dropped once it is over. Its own lock guards what is kept alone ([[verdict]]). */
+ *  burst of applies (a boot, a settle) shares is dropped once it is over. What is kept is a concurrent map, read and written
+ *  by the verdicts' threads side by side, no lock ([[verdict]]). */
 private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalizer: TitleNormalizer, calibrations: Map[VoterFamily, IdentityCalibration]) {
   import FamilyVerdicts.*
 
   /** Each family's identification of a cluster, under the stage's normaliser and the family's calibration. */
   private val identifications: Map[VoterFamily, FamilyIdentification] =
     calibrations.map { case (family, calibration) => family -> new FamilyIdentification(normalizer, calibration) }
-  private val kept    = mutable.HashMap.empty[(VoterFamily, Seq[ListingKey]), Kept]
-  private var applies = 0L
+  private val kept    = new java.util.concurrent.ConcurrentHashMap[(VoterFamily, Seq[ListingKey]), Kept]
+  private val applies = new java.util.concurrent.atomic.AtomicLong
+  private val resolves, handBacks = new java.util.concurrent.atomic.LongAdder
   /** How many verdicts were resolved and how many handed back kept, since the stage was made. */
-  private[agreement] var resolved, handedBack = 0L
+  private[agreement] def resolved: Long   = resolves.sum
+  private[agreement] def handedBack: Long = handBacks.sum
 
   /** `answers`' family's verdict over `listings`, noting what it read in `asked` and `reads` as a [[AgreementEvidence.recording]] does.
-   *  A verdict not kept is resolved, and a kept one checked against what it read, OUTSIDE the lock, so verdicts over other
+   *  A verdict not kept is resolved, and a kept one checked against what it read, with nothing held, so verdicts over other
    *  listings are read side by side (the model's input gate reading many listings' questions at once: `scripts.IdentityDrift`'s
-   *  replay): the lock guards what is kept, never a resolve nor a check, which read the answers and a kept verdict's own
-   *  immutable tape alone. Two callers resolving one verdict at once both keep it, alike: a function of its reads. */
+   *  replay), each reading the answers and a kept verdict's own immutable tape alone. Two callers resolving one verdict at
+   *  once both keep it, alike: a function of its reads. */
   def verdict(listings: Seq[Listing], answers: FamilyAnswers, asked: mutable.Set[services.identity.vocabulary.Question],
               reads: mutable.Map[services.identity.vocabulary.Dependency, Long]): Answer[FamilyVerdict] = {
     val key    = (answers.family, listings.map(_.key))
-    val handed = synchronized(kept.get(key)).filter(k => k.listings == listings && k.read.forall(_.stands(answers, venues)))
+    val handed = Option(kept.get(key)).filter(k => k.listings == listings && k.read.forall(_.stands(answers, venues)))
     handed match {
       case Some(k) =>
-        synchronized {
-          k.usedAt = applies
-          handedBack += 1
-        }
+        k.usedAt = applies.get
+        handBacks.increment()
         k.read.foreach(_.note(answers, asked, reads))
         k.verdict
       case None =>
         val tape    = mutable.ArrayBuffer.empty[Read]
         val verdict = identifications(answers.family).verdict(listings, AgreementEvidence.recording(answers, asked, reads, taping(tape)),
           new RecordingLookups(venues, taping(tape)))
-        synchronized {
-          kept(key) = Kept(listings, tape.distinct.toArray, verdict, applies)
-          resolved += 1
-        }
+        kept.put(key, Kept(listings, tape.distinct.toArray, verdict, applies.get))
+        resolves.increment()
         verdict
     }
   }
@@ -66,9 +65,10 @@ private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalize
     inOrder.map { case (_, family) => verdict(listings, family, asked, reads) }
 
   /** An apply ended: the verdicts none of the last [[KeptApplies]] applies used are dropped. */
-  def applied(): Unit = synchronized {
-    applies += 1
-    kept.filterInPlace((_, k) => applies - k.usedAt <= KeptApplies)
+  def applied(): Unit = {
+    val now = applies.incrementAndGet()
+    kept.values.removeIf(k => now - k.usedAt > KeptApplies)
+    ()
   }
 }
 
@@ -76,7 +76,7 @@ private[agreement] object FamilyVerdicts {
   /** How many applies a verdict no apply used is kept for. */
   val KeptApplies = 8
 
-  private final case class Kept(listings: Seq[Listing], read: Array[Read], verdict: Answer[FamilyVerdict], var usedAt: Long)
+  private final case class Kept(listings: Seq[Listing], read: Array[Read], verdict: Answer[FamilyVerdict], @volatile var usedAt: Long)
 
   private def digestOf(answer: Answer[?]): Long = services.identity.vocabulary.Dependency.digest(answer)
 
