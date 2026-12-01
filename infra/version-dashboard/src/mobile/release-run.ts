@@ -16,8 +16,8 @@
  * `secrets get` would be locked; `secrets` started by this (unlocked) process hands it the keys.
  */
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { RunFiles } from "../host/files.js";
 import { systemEnvironment } from "../host/system.js";
 import { processAlive } from "../shared/exec.js";
 import { NOTES_LANGUAGES, PLAY_NOTES_LIMIT, plannedVersion, type ReleaseNotes, type ReleaseRun } from "./model.js";
@@ -37,22 +37,23 @@ export interface DetachedProcesses {
   alive(pid: number): boolean;
 }
 
-export const realDetachedProcesses: DetachedProcesses = {
+/** The real processes; their log opens through `files`. */
+export const detachedProcessesOver = (files: RunFiles): DetachedProcesses => ({
   spawn(argv, { cwd, env, log }) {
     const [command, ...args] = argv;
     if (!command) throw new Error("empty command");
-    const out = openSync(log, "a");
+    const out = files.openAppend(log);
     try {
       const child = spawn(command, args, { cwd, env: { ...systemEnvironment(), ...env }, detached: true, stdio: ["ignore", out, out] });
       child.unref();
       if (!child.pid) throw new Error(`could not start ${command}`);
       return child.pid;
     } finally {
-      closeSync(out);
+      files.closeAppend(out);
     }
   },
   alive: processAlive,
-};
+});
 
 export interface ReleaseRunsOptions {
   /** scripts/mobile-ship.sh */
@@ -65,6 +66,7 @@ export interface ReleaseRunsOptions {
   /** Where the run's state, log and exit code live; outside the repository. */
   readonly stateDir: string;
   readonly processes: DetachedProcesses;
+  readonly files: RunFiles;
   readonly now: () => number;
   /** Shows a run on the page. */
   readonly publish: (run: ReleaseRun) => void;
@@ -112,7 +114,7 @@ export class ReleaseRuns {
       return refuse(500, error instanceof Error ? error.message : String(error));
     }
     this.started = { mode, startedAt: this.options.now(), pid };
-    writeFileSync(this.file("run.json"), JSON.stringify(this.started));
+    this.options.files.writeText(this.file("run.json"), JSON.stringify(this.started));
     this.poll();
     return { status: 202, payload: { ok: true } };
   }
@@ -131,23 +133,25 @@ export class ReleaseRuns {
   /** Clears the last run's exit code and log and writes this run's notes; returns the notes' directory.
    * The notes are written afresh every run, so one release's text never rides along on the next. */
   private freshState(notes: ReleaseNotes): string {
-    const { stateDir } = this.options;
-    mkdirSync(stateDir, { recursive: true });
-    rmSync(this.file("exit"), { force: true });
-    writeFileSync(this.file("output.log"), "");
+    const { stateDir, files } = this.options;
+    files.ensureDir(stateDir);
+    files.removeFile(this.file("exit"));
+    files.writeText(this.file("output.log"), "");
     const notesDir = join(stateDir, "notes");
-    rmSync(notesDir, { recursive: true, force: true });
-    mkdirSync(notesDir);
-    for (const [language, text] of Object.entries(notes)) writeFileSync(join(notesDir, `${language}.txt`), text);
+    files.removeTree(notesDir);
+    files.ensureDir(notesDir);
+    for (const [language, text] of Object.entries(notes)) files.writeText(join(notesDir, `${language}.txt`), text);
     return notesDir;
   }
 
   /** After a restart: show the newest run again, and follow it if it is still going. */
   resume(): void {
+    const saved = this.options.files.readTextOrNull(this.file("run.json"));
+    if (saved === null) return; // never started, or unreadable: nothing to show
     try {
-      this.started = JSON.parse(readFileSync(this.file("run.json"), "utf8")) as Started;
+      this.started = JSON.parse(saved) as Started;
     } catch {
-      return; // never started, or unreadable: nothing to show
+      return; // not JSON: nothing to show
     }
     this.poll();
   }
@@ -156,9 +160,9 @@ export class ReleaseRuns {
   poll(): void {
     const started = this.started;
     if (!started) return;
-    const exitText = readOr(this.file("exit"), null);
+    const exitText = this.options.files.readTextOrNull(this.file("exit"));
     const done = exitText !== null || !this.options.processes.alive(started.pid);
-    const lines = (readOr(this.file("output.log"), "") ?? "").split("\n");
+    const lines = (this.options.files.readTextOrNull(this.file("output.log")) ?? "").split("\n");
     if (lines.at(-1) === "") lines.pop();
     const run: ReleaseRun = {
       mode: started.mode,
@@ -197,14 +201,6 @@ function recordedExit(text: string | null): number | null {
   if (text === null) return null;
   const code = Number.parseInt(text.trim(), 10);
   return Number.isNaN(code) ? null : code;
-}
-
-function readOr<T>(path: string, fallback: T): string | T {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return fallback;
-  }
 }
 
 function unref<T extends { unref?: () => unknown }>(timer: T): T {

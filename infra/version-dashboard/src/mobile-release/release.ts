@@ -324,7 +324,7 @@ async function buildAndroid(deps: ReleaseDeps, worktree: string, logs: string, v
   const androidDir = join(worktree, "android");
   const localProperties = join(deps.repoDir, "android", "local.properties");
   if (deps.files.exists(localProperties)) await deps.files.copy(localProperties, join(androidDir, "local.properties"));
-  await withAndroidSigning(deps.secrets, join(logs, "signing"), (signing) =>
+  await withAndroidSigning(deps.secrets, join(logs, "signing"), deps.files, (signing) =>
     logged(deps, ["./gradlew", "--no-daemon", ":app:testDebugUnitTest", ":app:publishReleaseBundle"], androidDir, join(logs, "android.log"), "[android]", { ...signing, KINOWO_VERSION_CODE: String(versionCode) }),
   );
   const tag = await deps.run([join(worktree, "scripts", "tag-mobile-release.sh"), "android", version, sha], { cwd: worktree, timeoutMs: 2 * MINUTE });

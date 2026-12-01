@@ -111,8 +111,6 @@ effect	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:files	1
 effect	infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py:files	3
 effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
-effect	infra/version-dashboard/src/mobile-release/signing.ts:files	1
-effect	infra/version-dashboard/src/mobile/release-run.ts:files	1
 effect	ios/scripts/store_screenshots.py	1
 effect	ios/scripts/store_screenshots.py:files	6
 effect	ios/scripts/swift_test_shuffled.py:files	3
@@ -597,7 +595,6 @@ mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Previous.__init__	5
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
 mixed	infra/version-dashboard/src/server.ts:main.shutdown	4
-mixed	infra/version-dashboard/src/server.ts:serveAssets	4
 mixed	ios/scripts/store_screenshots.py:Simulators.build	4
 mixed	ios/scripts/store_screenshots.py:Simulators.devices	4
 mixed	ios/scripts/store_screenshots.py:Simulators.shoot	6

@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { nodeRunFiles } from "../../src/host/files.js";
 import type { ReleaseRun } from "../../src/mobile/model.js";
 import { PLAN_MAX_AGE_MS, ReleaseRuns, type DetachedProcesses } from "../../src/mobile/release-run.js";
 import { NOW } from "./states.js";
@@ -43,6 +44,7 @@ function releases(fake: DetachedProcesses, now = () => NOW) {
     secrets: { bin: "/bin/secrets", namespace: "movies", names: ["APP_STORE_KEY_ID", "PLAY_SERVICE_ACCOUNT_JSON"] },
     stateDir,
     processes: fake,
+    files: nodeRunFiles,
     now,
     publish: (run) => published.push(run),
     pollMs: 60_000,

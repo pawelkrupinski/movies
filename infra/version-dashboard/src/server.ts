@@ -11,6 +11,7 @@ import { nodeFiles, readTextOrEmpty, watchTree } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
 import { isLocalHost, isOwnOriginWrite } from "./local-host.js";
 import type { Page } from "./shared/page.js";
+import { assetSources, type AssetSource } from "./asset-sources.js";
 import { createPages } from "./pages.js";
 import { shell } from "./shell.js";
 
@@ -62,14 +63,18 @@ function guardRequests(app: FastifyInstance, listenPort: number): void {
   });
 }
 
-/** The shared stylesheet and each page's script and stylesheet, built once at start-up. */
-async function serveAssets(app: FastifyInstance, pages: readonly Page<unknown>[]): Promise<void> {
+const assetBody = (from: AssetSource["from"]): Promise<string> => ("file" in from ? nodeFiles.readText(from.file) : bundle(from.bundle));
+
+/** Every asset's body, read and built once at start-up. */
+async function loadAssets(sources: readonly AssetSource[]): Promise<Map<string, { type: string; body: string }>> {
   const assets = new Map<string, { type: string; body: string }>();
-  assets.set("styles.css", { type: "text/css", body: await nodeFiles.readText(join(ROOT, "web", "styles.css")) });
-  for (const page of pages) {
-    assets.set(`${page.name}.js`, { type: "text/javascript", body: await bundle(page) });
-    if (page.stylesheet) assets.set(`${page.name}.css`, { type: "text/css", body: await nodeFiles.readText(page.stylesheet) });
+  for (const { name, type, from } of sources) {
+    assets.set(name, { type, body: await assetBody(from) });
   }
+  return assets;
+}
+
+function routeAssets(app: FastifyInstance, assets: ReadonlyMap<string, { type: string; body: string }>): void {
   app.get<{ Params: { file: string } }>("/assets/:file", async (request, reply) => {
     const asset = assets.get(request.params.file);
     if (!asset) return reply.code(404).send("not found");
@@ -122,7 +127,7 @@ async function main(): Promise<void> {
   const pages = createPages();
   const app = Fastify({ logger: { level: "warn" }, forceCloseConnections: true });
   guardRequests(app, listenPort);
-  await serveAssets(app, pages);
+  routeAssets(app, await loadAssets(assetSources(pages, ROOT)));
   routePages(app, pages);
   serveHealth(app, pages);
 

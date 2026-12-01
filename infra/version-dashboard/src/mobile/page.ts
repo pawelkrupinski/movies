@@ -3,14 +3,14 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { ascApi, playClient, RELEASE_SECRET_NAMES, SECRETS_BIN, VAULT_NAMESPACE, vaultSecrets } from "../app-stores/clients.js";
 import { CACHE_DIR, REPO_DIR } from "../shared/config.js";
-import { nodeFiles } from "../host/files.js";
+import { nodeFiles, nodeRunFiles } from "../host/files.js";
 import { systemClock, systemEnvironment } from "../host/system.js";
 import type { Page } from "../shared/page.js";
 import { buildMobile, type MobileSources } from "./build.js";
 import { restartSelf } from "../shared/exec.js";
 import { MobileLive } from "./live.js";
 import type { MobileState } from "./model.js";
-import { realDetachedProcesses, ReleaseRuns } from "./release-run.js";
+import { detachedProcessesOver, ReleaseRuns } from "./release-run.js";
 import { androidReleaseState, iosReleaseState } from "./stores.js";
 import { renderMobile } from "./view.js";
 
@@ -54,7 +54,8 @@ function mobileReleaseRuns(live: MobileLive): ReleaseRuns {
     env: releaseEnvironment(homedir(), (path) => nodeFiles.exists(path), systemEnvironment().PATH ?? ""),
     secrets: { bin: SECRETS_BIN, namespace: VAULT_NAMESPACE, names: RELEASE_SECRET_NAMES },
     stateDir: join(CACHE_DIR, "mobile-release"),
-    processes: realDetachedProcesses,
+    processes: detachedProcessesOver(nodeRunFiles),
+    files: nodeRunFiles,
     now: systemClock,
     publish: (run) => live.showRelease(run),
   });

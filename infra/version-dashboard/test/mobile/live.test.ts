@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextBuildDelayMs, REBUILD_MS, RETRY_FLOOR_MS } from "../../src/mobile/build.js";
 import { MobileLive, SELF_RESTART_AFTER, SELF_RESTART_GRACE_MS } from "../../src/mobile/live.js";
 import { allPlatformsNetworkFailed, type MobileState } from "../../src/mobile/model.js";
+import { nodeRunFiles } from "../../src/host/files.js";
 import { createMobilePage, releaseEnvironment } from "../../src/mobile/page.js";
 import { ReleaseRuns } from "../../src/mobile/release-run.js";
 import { allFailed, NOW, oneOk, state } from "./states.js";
@@ -191,6 +192,7 @@ describe("the page", () => {
       env: {},
       secrets: { bin: "/bin/secrets", namespace: "movies", names: [] },
       stateDir,
+      files: nodeRunFiles,
       processes: {
         spawn: (argv, { log }) => {
           ran.push(argv);
