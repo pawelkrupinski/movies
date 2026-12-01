@@ -1,7 +1,5 @@
 package services.movies
 
-import java.util.concurrent.ConcurrentHashMap
-
 import models.{CacheKey, FilmId, StoredMovieRecord, StringPool}
 import models.{MovieRecord, Source, SourceData}
 import play.api.Logging
@@ -100,16 +98,16 @@ class CaffeineMovieCache(
   // different `(title, year)` key. Serialising the redirect-then-put step
   // per normalised title eliminates that race; films with different
   // normalised titles still scrape in parallel.
-  private val titleLocks = new ConcurrentHashMap[String, AnyRef]()
-  private def lockFor(rawTitle: String): AnyRef =
-    titleLocks.computeIfAbsent(normalizer.sanitize(rawTitle), _ => new Object())
+  // WHY A LOCK: the section is a read of the resident row, a repository write and the put-back as one step (the writes are the IO),
+  // which no concurrent map's `compute` may hold and no queue serialises without a writer per title. A fixed set of locks, so the memory of the title serialisation is bounded however many titles the corpus holds (a lock per
+  // title in a map grew with it, never shrinking).
+  private val titleLocks = new services.identity.vocabulary.StripedLocks()
 
   /** The lock that serialises every read-modify-write on rows whose
-   *  normalised cleanTitle matches `cleanTitle`. Reentrant (JVM
-   *  `synchronized`), so a body that itself calls `rekey` or
+   *  normalised cleanTitle matches `cleanTitle`. Reentrant, so a body that itself calls `rekey` or
    *  `recordCinemaScrape` for the same title doesn't self-deadlock. */
   private[services] def withTitleLock[A](cleanTitle: String)(body: => A): A =
-    lockFor(cleanTitle).synchronized(body)
+    titleLocks.locking(Seq(normalizer.sanitize(cleanTitle)))(body)
 
   def onChanged(listener: FilmId => Unit): Unit = resident.onChanged(listener)
 
