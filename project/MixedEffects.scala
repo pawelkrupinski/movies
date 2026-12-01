@@ -135,16 +135,56 @@ object MixedEffects {
       declaring.filter(c => methods(c).contains(name)).map(c => s"$c#$name")
     }
 
+    /** Whether a call `owner#<init>` builds a production class taking a `scala.Function0` (a by-name parameter, a thunk). */
+    private def takesThunk(call: String): Boolean = {
+      val hash = call.indexOf('#')
+      // only a constructor keeps a thunk (an injected `today`); a by-name argument of a method runs at once, like a
+      // library combinator's (`getOrElse`, `Try`), and stays its caller's
+      hash > 0 && call.substring(hash + 1).stripSuffix("()") == "<init>" && methods.get(call.substring(0, hash)).flatMap(_.get(call.substring(hash + 1).stripSuffix("()")))
+        .exists(_.exists(m => m.descriptor.takeWhile(_ != ')').contains("Lscala/Function0;")))
+    }
+
+    /** The lambdas a method hands to production code as a by-name argument or thunk (`Client(today = LocalDate.now(c))`):
+     *  kept and evaluated by the built object, not here -- its `Function0#apply` is where their effect is charged. */
+    def deferred(method: ClassReferences.Method): Seq[String] =
+      if (method.thunks.nonEmpty && method.calls.exists(takesThunk)) method.thunks else Nil
+
+    /** Every deferred thunk of a class, with the lambdas nested in it. */
+    def deferredIn(owner: String): Set[String] = deferredMemo.getOrElseUpdate(owner, deferredOf(owner))
+    private val deferredMemo = scala.collection.mutable.Map.empty[String, Set[String]]
+    private def deferredOf(owner: String): Set[String] = {
+      val roots = methods(owner).values.flatten.flatMap(deferred).toSet
+      methods(owner).keys.filter(n => roots.exists(r => n == r || n.startsWith(r + "$$anonfun$"))).toSet
+    }
+
+    /** Each method (`owner#name`) evaluating a thunk handed to its class's constructor -> the thunks (`owner#lambda`) it
+     *  may evaluate: each method of the class applying one. */
+    lazy val evaluators: Map[String, Seq[String]] = {
+      val pairs = for {
+        (owner, byName) <- methods.toSeq
+        method <- byName.values.flatten
+        thunk <- deferred(method)
+        call <- method.calls.filter(takesThunk).toSeq
+        hash = call.indexOf('#')
+        target = call.substring(0, hash)
+        evaluating <- methods(target).keys.filter(applies(target, _)).toSeq
+      } yield s"$target#$evaluating" -> s"$owner#$thunk"
+      pairs.groupBy(_._1).map { case (k, v) => k -> v.map(_._2).distinct }
+    }
+    private def applies(owner: String, name: String): Boolean =
+      methods(owner)(name).exists(_.calls.exists(c => c == "scala.Function0#apply" || c == "scala.Function0#apply()"))
+
     /** A method's lambdas and the by-name or local bodies the compiler lifted into its class (`run$$anonfun$1`, and a
-     *  bare `$anonfun$1` on its lines): its own code. */
+     *  bare `$anonfun$1` on its lines): its own code, but the thunks it hands to production code. */
     def lifted(owner: String, method: ClassReferences.Method): Seq[String] = {
+      val handedOn = deferredIn(owner)
       val (first, last) = method.lines
       // a default argument's getter only builds its lambda: it runs nothing
       if (method.name.contains("$default$")) return Nil
       methods(owner).values.flatten.toSeq.filter { m =>
         isLambda(m.name) && m.name != method.name && (m.name.startsWith(method.name + "$$anonfun$") ||
           m.name.startsWith("$anonfun$") && !isLambda(method.name) && first > 0 && m.lines._1 >= first && m.lines._1 <= last)
-      }.map(m => s"$owner#${m.name}").distinct
+      }.filterNot(m => handedOn(m.name)).map(m => s"$owner#${m.name}").distinct
     }
   }
 
@@ -192,18 +232,32 @@ object MixedEffects {
     }.toSet
   }
 
+  /** The method a site's path starts with: `a.Stamps#now -> java.time.Clock#instant` is `now`. */
+  def calledName(reaches: String): String = {
+    val first = reaches.split(" -> ").head
+    first.substring(first.indexOf('#') + 1).stripSuffix("()")
+  }
+
   /** Every effect site outside the adapters and the composition roots, by path and line (one a line). */
   def sites(sources: Seq[Source], adapterPaths: Seq[String]): Seq[Site] = {
     val index = new Index(sources)
     val reach = reaching(index)
     val skipped = adapters(sources, adapterPaths)
+    def evaluated(owner: String, method: String): Option[String] =
+      index.evaluators.getOrElse(s"$owner#$method", Nil).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")
+    def how(owner: String, m: ClassReferences.Method, call: String): Option[String] =
+      if (isIo(call)) Some(call)
+      else if (call == "scala.Function0#apply" || call == "scala.Function0#apply()") evaluated(owner, m.name)
+      else index.targets(call).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")
     val found = for {
       s <- sources
       c <- s.classes if !skipped(topOf(c.name)) && !isRoot(topOf(c.name))
-      m <- c.shape.methods
+      handedOn = index.deferredIn(c.name)
+      m <- c.shape.methods if !handedOn(m.name)
       (call, line) <- m.sites if line > 0
-      how <- (if (isIo(call)) Some(call) else index.targets(call).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")).toSeq
-    } yield Site(s.path, line, s"${c.name}#${m.name}", how)
-    found.groupBy(s => (s.path, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line))
+      reaches <- how(c.name, m, call)
+    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches)
+    // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
+    found.groupBy(s => (s.path, s.line, calledName(s.reaches))).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line, s.reaches))
   }
 }

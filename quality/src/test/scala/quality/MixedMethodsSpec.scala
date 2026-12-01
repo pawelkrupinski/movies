@@ -106,4 +106,82 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   it should "leave out a composition root's main" in {
     MixedMethods.clockReads(measured, Seq(23, 24).map(site)) shouldBe empty
   }
+
+  /** The dispatch shapes: a source whose lines marked `// <name>` hold the sites. */
+  private val dispatchPath = "worker/src/main/scala/a/Dispatcher.scala"
+  private val dispatchSource =
+    """package a
+      |
+      |final class Dispatcher(repo: Repo, stamps: Stamps) {
+      |  def thin(id: Int): Unit =
+      |    Refresh.decide(repo.find(id), stamps.now()) match { // decide
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  def throughVal(id: Int): Unit = {
+      |    val outcome = Refresh.decide(repo.find(id), stamps.now()) // val
+      |    outcome match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  }
+      |  def furtherDecision(id: Int): Unit =
+      |    Refresh.decide(repo.find(id), stamps.now()) match { // further
+      |      case Unchanged => ()
+      |      case Touched(at) => if (at > 5) repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  def onEffect(id: Int): Unit =
+      |    repo.find(id) match { // effect
+      |      case Some(1) => repo.touch(id, 1)
+      |      case Some(at) => repo.touch(id, at)
+      |      case None => ()
+      |    }
+      |  def onCallOfEffect(id: Int): Unit =
+      |    repo.find(id).map(_ + 1) match { // call
+      |      case Some(1) => repo.touch(id, 1)
+      |      case Some(at) => repo.touch(id, at)
+      |      case None => ()
+      |    }
+      |  def guarded(id: Int): Unit =
+      |    Refresh.decide(repo.find(id), stamps.now()) match { // guarded
+      |      case Unchanged => ()
+      |      case Touched(at) if at > 5 => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  def parameter(id: Int, outcome: Outcome): Unit =
+      |    outcome match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at) // parameter
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  def libraryParameter(id: Int, found: Option[Int]): Unit =
+      |    found match {
+      |      case Some(1) => repo.touch(id, 1) // library
+      |      case Some(at) => repo.touch(id, at)
+      |      case None => ()
+      |    }
+      |}
+      |""".stripMargin
+
+  private def marked(name: String): Int = dispatchSource.linesIterator.indexWhere(_.endsWith(s"// $name")) + 1
+  private def effect(line: Int, called: String) = MixedMethods.Site(dispatchPath, line, "a.Dispatcher#m", s"a.$called -> java.time.Clock#instant")
+  private val dispatchSites = Seq(effect(marked("decide"), "Repo#find"), effect(marked("decide"), "Stamps#now"), effect(marked("val"), "Repo#find"),
+    effect(marked("further"), "Repo#find"), effect(marked("further") + 2, "Repo#touch"), effect(marked("effect"), "Repo#find"),
+    effect(marked("call"), "Repo#find"), effect(marked("guarded"), "Repo#find"), effect(marked("parameter"), "Repo#touch"),
+    effect(marked("library"), "Repo#touch"))
+  private lazy val dispatching = MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, dispatchSource))), dispatchSites, threshold = 3)
+    .map(_.key.stripPrefix(s"$dispatchPath:Dispatcher.")).toSet
+
+  "a thin dispatch" should "be no mixed row: a match on a decided value, called or bound, or on a parameter's own types" in {
+    dispatching should not contain "thin"
+    dispatching should not contain "throughVal"
+    dispatching should not contain "parameter"
+  }
+
+  it should "stay a mixed row with a further decision, a guard, a decision on an effect's result or on a library type" in {
+    dispatching shouldBe Set("furtherDecision", "onEffect", "onCallOfEffect", "guarded", "libraryParameter")
+  }
 }

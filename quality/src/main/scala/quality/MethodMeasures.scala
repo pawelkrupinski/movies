@@ -34,7 +34,8 @@ import scala.meta.tokens.Token
 object MethodMeasures {
 
   /** One method: where it is (`owner` its enclosing classes and objects, dotted), and what it measures. */
-  final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int) {
+  final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int,
+                          dispatch: Option[Seq[ThinDispatch.Head]] = None) {
     def qualifiedName: String = if (owner.isEmpty) name else s"$owner.$name"
     def lines: Int = endLine - startLine + 1
   }
@@ -81,7 +82,12 @@ object MethodMeasures {
     val score = new Score
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
-      score.cognitive, 1 + score.cyclomatic, score.innerDefs)
+      score.cognitive, 1 + score.cyclomatic, score.innerDefs, ThinDispatch.of(parameters(definition), body))
+  }
+
+  private def parameters(definition: Tree): Set[String] = definition match {
+    case d: Defn.Def => d.paramClauses.flatMap(_.values).map(_.name.value).toSet
+    case _ => Set.empty
   }
 
   private val LogicalOperators = Set("&&", "||")

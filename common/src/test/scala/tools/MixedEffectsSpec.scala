@@ -39,6 +39,20 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     sites.map(_.method).filter(m => m.contains("ClockStamps") || m.contains("Refresh$") || m.contains("Noted")) shouldBe empty
   }
 
+  "a by-name argument" should "be charged where it is evaluated, never where its closure is built" in {
+    sites.find(_.line == marked("evaluated")).map(_.reaches.split(" -> ").last.stripSuffix("()")) shouldBe Some("java.time.Clock#instant")
+    sites.find(_.line == marked("evaluated")).map(_.method) shouldBe Some(s"$fixture.Dated#stamp")
+    sites.filter(_.method.contains("Dating")) shouldBe empty
+  }
+
+  "a by-name argument of a method" should "stay its caller's, as a library combinator's does" in {
+    sites.find(_.line == marked("method argument")).map(_.method) shouldBe Some(s"$fixture.Guarding$$#guardedAt$$$$anonfun$$1")
+  }
+
+  "an eager argument" should "stay charged to its caller" in {
+    sites.find(_.line == marked("eager")).map(_.method) shouldBe Some(s"$fixture.Eager$$#at")
+  }
+
   "an adapter row" should "name a source or a directory, for the language scala only" in {
     val rows = MixedEffects.adapterRows(Seq("adapter\tscala\tlib/a/\tstorage", "adapter\tpy\tscripts/x.py\tfiles", "# adapter\tscala\tx"))
     rows shouldBe Seq("lib/a/")

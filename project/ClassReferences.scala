@@ -43,9 +43,10 @@ object ClassReferences {
    *  `branches`: the decisions its body takes (every conditional jump, every switch once) and `size`: its code's bytes --
    *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
    *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
-   *  project/MixedEffects.scala places in the source's methods. */
+   *  project/MixedEffects.scala places in the source's methods. `thunks`: the lambda methods its body builds as a
+   *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated. */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
-                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil) {
+                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil) {
     /** The first and last source line its body is on (0 and 0 without a line table). */
     def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
   }
@@ -92,6 +93,10 @@ object ClassReferences {
     var methodCalls: scala.collection.mutable.Set[String] = null
     var methodBranches = 0
     var methodSize = 0
+    // the invokedynamics of the method being read (bootstrap index, call site descriptor), and each bootstrap method's
+    // lambda body (read after the methods: the BootstrapMethods attribute is the class's)
+    var methodIndys = scala.collection.mutable.ArrayBuffer.empty[(Int, String)]
+    val bootstrapBodies = scala.collection.mutable.Map.empty[Int, String]
     // the instruction being read (its code offset), each call's offset, and the line table's (offset, line) entries
     var pc = 0
     val callOffsets = scala.collection.mutable.ArrayBuffer.empty[(String, Int)]
@@ -123,7 +128,9 @@ object ClassReferences {
       case 12 => signature(second(index))
       case 16 => signature(first(index))
       case 15 => constant(first(index))
-      case 17 | 18 => constant(second(index))
+      case 17 | 18 =>
+        if (tags(index) == 18 && methodIndys != null) methodIndys += ((first(index), utf8(second(second(index)))))
+        constant(second(index))
       case _ => ()
     }
     def skip(n: Int): Unit = in.readFully(new Array[Byte](n))
@@ -135,6 +142,13 @@ object ClassReferences {
         name match {
           case "Signature" => signature(in.readUnsignedShort())
           case "Code" if !code => body()
+          case "BootstrapMethods" if !code =>
+            (0 until in.readUnsignedShort()).foreach { n =>
+              in.readUnsignedShort()
+              val arguments: Seq[Int] = (0 until in.readUnsignedShort()).map(_ => in.readUnsignedShort())
+              // a lambda's bootstrap: its second argument is the method handle of the lambda's body
+              if (arguments.size > 1 && tags(arguments(1)) == 15) bootstrapBodies(n) = memberName(first(arguments(1)))
+            }
           case "LineNumberTable" if code =>
             (0 until in.readUnsignedShort()).foreach { _ => val from: Int = in.readUnsignedShort(); lineTable += (from -> in.readUnsignedShort()) }
           case "LocalVariableTable" | "LocalVariableTypeTable" if code =>
@@ -175,14 +189,16 @@ object ClassReferences {
       val types: Seq[String] = (Signatures.types(utf8(descriptor)) ++ generic).map(_.replace('/', '.')).distinct
       Field(fieldName, (flags & 0x0008) != 0, (flags & 0x0010) != 0, types)
     }
-    val methods: Seq[Method] = (0 until in.readUnsignedShort()).map { _ =>
+    val thunkBootstraps = scala.collection.mutable.ArrayBuffer.empty[scala.collection.mutable.ArrayBuffer[(Int, String)]]
+    val read: Seq[Method] = (0 until in.readUnsignedShort()).map { _ =>
       val flags: Int = in.readUnsignedShort()
       val name: String = utf8(in.readUnsignedShort())
       inConstructor = name == "<init>" || name == "<clinit>"
       val descriptor: Int = in.readUnsignedShort()
       methodUses = scala.collection.mutable.Set.empty[String]
       methodCalls = scala.collection.mutable.Set.empty[String]
-      methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear()
+      methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear(); methodIndys = scala.collection.mutable.ArrayBuffer.empty
+      thunkBootstraps += methodIndys
       // the mirror's signature and body are the compiler's, not the source's: read past them
       muted = isMirrorOrdinal(name, utf8(descriptor))
       signature(descriptor); attributes(code = false)
@@ -193,6 +209,9 @@ object ClassReferences {
       method
     }
     attributes(code = false)
+    val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, indys) =>
+      m.copy(thunks = indys.collect { case (bootstrap, descriptor) if descriptor.endsWith(")Lscala/Function0;") && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq)
+    }
     val name: String = className(self)
     val shape = Shape(if (superIndex > 0) className(superIndex) else "", interfaces, (access & 0x0200) != 0, (access & 0x0400) != 0,
       fields, calls.result(), modules.result() - name, rewritten.result().collect { case (owner, field) if owner == name => field }, methods)

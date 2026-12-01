@@ -15,7 +15,7 @@ package quality
  * or more sites whose path to IO ends in a wall-clock read ([[ClockReads]]: an injected `Clock`'s `instant` or `millis`,
  * a `now`, `System.currentTimeMillis`) reads the time twice in one unit of work -- a `clock-reads` row,
  * `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, whatever its complexity. A monotonic read (`nanoTime`, a
- * stopwatch) measures a duration and is no such read; two reads on one line count once (sites are a line's).
+ * stopwatch) measures a duration and is no such read; two reads on one line count once (a line's shortest path to IO is its site).
  */
 object MixedMethods {
 
@@ -41,6 +41,8 @@ object MixedMethods {
   /** Every method holding an effect site at or past `threshold`, by key; a site on the lines of two (a method inside
    *  another's span) is the innermost one's. */
   def of(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], threshold: Int): Seq[Mixed] = {
+    val called: Map[(String, Int), Set[String]] =
+      sites.groupBy(s => (s.path, s.line)).map { case (k, ss) => k -> ss.map(s => calledName(s.reaches)).toSet }
     val holder: Map[Site, QualityReport.Measured] = sites.flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
         .minByOption(_.method.lines).map(site -> _)
@@ -48,10 +50,21 @@ object MixedMethods {
     holder.groupBy(_._2.key).toSeq.flatMap { case (key, held) =>
       val m = held.head._2
       val path = key.takeWhile(_ != ':')
-      if (m.method.cyclomatic < threshold || m.method.name == "main") None
+      if (m.method.cyclomatic < threshold || m.method.name == "main" || thin(path, m.method, called)) None
       else Some(Mixed(key, path, m.method.startLine, m.method.cyclomatic, held.keys.minBy(_.line)))
     }.sortBy(_.key)
   }
+
+  /** The method a site's path starts with (`a.Stamps#now -> java.time.Clock#instant` is `now`). */
+  private def calledName(reaches: String): String = {
+    val first = reaches.split(" -> ").head
+    first.substring(first.indexOf('#') + 1).stripSuffix("()")
+  }
+
+  /** Whether a method only dispatches (ThinDispatch): each head's scrutinee is a call that performs no effect itself --
+   *  its name is none of the called names of the effect sites on its lines -- or a parameter the caller decided. */
+  private def thin(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Boolean =
+    method.dispatch.exists(_.forall(h => h.call.forall(name => (h.from to h.to).forall(line => !called.getOrElse((path, line), Set.empty)(name)))))
 
   /** The IO calls that read the wall clock: what a unit of work reads once. */
   val ClockReads: Seq[String] = Seq("java.time.Clock#instant", "java.time.Clock#millis", "java.time.InstantSource#instant",
@@ -66,7 +79,7 @@ object MixedMethods {
   /** Every method reading the wall clock on two lines or more, by key, with how many (a site on the lines of two is the
    *  innermost one's); a `main` is a composition root, left out. */
   def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    sites.filter(readsClock).flatMap { site =>
+    sites.groupBy(s => (s.path, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(readsClock).flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
         .minByOption(_.method.lines).filter(_.method.name != "main").map(_.key)
     }.groupMapReduce(identity)(_ => 1)(_ + _).toSeq.filter(_._2 >= 2).sorted

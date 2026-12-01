@@ -39,3 +39,22 @@ object Present {
 final class Noted(log: org.slf4j.Logger) {
   def note(counts: Seq[Int]): Int = { if (counts.isEmpty) log.info("none") else log.info("some"); counts.size }
 }
+
+/** A by-name argument: the clock read in `Dating.build`'s thunk runs where `Dated` evaluates it, so that is its site. */
+final class Dated(today: => Instant) {
+  def stamp(): Instant = today // site: evaluated
+}
+object Dating {
+  def build(clock: Clock): Dated = new Dated(clock.instant())
+}
+
+/** An eager call is charged to its caller. */
+object Eager {
+  def at(clock: Clock): Instant = clock.instant() // site: eager
+}
+
+/** A by-name argument of a method runs at once, like a library combinator's: its caller's site, not the combinator's. */
+object Guarding {
+  def guarded[T](body: => T): T = body
+  def guardedAt(clock: Clock): Instant = guarded(clock.instant()) // site: method argument
+}
