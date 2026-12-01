@@ -964,6 +964,7 @@ services.agreementasks.SlugPageFamily	collaborator
 services.agreementasks.WikiFamily	collaborator
 services.agreementasks.WikidataCatalogueMapping	collaborator
 services.alerts.AlertBurst	collaborator
+services.alerts.BurstLimit	data
 services.alerts.BurstLimitedNotifier	collaborator
 services.alerts.BurstLimitedPager	collaborator
 services.alerts.FallbackAlert	collaborator
@@ -985,15 +986,18 @@ services.auth.AppleJwt	collaborator
 services.auth.AppleTokenValidator	collaborator
 services.auth.AuthExchangeCodeStore	collaborator
 services.auth.AuthExchangeCodes	collaborator
+services.auth.FacebookDebugToken	data
 services.auth.FacebookGraphFetch	collaborator
 services.auth.FacebookOauthProvider	collaborator
 services.auth.FacebookSignedRequest	data
 services.auth.FacebookTokenValidator	collaborator
 services.auth.GoogleOauthProvider	collaborator
 services.auth.GoogleTokenValidator	collaborator
+services.auth.GoogleTokeninfo	data
 services.auth.InMemoryAuthExchangeCodeStore	collaborator
 services.auth.KeyedAuthExchangeCodeStore	collaborator
 services.auth.MongoAuthExchangeCodeStore	collaborator
+services.auth.NativeSignIn	collaborator
 services.auth.NativeTokenVerifier	collaborator
 services.auth.OauthAccounts	collaborator
 services.auth.OauthProfile	data
@@ -1455,6 +1459,8 @@ services.identity.AcceptanceRule	collaborator
 services.identity.AcceptanceRuleTable	collaborator
 services.identity.AcceptanceStageRules	collaborator
 services.identity.AcceptanceTitleRules	collaborator
+services.identity.AnswerSnapshot	data
+services.identity.AnswerSource	collaborator
 services.identity.ArchiveSlotSources	collaborator
 services.identity.AskedSearches	collaborator
 services.identity.Authority	collaborator
@@ -1532,6 +1538,7 @@ services.identity.ListingTrace	data
 services.identity.LiveCorpus	collaborator
 services.identity.LiveProjectionIndex	collaborator
 services.identity.LookupLedger	collaborator
+services.identity.LookupsAnswerSource	collaborator
 services.identity.ModelRead	data
 services.identity.MongoFilmIdCounterStore	collaborator
 services.identity.MongoIdentityModelStore	collaborator
@@ -1965,6 +1972,7 @@ services.movies.ShowtimeCodec	collaborator
 services.movies.SideChangeCursor	collaborator
 services.movies.SideCollectionChangeMetrics	collaborator
 services.movies.SideCollectionWatch	collaborator
+services.movies.SideFilms	data
 services.movies.SlotKeyed	collaborator
 services.movies.SlotKeyedRowFields	collaborator
 services.movies.SlotKeyedRows	collaborator
@@ -1974,6 +1982,7 @@ services.movies.StoredMovieDto	data
 services.movies.StoredScreeningsDto	collaborator
 services.movies.StoredSlotDto	collaborator
 services.movies.StoredTmdbAttempt	data
+services.movies.StrandedJudgement	data
 services.movies.StrandedSideRows	collaborator
 services.movies.StreamingScreeningsCodec	collaborator
 services.movies.StreamingSlotCodec	collaborator
@@ -2597,6 +2606,7 @@ tools.IdSelection	data
 tools.InMemoryFleetHostPace	collaborator
 tools.InMemoryStoreDocuments	collaborator
 tools.IncompleteScanException	data
+tools.IndexSettlement	collaborator
 tools.IssuerCertificateFetching	collaborator
 tools.JsonBodies	collaborator
 tools.JsonLdBlocks	data
@@ -2706,6 +2716,7 @@ tools.ThrottledHttpFetch	collaborator
 tools.TickRecorder	collaborator
 tools.TickRun	data
 tools.TlsTrust	collaborator
+tools.TtlIndexDecision	collaborator
 tools.TtlIndexMismatches	collaborator
 tools.UnexpectedBodyException	data
 tools.UnrecoveredHosts	collaborator
