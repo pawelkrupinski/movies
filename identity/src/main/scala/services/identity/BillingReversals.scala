@@ -10,11 +10,14 @@ package services.identity
  *
  * Its names are metric labels, so they are BOUNDED: the [[capacity]] billings that reversed most recently are kept; one
  * past it forgets the least recent, named in [[BillingReversals.Noted.forgotten]] for its series to be dropped.
+ *
+ * Confined to the projection's one writer (`IdentityProjection`'s SerialRunner): its take reports note each written
+ * projection's reversals in turn, each run handed on to the next with a happens-before, so no monitor guards it.
  */
 final class BillingReversals(capacity: Int = BillingReversals.Capacity) {
   private val held = new java.util.LinkedHashMap[String, Unit](16, 0.75f, true)
 
-  def note(reversals: Seq[TakeChange]): BillingReversals.Noted = synchronized {
+  def note(reversals: Seq[TakeChange]): BillingReversals.Noted = {
     val reversed  = reversals.map(change => BillingReversals.billing(change.listing.rawTitle)).filter(_.nonEmpty).distinct
     reversed.foreach(held.put(_, ()))
     val forgotten = Seq.newBuilder[String]

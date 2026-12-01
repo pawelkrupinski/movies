@@ -32,6 +32,9 @@ import services.titles.YearWindow
  * listings' previous film holds at the venue when their fingerprint was recorded: they are what the
  * listings would build. A venue whose rows, prior slots or stored slots moved while the worker was down
  * fingerprints otherwise, and is built.
+ *
+ * Confined to one projection at a time: the projection's one writer (`IdentityProjection`'s SerialRunner) is its only
+ * caller, each run handed on to the next with a happens-before, so no monitor guards it.
  */
 class VenueSlotMemo(environment: Long = 0L) {
   // Kept between projections by each key's 64 bits ([[VenueSlotMemo.Key.id]]), not the key, in sorted arrays: a key
@@ -51,35 +54,33 @@ class VenueSlotMemo(environment: Long = 0L) {
   /** The fingerprints a previous run of the worker kept, for this memo's first projection to reuse stored slots by —
    *  none, unless that run's slots were made under this memo's `environment` (its mark is among them): then no
    *  stored slot can match, and finding that out a venue at a time was most of a US first tick's allocation. */
-  def seed(fingerprints: Set[Long]): Unit = synchronized {
+  def seed(fingerprints: Set[Long]): Unit =
     recorded = if (fingerprints(VenueSlotMemo.mark(environment))) fingerprints else Set.empty
-  }
 
   /** The lean slots the last projection built for `key`, if any — or, before this memo's first projection
    *  closes, the slots stored at the venue (`stored`) if a previous run recorded them as built from `key`; kept
    *  for the next. */
-  private[identity] def lookup(key: VenueSlotMemo.Key, stored: => Option[Seq[(Source, SourceData)]] = None): Option[Seq[(Source, SourceData)]] =
-    synchronized {
-      seenNow(key.listings) = key
-      previous.get(key.id).orElse(Option.when(recorded.nonEmpty)(stored).flatten.map(_.map { case (source, slot) =>
-        source -> ShowtimesDigest.stripSlot(slot) }).map(lean => VenueSlotMemo.Entry(lean, fingerprint(key, lean)))
-        .filter(entry => recorded(entry.fingerprint))) match {
-        case Some(entry) => current(key.id) = entry; hits += 1; Some(entry.lean)
-        case None =>
-          seenBefore.get(key.listings) match {
-            case Some(before) if before.rows != key.rows => missRows += 1
-            case Some(_)                                 => missPriors += 1
-            case None                                    => missNew += 1
-          }
-          None
-      }
+  private[identity] def lookup(key: VenueSlotMemo.Key, stored: => Option[Seq[(Source, SourceData)]] = None): Option[Seq[(Source, SourceData)]] = {
+    seenNow(key.listings) = key
+    previous.get(key.id).orElse(Option.when(recorded.nonEmpty)(stored).flatten.map(_.map { case (source, slot) =>
+      source -> ShowtimesDigest.stripSlot(slot) }).map(lean => VenueSlotMemo.Entry(lean, fingerprint(key, lean)))
+      .filter(entry => recorded(entry.fingerprint))) match {
+      case Some(entry) => current(key.id) = entry; hits += 1; Some(entry.lean)
+      case None =>
+        seenBefore.get(key.listings) match {
+          case Some(before) if before.rows != key.rows => missRows += 1
+          case Some(_)                                 => missPriors += 1
+          case None                                    => missNew += 1
+        }
+        None
     }
+  }
 
   /** `lean`, built this projection for `key`: kept for the next when `keep` (it was built from the rows `key` names) —
    *  under `key`, and under the key the same rows have once `lean` is written and is their prior slot
    *  ([[VenueSlotMemo.written]]), which the next projection would otherwise build again only to get `lean` back. */
   private[identity] def store(key: VenueSlotMemo.Key, lean: Seq[(Source, SourceData)], keep: Boolean,
-                              writtenAs: Option[Long] = None): Unit = synchronized {
+                              writtenAs: Option[Long] = None): Unit = {
     if (keep) {
       current(key.id) = VenueSlotMemo.Entry(lean, fingerprint(key, lean))
       val after = writtenAs.fold(key)(VenueSlotMemo.written(key, lean, _))
@@ -93,7 +94,7 @@ class VenueSlotMemo(environment: Long = 0L) {
   /** Close a projection, and say how many slots it took from the memo and built. A projection of the whole corpus keeps
    *  only the slots it used; one of a scope (`retainUnseen`) also keeps every other film's, which it did not look at,
    *  dropping only the slots of a venue's listings it built anew from other rows. */
-  def endTick(retainUnseen: Boolean = false): (Int, Int) = synchronized {
+  def endTick(retainUnseen: Boolean = false): (Int, Int) = {
     if (retainUnseen) {
       val moved = scala.collection.mutable.HashSet.empty[Long]
       seenNow.foreach { case (listings, key) => seenBefore.get(listings).filter(_ != key).foreach(moved += _.id) }
@@ -114,10 +115,10 @@ class VenueSlotMemo(environment: Long = 0L) {
 
   /** The fingerprints of the slots the last projection kept, and this memo's environment's mark: what a restarted
    *  worker's memo is seeded with. */
-  def fingerprints: Set[Long] = synchronized(previous.valuesIterator.map(_.fingerprint).toSet + VenueSlotMemo.mark(environment))
+  def fingerprints: Set[Long] = previous.valuesIterator.map(_.fingerprint).toSet + VenueSlotMemo.mark(environment)
 
   /** Why the last projection's builds were needed: (rows moved, prior slots moved, listings new to the venue). */
-  def lastMisses(): (Int, Int, Int) = synchronized {
+  def lastMisses(): (Int, Int, Int) = {
     val misses = (missRows, missPriors, missNew)
     missRows = 0; missPriors = 0; missNew = 0
     misses

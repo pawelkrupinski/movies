@@ -34,6 +34,9 @@ import services.identity.measures.ResolverDecision
  * read at boot), the latest `maxHeld`, so a reversal whose two changes straddle a restart is counted. A seeded change is
  * never an oscillation's (its projections apart are unknown, and taken as more than [[TakeReversals.OscillationWindow]]),
  * and one a deploy set off keeps its mark: a reversal of it, or one the boot's own projection makes, is no flip.
+ *
+ * Confined to the projection's one writer (`IdentityProjection`'s SerialRunner): its take reports note each written
+ * projection's changes in turn, each run handed on to the next with a happens-before, so no monitor guards it.
  */
 final class TakeReversals(clock: Clock, horizon: FiniteDuration = TakeReversals.Horizon, maxHeld: Int = 20000,
                           seed: Seq[(ListingKey, TakeReversals.Held)] = Nil) {
@@ -52,7 +55,7 @@ final class TakeReversals(clock: Clock, horizon: FiniteDuration = TakeReversals.
   /** Notes one written projection's changes (none when it moved no take) and returns those that reverse the listing's last
    *  film change. Only a match change ([[TakeChange.moved]]) that moves the TMDB film is one. `decision`: the decision now
    *  holding a listing, if any — its stage ([[DecidedBy.stage]]) and its listings. */
-  def note(changes: Seq[TakeChange], decision: ListingKey => Option[ResolverDecision]): Seq[Reversal] = synchronized {
+  def note(changes: Seq[TakeChange], decision: ListingKey => Option[ResolverDecision]): Seq[Reversal] = {
     projection += 1
     val now = clock.millis()
     forget(now)
