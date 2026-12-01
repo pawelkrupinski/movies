@@ -104,12 +104,13 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     val serialNames = scala.collection.mutable.ArrayBuffer.empty[String]
     val serialSummary = IdentityLookupSweep.run(listed, serial, titleNormalizer, serialNames += _)
     val side    = new Recording(latency = 5)
-    val sideNames = scala.collection.mutable.ArrayBuffer.empty[String]
-    val sideSummary = IdentityLookupSweep.run(listed, side, titleNormalizer, sideNames += _, pool = Some(pool))
+    // Named on the pool's threads, as they ask.
+    val sideNames = java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val sideSummary = IdentityLookupSweep.run(listed, side, titleNormalizer, name => { sideNames.add(name); () }, pool = Some(pool))
     serial.mostInFlight.get shouldBe 1
     side.mostInFlight.get should be > 1
     side.asked.sorted shouldBe serial.asked.sorted
-    sideNames.sorted shouldBe serialNames.sorted
+    scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
     sideSummary shouldBe serialSummary
   }
 

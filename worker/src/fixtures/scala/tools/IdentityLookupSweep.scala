@@ -34,9 +34,10 @@ object IdentityLookupSweep {
   /** The sweep over a booted replay wiring: its archived listings, its venues' detail enrichers,
    *  its TMDB client and an IMDb suggestion client over the TMDB client's fetch, all fetching
    *  through the wiring's recording chain — which is what files the answers into the leg's tree.
-   *  `onLookup` hears each logical lookup's name as soon as the resolver has asked it.
+   *  `onLookup` hears each logical lookup's name as soon as the resolver has asked it -- with `threads` above one, on
+   *  the pool thread that asked it, so it must take names from several threads at once.
    *
-   *  `threads` above one asks each of the resolver's read phases side by side (its `prefetch`), the
+   *  `threads` above one asks each of the resolver's read phases side by side (its `fetch` rounds), the
    *  way production's take-up does: a recording leg meets every lookup its tree lacks live, and one
    *  at a time those cost the US leg 274 s of a sweep that replays hermetically in 41 s. The wiring's
    *  live chain still paces and gates each host (`PacedHttpFetch`, `ThrottledHttpFetch`). One
@@ -60,24 +61,27 @@ object IdentityLookupSweep {
   def run(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer,
           onLookup: String => Unit = _ => (), calibration: IdentityCalibration = IdentityCalibration.resolver,
           pool: Option[java.util.concurrent.ExecutorService] = None): Summary = {
-    val named = new Named(pool.fold(lookups)(threads => new TrackedLookups(lookups, ObservationReads.Untracked, Some(threads))), onLookup)
-    val r = IdentityResolver.resolve(listings, named, normalizer, ResolveInputs.Unpinned.copy(calibration = calibration))
-    Summary(listings.size, named.details, r.unknownDetails, r.queries.size, r.unknownQueries, r.filmLookups, r.unknownFilms)
+    // Named UNDER the pool: a resolve's rounds are `fetch`es, which `TrackedLookups` asks side by side, each ask
+    // reaching `Named` (and `onLookup`) on the pool thread that made it.
+    val named = new Named(lookups, onLookup)
+    val asked = pool.fold[IdentityLookups](named)(threads => new TrackedLookups(named, ObservationReads.Untracked, Some(threads)))
+    val r = IdentityResolver.resolve(listings, asked, normalizer, ResolveInputs.Unpinned.copy(calibration = calibration))
+    Summary(listings.size, named.details.get, r.unknownDetails, r.queries.size, r.unknownQueries, r.filmLookups, r.unknownFilms)
   }
 
-  /** `inner`, announcing each lookup by name once it returns. A resolve's [[IdentityLookups.prefetch]]
-   *  is passed on (to the pool [[run]] put under it) with a detail page several listings share named
-   *  once — the resolver reads such a page for the first of them (`CandidateGeneration.detailOf`),
-   *  which is the one kept. */
+  /** `inner`, announcing each lookup by name once it returns, on the thread that asked it (a pool's, under
+   *  [[run]]'s `TrackedLookups`). A resolve's [[IdentityLookups.prefetch]] is passed on with a detail page several
+   *  listings share named once — the resolver reads such a page for the first of them
+   *  (`CandidateGeneration.detailOf`), which is the one kept. */
   private final class Named(inner: IdentityLookups, onLookup: String => Unit) extends IdentityLookups {
-    var details = 0
+    val details = new java.util.concurrent.atomic.AtomicInteger()
     private def named[A](name: String)(answer: => Answer[A]): Answer[A] = { val a = answer; onLookup(name); a }
     override def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
     override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], pages: Iterable[Listing]): Unit =
       inner.prefetch(queries, films, pages.toSeq.distinctBy(l => (l.venue, l.page)))
     override def prefetchAnswered(): Unit = inner.prefetchAnswered()
     override def detail(l: Listing): Answer[Option[DetailFacts]] = {
-      details += 1; named(Named.detail(l))(inner.detail(l))
+      details.incrementAndGet(); named(Named.detail(l))(inner.detail(l))
     }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = named(Named.query(q))(inner.candidates(q))
     override def film(id: Int): Answer[Option[Film]] = named(Named.film(id))(inner.film(id))
