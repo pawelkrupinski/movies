@@ -252,11 +252,62 @@ const isReference = (node, parent) => !parent || !(
   || (/Property|MethodDefinition/.test(parent.type) && parent.key === node && !parent.computed)
   || /^Import/.test(parent.type) || /^TS/.test(parent.type));
 
+// THE THIN DISPATCH (CLAUDE.md, "Side effects live at the leaves", rule 3; the Scala measure's quality.ThinDispatch): a
+// named function whose only decisions are `if` / `switch` heads on a DECIDED value -- a call that is no effect itself (its
+// root a measured local module's binding, or a local name), a const bound to one, a member of one, its negation -- with no
+// decision in the test or any branch. The modules its heads' calls go through ('' for a local name): the adapter
+// check is the lint's (an adapter's call is an effect). null when anything else decides, or nothing does.
+function containsDecision(node) {
+  return decisionsAt(node) > 0 || node.type === 'IfStatement' || node.type === 'SwitchStatement' || children(node).some(containsDecision);
+}
+
+function dispatchOf(fn, parentOfFn, bindings) {
+  const consts = new Map();
+  const heads = [];
+  let thin = true;
+  const rootOf = (callee) => {
+    let root = callee;
+    while (root.type === 'MemberExpression') { if (root.object.type === 'CallExpression') return null; root = root.object; }
+    return root.type === 'Identifier' ? root : null;
+  };
+  const decided = (e, depth) => {
+    if (depth > 6) return null;
+    if (e.type === 'CallExpression') {
+      const root = rootOf(e.callee);
+      if (!root || effectAt(e.callee, e)) return null;
+      const bound = bindings.get(root.name);
+      return bound && bound.effect ? null : (bound && bound.module) || '';
+    }
+    if (e.type === 'MemberExpression') return decided(e.object, depth + 1);
+    if (e.type === 'Identifier') return consts.has(e.name) ? decided(consts.get(e.name), depth + 1) : null;
+    if (e.type === 'UnaryExpression' && e.operator === '!') return decided(e.argument, depth + 1);
+    if (e.type === 'AwaitExpression') return decided(e.argument, depth + 1);
+    return null;
+  };
+  const head = (node) => {
+    const test = node.type === 'IfStatement' ? node.test : node.discriminant;
+    const branches = node.type === 'IfStatement' ? [node.consequent, node.alternate].filter(Boolean) : node.cases.flatMap((c) => c.consequent);
+    const tests = node.type === 'IfStatement' ? [] : node.cases.map((c) => c.test).filter(Boolean);
+    const module = decided(test, 0);
+    if (module === null || [test, ...tests, ...branches].some(containsDecision)) thin = false;
+    else heads.push(module);
+  };
+  const walk = (node, parent) => {
+    if (!thin || (node !== fn && isFunction(node) && nameOf(node, parent))) return;
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) consts.set(node.id.name, node.init);
+    if (node.type === 'IfStatement' || node.type === 'SwitchStatement') return head(node);
+    if (decisionsAt(node)) { thin = false; return; }
+    for (const child of children(node)) walk(child, node);
+  };
+  walk(fn, parentOfFn);
+  return thin && heads.length ? heads : null;
+}
+
 function functionFacts(file, program, known) {
   const bindings = importBindings(file, program, known);
   const records = new Map();
   const recordOf = (name, line) => {
-    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), cyclomatic: 1 });
+    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), cyclomatic: 1, dispatch: null });
     return records.get(name);
   };
   const visit = (node, parent, scope, current) => {
@@ -266,7 +317,11 @@ function functionFacts(file, program, known) {
       const name = nameOf(node, parent);
       if (name) {
         inner = [...scope, name];
-        here = recordOf(inner.join('.'), node.loc.start.line);
+        const named = inner.join('.');
+        const first = !records.has(named);
+        here = recordOf(named, node.loc.start.line);
+        // a name written twice is no one function: no dispatch to claim
+        here.dispatch = first ? dispatchOf(node, parent, bindings) : null;
       } else if (!here) here = recordOf('(anonymous)', node.loc.start.line);
     } else if (/^Class(Declaration|Expression)$/.test(node.type) && node.id) inner = [...scope, node.id.name];
     if (here) {
@@ -280,7 +335,7 @@ function functionFacts(file, program, known) {
     for (const child of children(node)) visit(child, node, inner, here);
   };
   visit(program, null, [], null);
-  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), cyclomatic: r.cyclomatic }));
+  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):

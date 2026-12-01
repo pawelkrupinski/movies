@@ -398,6 +398,33 @@ class JsFactsTest(unittest.TestCase):
         self.assertEqual({("mixed", "src/tool.ts:mixed"): 3, ("mixed", "src/tool.ts:viaAdapter"): 3,
                           ("mixed", "src/tool.ts:Page.tick"): 3}, kinds(design_lint.mixed_rows(m, adapters)))
 
+    def test_a_js_function_that_only_dispatches_on_a_decided_value_is_no_mixed_row(self) -> None:
+        sources = {"src/exec.ts": "export function run(argv: string[]): number { return argv.length; }\n",
+                   "src/tool.ts": ("import { run } from './exec';\nimport fs from 'node:fs';\n"
+                                   "function plan(p: string): number { return p.length; }\n"
+                                   "export function thin(p: string) {\n  const seen = fs.existsSync(p);\n  const verdict = plan(p);\n"
+                                   "  switch (verdict) {\n    case 1: return seen;\n    case 2: return 'b';\n    default: return 'c';\n  }\n}\n"
+                                   "export function further(p: string) {\n  const seen = fs.existsSync(p);\n  switch (plan(p)) {\n"
+                                   "    case 1: if (seen) { return 1; } return 0;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n"
+                                   "export function onEffect(p: string) {\n  if (fs.existsSync(p) && p) { return 1; }\n  return 0;\n}\n"
+                                   "export function onAdapter(xs: string[]) {\n  const seen = fs.existsSync(xs[0]);\n  switch (run(xs)) {\n"
+                                   "    case 1: return seen;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n")}
+        with tempfile.TemporaryDirectory() as root:
+            for path, text in sources.items():
+                os.makedirs(os.path.join(root, os.path.dirname(path)), exist_ok=True)
+                with open(os.path.join(root, path), "w") as f:
+                    f.write(text)
+            out = os.path.join(root, "out")
+            subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
+                            "--out", out], check=True, stdout=subprocess.DEVNULL)
+            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/tool.ts"]
+        facts = {f.name: f for f in m.functions}
+        self.assertEqual(("",), facts["thin"].dispatch)
+        self.assertEqual((None, None, ("src/exec.ts",)), (facts["further"].dispatch, facts["onEffect"].dispatch, facts["onAdapter"].dispatch))
+        adapters = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\nadapter\tjs\tsrc/exec.ts\tprocess\n")
+        self.assertEqual({("mixed", "src/tool.ts:further"): 4, ("mixed", "src/tool.ts:onEffect"): 3, ("mixed", "src/tool.ts:onAdapter"): 3},
+                         kinds(design_lint.mixed_rows(m, adapters)))
+
 
 class TableTest(unittest.TestCase):
     def scala_constant(self, path: str, pattern: str) -> str:
