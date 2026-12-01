@@ -1323,4 +1323,32 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
         rm.screeningsForCity("san-francisco").filter(s => films(s.filmId)).map(_._id)
     rm.screeningsOfFilms("san-francisco", Set("dune|2021")).map(_._id) should contain theSameElementsAs Seq("new", "fill")
   }
+
+  // Reloads take turns (one streamed-during-reload slot): a second one waits for the first's whole corpus read, and the two
+  // never read at once.
+  "reload" should "run one reload at a time" in {
+    val reading, release = new java.util.concurrent.CountDownLatch(1)
+    val active           = new java.util.concurrent.atomic.AtomicInteger
+    val overlapped       = new java.util.concurrent.atomic.AtomicInteger
+    val repository = new InMemoryReadModelRepository {
+      override def findAllMoviesChecked(): _root_.tools.ReadOutcome[Seq[ResolvedMovie]] = {
+        if (active.incrementAndGet() > 1) overlapped.incrementAndGet()
+        reading.countDown()
+        release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+        active.decrementAndGet()
+        super.findAllMoviesChecked()
+      }
+    }
+    val rm   = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    try {
+      val first = pool.submit[Int](() => rm.reload())
+      reading.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      val second = pool.submit[Int](() => rm.reload())
+      release.countDown()
+      first.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      second.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      overlapped.get shouldBe 0
+    } finally { release.countDown(); pool.shutdownNow() }
+  }
 }

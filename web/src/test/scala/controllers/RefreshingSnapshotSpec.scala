@@ -246,6 +246,37 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     snapshot.refreshIfOlderThan(60.seconds)
     eventually(read.reads.get() == 2)
   }
+
+  "the store write" should "take turns on one writer: a later snapshot's save waits for an earlier one still writing, and lands after it" in {
+    val read     = new GatedRead
+    val clock    = new MutableClock(Start)
+    val writing  = new java.util.concurrent.atomic.AtomicInteger(0)
+    val overlap  = new java.util.concurrent.atomic.AtomicInteger(0)
+    val firstIn  = new CountDownLatch(1)
+    val release  = new CountDownLatch(1)
+    val savedAt  = new java.util.concurrent.ConcurrentLinkedQueue[Int]
+    val store = new SnapshotStore {
+      def load[A](key: String): Option[DebugSnapshot[A]] = None
+      def save[A](key: String, snapshot: DebugSnapshot[A]): Unit = {
+        if (writing.incrementAndGet() > 1) overlap.incrementAndGet()
+        firstIn.countDown()
+        release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+        savedAt.add(snapshot.value.asInstanceOf[Int])
+        writing.decrementAndGet(); ()
+      }
+    }
+    val snapshot = snapshotOf(read, clock, store = store)
+    val first = scala.concurrent.Future(snapshot.get())     // the first read; its save blocks in the store
+    firstIn.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    clock.advanceSeconds(16)
+    snapshot.get().value shouldBe 1                          // stale: starts the second read, answered from the first
+    eventually(read.reads.get() == 2)
+    release.countDown()
+    eventually(savedAt.size == 2)
+    overlap.get shouldBe 0
+    savedAt.toArray.toSeq shouldBe Seq(1, 2)
+    first.value // keep the compiler honest about the unused future
+  }
 }
 
 class InFlightReadSpec extends AnyFlatSpec with Matchers {
@@ -276,4 +307,5 @@ class InFlightReadSpec extends AnyFlatSpec with Matchers {
     scala.concurrent.Await.result(inFlight.joinOrClaim { release => release(); scala.concurrent.Future.successful(1) }, SpecTimeouts.Io) shouldBe 1
     scala.concurrent.Await.result(inFlight.joinOrClaim(_ => scala.concurrent.Future.successful(2)), SpecTimeouts.Io) shouldBe 2
   }
+
 }

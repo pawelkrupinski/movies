@@ -90,11 +90,6 @@ final class MovieChangeStream(
 ) extends AutoCloseable {
 
   private val movieChanges = new ChangeStreamFanout[MovieChangeApply.Delivery, MovieChangeApply.VenueDelivery]("MovieRepository")
-  // The cursors' open / stop / close each run to their end before the next starts: a multi-step transition over the cursors'
-  // state, which no single concurrent structure holds. Its IO (the resume position's read and save) no longer nests under
-  // the token's own lock, which an acknowledgement on the apply thread used to wait for.
-  private val lifecycleLock = new java.util.concurrent.locks.ReentrantLock()
-  private def lifecycle[A](transition: => A): A = { lifecycleLock.lock(); try transition finally lifecycleLock.unlock() }
 
   // Every event of the three cursors becomes a re-read of its film here, coalesced and applied on one thread.
   private val changeApply = new MovieChangeApply(movieChanges, reread, fence, liveness, changeStreamMetrics, changeDemandWindow,
@@ -171,7 +166,7 @@ final class MovieChangeStream(
    *  reopen on a backoff (a later registration re-opens too), and existing listeners
    *  fall back to their periodic backstop (cache rehydrate / sweeper reconcile)
    *  meanwhile. */
-  private def ensureWatching(): Unit = lifecycle {
+  private def ensureWatching(): Unit = changeReopen.serially {
     if (!moviesCursor.isWatching && !openDeferred.get()) {
       // Resume from the last persisted token if we have one (a restart / prior terminal
       // error) so events missed while down are replayed; else open at "now".
@@ -182,7 +177,7 @@ final class MovieChangeStream(
     }
   }
 
-  /** Open the shared cursor after `resumeFrom` (at "now" when `None`). Called under `lifecycleLock`. */
+  /** Open the shared cursor after `resumeFrom` (at "now" when `None`). Called on the lifecycle writer ([[ChangeStreamReopen.serially]]). */
   private def open(resumeFrom: Option[BsonDocument]): Unit = {
     moviesCursor.open(resumeFrom)
     // Also watch the side collections: a showtime or slot change fires there, not on `movies`.
@@ -192,7 +187,7 @@ final class MovieChangeStream(
   /** Stop the shared cursor once no listener remains, so an idle repository
    *  (e.g. web /debug after every viewer disconnects) doesn't keep decoding
    *  every write for nothing. */
-  private def stopWatchingIfIdle(): Unit = lifecycle {
+  private def stopWatchingIfIdle(): Unit = changeReopen.serially {
     if (movieChanges.isEmpty) {
       // Persist the final position synchronously so the next process resumes from here.
       resumeToken.save(force = true)
@@ -207,7 +202,7 @@ final class MovieChangeStream(
 
   /** Tear the subscription down for good: no more reopens, the final resume position
    *  persisted synchronously, every demand window closed, the apply thread stopped. */
-  override def close(): Unit = lifecycle {
+  override def close(): Unit = changeReopen.serially {
     changeReopen.close()
     changeApply.stopRetries()
     moviesCursor.unsubscribe()

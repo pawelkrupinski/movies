@@ -46,6 +46,13 @@ final class ChangeStreamReopen(
   private val pending = new AtomicBoolean(false)
   private val stopped = new AtomicBoolean(false)
 
+  // The one writer of this cursor's lifecycle: open, stop and reopen transitions run one at a time, in order, and a
+  // caller waits only for its own transition -- no lock is held across the resume position's IO or the cursor's open.
+  private val transitions = new tools.SerialRunner
+
+  /** `transition` (an open, stop or close of the cursor this driver reopens) on the cursor's lifecycle writer; reentrant. */
+  def serially[A](transition: => A): A = transitions.run(transition)
+
   /** The stream delivered an event — it is healthy, so the next failure starts the
    *  backoff from the beginning. Deliberately NOT called on subscribe: a cursor that
    *  opens and dies straight away has proved nothing. */
