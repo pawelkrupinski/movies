@@ -45,12 +45,13 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   /** A stage over [[families]], RT's question attempted while `tried` holds: once it lapses, a cluster that settled has
    *  nothing but its own settle memory ([[AgreementStage.unreached]]) to settle again by. */
   private final class Stage(verdicts: AgreementVerdicts = new InMemoryAgreementVerdicts, keys: AgreementKeys = new InMemoryAgreementKeys,
-                            counted: () => Unit = () => (), askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never) {
+                            counted: () => Unit = () => (), askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
+                            metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent) {
     var tried = true
     val told  = scala.collection.mutable.ArrayBuffer.empty[StagingEvent]
     val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
       // nothing filed since the boot: a restart's stored verdicts stand unread
-      verdicts, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
+      verdicts, metrics = metrics, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
       attempted = { case Question.Family(VoterFamily.RottenTomatoes, _) => tried; case _ => false })
     def apply(resolution: Resolution, version: Long): Seq[ResolverDecision] = stage.apply(resolution, listingOf, version).decisions
   }
@@ -119,18 +120,21 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val Seq(kept, gone) = before.apply(ModelResolution.of(unmatched(second), unmatched(third)), version = 1)
     keys.all().keys.map(k => k.key.toString -> k.first).toSet shouldBe Set(before.stage.keyOf(kept) -> StoredFamily.idOf(Seq(second.key)),
       before.stage.keyOf(gone) -> StoredFamily.idOf(Seq(third.key)))
-    var read = 0
-    val after = new Stage(verdicts, keys, counted = () => read += 1)
+    // the clusters the resolver was asked about again: one apply's answers are read once whoever reads them
+    // ([[AgreementSnapshot]]), so two clusters billing one title read alike as many answers as one does
+    var resolved = 0
+    val after = new Stage(verdicts, keys, metrics = applied => resolved += applied.resolves)
     // a cluster new to it, its listing sorting first: numbered past every key the counter handed out
     val Seq(arrived, again) = after.apply(ModelResolution.of(unmatched(first), unmatched(second)), version = 1)
     after.stage.keyOf(again) shouldBe before.stage.keyOf(kept)
     again.film shouldBe Some(913760)
     after.stage.keyOf(arrived).toLong should be > before.stage.keyOf(gone).toLong
     keys.all().keys.map(_.key.toString) should not contain before.stage.keyOf(gone)
-    val restartedRead = read
-    read = 0
-    new Stage(new InMemoryAgreementVerdicts, new InMemoryAgreementKeys, counted = () => read += 1).apply(ModelResolution.of(unmatched(first), unmatched(second)), version = 1)
-    restartedRead should be < read   // the re-attached cluster's verdict stood unread: only the new cluster was resolved
+    val restartedResolves = resolved
+    resolved = 0
+    new Stage(new InMemoryAgreementVerdicts, new InMemoryAgreementKeys, metrics = applied => resolved += applied.resolves)
+      .apply(ModelResolution.of(unmatched(first), unmatched(second)), version = 1)
+    (restartedResolves, resolved) shouldBe ((1, 2))   // the re-attached cluster's verdict stood unread: only the new cluster was resolved
   }
 
   it should "hand out no key retired before it, though its first apply has no cluster to key" in {

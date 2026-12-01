@@ -10,8 +10,8 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Memo, P
 /** The TMDB films a cluster's own evidence reaches, as the stage's takes and corrections read them: its candidates, its
  *  titles' searches and picks, the venue posters' distances to them, and the records and productions the broadcast
  *  join reads — each read through `evidence` ([[AgreementEvidence]]), the cluster's candidates kept while what they read stands
- *  (`sources`: the answers filed since a version, and the posters' hashes). */
-private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, sources: AgreementSources.CandidateSource) {
+ *  (`changes`: the answers filed since a version). */
+private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, changes: AnswerChanges) {
   import evidence.{looked, venues, settled}
 
   /** Each cluster's TMDB candidates, none denied, at its listings' digest: what its posters are compared against — a cache
@@ -65,7 +65,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[Int] =
     if (!listings.exists(ListingShape.stagesAWork) || !listings.exists(_.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry))) Nil
     else {
-      searchedFilms(listings, new AgreementEvidence.CatalogueBlind(lookups)).getOrElse(Nil)
+      searchedFilms(listings, new CatalogueBlind(lookups)).getOrElse(Nil)
     }
 
   /** The house productions the families hold of the works the listings bill, as their searches by the listings' own
@@ -84,7 +84,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
       if (settled(gap, answer).isAwaited) unknown = true
       answer.answered
     }
-    val found = evidence.familiesInOrder.flatMap { case (family, answers) =>
+    val found = evidence.answers.familiesInOrder.flatMap { case (family, answers) =>
       queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).flatMap { text =>
         noted(family, s"title|$text", answers.titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
           .filter(hit => Broadcast.billsAProduction(hit.title)).map(family -> _.id)
@@ -108,13 +108,17 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
     settled(Question.Poster(question), answer).failedAs(absent)
   }
 
+  /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]], [[AgreementEvidence.questionsOf]]):
+   *  its families' over it alone, then its posters ([[postersOf]]). */
+  private[agreement] def questionsOf(listing: Listing): Set[Question] = evidence.questionsOf(listing, postersOf)
+
   /** The posters `listing` ALONE leads the stage to ask while they are not hashed, noted in `asked`: its venue poster,
    *  then those of the films its own searches find ([[AgreementPipeline.questionsOf]]). None of the films while a search
    *  is unanswered: the search is a question already, and the posters its answer leads to are asked once it is
    *  (ModelInputGate's askLedTo); the id and digest key only the cluster's cache, unread. */
-  private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question]): Unit =
+  private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question], hashes: PosterAnswers, tmdb: Option[IdentityLookups]): Unit =
     posterDistances("", 0L, Seq(listing), Seq(listing).filter(PosterEvidence.shows), also = None, asked,
-      candidates = (_, _, alone) => looked.flatMap(searchedFilms(alone, _)).getOrElse(Nil), hashes = sources.posters)
+      candidates = (_, _, alone) => tmdb.flatMap(searchedFilms(alone, _)).getOrElse(Nil), hashes = hashes)
 
   /** The nearest each of the cluster's candidates (and `also`, the film the families agree on) comes to each of its
    *  venue posters — none where no listing shows one; `Unknown`, each poster not hashed yet noted in `asked`, while one
@@ -164,7 +168,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def candidatesOf(id: String, digest: Long, listings: Seq[Listing]): Seq[Int] = {
     val applying = evidence.version
     val kept = candidateFilms.get(id).filter(kept => kept.digest == digest && kept.blindAt.forall(_ == applying) &&
-      candidateFilms.clean(id, digest, applying, sources.changes.changedSince, again = (read, recorded) => evidence.digestNow(read, AgreementEvidence.listingIn(listings)).contains(recorded)))
+      candidateFilms.clean(id, digest, applying, changes.changedSince, again = (read, recorded) => evidence.digestNow(read, AgreementEvidence.listingIn(listings)).contains(recorded)))
     val now  = kept.getOrElse {
       var blind = false
       val receipt = mutable.Map.empty[Dependency, Long]

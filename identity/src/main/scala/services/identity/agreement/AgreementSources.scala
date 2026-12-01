@@ -21,9 +21,9 @@ final case class AgreementSources(families: Map[VoterFamily, FamilyAnswers], ven
 }
 
 /**
- * THE ROLES THE AGREEMENT STAGES READ: each stage is handed the role it reads ([[AgreementEvidence]] its evidence,
- * [[VerdictIndex]] the verdicts, [[AgreementCandidates]] the changes and posters, [[AgreementTakes]] the catalogue, an
- * apply's [[AgreementPass.Read]] the posters and the families), never the whole sources: the pipeline holds them as
+ * THE ROLES THE AGREEMENT STAGES READ: each stage is handed the role it reads ([[AgreementEvidence]] its evidence -- the
+ * families, posters, catalogue and finds read through one [[AgreementSnapshot]] a unit of work -- [[VerdictIndex]] the
+ * verdicts, [[AgreementCandidates]] the changes), never the whole sources: the pipeline holds them as
  * [[StageSources]] and hands each stage the same object, typed as its role. The worker's and every harness's sources
  * (the case class above) are one; the specs' (`AgreementStageFixture`) another.
  */
@@ -36,9 +36,10 @@ object AgreementSources {
     final def voters: Set[VoterFamily] = families.keySet
   }
 
-  /** What the evidence reads: the families' answers, the venues' pages and TMDB's lookups kept apart (a harness handing
-   *  one lookups for both hid that the worker's venue lookups answer no film), and the title text. */
-  trait EvidenceSource extends FamilySource {
+  /** What the evidence reads: the families' answers, the posters' and the catalogue's (each unit of work's one version of
+   *  them: [[AgreementSnapshot]]), the venues' pages and TMDB's lookups kept apart (a harness handing one lookups for
+   *  both hid that the worker's venue lookups answer no film), and the title text. */
+  trait EvidenceSource extends FamilySource with PosterSource with CatalogueSource {
     def venuePages: IdentityLookups
     def tmdbLookups: Option[IdentityLookups]
     def normalizer: TitleNormalizer
@@ -59,12 +60,9 @@ object AgreementSources {
   /** The posters' hashes. */
   trait PosterSource { def posters: PosterAnswers }
 
-  /** What the candidates read: what was filed since, and the posters' hashes. */
-  trait CandidateSource extends ChangeSource with PosterSource
-
   /** The catalogue's ids. */
   trait CatalogueSource { def catalogue: CatalogueAnswers }
 
   /** Every role the pipeline hands its stages. */
-  trait StageSources extends EvidenceSource with VerdictSource with CandidateSource with CatalogueSource
+  trait StageSources extends EvidenceSource with VerdictSource
 }

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.{FilmTable, ModelResolution}
 import services.identity.measures.ResolverDecision
 import services.identity.staging.StagingEvent
-import services.identity.vocabulary.{PosterAnswers, Question}
+import services.identity.vocabulary.Question
 
 /** The agreement stage's decisions, as values over what it read -- no stage, store or clock: the staging events of one
  *  apply's waits ([[AgreementStage.waitEvents]]) and whether an apply hands the last one's result back
@@ -16,8 +16,7 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
   private val Now    = 5000L
 
   private def pass() =
-    new AgreementPass(1L, 1, new AgreementPass.Read(new AgreementSources.PosterSource with AgreementSources.FamilySource {
-      val posters = PosterAnswers.Silent; val families = Map.empty }, None))
+    new AgreementPass(1L, 1)
 
   "One apply's waits" should "start a wait at its inline ask, settle one asked and decided within it, and name each merge" in {
     val p = pass()

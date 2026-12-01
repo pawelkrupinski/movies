@@ -41,7 +41,7 @@ private[agreement] final class DecisionCaches(evidence: AgreementEvidence) {
    *  decision over — which keeps its key as long. */
   def clusterOf(decision: ResolverDecision, key: String, listingOf: ListingKey => Option[Listing]): AgreementEvidence.Cluster =
     Option(digested.get(decision)).getOrElse {
-      val listings = AgreementEvidence.sortedListings(decision, listingOf)
+      val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
       val fresh    = AgreementEvidence.Cluster(key, listings,
         AgreementStage.digest(Seq(digestOf(listings).toString, decision.leaning.toString, decision.candidate.toString,
           PosterEvidence.urlsShown(showing(decision, listings)).mkString("\u0001"))))

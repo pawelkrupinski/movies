@@ -1617,6 +1617,7 @@ services.identity.agreement.AgreementEvidence	collaborator
 services.identity.agreement.AgreementKeys	collaborator
 services.identity.agreement.AgreementPass	collaborator
 services.identity.agreement.AgreementPipeline	collaborator
+services.identity.agreement.AgreementSnapshot	collaborator
 services.identity.agreement.AgreementSources	collaborator
 services.identity.agreement.AgreementStage	collaborator
 services.identity.agreement.AgreementStageComposition	collaborator
@@ -1627,6 +1628,7 @@ services.identity.agreement.AnswerFeed	collaborator
 services.identity.agreement.Broadcast	collaborator
 services.identity.agreement.BroadcastTake	collaborator
 services.identity.agreement.Catalogue	collaborator
+services.identity.agreement.CatalogueBlind	collaborator
 services.identity.agreement.CatalogueSplits	data
 services.identity.agreement.CatalogueTake	collaborator
 services.identity.agreement.ClusterKeys	collaborator
@@ -2163,6 +2165,7 @@ services.scrapes.StreamingArchivedFilmCodec	collaborator
 services.scrapes.VenueClosure	collaborator
 services.scrapes.VenueWebsites	collaborator
 services.sharecards.BackfilledShareCardLedger	collaborator
+services.sharecards.CardSuperseded	data
 services.sharecards.CityCardBackoff	collaborator
 services.sharecards.CityCardDrawing	data
 services.sharecards.CityCardService	collaborator
@@ -2215,6 +2218,7 @@ services.sharecards.ShareCardService	collaborator
 services.sharecards.ShareCardStore	collaborator
 services.sharecards.ShareCardVersion	data
 services.sharecards.StoredFile	data
+services.sharecards.SupersededInProcess	data
 services.sharecards.VipsPosterShrinker	collaborator
 services.tasks.BulkCadenceRecorder	data
 services.tasks.BulkRefreshHandler	collaborator
@@ -2543,6 +2547,7 @@ tools.AnswerLadder	data
 tools.AnyThrowable	data
 tools.AppliedPrefix	collaborator
 tools.AsciiUrl	data
+tools.AtomicState	collaborator
 tools.BoundedCache	data
 tools.BoundedParallel	collaborator
 tools.BsonRoundTrip	collaborator
@@ -2572,7 +2577,9 @@ tools.DueBoundary	data
 tools.EditDistance	collaborator
 tools.EgressProviderException	data
 tools.Env	collaborator
+tools.Exclusive	collaborator
 tools.ExecutionBudget	collaborator
+tools.ExpiringSnapshot	collaborator
 tools.ExternalService	data
 tools.FailoverAddressResolver	collaborator
 tools.FailoverAddressResolverProvider	collaborator
@@ -2688,6 +2695,7 @@ tools.RetryWithBackoff	collaborator
 tools.RetryingHttpFetch	collaborator
 tools.ScanOutcome	data
 tools.ScheduledTick	collaborator
+tools.SerialRunner	collaborator
 tools.SessionWarmingHttpFetch	collaborator
 tools.ShareCardText	data
 tools.SharedExecutionBudget	collaborator

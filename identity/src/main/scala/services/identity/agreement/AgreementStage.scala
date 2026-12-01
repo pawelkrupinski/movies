@@ -201,7 +201,7 @@ final class AgreementStage private[agreement] (
    *  ([[ClusterKeys.assign]]), on the stage's first pass every verdict stored under these rules trusted ([[AgreementPipeline.opened]]),
    *  TMDB's reads begun afresh, and the full validation's turn taken ([[validating]]). */
   private def opened(resolution: Resolution, version: Long): AgreementPass = {
-    val pass = new AgreementPass(version, correctionsPerApply, pipeline.reading(), backfillPerApply)
+    val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply)
     clusterKeys.assign(resolution, first = loadedAt.isEmpty, pass.keys, pass.merged)
     val first = loadedAt.isEmpty
     if (first) loadedAt = Some(version)

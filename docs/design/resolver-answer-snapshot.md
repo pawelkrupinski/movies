@@ -20,7 +20,16 @@ changes since -- not built. Stage 3 landed (2026-12-01): `CandidateGeneration` i
 (`CandidateRounds` gathers them as a generation is built; its methods read no lookup), and a read outside them throws
 `AnswerSnapshot.Missing` -- the rounds gather exactly what the generation reads, so a miss is a fault of the code.
 `Mutation.LazyLookups` is gone; A1's teeth are a gather asking a search conditionally on another's answer
-(`IdentityResolverPropertiesSpec`). Stages 4 and 5 are design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+(`IdentityResolverPropertiesSpec`). Stage 4's first step landed (2026-12-01): every apply of the agreement stage reads
+through one `AgreementSnapshot` (`identity/.../agreement/AgreementSnapshot.scala`) -- the families' answers and their
+freshness, the posters, the catalogue, TMDB's finds of IMDb ids and TMDB's searches and records (with their release
+day, cast and overview) -- each read once and held for the apply, shared by every reader of it: a verdict's decision,
+the check of a kept verdict's receipt (`AgreementEvidence.reread` reads the snapshot, never the store), a take's
+posters, a correction's programmes (`AgreementPass.Read` is gone). An inline ask is the apply's own fetch round: what it
+asked is read again (`refetched`). A unit of work besides an apply -- one listing's questions for the model's input gate,
+a look at the waits -- reads a snapshot of its own. `OneVersionPerApplySpec` is its fail-before. The reads are still
+made on first use, not gathered in rounds before deciding, so the agreement's `mixed` rows stand: their fall is the
+gather step below, not built. Stage 5 is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence

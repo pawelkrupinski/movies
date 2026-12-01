@@ -45,9 +45,9 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
    *  came to name that the shadow's index never saw asked asked once ([[SearchFilingShadow.primed]]). */
   def newPass(version: Long): Unit = { memo.newPass(); searchFilings.foreach(_.primed(version)) }
   /** An apply ends: the searches no receipt names and no take read any more (`unread`: the last apply's takes read them,
-   *  this one's did not) dropped from the shadow's index unless `stillRead` ([[SearchFilingShadow.pruned]]). */
-  def searchesPruned(unread: Iterable[CandidateQuery], stillRead: CandidateQuery => Boolean): Unit =
-    searchFilings.foreach { shadow => shadow.unread(unread); shadow.pruned(stillRead) }
+   *  this one's did not) dropped from the shadow's index unless a kept verdict or this apply `reads` it, by its id ([[SearchFilingShadow.pruned]]). */
+  def searchesPruned(unread: Iterable[CandidateQuery], reads: String => Boolean): Unit =
+    searchFilings.foreach { shadow => shadow.unread(unread); shadow.pruned(query => reads(Dependency.searchId(query))) }
   /** The verdicts that read a dependency of `kind` as it no longer reads `now`, unchecked: how many ([[Memo.moved]]). */
   def moved(kind: Dependency => Boolean, now: Dependency => Option[Long]): Int = memo.moved(kind, now)
   /** The verdicts that read another year than `evidence` reads now, unchecked: how many ([[Dependency.Year]]). */

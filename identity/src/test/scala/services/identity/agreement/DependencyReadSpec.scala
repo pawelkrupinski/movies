@@ -61,6 +61,8 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
      *  family's answers through [[AgreementEvidence.recording]], the year and an attempt through the one reader. */
     def recorded(): Map[Dependency, Long] = {
       val reads = mutable.Map.empty[Dependency, Long]
+      // recorded in an apply of its own: its answers a snapshot of their own ([[AgreementSnapshot]])
+      stage.pipeline.evidence.answering(stage.pipeline.evidence.snapshot())
       stage.pipeline.evidence.receipting(reads) {
         val looked = stage.pipeline.evidence.looked.get
         looked.film(film); looked.releaseDay(film); looked.cast(film); looked.overview(film); looked.candidates(query)
@@ -71,8 +73,11 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
       Seq[Dependency](Dependency.Year, Dependency.Attempted(Question.Record(film))).foreach(read => stage.pipeline.evidence.readNow(read).foreach(reads(read) = _))
       reads.toMap
     }
-    def moved(receipt: Map[Dependency, Long]): Set[Dependency] =
-      receipt.collect { case (read, digest) if !stage.pipeline.evidence.digestNow(read, listingOf).contains(digest) => read }.toSet
+    /** What of `receipt` reads otherwise at a later apply: its answers a snapshot of their own ([[AgreementSnapshot]]). */
+    def moved(receipt: Map[Dependency, Long]): Set[Dependency] = {
+      val later = stage.pipeline.evidence.snapshot()
+      receipt.collect { case (read, digest) if !stage.pipeline.evidence.digestNow(read, listingOf, later).contains(digest) => read }.toSet
+    }
   }
 
   private val kinds: Seq[(String, World => Unit, Dependency)] = Seq(

@@ -12,7 +12,8 @@ import services.titles.TitleNormalizer
 /**
  * The EVIDENCE the agreement stage decides on, and how it is read: the families' answers, the venues' pages and TMDB's
  * lookups — each read noted in the RECEIPT of the decision being made ([[receipting]], through [[Noting]]), and read
- * again now ([[reread]], [[digestNow]]) when a filing reaches a receipt that names it. An answer attempted and not given
+ * again ([[reread]], [[digestNow]]) when a filing reaches a receipt that names it: as the apply's [[answers]] hold it, the
+ * one version every reader of the apply reads ([[AgreementSnapshot]]). An answer attempted and not given
  * is read by the settle rule here too ([[tried]], [[settled]]).
  *
  * The stage hands it to each of its parts — the candidates, the takes, the corrections — as the one way they read: none
@@ -22,12 +23,8 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   val calibration: IdentityCalibration          = sources.calibration
   /** The calibration the evidence is scored under, as a verdict's rules name it ([[AgreementStage.configured]]). */
   private[agreement] def calibrationVersion: String = calibration.##.toString
-  /** The TMDB film TMDB finds by an IMDb id ([[AgreementSources.EvidenceSource.tmdbOf]]): what the catalogue's take reads too. */
-  val tmdbOf: String => Answer[Option[Int]]     = sources.tmdbOf
   val attempted: Question => Boolean            = sources.attempted
-  val families: Map[VoterFamily, FamilyAnswers] = sources.families
   val normalizer: TitleNormalizer               = sources.normalizer
-  private val tmdb: Option[IdentityLookups]     = sources.tmdbLookups
 
   /** The evidence nodes the model's resolver reads of `listings` through `lookups` ([[IdentityResolver.evidenceOf]]):
    *  their TMDB candidates, each scored, under the stage's normalizer and calibration. */
@@ -47,10 +44,12 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** The cast TMDB credits `film` with, as read through TMDB, if known. */
   def castOf(film: Int): Option[Seq[String]] = looked.flatMap(_.cast(film).answered.flatten)
 
-  /** The families in their order: the order their verdicts and searches are read in. */
-  val familiesInOrder: Seq[(VoterFamily, FamilyAnswers)] = families.toSeq.sortBy(_._1.ordinal)
   /** Each family's calibration: TMDB's, its search priors' spread scaled by the family's [[VoterFamily.priorSpread]]. */
-  val calibrations: Map[VoterFamily, IdentityCalibration] = families.keys.map(family => family -> calibration.withPriorSpread(family.priorSpread)).toMap
+  val calibrations: Map[VoterFamily, IdentityCalibration] = sources.voters.map(family => family -> calibration.withPriorSpread(family.priorSpread)).toMap
+
+  /** A new snapshot of the families', posters', catalogue's and finds' answers ([[AgreementSnapshot]]): what one unit of
+   *  work reads them through -- an apply, one listing's questions, one look at the waits. */
+  def snapshot(): AgreementSnapshot = AgreementSnapshot.of(sources, sources.tmdbOf, sources.tmdbLookups)
 
   /** The venues' lookups: their pages, and nothing of TMDB's, whatever `venuePages` answers besides ([[AgreementEvidence.PagesOnly]]) —
    *  what the worker hands the stage there (VenueDetailLookups), so a harness handing one lookups for both roles reads
@@ -70,16 +69,48 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
     else venues.detail(listing).answered.flatten.fold(listing)(listing.withPage)
 
   /** Is there a TMDB to read at all? A harness without one reads no poster and no candidate. */
-  def hasTmdb: Boolean = tmdb.isDefined
+  def hasTmdb: Boolean = sources.tmdbLookups.isDefined
 
-  /** TMDB's and the venues' lookups as the stage reads them: each read noted ([[Noting]]). */
-  lazy val looked: Option[IdentityLookups] = tmdb.map(new Noting(_, Dependency.Via.Tmdb))
+  /** TMDB's lookups as the apply under way reads them, its [[answers]]' ([[lookedIn]]). */
+  def looked: Option[IdentityLookups] = lookedIn(answers)
+  /** TMDB's lookups as `answers` hold them, each read noted ([[Noting]]): one for each snapshot. */
+  def lookedIn(answers: AgreementSnapshot): Option[IdentityLookups] =
+    answers.held(AgreementEvidence.Looked)(answers.tmdb.map(new Noting(_, Dependency.Via.Tmdb)))
+  /** The venues' lookups as the stage reads them: each read noted ([[Noting]]). */
   lazy val venuesLooked: IdentityLookups   = new Noting(venues, Dependency.Via.Venues)
 
   /** The version of the families' answers the apply under way runs at, and the year it reads a release as current by
    *  — an input every verdict's receipt names ([[Dependency.Year]]): set by the stage as it starts an apply. */
   var version = -1L
   var yearNow = -1
+  /** The answers the apply under way reads, one version of each ([[AgreementSnapshot]]): set by the stage as it starts
+   *  an apply, with `version`. What a unit of work besides an apply reads ([[AgreementPipeline.questionsOf]], a look at
+   *  the waits) is a [[snapshot]] of its own. */
+  @volatile private var applying: AgreementSnapshot = snapshot()
+  def answers: AgreementSnapshot = applying
+  /** The apply under way reads `now` ([[answers]], [[looked]]). */
+  def answering(now: AgreementSnapshot): Unit = applying = now
+  /** An apply begins, or ends: what it reads from now is a [[snapshot]] of its own. */
+  def answersAfresh(): Unit = answering(snapshot())
+  /** The apply's answers, by role. */
+  def posters: services.identity.vocabulary.PosterAnswers = answers.posters
+  def tmdbOf: String => Answer[Option[Int]]              = answers.tmdbOf
+  /** `questions` were just asked inline: the apply reads them again ([[AgreementSnapshot.refetched]]). */
+  def refetched(questions: Set[Question]): Unit = answers.refetched(questions)
+
+  /** [[tried]], as one look's own snapshot reads the answers: for a unit of work besides the apply (the waits, the hand-over). */
+  def triedNow: Question => Boolean = { val now = snapshot(); tried(_, now) }
+
+  /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]]): its families' verdicts
+   *  over it alone, then the posters `posters` reads (its venue poster, the films its searches find) -- one unit of work,
+   *  read through a snapshot of its own, never the apply's under way. */
+  def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], services.identity.vocabulary.PosterAnswers, Option[IdentityLookups]) => Unit): Set[Question] = {
+    val gaps    = mutable.Set.empty[Question]
+    val alone   = snapshot()
+    verdictsOf(Seq(listing), gaps, mutable.Map.empty, alone)
+    posters(listing, gaps, alone.posters, lookedIn(alone))
+    gaps.toSet
+  }
 
   /** The receipt the decision being made notes what it reads in ([[Noting]]): set by [[receipting]] on the applying
    *  thread. */
@@ -122,59 +153,57 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** The digest of what `read` reads now ([[reread]]), of the listings `listingOf` names: the one digest a receipt
    *  records it by ([[Dependency.digest]]), so no kind is compared in another form than it was recorded in. */
-  def digestNow(read: Dependency, listingOf: ListingKey => Option[Listing]): Option[Long] =
-    reread(read, listingOf).map(Dependency.digest)
+  def digestNow(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Long] =
+    reread(read, listingOf, answers).map(Dependency.digest)
   /** What `read` — one no listing names: the year, an attempt — digests to now. A receipt records it by this, the reader it
    *  is compared through ([[digestNow]]): one form both ways. */
-  def readNow(read: Dependency): Option[Long] = digestNow(read, _ => None)
+  def readNow(read: Dependency, answers: AgreementSnapshot): Option[Long] = digestNow(read, _ => None, answers)
+  /** [[digestNow]] and [[readNow]] over the apply's [[answers]]. */
+  def digestNow(read: Dependency, listingOf: ListingKey => Option[Listing]): Option[Long] = digestNow(read, listingOf, answers)
+  def readNow(read: Dependency): Option[Long] = readNow(read, answers)
 
   /** What a receipt's dependency reads now — the one reader a receipt is compared through: a family's answer, as
-   *  [[AgreementEvidence.recording]] notes it; TMDB's and the venues' lookups', as [[Noting]] notes them, a detail page of
+   *  [[AgreementEvidence.recording]] notes it, as `answers` hold it (the unit of work's one version); TMDB's and the venues' lookups', as [[Noting]] notes them, a detail page of
    *  a listing `listingOf` names; whether a question was attempted; the year the apply reads by. None for one nothing
    *  reads again — what holds it never stands. */
-  def reread(read: Dependency, listingOf: ListingKey => Option[Listing]): Option[Answer[?]] = read match {
+  def reread(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Answer[?]] = read match {
     case Dependency.Attempted(question)     => Some(Dependency.attemptRead(attempted(question)))
     case Dependency.Year                    => Some(Dependency.yearRead(yearNow))
     case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => AgreementEvidence.reread(venues, aspect, question, listingOf)
-    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => tmdb.flatMap(AgreementEvidence.reread(_, aspect, question, listingOf))
-    case Dependency.Answer(Question.Family(family, question)) => families.get(family).flatMap(familyAnswer(_, question))
+    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(AgreementEvidence.reread(_, aspect, question, listingOf))
+    case Dependency.Answer(Question.Family(family, question)) => answers.answerOf(family, question)
     case Dependency.Asked(_) | Dependency.Unparsed(_) => None
   }
-
-  /** `answers`' answer now to a family's `question`, as [[AgreementEvidence.recording]] names it (`title|…`, `director|…`,
-   *  `record|…`, `showing|…`); None for a question named otherwise. */
-  private def familyAnswer(answers: FamilyAnswers, question: String): Option[Answer[?]] =
-    question.split("\\|", 2) match {
-      case Array("title", text)    => Some(answers.titled(text))
-      case Array("director", text) => Some(answers.directedBy(text))
-      case Array("record", text)   => Some(answers.record(text))
-      case Array("showing", text)  => Some(answers.showing(text))
-      case _                       => None
-    }
 
   /** Has the family answered `question` since — any answer, fresh? Read per waiting cluster, per tick: an answer filed
    *  for another cluster's question resolves none of the rest again (prod PL 2026-10-04: re-resolving every waiting
    *  cluster on each filing ran a 24 s, 540 MB agreement phase back to back). */
-  def answered(gap: Question): Boolean = gap match {
-    case Question.Family(family, question) => families.get(family).exists(_.fresh(question))
+  def answered(gap: Question, answers: AgreementSnapshot): Boolean = gap match {
+    case Question.Family(family, question) => answers.freshOf(family, question).contains(true)
     case _                                 => false
   }
+  /** As the apply's [[answers]] hold it. */
+  def answered(gap: Question): Boolean = answered(gap, answers)
 
   /** Has `gap` been attempted: an answer to it held — a stale one too, read all the same — or, by `attempted`, asked and
    *  come to a durable non-answer or a failure? */
-  def tried(gap: Question): Boolean = gap match {
-    case family: Question.Family => answered(gap) || reread(Dependency.Answer(family), _ => None).exists(_ != Answer.Unknown) || attempted(gap)
+  def tried(gap: Question, answers: AgreementSnapshot): Boolean = gap match {
+    case family: Question.Family => answered(gap, answers) || reread(Dependency.Answer(family), _ => None, answers).exists(_ != Answer.Unknown) || attempted(gap)
     case _                                 => attempted(gap)
   }
+  /** As the apply's [[answers]] hold it. */
+  def tried(gap: Question): Boolean = tried(gap, answers)
 
   /** [[Agreement.settledBy]] this stage's `attempted`. */
   def settled[A](question: Question, answer: Answer[A]): Answer[A] = Agreement.settledBy(attempted)(question, answer)
 
   /** A family's answer a receipt holds that is stale, as the question to ask again. */
-  def staleOf(read: Dependency): Option[Question] = read match {
-    case Dependency.Answer(question @ Question.Family(family, asked)) if families.get(family).exists(!_.fresh(asked)) => Some(question)
+  def staleOf(read: Dependency, answers: AgreementSnapshot): Option[Question] = read match {
+    case Dependency.Answer(question @ Question.Family(family, asked)) if answers.freshOf(family, asked).contains(false) => Some(question)
     case _                                                                                                           => None
   }
+  /** As the apply's [[answers]] hold it. */
+  def staleOf(read: Dependency): Option[Question] = staleOf(read, answers)
 
   /** The families' verdicts the last applies resolved, each handed back while all it read reads alike ([[FamilyVerdicts]]). */
   val familyVerdicts = new FamilyVerdicts(venues, normalizer, calibrations)
@@ -184,7 +213,10 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** Every family's verdict on `listings`, in the families' order — each question read noted in `reads`, each gap in
    *  `gaps`. */
   def verdictsOf(listings: Seq[Listing], gaps: mutable.Set[Question], reads: mutable.Map[Dependency, Long]): Seq[Answer[FamilyVerdict]] =
-    familiesInOrder.map { case (_, answers) => familyVerdicts.verdict(listings, answers, gaps, reads) }
+    verdictsOf(listings, gaps, reads, answers)
+  def verdictsOf(listings: Seq[Listing], gaps: mutable.Set[Question], reads: mutable.Map[Dependency, Long],
+                 answers: AgreementSnapshot): Seq[Answer[FamilyVerdict]] =
+    familyVerdicts.verdicts(listings, answers.familiesInOrder, gaps, reads)
 
   /** The TMDB film a record names: its TMDB id, else the film TMDB finds by its IMDb id — `Unknown` while that find is
    *  not answered yet, the IMDb id then noted in `finding`; `Failed` once it was attempted and not answered
@@ -192,18 +224,20 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def tmdbFilmOf(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
     tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None)) { id =>
       tmdbReads.find(id)
-      Agreement.tmdbFound(tmdbOf, id, finding, attempted)
+      Agreement.tmdbFound(answers.tmdbOf, id, finding, attempted)
     })(film => Answer.Known(Some(film)))
 }
 
 private[agreement] object AgreementEvidence {
+  /** Where a snapshot holds TMDB's lookups as the stage notes them ([[lookedIn]]). */
+  private case object Looked
 
   /** A model decision's cluster as its evidence is read: its key, its listings sorted, and their digest with TMDB's vote
    *  on it — what its verdict and take are read and kept by. */
   final case class Cluster(id: String, listings: Seq[Listing], digest: Long)
-  /** The decision's listings, sorted by key. */
-  def sortedListings(decision: services.identity.measures.ResolverDecision, listingOf: ListingKey => Option[Listing]): Seq[Listing] =
-    decision.members.flatMap(listingOf).sortBy(_.key)(using ListingKey.ordering)
+  /** A decision's listings (its `members`), sorted by key. */
+  def sortedListings(members: Seq[ListingKey], listingOf: ListingKey => Option[Listing]): Seq[Listing] =
+    members.flatMap(listingOf).sortBy(_.key)(using ListingKey.ordering)
   /** One of `listings`, by its key: a receipt reads the detail page of its cluster's own listings alone. */
   def listingIn(listings: Seq[Listing]): ListingKey => Option[Listing] = key => listings.find(_.key == key)
 
@@ -223,13 +257,6 @@ private[agreement] object AgreementEvidence {
       case pages: PagesOnly => pages
       case other            => new PagesOnly(other)
     }
-  }
-
-  /** `inner`, a listings site's catalogue entry linked as a listing's page read as no page at all ([[AgreementCandidates.uncatalogued]]). */
-  final class CatalogueBlind(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
-    private def entry(listing: Listing) = listing.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry)
-    override def hasDetail(listing: Listing): Boolean                  = !entry(listing) && inner.hasDetail(listing)
-    override def detail(listing: Listing): Answer[Option[DetailFacts]] = if (entry(listing)) Answer.Known(None) else inner.detail(listing)
   }
 
   /** `inner`, noting whether any answer it gave was `Unknown` — a cast, overview or release day not known left unnoted:

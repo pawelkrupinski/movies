@@ -457,11 +457,11 @@ services.identity.agreement.Agreement	services.titles.TitleContainment
 services.identity.agreement.Agreement	services.titles.billing.BillingPieces
 services.identity.agreement.Agreement	tools.EditDistance
 services.identity.agreement.AgreementCandidates	models.ListingKey
-services.identity.agreement.AgreementCandidates	services.identity.IdentityLookups
 services.identity.agreement.AgreementCandidates	services.identity.agreement.AgreementEvidence
-services.identity.agreement.AgreementCandidates	services.identity.agreement.AgreementSources
+services.identity.agreement.AgreementCandidates	services.identity.agreement.AgreementSnapshot
 services.identity.agreement.AgreementCandidates	services.identity.agreement.AnswerChanges
 services.identity.agreement.AgreementCandidates	services.identity.agreement.Broadcast
+services.identity.agreement.AgreementCandidates	services.identity.agreement.CatalogueBlind
 services.identity.agreement.AgreementCandidates	services.identity.agreement.FamilyAnswers
 services.identity.agreement.AgreementCandidates	services.identity.measures.Film
 services.identity.agreement.AgreementCandidates	services.identity.measures.IdentityMeasures
@@ -479,16 +479,16 @@ services.identity.agreement.AgreementEvidence	models.ListingKey
 services.identity.agreement.AgreementEvidence	services.identity.ForwardingIdentityLookups
 services.identity.agreement.AgreementEvidence	services.identity.IdentityCalibration
 services.identity.agreement.AgreementEvidence	services.identity.agreement.Agreement
+services.identity.agreement.AgreementEvidence	services.identity.agreement.AgreementSnapshot
 services.identity.agreement.AgreementEvidence	services.identity.agreement.AgreementSources
 services.identity.agreement.AgreementEvidence	services.identity.agreement.FamilyVerdicts
 services.identity.agreement.AgreementEvidence	services.identity.agreement.RecordingAnswers
 services.identity.agreement.AgreementEvidence	services.identity.agreement.TmdbReadTracking
 services.identity.agreement.AgreementEvidence	services.identity.measures.Film
 services.identity.agreement.AgreementEvidence	services.identity.measures.Listing
-services.identity.agreement.AgreementEvidence	services.identity.measures.ResolverDecision
-services.identity.agreement.AgreementEvidence	services.identity.measures.SourceReliability
 services.identity.agreement.AgreementEvidence	services.identity.vocabulary.Answer
 services.identity.agreement.AgreementEvidence	services.identity.vocabulary.Dependency
+services.identity.agreement.AgreementEvidence	services.identity.vocabulary.PosterAnswers
 services.identity.agreement.AgreementEvidence	services.identity.vocabulary.Question
 services.identity.agreement.AgreementEvidence	services.titles.TitleNormalizer
 services.identity.agreement.AgreementPipeline	services.identity.NonFilmEvents
@@ -499,6 +499,7 @@ services.identity.agreement.AgreementPipeline	services.identity.agreement.Agreem
 services.identity.agreement.AgreementPipeline	services.identity.agreement.AgreementSources
 services.identity.agreement.AgreementPipeline	services.identity.agreement.AgreementStage
 services.identity.agreement.AgreementPipeline	services.identity.agreement.AgreementTakes
+services.identity.agreement.AgreementPipeline	services.identity.agreement.AnswerChanges
 services.identity.agreement.AgreementPipeline	services.identity.agreement.ClusterVerdicts
 services.identity.agreement.AgreementPipeline	services.identity.agreement.DecisionCaches
 services.identity.agreement.AgreementPipeline	services.identity.agreement.InlineAsker
@@ -508,8 +509,6 @@ services.identity.agreement.AgreementPipeline	services.identity.agreement.TmdbRe
 services.identity.agreement.AgreementPipeline	services.identity.agreement.VerdictIndex
 services.identity.agreement.AgreementPipeline	services.identity.measures.Listing
 services.identity.agreement.AgreementPipeline	services.identity.measures.ResolverDecision
-services.identity.agreement.AgreementPipeline	services.identity.vocabulary.Answer
-services.identity.agreement.AgreementPipeline	services.identity.vocabulary.Dependency
 services.identity.agreement.AgreementPipeline	services.identity.vocabulary.Question
 services.identity.agreement.AgreementSources	services.identity.IdentityCalibration
 services.identity.agreement.AgreementSources	services.identity.IdentityLookups
@@ -540,7 +539,6 @@ services.identity.agreement.AgreementTakes	services.identity.agreement.AgreedTak
 services.identity.agreement.AgreementTakes	services.identity.agreement.AgreementCandidates
 services.identity.agreement.AgreementTakes	services.identity.agreement.AgreementEvidence
 services.identity.agreement.AgreementTakes	services.identity.agreement.AgreementPass
-services.identity.agreement.AgreementTakes	services.identity.agreement.AgreementSources
 services.identity.agreement.AgreementTakes	services.identity.agreement.BroadcastTake
 services.identity.agreement.AgreementTakes	services.identity.agreement.CatalogueTake
 services.identity.agreement.AgreementTakes	services.identity.agreement.FillTake
@@ -564,7 +562,7 @@ services.identity.agreement.Broadcast	services.identity.vocabulary.ScreeningDays
 services.identity.agreement.Broadcast	services.titles.TitleContainment
 services.identity.agreement.Broadcast	services.titles.billing.BillingPieces
 services.identity.agreement.Catalogue	services.identity.agreement.Agreement
-services.identity.agreement.Catalogue	services.identity.agreement.AgreementSources
+services.identity.agreement.Catalogue	services.identity.agreement.AgreementSnapshot
 services.identity.agreement.Catalogue	services.identity.agreement.FamilyAnswers
 services.identity.agreement.Catalogue	services.identity.measures.Film
 services.identity.agreement.Catalogue	services.identity.measures.Listing

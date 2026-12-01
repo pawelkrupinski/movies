@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
-import services.identity.vocabulary.{PosterAnswers, Question}
+import services.identity.vocabulary.Question
 
 /** A cluster's last settled take stands while its take waits ([[StandingTakes]]): served in the waiting take's place,
  *  typed by the hold, while that take takes no film over the same listings and for at most
@@ -23,7 +23,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
   /** One apply at `clock`'s instant: `model` keyed "7", taken as `take`, served by `standing` while the cluster waits on `waits`. */
   private def served(standing: StandingTakes, clock: java.time.Clock, model: ResolverDecision, take: ResolverDecision,
                      waits: Set[Question] = Set.empty) = {
-    val pass = new AgreementPass(1L, 1, new AgreementPass.Read(new AgreementSources.PosterSource with AgreementSources.FamilySource { val posters = PosterAnswers.Silent; val families = Map.empty }, None))
+    val pass = new AgreementPass(1L, 1)
     pass.keys.put(model, "7")
     val got = standing.served(ModelResolution.of(model), Seq(take), pass, _ => Seq(waits).filter(_.nonEmpty), clock.millis()).head
     (got, pass)

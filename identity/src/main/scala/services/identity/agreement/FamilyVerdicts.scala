@@ -60,6 +60,11 @@ private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalize
     }
   }
 
+  /** Every family's verdict over `listings`, `inOrder` the families' answers in their order ([[verdict]]). */
+  def verdicts(listings: Seq[Listing], inOrder: Seq[(VoterFamily, FamilyAnswers)], asked: mutable.Set[services.identity.vocabulary.Question],
+               reads: mutable.Map[services.identity.vocabulary.Dependency, Long]): Seq[Answer[FamilyVerdict]] =
+    inOrder.map { case (_, family) => verdict(listings, family, asked, reads) }
+
   /** An apply ended: the verdicts none of the last [[KeptApplies]] applies used are dropped. */
   def applied(): Unit = synchronized {
     applies += 1

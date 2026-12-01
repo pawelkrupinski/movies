@@ -1,7 +1,5 @@
 package services.identity.agreement
 
-import scala.collection.mutable
-
 import models.ListingKey
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Question, VoterFamily}
@@ -24,7 +22,6 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
 
   /** What every stage of the pipeline reads, through the receipt being made ([[AgreementEvidence]]). */
   private[agreement] val evidence = new AgreementEvidence(sources, tmdbReads)
-  import evidence.verdictsOf
 
   /** What a stored verdict was decided under: the stage's code, the selected rules' version, and what the composition
    *  root configures it with outside that code ([[AgreementStage.configured]]) — a refit of the rules, or a family asked
@@ -33,8 +30,6 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   private[agreement] val decidedUnder: String =
     s"${AgreementStage.RulesVersion}|${rules.version}|${AgreementStage.configured(sources.voters, identities, listedOn, evidence.calibrationVersion)}"
 
-  /** What one apply reads of the posters' hashes and of `listedOn`'s programmes, afresh each apply ([[AgreementPass.Read]]). */
-  def reading(): AgreementPass.Read = new AgreementPass.Read(sources, listedOn)
 
   /** The verdicts kept ([[VerdictIndex]]), by their cluster's key and by their listings' digest. */
   private[agreement] val verdicts = new VerdictIndex(sources)
@@ -46,13 +41,13 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   // THE PIPELINE ([[decide]]): a model take is read by its CORRECTION, a no-match by its families' VERDICT and that
   // verdict by its TAKE -- each stage handed the evidence it reads and the rest it needs, never the stage itself.
   /** The TMDB films a cluster's own evidence reaches, its posters' distances to them: what the takes and corrections read. */
-  private[agreement] val candidates      = new AgreementCandidates(evidence, sources)
+  private[agreement] val candidates      = new AgreementCandidates(evidence, sources.changes)
   /** A cluster met in a new shape has its families asked inline ([[askNow]]). */
-  private[agreement] val inline          = new InlineAsker(askNow, clock)
+  private[agreement] val inline          = new InlineAsker(askNow, clock, evidence.refetched)
   /** A model take read against the evidence that can contradict it. */
   private[agreement] val corrections = new AgreementCorrections(evidence, candidates, verdicts, inline, decidedUnder, listedOn)
   /** A no-match's take of its families' verdict: the agreed film, else the posters', the broadcast's, a fill's or the catalogue's. */
-  private[agreement] val takes           = new AgreementTakes(evidence, candidates, rules, identities, sources)
+  private[agreement] val takes           = new AgreementTakes(evidence, candidates, rules, identities)
   /** A no-match's families' verdict, held while what it read stands. */
   private[agreement] val clusterVerdicts = new ClusterVerdicts(evidence, verdicts, takes, inline, decidedUnder, clock)
   import corrections.{correctable, corrected}
@@ -105,10 +100,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   def questionsOf(listing: Listing): Set[Question] =
     if (NonFilmEvents.of(listing).isDefined) Set.empty
     else {
-      val gaps = mutable.Set.empty[Question]
-      verdictsOf(Seq(listing), gaps, mutable.Map.empty)
-      candidates.postersOf(listing, gaps)
-      gaps.toSet
+      candidates.questionsOf(listing)
     }
 
   /** Forget the listings read for each decision holding one of `keys`; whether one the pipeline reads — a cluster nothing
@@ -153,8 +145,9 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** How many clusters wait on a family's answer. */
   def waitingClusters: Int = clusterVerdicts.waiting.size
 
-  /** Has `question` been attempted ([[AgreementEvidence.tried]])? */
-  def tried(question: Question): Boolean = evidence.tried(question)
+  /** Has a question been attempted ([[AgreementEvidence.tried]]), as its answers read now: one snapshot for every
+   *  question the function returned is asked. */
+  def tried: Question => Boolean = evidence.triedNow
 
   /** Is `year` another than the one the verdicts were read in? Then it is the year read from now, and every verdict that
    *  read another is read again ([[services.identity.vocabulary.Dependency.Year]]: an input no filing announces). */
@@ -171,8 +164,9 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  which meets every cluster and asks none inline — every verdict stored under these rules, of the year it read,
    *  trusted to stand as of the boot: what this worker's families answered cannot have moved while it was down (prod PL
    *  2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass), and what was filed since is read
-   *  again ([[VerdictIndex.trustStored]]). */
+   *  again ([[VerdictIndex.trustStored]]). Every answer it reads is read through a snapshot of its own ([[AgreementEvidence.answers]]). */
   def opened(version: Long, first: Boolean): Unit = {
+    evidence.answersAfresh()
     verdicts.newPass(version); candidates.newPass()
     inline.firstPass = first
     if (first) verdicts.trustStored(decidedUnder, evidence)
@@ -183,7 +177,8 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  read any more (`unread`: the last apply's takes read them, this one's did not) dropped from the shadow's index. */
   def closed(unread: Iterable[services.identity.vocabulary.CandidateQuery]): Unit = {
     evidence.applied()
-    verdicts.searchesPruned(unread, query => reads(services.identity.vocabulary.Dependency.searchId(query)))
+    evidence.answersAfresh()   // the apply's answers dropped with it
+    verdicts.searchesPruned(unread, reads)
   }
 
   /** Forget the listings read for every decision: each read again. */

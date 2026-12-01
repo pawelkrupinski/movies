@@ -3,12 +3,12 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import services.identity.measures.ResolverDecision
-import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQuestion, Question, VoterFamily}
+import services.identity.vocabulary.{PosterAnswers, PosterQuestion, Question}
 
-/** One apply at the families' `version`: where its takes and corrections note what they wait on (`asked`: the families'
+/** One apply at the families' `version` (its answers one version of each: [[AgreementEvidence.answers]]): where its takes and corrections note what they wait on (`asked`: the families'
  *  questions, the IMDb ids TMDB was not asked about, the posters, the catalogue questions and the records to read again
  *  for their day) with the verdicts it moved, the clusters and model takes it read, and its cost. */
-private[agreement] final class AgreementPass(val version: Long, corrections: Int, val reading: AgreementPass.Read, backfills: Int = Int.MaxValue) {
+private[agreement] final class AgreementPass(val version: Long, corrections: Int, backfills: Int = Int.MaxValue) {
   val asked        = mutable.Set.empty[Question]
   /** The posters the model takes' corrections wait on: handed to the queue a few at a time ([[wanted]]). */
   val correctionPosters = mutable.Set.empty[PosterQuestion]
@@ -69,33 +69,5 @@ private[agreement] object AgreementPass {
     private var left = allowance
     def spend(): Boolean = { val granted = left > 0; left -= 1; granted }
     def overdrawn: Boolean = left < 0
-  }
-
-  /** `posters` and `programmes` (`listedOn`, the family whose site lists the venues' programmes), each answer decoded once: an
-   *  apply's reads, dropped with it. A poster's hashes, whether it is fresh and whether it was given up on are each read
-   *  of the store once an apply, however many takes and corrections compare it (each a document read and decode). */
-  final class Read(sources: AgreementSources.PosterSource & AgreementSources.FamilySource, listedOn: Option[VoterFamily]) {
-    private val hashes = sources.posters
-    private val venues = mutable.HashMap.empty[String, Answer[Option[PosterHash]]]
-    private val films  = mutable.HashMap.empty[Int, Answer[Seq[PosterHash]]]
-    private val freshness, givenUp = mutable.HashMap.empty[PosterQuestion, Boolean]
-    val posters: PosterAnswers = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = venues.getOrElseUpdate(url, hashes.venue(url))
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = films.getOrElseUpdate(tmdbId, hashes.film(tmdbId))
-      override def unread(question: PosterQuestion): Boolean = givenUp.getOrElseUpdate(question, hashes.unread(question))
-      override def fresh(question: PosterQuestion): Boolean  = freshness.getOrElseUpdate(question, hashes.fresh(question))
-    }
-    val programmes: Option[FamilyAnswers] = listedOn.flatMap(sources.families.get).map { answers =>
-      val showings = mutable.HashMap.empty[String, Answer[Seq[Showing]]]
-      val records  = mutable.HashMap.empty[String, Answer[Option[SourceRecord]]]
-      new FamilyAnswers {
-        val family: VoterFamily = answers.family
-        def titled(text: String): Answer[Seq[SourceHit]]     = answers.titled(text)
-        def directedBy(name: String): Answer[Seq[SourceHit]] = answers.directedBy(name)
-        def record(id: String): Answer[Option[SourceRecord]] = records.getOrElseUpdate(id, answers.record(id))
-        override def showing(venue: String): Answer[Seq[Showing]] = showings.getOrElseUpdate(venue, answers.showing(venue))
-        override def fresh(question: String): Boolean = answers.fresh(question)
-      }
-    }
   }
 }

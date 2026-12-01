@@ -84,7 +84,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
       // reached every take that read one, and each was read afresh — 700 PL takes an apply, the budget never caught up (the
       // drift replay timing out, run 1641). A family's answer, a poster or a question asked that was filed decides it again.
       !(c.waiting && (waits.isEmpty || waits.exists(_.gaps.forall(tried)))) && {
-        lazy val listings = AgreementEvidence.sortedListings(decision, listingOf)
+        lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
         verdicts.clean(key, digest, pass.version, again = {
           case (read: Dependency.Lookup, answered) => evidence.digestNow(read, AgreementEvidence.listingIn(listings)).contains(answered)
           case _                                   => false
@@ -98,11 +98,11 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
                          pass: AgreementPass): StoredCorrection = {
     val version = pass.version
     // the take's listings sorted and digested only to be read afresh: a stored correction is checked by `digest` alone
-    val listings = AgreementEvidence.sortedListings(decision, listingOf)
+    val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
     // its receipt: every TMDB record and search, family answer and poster it read and every question it asked, so a
     // filing of one reads it again ([[Noting]])
     val receipt = mutable.Map.empty[Dependency, Long]
-    def read() = { receipt.clear(); evidence.receipting(receipt)(reading.correctionOf(decision.film.get, AgreementEvidence.Cluster(key, listings, digest), pass.reading)) }
+    def read() = { receipt.clear(); evidence.receipting(receipt)(reading.correctionOf(decision.film.get, AgreementEvidence.Cluster(key, listings, digest))) }
     val (correction, waits) = {
       val first  = read()
       val asking = unaskedFamilies(first._2)

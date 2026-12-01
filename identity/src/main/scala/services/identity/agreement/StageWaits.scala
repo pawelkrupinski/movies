@@ -17,7 +17,6 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
                        correctionWaits: TrieMap[String, ClusterWait], keyOf: ResolverDecision => String,
                        standingTakes: StandingTakes, digested: java.util.IdentityHashMap[ResolverDecision, AgreementEvidence.Cluster],
                        held: String => Option[StoredVerdict], evidence: AgreementEvidence, givenUp: Question => Boolean) {
-  import evidence.{readNow, tried}
 
   /** What `decision`'s take waits on, as the last [[AgreementStage.apply]] left it: the model's gaps, and the stage's own —
    *  its cluster's family questions or its fill's TMDB answers (`waiting`), and its take's correction's questions
@@ -30,12 +29,16 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       val correction = correctionWaits.get(AgreementStage.correctionId(id))
       val hold       = standingTakes.holdOf(id, decision.members)
       if (cluster.isEmpty && correction.isEmpty && hold.isEmpty) WaitingOn.model(decision)
-      else WaitingOn(
-        decision.unanswered,
-        // a question attempted is waited on no more: asked still, the take decided without it
-        (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
-          hold.fold(Set.empty[Question])(_.waits)).filterNot(tried),
-        onTmdb = cluster.exists(_.blindAt.isDefined))
+      else {
+        // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]]), never the apply's under way
+        val now = evidence.snapshot()
+        WaitingOn(
+          decision.unanswered,
+          // a question attempted is waited on no more: asked still, the take decided without it
+          (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
+            hold.fold(Set.empty[Question])(_.waits)).filterNot(evidence.tried(_, now)),
+          onTmdb = cluster.exists(_.blindAt.isDefined))
+      }
     }
 
   /** What `decision` comes to as the last [[AgreementStage.apply]] served it, typed: its film, or no film -- Pending while
@@ -68,9 +71,11 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
   /** A correction standing unread -- the apply's budget spent, or stored and trusted at boot -- while an answer its
    *  receipt read was filed otherwise since: served as last decided, pending on its re-read (P3, a budget decides how
    *  soon, never what: PL "Lalka" stood on 1001 after a restart, its families' answers since naming 1002). */
-  private def correctionRereads(id: String): Set[Question] =
+  private def correctionRereads(id: String): Set[Question] = {
+    // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]]), never the apply's under way
+    val now = evidence.snapshot()
     held(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.reads.iterator.collect {
-      case (read, was) if readNow(read).exists(_ != was) => read
+      case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
       // a question it asked and read unanswered, not given up on: settled past, pending (P1)
       case (read @ Dependency.Asked(question), _) if !givenUp(question) => read
     }.flatMap {
@@ -80,6 +85,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       case Dependency.Asked(question)        => Some(question)
       case _                                 => None
     }.toSet)
+  }
 
   /** A settled verdict's questions no family answered yet, unless given up on: asked on every pass, read again once
    *  answered (PL "SEVENTEEN World Tour 'NEW_'": settled to none past a failed ask, filled by IMDb once it filed). */

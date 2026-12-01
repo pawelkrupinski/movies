@@ -13,9 +13,9 @@ import services.identity.vocabulary.{Answer, Question, VoterFamily}
  *  another's description ([[VenueText]]), the agreed one where its billing names the film as one piece beside another
  *  thing. Each reads through `evidence` ([[AgreementEvidence]]) and the cluster's `candidates`, the fill by the selected
  *  `rules`; a film TMDB holds no record of stands on the first of `identities` that names it, and the listings'
- *  catalogue ids are read from `catalogue`. */
+ *  catalogue ids are read from the apply's answers ([[AgreementSnapshot]]). */
 private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candidates: AgreementCandidates, rules: services.identity.agreement.UnifiedRules,
-                                             identities: Seq[VoterFamily], catalogue: AgreementSources.CatalogueSource) {
+                                             identities: Seq[VoterFamily]) {
   import AgreementTakes.taking
 
   private val venueText  = new VenueText(evidence, candidates)
@@ -23,7 +23,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   private val posterVotes = new PosterVoteTake(evidence)
   private val broadcasts  = new BroadcastTake(evidence, candidates)
   private val fills       = new FillTake(evidence, candidates, rules, venueText)
-  private val catalogues  = new CatalogueTake(evidence, candidates, catalogue)
+  private val catalogues  = new CatalogueTake(evidence, candidates)
 
   /** The clusters whose agreed take the last apply left pending ([[Take.Pending]]: a venue poster not
    *  hashed, an IMDb id not found in TMDB yet), with what it asked: the model's take is served meanwhile, typed Pending
@@ -54,7 +54,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
     // the venue posters' distances to the cluster's candidates and to the film the families agree on, read through the
     // apply's memo, as a correction's are: each poster decoded once an apply, not once a take
     val distances: AgreementTakes.Distances = also => candidates.posterDistances(id, digest, listings, showing, also, asking,
-      hashes = pass.reading.posters)
+      hashes = evidence.posters)
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
     val took = verdict.fold(decision)(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pieceOf(v), pass))
     pass.asked ++= asking
