@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: The no-`synchronized` ratchet: per-file counts of monitor use in JVM source, frozen and only falling (entry; the measure is scripts/ci/nosync_report.py)
+# THE NO-SYNCHRONIZED REPORT's entry: scripts/ci/nosync_report.py (its header says what it measures and gates).
+exec python3 -B "$(cd "$(dirname "$0")" && pwd)/ci/nosync_report.py" "$@"

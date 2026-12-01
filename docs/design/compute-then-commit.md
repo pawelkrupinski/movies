@@ -157,6 +157,16 @@ tick after New Year sees the new year; only the reads inside one unit of work fo
 configuration (one snapshot per request, not each setting read from a reloading source) and for a store (read the rows
 the decision needs, decide, then write with a conditional write, rule 4).
 
+## No `synchronized`, and few locks
+
+The owner's rule (2026-12-01): never `synchronized`, and minimise direct locks. Default to an atomic contract:
+`AtomicReference` `updateAndGet` / `compareAndSet` over an immutable value, `ConcurrentHashMap` `compute` / `merge`,
+`Semaphore`, `CountDownLatch`; single-writer state drained from a queue by one writer; notifications as queue hand-offs,
+never `wait` / `notify`. A `ReentrantLock` when none of those makes sense for the invariant, with a one-line why --
+never a mechanical swap. It is compute-then-commit applied to threads: decide in a pure swap (or under the lock), write
+outside, and hold no lock across IO. The ratchet (`scripts/nosync-report`, `test/resources/synchronized-baseline.tsv`)
+only falls: a `synchronized` rise is refused with no trailer, a lock rise needs `Design: <why no atomic structure fits>`.
+
 ## The measure
 
 A method or function is a `mixed` row when it is outside an adapter, performs an effect (directly, or by calling an

@@ -40,7 +40,8 @@ MEASURES = (("quality", "quality-report", "rows.tsv", ()), ("coupling", "couplin
             ("kotlin", "mobile-quality-report", "kotlin-over-limit.tsv", ("--language", "kotlin")),
             ("nix", "config-quality-report", "nix-over-limit.tsv", ("--language", "nix")),
             ("terraform", "config-quality-report", "terraform-over-limit.tsv", ("--language", "terraform")),
-            ("twirl", "config-quality-report", "twirl-over-limit.tsv", ("--language", "twirl")))
+            ("twirl", "config-quality-report", "twirl-over-limit.tsv", ("--language", "twirl")),
+            ("sync", "nosync-report", "sync-over-limit.tsv", ()))
 
 
 class Refused(Exception):

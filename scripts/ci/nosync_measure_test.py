@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""THE NO-synchronized MEASURE's tests (nosync_measure.py): every monitor use counts, a comment or a literal counts nothing."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+import nosync_measure as measure  # noqa: E402
+
+
+class NosyncMeasureTest(unittest.TestCase):
+    def test_a_scala_block_and_a_receiver_call_each_count(self) -> None:
+        self.assertEqual(2, measure.uses("def a = synchronized { x }\ndef b = lock.synchronized { y }\n"))
+
+    def test_kotlin_and_java_forms_count(self) -> None:
+        self.assertEqual(3, measure.uses("@Synchronized fun a() {}\nsynchronized(lock) { b() }\npublic synchronized void c() {}"))
+
+    def test_wait_and_notify_on_a_monitor_count(self) -> None:
+        self.assertEqual(4, measure.uses("lock.wait()\nlock.notifyAll()\nnotify()\nwait(100L)"))
+
+    def test_other_waits_count_nothing(self) -> None:
+        self.assertEqual(0, measure.uses("latch.await()\nprocess.waitFor()\ndef waitForIt() = 1\nAwait.result(f, d)"))
+
+    def test_comments_count_nothing(self) -> None:
+        text = "// synchronized here\n/* a synchronized\n  /* nested synchronized */ still comment synchronized */\n/** lock.wait() */\nval a = 1\n"
+        self.assertEqual(0, measure.uses(text))
+
+    def test_code_after_a_comment_still_counts(self) -> None:
+        self.assertEqual(1, measure.uses("/* note */ x.synchronized { y } // synchronized"))
+
+    def test_strings_and_characters_count_nothing(self) -> None:
+        text = 'val a = "no synchronized here"\nval b = """a\nsynchronized\n"""\nval c = \'"\'\nval d = "esc \\" synchronized"\n'
+        self.assertEqual(0, measure.uses(text))
+
+    def test_a_quote_character_literal_does_not_open_a_string(self) -> None:
+        self.assertEqual(1, measure.uses("val q = '\"'\nsynchronized { x }\n"))
+
+    def test_longer_names_are_no_use(self) -> None:
+        self.assertEqual(0, measure.uses("Collections.synchronizedMap(m); val notSynchronized = 1; synchronizedPool()"))
+
+    def test_rows_list_each_file_with_a_use_and_skip_the_rest(self) -> None:
+        sources = {"a/B.scala": "x.synchronized { 1 }", "a/C.scala": "val x = 1", "a/D.kt": "@Synchronized fun f() {}"}
+        self.assertEqual([("sync-use", "a/B.scala", 1), ("sync-use", "a/D.kt", 1)], measure.rows(sources))
+
+    def test_a_lock_counts_where_it_is_constructed(self) -> None:
+        text = "val a = ReentrantLock()\nval b = new ReentrantReadWriteLock(true)\nval c = StampedLock()\na.lock()\n// ReentrantLock()\n"
+        self.assertEqual(3, measure.count_of("lock-use", "a.scala", text))
+
+    def test_rows_carry_both_kinds(self) -> None:
+        self.assertEqual([("sync-use", "a.scala", 1), ("lock-use", "a.scala", 1)],
+                         measure.rows({"a.scala": "x.synchronized { 1 }\nval l = ReentrantLock()"}))
+
+    def test_volatile_sleep_and_thread_construction_count(self) -> None:
+        text = "@volatile var a = 1\nprivate volatile int b;\nThread.sleep(10)\nval t = new Thread(r)\nval u = Thread(r)\n// @volatile Thread.sleep(1)\n"
+        found = {kind: measure.count_of(kind, "x/src/main/A.scala", text) for kind in measure.DESIGN_KINDS}
+        self.assertEqual({"lock-use": 0, "volatile-use": 2, "sleep-use": 1, "thread-new": 2}, found)
+
+    def test_a_sleep_in_test_code_counts_nothing_and_a_thread_factory_is_no_thread(self) -> None:
+        self.assertEqual(0, measure.count_of("sleep-use", "x/src/test/A.scala", "Thread.sleep(10)"))
+        self.assertEqual(0, measure.count_of("thread-new", "x/src/main/A.scala", "Executors.newThread(r); Thread.currentThread(); MyThread(r)"))
+
+    def test_every_jvm_suffix_is_held(self) -> None:
+        self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])
+
+
+if __name__ == "__main__":
+    unittest.main()

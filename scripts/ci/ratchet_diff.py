@@ -6,7 +6,7 @@
 # of the working tree (an agent may have skipped --update on a fall).
 #
 #   ratchet_diff.py --base A [--head B] [--quality-rows F] [--coupling-rows F] [--js-rows F] [--swift-rows F]
-#                   [--kotlin-rows F] [--nix-rows F] [--terraform-rows F] [--twirl-rows F] [--tsv]
+#                   [--kotlin-rows F] [--nix-rows F] [--terraform-rows F] [--twirl-rows F] [--sync-rows F] [--tsv]
 #       A, B: refs (B defaults to HEAD). --quality-rows / --coupling-rows / --js-rows / --swift-rows / --kotlin-rows: the
 #       head side from those measured rows (quality.QualityReport's rows.tsv, couplingReport's rows.tsv,
 #       js-quality-report's over-limit.tsv, mobile-quality-report's <language>-over-limit.tsv) instead of B's baselines
@@ -17,6 +17,7 @@
 # printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, scripts/ci/mobile_quality_ratchet.py);
 # the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, config_quality_ratchet.py);
+# the no-synchronized ratchet's `sync sync-use` / `sync lock-use` (synchronized-baseline.tsv, scripts/ci/nosync_report.py: limit 0; no trailer for the first, `Design:` for the second);
 # and the shell migration gate's shell-* rows (shell-baseline.tsv, scripts/design-rules/shell_gate.py). Each changed row is marked
 #   fell      its value fell
 #   rose      its value rose (or it moved and rose)
@@ -60,12 +61,13 @@ METRICS: List[Tuple[str, str, str]] = [
 ] + [
     (kind, config_quality_ratchet.BASELINES[language], language) for language in sorted(config_quality_ratchet.BASELINES)
     for kind in config_quality_ratchet.KINDS if kind != "clone-tokens"
+] + [(kind, "test/resources/synchronized-baseline.tsv", "sync") for kind in ("sync-use", "lock-use", "volatile-use", "sleep-use", "thread-new")  # the no-synchronized ratchet's (scripts/ci/nosync_report.py)
 ] + [(kind, "test/resources/shell-baseline.tsv", "shell")  # the shell gate's (scripts/design-rules: above this layer)
      for kind in ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")]
-PREFIXED = ("js", "swift", "kotlin", "nix", "terraform", "twirl")  # printed `<family> <kind>` (`js cognitive`): apart from the Scala rows of one kind
-PATH_KEYED = ("quality", "swift", "kotlin", "shell", "nix", "terraform", "twirl")  # rows keyed by source path: a renamed source's move credit
+PREFIXED = ("js", "swift", "kotlin", "nix", "terraform", "twirl", "sync")  # printed `<family> <kind>` (`js cognitive`): apart from the Scala rows of one kind
+PATH_KEYED = ("quality", "swift", "kotlin", "shell", "nix", "terraform", "twirl", "sync")  # rows keyed by source path: a renamed source's move credit
 SCALA = ("quality", "coupling")  # integer rows (quality_ratchet.parse); the others' are the engine's (baseline_ratchet)
-LIMIT_ZERO = ("copies", "cycle-edge")  # every row of these is over the limit (a clone group, a cycle edge)
+LIMIT_ZERO = ("copies", "cycle-edge", "sync-use", "lock-use", "volatile-use", "sleep-use", "thread-new")  # every row of these is over the limit (a clone group, a cycle edge)
 
 Row = Tuple[str, str, Optional[int], Optional[int], str]  # metric, key, before, after, mark
 
@@ -249,12 +251,13 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--nix-rows", default="")
     parser.add_argument("--terraform-rows", default="")
     parser.add_argument("--twirl-rows", default="")
+    parser.add_argument("--sync-rows", default="")
     parser.add_argument("--tsv", action="store_true")
     args = parser.parse_args(argv)
     try:
         head = args.head or "HEAD"
         mobile = {"swift": args.swift_rows, "kotlin": args.kotlin_rows, "nix": args.nix_rows, "terraform": args.terraform_rows,
-                  "twirl": args.twirl_rows}
+                  "twirl": args.twirl_rows, "sync": args.sync_rows}
         changed, totals = collect(args.base, head, args.quality_rows, args.coupling_rows, args.js_rows, mobile)
         measured = args.quality_rows or args.coupling_rows or args.js_rows or any(mobile.values())
         shown_head = "the working tree (measured)" if measured else head

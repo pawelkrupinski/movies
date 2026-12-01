@@ -499,6 +499,38 @@ or New Year passing, a config reload, a concurrent write): two reads give one un
 boot: the next unit reads afresh. Example: `val now = clock.instant(); Sweep.plan(rows, now)`, never a
 `clock.instant()` inside `plan` and another in its caller (`docs/design/compute-then-commit.md`, "Read once").
 
+**No `synchronized`, and few locks** (the owner, 2026-12-01: "never use synchronized, at best use ReentrantLock, ideally
+java.concurrent structures"; "a lot of straight synchronized / reentrant lock can be replaced with atomic contract on
+Atomic*, ConcurrentHashMap or other atomic structures like Queues, minimize direct usage of ReentrantLocks as well"; every
+JVM language, `scripts/nosync-report`, pre-push `nosync`). Prefer an ATOMIC CONTRACT, a `java.util.concurrent` structure
+picked for the invariant: **atomic values** (`Atomic*` incl. the arrays; `LongAdder` / `LongAccumulator` for hot counters;
+`updateAndGet` / `compareAndSet` over an immutable value); **maps and sets** (`ConcurrentHashMap` `compute` / `merge`,
+`ConcurrentSkipListMap` / `Set`, `CopyOnWriteArrayList` / `Set` for rarely-written listener lists); **queues**
+(`ConcurrentLinkedQueue` / `Deque`, `LinkedBlockingQueue` / `ArrayBlockingQueue`, `SynchronousQueue`,
+`PriorityBlockingQueue`, `DelayQueue`, `LinkedTransferQueue`); **coordination** (`Semaphore`, `CountDownLatch`,
+`CyclicBarrier` / `Phaser`, `Exchanger`, `CompletableFuture`); **execution** (`ExecutorService` /
+`ScheduledExecutorService`, not hand-managed threads). Single-writer state goes through a queue one writer drains;
+notifications and hand-offs through concurrent queues, never `wait` / `notify`. A `ReentrantLock` (or `ReadWriteLock`,
+`StampedLock`, a lock helper) when none of those makes sense for the invariant, with a one-line why in the code -- never a
+mechanical `synchronized` -> `ReentrantLock` swap. Never hold any lock across IO: compute under it, write outside. JDK 27
+(JEP 491) no longer pins on `synchronized`, so pinning is no reason either way; the rule is about shape. The ratchet
+counts per file, comments and strings ignored, kinds in `test/resources/synchronized-baseline.tsv`, all only falling
+(a fall is recorded in its push: `scripts/nosync-report --update`): `sync-use` (`synchronized`, `@Synchronized`, `wait` /
+`notify`), a rise refused whatever the commit says, no trailer; and, each needing `Design: <why>` for a rise (for a lock,
+why an atomic structure doesn't fit), `lock-use` (locks constructed), `volatile-use`, `sleep-use` (`Thread.sleep` in
+`src/main`) and `thread-new` (`new Thread(`).
+**Avoid**, beside it: `@volatile` as hand-rolled coordination (use `Atomic*`); hand-rolled `Thread.sleep` loops and
+`new Thread` (a `ScheduledExecutorService`, a `DelayQueue`, a blocking poll with a timeout); a shared mutable `var` or
+mutable collection reachable from two threads; check-then-act on a concurrent map (`putIfAbsent` / `compute` / `merge`);
+side effects inside an update function (`compute` / `merge` / `computeIfAbsent` / `updateAndGet` may re-run or hold a bin
+lock: compute the value, do the effect after); an executor or scheduler with no shutdown path (and a `shutdown` without
+`awaitTermination`); a scheduled task that swallows errors or dies on one (catch, log and count inside the task). A "race"
+claim names both call paths.
+```scala
+val state = AtomicReference(Snapshot.empty)
+def record(event: Event): Unit = state.updateAndGet(Snapshot.withEvent(_, event))   // pure swap, retried on contention
+```
+
 **Share business logic between real and fake implementations.** They differ only at the infrastructure boundary
 (storage, HTTP backend, clock), never in the rules; a fake that re-implements logic lets tests pass while real code
 is broken. Read the `writing-fakes` skill before writing any `Fake*` / `Stub*` / `InMemory*`.

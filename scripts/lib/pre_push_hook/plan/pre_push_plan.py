@@ -13,7 +13,7 @@ from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
-         "mobilequality", "configquality", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
+         "mobilequality", "configquality", "nosync", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
 
 
@@ -47,6 +47,8 @@ BY_PATTERN = (
                        "scripts/ci/config_quality_*", "scripts/config-quality-report",
                        "scripts/lib/code_tools/clone_groups.py", "scripts/lib/code_tools/quality_report.py",
                        "scripts/ci/baseline_ratchet.py", "test/resources/design-rules.tsv")),
+    ("nosync", ("*.scala", "*.kt", "*.kts", "*.java", "test/resources/synchronized-baseline.tsv", "scripts/ci/nosync_*",
+                "scripts/nosync-report", "scripts/ci/baseline_ratchet.py", "scripts/ci/ratchet_report_cli.py")),
     ("shellgate", ("test/resources/shell-baseline.tsv", "test/resources/shell-keeps.tsv", ".github/workflows/*",
                    ".github/actions/*", "scripts/design-rules/shell_gate.py", "scripts/design-rules/shell_measure.py",
                    "scripts/design-rules/workflow_runs.py",

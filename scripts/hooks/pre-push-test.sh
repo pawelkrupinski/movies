@@ -35,23 +35,23 @@ check "--js-quality-plan keeps the production JS/TS alone" "web/src/main/assets/
      infra/version-dashboard/test/a.test.ts | "$REPO_ROOT/scripts/hooks/pre-push" --js-quality-plan | tr '\n' ' ' | sed 's/ $//')"
 # ...and the sbt check: CinemaRosterAuditSpec reads data/pl/venues.json (its lint-registry row names the file)
 check "a roster source runs the generated-artefact drift check, the roster generators' self-tests, and its reader spec" "drift scripttests sbt" "$(plan data/pl/venues.json)"
-check "a model file runs the drift check AND the sbt lints, and the identity area (narrowed to the specs reading it)" "drift sbt identity" "$(plan common/src/main/scala/models/Cinema.scala)"
-check "a generated geodata table runs the drift check AND the sbt lints" "drift sbt" "$(plan geodata/src/main/scala/models/VenueTowns.scala)"
+check "a model file runs the drift check AND the sbt lints, and the identity area (narrowed to the specs reading it)" "nosync drift sbt identity" "$(plan common/src/main/scala/models/Cinema.scala)"
+check "a generated geodata table runs the drift check AND the sbt lints" "nosync drift sbt" "$(plan geodata/src/main/scala/models/VenueTowns.scala)"
 check "...and so does a generated table resource" "drift sbt" "$(plan geodata/src/main/resources/generated/venue-towns.tsv)"
 check "the iOS City list runs the Swift ratchet, the drift check and the iOS compile" "mobilequality drift ios" "$(plan ios/Kinowo/Models/City.swift)"
 check "a recorded fixture runs the snapshot stamp check" "snapshot" \
   "$(plan test/resources/fixtures/08-06-2026/www.bilety24.pl/kino/organizator/x)"
-check "any Scala source runs the sbt lints" "sbt" "$(plan web/src/main/scala/controllers/Foo.scala)"
+check "any Scala source runs the sbt lints" "nosync sbt" "$(plan web/src/main/scala/controllers/Foo.scala)"
 # what a repo-reading self-test declares it reads (run-script-tests' READS) runs the self-tests, which select it: a spec
 # for lint-registry-test.sh, a .py anywhere for python_floor_lint_test.py, a workflow for the workflow lints (#259-263)
-check "a Scala spec runs the self-tests reading every spec, and the sbt lints" "scripttests sbt" "$(plan worker/src/test/scala/tools/FooSpec.scala)"
+check "a Scala spec runs the self-tests reading every spec, and the sbt lints" "nosync scripttests sbt" "$(plan worker/src/test/scala/tools/FooSpec.scala)"
 check "a Python file outside the script roots runs the self-tests reading every .py" "catalogue scripttests" "$(plan tools/devpanel/x.py)"
 check "an alerting rule file runs the dashboard tests and the metric-alert lint" "dashboards metricalerts" \
   "$(plan infra/nix/files/monitoring/rules/k3s.rules)"
 check "the metric catalogue (a new registration) runs the metric-alert lint" "metricalerts" \
   "$(plan infra/test/app-metrics-catalogue/worker.json)"
 check "...and so does its exemptions file" "metricalerts" "$(plan test/resources/metrics-without-alerts.tsv)"
-check "a metrics source runs the metric-alert lint and the sbt lints" "metricalerts sbt" \
+check "a metrics source runs the metric-alert lint and the sbt lints" "nosync metricalerts sbt" \
   "$(plan web/src/main/scala/services/metrics/web/WebCacheMetrics.scala)"
 check "a Grafana dashboard runs the dashboard tests and the metric-coverage lint" "dashboards sbt" \
   "$(plan infra/nix/files/monitoring/grafana/dashboards/apps/kinowo-http.json)"
@@ -69,7 +69,7 @@ check "the gating-checks registry runs its lint, and the lint specs" "newchecks 
 # THE HEAVY ROWS: Main's integration-test rows and e2e (corpus), in the landing check only (PREPUSH_HEAVY_ROWS=1); e2e (rest)
 # runs after landing, on Main (the owner, 2026-11-17, "B1")
 heavy() { printf '%s\n' "$@" | PREPUSH_HEAVY_ROWS=1 "$REPO_ROOT/scripts/hooks/pre-push" --plan | grep -xE 'itrest|itidentity|e2ecorpus|e2e' | tr '\n' ' ' | sed 's/ $//'; }
-check "THE HEAVY ROWS: none without PREPUSH_HEAVY_ROWS (the laptop's push)" "driftguards sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
+check "THE HEAVY ROWS: none without PREPUSH_HEAVY_ROWS (the laptop's push)" "driftguards nosync sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
 # the identity row (HardClusterConvergenceIntegrationSpec, ~40 s in the landing check) boots the worker's own code and
 # reads its harness beside it: Main #2712/#2716/#2717 (2026-11-20) went red in it while 2130751d7, the harness's fix
 # (worker/src/it/scala/HardClusterPasses.scala), ran only the rest row before landing
@@ -89,7 +89,7 @@ check "the hook itself runs shellcheck and the self-tests, its own among them" "
 check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate catalogue scripttests shellcheck sbt shellgate catalogue scripttests shellcheck sbt" \
   "$(plan scripts/hooks-path.sh) $(plan scripts/install-hooks.sh)"
 check "an iOS view runs the Swift ratchet and the iOS compile check" "mobilequality ios" "$(plan ios/Kinowo/Views/FilmCard.swift)"
-check "an Android-only change runs only the Kotlin ratchet" "mobilequality" "$(plan android/app/src/main/java/pl/kinowo/ui/X.kt)"
+check "an Android-only change runs only the Kotlin ratchet" "mobilequality nosync" "$(plan android/app/src/main/java/pl/kinowo/ui/X.kt)"
 check "a mobile or fleet script runs the shell gate and the self-tests" "shellgate catalogue scripttests shellcheck|shellgate catalogue scripttests shellcheck ios|shellgate scripttests" \
   "$(plan android/scripts/store-graphics.sh)|$(plan ios/scripts/x.sh)|$(plan infra/bin/x)"
 check "the Swift and Kotlin ratchets' baselines and measure run them" "mobilequality|mobilequality|mobilequality" \
@@ -102,7 +102,7 @@ check "a Nix file and a Terraform file run the declarative-config ratchet" "conf
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
   "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
 check "docs run nothing" "" "$(plan docs/readme.md README.md)"
-check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
+check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"
 
 check "the drift check's Python modules run the drift guards" "driftguards" \
@@ -112,12 +112,12 @@ check "an expected match runs them" "judgements driftguards sbt identity" "$(pla
 check "a hard-cluster expectation runs it, and the identity area (the hard-cluster ratchet reads it)" "judgements driftguards sbt identity" "$(plan test/resources/fixtures/corpus/expected-hard-clusters-pl.txt)"
 
 # THE AREAS (the owner, 2026-10-26: no pre-merge CI; the basic tests, plus an area's own local tests when it is touched).
-check "the resolver runs the identity area's tests" "driftguards sbt identity" "$(plan identity/src/main/scala/services/identity/Resolver.scala)"
-check "a worker identity adapter runs them" "driftguards sbt identity" "$(plan worker/src/main/scala/services/tmdb/Adapter.scala)"
-check "a title rule runs them" "driftguards sbt identity|driftguards sbt identity" \
+check "the resolver runs the identity area's tests" "driftguards nosync sbt identity" "$(plan identity/src/main/scala/services/identity/Resolver.scala)"
+check "a worker identity adapter runs them" "driftguards nosync sbt identity" "$(plan worker/src/main/scala/services/tmdb/Adapter.scala)"
+check "a title rule runs them" "driftguards sbt identity|driftguards nosync sbt identity" \
   "$(plan common/src/main/resources/title-rules.tsv)|$(plan common/src/main/scala/services/titles/rules/Rule.scala)"
 check "the title normalizer runs them (it applies the title rules: Main #2266, a dropped venue row a scraper spec caught)" \
-  "driftguards sbt identity" "$(plan common/src/main/scala/services/titles/TitleNormalizer.scala)"
+  "driftguards nosync sbt identity" "$(plan common/src/main/scala/services/titles/TitleNormalizer.scala)"
 # Main #2515: a drift slice is what PopulationMonotonicitySpec and IdentityDriftSlicesSpec walk -- 97d260d67's slice would
 # have walked only because its backlog row rode along
 check "a drift slice runs the flip backlog check (the population walk over it), and the identity area (IdentityDriftSlicesSpec replays it)" "driftguards sbt flipbacklog identity" \
@@ -127,16 +127,16 @@ check "...and so do the flip backlog (with the identity area), the struck flips 
   "$(plan test/resources/fixtures/identity-flip-backlog.tsv)|$(plan test/resources/fixtures/drift-gate-seeds.tsv)|$(plan scripts/ci/population_walk_diff.py | grep -o flipbacklog)"
 check "the stamp carry table runs the stampcarry check (its rows proven again) and the sbt check (SharedFileLayoutSpec reads its merge=union row), and no identity area" "sbt stampcarry" \
   "$(plan test/resources/identity-stamp-carry.tsv)"
-check "an identity spec runs them (and, a spec, the self-tests reading every spec)" "driftguards scripttests sbt identity" "$(plan identity/src/test/scala/services/identity/agreement/MemoSpec.scala)"
+check "an identity spec runs them (and, a spec, the self-tests reading every spec)" "driftguards nosync scripttests sbt identity" "$(plan identity/src/test/scala/services/identity/agreement/MemoSpec.scala)"
 # NO PAGE AREA (the owner, 2026-11-17, "B1"): the page specs and Playwright run after landing, on Main's page-tests rows
 check "a template runs the sbt check (web compiles it, PageSnapshotSpec reads it), no page area; its inline script the JS ratchet, its markup the config one" "jsquality configquality sbt" "$(plan web/src/main/twirl/views/repertoire.scala.html)"
 check "a stylesheet runs it" "sbt" "$(plan web/src/main/assets/css/main.css)"
 check "a Playwright spec runs ESLint alone" "eslint" "$(plan page-tests-playwright/tests/card-tap.spec.ts)"
-check "a page spec runs the sbt check" "sbt" "$(plan web/src/page/scala/views/PageJsBehaviourSpec.scala)"
-check "an identity and a page change run the identity area alone" "driftguards eslint jsquality sbt identity" \
+check "a page spec runs the sbt check" "nosync sbt" "$(plan web/src/page/scala/views/PageJsBehaviourSpec.scala)"
+check "an identity and a page change run the identity area alone" "driftguards eslint jsquality nosync sbt identity" \
   "$(plan identity/src/main/scala/services/identity/R.scala web/src/main/assets/js/a.js)"
-check "a web controller is neither area: the basic sbt check only" "sbt" "$(plan web/src/main/scala/controllers/MovieController.scala)"
-check "a worker source outside identity is neither area (the drift guards: a drift fix may be worker code)" "driftguards sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
+check "a web controller is neither area: the basic sbt check only" "nosync sbt" "$(plan web/src/main/scala/controllers/MovieController.scala)"
+check "a worker source outside identity is neither area (the drift guards: a drift fix may be worker code)" "driftguards nosync sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
 check "docs run nothing, no area" "" "$(plan docs/landing-process.md docs/design/x.md)"
 check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt" \
   "$(plan scripts/ci/identity_judgements_lint.py) $(plan scripts/ci/identity_judgements.py) $(plan scripts/ci/identity_takes.py)"
@@ -144,18 +144,18 @@ check "an unmatched-cluster capture runs the identity area's tests, not the lint
 # WHAT THE IDENTITY SPECS READ BESIDE THE RESOLVER (2026-11-19, identity-impact-check hook: NO AREA): the capture readers
 # of the worker's fixtures config, the hard-cluster seeds, the identity set's own scripts.* specs and the ratchet spec,
 # and the test support they share -- a mutation of UnmatchedClusters' capture path failed the ratchet unseen
-check "the capture reader runs the identity area's tests" "driftguards sbt identity" "$(plan worker/src/fixtures/scala/tools/UnmatchedClusters.scala)"
+check "the capture reader runs the identity area's tests" "driftguards nosync sbt identity" "$(plan worker/src/fixtures/scala/tools/UnmatchedClusters.scala)"
 check "...and so do the hard-cluster seeds" "driftguards sbt identity" "$(plan test/resources/fixtures/corpus/hard-clusters-seeds.tsv)"
 check "...an identity script spec, the hard-cluster ratchet and the country scope" \
-  "driftguards scripttests sbt identity|driftguards scripttests sbt identity|driftguards scripttests sbt identity" \
+  "driftguards nosync scripttests sbt identity|driftguards nosync scripttests sbt identity|driftguards nosync scripttests sbt identity" \
   "$(plan worker/src/test/scala/scripts/IdentityRefitMeasureAllSpec.scala)|$(plan worker/src/test/scala/tools/HardClusterRatchetSpec.scala)|$(plan worker/src/test/scala/tools/CountryScope.scala)"
 # WHAT THE IDENTITY SPECS READ BY CLASS ALONE (2026-11-19: NO AREA for a common/ model or a generic testkit helper): common's
 # production code and the testkit select the identity area -- the test-impact selection then keeps only the specs whose
 # classes reach the changed ones -- and nothing else of it (no drift guards); common's resources stay read by name only
-check "a common model the identity area runs (no drift guards)" "drift sbt identity" "$(plan common/src/main/scala/models/FilmId.scala)"
-check "...a common tool and a common Java source too" "sbt identity|sbt identity" \
+check "a common model the identity area runs (no drift guards)" "nosync drift sbt identity" "$(plan common/src/main/scala/models/FilmId.scala)"
+check "...a common tool and a common Java source too" "nosync sbt identity|nosync sbt identity" \
   "$(plan common/src/main/scala/tools/CacheKey.scala)|$(plan common/src/main/java/tools/A.java)"
-check "...and the testkit's generic helpers, MutableClock and SpecClock" "sbt identity|sbt identity" \
+check "...and the testkit's generic helpers, MutableClock and SpecClock" "nosync sbt identity|nosync sbt identity" \
   "$(plan testkit/src/main/scala/tools/MutableClock.scala)|$(plan testkit/src/main/scala/tools/SpecClock.scala)"
 check "...but not a common resource no identity rule names (its readers are found by name)" "" "$(plan common/src/main/resources/genres.tsv)"
 # AN IDENTITY CHANGE (agentctl's batch-alone rule, `--identity-change`): only a change that can move takes -- the
@@ -171,9 +171,9 @@ check "...and one take path among others makes the change one" "identity" "$(kin
 # A file identity-slice or title-trace drops into old refs (their TOOL_FILES) is compiled into each tool's floor ref after
 # landing, on Main's `identity-slice old-ref compile` row (the owner, 2026-11-21, "(5)": 1 catch in 27 landing checks, at
 # a p90 of 20 min): no check before landing.
-check "a file identity-slice drops into old refs runs no old-ref compile before landing (a fixtures tool: the identity area)" "driftguards sbt identity" \
+check "a file identity-slice drops into old refs runs no old-ref compile before landing (a fixtures tool: the identity area)" "driftguards nosync sbt identity" \
   "$(plan worker/src/fixtures/scala/tools/MemoLookups.scala)"
-check "...nor one title-trace drops in (an identity test: the identity area's tests)" "driftguards scripttests sbt identity" "$(plan worker/src/test/scala/services/identity/TitleTrace.scala)"
+check "...nor one title-trace drops in (an identity test: the identity area's tests)" "driftguards nosync scripttests sbt identity" "$(plan worker/src/test/scala/services/identity/TitleTrace.scala)"
 
 # `sbt compile` skips the Test and It configs: f20a6b5dd's new `protected def wire` made a worker
 # it/ spec's local val ambiguous and reached CI unseen. The sbt check compiles the test configs of
@@ -371,7 +371,7 @@ check "a build.sbt whose worker rows the unit plan cannot read fails closed: a c
 check "...and so does the readers' universe: never the worker's heavy rows by a build it cannot read" \
   "worker/build.sbt-HeavyRows-unreadable" \
   "$(cd "$planrepo" && scripts/hooks/pre-push --unit-universe | tail -1)"
-check "with no local-tests.txt beside the hook, no area is selected" "driftguards sbt" \
+check "with no local-tests.txt beside the hook, no area is selected" "driftguards nosync sbt" \
   "$(cd "$planrepo" && printf 'identity/src/main/scala/A.scala\n' | scripts/hooks/pre-push --plan | tr '\n' ' ' | sed 's/ $//')"
 
 printf '\033[36m▸\033[0m pre-push over a scratch repository\n'
@@ -883,7 +883,7 @@ code="$(area_push worker/src/main/scala/services/movies/B.scala PREPUSH_ONLY=ide
 check "...which a push selecting no identity check passes with nothing run" "0 0" "$code $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE LANDING CHECK'S PLAN: PREPUSH_LIST=1 prints the checks (the job's share of them), runs none
 code="$(area_push identity/src/main/scala/services/identity/Resolver.scala PREPUSH_LIST=1)"
-check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards sbt identity 0" \
+check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards nosync sbt identity 0" \
   "$code $(grep -vE 'pre-push' "$testroot/area-out" | tr '\n' ' ' | sed 's/ $//') $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE DRIFT GUARDS ON A RED FIX, WHATEVER ITS PATHS: CI's commit rules judge every pushed commit, and the slice rule reads
 # the message (`Fixes-Red:` and drift/flips), not the paths: a scripts-only "drift explorer" fix the hook never judged

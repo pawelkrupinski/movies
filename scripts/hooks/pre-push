@@ -43,6 +43,10 @@
 #                 --check holds every file to 500 lines and no clone group of 50+ tokens past
 #                 test/resources/{nix,terraform,twirl}-quality-baseline.tsv under the `Length:` / `Duplication:` trailers
 #                 (python3 only; a missing one BLOCKS). A template's inline <script> is production JS: `jsquality`
+#   `nosync`      THE NO-`synchronized` RATCHET (CLAUDE.md, "Design rules"; the owner, 2026-12-01), on a change to any .scala, .kt, .kts or
+#                 .java file, its baseline or the measure: scripts/nosync-report --check holds each file's monitor uses
+#                 (`synchronized`, wait / notify; locks constructed) to test/resources/synchronized-baseline.tsv, which only falls;
+#                 no trailer admits a `synchronized`, a lock rise needs `Design:`.
 #   `shellgate`   THE SHELL MIGRATION GATE (CLAUDE.md, "Design rules"), on a change to a shell tool, an extension-less
 #                 one or a workflow / composite action (its `run:` blocks are shell, held to `run-lines` 15 as well): scripts/design-rules/shell_gate.py check -- a shell tool past a limit of design-rules.tsv (150 code
 #                 lines, 10 decisions a body, a function of 50 lines, nesting 4) is migrated to Python, never admitted;

@@ -73,21 +73,26 @@ class PlanTest(PlanCase):
         self.assertPlans([], ["docs/a.md"])
 
     def test_the_identity_area(self):
-        self.assertPlans(["driftguards", "sbt", "identity"], ["identity/src/main/scala/A.scala"])
+        self.assertPlans(["driftguards", "nosync", "sbt", "identity"], ["identity/src/main/scala/A.scala"])
         self.assertPlans(["judgements", "driftguards", "sbt", "identity"],
                          ["test/resources/fixtures/identity-judgements.tsv"])
         # what the identity specs read by class alone: the area, no drift guards
-        self.assertPlans(["sbt", "identity"], ["testkit/src/main/scala/A.scala"])
-        self.assertPlans(["drift", "sbt", "identity"], ["common/src/main/scala/models/Film.scala"])
-        self.assertPlans(["driftguards", "sbt"], ["worker/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "sbt", "identity"], ["testkit/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "drift", "sbt", "identity"], ["common/src/main/scala/models/Film.scala"])
+        self.assertPlans(["driftguards", "nosync", "sbt"], ["worker/src/main/scala/A.scala"])
 
     def test_the_identity_fixtures(self):
         self.assertPlans(["driftguards", "sbt", "flipbacklog", "identity"], ["test/resources/fixtures/drift-slices/a/b.tsv"])
         self.assertPlans(["flipbacklog"], ["test/resources/fixtures/drift-gate-seeds.tsv"])
         self.assertPlans(["stampcarry"], ["test/resources/identity-stamp-carry.tsv"])
 
+    def test_any_jvm_source_or_the_synchronized_baseline_runs_the_nosync_ratchet(self) -> None:
+        self.assertPlans(["nosync"], ["test/resources/synchronized-baseline.tsv"])
+        self.assertIn("nosync", self.plan("--plan", ["worker/src/test/scala/A.scala"]))
+        self.assertNotIn("nosync", self.plan("--plan", ["docs/README.md"]))
+
     def test_the_generated_rosters_and_the_snapshot(self):
-        self.assertPlans(["mobilequality", "drift"], ["android/app/src/main/java/pl/kinowo/model/City.kt"])
+        self.assertPlans(["mobilequality", "nosync", "drift"], ["android/app/src/main/java/pl/kinowo/model/City.kt"])
         self.assertPlans(["drift", "scripttests"], ["data/x.tsv"])
         self.assertPlans(["snapshot"], ["test/resources/fixtures/08-06-2026/a.json"])
 
@@ -127,13 +132,13 @@ class PlanTest(PlanCase):
 
     def test_the_heavy_rows_only_in_the_landing_check(self):
         heavy = {"PREPUSH_HEAVY_ROWS": "1"}
-        self.assertPlans(["sbt", "itrest"], ["web/src/main/scala/A.scala"], heavy)
+        self.assertPlans(["nosync", "sbt", "itrest"], ["web/src/main/scala/A.scala"], heavy)
         # e2e (corpus) rides `basic` here: build.sbt's e2eCorpus specs are all on a basic line
-        self.assertPlans(["driftguards", "sbt", "identity", "itrest", "itidentity"],
+        self.assertPlans(["driftguards", "nosync", "sbt", "identity", "itrest", "itidentity"],
                          ["identity/src/main/scala/A.scala"], heavy)
-        self.assertPlans(["driftguards", "sbt", "itrest", "itidentity"], ["worker/src/main/scala/A.scala"], heavy)
+        self.assertPlans(["driftguards", "nosync", "sbt", "itrest", "itidentity"], ["worker/src/main/scala/A.scala"], heavy)
         self.assertPlans(["newchecks", "schedules", "shellgate", "catalogue", "actionlint", "sbt"], [".github/workflows/x.yml"], heavy)
-        self.assertPlans(["sbt"], ["web/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "sbt"], ["web/src/main/scala/A.scala"])
 
 
 class CorpusOutsideBasicTest(PlanCase):
@@ -141,7 +146,7 @@ class CorpusOutsideBasicTest(PlanCase):
     EXTRA = {"scripts/hooks/local-tests.txt": "basic sbt Test/compile\nidentity sbt worker/testOnly services.identity.*\n"}
 
     def test_the_identity_row_brings_the_corpus_replay(self):
-        self.assertEqual(["driftguards", "sbt", "identity", "itrest", "itidentity", "e2ecorpus"],
+        self.assertEqual(["driftguards", "nosync", "sbt", "identity", "itrest", "itidentity", "e2ecorpus"],
                          self.plan("--plan", ["identity/src/main/scala/A.scala"], {"PREPUSH_HEAVY_ROWS": "1"}))
 
 
@@ -150,8 +155,8 @@ class NoIdentityTestsTest(PlanCase):
     EXTRA = {"scripts/hooks/local-tests.txt": "basic sbt Test/compile\n"}
 
     def test_no_identity_lines_no_identity_area(self):
-        self.assertEqual(["sbt"], self.plan("--plan", ["testkit/src/main/scala/A.scala"]))
-        self.assertEqual(["driftguards", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"]))
+        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["testkit/src/main/scala/A.scala"]))
+        self.assertEqual(["driftguards", "nosync", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"]))
 
 
 class CompilePlanTest(PlanCase):

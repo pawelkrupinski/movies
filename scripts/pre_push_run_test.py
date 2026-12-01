@@ -63,13 +63,13 @@ class ListTest(PushCase):
     def test_a_pure_move_claim_drops_the_identity_area(self):
         head = self.change("a move\n\nPure-Move: verified", {"identity/src/main/scala/A.scala": "x"})
         done = self.hook("--checks-only", f"{self.base}..{head}", env={"PREPUSH_LIST": "1"})
-        self.assertEqual(["driftguards", "sbt", "puremove"], lines(done.stdout), done.output)
+        self.assertEqual(["driftguards", "nosync", "sbt", "puremove"], lines(done.stdout), done.output)
         self.assertIn("identity: left out -- only commits saying 'Pure-Move: verified' select it", done.stderr)
 
     def test_an_unclaimed_commit_keeps_the_area(self):
         self.change("a move\n\nPure-Move: verified", {"identity/src/main/scala/A.scala": "x"})
         head = self.change("an edit", {"identity/src/main/scala/B.scala": "x"})
-        self.assertEqual(["driftguards", "sbt", "identity", "puremove"],
+        self.assertEqual(["driftguards", "nosync", "sbt", "identity", "puremove"],
                          self.listed("--checks-only", f"{self.base}..{head}"))
 
     def test_fast_only_keeps_the_fast_checks(self):
@@ -103,7 +103,7 @@ class GateTest(PushCase):
 
     def test_green_lets_a_production_commit_through(self):
         done = self.push("a change", GH_MAIN=f"[{GREEN}]", GH_IMC=f"[{GREEN}]")
-        self.assertEqual((0, ["sbt"]), (done.code, lines(done.stdout)), done.output)
+        self.assertEqual((0, ["nosync", "sbt"]), (done.code, lines(done.stdout)), done.output)
 
     def test_red_refuses_an_undeclared_production_commit(self):
         done = self.push("a change", GH_MAIN=f"[{RED}]")

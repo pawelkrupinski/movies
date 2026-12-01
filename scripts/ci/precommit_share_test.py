@@ -69,9 +69,9 @@ class PrecommitShareTest(cli_harness.ToolCase):
 
     def test_an_identity_change_leaves_identity_to_its_own_jobs(self) -> None:
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("driftguards sbt itrest itidentity", self.checks("rest"))
+        self.assertEqual("driftguards nosync sbt itrest itidentity", self.checks("rest"))
         self.assertEqual("identity", self.checks("identity"))
-        self.assertEqual("driftguards sbt identity", self.checks("plan"))
+        self.assertEqual("driftguards nosync sbt identity", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
                          "PREPUSH_ELSEWHERE=identity", self.env_of("rest"))
         self.assertTrue(self.env_of("identity").endswith("PREPUSH_ONLY=identity"))
