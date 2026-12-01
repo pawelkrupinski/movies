@@ -4,10 +4,10 @@ import models.{FilmId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
-/** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its lock,
+/** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its writer,
  *  its source rows, its per-row projection, and the memo of what it last wrote — which a sweep reads and corrects,
  *  since the read model, not the memo, is the truth. Every method but the stores, `exclusively` and `partition`
- *  expects the lock held. A [[ReadModelProjector]]'s `projection`. */
+ *  runs inside `exclusively`. A [[ReadModelProjector]]'s `projection`. */
 trait SweptProjection {
   /** The source store the projection reads. */
   def movieRepository: MovieRepositoryReader & MovieChangeFeed
@@ -22,7 +22,7 @@ trait SweptProjection {
   def clock: java.time.Clock
   /** Caller holds the lock. Tell `listener`, from now on, of each change the projector applies. */
   private[readmodel] def reportTo(listener: SweptProjection.Listener): Unit
-  /** Run `body` under the projection lock: every change-stream apply waits for it. */
+  /** Run `body` on the projection's one writer, and wait for it: a change-stream apply runs before or after it, never beside. */
   def exclusively[A](body: => A): A
   /** The row split into its cards' display-title groups, under the repository's title rules. */
   def partition(row: StoredMovieRecord)(using LatestTitleYear): ReadModelProjection.Partition

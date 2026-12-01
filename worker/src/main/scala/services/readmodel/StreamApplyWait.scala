@@ -7,9 +7,9 @@ import scala.concurrent.duration.{Duration, FiniteDuration}
 import tools.ChangeStreamLiveness
 
 /** How a prune sweep's heal verdict ([[SweepVerdict]]) waits for the change stream to apply what it
- *  had in flight when the sweep let go of the projection lock. */
+ *  had in flight when the sweep was done. */
 object StreamApplyWait {
-  /** How long a write that landed while a sweep held the lock may take to be DELIVERED by its
+  /** How long a write that landed while a sweep ran may take to be DELIVERED by its
    *  cursor, before the wait below can see it queued. */
   private val InFlightDeliveryGrace = Duration(2000L, TimeUnit.MILLISECONDS)
   /** The longest a sweep's heal verdict waits for the stream's apply thread to catch up: past the
@@ -26,7 +26,7 @@ object StreamApplyWait {
   /** The wait on blocking sleeps — what a sweeper built bare (a spec) waits with. */
   val Blocking: SweptProjection => Unit = sleeping(tools.Sleep.Blocking)
 
-  /** Let the change stream apply what it had in flight when a sweep let go of the lock: wait out
+  /** Let the change stream apply what it had in flight when a sweep was done: wait out
    *  the delivery of a write that landed during the sweep, then until every event handed to the
    *  apply thread by then has been applied, or the timeout — an apply thread that far behind is
    *  `ChangeStreamApplyLagging`'s business, and a heal it leaves unapplied counts. No cursor

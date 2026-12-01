@@ -13,7 +13,7 @@ import scala.collection.mutable
  * does not start with its card (none the projector writes, but a stored legacy row could) is
  * kept whole behind [[Whole]], so every id reads back exactly as it was put.
  *
- * Not thread-safe: the projector touches it only under its own lock.
+ * Not thread-safe: the projector touches it only on its own writer.
  */
 private[readmodel] final class ScreeningMemo {
   import ScreeningMemo.Whole

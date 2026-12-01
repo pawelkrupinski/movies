@@ -7,8 +7,8 @@ import models.ResolvedMovie
 /**
  * What this process knows it has written to the read model, per card, per screenings row and per source row: the
  * [[ReadModelProjector]]'s memo, which its per-row projection diffs against so only what changed is written, which it
- * seeds from the read model at boot and teaches the boot hydrate's lessons, and which every reader and writer
- * of it holds [[lock]] for (the change-stream callback, the sweeper's passes and the boot alike).
+ * seeds from the read model at boot and teaches the boot hydrate's lessons, and which only its one writer ([[exclusively]]) reads and
+ * writes (the change-stream callback, the sweeper's passes and the boot alike hand it their work).
  */
 private[readmodel] final class ProjectionMemo {
   // Diff state for minimal writes: the CONTENT HASH of the last-projected document per
@@ -56,18 +56,22 @@ private[readmodel] final class ProjectionMemo {
   val lastGroups     = mutable.Map.empty[String, RowGroups]
   // Whether the boot seed has run: [[learnFrom]] vouches venue rows against it.
   @volatile var seeded = false
-  // Held by every reader and writer of this memo.
-  val lock           = new AnyRef
+  // The memo's one writer: every reader and writer of it runs its work here, one task at a time, no monitor held --
+  // a caller waits only for its own task, whichever thread runs it.
+  private val serial = new tools.SerialRunner
+
+  /** Run `body` on this memo's one writer and wait for it -- reentrant on the writer's own thread. */
+  def exclusively[A](body: => A): A = serial.run(body)
 
   /** Whether the read model serves card `id`: this process wrote it with screenings (or seeded it
-   *  so — `lastMovie` and `lastScreenings` are seeded from the read model). Caller holds `lock`. */
+   *  so — `lastMovie` and `lastScreenings` are seeded from the read model). Run on its `writer`. */
   def served(id: String): Boolean = lastMovie.contains(id) && lastScreenings.holdsAny(id)
 
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
   def phantomsOf(rowId: String, metadataHash: Int): Set[String] =
     healedClean.get(rowId).collect { case (hash, phantoms) if hash == metadataHash => phantoms }.getOrElse(Set.empty)
 
-  /** Keep only the source rows `live` names (the prune's eviction of rows gone). Caller holds `lock`. */
+  /** Keep only the source rows `live` names (the prune's eviction of rows gone). Run on its `writer`. */
   def retainRows(live: String => Boolean): Unit = {
     lastMetadata.filterInPlace((rowKey, _) => live(rowKey))
     lastCardsByRow.filterInPlace((rowKey, _) => live(rowKey))
@@ -82,7 +86,7 @@ private[readmodel] final class ProjectionMemo {
    *  every deploy re-read the whole film (`projector_row_unprojected`: 78 of the US's 78 declines in
    *  half an hour, 2026-10-01). A venue row whose content differs is drift and stays unvouched — a
    *  change at its card is re-read whole, and the content check rewrites it. A row the stream has
-   *  projected meanwhile is left alone: it knows better. Caller holds `lock`. */
+   *  projected meanwhile is left alone: it knows better. Run on its `writer`. */
   def learnFrom(rowId: String, lesson: Lesson): Unit = if (!lastGroups.contains(rowId)) {
     lesson.cards.foreach { case (card, venues) =>
       val vouched = venues.flatMap { venue =>

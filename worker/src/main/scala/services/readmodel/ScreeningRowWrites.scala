@@ -5,8 +5,8 @@ import models.CityScreening
 /**
  * The screenings half of the [[ReadModelProjector]]'s writes: which of a card's venue rows to build — only those whose
  * inputs moved since their row was written — and the diff of the rows built against what [[ScreeningMemo]] remembers
- * writing, so only the rows that changed are upserted and only the rows gone are deleted. Its caller holds the memo's
- * lock.
+ * writing, so only the rows that changed are upserted and only the rows gone are deleted. Its caller runs on the memo's
+ * writer.
  */
 private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metrics: ReadModelProjectionMetrics, lastScreenings: ScreeningMemo) {
   import ReadModelProjectionMetrics.{Op, Target}

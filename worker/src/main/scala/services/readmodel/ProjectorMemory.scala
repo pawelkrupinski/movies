@@ -3,7 +3,7 @@ package services.readmodel
 import models.{CityScreening, ResolvedMovie}
 
 // What the projector remembers between projections, and the working state of one of
-// [[ReadModelSweeper]]'s passes — the value types both keep under the projector's lock.
+// [[ReadModelSweeper]]'s passes — the value types both keep on the projector's writer.
 
 /** What the projector remembers about a written screenings row: the hash of the row
  *  itself (`output`, the minimal-write diff) and of the inputs it was built from

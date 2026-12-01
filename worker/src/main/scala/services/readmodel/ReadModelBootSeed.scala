@@ -5,7 +5,7 @@ import services.evidence.LatestTitleYear
 
 /** THE BOOT SEED of a [[ReadModelProjector]]'s memo: what this process takes as already written from the read model
  *  ([[fromReadModel]]), and the corpus's rows learnt, from the boot hydrate's read ([[learnAtBoot]]) or a read of its
- *  own ([[learnFromCorpus]]). Each runs under the projection's lock, the change stream's applies waiting on it.
+ *  own ([[learnFromCorpus]]). Each runs on the projection's writer, the change stream's applies queued behind it.
  *  [[ReadModelBoot]] decides when; the projector then diffs every projection against what this seeded.
  *
  *  Built over a projector ([[ReadModelBootSeed.apply]]): it fills that projector's own memo and card store. */
@@ -46,7 +46,7 @@ final class ReadModelBootSeed private[readmodel] (
 
   /** Learn every ready row from a read of the corpus with its showtimes — what [[learnAtBoot]] takes from the
    *  hydrate's read, when the boot had none to hand over (it failed, or its derivation ran past its wait). One row at
-   *  a time under the lock, so the change stream's applies interleave; a change at a row not learned yet meanwhile is
+   *  a time on the writer, so the change stream's applies interleave; a change at a row not learned yet meanwhile is
    *  re-read whole, as it would be anyway. */
   private[readmodel] def learnFromCorpus(): Unit = {
     given LatestTitleYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")

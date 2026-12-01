@@ -42,8 +42,9 @@ import services.movies.{MovieChangeFeed, MovieRepositoryReader}
  * sees the metadata first; the web join also tolerates the reverse order, so
  * neither side depends on it.
  *
- * The change-stream callback and the sweeper's passes are serialised by one lock (its [[ProjectionMemo]]'s),
- * so the in-memory last-projection state needs no further synchronisation. A change passes three stages: this class
+ * The change-stream callback and the sweeper's passes are serialised by one writer (its [[ProjectionMemo]]'s, a
+ * [[tools.SerialRunner]]: each runs its work there and waits for it, no monitor held), so the in-memory
+ * last-projection state needs no further synchronisation. A change passes three stages: this class
  * decides which of a row's cards stand and which go; its [[CardProjection]] projects the row's cards and plans their
  * screenings rows; its [[ShareCardGate]] holds a brand-new card back for its share card; its [[CardStore]] writes what
  * stands and removes what goes. At boot its memo is seeded from the read model and learns the corpus's rows
@@ -63,7 +64,7 @@ class ReadModelProjector private[readmodel] (
   shareCardGate:   ShareCardGate,
   clock:           java.time.Clock,
   stopwatch:       tools.Stopwatch,
-  // What this process knows it has written: the diff state of every projection, and the lock serialising them.
+  // What this process knows it has written: the diff state of every projection, and the writer serialising them.
   private[readmodel] val memo: ProjectionMemo,
   // The stages a row's change passes through: its cards projected, then written.
   cardProjection:  CardProjection,
@@ -77,13 +78,13 @@ class ReadModelProjector private[readmodel] (
 
   import ReadModelProjectionMetrics.{ProjectTrigger, RetireReason}
 
-  import memo.{healedClean, lastCardsByRow, lastGroups, lastMovie, lastScreenings, lock}
+  import memo.{healedClean, lastCardsByRow, lastGroups, lastMovie, lastScreenings, exclusively}
 
   // The sweeper over [[projection]], when one is: what this projector tells it of each change it applies,
-  // read and replaced under `lock` only.
+  // read and replaced on the memo's writer only.
   private var sweep: SweptProjection.Listener = SweptProjection.Listener.none
 
-  /** What a [[ReadModelSweeper]] drives — this projector's stores, its lock, its per-row projection
+  /** What a [[ReadModelSweeper]] drives — this projector's stores, its writer, its per-row projection
    *  and its memo. The composition root builds the sweeper over it; a projector constructs none. */
   val projection: SweptProjection = new SweptProjection {
     def movieRepository: MovieRepositoryReader & MovieChangeFeed = ReadModelProjector.this.movieRepository
@@ -94,8 +95,8 @@ class ReadModelProjector private[readmodel] (
     def reader: ReadModelReader = ReadModelProjector.this.reader
     def metrics: ReadModelProjectionMetrics = ReadModelProjector.this.metrics
     def clock: java.time.Clock = ReadModelProjector.this.clock
-    private[readmodel] def reportTo(listener: SweptProjection.Listener): Unit = sweep = listener
-    def exclusively[A](body: => A): A = lock.synchronized(body)
+    private[readmodel] def reportTo(listener: SweptProjection.Listener): Unit = exclusively { sweep = listener }
+    def exclusively[A](body: => A): A = memo.exclusively(body)
     def partition(row: StoredMovieRecord)(using LatestTitleYear): ReadModelProjection.Partition = ReadModelProjection.partition(row, normalizer)
     def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.project(partition, trigger)
     def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.projectRow(row, trigger)
@@ -115,7 +116,7 @@ class ReadModelProjector private[readmodel] (
 
   /** Apply one source-row change from the change stream. */
   def onMovieUpsert(stored: StoredMovieRecord): Unit =
-    lock.synchronized {
+    exclusively {
       given LatestTitleYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
       sweep.noteApplied(stored.id.value)
       projectRow(stored, ProjectTrigger.Stream)
@@ -138,7 +139,7 @@ class ReadModelProjector private[readmodel] (
    *    - a card is held or unpublished.
    *  Card metadata never reads showtimes ([[ReadModelProjection.metadataHash]]), so a showtime-only
    *  change leaves every card as it is. */
-  def onVenueSlots(venues: services.movies.VenueSlots): services.movies.VenueVerdict = lock.synchronized {
+  def onVenueSlots(venues: services.movies.VenueSlots): services.movies.VenueVerdict = exclusively {
     val rowId = venues.filmId.value
     VenuePlans.plan(lastGroups.get(rowId), venues, normalizer.sanitize, lastScreenings.contains,
                     held = shareCardGate.holds, published = lastMovie.contains) match {
@@ -154,7 +155,7 @@ class ReadModelProjector private[readmodel] (
   /** A row deleted or merged away: every card it produced goes with it, now — not at the
    *  next prune. The cards are what this process remembers producing for the row, plus
    *  anything in the read model under the row's id (a card a previous process wrote). */
-  def onMovieDelete(id: models.FilmId): Unit = lock.synchronized {
+  def onMovieDelete(id: models.FilmId): Unit = exclusively {
     sweep.noteApplied(id.value)
     val remembered = lastCardsByRow.getOrElse(id.value, Set.empty)
     val underId    = lastMovie.keysIterator.filter(card => card == id.value || card.startsWith(id.value + "~")).toSet
@@ -164,11 +165,11 @@ class ReadModelProjector private[readmodel] (
     ()
   }
 
-  /** Caller holds `lock`. [[project]] a row read whole. */
+  /** On the memo's `writer`. [[project]] a row read whole. */
   private def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int =
     project(ReadModelProjection.partition(row, normalizer), trigger)
 
-  // Caller holds `lock`. Project the row and write only what changed, movie
+  // On the memo's `writer`. Project the row and write only what changed, movie
   // document before screenings. A row whose enrichment hasn't concluded
   // (`readyToProject` false) is held back — publishing the pre-enrichment,
   // yearless row is exactly what creates the duplicate `foo|` + `foo|2025`
@@ -204,7 +205,7 @@ class ReadModelProjector private[readmodel] (
     written
   }
 
-  /** Caller holds `lock`. A row that lost its readiness takes its cards with it (the prune would, later). */
+  /** On the memo's `writer`. A row that lost its readiness takes its cards with it (the prune would, later). */
   private def retireUnready(rowId: String): Unit = {
     lastGroups.remove(rowId)
     healedClean.remove(rowId)
@@ -212,7 +213,7 @@ class ReadModelProjector private[readmodel] (
     shareCardGate.dropHoldsNotProducedBy(rowId, Set.empty)
   }
 
-  /** Caller holds `lock`. Project a ready row's cards and plan their screenings rows, remembering its
+  /** On the memo's `writer`. Project a ready row's cards and plan their screenings rows, remembering its
    *  title groups and dropping the holds on cards it no longer produces. */
   private def planRow(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Seq[(ResolvedMovie, Seq[PlannedScreening])] = {
     val rowId     = partition.stored.id.value
@@ -224,7 +225,7 @@ class ReadModelProjector private[readmodel] (
     variants
   }
 
-  /** Caller holds `lock`. A variant card this row produced last time and no longer does — its
+  /** On the memo's `writer`. A variant card this row produced last time and no longer does — its
    *  decorated listing vanished — is retired here, by the path that knows, not by the prune. A card
    *  still held by the first-publish gate was never produced. A card held back while its unserved
    *  document stands (see [[ShareCardGate.admit]]) is not gone either. */
@@ -242,7 +243,7 @@ class ReadModelProjector private[readmodel] (
   /** Re-project the row behind card `filmId` so its document picks up the share-card store's
    *  current state — what the renderer calls once a card is written, which is also what
    *  publishes a card the first-publish gate was holding. */
-  def refreshShareCard(filmId: String): Unit = lock.synchronized {
+  def refreshShareCard(filmId: String): Unit = exclusively {
     given LatestTitleYear = LatestTitleYear.of(clock)
     val row = shareCardGate.heldRow(filmId).getOrElse(filmId.takeWhile(_ != '~'))
     // A card held for its share card and published by the render landing is in flight like a
@@ -253,7 +254,7 @@ class ReadModelProjector private[readmodel] (
 
   /** End the hold on card `filmId` now — its card can't be made (every poster failed for good) —
    *  and publish it with the fallback. */
-  def releaseShareCardHold(filmId: String): Unit = lock.synchronized {
+  def releaseShareCardHold(filmId: String): Unit = exclusively {
     val now = clock.instant()
     given LatestTitleYear = LatestTitleYear.at(now)
     shareCardGate.expireNow(filmId, now.toEpochMilli).foreach { row =>
@@ -274,7 +275,7 @@ class ReadModelProjector private[readmodel] (
   /** Publish every expired hold whose row reads, drop the ones whose row is GONE, and keep —
    *  returning — the ones whose row could not be READ. That last case used to count as gone:
    *  the hold was dropped, and the card was never published. */
-  private def releaseExpired()(using LatestTitleYear): Set[String] = lock.synchronized {
+  private def releaseExpired()(using LatestTitleYear): Set[String] = exclusively {
     val now  = clock.millis()
     val rows = shareCardGate.expiredRows(now)
     rows.filter { row =>
@@ -286,15 +287,15 @@ class ReadModelProjector private[readmodel] (
   }
 
   /** Test seam: the cards the first-publish gate is holding. */
-  private[readmodel] def heldCards: Set[String] = lock.synchronized(shareCardGate.heldCards)
+  private[readmodel] def heldCards: Set[String] = exclusively(shareCardGate.heldCards)
 
-  /** Caller holds `lock`. Remove one card and its screenings on the change-stream path. */
+  /** On the memo's `writer`. Remove one card and its screenings on the change-stream path. */
   private def retireCard(cardId: String, reason: String): Unit = {
     cardStore.remove(cardId, audit = s"stream-$reason")
     metrics.recordCardRetired(reason)
   }
 
-  /** Caller holds `lock`. Re-project the CARDS of a row read without its showtimes, and rewrite
+  /** On the memo's `writer`. Re-project the CARDS of a row read without its showtimes, and rewrite
    *  each one the read model already serves that came out different. A card never reads a
    *  showtime (`ReadModelProjection.metadataHash`), so these are the cards [[project]] would write
    *  from the whole row. Everything that does depend on the showtimes is left to the paths that
@@ -308,7 +309,7 @@ class ReadModelProjector private[readmodel] (
       .count(projected => cardStore.rewrite(shareCardGate.withShareCard(projected)))
   }
 
-  /** Caller holds `lock`. Re-project a row whose cards under `absentCards` and whose
+  /** On the memo's `writer`. Re-project a row whose cards under `absentCards` and whose
    *  screenings rows under `absentVenues` are known to be missing from the read model —
    *  read whole, since the slots-only scans that find them carry no showtimes. What this
    *  process remembers about them is dropped first: the memo says "already written", the
@@ -317,7 +318,7 @@ class ReadModelProjector private[readmodel] (
    *
    *  True only when the projection wrote one of the ids that were MISSING — the repair a
    *  heal is. Any other write is a change the change stream has not applied yet: the heal
-   *  reads the row whole and writes whatever differs, and while the sweep holds `lock` every
+   *  reads the row whole and writes whatever differs, and while the heal holds the writer every
    *  event is queued behind it. Counting those called the 2026-09-23 US sweep's pending
    *  showtime changes heals, and paged `ReadModelHealsRecurring` for a stream that was fine.
    *

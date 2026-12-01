@@ -20,24 +20,24 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
   // only a row the stream does not then apply itself drifted (`verdictOnSweep`).
   private val sweepDrift = scala.collection.mutable.Buffer.empty[RowDrift]
 
-  /** Caller holds the projection lock. The change stream applied (or deleted) `rowId`: a heal or a
+  /** On the projection's writer. The change stream applied (or deleted) `rowId`: a heal or a
    *  rewrite of it by the running sweep was in flight, not missed (`verdictOnSweep`). */
   def noteApplied(rowId: String): Unit = appliedSinceSweep.foreach(_ += rowId)
 
-  /** Caller holds the projection lock. The content check rewrote a row that disagreed with its
+  /** On the projection's writer. The content check rewrote a row that disagreed with its
    *  source: a drift candidate for the sweep's verdict. */
   def noteDrift(row: RowDrift): Unit = sweepDrift += row
 
-  /** Caller holds the projection. Whether the stream applied (or deleted) `rowId` since the running prune sweep began. */
+  /** On the projection's writer. Whether the stream applied (or deleted) `rowId` since the running prune sweep began. */
   def stirred(rowId: String): Boolean = appliedSinceSweep.exists(_(rowId))
 
-  /** Caller holds the projection lock. A prune sweep starts: hear from now on what the stream applies. */
+  /** On the projection's writer. A prune sweep starts: hear from now on what the stream applies. */
   def begin(): Unit = { appliedSinceSweep = Some(scala.collection.mutable.Set.empty); sweepDrift.clear() }
 
-  /** Caller holds the projection lock. The sweep threw: hear no more until the next begins. */
+  /** On the projection's writer. The sweep threw: hear no more until the next begins. */
   def abandon(): Unit = appliedSinceSweep = None
 
-  /** Caller holds the projection lock. The rows the running sweep's content check rewrote. */
+  /** On the projection's writer. The rows the running sweep's content check rewrote. */
   def rewritten: Seq[RowDrift] = sweepDrift.toSeq
 
   /** Which of the rows a prune sweep healed, or its content check rewrote, were MISSES — the rest

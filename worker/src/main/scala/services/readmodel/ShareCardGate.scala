@@ -18,7 +18,7 @@ import settings.ShareCardFirstHold
  *
  * What the gate does NOT decide is whether a card is served — that is the projector's memo of what it
  * wrote — nor when to re-project a row: it answers which rows' holds ran out ([[expiredRows]]), and the
- * projector projects them. Not thread-safe: its one owner, the projector, calls it under its lock.
+ * projector projects them. Not thread-safe: its one owner, the projector, calls it on its writer.
  */
 final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirstHold) extends Logging {
 

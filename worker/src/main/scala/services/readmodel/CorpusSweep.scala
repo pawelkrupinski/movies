@@ -147,7 +147,7 @@ private[readmodel] final class CorpusSweep(
       }
     }
 
-  /** Caller holds the projection. Heal a row one of whose cards or venues the baseline lacks. */
+  /** On the projection's writer. Heal a row one of whose cards or venues the baseline lacks. */
   private def healIfMissing(row: StoredMovieRecord, partition: ReadModelProjection.Partition, ids: Seq[String], kind: String,
                             baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit = {
     val metadataHash = ReadModelProjection.metadataHash(row)

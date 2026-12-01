@@ -8,7 +8,7 @@ import models.ResolvedMovie
  * gate hears of it; a card is remembered only once its screenings are written too. The [[ReadModelProjector]] decides
  * what a row's cards are and which go; this keeps the store and the memo in step with each decision.
  *
- * Every method expects the projection lock held.
+ * Every method runs on the projection's writer.
  */
 private[readmodel] final class CardStore(
   writer:        ReadModelWriter,

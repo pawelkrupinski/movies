@@ -7,7 +7,7 @@ import models.ResolvedMovie
  * both ways (wall clock and thread CPU), its card metadata REUSED while the row's metadata inputs stand. What is
  * written of it, and which cards go, is the [[ReadModelProjector]]'s to decide and the [[CardStore]]'s to write.
  *
- * Every method expects the projection lock held: the reuse memo is the projection's ([[ProjectionMemo.lastMetadata]]).
+ * Every method runs on the projection's writer: the reuse memo is the projection's ([[ProjectionMemo.lastMetadata]]).
  */
 private[readmodel] final class CardProjection(
   memo:          ProjectionMemo,

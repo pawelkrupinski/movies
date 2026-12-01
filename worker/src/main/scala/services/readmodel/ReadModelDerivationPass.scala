@@ -14,7 +14,7 @@ import tools.TickRun
  *  hands this pass a walk over the rows it saw ([[armIfUnchecked]]); the pass compares this code's
  *  derivation ([[ReadModelDerivation.current]]) with the one the store recorded and, when they
  *  differ, walks the same 48 content slices over every one of them — one slice per tick ([[advance]]), each
- *  under the lock only for its own rows, so the change stream keeps flowing and Mongo takes a
+ *  on the writer a row at a time, so the change stream keeps flowing and Mongo takes a
  *  slice's reads at a time: the whole corpus in 8 minutes, inside the content audit's
  *  15-minute re-check. Diff-based like every projection, so only cards that moved are written.
  *  When only card fields moved it reads each row slots-only and re-projects its cards alone.
