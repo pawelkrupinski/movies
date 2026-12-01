@@ -202,7 +202,8 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
       "stored"      -> Read("the verdicts: the cache this key keeps"),
       "changes"     -> Inert("which answers were filed: when to read a receipt again, never what it decides"),
       "askNow"      -> Inert("asking, inline"),
-      "tmdbReads"   -> Inert("which TMDB filings reach the stage: when to read a take again, never what it decides"))
+      "tmdbReads"   -> Inert("which TMDB filings reach the stage: when to read a take again, never what it decides"),
+      "searchFilings" -> Inert("the shadow of per-search filing ids: counts which receipts they would reach, decides nothing"))
   }
 
   /** Each of the agreement stage's own parameters, and how it can move a verdict. */

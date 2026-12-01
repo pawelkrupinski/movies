@@ -12,7 +12,6 @@ import services.titles.TitleNormalizer
 import services.tmdb.{FamilyAnswerStore, FiledAnswerFeed, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import tools.CommandLine
 
-import java.time.Instant
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
@@ -46,13 +45,15 @@ object AgreementSearchFilingCost {
     val ticks   = parsed.requiredInt("ticks")
     val country = Country.all.find(_.code == code).getOrElse(sys.error(s"no country $code"))
     val client  = MongoClient("mongodb://127.0.0.1:28017/?directConnection=true")
-    try measure(client, country, ticks, shadowed = !parsed.flag("no-shadow")) finally client.close()
+    // the program's one wall clock: the mirror's moment it measures
+    val clock   = java.time.Clock.systemUTC()
+    try measure(client, country, ticks, clock, shadowed = !parsed.flag("no-shadow")) finally client.close()
   }
 
-  private def measure(client: MongoClient, country: Country, ticks: Int, shadowed: Boolean): Unit = {
+  private def measure(client: MongoClient, country: Country, ticks: Int, clock: java.time.Clock, shadowed: Boolean): Unit = {
     val db         = client.getDatabase(settings.MongoMirror.databaseFor(country.mongoDb))
     val normalizer = TitleNormalizer.forCountry(country)
-    val world      = MirrorWorld.at(db, country, Instant.now(), normalizer)
+    val world      = MirrorWorld.at(db, country, clock.instant(), normalizer)
     val mirror     = new WhatIfAnswers.Memoised(world.documents, WhatIfResolve.Pause)
     mirror.warm(TmdbKind.Family, Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
       .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), 5.minutes)

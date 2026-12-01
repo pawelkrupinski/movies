@@ -165,7 +165,9 @@ object PerformanceBudgets {
 
   /** `SearchFilingShadowSpec`: the heap the agreement stage's index of what each TMDB search read holds
    *  (docs/design/search-filing-ids.md, section 3, the memory-budget rule) at the largest country's size: UK's ~40k
-   *  (document, search) pairs, 7,000 searches each reading its root and five of 10,000 films. Estimated at <= 150 bytes a
-   *  pair, so <= 6 MB; [[tools.costs.HeapMeter]] reads it after full collections. */
-  val AgreementSearchIndexHeap = ceiling("agreement search index, 40k (document, search) pairs held", limit = mb(6))
+   *  (document, search) pairs, 7,000 searches each reading its root and five of 10,000 films. Held by what BUILDING it
+   *  allocates on the spec's thread, an upper bound of what it holds that no other spec in the JVM moves: 11.96 MB
+   *  (2026-12-01; a used-heap reading after collections put what it holds at 3.6 MB alone, ~90 bytes a pair, under the
+   *  design's 6 MB, but read 6.7 MB beside the other specs). The ceiling sits past a laptop's spread. */
+  val AgreementSearchIndexHeap = ceiling("agreement search index, 40k (document, search) pairs built", limit = mb(14))
 }

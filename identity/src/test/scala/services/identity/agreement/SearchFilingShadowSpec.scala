@@ -92,11 +92,13 @@ class SearchFilingShadowSpec extends AnyFlatSpec with Matchers {
     val searches = IndexedSeq.tabulate(7000) { i =>
       Question.Candidate(CandidateQuery.Title(s"title number $i")) -> (s"tmdb_queries:movie|en-GB|title number $i" +: Seq.fill(5)(films(random.nextInt(films.size))))
     }
-    // each read names its document afresh, as the store builds its key on every read: the index keeps one string a document
-    val (index, bytes) = tools.costs.HeapMeter.retained {
-      val reads = new ObservationReads
+    // each read names its document afresh, as the store builds its key on every read: the index keeps one string a
+    // document. What building it allocates on this thread bounds what it holds from above, and reads alike whatever else
+    // the test JVM does meanwhile (a used-heap reading after collections did not: 3.6 MB alone, 6.7 MB beside the other specs)
+    var index: ObservationReads = null
+    val bytes = tools.costs.AllocationMeter.medianFrom(warmups = 2, runs = 3)(new ObservationReads) { reads =>
       searches.foreach { case (question, documents) => reads.asking(question)(documents.foreach(document => reads.read(new String(document)))) }
-      reads
+      index = reads
     }
     index.keys should be > 15000
     info(tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.render(bytes))

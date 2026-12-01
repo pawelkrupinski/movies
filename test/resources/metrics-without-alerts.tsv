@@ -60,6 +60,7 @@ kinowo_worker_identity_agreement_enqueued	dashboard only: agreement-stage throug
 kinowo_worker_identity_agreement_inline_ask_seconds	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
 kinowo_worker_identity_agreement_open_questions	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
 kinowo_worker_identity_agreement_resolves	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
+kinowo_worker_identity_agreement_search_filings	TODO alert? a stage-1 shadow (docs/design/search-filing-ids.md): missed must read 0 for a week in every country before stage 2; read by hand meanwhile, its alert row added once proven (the design's stage 1) or the counter dropped with stage 3	identity
 kinowo_worker_identity_agreement_seconds	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
 kinowo_worker_identity_agreement_taken	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
 kinowo_worker_identity_agreement_validated	dashboard only: agreement-stage throughput and timing; its outcomes are alerted via identity_agreement_clusters and agreement_phase_seconds	identity
