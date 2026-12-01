@@ -149,6 +149,10 @@ final class IdentityProjection(
   suspects:    (Resolution, Seq[Listing]) => Unit = (_, _) => ()
 ) extends Logging {
   private val mapping = new FilmIdMapping(filmIds)
+  /** The projection's one writer: one projection at a time, in the order asked (the trigger's, the reconcile's, an
+   *  operator's settle), each caller waiting on its own run's answer — no monitor held across a projection's minutes of
+   *  archive reads, resolve and Mongo writes. Every `var` below is the writer's alone. */
+  private val projecting = new tools.SerialRunner
   private var consecutiveShrinks = 0
 
   /** That the last projection wrote everything it planned, and the FilmId map's size once it had. */
@@ -174,11 +178,11 @@ final class IdentityProjection(
   @volatile private var lastTaken: Option[IdentityProjection.Projected] = None
   def lastProjected: Option[IdentityProjection.Projected] = lastTaken
   /** The kept index over `counters`: what a spec holds to the index built afresh from the same corpus. */
-  private[services] def keptIndex(counters: FilmIdCounters): ProjectionIndex = synchronized(scoping.keptIndex(counters))
+  private[services] def keptIndex(counters: FilmIdCounters): ProjectionIndex = projecting.run(scoping.keptIndex(counters))
 
   /** One projection — of the corpus `whole` when asked, as the hourly reconciliation is, else of what moved. Throws only
    *  what reading its inputs throws. */
-  def tick(whole: Boolean = false): ProjectionTick = synchronized {
+  def tick(whole: Boolean = false): ProjectionTick = projecting.run {
     started = true
     project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
   }
@@ -189,7 +193,7 @@ final class IdentityProjection(
   /** A projection of what moved since the last, run as the identity model takes this worker's scrapes in rather than on
    *  the period: its listings read only where this worker's own scrapes moved them ([[changedListings]]), and never the
    *  whole corpus's reconcile or the slot fingerprints' record, which stay with the periodic [[tick]]. */
-  def tickChanged(): Option[ProjectionTick] = synchronized {
+  def tickChanged(): Option[ProjectionTick] = projecting.run {
     // With nothing written to build on — a projection refused, failed or declined a write — the next one reads and
     // projects the whole corpus. Until the period has asked for its first, that is the boot's, which waits its turn.
     if (last.isDefined) Some(project(IdentityProjection.Mode.Changed))
@@ -206,7 +210,7 @@ final class IdentityProjection(
 
   /** One projection, every line it logs on this thread carrying its id (`projection_id`, the clock's instant at its start),
    *  mode and trigger ([[ProjectionTriggers.next]]) — what ties a tick's take changes, summary and warnings together in VictoriaLogs. */
-  private def project(mode: IdentityProjection.Mode): ProjectionTick = synchronized {
+  private def project(mode: IdentityProjection.Mode): ProjectionTick = {
     trigger = triggers.next(mode)
     // The projection's one read of the clock (CLAUDE.md, "Read once"): its id, its guard's instant and the latest year
     // its titles are read under.

@@ -309,4 +309,29 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     between should not be w.whole
     w.project() shouldBe ((w.whole, 1))                        // the stamps see it
   }
+
+  // A projection's listing read held the intake's monitor across both archives' reads (the concurrency review's L8), and
+  // the model's take-up waited on it for its boot seed: a take-up never waits on a projection's archive reads.
+  "the identity model's take-up" should "answer while a projection's listing read is still reading the archives" in {
+    val entered, release = new java.util.concurrent.CountDownLatch(1)
+    val first = new java.util.concurrent.atomic.AtomicBoolean(true)
+    val accepted = new Counting {
+      override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome = {
+        if (first.getAndSet(false)) { entered.countDown(); release.await() }
+        super.scanLean(keep, keepsDays)(consume)
+      }
+    }
+    val archive = new Counting
+    archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
+    val intake = intakeOver(accepted, archive)
+    val projection = new java.util.concurrent.CompletableFuture[Seq[ProjectedListing]]()
+    val reader = new Thread(() => { projection.complete(intake.projectedByVenue(live).flatMap(_._2)); () }, "projection read")
+    reader.setDaemon(true)
+    reader.start()
+    entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    val takenUp = tools.Answered.at("the take-up's archive read")(intake.identities(live))
+    release.countDown()
+    takenUp.flatMap(_._2).map(_.movie.title) shouldBe Seq("Lalka")
+    projection.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).map(_.listing.title) shouldBe Seq("Lalka")
+  }
 }

@@ -63,15 +63,20 @@ final class IdentityListingIntake(
     // has read for itself, the rows are kept for it too ([[Held.seed]]), and its first read is by stamp, re-reading
     // only what moved since. Read twice, the boot decoded the archives twice within seconds (worker-us: ~100k
     // listings each time, beside the model's take-up).
-    val boot = heldLock.synchronized(calls == 0)
+    // The seed is projected here and handed to the held listings' one writer, never waited for: a take-up never waits
+    // on a projection's archive reads. Run after the projection's first read, it finds `calls` moved and seeds nothing.
+    val boot = calls.get == 0
     val (accepted, archived) = (Vector.newBuilder[LeanListing], Vector.newBuilder[LeanListing])
     val listings = read(live, lean = true, onAccepted = if (boot) accepted += _ else _ => (), onArchived = if (boot) archived += _ else _ => ())
-    if (boot) heldLock.synchronized {
-      if (calls == 0 && listings.nonEmpty) {
-        def projectAll(rows: Seq[LeanListing]) = rows.map(row => row.cinema -> (row.at, project(row.cinema, row.films)))
-        heldAccepted.seed(projectAll(accepted.result()))
-        heldArchived.seed(projectAll(archived.result()))
-        calls = 1
+    if (boot && listings.nonEmpty) {
+      def projectAll(rows: Seq[LeanListing]) = rows.map(row => row.cinema -> (row.at, project(row.cinema, row.films)))
+      val (acceptedRows, archivedRows) = (projectAll(accepted.result()), projectAll(archived.result()))
+      heldWriter.submit {
+        if (calls.get == 0) {
+          heldAccepted.seed(acceptedRows)
+          heldArchived.seed(archivedRows)
+          calls.set(1)
+        }
       }
     }
     listings
@@ -91,9 +96,8 @@ final class IdentityListingIntake(
    *  By venue, each venue's listing the SAME object as last time while the venue was not read again — how the
    *  projection tells a venue that did not move from one that did without comparing their listings
    *  (`LiveProjectionIndex`). */
-  def projectedByVenue(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldLock.synchronized {
-    val read = if (calls % IdentityListingIntake.WholeReadEvery == 0) IdentityListingIntake.Read.Whole else IdentityListingIntake.Read.Stamped
-    calls += 1
+  def projectedByVenue(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldWriter.run {
+    val read = if (calls.getAndIncrement() % IdentityListingIntake.WholeReadEvery == 0) IdentityListingIntake.Read.Whole else IdentityListingIntake.Read.Stamped
     projectedBy(live, read)
   }
 
@@ -101,13 +105,13 @@ final class IdentityListingIntake(
    *  another roster object, and a venue it holds nothing of: no archive's stamps are read. What another process filed
    *  meanwhile is read by the next [[projectedByVenue]] — what a projection run on this intake's own scrapes, between
    *  two of those, reads its listings by. */
-  def projectedChanged(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldLock.synchronized {
+  def projectedChanged(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldWriter.run {
     projectedBy(live, IdentityListingIntake.Read.Changed)
   }
 
   private def projectedBy(live: Seq[Cinema], read: IdentityListingIntake.Read): Seq[(Cinema, Seq[ProjectedListing])] = {
     val wanted  = live.distinct.map(c => c.displayName -> c).toMap
-    val written = dirty.synchronized { val names = dirty.toSet; dirty.clear(); names }
+    val written = Iterator.continually(dirty.poll()).takeWhile(_ != null).toSet
     val acceptedNow = heldAccepted.refresh(accepted, wanted, written, read, project)
     val archivedNow = heldArchived.refresh(archive, wanted.filter { case (name, _) => !acceptedNow.contains(name) }, written, read, project)
     IdentityListingIntake.acceptedElseArchived(live, c => acceptedNow.get(c.displayName), c => archivedNow.get(c.displayName))
@@ -124,7 +128,7 @@ final class IdentityListingIntake(
    *  from every scrape, the projection held a second copy of every listing beside the model's (worker-us: 100k listings,
    *  their keys and catalogue ids) — and from a worker's first read, taken before the model reached the intake, until the
    *  whole read an hour later. A venue that takes one is another object, which the projection reads as unmoved by value. */
-  def adopt(held: Seq[Listing]): Unit = heldLock.synchronized {
+  def adopt(held: Seq[Listing]): Unit = heldWriter.run {
     // Only the venues not yet holding the model's objects throughout — those read since, and those with a listing the
     // model had not taken in — look the model's listings up: on a quiet tick, a few dozen keys, not a 100k-entry map.
     val wanted = (heldAccepted.unadopted ++ heldArchived.unadopted).toSet
@@ -135,12 +139,14 @@ final class IdentityListingIntake(
     }
   }
 
-  // The projection's held listings, by venue name, one set per archive; venues written since the last read.
-  private val heldLock     = new Object
+  // The projection's held listings, by venue name, one set per archive, and how many reads they have served: owned by
+  // their one writer (a projection's read or adopt, the boot's seed), never a monitor held across the archives' reads,
+  // which a take-up's seed waited behind. The venues written since the last read: what scrapes hand the next read.
+  private val heldWriter   = new tools.SerialRunner
   private val heldAccepted = new IdentityListingIntake.Held
   private val heldArchived = new IdentityListingIntake.Held
-  private val dirty        = scala.collection.mutable.Set.empty[String]
-  private var calls        = 0L
+  private val dirty        = new java.util.concurrent.ConcurrentLinkedQueue[String]
+  private val calls        = new java.util.concurrent.atomic.AtomicLong
 
   /** The rows each of `venues` publishes now, showtimes and all — what the projection builds a venue's slots from. */
   def rowsOf(venues: Set[Cinema]): Map[Cinema, Seq[CinemaMovie]] = listings(venues.toSeq).toMap
@@ -183,7 +189,7 @@ final class IdentityListingIntake(
     // Read the venue again at the next projection, whatever was recorded: a scrape archived at the instant of the
     // one before it — a pinned clock — moves no stamp, and the archive's copy is what a venue with no accepted
     // listing publishes.
-    dirty.synchronized { dirty += cinema.displayName; () }
+    dirty.add(cinema.displayName)
     // What the venue is taken to publish now — its accepted listing, or the archive's when the intake
     // kept none of its own — to whoever keeps a model of it (the identity model). Unrecorded, that is
     // still the listing just read: read again only when the archive's own rules decided what landed.
