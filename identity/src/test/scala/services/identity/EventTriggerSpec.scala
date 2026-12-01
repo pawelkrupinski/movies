@@ -97,4 +97,18 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     noException should be thrownBy { w.trigger.request(); w.trigger.retry(); w.trigger.once(1.second)(()) }
     w.runs shouldBe 0
   }
+
+  // A run that threw went into its future, and nothing ran it again until the next request (the concurrency review's P3).
+  it should "run again after the backoff when a run throws" in {
+    val w = new World
+    var failing = true
+    val trigger = new EventTrigger(() => { w.runs += 1; if (failing) throw new IllegalStateException("projection failed"); true },
+      MovieChangeStream.Debounce(30.seconds, 2.minutes), w.scheduler, w.clock)
+    trigger.request()
+    scala.util.Try(w.after(30))
+    w.runs shouldBe 1
+    failing = false
+    w.after(60)
+    w.runs shouldBe 2
+  }
 }

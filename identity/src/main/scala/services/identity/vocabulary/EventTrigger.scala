@@ -23,13 +23,14 @@ import services.movies.MovieChangeStream
  * arithmetic; this class keeps the bursts and schedules — the scheduler adapter (an `adapter scala` row of
  * test/resources/design-rules.tsv).
  */
-final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounce, scheduler: ScheduledExecutorService, clock: Clock) {
-  import EventTrigger.{RetryAfter, RetryAtMost}
+final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounce, scheduler: ScheduledExecutorService, clock: Clock)
+    extends play.api.Logging {
+  import EventTrigger.{Pending, RetryAfter, RetryAtMost, State}
 
-  private var pending: Option[ScheduledFuture[?]] = None
-  /** Each window's burst since the last run ([[EventBursts]]). */
-  private val bursts  = scala.collection.mutable.Map.empty[MovieChangeStream.Debounce, EventBursts.Burst]
-  private var backoff = RetryAfter
+  // The bursts and the backoff, one immutable value changed by compare-and-set; each change numbered, so of two
+  // schedules racing to be the pending run, the later-numbered stands and the other is cancelled -- never a monitor.
+  private val state   = new tools.AtomicState(State(Map.empty, RetryAfter, 0L))
+  private val pending = new java.util.concurrent.atomic.AtomicReference(Pending(0L, None))
 
   /** Run within `debounce` of now, with whatever else asks in the meantime. */
   def request(): Unit = request(debounce)
@@ -37,26 +38,34 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
   /** Run within `window` of now: each window gathers its own burst — pushed `window.quiet` past its last request, never
    *  past `window.cap` after its first — and the run is due when the soonest is, so a long window never postpones a
    *  short one (an agreement answer's, [[EventTrigger.Answer]], beside a scrape's). */
-  def request(window: MovieChangeStream.Debounce): Unit = synchronized {
+  def request(window: MovieChangeStream.Debounce): Unit = {
     val now = clock.millis()
-    bursts(window) = EventBursts.requested(bursts.get(window), window, now)
-    EventBursts.dueIn(bursts.values, now).foreach(schedule)
+    val (change, due) = state.modify { s =>
+      val bursts = s.bursts.updated(window, EventBursts.requested(s.bursts.get(window), window, now))
+      (s.copy(bursts = bursts, change = s.change + 1), (s.change + 1, EventBursts.dueIn(bursts.values, now)))
+    }
+    due.foreach(schedule(change, _))
   }
 
   /** Run after the current backoff, unless a run is already due sooner; the backoff doubles. */
-  def retry(): Unit = synchronized {
-    val (in, next) = EventBursts.retried(backoff, RetryAtMost, pending.map(_.getDelay(TimeUnit.MILLISECONDS)))
-    backoff = next
-    in.foreach(schedule)
+  def retry(): Unit = {
+    val dueIn = pending.get.future.map(_.getDelay(TimeUnit.MILLISECONDS))
+    val (change, in) = state.modify { s =>
+      val (in, next) = EventBursts.retried(s.backoff, RetryAtMost, dueIn)
+      (s.copy(backoff = next, change = s.change + 1), (s.change + 1, in))
+    }
+    in.foreach(schedule(change, _))
   }
 
   /** Run `body` once, `after` from now, on this trigger's scheduler — no claim, no window: a worker's first projection,
    *  which no other projection may wait behind ([[IdentityProjection.tickChanged]] waits for it). */
   def once(after: FiniteDuration)(body: => Unit): Unit = { submit(after.toMillis)(body); () }
 
-  private def schedule(inMillis: Long): Unit = {
-    pending.foreach(_.cancel(false))
-    pending = submit(inMillis)(fire())
+  /** The run `change` asked for, due in `inMillis`, made the pending one unless a later change's already is. */
+  private def schedule(change: Long, inMillis: Long): Unit = {
+    val mine   = Pending(change, submit(inMillis)(fire(change)))
+    val before = pending.getAndAccumulate(mine, (held, offered) => if (held.change > offered.change) held else offered)
+    (if (before.change > change) mine else before).future.foreach(_.cancel(false))
   }
 
   /** Nothing, once `scheduler` has shut down: the worker is stopping, and a drain's last batch asking for a run
@@ -65,13 +74,23 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
     try Some(scheduler.schedule((() => body): Runnable, inMillis, TimeUnit.MILLISECONDS))
     catch { case _: RejectedExecutionException if scheduler.isShutdown => None }
 
-  private def fire(): Unit = {
-    synchronized { pending = None; bursts.clear() }
-    if (run()) synchronized { backoff = RetryAfter } else retry()
+  /** The run `change` scheduled: the bursts it gathers cleared, the pending run its own no longer. A run that throws is
+   *  logged and tried again as one that did not settle: thrown into the scheduler, nothing would ever run it again. */
+  private def fire(change: Long): Unit = {
+    state.modify(s => (s.copy(bursts = Map.empty), ()))
+    pending.updateAndGet(p => if (p.change == change) p.copy(future = None) else p)
+    val settled =
+      try run()
+      catch { case scala.util.control.NonFatal(e) => logger.warn("event trigger: the run failed; trying it again", e); false }
+    if (settled) state.modify(s => (s.copy(backoff = RetryAfter), ())) else retry()
   }
 }
 
 object EventTrigger {
+  /** Each window's burst since the last run ([[EventBursts]]), the current backoff, and the number of the last change. */
+  private final case class State(bursts: Map[MovieChangeStream.Debounce, EventBursts.Burst], backoff: FiniteDuration, change: Long)
+  /** The run scheduled, and the number of the change that asked for it. */
+  private final case class Pending(change: Long, future: Option[ScheduledFuture[?]])
   /** An answer the identity can be updated by — the agreement's family answers: projected within seconds of it, a
    *  burst of them every few seconds at most. */
   val Answer: MovieChangeStream.Debounce = MovieChangeStream.Debounce(1.second, 5.seconds)
