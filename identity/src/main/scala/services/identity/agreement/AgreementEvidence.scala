@@ -86,10 +86,10 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** The answers the apply under way reads, one version of each ([[AgreementSnapshot]]): set by the stage as it starts
    *  an apply, with `version`. What a unit of work besides an apply reads ([[AgreementPipeline.questionsOf]], a look at
    *  the waits) is a [[snapshot]] of its own. */
-  @volatile private var applying: AgreementSnapshot = snapshot()
-  def answers: AgreementSnapshot = applying
+  private val applying = new java.util.concurrent.atomic.AtomicReference[AgreementSnapshot](snapshot())
+  def answers: AgreementSnapshot = applying.get
   /** The apply under way reads `now` ([[answers]], [[looked]]). */
-  def answering(now: AgreementSnapshot): Unit = applying = now
+  def answering(now: AgreementSnapshot): Unit = applying.set(now)
   /** An apply begins, or ends: what it reads from now is a [[snapshot]] of its own. */
   def answersAfresh(): Unit = answering(snapshot())
   /** The apply's answers, by role. */
