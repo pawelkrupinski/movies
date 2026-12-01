@@ -81,4 +81,32 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     built shouldBe false
     collection.held.values.map(_.family).toSet should not contain "f1"
   }
+
+  // The writer was interrupted at close and not waited for (the concurrency review's T3/E3): the store's connection,
+  // closed right after, could still be written through. Its write ends only once close is waiting for it, so a close
+  // that does not wait returns with the writer still alive.
+  they should "be waited for at close: a write under way ended, when close returns" in {
+    val started = new CountDownLatch(1)
+    val unwind  = new java.util.concurrent.Semaphore(0)
+    val ended   = new java.util.concurrent.atomic.AtomicBoolean(false)
+    val writes  = new CoalescedTraceWrites((_, _) => {
+      started.countDown()
+      try new CountDownLatch(1).await() finally { unwind.acquireUninterruptibly(); ended.set(true) }
+    }, (_, _) => ())
+    writes.replace(Set.empty, FamilyTraces.of(Seq(trace(0, "f0", "first"))))
+    started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val closer   = Thread.currentThread
+    val returned = new java.util.concurrent.atomic.AtomicBoolean(false)
+    // lets the interrupted write end once close waits for it -- or has returned without waiting
+    val helper = new Thread(() => {
+      while (!returned.get && closer.getState != Thread.State.TIMED_WAITING) Thread.onSpinWait()
+      unwind.release()
+    })
+    helper.setDaemon(true)
+    helper.start()
+    writes.close()
+    val endedAtReturn = ended.get
+    returned.set(true)
+    endedAtReturn shouldBe true
+  }
 }

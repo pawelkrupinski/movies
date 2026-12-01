@@ -145,52 +145,72 @@ final class MongoIdentityTraceStore(db: MongoDatabase) extends IdentityTraceStor
  */
 private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator[ListingTrace]) => Unit,
                                                    failed: (Set[String], Throwable) => Unit) {
-  private val removed = scala.collection.mutable.HashSet.empty[String]
-  private val pending = scala.collection.mutable.LinkedHashMap.empty[String, () => IterableOnce[ListingTrace]]
-  private var writing = false
+  import CoalescedTraceWrites.Waiting
 
-  def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = synchronized {
+  // What waits is one immutable value, changed by compare-and-set: a hand-over never waits on the write under way.
+  private val held = new tools.AtomicState(Waiting.Empty)
+  // The one writer thread, and whether a drain of what waits is queued or running on it: a hand-over queues one only
+  // when none is, so the writer's queue holds at most a drain and the flushes' markers.
+  private val writer    = tools.DaemonExecutors.singleThreadExecutor("identity-traces", queueCapacity = 64)
+  private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)
+
+  def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = {
     // Closed: a drain racing the stop keeps nothing, and builds nothing.
-    if (!closed) {
-      gone.foreach { family => removed += family; pending.remove(family) }
-      added.foreach(family => pending(family.family) = family.build)
-      notifyAll()
-    }
+    val handed = held.modify(w => if (w.closed) (w, false) else (w.handed(gone, added), true))
+    if (handed && scheduled.compareAndSet(false, true)) writer.execute(() => drain())
   }
 
   /** How many families' traces wait to be built and written. */
-  def waiting: Int = synchronized(pending.size)
+  def waiting: Int = held.get.pending.size
 
-  /** Waits until everything handed over is written (or dropped by [[close]]). */
-  def flush(): Unit = synchronized { while (writing || removed.nonEmpty || pending.nonEmpty) wait() }
+  /** Waits until everything handed over is written (or dropped by [[close]]): a marker queued behind the drain, which
+   *  writes everything handed over before it ends. */
+  def flush(): Unit =
+    try writer.submit((() => ()): Runnable).get()
+    catch { case _: java.util.concurrent.RejectedExecutionException | _: java.util.concurrent.CancellationException => () }
 
-  /** Drops what waits, keeps nothing handed over later, and stops the writer thread — interrupting a write under way. */
+  /** Drops what waits, keeps nothing handed over later, and stops the writer thread -- interrupting a write under way --
+   *  waiting for it to end, so nothing writes through a connection closed after this. */
   def close(): Unit = {
-    synchronized { closed = true; removed.clear(); pending.clear(); notifyAll() }
-    writer.interrupt()
-  }
-  private var closed = false
-
-  private val writer = Thread.ofPlatform().daemon().name("identity-traces").start(() => writeUntilClosed())
-
-  /** The writer thread's life: everything handed over written in turn, until [[close]] interrupts it. */
-  private def writeUntilClosed(): Unit =
-    try while (true) writeNext() catch { case _: InterruptedException => () }
-
-  /** Waits for a hand-over, then writes everything that waits as one: a failed write is reported, never thrown. */
-  private def writeNext(): Unit = {
-    val (gone, builds) = takeWaiting()
-    try write(gone, builds.iterator.flatMap(_())) catch { case scala.util.control.NonFatal(e) => failed(gone, e) }
-    finally synchronized { writing = false; notifyAll() }
+    held.modify(_ => (Waiting.Closed, ()))
+    writer.shutdownNow()
+    writer.awaitTermination(CoalescedTraceWrites.CloseWithin.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    ()
   }
 
-  /** What waits -- the removals and every pending family's build -- taken at once, marked as writing. */
-  private def takeWaiting(): (Set[String], List[() => IterableOnce[ListingTrace]]) = synchronized {
-    while (!closed && removed.isEmpty && pending.isEmpty) wait()
-    if (closed) throw new InterruptedException("closed")
-    val taken = (removed.toSet, pending.values.toList)
-    removed.clear(); pending.clear(); writing = true
-    taken
+  /** Everything that waits written as one, until nothing does: a failed write is reported, never thrown. */
+  @scala.annotation.tailrec
+  private def drain(): Unit = {
+    val (gone, builds) = held.modify(w => (w.taken, (w.removed, w.pending.values.toList)))
+    if (gone.nonEmpty || builds.nonEmpty)
+      try write(gone, builds.iterator.flatMap(_())) catch { case scala.util.control.NonFatal(e) => failed(gone, e) }
+    if (gone.isEmpty && builds.isEmpty) {
+      scheduled.set(false)
+      // handed over between the take and the flag's reset: this drain goes on, unless another took over
+      if (!held.get.isEmpty && scheduled.compareAndSet(false, true)) drain()
+    } else drain()
+  }
+}
+
+private[identity] object CoalescedTraceWrites {
+  /** How long [[CoalescedTraceWrites.close]] waits for an interrupted write to end. */
+  val CloseWithin: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, "seconds")
+
+  /** The removals and each family's latest hand-over, in hand-over order; `closed`: nothing is kept any more. */
+  final case class Waiting(removed: Set[String], pending: scala.collection.immutable.VectorMap[String, () => IterableOnce[ListingTrace]],
+                           closed: Boolean) {
+    def isEmpty: Boolean = removed.isEmpty && pending.isEmpty
+    /** `gone` removed (a pending hand-over of one dropped), then `added` handed over, each replacing its family's. */
+    def handed(gone: Set[String], added: Seq[FamilyTraces]): Waiting = {
+      val kept = pending -- gone
+      copy(removed = removed ++ gone, pending = added.foldLeft(kept)((p, family) => p.updated(family.family, family.build)))
+    }
+    /** Nothing waiting: what a drain leaves when it takes everything. */
+    def taken: Waiting = copy(removed = Set.empty, pending = scala.collection.immutable.VectorMap.empty)
+  }
+  object Waiting {
+    val Empty: Waiting  = Waiting(Set.empty, scala.collection.immutable.VectorMap.empty, closed = false)
+    val Closed: Waiting = Empty.copy(closed = true)
   }
 }
 
