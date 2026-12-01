@@ -45,7 +45,7 @@ private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalize
     val handed = Option(kept.get(key)).filter(k => k.listings == listings && k.read.forall(_.stands(answers, venues)))
     handed match {
       case Some(k) =>
-        k.usedAt = applies.get
+        k.usedAt.set(applies.get)
         handBacks.increment()
         k.read.foreach(_.note(answers, asked, reads))
         k.verdict
@@ -53,7 +53,7 @@ private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalize
         val tape    = mutable.ArrayBuffer.empty[Read]
         val verdict = identifications(answers.family).verdict(listings, AgreementEvidence.recording(answers, asked, reads, taping(tape)),
           new RecordingLookups(venues, taping(tape)))
-        kept.put(key, Kept(listings, tape.distinct.toArray, verdict, applies.get))
+        kept.put(key, Kept(listings, tape.distinct.toArray, verdict, new java.util.concurrent.atomic.AtomicLong(applies.get)))
         resolves.increment()
         verdict
     }
@@ -67,7 +67,7 @@ private[agreement] final class FamilyVerdicts(venues: IdentityLookups, normalize
   /** An apply ended: the verdicts none of the last [[KeptApplies]] applies used are dropped. */
   def applied(): Unit = {
     val now = applies.incrementAndGet()
-    kept.values.removeIf(k => now - k.usedAt > KeptApplies)
+    kept.values.removeIf(k => now - k.usedAt.get > KeptApplies)
     ()
   }
 }
@@ -76,7 +76,8 @@ private[agreement] object FamilyVerdicts {
   /** How many applies a verdict no apply used is kept for. */
   val KeptApplies = 8
 
-  private final case class Kept(listings: Seq[Listing], read: Array[Read], verdict: Answer[FamilyVerdict], @volatile var usedAt: Long)
+  private final case class Kept(listings: Seq[Listing], read: Array[Read], verdict: Answer[FamilyVerdict],
+                                  usedAt: java.util.concurrent.atomic.AtomicLong)
 
   private def digestOf(answer: Answer[?]): Long = services.identity.vocabulary.Dependency.digest(answer)
 

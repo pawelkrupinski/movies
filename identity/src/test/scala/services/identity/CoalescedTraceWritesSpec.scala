@@ -100,12 +100,10 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     val closer   = Thread.currentThread
     val returned = new java.util.concurrent.atomic.AtomicBoolean(false)
     // lets the interrupted write end once close waits for it -- or has returned without waiting
-    val helper = new Thread(() => {
+    java.util.concurrent.CompletableFuture.runAsync { () =>
       while (!returned.get && closer.getState != Thread.State.TIMED_WAITING) Thread.onSpinWait()
       unwind.release()
-    })
-    helper.setDaemon(true)
-    helper.start()
+    }
     writes.close()
     val endedAtReturn = ended.get
     returned.set(true)

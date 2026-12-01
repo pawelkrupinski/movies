@@ -324,10 +324,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val archive = new Counting
     archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
     val intake = intakeOver(accepted, archive)
-    val projection = new java.util.concurrent.CompletableFuture[Seq[ProjectedListing]]()
-    val reader = new Thread(() => { projection.complete(intake.projectedByVenue(live).flatMap(_._2)); () }, "projection read")
-    reader.setDaemon(true)
-    reader.start()
+    val projection = java.util.concurrent.CompletableFuture.supplyAsync(() => intake.projectedByVenue(live).flatMap(_._2))
     entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     val takenUp = tools.Answered.at("the take-up's archive read")(intake.identities(live))
     release.countDown()
