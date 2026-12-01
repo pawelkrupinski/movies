@@ -16,11 +16,13 @@ import services.movies.MovieCache
 
 /** What one projection did: the resolution and the plan (none when it was refused before
  *  them), how many films it wrote and retired, the writes the store declined, and why it was
- *  refused, if it was. */
+ *  refused, if it was. A [[IdentityProjection.tick]] also says what it allocated on the projection's writer thread
+ *  (`allocatedBytes`), which no meter on its caller's thread can see. */
 final case class ProjectionTick(resolution: Option[Resolution], plan: Option[ProjectionPlan], listings: Int, written: Int,
                                 retired: Int, declined: Int, refused: Option[String], phases: Seq[ProjectionPhase] = Nil,
                                 slotsReused: Int = 0, slotsBuilt: Int = 0, slotMisses: (Int, Int, Int) = (0, 0, 0),
-                                scoped: Boolean = false, changed: Seq[ProjectedFilm] = Nil, backlog: Boolean = false) {
+                                scoped: Boolean = false, changed: Seq[ProjectedFilm] = Nil, backlog: Boolean = false,
+                                allocatedBytes: Long = 0) {
   def wroteNothing: Boolean = written == 0 && retired == 0
   /** Whether projecting again would find nothing to do: it was taken, wrote nothing, and its agreement read every model
    *  take (`backlog`: some were left to a later projection's budget). A refused one wrote nothing too, but a model not
@@ -188,8 +190,11 @@ final class IdentityProjection(
   /** One projection — of the corpus `whole` when asked, as the hourly reconciliation is, else of what moved. Throws only
    *  what reading its inputs throws. */
   def tick(whole: Boolean = false): ProjectionTick = projecting {
-    started = true
-    project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
+    val (projected, allocated) = tools.ThreadAllocation.of {
+      started = true
+      project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
+    }
+    projected.copy(allocatedBytes = allocated)
   }
 
   /** Whether a periodic projection has been asked for yet: until then, the boot's — of the whole corpus — waits its turn. */

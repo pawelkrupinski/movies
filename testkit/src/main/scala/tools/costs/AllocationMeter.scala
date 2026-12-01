@@ -32,7 +32,17 @@ object AllocationMeter {
    *  new controller: what a cache-miss budget measures without counting the construction. */
   def medianFrom[S](warmups: Int = 5, runs: Int = 7)(fresh: => S)(block: S => Any): Long = {
     (1 to warmups).foreach(_ => block(fresh))
-    val sorted = Vector.fill(runs) { val state = fresh; once(block(state)) }.sorted
-    sorted(sorted.size / 2)
+    middle(Vector.fill(runs) { val state = fresh; once(block(state)) })
   }
+
+  /** The median of `runs` figures `block` returns, after `warmups` unmeasured runs: the bytes a block hands to ANOTHER
+   *  thread to allocate (a writer thread's run, its caller only waiting), as that thread measured them through
+   *  `tools.ThreadAllocation` -- a figure this thread's counter cannot see. */
+  def medianReported(warmups: Int = 5, runs: Int = 7)(block: => Long): Long = {
+    if (!tools.ThreadAllocation.supported) fail("this JVM cannot measure per-thread allocation; the suites run on HotSpot")
+    (1 to warmups).foreach(_ => block)
+    middle(Vector.fill(runs)(block))
+  }
+
+  private def middle(figures: Vector[Long]): Long = { val sorted = figures.sorted; sorted(sorted.size / 2) }
 }

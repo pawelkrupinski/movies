@@ -171,8 +171,10 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
   "A quiet projection of the settled corpus" should "stay within its allocation budget and rebuild no venue slot" in {
     val (w, _) = booted
     val ticks  = Vector.newBuilder[ProjectionTick]
-    val quiet  = tools.costs.AllocationMeter.median(warmups = 3, runs = 7)(ticks += w.identityProjection.tick())
-    val whole  = tools.costs.AllocationMeter.median(warmups = 1, runs = 3)(ticks += w.identityProjection.tick(whole = true))
+    // A tick runs on the projection's writer thread, its caller only waiting: each reports what it allocated there.
+    def measured(tick: ProjectionTick): Long = { ticks += tick; tick.allocatedBytes }
+    val quiet  = tools.costs.AllocationMeter.medianReported(warmups = 3, runs = 7)(measured(w.identityProjection.tick()))
+    val whole  = tools.costs.AllocationMeter.medianReported(warmups = 1, runs = 3)(measured(w.identityProjection.tick(whole = true)))
     val all    = ticks.result()
     info(tools.costs.PerformanceBudgets.QuietProjectionTick.render(quiet))
     info(tools.costs.PerformanceBudgets.WholeProjectionTick.render(whole))
