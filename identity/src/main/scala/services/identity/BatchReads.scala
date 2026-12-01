@@ -100,9 +100,20 @@ object BatchReads {
       resolve.foreach(set => if (!set.add(asked)) repeats.incrementAndGet())
       val now   = packed(answer.hashCode, resolve.isDefined, served)
       val first = if (held.get < room) latest.putIfAbsent(asked, now) else latest.get(asked)
-      if (first == null) remembered()
-      else if (hashOf(first) != hashOf(now)) { versionOf(first, now).incrementAndGet(); latest.put(asked, now) }
+      if (first == null) remembered() else moved(asked, first, now)
     }
+
+    /** The answer to `asked` moved from `seen` to `now`: counted by the one read that swaps it in, so two threads reading
+     *  the same change at once count it once (a put after a compare counted it twice). */
+    @scala.annotation.tailrec
+    private def moved(asked: Question, seen: java.lang.Long, now: java.lang.Long): Unit =
+      if (hashOf(seen) != hashOf(now)) {
+        if (latest.replace(asked, seen, now)) { versionOf(seen, now).incrementAndGet(); () }
+        else Option(latest.get(asked)) match {
+          case Some(current) => moved(asked, current, now)
+          case None          => ()
+        }
+      }
 
     /** A question read for the first time: kept while there is room, else counted as not compared. */
     private def remembered(): Unit = if (held.get < room) { held.incrementAndGet(); () } else { untracked.incrementAndGet(); () }
