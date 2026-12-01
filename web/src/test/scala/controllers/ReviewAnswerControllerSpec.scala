@@ -1,6 +1,5 @@
 package controllers
 
-import java.nio.file.Files
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -9,10 +8,10 @@ import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.test.{FakeRequest, Helpers}
 import services.review.{ReviewAnswer, ReviewAnswerStore, ReviewAnswers}
-import tools.{MutableClock, SpecTimeouts}
+import tools.{MutableClock, ScratchDirectories, SpecTimeouts}
 
 /** The labels export takes turns: two exports never write the judgements file at once. */
-class ReviewAnswerControllerSpec extends AnyFlatSpec with Matchers {
+class ReviewAnswerControllerSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   "exportLabels" should "run one export at a time, the second waiting for the first's file write" in {
     val reading, release = new CountDownLatch(1)
@@ -27,7 +26,7 @@ class ReviewAnswerControllerSpec extends AnyFlatSpec with Matchers {
         active.decrementAndGet(); Seq.empty
       }
     }
-    val labels     = Files.createTempFile("labels", ".tsv")
+    val labels     = tempFile("labels", ".tsv")
     val controller = new ReviewAnswerController(Helpers.stubControllerComponents(), Mode.Dev, Map.empty, new ReviewAnswers(store),
       labels, new MutableClock(java.time.Instant.parse("2026-12-01T10:00:00Z")))
     val pool = Executors.newFixedThreadPool(2)
@@ -38,6 +37,6 @@ class ReviewAnswerControllerSpec extends AnyFlatSpec with Matchers {
       release.countDown()
       first.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); second.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       overlapped.get shouldBe 0
-    } finally { release.countDown(); pool.shutdownNow(); Files.deleteIfExists(labels); () }
+    } finally { release.countDown(); pool.shutdownNow() }
   }
 }
