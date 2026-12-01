@@ -59,6 +59,40 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     podB.service.existing(podB.service.inputs(older)) shouldBe empty
   }
 
+  // No lock is held across a render: a newer ask that reaches this process while a card is drawn is
+  // caught at the card's commit, and the older card is never written.
+  it should "not land when a newer ask arrives while it draws" in {
+    val gate = new GatedDownload("https://cdn.example/poster-a.jpg")
+    val rig  = new Rig(download = gate)
+    val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+    try {
+      val drawing = pool.submit(() => rig.service.renderIfLatest(rig.service.inputs(older), Seq(ShareCardReason.NewFilm)))
+      gate.entered.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      rig.service.request(rig.service.inputs(newer))                     // asked while the older card is drawn
+      gate.release.countDown()
+      drawing.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe
+        ShareCardMetrics.Outcome.Superseded
+      rig.service.existing(rig.service.inputs(older)) shouldBe empty
+    } finally { gate.release.countDown(); pool.shutdownNow(); () }
+  }
+
+  "A render" should "never wait on another film's render, even one on the same stripe" in {
+    val gate    = new GatedDownload("https://cdn.example/poster-a.jpg")
+    val rig     = new Rig(download = gate)
+    val blocked = film(id = "fblocked")
+    val stripe  = (id: String) => Math.floorMod(id.hashCode, 64)
+    val other   = Iterator.from(0).map(i => s"fother$i").find(id => stripe(id) == stripe(blocked._id)).get
+    val pool    = java.util.concurrent.Executors.newSingleThreadExecutor()
+    try {
+      pool.submit(() => rig.service.renderIfLatest(rig.service.inputs(blocked), Seq(ShareCardReason.NewFilm)))
+      gate.entered.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      val unrelated = film(id = other, poster = "https://cdn.example/poster-b.jpg")
+      _root_.tools.Answered.at("a render of an unrelated film while another film's render draws") {
+        rig.service.renderIfLatest(rig.service.inputs(unrelated), Seq(ShareCardReason.NewFilm))
+      } shouldBe ShareCardMetrics.Outcome.Rendered
+    } finally { gate.release.countDown(); pool.shutdownNow(); () }
+  }
+
   "A superseded first card" should "not end the film's first-publish hold: the newer render will" in {
     val rig = new Rig
     val released = collection.mutable.Buffer.empty[String]
@@ -71,5 +105,15 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     released shouldBe empty
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, tasks(1).dedupKey, tasks(1).payload))
     released.toSeq shouldBe Seq(older._id)                  // the newest one drew nothing: the hold ends
+  }
+
+  /** Serves the poster at `held` only once the case opens `release`, telling `entered` it is waiting. */
+  private final class GatedDownload(held: String) extends CountingDownload() {
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val release = new java.util.concurrent.CountDownLatch(1)
+    override def fetch(url: String): Either[String, java.nio.file.Path] = {
+      if (url == held) { entered.countDown(); release.await() }
+      super.fetch(url)
+    }
   }
 }

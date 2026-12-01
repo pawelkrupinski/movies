@@ -100,21 +100,17 @@ class ShareCardService(
   private def renderKey(next: ShareCardInputs): String =
     s"${next.drawnHash}|${Digest.sha256Hex(next.posterUrls.mkString("\n")).take(8)}"
 
-  // One render of a film at a time, so the supersession check and the write it guards cannot
-  // interleave with another render of the film. Striped: a lock per film would never be freed.
-  private val renderLocks = Array.fill(64)(new Object)
-
   /** The render task's entry: [[render]], unless a newer request superseded `next` (`superseded`,
-   *  nothing drawn). */
+   *  nothing drawn). No lock is held while it draws (a poster fetch, an encode, a file write): a newer
+   *  ask that arrives meanwhile is caught at the card's commit, under the film's file lock, right before
+   *  the rename ([[ShareCardStore.writeAtomically]]), and the render ends superseded, writing nothing. */
   def renderIfLatest(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
                      askedAt: Option[Instant] = None): String =
-    renderLocks(Math.floorMod(next.filmId.hashCode, renderLocks.length)).synchronized {
-      if (!superseded(next)) render(next, reasons, mode, askedAt)
-      else {
-        logRender(next, ShareCardMetrics.Outcome.Superseded, reasons, detailsMoved = Nil)
-        metrics.render(ShareCardMetrics.Outcome.Superseded, reasons)
-        ShareCardMetrics.Outcome.Superseded
-      }
+    if (!superseded(next)) render(next, reasons, mode, askedAt, latestOnly = true)
+    else {
+      logRender(next, ShareCardMetrics.Outcome.Superseded, reasons, detailsMoved = Nil)
+      metrics.render(ShareCardMetrics.Outcome.Superseded, reasons)
+      ShareCardMetrics.Outcome.Superseded
     }
 
   def onPendingCardLanded(filmId: String): Unit = rescrape(filmId)
@@ -201,14 +197,16 @@ class ShareCardService(
    *  poster — and kept (`base_rebuild`). A posterless card is cheap to draw whole (`full`).
    *
    *  [[RenderMode.FirstCard]] marks the first-publish gate's render: the card then records the film's
-   *  first publication, which every later card of the film carries forward. */
+   *  first publication, which every later card of the film carries forward. `latestOnly`: the card is
+   *  not written when a newer ask for the film supersedes `next` by its commit ([[renderIfLatest]]). */
   def render(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
-             askedAt: Option[Instant] = None): String = {
+             askedAt: Option[Instant] = None, latestOnly: Boolean = false): String = {
     import ShareCardMetrics.Outcome
     val first        = mode == RenderMode.FirstCard
     val before       = onDisk(next.filmId)
     val detailsMoved = Option(fingerprints.get(next.filmId)).fold(Seq.empty[String])(next.fingerprint.detailsChangedFrom)
-    val (outcome, card) = drawing.drawn(next, existing(next), first, askedAt, mode)
+    val (outcome, card) = drawing.drawn(next, existing(next), first, askedAt, mode,
+      Option.when(latestOnly)(() => superseded(next)))
     card.foreach { version =>
       fingerprints.put(next.filmId, next.fingerprint)
       // A recent film's card changed beyond its rating badges: its previews show the old picture.

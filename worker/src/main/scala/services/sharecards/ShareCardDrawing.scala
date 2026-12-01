@@ -23,8 +23,8 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
    *  for `next` already. A card on disk asked for AFTER these inputs (another replica's newer render) supersedes
    *  this render: nothing is written. */
   def drawn(next: ShareCardInputs, existing: Option[String], first: Boolean, askedAt: Option[Instant],
-            mode: RenderMode): (String, Option[String]) =
-    Try(new CardDrawing(next, existing, first, askedAt).drawn(mode)).recover { case e: NewerAskOnDisk =>
+            mode: RenderMode, superseded: Option[() => Boolean] = None): (String, Option[String]) =
+    Try(new CardDrawing(next, existing, first, Commit(askedAt, superseded)).drawn(mode)).recover { case e: CardSuperseded =>
       logger.info(s"share card: ${next.filmId} not written — ${e.getMessage}")
       (ShareCardMetrics.Outcome.Superseded, Option.empty[String])
     }.get
@@ -32,8 +32,8 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
   /** One render's drawing of `next`'s card: on its current base, on a rebuilt base, or without a poster.
    *  Anything thrown while drawing is this card's failure — counted, and the task retried — never an exception
    *  out of the task. Except a card on disk asked for AFTER these inputs (another replica's newer render, see
-   *  `ShareCardStore`): that is supersession, and ends the render. */
-  private final class CardDrawing(next: ShareCardInputs, existing: Option[String], first: Boolean, askedAt: Option[Instant]) {
+   *  `ShareCardStore`), or a newer ask this process took while drawing: that is supersession, and ends the render. */
+  private final class CardDrawing(next: ShareCardInputs, existing: Option[String], first: Boolean, commit: Commit) {
     import ShareCardMetrics.Outcome
 
     /** The render's outcome under `mode`, and the card version on disk after it. */
@@ -50,15 +50,19 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
 
     private def drawing(draw: => Option[String]): Option[String] =
       Try(draw).recover {
-        case e: Exception if !e.isInstanceOf[NewerAskOnDisk] =>
+        case e: Exception if !e.isInstanceOf[CardSuperseded] =>
           logger.warn(s"share card: ${next.filmId} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}"); None
       }.get
 
     private def withPoster(retry: Boolean): Option[String] =
-      drawing(onBase(next, first, askedAt).orElse(rebuildBase(next, first, retry, askedAt)))
+      drawing(onBase(next, first, commit).orElse(rebuildBase(next, first, retry, commit)))
 
-    private def posterless(): Option[String] = drawing(Some(drawWhole(next, first, askedAt)))
+    private def posterless(): Option[String] = drawing(Some(drawWhole(next, first, commit)))
   }
+
+  /** What a card write checks at its commit: the ask it renders ([[ShareCardStore.writeAtomically]]'s `asked`) and
+   *  whether a newer ask in this process superseded it. */
+  private final case class Commit(askedAt: Option[Instant], superseded: Option[() => Boolean])
 
   private def slot(next: ShareCardInputs, hasPoster: Boolean) = OgCardRenderer.badgeSlot(next.title, next.subtitle, hasPoster)
 
@@ -67,35 +71,36 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
     store.published(store.cardPath(next.filmId)).orElse(Option.when(first)(clock.instant()))
 
   private def writeCard(next: ShareCardInputs, image: java.awt.image.BufferedImage, version: String, first: Boolean,
-                        askedAt: Option[Instant]): String = {
-    store.writeAtomically(store.cardPath(next.filmId), OgCardRenderer.encodeCard(image), version, publishedAt(next, first), askedAt)
+                        commit: Commit): String = {
+    store.writeAtomically(store.cardPath(next.filmId), OgCardRenderer.encodeCard(image), version, publishedAt(next, first),
+      commit.askedAt, commit.superseded)
     version
   }
 
   /** The card drawn on the film's base, when that base is current for one of `next`'s posters. */
-  private def onBase(next: ShareCardInputs, first: Boolean, askedAt: Option[Instant]): Option[String] = {
+  private def onBase(next: ShareCardInputs, first: Boolean, commit: Commit): Option[String] = {
     val path = store.basePath(next.filmId)
     store.version(path).flatMap(v => next.posterUrls.find(url => next.baseVersion(Some(url)) == v))
       .flatMap(url => Try(Option(ImageIO.read(path.toFile))).toOption.flatten.map(url -> _))
       .map { case (url, base) =>
         metrics.renderPath(ShareCardMetrics.Path.BaseHit)
-        writeCard(next, OgCardRenderer.withBadges(base, slot(next, hasPoster = true), next.badges), next.version(Some(url)), first, askedAt)
+        writeCard(next, OgCardRenderer.withBadges(base, slot(next, hasPoster = true), next.badges), next.version(Some(url)), first, commit)
       }
   }
 
   /** The base rebuilt from the film's (cached) poster and kept, then the card drawn on it. */
-  private def rebuildBase(next: ShareCardInputs, first: Boolean, retry: Boolean, askedAt: Option[Instant]): Option[String] =
+  private def rebuildBase(next: ShareCardInputs, first: Boolean, retry: Boolean, commit: Commit): Option[String] =
     posters.load(next.filmId, next.posterUrls, retry).map { case (url, poster) =>
       val base = OgCardRenderer.renderBase(next.title, next.subtitle, Some(poster), next.host, next.director, next.synopsis)
       store.writeAtomically(store.basePath(next.filmId), OgCardRenderer.encodeBase(base), next.baseVersion(Some(url)))
       metrics.renderPath(ShareCardMetrics.Path.BaseRebuild)
-      writeCard(next, OgCardRenderer.withBadges(base, slot(next, hasPoster = true), next.badges), next.version(Some(url)), first, askedAt)
+      writeCard(next, OgCardRenderer.withBadges(base, slot(next, hasPoster = true), next.badges), next.version(Some(url)), first, commit)
     }
 
   /** A posterless card, drawn whole. */
-  private def drawWhole(next: ShareCardInputs, first: Boolean, askedAt: Option[Instant]): String = {
+  private def drawWhole(next: ShareCardInputs, first: Boolean, commit: Commit): String = {
     val image = OgCardRenderer.renderImage(next.title, next.subtitle, next.badges, None, next.host, next.director, next.synopsis)
     metrics.renderPath(ShareCardMetrics.Path.Full)
-    writeCard(next, image, next.version(None), first, askedAt)
+    writeCard(next, image, next.version(None), first, commit)
   }
 }

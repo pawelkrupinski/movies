@@ -71,7 +71,8 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val series = new ShareCardMetrics.Series(Seq("pl"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
     val full = new ShareCardStore(tempDirectory("share-cards-")) {
       override def writeAtomically(target: java.nio.file.Path, bytes: Array[Byte], version: String,
-                                   published: Option[java.time.Instant], asked: Option[java.time.Instant]): Unit =
+                                   published: Option[java.time.Instant], asked: Option[java.time.Instant],
+                                   superseded: Option[() => Boolean]): Unit =
         throw new java.io.IOException("No space left on device")
     }
     val rig = new Rig(store = full) { override val metrics = series.forCountry("pl") }

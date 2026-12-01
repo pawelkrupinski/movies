@@ -39,7 +39,7 @@ object ShareCardTestKit {
   }
 
   /** Serves [[posterJpeg]] for every URL outside `failing`, counting each fetch per URL. */
-  final class CountingDownload(failing: Set[String] = Set.empty) extends PosterDownload {
+  class CountingDownload(failing: Set[String] = Set.empty) extends PosterDownload {
     val calls = new java.util.concurrent.ConcurrentHashMap[String, AtomicInteger]()
     def total: Int = { import scala.jdk.CollectionConverters.*; calls.values.asScala.map(_.get).sum }
     def fetch(url: String): Either[String, Path] = {

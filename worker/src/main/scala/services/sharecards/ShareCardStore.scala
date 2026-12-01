@@ -51,7 +51,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   // per process — the wiring builds one per country, a worker runs one country (WorkerMain refuses
   // more), and a card directory is a country's own (its janitor prunes whatever that country's
   // read model does not name).
-  private val jvmLocks = Array.fill(LockStripes)(new AnyRef)
+  private val jvmLocks = Array.fill(LockStripes)(new java.util.concurrent.locks.ReentrantLock)
 
   private val posters = root.resolve(PosterDir)
   private val bases   = root.resolve(BaseDir)
@@ -133,9 +133,11 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
 
   /** Write the JPEG `bytes` over `target` atomically (see the class doc), stamped with `version`
    *  and, when given, `published` and `asked`. THROWS [[NewerAskOnDisk]], writing nothing, when
-   *  `target` holds a card asked for after `asked`. */
+   *  `target` holds a card asked for after `asked`, and [[SupersededInProcess]] when `superseded`
+   *  answers true at the commit -- a newer ask for the film reached this process while the card was
+   *  drawn. Both are checked under the film's lock, right before the rename. */
   def writeAtomically(target: Path, bytes: Array[Byte], version: String, published: Option[Instant] = None,
-                      asked: Option[Instant] = None): Unit = {
+                      asked: Option[Instant] = None, superseded: Option[() => Boolean] = None): Unit = {
     // THE CAP: a write that would ADD a file is refused while the directory is over its budget or
     // the volume is short of its free-space floor (see [[ShareCardRoom]]); overwriting a file in
     // place adds nothing and always goes ahead.
@@ -147,16 +149,21 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
         while (buffer.hasRemaining) channel.write(buffer)
         channel.force(true)
       }
-      // A card write (`asked` given) holds the film's lock across the ask-order check and the
-      // rename, so another writer can never land between the two.
-      def commit(): Unit = {
-        for (mine <- asked; theirs <- this.asked(target) if theirs.isAfter(mine)) throw new NewerAskOnDisk(target, theirs, mine)
-        try Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        catch { case _: AtomicMoveNotSupportedException => Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING) }
-        ()
+      // A card write (`asked` or `superseded` given) holds the film's lock across the ask checks and
+      // the rename, so another writer can never land between the two.
+      if (asked.isEmpty && superseded.isEmpty) renamed(temp, target)
+      else holding(lockFor(target)) {
+        refusal(target, asked, asked.flatMap(_ => this.asked(target)), superseded.exists(_())).foreach(refused => throw refused)
+        renamed(temp, target)
       }
-      if (asked.isDefined) holding(lockFor(target))(commit()) else commit()
     } finally Files.deleteIfExists(temp)
+    ()
+  }
+
+  /** `temp` moved over `target`, atomically where the filesystem can. */
+  private def renamed(temp: Path, target: Path): Unit = {
+    try Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    catch { case _: AtomicMoveNotSupportedException => Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING) }
     ()
   }
 
@@ -166,13 +173,16 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
    *  volume does; a mount without working locks would leave the check-then-rename window. */
   private def holding[A](lock: Path)(body: => A): A = {
     Files.createDirectories(lock.getParent)
+    // Held across the lock file's open, lock and the body (an ask check and a rename): the file lock
+    // IS the critical section, and the JVM's half only queues this process's own writers for it.
     val stripe = jvmLocks(Math.floorMod(lock.toString.hashCode, jvmLocks.length))
-    stripe.synchronized {
+    stripe.lock()
+    try {
       Using.resource(FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) { channel =>
         val held = channel.lock()
         try body finally held.release()
       }
-    }
+    } finally stripe.unlock()
   }
 
   /** `jpeg` with a comment segment carrying the stamp inserted right after its start-of-image. */
@@ -207,11 +217,25 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
     catch { case _: NoSuchFileException => false; case _: IOException => false }
 }
 
+/** A card write refused, writing nothing, because a newer ask for the film supersedes the render's inputs. */
+sealed abstract class CardSuperseded(message: String) extends RuntimeException(message)
+
 /** A card write refused because the card on disk was drawn from inputs asked for later. */
 final class NewerAskOnDisk(target: Path, onDisk: Instant, mine: Instant)
-  extends RuntimeException(s"$target holds a card asked for at $onDisk, after this render's $mine")
+  extends CardSuperseded(s"$target holds a card asked for at $onDisk, after this render's $mine")
+
+/** A card write refused because this process was asked for other inputs of the film while the card was drawn. */
+final class SupersededInProcess(target: Path)
+  extends CardSuperseded(s"$target: a newer ask for the film arrived while this render drew its card")
 
 object ShareCardStore {
+  /** Why a card write to `target` asked at `mine` must write nothing: the card there (`onDisk`, its ask) was asked
+   *  for later, or a newer ask reached this process (`supersededHere`). Checked holding the film's lock. */
+  private[sharecards] def refusal(target: Path, mine: Option[Instant], onDisk: Option[Instant],
+                                  supersededHere: Boolean): Option[CardSuperseded] =
+    mine.zip(onDisk).collect { case (asked, theirs) if theirs.isAfter(asked) => new NewerAskOnDisk(target, theirs, asked) }
+      .orElse(Option.when(supersededHere)(new SupersededInProcess(target)))
+
   /** The poster cache's subdirectory. A dot directory, which Caddy must not serve. */
   val PosterDir = ".posters"
   /** The card BASES' subdirectory (a card without its rating badges) — a dot directory too. */
