@@ -69,6 +69,69 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     rm.movieDeletes shouldBe empty
   }
 
+  // THE PRUNE SWEEP HOLDS THE PROJECTION A ROW AT A TIME. Held for its whole pass, it stalled the one change-apply
+  // thread (and the cache listener behind it) for the length of a whole-corpus scan.
+  private final class PausedScan {
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val resume  = new java.util.concurrent.CountDownLatch(1)
+    val bound   = _root_.tools.SpecTimeouts.Io.toMillis
+    lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer) {
+      override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome = {
+        val held = Seq.newBuilder[StoredMovieRecord]
+        val complete = super.foreachRecordWithSlots(held += _)          // the scan's rows as it began
+        held.result().foreach { row =>
+          f(row)
+          entered.countDown(); resume.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS)   // paused after each row
+        }
+        complete
+      }
+    }
+  }
+
+  it should "let the change stream apply between the rows of its scan" in {
+    val paused = new PausedScan
+    val rm     = new InMemoryReadModelRepository()
+    paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    val projector = ReadModelProjector(paused.repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
+    val sweeping  = new Thread(() => { sweeper.pruneOrphans(); () }, "prune-sweep")
+    sweeping.start()
+    try {
+      paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      _root_.tools.Answered.at("a stream apply while a prune sweep scans") {
+        projector.onMovieUpsert(paused.repository.findAll().head)
+      }
+      rm.findAllMovieIds() should contain (fid)
+    } finally { paused.resume.countDown(); sweeping.join(paused.bound) }
+  }
+
+  it should "leave to the stream a row it applied mid-sweep, not prune it off the scan it overtook" in {
+    val paused = new PausedScan
+    val rm     = new InMemoryReadModelRepository()
+    paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
+    val projector = ReadModelProjector(paused.repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val bar       = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
+    paused.repository.findAll().foreach(projector.onMovieUpsert)
+    paused.repository.delete(bar.id)                                     // gone when the sweep reads, its card still served
+    val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
+    val sweeping  = new Thread(() => { sweeper.pruneOrphans(); () }, "prune-sweep")
+    sweeping.start()
+    try {
+      paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      // Bar is back, and the stream applies it while the sweep is past its read: the sweep's scan never saw it.
+      paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
+      val back = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
+      val applying = new Thread(() => projector.onMovieUpsert(back), "stream-apply")
+      applying.start()
+      applying.join(paused.bound)
+      applying.isAlive shouldBe false                                    // the paused sweep holds no projection
+      paused.resume.countDown()
+      sweeping.join(paused.bound)
+      rm.findAllMovieIds() should contain (back.id.value)
+    } finally { paused.resume.countDown(); sweeping.join(paused.bound) }
+  }
+
   // A VENUE THE SOURCE DROPPED, UNDER A CARD THAT STAYS. The prune removed screenings only of a
   // card whose row was gone, so a venue row the stream missed the removal of — its film still
   // screening elsewhere — was served until the rolling content check reached the row: Dracula: A

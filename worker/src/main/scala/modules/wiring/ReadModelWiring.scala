@@ -36,7 +36,7 @@ trait ReadModelWiring { self: WorkerWiring =>
     awaitStreamApplied = StreamApplyWait.sleeping(sleep),
     derivationPass = Some(readModelDerivationPass))
   // The whole-corpus re-projection a derivation change owes, armed by the sweeper's first complete sweep.
-  lazy val readModelDerivationPass: ReadModelDerivationPass = new ReadModelDerivationPass(readModelProjector.projection,
+  lazy val readModelDerivationPass: ReadModelDerivationPass = new ReadModelDerivationPass(
     derivationMarker = new MongoReadModelDerivationMarker(mongoConnection.database, clock))
   // What the projector's boot reads take from the cache's boot hydrate (see BootCorpusStudy).
   lazy val readModelBootStudy: BootCorpusStudy = new BootCorpusStudy(titleNormalizer, clock)

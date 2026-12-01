@@ -23,11 +23,10 @@ import tools.TickRun
  *  leaves the old one, and the next sweep starts it again from the first slice that missed a
  *  row. Nothing happens when the store's version is this process's.
  *
- *  Built over the same projector `projection` as the sweeper by the composition root
- *  (`ReadModelWiring`); the sweeper schedules its slices.
+ *  Built by the composition root (`ReadModelWiring`); the sweeper that arms it walks the rows, over its
+ *  projector's `projection`, and schedules its slices.
  */
 class ReadModelDerivationPass(
-  projection: SweptProjection,
   // Which derivation the stored read model was last re-projected whole under — see
   // [[ReadModelDerivationMarker]]. `none` owes no pass.
   derivationMarker:  ReadModelDerivationMarker = ReadModelDerivationMarker.none,
@@ -39,14 +38,15 @@ class ReadModelDerivationPass(
   import SweptProjection.ContentSlices
 
   // Where the whole-corpus re-projection a derivation change owes stands.
-  private var state: Pass = Pass.Unchecked
+  // Advanced and armed on the sweeper's one scheduler thread; volatile for a spec driving it from its own.
+  @volatile private var state: Pass = Pass.Unchecked
 
-  /** Caller holds the projection lock. Unless the store's derivation has been read already (and found current, or
+  /** On the sweeper's thread. Unless the store's derivation has been read already (and found current, or
    *  a pass started), read it and arm the pass it owes over `walk` — the rows a complete sweep saw. */
   private[readmodel] def armIfUnchecked(walk: => SliceWalk): Unit =
     if (state == Pass.Unchecked) arm(walk)
 
-  /** Caller holds the projection lock. Read which derivation the stored read model was last re-projected whole
+  /** On the sweeper's thread. Read which derivation the stored read model was last re-projected whole
    *  under and, when this code derives another, start the pass it owes over `walk` — the cards
    *  alone when every derivation since moved only cards ([[ReadModelDerivation.owedSince]]), and
    *  from the slice a previous process's pass towards the same version had reached. A read that
@@ -87,8 +87,9 @@ class ReadModelDerivationPass(
    *
    *  As a tick's run: [[TickRun.Incomplete]] when the slice missed a row, or its progress or the
    *  pass's derivation could not be recorded (each logged) — a pass owed and failing every slice
-   *  must go stale. Nothing owed is a completed run. */
-  def advance(): TickRun = projection.exclusively {
+   *  must go stale. Nothing owed is a completed run. The slice's rows hold the projection one at a time (the walk's),
+   *  never the slice as a whole: the change stream applies between them. */
+  def advance(): TickRun = {
     state match {
       case running: Pass.Running =>
         val (written, complete) = running.walk.reproject(running.nextSlice, running.scope)
@@ -108,7 +109,7 @@ class ReadModelDerivationPass(
     }
   }
 
-  /** Caller holds the projection lock. A pass past its last slice: recorded when it read and projected every
+  /** A pass past its last slice: recorded when it read and projected every
    *  row, otherwise left unrecorded for the next sweep to run again. */
   private def finish(done: Pass.Running): Pass =
     if (!done.complete) {
@@ -134,7 +135,7 @@ object ReadModelDerivationPass {
   private[readmodel] trait SliceWalk {
     /** How many rows the walk covers. */
     def rows: Int
-    /** Caller holds the projection lock. Re-project the rows in content slice `slice` — their cards alone for a
+    /** Re-project the rows in content slice `slice`, holding the projection a row at a time — their cards alone for a
      *  `Cards` scope: the documents written, and whether every row was read and projected. */
     def reproject(slice: Int, scope: DerivationScope): (Int, Boolean)
   }

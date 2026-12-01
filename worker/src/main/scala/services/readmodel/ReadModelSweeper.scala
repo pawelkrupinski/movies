@@ -26,8 +26,9 @@ import tools.{PeriodicLoop, TickRecorder, TickRun}
  * A sweep's pass itself is [[CorpusSweep]]'s; this class schedules the passes and judges a prune
  * sweep's heals ([[SweepVerdict]]).
  *
- * Each projects through the projector it sweeps ([[SweptProjection]]), under that
- * projector's lock, so a sweep and a stream apply never interleave. Built over a projector's
+ * Each projects through the projector it sweeps ([[SweptProjection]]), holding that projector's
+ * projection a row at a time ([[CorpusSweep.sweep]]): a stream apply never interleaves with a row's
+ * projection, and goes on between the sweep's rows. Built over a projector's
  * `projection` by the composition root (`ReadModelWiring`), which also schedules its paced passes
  * ([[schedule]]); the projector runs its boot heal ([[healMissingCards]]) between its boot reads.
  */
@@ -41,7 +42,7 @@ class ReadModelSweeper private[readmodel] (
   derivationPass:  Option[ReadModelDerivationPass],
   // The boot heal, run over the same projection before the first prune.
   bootHeal:        ReadModelBootHeal,
-  // What the stream did while a prune sweep held the lock, and so which of its heals and rewrites were misses.
+  // What the stream did while a prune sweep ran, and so which of its heals and rewrites were misses.
   verdict:         SweepVerdict,
   // One pass over the corpus: the scan, heals, prune, content check and catch-up ([[CorpusSweep]]).
   corpusSweep:     CorpusSweep
@@ -122,15 +123,15 @@ object ReadModelSweeper {
     projection:     SweptProjection,
     pruneInterval:  ReadModelPruneInterval  = DefaultPruneInterval,
     pruneBootDelay: ReadModelPruneBootDelay = DefaultPruneBootDelay,
-    // Blocks until the change stream has applied what it had in flight when a sweep let go of the
-    // lock — what tells a heal the stream would have made anyway from a real miss (see [[SweepVerdict]]).
+    // Blocks until the change stream has applied what it had in flight when a sweep was done
+    // — what tells a heal the stream would have made anyway from a real miss (see [[SweepVerdict]]).
     // The root passes the wait on its own `sleep`; the default serves the specs that build a sweeper bare.
     awaitStreamApplied: SweptProjection => Unit = StreamApplyWait.Blocking,
     derivationPass: Option[ReadModelDerivationPass] = None
   ): ReadModelSweeper = {
     val logger      = play.api.Logger(classOf[ReadModelSweeper])
     val verdict     = new SweepVerdict(projection, () => awaitStreamApplied(projection), logger)
-    val corpusSweep = CorpusSweep(projection, derivationPass, pruneInterval.value.toSeconds, logger)
+    val corpusSweep = CorpusSweep(projection, derivationPass, pruneInterval.value.toSeconds, verdict.stirred, logger)
     new ReadModelSweeper(projection, pruneInterval, pruneBootDelay, derivationPass, new ReadModelBootHeal(projection), verdict, corpusSweep)
   }
 

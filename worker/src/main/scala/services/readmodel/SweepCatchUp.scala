@@ -32,7 +32,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
     extends ContinuingSteps with Logging {
   import ReadModelProjectionMetrics.ProjectTrigger
 
-  /** Caller holds the projection lock. Re-project what the `movies` cursor has not delivered. */
+  /** Re-project what the `movies` cursor has not delivered, holding the projection a row at a time. */
   def catchUpUndelivered(kind: String)(using LatestTitleYear): Unit = {
     val liveness = projection.movieRepository.changeStreamLiveness
     if (liveness.isWatching(ChangeStreamLiveness.Movies)) {
@@ -65,6 +65,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
     private def catchUp(row: StoredMovieRecord)(counted: Int => Boolean)(using LatestTitleYear): Unit =
       if (row.readyToProject)
         continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
-          if (counted(projection.projectRow(row, ProjectTrigger.CatchUp))) caughtUp += 1 }.getOrElse { failed = true }
+          if (counted(projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)))) caughtUp += 1 }
+          .getOrElse { failed = true }
   }
 }

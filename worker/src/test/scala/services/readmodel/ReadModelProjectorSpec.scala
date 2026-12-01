@@ -1706,7 +1706,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm = new InMemoryReadModelRepository()
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
     val projectorBoot = new ReadModelBoot(projector, fakeScheduler)
-    val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(new ReadModelDerivationPass(projector.projection)))
+    val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(new ReadModelDerivationPass()))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     projectorBoot.start(sweeper)
     sweeper.schedule(fakeScheduler, tools.TickRecorder.Unrecorded)

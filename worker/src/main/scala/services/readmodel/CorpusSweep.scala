@@ -56,8 +56,19 @@ private[readmodel] final class CorpusSweep(
    *
    *  A row that fails to project must not abort the prune (the prune is what removes the
    *  duplicates), so each projection is guarded individually. Returns the rows it healed, whether
-   *  it completed (scan, projections and prune), and the unlisted venue rows it pruned. */
-  def sweep(reproject: Boolean)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) = projection.exclusively {
+   *  it completed (scan, projections and prune), and the unlisted venue rows it pruned.
+   *
+   *  THE PROJECTION, A ROW AT A TIME. The prune sweep takes the projection ([[SweptProjection.exclusively]]) for each
+   *  row's heal, each content-check row and each delete -- never for its reads of the read model or its scan of the
+   *  corpus -- so the change stream's applies go on between its rows: holding it for the whole pass stalled the one
+   *  apply thread (and the cache listener behind it) for the length of a whole-corpus scan. What the stream applies
+   *  meanwhile is what the sweep's verdict hears (`stirred`), and the prune leaves those rows to the stream: it judged
+   *  them off a scan the stream has since overtaken. The full reconcile -- a one-shot seed, never scheduled -- still
+   *  takes the projection for its whole pass. */
+  def sweep(reproject: Boolean)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) =
+    if (reproject) projection.exclusively(pass(reproject)) else pass(reproject)
+
+  private def pass(reproject: Boolean)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) = {
     // Log-only label. The reconcile-sweep metric now tracks ONLY the prune (the live,
     // scheduled backstop); the reproject path survives as a test/backfill seed and is
     // no longer metered — the reproject retirement gate it fed has been removed.
@@ -87,7 +98,7 @@ private[readmodel] final class CorpusSweep(
     (tally.healed.toSeq, scanComplete && !tally.projectionFailed && !tally.pruneFailed, tally.prunedUnlisted.toSeq)
   }
 
-  /** Caller holds the projection lock. The read model's cards and screenings rows as they are BEFORE a sweep.
+  /** The read model's cards and screenings rows as they are BEFORE a sweep.
    *
    *  A ready row ANY of whose ids has no card is healed in the same pass, before anything is
    *  pruned: on 2026-09-07 the card id scheme changed under a live read model, the prune removed
@@ -111,8 +122,8 @@ private[readmodel] final class CorpusSweep(
     SweepBaseline(cards, if (reproject) None else projection.reader.findAllScreeningRefsChecked().answered)
   }
 
-  /** Caller holds the projection lock. One row of a sweep's scan: note its live ids and the venues it no longer
-   *  lists, then re-project it (a reproject sweep) or heal what it is missing (a prune sweep). */
+  /** One row of a sweep's scan: note its live ids and the venues it no longer lists, then, holding the projection,
+   *  re-project it (a reproject sweep) or heal what it is missing (a prune sweep). */
   private def sweepRow(row: StoredMovieRecord, reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit =
     if (row.readyToProject) {
       // Card ids, venue ids and the projection all come off ONE partition of the row.
@@ -121,20 +132,22 @@ private[readmodel] final class CorpusSweep(
       tally.liveIds ++= ids
       tally.liveRowKeys += row.id.value
       tally.liveRowIds  += row.id
-      projection.noteRowCards(row.id.value, ids.toSet)
       // The slots-only view lists every venue the row has a slot at, spent or not, so a venue
       // outside it is one the row has left — never a phantom.
       baseline.screeningsByCard.foreach { byCard =>
         lazy val listed = partition.screeningIds.toSet
         ids.foreach(card => byCard.getOrElse(card, Nil).foreach(ref => if (!listed(ref._id)) tally.unlisted += ref))
       }
-      if (reproject)
-        continuing(s"read-model $kind: a row failed to project")(tally.reprojected += projection.project(partition, ProjectTrigger.Reproject))
-          .getOrElse { tally.projectionFailed = true }
-      else if (baseline.cardsRead) healIfMissing(row, partition, ids, kind, baseline, tally)
+      projection.exclusively {
+        projection.noteRowCards(row.id.value, ids.toSet)
+        if (reproject)
+          continuing(s"read-model $kind: a row failed to project")(tally.reprojected += projection.project(partition, ProjectTrigger.Reproject))
+            .getOrElse { tally.projectionFailed = true }
+        else if (baseline.cardsRead) healIfMissing(row, partition, ids, kind, baseline, tally)
+      }
     }
 
-  /** Caller holds the projection lock. Heal a row one of whose cards or venues the baseline lacks. */
+  /** Caller holds the projection. Heal a row one of whose cards or venues the baseline lacks. */
   private def healIfMissing(row: StoredMovieRecord, partition: ReadModelProjection.Partition, ids: Seq[String], kind: String,
                             baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit = {
     val metadataHash = ReadModelProjection.metadataHash(row)
@@ -150,7 +163,7 @@ private[readmodel] final class CorpusSweep(
       }
   }
 
-  /** Caller holds the projection lock. THE ROLLING CONTENT CHECK: one slice of the corpus per sweep, read whole
+  /** THE ROLLING CONTENT CHECK: one slice of the corpus per sweep, read whole
    *  and re-projected, so a row whose stored projection has drifted is corrected within a day even
    *  though nothing about it changes again. Deterministic by row id, so the slices partition the
    *  corpus rather than sampling it, and every row is reached. */
@@ -169,8 +182,8 @@ private[readmodel] final class CorpusSweep(
       s"${tally.prunedScreenings} orphan screening(s)${if (scanComplete) "" else " [scan INCOMPLETE — prune skipped]"}.")
   }
 
-  /** Caller holds the projection lock. Re-project every row of `rowIds` in content slice `slice`, each `read` by
-   *  id and handed to `project`: the documents written, and whether every row was read and
+  /** Re-project every row of `rowIds` in content slice `slice`, each `read` by id and handed to `project` while it
+   *  holds the projection (one row at a time): the documents written, and whether every row was read and
    *  projected (a row gone since `rowIds` was taken counts as done — its cards are the prune's). */
   private def reprojectSlice(rowIds: Iterable[FilmId], slice: Int, what: String,
                              read: FilmId => tools.ReadOutcome[StoredMovieRecord],
@@ -179,10 +192,12 @@ private[readmodel] final class CorpusSweep(
     var complete = true
     rowIds.iterator.filter(SweptProjection.contentSliceOf(_) == slice).foreach { id =>
       val projected = continuing(s"read-model $what: a row in content slice $slice failed to project") {
-        read(id) match {
-          case tools.ReadOutcome.Answered(row)      => written += project(row)
-          case _: tools.ReadOutcome.Absent     => ()
-          case _: tools.ReadOutcome.Failed     => complete = false
+        projection.exclusively {
+          read(id) match {
+            case tools.ReadOutcome.Answered(row)      => written += project(row)
+            case _: tools.ReadOutcome.Absent     => ()
+            case _: tools.ReadOutcome.Failed     => complete = false
+          }
         }
       }
       if (projected.isEmpty) complete = false
@@ -205,8 +220,10 @@ private[readmodel] final class CorpusSweep(
 }
 
 private[readmodel] object CorpusSweep {
-  /** A pass over `projection` with its orphan prune and catch-up, every part logging under the sweeper's `logger`. */
+  /** A pass over `projection` with its orphan prune and catch-up, every part logging under the sweeper's `logger`;
+   *  `stirred`, asked holding the projection, says whether the stream applied a row since the running sweep began. */
   def apply(projection: SweptProjection, derivationPass: Option[ReadModelDerivationPass], pruneSeconds: Long,
-            logger: play.api.Logger): CorpusSweep =
-    new CorpusSweep(projection, derivationPass, pruneSeconds, new OrphanPrune(projection, logger), new SweepCatchUp(projection, logger), logger)
+            stirred: String => Boolean, logger: play.api.Logger): CorpusSweep =
+    new CorpusSweep(projection, derivationPass, pruneSeconds, new OrphanPrune(projection, stirred, logger),
+      new SweepCatchUp(projection, logger), logger)
 }

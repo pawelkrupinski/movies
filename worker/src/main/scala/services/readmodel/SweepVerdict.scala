@@ -1,10 +1,10 @@
 package services.readmodel
 
 /** THE SWEEP'S VERDICT: which of a prune sweep's heals, content rewrites and unlisted-venue prunes were MISSES of the
- *  change stream, and which it merely had in flight. It hears, under the projection lock, each row the stream applies
- *  while a sweep runs ([[SweptProjection.Listener]]) and the content check's rewrites; once the sweep lets go of the
- *  lock it waits for the stream to apply what it held (`awaitStreamApplied`, the sweeper's wait on its source's
- *  stream), then meters and names only the misses.
+ *  change stream, and which it merely had in flight. It hears, holding the projection, each row the stream applies
+ *  while a sweep runs ([[SweptProjection.Listener]]) -- which the sweep's prune then leaves to the stream (`stirred`)
+ *  -- and the content check's rewrites; once the sweep is done it waits for the stream to apply what it held
+ *  (`awaitStreamApplied`, the sweeper's wait on its source's stream), then meters and names only the misses.
  *
  *  Built by the [[ReadModelSweeper]] over the projection it sweeps, and logging under the sweeper's `logger`: a
  *  verdict reads as its sweep's, which it is. */
@@ -28,6 +28,9 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
    *  source: a drift candidate for the sweep's verdict. */
   def noteDrift(row: RowDrift): Unit = sweepDrift += row
 
+  /** Caller holds the projection. Whether the stream applied (or deleted) `rowId` since the running prune sweep began. */
+  def stirred(rowId: String): Boolean = appliedSinceSweep.exists(_(rowId))
+
   /** Caller holds the projection lock. A prune sweep starts: hear from now on what the stream applies. */
   def begin(): Unit = { appliedSinceSweep = Some(scala.collection.mutable.Set.empty); sweepDrift.clear() }
 
@@ -40,14 +43,12 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
   /** Which of the rows a prune sweep healed, or its content check rewrote, were MISSES — the rest
    *  the change stream had in flight.
    *
-   *  The sweep holds the projection lock from its first read of the read model to its last
-   *  write, and every stream apply waits for that lock. So a scrape landing a new venue or a new
-   *  row seconds before the sweep, or during it, leaves exactly the id the sweep finds absent in
-   *  an event queued behind it: the heal writes it, and the stream would have written it a moment
-   *  later. Counted, those paged `ReadModelHealsRecurring` for a stream that was fine — every
+   *  A scrape landing a new venue or a new row seconds before the sweep, or during it, leaves
+   *  exactly the id the sweep finds absent in an event still in flight: the heal writes it, and the
+   *  stream would have written it a moment later. Counted, those paged `ReadModelHealsRecurring` for a stream that was fine — every
    *  sweep heal from 2026-09-24 21:08Z to 09-25 02:37Z (US and UK) came with a scrape finishing
    *  within five seconds of the sweep starting, and with no retirement, failed re-read or restart
-   *  behind it. So the verdict waits, outside the lock, for the stream to apply what it had in
+   *  behind it. So the verdict waits, once the sweep is done, for the stream to apply what it had in
    *  flight: a healed row the stream then applies was not missed; one it leaves alone was. Only
    *  misses are metered and named in the WARN line.
    *
@@ -85,7 +86,7 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
 
   /** The unlisted venue rows a sweep pruned that the change stream did NOT apply itself once the
    *  sweep let go — `applied`, the rows it did — metered and named as missed removals. The rest it
-   *  had in flight: a removal the debounce still held, or one queued behind the sweep's lock. */
+   *  had in flight: a removal the debounce still held, or one applied while the sweep ran. */
   def reportUnlisted(kind: String, pruned: Seq[ScreeningRef], applied: String => Boolean): Unit = {
     val (inFlight, missed) = pruned.partition(ref => applied(ref.filmId.takeWhile(_ != '~')))
     if (inFlight.nonEmpty)
