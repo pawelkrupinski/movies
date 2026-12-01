@@ -864,10 +864,7 @@ services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.Answer
 services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.BsonFields
 services.lookupfill.StoredTmdbLookups	services.identity.vocabulary.ObservationReads
 services.lookupfill.StoredTmdbLookups	services.tmdb.TmdbStore
-services.movies.CaffeineMovieCache	models.Cinema
-services.movies.CaffeineMovieCache	models.LeanRecords
 services.movies.CaffeineMovieCache	models.MovieRecord
-services.movies.CaffeineMovieCache	models.ShowtimesDigest
 services.movies.CaffeineMovieCache	models.StringPool
 services.movies.CaffeineMovieCache	services.movies.CorpusIndex
 services.movies.CaffeineMovieCache	services.movies.CorpusMirror
@@ -879,6 +876,7 @@ services.movies.CaffeineMovieCache	services.movies.MovieRepository
 services.movies.CaffeineMovieCache	services.movies.RemovalAudit
 services.movies.CaffeineMovieCache	services.movies.ResidentCorpus
 services.movies.CaffeineMovieCache	services.movies.ResidentRecords
+services.movies.CaffeineMovieCache	services.movies.ResidentWrites
 services.movies.CaffeineMovieCache	services.titles.TitleNormalizer
 services.movies.CaffeineMovieCache	tools.ReadOutcome
 services.movies.CaffeineMovieCache	tools.Sleep

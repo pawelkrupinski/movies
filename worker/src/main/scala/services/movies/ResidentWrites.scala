@@ -70,17 +70,6 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
       }
     }
 
-  /** Delete the film `id` the projection retired, its row evicted and the removal audited. */
-  def retire(id: FilmId): WriteOutcome = {
-    val outcome = repository.delete(id)
-    if (outcome == WriteOutcome.Written) {
-      resident.index.keyOf(id).foreach(evict)
-      RemovalAudit.filmRemoved("identity.projection", id.value, reason = "retired-by-overlap")
-      touch()
-    }
-    outcome
-  }
-
   /** The repository half of a conditional write: write the `diff` and announce the film changed, or on failure put the
    *  resident `prior` back in place of `updated`. */
   def writeThrough(key: CacheKey, id: FilmId, prior: MovieRecord, updated: MovieRecord, diff: CacheWrites.Diff): Boolean = {

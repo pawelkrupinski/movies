@@ -55,7 +55,7 @@ class CaffeineMovieCache(
   // The resident corpus — the Caffeine map, its index and the funnels that are the only ways into it ([[ResidentCorpus]]).
   private val resident = new ResidentCorpus(repository, normalizer, clock, stringPool)
   private val writes   = new ResidentWrites(repository, resident, listingIntakeMetrics)
-  import resident.changed
+  import resident.{changed, evict, touch}
   private val corpusIndex   = resident.index
   private val residentShape = resident.shape
 
@@ -157,7 +157,15 @@ class CaffeineMovieCache(
     Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
   }
 
-  private[services] def retireProjected(id: FilmId): WriteOutcome = writes.retire(id)
+  private[services] def retireProjected(id: FilmId): WriteOutcome = {
+    val outcome = repository.delete(id)
+    if (outcome == WriteOutcome.Written) {
+      corpusIndex.keyOf(id).foreach(evict)
+      RemovalAudit.filmRemoved("identity.projection", id.value, reason = "retired-by-overlap")
+      touch()
+    }
+    outcome
+  }
 
   // An enrichment write (Filmweb slot, IMDb slot, …) at a stable key: the injected [[EnrichmentRetrigger]] decides
   // which enrichments its input-field deltas invalidated and re-kicks them as worker tasks.
@@ -193,12 +201,12 @@ class CaffeineMovieCache(
    *  slow network call, and now wants to update one field doesn't clobber
    *  concurrent updates to other fields. */
   private[services] def putIfPresent(key: CacheKey, updater: MovieRecord => MovieRecord): Boolean =
-    updateResident[MovieRecord](key)(current => CacheWrites.update(current, updater(current), residentShape)) { (id, prior, updated, fullAfter) =>
+    updateResident[MovieRecord](key)(current => SlotWrites.update(current, updater(current), residentShape)) { (id, prior, updated, fullAfter) =>
       // Write-guard by DIGEST (`CacheWrites.guarded`): equal is the common case -- an unchanged re-scrape re-asserting its slot --
       // and skips the repository entirely: each no-op write would be an `updatedAt`-only `updateOne`, an oplog entry and a
       // change-stream `updateLookup` per row, per pass, the dominant load on the shared-CPU Mongo. Guard and write are narrowed to
       // the slots the updater handed back as other objects than the resident row's: every comparison and diff is per source.
-      CacheWrites.guarded(prior, fullAfter).forall(writes.writeThrough(key, id, prior, updated, _))
+      SlotWrites.guarded(prior, fullAfter).forall(writes.writeThrough(key, id, prior, updated, _))
     }
 
   /** The read-modify-write both [[putIfPresent]] and [[putSlotsIfPresent]] make of a resident row.
@@ -254,13 +262,13 @@ class CaffeineMovieCache(
    * than the slots.
    */
   private[services] override def putSlotsIfPresent(key: CacheKey, sources: Seq[Source])(slotOf: (Source, Option[SourceData]) => SourceData): Boolean =
-    if (!CacheWrites.slotwise(sources, get(key)))
+    if (!SlotWrites.slotwise(sources, get(key)))
       putIfPresent(key, current => current.copy(data = sources.foldLeft(current.data)((data, source) => data + (source -> slotOf(source, data.get(source))))))
     else updateResident[Map[Source, SourceData]](key) { current =>
       // The write guard, asked of each slot written: `leanEqual` of the whole pair is exactly this, since nothing else differs.
-      val written = CacheWrites.slotsWritten(current, sources)(slotOf)
+      val written = SlotWrites.slotsWritten(current, sources)(slotOf)
       Option.when(written.nonEmpty)((current.copy(data = current.data ++ written.view.mapValues(residentShape.slot)), written))
-    } { (id, prior, updated, written) => writes.writeThrough(key, id, prior, updated, CacheWrites.slotDiff(prior, written)) }
+    } { (id, prior, updated, written) => writes.writeThrough(key, id, prior, updated, SlotWrites.slotDiff(prior, written)) }
 
   /** Run a local write of the row RESIDENT at `key` inside the repository's write fence, so a
    *  change-stream read taken before it cannot roll it back (see [[FilmWriteFence]]). A key

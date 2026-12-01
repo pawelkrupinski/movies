@@ -1896,6 +1896,7 @@ services.movies.BootCorpusReader	collaborator
 services.movies.BootReadEnd	data
 services.movies.BsonReads	data
 services.movies.CacheSyncMetrics	collaborator
+services.movies.CacheWrites	data
 services.movies.CaffeineMovieCache	collaborator
 services.movies.ChangeEventDecoder	collaborator
 services.movies.ChangeFeedOptions	collaborator
@@ -1956,6 +1957,7 @@ services.movies.RepositoryWrite	collaborator
 services.movies.RepositoryWriteMetrics	collaborator
 services.movies.ResidentCorpus	collaborator
 services.movies.ResidentRecords	collaborator
+services.movies.ResidentWrites	collaborator
 services.movies.ResumeTokenStore	collaborator
 services.movies.RetiredVenueRows	collaborator
 services.movies.RetriggerKind	collaborator
@@ -1977,6 +1979,7 @@ services.movies.SideFilms	data
 services.movies.SlotKeyed	collaborator
 services.movies.SlotKeyedRowFields	collaborator
 services.movies.SlotKeyedRows	collaborator
+services.movies.SlotWrites	data
 services.movies.SlotsRepository	collaborator
 services.movies.StitchedCorpusScan	collaborator
 services.movies.StoredMovieDto	data
