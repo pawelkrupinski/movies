@@ -1465,6 +1465,7 @@ services.identity.ArchiveSlotSources	collaborator
 services.identity.AskedSearches	collaborator
 services.identity.Authority	collaborator
 services.identity.Backer	collaborator
+services.identity.BatchReads	collaborator
 services.identity.BilledPiece	collaborator
 services.identity.BillingDenials	collaborator
 services.identity.BillingReversals	collaborator
