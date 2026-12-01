@@ -1,6 +1,5 @@
 package modules.wiring
 
-import scala.collection.mutable
 import scala.concurrent.duration.FiniteDuration
 
 import play.api.Logging
@@ -19,11 +18,11 @@ import tools.Stopwatch
  * persisted token, so a write made while it seeds is replayed, not lost).
  */
 final class BootSteps(scope: String, stopwatch: Stopwatch) extends Logging {
-  private val timings = mutable.ArrayBuffer.empty[(String, FiniteDuration)]
+  private val timings = new java.util.concurrent.ConcurrentLinkedQueue[(String, FiniteDuration)]()
 
   def step[A](name: String)(body: => A): A = {
     val timed = stopwatch.timed(body)
-    synchronized(timings += name -> timed.elapsed)
+    timings.add(name -> timed.elapsed)
     timed.value
   }
 
@@ -39,9 +38,10 @@ final class BootSteps(scope: String, stopwatch: Stopwatch) extends Logging {
   }
 
   /** Every foreground step, slowest first, and their total. */
-  def summary: String = synchronized {
-    val total = timings.iterator.map(_._2.toNanos).sum / 1e9
-    val slowest = timings.sortBy(-_._2.toNanos).take(8).map { case (name, took) => f"$name ${took.toNanos / 1e9}%.1fs" }
+  def summary: String = {
+    val steps   = timings.toArray(Array.empty[(String, FiniteDuration)]).toSeq
+    val total   = steps.iterator.map(_._2.toNanos).sum / 1e9
+    val slowest = steps.sortBy(-_._2.toNanos).take(8).map { case (name, took) => f"$name ${took.toNanos / 1e9}%.1fs" }
     f"[$scope] boot steps took $total%.1fs: ${slowest.mkString(", ")}"
   }
 }

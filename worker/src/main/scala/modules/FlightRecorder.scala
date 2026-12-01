@@ -23,22 +23,45 @@ trait FlightRecorder {
  * One recording at a time: a second is refused while the first runs.
  */
 final class JfrFlightRecorder(dir: HeapDumpDirectory, clock: Clock) extends FlightRecorder {
-  private var running: Option[jdk.jfr.Recording] = None
+  import JfrFlightRecorder.State
+  // The recording asked for last: a caller claims the right to start one by compare-and-set from a state with none
+  // running to `Starting`, so two `/profile` calls never both start, and nothing is held across the file work.
+  private val state = new java.util.concurrent.atomic.AtomicReference[State](State.Idle)
 
-  def record(duration: FiniteDuration): Either[String, String] = synchronized {
-    if (running.exists(_.getState == jdk.jfr.RecordingState.RUNNING)) Left("a recording is already running")
-    else {
-      java.nio.file.Files.createDirectories(dir.value)
-      val stamp     = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(clock.instant())
-      val file      = dir.value.resolve(s"profile-$stamp.jfr")
-      val recording = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))
-      recording.setName("kinowo-worker-profile")
-      recording.setToDisk(true)
-      recording.setDestination(file)
-      recording.setDuration(java.time.Duration.ofMillis(duration.toMillis))
-      recording.start()
-      running = Some(recording)
-      Right(file.toString)
+  def record(duration: FiniteDuration): Either[String, String] = {
+    val last = state.get()
+    val busy = last match {
+      case State.Starting       => true
+      case State.Running(prior) => prior.getState == jdk.jfr.RecordingState.RUNNING
+      case State.Idle           => false
     }
+    if (busy || !state.compareAndSet(last, State.Starting)) Left("a recording is already running")
+    else {
+      val begun = scala.util.Try(begin(duration))      // a failure to begin frees the claim, and is thrown on
+      state.set(begun.fold(_ => State.Idle, State.Running(_)))
+      Right(begun.get.getDestination.toString)
+    }
+  }
+
+  /** A `profile` recording of `duration` begun, written into the directory when it ends. */
+  private def begin(duration: FiniteDuration): jdk.jfr.Recording = {
+    java.nio.file.Files.createDirectories(dir.value)
+    val stamp     = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(clock.instant())
+    val recording = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))
+    recording.setName("kinowo-worker-profile")
+    recording.setToDisk(true)
+    recording.setDestination(dir.value.resolve(s"profile-$stamp.jfr"))
+    recording.setDuration(java.time.Duration.ofMillis(duration.toMillis))
+    recording.start()
+    recording
+  }
+}
+
+object JfrFlightRecorder {
+  /** Whether a recording is being started, or which one was started last. */
+  private enum State {
+    case Idle
+    case Starting
+    case Running(recording: jdk.jfr.Recording)
   }
 }

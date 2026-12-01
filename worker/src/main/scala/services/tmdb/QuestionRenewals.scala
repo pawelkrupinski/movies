@@ -34,8 +34,10 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
     extends Logging {
   import QuestionRenewals._
 
-  private var pending   = Vector.empty[Question]
-  private var scannedAt = Option.empty[Long]
+  // Read and written by the fill round alone (`LookupFill`'s one round at a time, its `running` flag), so no lock is
+  // held across the store scan; volatile because consecutive rounds may run on different threads of its pool.
+  @volatile private var pending   = Vector.empty[Question]
+  @volatile private var scannedAt = Option.empty[Long]
 
   /** What this round should ask again: the aged questions, then the round's share of aged records and people. A scan of
    *  the records that throws is tried again the next round, the questions still asked. */
@@ -59,7 +61,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
     QuestionRenewals.agedBy(settledOf, fetchedAt, clock.millis())
   }
 
-  private def agedRecords(): Seq[Question] = synchronized {
+  private def agedRecords(): Seq[Question] = {
     val now = clock.millis()
     if (pending.isEmpty && scannedAt.forall(now - _ >= ScanEvery.toMillis)) {
       pending = scan(now)

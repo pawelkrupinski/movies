@@ -50,8 +50,10 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
   private val languages = Set(language.takeWhile(_ != '-'), "en")
 
   /** One minute's worth of the sweep: how many requests it made, the window (from, to) it worked on, and whether it
-   *  got through the minute's work — one TMDB overloaded or unreachable for paused it, not a completed run. */
-  def tick(): Tick = synchronized(tools.HttpPath.within(tools.HttpPath.Sweep) {
+   *  got through the minute's work — one TMDB overloaded or unreachable for paused it, not a completed run. Its state
+   *  is the store's (the window and its cursor), and its one caller is the `tmdb-changes-sweep` task, one tick at a
+   *  time: nothing is held across its requests. */
+  def tick(): Tick = tools.HttpPath.within(tools.HttpPath.Sweep) {
     val counted = new CountingFetch(fetch)
     val client  = tmdb(counted)
     val window  = pending.orElse(nextWindow)
@@ -63,7 +65,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
           tools.TickRun.Incomplete
       }
     Tick(counted.asked, window.map(w => w.from -> w.to), run)
-  })
+  }
 
   /** Reads the window's change-list pages, one request each, persisting each; read to the last, it
    *  fixes the window's rate: its films over the spread. */
