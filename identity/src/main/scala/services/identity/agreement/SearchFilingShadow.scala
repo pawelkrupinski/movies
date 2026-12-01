@@ -63,8 +63,13 @@ final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuer
   /** The searches the last apply's takes read that this one's did not. */
   def unread(queries: Iterable[CandidateQuery]): Unit = queries.foreach(toRelease.add)
 
-  /** An apply begins: every search a receipt came to name that the index never saw asked, asked once ([[prime]]). */
-  def primed(): Unit = drained(toPrime)(query => if (!reads.tracks(Question.Candidate(query))) prime(query))
+  /** An apply at `version` begins: every search a receipt came to name that the index never saw asked, asked once
+   *  ([[prime]]) and counted filed before `version`: what its documents' filings were before the index knew them is
+   *  unknown, so a receipt checked earlier is read again for it (at a boot, every stored one filed since the boot). */
+  def primed(version: Long): Unit = drained(toPrime)(query => if (!reads.tracks(Question.Candidate(query))) {
+    prime(query)
+    filed(Seq(query), version - 1)
+  })
 
   /** An apply ends: each search released or no longer read, dropped from the index unless `stillRead`. */
   def pruned(stillRead: CandidateQuery => Boolean): Unit =

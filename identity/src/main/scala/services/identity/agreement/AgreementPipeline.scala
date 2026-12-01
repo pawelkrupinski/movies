@@ -169,12 +169,13 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
 
   /** An apply at `version` begins: the kept verdicts' and candidates' passes begun, and — on the stage's `first` apply,
    *  which meets every cluster and asks none inline — every verdict stored under these rules, of the year it read,
-   *  trusted to stand: what this worker's families answered cannot have moved while it was down (prod PL 2026-10-05:
-   *  re-reading every verdict's answers at boot was a 40 s, 514 MB pass). */
+   *  trusted to stand as of the boot: what this worker's families answered cannot have moved while it was down (prod PL
+   *  2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass), and what was filed since is read
+   *  again ([[VerdictIndex.trustStored]]). */
   def opened(version: Long, first: Boolean): Unit = {
-    verdicts.newPass(); candidates.newPass()
+    verdicts.newPass(version); candidates.newPass()
     inline.firstPass = first
-    if (first) verdicts.trustStored(decidedUnder, version, evidence)
+    if (first) verdicts.trustStored(decidedUnder, evidence)
     evidence.version = version
   }
 

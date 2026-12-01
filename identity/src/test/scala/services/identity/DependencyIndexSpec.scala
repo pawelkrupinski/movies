@@ -141,7 +141,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     /** One document moved (or filed again as it was), then a pass. Fails with a receipt whose search moved unreached. */
     def step(): Option[String] = {
       if (random.nextInt(10) == 0) boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
-      shadow.primed()
+      shadow.primed(version)
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
       if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)
       shadow.filed(shadow.searchesReading(document).filter(query => memo.reads(Dependency.searchId(query))), version)

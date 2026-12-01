@@ -176,6 +176,30 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
   }
 
+  // A restart trusts the stored verdicts as of the boot -- nothing this worker files could move while it was down -- never
+  // as of its first apply's version: a TMDB search filed between the boot and the first apply moved what a stored
+  // receipt read, and the verdict stood on it unread until full validation's turn came (prod: drift each week in every
+  // country). The filing is read at the first apply, and the correction decided again over what the search answers now.
+  it should "after a restart, read again at its first apply a stored correction whose search was filed since the boot" in {
+    import services.identity.vocabulary.{Dependency, ObservationReads}
+    val verdicts = new InMemoryAgreementVerdicts
+    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
+      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
+    val searched = verdicts.all().flatMap(_.reads.keys).collect { case read @ Dependency.Lookup(_, _, Question.Candidate(_)) => read }.toSet
+    searched should not be empty
+    val films  = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1969, "Wojciech Has", 159)), normalizer)
+    val now    = new DocumentReads(() => films, new ObservationReads)
+    // the boot: version 0; a search filed (its answer moved), then the first apply at the version holding it
+    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
+      clock = _root_.tools.SpecClock.Pinned, changes = since => Some(if (since < 1) Set(Dependency.QueryFiled) else Set.empty),
+      posters = hasPoster, tmdb = Some(now))
+    decided(s, version = 1)
+    val receipt = verdicts.all().flatMap(_.reads).toMap
+    searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
+      receipt.get(read) shouldBe Some(Dependency.digest(now.candidates(query)))
+    case _ => () }
+  }
+
   // docs/design/search-filing-ids.md 2.4: a restart's stored receipts are trusted unread, so the shadow's index of what
   // each search read never saw theirs asked -- asked once at the first apply, a film below one filed later finds it
   it should "after a restart, a search filed before the first apply, count the moved search a trusted correction read as reached by its own filing" in {
@@ -209,14 +233,15 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     films = moved(1969)
     searched.foreach(query => file(s"q:${Dependency.queryId(query)}", root = true))
     decided(s, version)
-    (reachedCount, missedCount) shouldBe ((0, 0))   // trusted at the first apply's version: read by neither
+    // trusted as of the boot: the search filed since is read again, and reached -- primed, it counts filed before the apply
+    (reachedCount, missedCount) shouldBe ((1, 0))
     searched.forall(query => reads.tracks(Question.Candidate(query))) shouldBe true
     // the film below the search filed (its own filing alone names the search), then another search (the shared id)
     films = moved(1970)
     file("film:1002", root = false)
     file("q:t:akira", root = true)
     decided(s, version)
-    (reachedCount, missedCount) shouldBe ((1, 0))
+    (reachedCount, missedCount) shouldBe ((2, 0))
   }
 
   // Identity model convergence run 1641 (2026-10-25): every TMDB search is filed under one id, so a search filed for any

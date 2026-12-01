@@ -66,12 +66,14 @@ class SearchFilingShadowSpec extends AnyFlatSpec with Matchers {
     (world.reached, world.missed.toSeq) shouldBe ((0, Nil))
   }
 
-  "the index" should "ask once at an apply's start each search a receipt came to name that it never saw asked" in {
+  "the index" should "ask once at an apply's start each search a receipt came to name that it never saw asked, counted filed" in {
     val world = new World
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb, imdb).foreach(world.shadow.held)
-    world.shadow.primed()
+    world.shadow.primed(version = 5)
     world.primed.toSeq shouldBe Seq(imdb)
+    // what its documents' filings were before the index knew them is unknown: filed before the apply priming it
+    (world.shadow.reached(imdb, at = 4), world.shadow.reached(imdb, at = 5), world.shadow.reached(lalka, at = 0)) shouldBe ((true, false, false))
     world.shadow.searchesReading("primed:i:lalka") shouldBe Set(imdb)
   }
 
