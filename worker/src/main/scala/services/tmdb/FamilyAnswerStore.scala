@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.bson.{BsonDocument, BsonInt32, BsonInt64, BsonString}
 import org.mongodb.scala.bson.BsonArray
 import services.identity.*
-import services.identity.agreement.{AnswerFeed, FamilyAnswers, SearchFilingShadow, Showing, SourceHit, SourceRecord}
+import services.identity.agreement.{AnswerFeed, FamilyAnswers, Showing, SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.toAnswer
 import services.identity.vocabulary.{Answer, BsonFields, Question, ScreeningDays}
@@ -31,8 +31,9 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
   @volatile private var awaited: Question => Boolean = _ => false
   /** Which TMDB records and searches a verdict the stage keeps read, by the ids its receipts file them as ([[readBy]]). */
   @volatile private var read: String => Boolean = _ => false
-  /** The live stage's shadow of per-search filing ids ([[shadowedBy]]): none until its wiring says. */
-  @volatile private var searchFilings: Option[SearchFilingShadow] = None
+  /** Told of every filing, at the version before it counts ([[searchFiledBy]]): nothing until the live stage's wiring
+   *  says. */
+  @volatile private var searchFiled: (String, Long) => Unit = (_, _) => ()
   /** [[changes]] once made, which a filing reads the version it comes after from. */
   private val made = new java.util.concurrent.atomic.AtomicReference[AnswerFeed.View]()
 
@@ -43,7 +44,7 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
   val changes: AnswerFeed.View = {
     val view = feed.view { key =>
       // the version before this filing counts in it: a receipt checked at it has not read what the filing holds
-      searchFilings.foreach(shadow => shadow.filed(searchFilingsOf(key, shadow.searchesReading, read), Option(made.get).fold(0L)(_.version)))
+      searchFiled(key, Option(made.get).fold(0L)(_.version))
       agreementKeyOf(key, awaited, read).toList
     }
     made.set(view)
@@ -58,10 +59,9 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
   /** The agreement stage whose kept verdicts' receipts decide which TMDB records and searches move [[changes]]
    *  ([[services.identity.agreement.AgreementStage.reads]]), on the filing thread. Set once by the live stage's wiring. */
   def readBy(reads: String => Boolean): Unit = read = reads
-  /** The live stage's shadow of per-search filing ids ([[SearchFilingShadow]]), told of every search a TMDB store
-   *  document's filing would file once each search has its own id ([[searchFilingsOf]]), at the version before it counts.
-   *  Set once by the live stage's wiring. */
-  def shadowedBy(shadow: SearchFilingShadow): Unit = searchFilings = Some(shadow)
+  /** Who is told of every filing's key at the [[version]] before it counts: the live stage's shadow of per-search filing
+   *  ids, which files the searches it names ([[searchFilingsOf]]). Set once by the live stage's wiring. */
+  def searchFiledBy(filed: (String, Long) => Unit): Unit = searchFiled = filed
 
   /** Announces a filing under `id` that another store made: counted only when an agreement question names `id`. */
   def noteFiled(id: String): Unit = feed.publish(id)

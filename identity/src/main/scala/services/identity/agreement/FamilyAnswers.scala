@@ -42,7 +42,12 @@ trait FamilyAnswers {
 
 /** Which family answers were filed since a version of them (`<family>|<kind>|<text>`, as a verdict's reads name them):
  *  `None` when that is not known — the stage then reads a verdict's answers again to tell. */
-trait AnswerChanges { def changedSince(version: Long): Option[Set[String]] }
+trait AnswerChanges {
+  def changedSince(version: Long): Option[Set[String]]
+  /** The shadow of per-search filing ids counted beside these changes ([[SearchFilingShadow.over]]): the live stage's
+   *  alone (docs/design/search-filing-ids.md, stage 1). */
+  def searchFilings: Option[SearchFilingShadow] = None
+}
 object AnswerChanges { val Unknown: AnswerChanges = _ => None }
 
 /**

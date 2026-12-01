@@ -85,12 +85,13 @@ object AgreementSearchFilingCost {
       families = tools.UnmatchedClusters.familiesOf(country).map(family => family -> families.answers(family)).toMap,
       venuePages = modelReads, tmdb = stored, tmdbOf = imdb => tmdbStore.foundFirst(imdb).toAnswer, stored = verdicts, clock = world.clock,
       normalizer = normalizer, identities = modules.wiring.AgreementWiring.identities(country.code),
-      listedOn = modules.wiring.AgreementWiring.listedOn(country.code), changes = families.changes,
+      listedOn = modules.wiring.AgreementWiring.listedOn(country.code),
+      changes = if (shadowed) shadow.over(families.changes) else families.changes,
       posters = new services.agreementasks.PosterAnswerStore(families, world.clock),
       catalogue = new services.agreementasks.CatalogueAnswerStore(families, world.clock, tools.UnmatchedClusters.CataloguePages),
       attempted = _ => false, givenUp = _ => true, attemptsMarked = Some(() => 0L), keys = new InMemoryAgreementKeys),
-      AgreementStageComposition.Effects(searchFilings = Option.when(shadowed)(shadow)))
-    families.readBy(stage.reads); if (shadowed) families.shadowedBy(shadow); families.awaitedBy(question => stage.wanted.contains(question))
+      AgreementStageComposition.Effects())
+    families.readBy(stage.reads); if (shadowed) families.searchFiledBy(shadow.filing(FamilyAnswerStore.searchFilingsOf(_, _, stage.reads))); families.awaitedBy(question => stage.wanted.contains(question))
     val byKey = world.listings.map(listing => listing.key -> listing).toMap
 
     val settling = tools.Stopwatch.start()

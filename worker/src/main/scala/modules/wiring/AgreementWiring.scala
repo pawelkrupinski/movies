@@ -36,7 +36,7 @@ trait AgreementWiring { self: WorkerWiring =>
       staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
     familyAnswerStore.awaitedBy(question => stage.wanted.contains(question))
     familyAnswerStore.readBy(stage.reads)
-    familyAnswerStore.shadowedBy(agreementSearchFilings)
+    familyAnswerStore.searchFiledBy(agreementSearchFilings.filing(services.tmdb.FamilyAnswerStore.searchFilingsOf(_, _, stage.reads)))
     stage
   }
   /** The live stage's own index of which TMDB store documents each search it asks read, and over it the shadow of
@@ -92,10 +92,10 @@ trait AgreementWiring { self: WorkerWiring =>
         tmdbOf = imdbId => identityTmdbStore.foundFirst(imdbId).toAnswer, stored = stored, clock = stageClock,
         normalizer = titleNormalizer, identities = AgreementWiring.identities(country.code),
         listedOn = filmwebProgrammes.flatMap(_ => AgreementWiring.listedOn(country.code)),
-        changes = familyAnswerStore.changes, posters = posterAnswerStore, catalogue = catalogueAnswerStore,
+        changes = searchFilings.fold(familyAnswerStore.changes)(_.over(familyAnswerStore.changes)), posters = posterAnswerStore, catalogue = catalogueAnswerStore,
         attempted = identityQuestionMemory.attempted, givenUp = identityQuestionMemory.givenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
       services.identity.agreement.AgreementStageComposition.Effects(ask = ask, metrics = metrics, askNow = askNow, staging = staging,
-        pressed = () => tools.HeapPressure.pressed(), searchFilings = searchFilings),
+        pressed = () => tools.HeapPressure.pressed()),
       overrides = if (budgets) Set.empty else Set(services.identity.agreement.AgreementStageComposition.Override.Unbudgeted))
 
   // No drift check runs on the worker: the one it had (deleted) resolved everything whole beside the model's own state, filled

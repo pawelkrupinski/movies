@@ -10,11 +10,13 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
  * — and beside them the same verdicts by their listings' digest, a model take's correction apart from a cluster's: what a
  * verdict is FOUND by, its key only naming it ([[heldFor]]). Loaded from `sources`' stored verdicts when first read.
  *
- * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads. `searchFilings`: the
- * shadow of per-search filing ids (docs/design/search-filing-ids.md, stage 1), told which searches the kept receipts
+ * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads, and the shadow of
+ * per-search filing ids they carry (docs/design/search-filing-ids.md, stage 1), told which searches the kept receipts
  * come to name and leave, and of every receipt [[clean]] finds moved.
  */
-private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource, searchFilings: Option[SearchFilingShadow] = None) {
+private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
+  /** The shadow of per-search filing ids its changes carry, if any. */
+  private def searchFilings: Option[SearchFilingShadow] = sources.changes.searchFilings
   /** The verdicts kept, by their cluster's key. */
   lazy val memo: Memo[String, StoredVerdict] = {
     val loaded = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
@@ -39,8 +41,13 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   def size: Int = memo.size
   /** Does a verdict kept read the TMDB record or search a filing under `filing` comes as? */
   def reads(filing: String): Boolean = memo.reads(filing)
-  /** An apply's pass begins: the filings met in the last one forgotten ([[Memo.newPass]]). */
-  def newPass(): Unit = memo.newPass()
+  /** An apply's pass begins: the filings met in the last one forgotten ([[Memo.newPass]]), and every search a receipt
+   *  came to name that the shadow's index never saw asked asked once ([[SearchFilingShadow.primed]]). */
+  def newPass(): Unit = { memo.newPass(); searchFilings.foreach(_.primed()) }
+  /** An apply ends: the searches no receipt names and no take read any more (`unread`: the last apply's takes read them,
+   *  this one's did not) dropped from the shadow's index unless `stillRead` ([[SearchFilingShadow.pruned]]). */
+  def searchesPruned(unread: Iterable[CandidateQuery], stillRead: CandidateQuery => Boolean): Unit =
+    searchFilings.foreach { shadow => shadow.unread(unread); shadow.pruned(stillRead) }
   /** The verdicts that read a dependency of `kind` as it no longer reads `now`, unchecked: how many ([[Memo.moved]]). */
   def moved(kind: Dependency => Boolean, now: Dependency => Option[Long]): Int = memo.moved(kind, now)
   /** The verdicts that read another year than `evidence` reads now, unchecked: how many ([[Dependency.Year]]). */

@@ -197,8 +197,8 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val filings  = scala.collection.mutable.ArrayBuffer.empty[(Long, String)]
     var version  = 1L
     val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = since => Some(filings.collect { case (at, id) if at > since => id }.toSet),
-      posters = hasPoster, tmdb = Some(asked), searchFilings = Some(shadow))
+      clock = _root_.tools.SpecClock.Pinned, changes = shadow.over(since => Some(filings.collect { case (at, id) if at > since => id }.toSet)),
+      posters = hasPoster, tmdb = Some(asked))
     /** A TMDB store document filed, as the family store's view hands it on: the searches that read it to the shadow at the
      *  version before it, and a search's root under the shared id. */
     def file(document: String, root: Boolean): Unit = {

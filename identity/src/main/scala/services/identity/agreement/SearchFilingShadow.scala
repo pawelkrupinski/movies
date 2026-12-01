@@ -34,8 +34,19 @@ final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuer
    *  unless read again meanwhile. */
   private val toRelease = new ConcurrentLinkedQueue[CandidateQuery]()
 
+  /** `changes`, carrying this shadow to the stage reading them ([[AnswerChanges.searchFilings]]). */
+  def over(changes: AnswerChanges): AnswerChanges = new AnswerChanges {
+    def changedSince(version: Long): Option[Set[String]] = changes.changedSince(version)
+    override def searchFilings: Option[SearchFilingShadow] = Some(SearchFilingShadow.this)
+  }
+
   /** The searches a filing of the TMDB store's document `key` can move: those that read it. */
   def searchesReading(key: String): Set[CandidateQuery] = reads.changedBy(Seq(key)).queries
+
+  /** What a store's filing of a document tells this shadow (the family store's `searchFiledBy`): the searches
+   *  `searchesOf` names for its key, read through this shadow's index ([[searchesReading]]), at the version before it. */
+  def filing(searchesOf: (String, String => Set[CandidateQuery]) => Set[CandidateQuery]): (String, Long) => Unit =
+    (key, version) => filed(searchesOf(key, searchesReading), version)
 
   /** `searches` filed with the stage's answers at `version` (before the filing counts in it): a receipt checked at an
    *  earlier version than the one after it has not read them. */

@@ -165,7 +165,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
       def reached(): Unit = (); def missed(receipt: String, query: CandidateQuery, at: Long): Unit = () })
     val (lalka, akira) = (CandidateQuery.Title("lalka"), CandidateQuery.Title("akira"))
     val read     = mutable.Set[String](Dependency.searchId(lalka), Dependency.QueryFiled)
-    families.readBy(read.contains); families.shadowedBy(shadow)
+    families.readBy(read.contains); families.searchFiledBy(shadow.filing(FamilyAnswerStore.searchFilingsOf(_, _, read.contains)))
     def film(id: Int, year: Int): Unit =
       tmdb.filmPartial(id, TmdbStore.Partial.Local, play.api.libs.json.Json.obj("id" -> id, "title" -> "Lalka", "release_date" -> s"$year-01-01"))
     tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1968), 1.0)))
