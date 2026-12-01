@@ -311,7 +311,7 @@ mixed	worker/src/main/scala/services/sharecards/RenderCityCardHandler.scala:Rend
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.enqueueWithinBacklog	6
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onTaskFinished	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.sweep	5
+mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.sweep	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.topUp	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardDrawing.scala:ShareCardDrawing.CardDrawing.drawn	8
 mixed	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:RenderShareCardHandler.handle	4
@@ -359,8 +359,6 @@ mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:Coalesced
 mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.writes	3
 mixed	worker/src/main/scala/services/tmdb/OutstandingQuestions.scala:OutstandingQuestions.outstanding	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.admits	4
-mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.failing	6
-mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.markers	5
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.outcomes	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.recoveries	3
 mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.agedRecords	4

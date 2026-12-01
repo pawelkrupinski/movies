@@ -174,20 +174,13 @@ final class QuestionMemory(docs: TmdbDocuments, language: String, clock: Clock) 
    *  turn-aways began. */
   private def failing(questions: Iterable[Question], host: Option[String])
                      (count: (Question, Option[BsonDocument], Long) => (Int, Option[Long])): Map[Question, Int] = {
-    val asked = questions.toSeq.distinct.flatMap(question =>
-      for { waits <- policyOf(question).failureWaits; marker <- markerOf(question) } yield (question, marker, waits))
+    val asked = QuestionMemory.failureAsks(questions, markerOf)
     if (asked.isEmpty) Map.empty
     else {
-      val held = markers(asked.map { case (question, marker, _) => question -> marker })
-      val now  = clock.millis()
-      val marked = asked.map { case (question, marker, (first, max)) =>
-        // A marker without a failure wait is a durable one (or none): the backoff starts over.
-        val previous        = held.get(marker).filter(failureWaitOf(_).isDefined)
-        val (times, turned) = count(question, previous, now)
-        (question, marker -> QuestionMemory.failureMarker(previous, first.toMillis, max.toMillis, times, turned, host, now), times)
-      }
-      write(marked.map(_._2))
-      marked.map { case (question, _, times) => question -> times }.toMap
+      val held   = markers(asked.map(ask => ask.question -> ask.marker))
+      val marked = QuestionMemory.markFailing(asked, held, count, host, clock.millis())
+      write(marked.map(failure => failure.marker -> failure.doc))
+      marked.map(failure => failure.question -> failure.times).toMap
     }
   }
 
@@ -227,7 +220,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String, clock: Clock) 
    *  before the move. */
   private def markers(ids: Seq[(Question, String)]): Map[String, BsonDocument] = {
     val held   = docs.answers(TmdbKind.Marker, ids.map(_._2).distinct)
-    val before = ids.collect { case (question, marker) if question.kind.asksTheModel && !held.contains(marker) => marker }
+    val before = QuestionMemory.unheldModelMarkers(ids, held)
     if (before.isEmpty) held else docs.get(TmdbKind.Query, before.distinct) ++ held
   }
 
@@ -240,6 +233,32 @@ final class QuestionMemory(docs: TmdbDocuments, language: String, clock: Clock) 
 }
 
 object QuestionMemory {
+  /** A question that can fail on a backoff: its marker and its first and longest wait. */
+  private[tmdb] final case class FailureAsk(question: Question, marker: String, firstWait: Long, maxWait: Long)
+
+  /** What a question's failure marked: its marker's new document and how many failures in a row it counts now. */
+  private[tmdb] final case class MarkedFailure(question: Question, marker: String, doc: BsonDocument, times: Int)
+
+  /** The distinct questions that wait on a failure backoff and have a marker. */
+  private[tmdb] def failureAsks(questions: Iterable[Question], markerOf: Question => Option[String]): Seq[FailureAsk] =
+    questions.toSeq.distinct.flatMap(question =>
+      for { (first, max) <- policyOf(question).failureWaits; marker <- markerOf(question) } yield FailureAsk(question, marker, first.toMillis, max.toMillis))
+
+  /** The failure markers for `asked` at `now`, each counting the failures `count` says of it -- given its last failure's
+   *  marker, if any, and now. A marker without a failure wait is a durable one (or none): the backoff starts over. */
+  private[tmdb] def markFailing(asked: Seq[FailureAsk], held: Map[String, BsonDocument],
+                                count: (Question, Option[BsonDocument], Long) => (Int, Option[Long]),
+                                host: Option[String], now: Long): Seq[MarkedFailure] =
+    asked.map { ask =>
+      val previous        = held.get(ask.marker).filter(failureWaitOf(_).isDefined)
+      val (times, turned) = count(ask.question, previous, now)
+      MarkedFailure(ask.question, ask.marker, failureMarker(previous, ask.firstWait, ask.maxWait, times, turned, host, now), times)
+    }
+
+  /** The markers of model questions not held in the markers' own collection: still to look for in `tmdb_queries`. */
+  private[tmdb] def unheldModelMarkers(ids: Seq[(Question, String)], held: Map[String, BsonDocument]): Seq[String] =
+    ids.collect { case (question, marker) if question.kind.asksTheModel && !held.contains(marker) => marker }
+
   private[tmdb] def policyOf(question: Question): QuestionPolicies.NonAnswer = QuestionPolicies.of(question.kind).nonAnswer
   private[tmdb] def failureWaitOf(doc: BsonDocument): Option[Long]          = BsonFields.int64(doc.get(FailureWait))
   private[tmdb] def isAnswered(doc: BsonDocument): Boolean                  = stringOf(doc.get(OutcomeField)).contains(AnsweredOutcome)

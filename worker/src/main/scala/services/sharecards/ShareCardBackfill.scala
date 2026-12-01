@@ -134,15 +134,14 @@ class ShareCardBackfill(
       val screened = screenings.iterator.map(_.filmId).toSet
       val onScreen = movies.filter(movie => screened(movie._id))
       synchronized {
-        // What the projection reported after the read began is fresher than the read.
-        val left = departed.collect { case (filmId, at) if !at.isBefore(sweptAt) => filmId }.toSet
-        tracked = onScreen.iterator.filterNot(movie => left(movie._id)).map(movie => movie._id -> Tracked(service.inputs(movie), sweptAt)).toMap ++
-          tracked.filter { case (_, film) => film.readAt.isAfter(sweptAt) }
+        val kept = ShareCardBackfill.retained(onScreen.map(movie => movie._id -> service.inputs(movie)), tracked, departed, sweptAt)
+        val disk = kept.map { case (id, film) => id -> ShareCardBackfill.Disk.of(film.inputs, service.existing(film.inputs)) }
+        val plan = ShareCardBackfill.sweepOf(onScreen.map(_._id), kept, disk)
+        tracked    = kept
         departed   = Map.empty
-        uncovered  = Set.empty
-        tracked.keysIterator.foreach(recheck)
-        pending    = onScreen.iterator.map(_._id).filter(uncovered).toVector
-        posterless = tracked.valuesIterator.map(_.inputs).filter(service.lacksPoster).toList
+        uncovered  = plan.uncovered
+        pending    = plan.pending
+        posterless = plan.posterless
         sweepDue   = false
         swept      = true
         publish()
@@ -180,7 +179,32 @@ object ShareCardBackfill {
   }
 
   /** A film's card inputs, and when they were read. */
-  private final case class Tracked(inputs: ShareCardInputs, readAt: Instant)
+  private[sharecards] final case class Tracked(inputs: ShareCardInputs, readAt: Instant)
+
+  /** What the disk holds of a tracked film's card for its inputs: whether one is there, and whether it was drawn without its poster. */
+  private[sharecards] final case class Disk(covered: Boolean, posterless: Boolean)
+  private[sharecards] object Disk {
+    def of(inputs: ShareCardInputs, existing: Option[String]): Disk = Disk(existing.isDefined, existing.exists(inputs.isPosterless))
+  }
+
+  /** What a sweep leaves to ask for: the tracked films with no card, those of them on screen in the sweep's order, and
+   *  the inputs of the cards drawn without their poster. */
+  private[sharecards] final case class Sweep(uncovered: Set[String], pending: Vector[String], posterless: List[ShareCardInputs])
+
+  /** The films tracked after a sweep that read `onScreen` at `sweptAt`: those on screen that did not leave since the read
+   *  began (what the projection reported after it is fresher than the read), and any the projection tracked after it. */
+  private[sharecards] def retained(onScreen: Seq[(String, ShareCardInputs)], tracked: Map[String, Tracked],
+                                   departed: Map[String, Instant], sweptAt: Instant): Map[String, Tracked] = {
+    val left = departed.collect { case (filmId, at) if !at.isBefore(sweptAt) => filmId }.toSet
+    onScreen.iterator.filterNot { case (id, _) => left(id) }.map { case (id, inputs) => id -> Tracked(inputs, sweptAt) }.toMap ++
+      tracked.filter { case (_, film) => film.readAt.isAfter(sweptAt) }
+  }
+
+  /** The sweep over the `kept` films given what the disk holds of each (`disk`). */
+  private[sharecards] def sweepOf(onScreenIds: Seq[String], kept: Map[String, Tracked], disk: Map[String, Disk]): Sweep = {
+    val uncovered = kept.keysIterator.filterNot(id => disk(id).covered).toSet
+    Sweep(uncovered, onScreenIds.filter(uncovered).toVector, kept.iterator.collect { case (id, film) if disk(id).posterless => film.inputs }.toList)
+  }
 
   /** No backfill enqueue while this many renders already wait (`KINOWO_SHARE_CARD_BACKFILL_MAX_BACKLOG`). */
   val DefaultMaxBacklog: Int = 40
