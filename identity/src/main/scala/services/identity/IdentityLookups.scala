@@ -21,6 +21,11 @@ trait IdentityLookups {
   def prefetchAnswered(): Unit = ()
   /** Questions no listing held asks any more — a source tracking what each question read may forget them. */
   def released(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[models.ListingKey]): Unit = ()
+  /** `body` as one model batch ([[IncrementalResolver.batch]] or its take-up): a source counting what a batch reads
+   *  ([[BatchReads]], through [[TrackedLookups]]) opens its count here. Nothing else changes. */
+  def inBatch[A](body: => A): A = body
+  /** `body` as one resolve of a region of the open batch, on the calling thread: where a source counts the repeats of one resolve. */
+  def inResolve[A](body: => A): A = body
   /** The venue's own detail page for the listing. */
   def detail(listing: Listing): Answer[Option[DetailFacts]]
   /** Every film a query names. */

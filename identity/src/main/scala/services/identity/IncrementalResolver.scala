@@ -74,7 +74,10 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
 
   /** Several events at once — listings scraped (a venue's, or a whole corpus at boot), listings gone and answers that
    *  landed together — resolving a family they all touch once, not once per event, a bounded batch at a time. */
-  def batch(seen: Seq[Listing] = Nil, gone: Seq[ListingKey] = Nil, answered: AnswersChanged = AnswersChanged.Empty): Unit = {
+  def batch(seen: Seq[Listing] = Nil, gone: Seq[ListingKey] = Nil, answered: AnswersChanged = AnswersChanged.Empty): Unit =
+    lookups.inBatch(drained(seen, gone, answered))
+
+  private def drained(seen: Seq[Listing], gone: Seq[ListingKey], answered: AnswersChanged): Unit = {
     val left    = gone.filter(isHeld)
     // two listings under one key in a batch: the one a whole resolve keeps, the smallest by the total order
     // ([[Listing.distinct]]) — never the last to arrive
@@ -110,7 +113,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
    *  Families decided under another rules version stand for nothing. Under the same version but other title rules -- the
    *  country's, which the version leaves out ([[TitleRuleRecord]]) -- a family stands only when it also reads the title
    *  rules as it read them ([[TitleRuleChange]]): a title-rule change re-resolves the families that read what it moved. */
-  def restore(taken: Seq[Listing]): Unit = {
+  def restore(taken: Seq[Listing]): Unit = lookups.inBatch {
     val listings = IncrementalResolver.onePerKey(taken)
     listings.foreach(hold)
     clock.context(corpus.seen(listings))
@@ -256,7 +259,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
       val next = mutable.ArrayBuffer.empty[Set[ListingKey]]
       val regions = Regions.pack(units, regionBatch).map(batch => batch.toSeq.flatMap(heldListing)).filter(_.nonEmpty)
       val resolved = Regions.inOrder(regions, threads)(listings => TitleRuleChange.recorded(normalizer)(forms =>
-        clock.resolves(listings.size)(IdentityResolver.resolveRegion(listings, lookups, forms, calibration, pins, decorations, context))))
+        clock.resolves(listings.size)(lookups.inResolve(IdentityResolver.resolveRegion(listings, lookups, forms, calibration, pins, decorations, context)))))
       resolved.foreach { case (result, titles) =>
         reResolved += result.size
         result.foreach(family => fold(family, titles).foreach(next += _))

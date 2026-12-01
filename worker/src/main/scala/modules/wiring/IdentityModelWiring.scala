@@ -116,7 +116,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       newModel   = () => {
         // the one builder of a resolve's inputs, the drift checks' and the identity slice's too
         val inputs = ResolveInputs.of(pinStore.all())
-        val lookupsNow = new TrackedLookups(cutoverLookups(identityReads), identityReads, Some(identityPrefetchPool))
+        val lookupsNow = new TrackedLookups(cutoverLookups(identityReads), identityReads, Some(identityPrefetchPool), new BatchReads)
         tracked = Some(lookupsNow)
         inputs.incremental(lookupsNow, titleNormalizer,
           store = mongoConnection.database.fold[IdentityModelStore](new InMemoryIdentityModelStore)(new MongoIdentityModelStore(_)),
@@ -130,6 +130,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       metrics    = workerMetrics.identityModel.forCountry(country.code),
       batched    = onModelBatch,
       reading    = () => tracked.fold("")(_.render),
+      batchReads = () => tracked.fold(BatchReads.Counts.None)(_.lastBatchReads),
       beforeDrain = () => venuePageIndex.settle(),
       pageWait   = pageWait,
       takenUp    = () => identityModelTakenUp(),

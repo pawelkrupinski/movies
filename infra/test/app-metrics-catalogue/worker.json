@@ -42,6 +42,7 @@
     {"name": "kinowo_worker_identity_agreement_seconds", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_agreement_seconds", "boot": "0", "labels": {}},
     {"name": "kinowo_worker_identity_agreement_taken", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_agreement_taken", "boot": "0", "labels": {"as": ["broadcast", "catalogue", "corrected", "fallback", "filled", "poster", "tmdb", "withdrawn"]}},
     {"name": "kinowo_worker_identity_agreement_validated", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_agreement_validated_total", "boot": "0", "labels": {"result": ["drifted", "read"]}},
+    {"name": "kinowo_worker_identity_batch_reads", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_batch_reads", "boot": "NaN", "labels": {"kind": ["asks", "repeats", "untracked", "version_context_region", "version_in_resolve", "version_outside", "version_prefetch_single"]}},
     {"name": "kinowo_worker_identity_billing_reversals", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_billing_reversals_total", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_identity_cutover_films", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_cutover_films", "boot": "NaN", "labels": {"path": ["projection"]}},
     {"name": "kinowo_worker_identity_cutover_listings", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_cutover_listings", "boot": "NaN", "labels": {"path": ["projection"]}},

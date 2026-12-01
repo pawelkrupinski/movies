@@ -1,0 +1,83 @@
+package services.identity
+
+import java.util.concurrent.ConcurrentHashMap
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, TitleDecorations}
+import services.movies.SingleCountryNormalizer
+
+/** What a model batch reads, counted ([[BatchReads]], stage 0 of docs/design/resolver-answer-snapshot.md): the asks, the
+ *  repeats inside one resolve, and the answers read in more than one version. A filing that lands between the corpus
+ *  context's read of a question and the region's is the version the counter exists to find (Main #2712, #2716, #2717). */
+class BatchReadsSpec extends AnyFlatSpec with Matchers {
+
+  private val normalizer  = SingleCountryNormalizer.titleNormalizer
+  private val calibration = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
+  private val corpus      = GeneratedIdentityCorpus.generate(7L, normalizer, films = 8, listings = 30)
+
+  /** `inner`, except that every search is `Unknown` the first time it is asked and answered from then on: the fill's
+   *  filing, landing right after the first reader (the corpus context's) has read the question. */
+  private final class FilingAfterFirstRead(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
+    val asked = new ConcurrentHashMap[CandidateQuery, Integer]()
+    val filed = ConcurrentHashMap.newKeySet[CandidateQuery]()
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
+      if (asked.merge(query, 1, (a, b) => a + b) == 1) Answer.Unknown
+      else { val answer = inner.candidates(query); if (answer != Answer.Unknown) filed.add(query); answer }
+    /** The questions read first unanswered and later answered: each a second version. */
+    def answeredLater: Int = filed.size
+  }
+
+  /** A model over `lookups` tracked and counted: the model, and the lookups holding its last batch's counts. */
+  private def modelOver(lookups: IdentityLookups, reads: BatchReads) = {
+    val tracked = new TrackedLookups(lookups, new ObservationReads, None, reads)
+    tracked -> new IncrementalResolver(tracked, normalizer, calibration, decorations = TitleDecorations.None)
+  }
+
+  "a batch whose lookups answer one version" should "count its asks, and no answer read in two versions" in {
+    val reads = new BatchReads
+    val (tracked, model) = modelOver(corpus.lookups, reads)
+    model.batch(seen = corpus.listings)
+    val counts = tracked.lastBatchReads
+    counts.asks should be > 0L
+    counts.versions shouldBe 0L
+    counts.untracked shouldBe 0L
+  }
+
+  "a filing landing between the context's read and the region's" should "show as answers read in two versions" in {
+    val reads    = new BatchReads
+    val lookups  = new FilingAfterFirstRead(corpus.lookups)
+    val (tracked, model) = modelOver(lookups, reads)
+    model.batch(seen = corpus.listings)
+    val counts = tracked.lastBatchReads
+    counts.contextRegion should be > 0L
+    // every question read first as Unknown and later as its answer, and no other, is a second version
+    counts.versions shouldBe lookups.answeredLater.toLong
+    counts.versions should be > 0L
+    counts.versions should be <= counts.asks
+  }
+
+  "the counts" should "belong to the last batch only, and stay unchanged by what the lookups answer" in {
+    val reads   = new BatchReads
+    val (tracked, counted) = modelOver(corpus.lookups, reads)
+    val plain   = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None)
+    counted.batch(seen = corpus.listings); plain.batch(seen = corpus.listings)
+    ResolutionSignature.of(counted) shouldBe ResolutionSignature.of(plain)
+    val first = tracked.lastBatchReads
+    counted.batch(gone = corpus.listings.take(1).map(_.key))
+    tracked.lastBatchReads.asks should be < first.asks
+  }
+
+  "a batch with no room left to remember" should "count what it could not compare, and keep its map within the bound" in {
+    val reads = new BatchReads(trackedQuestions = 3)
+    val (tracked, model) = modelOver(new FilingAfterFirstRead(corpus.lookups), reads)
+    model.batch(seen = corpus.listings)
+    tracked.lastBatchReads.untracked should be > 0L
+  }
+
+  "reads outside any batch" should "count nothing" in {
+    val reads = new BatchReads
+    reads.read(vocabulary.Question.FilmRecord(1), Answer.Unknown, served = false)
+    reads.last shouldBe BatchReads.Counts.None
+  }
+}

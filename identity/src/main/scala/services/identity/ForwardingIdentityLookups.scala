@@ -15,6 +15,8 @@ trait ForwardingIdentityLookups(inner: IdentityLookups) extends IdentityLookups 
   override def prefetchAnswered(): Unit = inner.prefetchAnswered()
   override def released(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[models.ListingKey]): Unit =
     inner.released(queries, films, details)
+  override def inBatch[A](body: => A): A                             = inner.inBatch(body)
+  override def inResolve[A](body: => A): A                           = inner.inResolve(body)
   def detail(listing: Listing): Answer[Option[DetailFacts]]          = inner.detail(listing)
   def candidates(query: CandidateQuery): Answer[Seq[Hit]]            = inner.candidates(query)
   def film(tmdbId: Int): Answer[Option[Film]]       = inner.film(tmdbId)

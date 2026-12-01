@@ -131,3 +131,4 @@ kinowo_worker_string_pool_max_entries	dashboard only: string intern pool sizing	
 kinowo_worker_task_duration_seconds	dashboard only: task volume and duration; tasks_started/finished and the queue age are the alerted series	worker
 kinowo_worker_tasks_enqueued	dashboard only: task volume and duration; tasks_started/finished and the queue age are the alerted series	worker
 kinowo_worker_venue_apply_declines	dashboard only: change-stream apply volume by path; the stream's health is alerted via change_stream_apply_lag_seconds and last_event_age_seconds	read-model
+kinowo_worker_identity_batch_reads	measurement, not a fault: what a model batch read, by kind (BatchReads, resolver-answer-snapshot stage 0); the worker-diagnostics panel is the reading, no threshold until the first prod numbers exist	identity

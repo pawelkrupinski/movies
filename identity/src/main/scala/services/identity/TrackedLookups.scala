@@ -15,7 +15,8 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, O
  *  `reads` files its reads under it once -- two asks of one question at once dropped each other's keys
  *  ([[ObservationReads.asking]] forgets what the question read before), so a change to one woke nothing. */
 final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
-                           pool: Option[java.util.concurrent.ExecutorService] = None) extends ForwardingIdentityLookups(inner) {
+                           pool: Option[java.util.concurrent.ExecutorService] = None,
+                           batchReads: BatchReads = BatchReads.Off) extends ForwardingIdentityLookups(inner) {
   // What this thread's latest prefetch fetched and nobody asked yet: each region's own.
   private val prefetched = ThreadLocal.withInitial[TrackedLookups.Prefetched](() => new TrackedLookups.Prefetched)
   private val prefetchingInner = new Object
@@ -67,9 +68,27 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
 
   // Every other question (the hasDetail check, the cast and overview the agreement stage reads, the release day, how the
   // source numbers its films) is forwarded untracked: no read of the model's is tracked by it.
-  override def detail(listing: Listing): Answer[Option[DetailFacts]] = Option(prefetched.get.details.remove(listing.key)).map(served).getOrElse(single(askDetail(listing)))
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = Option(prefetched.get.queries.remove(query)).map(served).getOrElse(single(askQuery(query)))
-  override def film(tmdbId: Int): Answer[Option[Film]] = Option(prefetched.get.films.remove(tmdbId)).map(served).getOrElse(single(askFilm(tmdbId)))
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] = {
+    val held = prefetched.get.details.remove(listing.key)
+    counted(Question.VenuePage(listing.key), if (held != null) served(held) else single(askDetail(listing)), held != null)
+  }
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+    val held = prefetched.get.queries.remove(query)
+    counted(Question.Candidate(query), if (held != null) served(held) else single(askQuery(query)), held != null)
+  }
+  override def film(tmdbId: Int): Answer[Option[Film]] = {
+    val held = prefetched.get.films.remove(tmdbId)
+    counted(Question.FilmRecord(tmdbId), if (held != null) served(held) else single(askFilm(tmdbId)), held != null)
+  }
+  /** What the last batch or take-up read, as [[BatchReads]] counts it. */
+  def lastBatchReads: BatchReads.Counts = batchReads.last
+  override def inBatch[A](body: => A): A   = batchReads.inBatch(inner.inBatch(body))
+  override def inResolve[A](body: => A): A = batchReads.inResolve(inner.inResolve(body))
+  /** `answer`, given to the batch's read count ([[BatchReads]]) as what this thread read of `question`. */
+  private def counted[A](question: => Question, answer: Answer[A], fromPrefetch: Boolean): Answer[A] = {
+    batchReads.read(question, answer, fromPrefetch)
+    answer
+  }
   /** Nothing to hand on: a [[prefetch]] tells `inner` its asks were answered once it has asked them itself. */
   override def prefetchAnswered(): Unit = ()
 

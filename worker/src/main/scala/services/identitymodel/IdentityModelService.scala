@@ -19,7 +19,7 @@ final case class ModelSnapshot(resolution: Resolution, gaps: AnswersChanged, lis
 
 /** What the model did with one drained batch of events. */
 final case class ModelBatch(venues: Int, observations: Int, familiesResolved: Int, families: Int, seconds: Double,
-                            sizes: IncrementalResolver.FamilySizes) {
+                            sizes: IncrementalResolver.FamilySizes, reads: BatchReads.Counts = BatchReads.Counts.None) {
   /** Whether it moved anything a projection reads: a venue's listings, or a family decided again. */
   def moved: Boolean = venues > 0 || familiesResolved > 0
 }
@@ -80,6 +80,8 @@ final class IdentityModelService(
   batched:    ModelBatch => Unit = _ => (),
   // What the model's lookups report of their reading (`TrackedLookups.render`), for the take-up log.
   reading:    () => String = () => "",
+  /** What the last batch or take-up read ([[BatchReads]], through `TrackedLookups.lastBatchReads`), for the gauges. */
+  batchReads: () => BatchReads.Counts = () => BatchReads.Counts.None,
   /** Run on the model's thread before each drain: what turns queued announcements into observed keys
    *  (`VenuePageIndex.settle`), so the drain that follows takes them in. One that throws is logged, and
    *  the drain goes on: it must leave what it could not read for its next run. */
@@ -268,7 +270,7 @@ final class IdentityModelService(
       kept(engine, seen, gone)
       engine.batch(seen, gone, reads.changedBy(changes, engine.holdsOpen))
       val batch = ModelBatch(scraped.size, changes.size, engine.familiesResolved - before, engine.familyCount, started.seconds,
-        engine.sizes)
+        engine.sizes, batchReads())
       metrics.batch(batch)
       retention.report(engine)
       batched(batch)
@@ -307,7 +309,7 @@ final class IdentityModelService(
     retryAt = scala.None; retryDelay = IdentityModelService.FirstRetry
     // The gauges from the moment the model is up, not from its first event.
     val sizes   = engine.sizes
-    metrics.batch(ModelBatch(0, 0, engine.familiesResolved, engine.familyCount, started.seconds, sizes))
+    metrics.batch(ModelBatch(0, 0, engine.familiesResolved, engine.familyCount, started.seconds, sizes, batchReads()))
     retention.report(engine)
     logger.info(s"identity model: taken up — ${engine.heldCount} listings in ${engine.familyCount} families, " +
       s"${engine.familiesResolved} re-resolved (${engine.timings.render}; ${reading()}); ${sizes.render}")

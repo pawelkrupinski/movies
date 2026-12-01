@@ -5392,6 +5392,61 @@
           "legendFormat": "{{country}} twins deleted"
         }
       ]
+    },
+    {
+      "id": 90,
+      "title": "Identity model batch reads — asks, repeats, answers read in two versions",
+      "description": "`kinowo_worker_identity_batch_reads{kind}`: what the model's last batch or take-up read through its lookups (`BatchReads`, stage 0 of docs/design/resolver-answer-snapshot.md). `asks`: searches, film records and venue pages asked; `repeats`: a question asked twice inside one resolve; `version_*`: an answer that differs from the batch's earlier read of the same question, by what the two reads were — `context_region` (the corpus context's read against a region's: a filing landed between them), `prefetch_single` (served from a prefetch against asked one by one), `in_resolve` (a live ask or filing mid-decision), `outside`; `untracked`: asks the batch had no room to compare (more than 50,000 distinct questions). The version series are the problem the snapshot design would fix: 0 means the batches read one version. A measurement, never alerted.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 515
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          },
+          "expr": "max by (country, kind) (kinowo_worker_identity_batch_reads{country=~\"$country\"})",
+          "legendFormat": "{{country}} {{kind}}"
+        }
+      ]
     }
   ],
   "description": "Why a worker is misbehaving, once the application-health dashboard has told you that one is. There are FIVE workers — pl, uk, de, us and es, each its own k3s Deployment — so every panel is scoped by the Country variable and carries the country in its legend; pick one to isolate it, or All to compare. Memory (heap, NMT native categories, the off-book gap, buffers, and the pod's real cgroup limit from kube-state-metrics), CPU split by JIT and GC, GC frequency, restarts, resolution-cache hit rates, and the error shape of the outbound HTTP the scrape and enrichment phases depend on. All from each worker's own /metrics on k3s via local-prometheus. There is no CPU-credit panel: shared-CPU credit was a Fly billing concept and the whole throttle path it drove was deleted on 2026-09-04, so no series behind it exists. · NOTE (2026-08-29): this fleet was built today. The oldest metric on it is about 6h old and the app metrics are younger still — the DE and UK workers are under an hour, and the web tier's HTTP metrics about an hour. A window longer than a series has existed draws a gap, which is indistinguishable from a broken panel. The default range is set to match what the data can actually show; raise it as history accumulates.",

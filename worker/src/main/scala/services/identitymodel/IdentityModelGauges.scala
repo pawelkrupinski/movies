@@ -1,5 +1,6 @@
 package services.identitymodel
 
+import services.identity.BatchReads
 import io.prometheus.metrics.core.metrics.{Counter, Gauge, Histogram}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 
@@ -31,6 +32,12 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
  *    while their cluster's take waits on a refreshed answer's questions ([[standing]]) count in the same series: their
  *    listings held, their oldest wait, one past the same bound at `at="bound"`.
  *
+ *  - `kinowo_worker_identity_batch_reads{kind}` — what the model's last batch or take-up READ ([[services.identity.BatchReads]],
+ *    the stage-0 measure of docs/design/resolver-answer-snapshot.md): `asks`, `repeats` (a question asked twice in one
+ *    resolve) and the answers read in more than one version, by what the two reads were (`version_context_region`,
+ *    `version_prefetch_single`, `version_in_resolve`, `version_outside`); `untracked` asks went uncompared (the batch's
+ *    memory bound). A measurement, never alerted.
+ *
  * Every country's series exist from boot: the counters at 0, the gauges at NaN until the first drain measures
  * them (a 0 would claim an empty model). A country whose model is off keeps them so.
  */
@@ -40,6 +47,12 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
     .name("kinowo_worker_identity_model_families")
     .help("Families the incremental identity model holds after its last drain.")
     .labelNames("country")
+    .register(registry)
+
+  private val batchReads: Gauge = Gauge.builder()
+    .name("kinowo_worker_identity_batch_reads")
+    .help("What the identity model's last batch or take-up read, by kind: asks, repeats within a resolve, answers read in more than one version (version_*), asks not compared (untracked).")
+    .labelNames("country", "kind")
     .register(registry)
 
   private val historyDropped: Counter = Counter.builder()
@@ -150,6 +163,7 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
 
   countryCodes.foreach { c =>
     Seq(families, seconds, largestListings, largestNodes, large, held, heldOldest, present, kept, departed).foreach(_.labelValues(c).set(Double.NaN))
+    IdentityModelGauges.BatchReadKinds.foreach(batchReads.labelValues(c, _).set(Double.NaN))
     Seq(resolved, rebuilds, takeUpFailures, historyDropped).foreach(_.labelValues(c))
     Seq("venue", "observation").foreach(events.labelValues(c, _))
     Seq("drain", "boot", "bound").foreach(promoted.labelValues(c, _))
@@ -179,6 +193,11 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
     (applied.holdsEnded ++ applied.holdsBounded).foreach(holdSeconds.labelValues(country).observe)
   }
 
+  private def setBatchReads(country: String, counts: BatchReads.Counts): Unit =
+    IdentityModelGauges.BatchReadKinds.zip(IdentityModelGauges.valuesOf(counts)).foreach { case (kind, value) =>
+      batchReads.labelValues(country, kind).set(value.toDouble)
+    }
+
   def forCountry(country: String): IdentityModelMetrics = new IdentityModelMetrics {
     def batch(batch: ModelBatch): Unit = {
       families.labelValues(country).set(batch.families.toDouble)
@@ -189,6 +208,7 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
       largestListings.labelValues(country).set(batch.sizes.largestListings.toDouble)
       largestNodes.labelValues(country).set(batch.sizes.largestNodes.toDouble)
       large.labelValues(country).set(batch.sizes.large.toDouble)
+      setBatchReads(country, batch.reads)
     }
     def rebuilt(): Unit = rebuilds.labelValues(country).inc()
     def takeUpFailed(): Unit = takeUpFailures.labelValues(country).inc()
@@ -209,4 +229,12 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
       heldSeconds.foreach(holdSeconds.labelValues(country).observe)
     }
   }
+}
+
+object IdentityModelGauges {
+  /** The `kind` label's values, in the order of [[valuesOf]]. */
+  val BatchReadKinds: Seq[String] = Seq("asks", "repeats", "version_context_region", "version_prefetch_single",
+    "version_in_resolve", "version_outside", "untracked")
+  private def valuesOf(c: BatchReads.Counts): Seq[Long] =
+    Seq(c.asks, c.repeats, c.contextRegion, c.prefetchSingle, c.inResolve, c.outside, c.untracked)
 }
