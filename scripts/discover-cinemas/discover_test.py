@@ -230,5 +230,70 @@ class RealRepoInvariantTests(unittest.TestCase):
             self.assertIn(slug, wired, f"{slug} was removed by mistake")
 
 
+
+def flicks_answering(*answers):
+    """A Flicks over in-memory HTTP answering `answers` in turn, recording each URL asked and each wait slept."""
+    queue, asked, slept = list(answers), [], []
+
+    def answer(request):
+        asked.append(request.url)
+        return queue.pop(0)
+    return d.Flicks(d.tool_http.Http.in_memory(answer), slept.append, lambda: 1796101200.0), asked, slept
+
+
+def page(status, body=b"", **headers):
+    return d.tool_http.Response(status, body, tuple((k.replace("_", "-").lower(), v) for k, v in headers.items()))
+
+
+class FlicksThrottleTest(unittest.TestCase):
+    """Discover UK cinemas #26 (run 46576919124): Flicks answered the sitemap HTTP 429 and the run died on the first
+    request. A 429 or 503 is waited out (its Retry-After, at least the backoff step, at most RETRY_AFTER_MAX), a few
+    times; still throttled, the run fails NAMING the throttle -- it never reads a throttled venue as session-less."""
+
+    def test_a_429_is_waited_out_by_its_retry_after_then_read(self):
+        flicks, asked, slept = flicks_answering(page(429, retry_after="90"), page(200, b"<urlset/>"))
+        self.assertEqual(flicks.fetch(d.SITEMAP), "<urlset/>")
+        self.assertEqual(slept, [90])
+        self.assertEqual(asked, [d.SITEMAP, d.SITEMAP])
+
+    def test_without_retry_after_the_backoff_steps_are_waited_and_a_huge_one_is_bounded(self):
+        flicks, _, slept = flicks_answering(page(503), page(429, retry_after="86400"), page(200, b"ok"))
+        self.assertEqual(flicks.fetch(d.SITEMAP), "ok")
+        self.assertEqual(slept, [d.THROTTLE_STEPS[0], d.RETRY_AFTER_MAX])
+
+    def test_still_throttled_after_every_step_fails_naming_the_throttle(self):
+        throttled = [page(429) for _ in range(len(d.THROTTLE_STEPS) + 1)]
+        flicks, asked, slept = flicks_answering(*throttled)
+        with self.assertRaises(d.Throttled) as raised:
+            flicks.fetch(d.SITEMAP)
+        self.assertIn("HTTP 429", str(raised.exception))
+        self.assertIn("throttl", str(raised.exception))
+        self.assertEqual(len(asked), len(d.THROTTLE_STEPS) + 1)
+        self.assertEqual(slept, list(d.THROTTLE_STEPS))
+
+    def test_any_other_failure_is_not_retried(self):
+        flicks, asked, slept = flicks_answering(page(404))
+        with self.assertRaises(d.FetchFailed):
+            flicks.fetch(d.SITEMAP)
+        self.assertEqual((len(asked), slept), (1, []))
+
+    def test_the_ajax_header_is_sent(self):
+        seen = []
+        flicks = d.Flicks(d.tool_http.Http.in_memory(lambda r: seen.append(r.headers) or page(200, b"x")),
+                          lambda s: None, lambda: 0.0)
+        flicks.fetch(d.SITEMAP, ajax=True)
+        self.assertIn(("is-ajax-call", "yes"), seen[0])
+
+    def test_a_throttled_sessions_probe_fails_instead_of_reading_no_sessions(self):
+        def throttled(url, ajax=False):
+            raise d.Throttled(f"{url}: still HTTP 429")
+        with self.assertRaises(d.Throttled):
+            d.probe_sessions("some-cinema", d.dt.date(2026, 12, 1), throttled)
+
+    def test_a_missing_sessions_day_still_reads_as_no_session(self):
+        def missing(url, ajax=False):
+            raise d.FetchFailed(f"{url}: HTTP 404")
+        self.assertFalse(d.probe_sessions("some-cinema", d.dt.date(2026, 12, 1), missing))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

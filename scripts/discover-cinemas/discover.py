@@ -30,8 +30,11 @@ retirement candidates; it never auto-deletes.
 
 Default mode is report-only. Pass --apply to write the rows into roster.json.
 
-Network: stdlib only (urllib). Per-venue page fetches run in a small thread pool
-(default 6 workers) to stay polite; see repo CLAUDE.md scraping guidance.
+Network: stdlib only, through scripts/lib's injected `Http` (seams/tool_http). Per-venue page fetches run in a
+small thread pool (default 6 workers) to stay polite; see repo CLAUDE.md scraping guidance. A 429 / 503 is waited
+out (its Retry-After, bounded) a few times, then fails the run naming the throttle: Discover UK cinemas #26 (run
+46576919124) died on the sitemap's first 429, and a throttled sessions probe must never read as "no sessions" (it
+would park a new venue or call a live one a retirement candidate).
 """
 from __future__ import annotations
 
@@ -44,13 +47,15 @@ import math
 import os
 import re
 import sys
-import urllib.request
+import time
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable, Optional
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "data/uk/scripts"))
 import uk_roster  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "scripts/lib"))
+from seams import tool_http  # noqa: E402
 
 FLICKS = "https://www.flicks.co.uk"
 SITEMAP = f"{FLICKS}/sitemap-cinemas.xml/"
@@ -73,13 +78,54 @@ def write_text(path: str, text: str) -> None:
 
 
 # ── HTTP ────────────────────────────────────────────────────────────────────
-def fetch(url: str, ajax: bool = False, timeout: int = 30) -> str:
-    headers = {"User-Agent": UA}
-    if ajax:
-        headers["is-ajax-call"] = "yes"
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", "replace")
+THROTTLE_STATUSES = (429, 503)
+THROTTLE_STEPS = (30, 60, 120)  # the waits before each retry of a throttled request, when Retry-After asks less
+RETRY_AFTER_MAX = 300           # the longest Retry-After honoured: the job has 30 minutes in all
+
+Fetch = Callable[..., str]      # (url, ajax=False) -> the page's text
+
+
+class FetchFailed(Exception):
+    """Flicks answered, but not the page (a 404, a 500): that page is missing."""
+
+
+class Throttled(Exception):
+    """Flicks still refused with 429 / 503 after every wait: nothing this run reads can be trusted."""
+
+
+def throttle_wait(url: str, answer: tool_http.Response, attempt: int, asked: Optional[int]) -> Optional[int]:
+    """None when `answer` is the page; the seconds to wait before asking again when Flicks throttled it (`asked`: its
+    Retry-After); raises FetchFailed for any other refusal and Throttled once every step is spent."""
+    if answer.ok:
+        return None
+    if answer.status not in THROTTLE_STATUSES:
+        raise FetchFailed(f"{url}: HTTP {answer.status}")
+    if attempt >= len(THROTTLE_STEPS):
+        raise Throttled(f"{url}: still HTTP {answer.status} after {attempt + 1} tries and {sum(THROTTLE_STEPS)} s of "
+                        "waiting -- flicks.co.uk is throttling this runner's address")
+    return max(THROTTLE_STEPS[attempt], min(asked or 0, RETRY_AFTER_MAX))
+
+
+def flicks_headers(ajax: bool) -> dict[str, str]:
+    """A page's request headers; Flicks' sessions fragments answer only an ajax call."""
+    return {"User-Agent": UA, **({"is-ajax-call": "yes"} if ajax else {})}
+
+
+class Flicks:
+    """flicks.co.uk's pages over an injected Http, a throttle waited out by the injected sleep."""
+
+    def __init__(self, http: tool_http.Http, sleep: Callable[[float], None], wall: Callable[[], float]) -> None:
+        self.http, self.sleep, self.wall = http, sleep, wall
+
+    def fetch(self, url: str, ajax: bool = False, attempt: int = 0) -> str:
+        answer = self.http.get(url, 30, flicks_headers(ajax))
+        asked = tool_http.retry_after_seconds(answer.header("retry-after"), self.wall())
+        wait = throttle_wait(url, answer, attempt, asked)
+        if wait is None:
+            return answer.text()
+        print(f"flicks throttled {url} (HTTP {answer.status}): asking again in {wait} s", file=sys.stderr)
+        self.sleep(wait)
+        return self.fetch(url, ajax, attempt + 1)
 
 
 # ── Flicks enumeration ──────────────────────────────────────────────────────
@@ -169,7 +215,7 @@ def _first_coords(html: str) -> tuple[float, float] | None:
     return None
 
 
-def probe_sessions(slug: str, today: dt.date) -> bool:
+def probe_sessions(slug: str, today: dt.date, fetch: Fetch) -> bool:
     """True if Flicks lists at least one session for the venue in today..+6d.
 
     Hits the per-venue sessions endpoint directly — the same URL FlicksClient
@@ -180,24 +226,24 @@ def probe_sessions(slug: str, today: dt.date) -> bool:
         d = (today + dt.timedelta(days=i)).isoformat()
         try:
             frag = fetch(f"{FLICKS}/cinema/sessions/{slug}/{d}/", ajax=True)
-        except Exception:
+        except (FetchFailed, tool_http.HttpFailed):
             continue
         if "cinema-times__article" in frag:
             return True
     return False
 
 
-def venue_meta(slug: str, today: dt.date) -> VenueMeta:
+def venue_meta(slug: str, today: dt.date, fetch: Fetch) -> VenueMeta:
     meta = VenueMeta(slug)
     try:
         page = fetch(f"{FLICKS}/cinema/{slug}/")
-    except Exception:
+    except (FetchFailed, tool_http.HttpFailed):
         return meta
     meta.display = _title_name(page)
     coords = _first_coords(page)
     if coords:
         meta.lat, meta.lon = coords
-    meta.has_sessions = probe_sessions(slug, today)
+    meta.has_sessions = probe_sessions(slug, today, fetch)
     return meta
 
 
@@ -354,6 +400,7 @@ def main(argv=None) -> int:
     venues = json.loads(read_text(UK_VENUES))
     london = london_venues(read_text(UK_PAGES))
 
+    fetch = Flicks(tool_http.Http.here(), time.sleep, time.time).fetch
     flicks = sitemap_slugs(fetch(SITEMAP))
     wired = wired_slugs(groups)
     exclude = load_exclude(read_text(EXCLUDE_TXT))
@@ -367,7 +414,7 @@ def main(argv=None) -> int:
     metas = []
     if new_slugs:
         with futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-            metas = list(ex.map(lambda s: venue_meta(s, today), new_slugs))
+            metas = list(ex.map(lambda s: venue_meta(s, today, fetch), new_slugs))
 
     # A slug gone from the sitemap index is only a retirement candidate if its
     # sessions endpoint is ALSO empty — otherwise it's a live venue Flicks simply
@@ -375,7 +422,7 @@ def main(argv=None) -> int:
     gone_dead, gone_live = [], []
     if gone:
         with futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-            liveness = dict(zip(sorted(gone), ex.map(lambda s: probe_sessions(s, today), sorted(gone))))
+            liveness = dict(zip(sorted(gone), ex.map(lambda s: probe_sessions(s, today, fetch), sorted(gone))))
         gone_dead, gone_live = partition_gone(gone, lambda s: liveness[s])
     print(f"gone → retirement candidates: {len(gone_dead)}  live index-gaps: {len(gone_live)}", file=sys.stderr)
 

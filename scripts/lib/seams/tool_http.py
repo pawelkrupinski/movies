@@ -9,10 +9,12 @@ tool_http_test.py's contract suite (the real one against a local server answerin
   http.get(url, timeout, headers=None, query=None, follow_redirects=True) -> Response
   http.post(url, timeout, body=b"", json_body=None, headers=None, follow_redirects=True) -> Response
   Response.status / .ok (2xx) / .header(name) / .text() / .json()
-  HttpFailed   no answer at all (refused, timed out, no such host); a 4xx or 5xx is an answer, never raised"""
+  HttpFailed   no answer at all (refused, timed out, no such host); a 4xx or 5xx is an answer, never raised
+  retry_after_seconds(answer.header("retry-after"), now)   the wait a 429 / 503 asks for, or None"""
 from __future__ import annotations
 
 import dataclasses
+import email.utils
 import json
 import urllib.error
 import urllib.parse
@@ -137,6 +139,18 @@ class Http:
                 return answer
             request = onward
         raise HttpFailed(f"{method} {url}: more than {MAX_REDIRECTS} redirects")
+
+
+def retry_after_seconds(value: Optional[str], now: float) -> Optional[int]:
+    """The seconds a Retry-After header asks for, counted from `now` (epoch seconds): delta-seconds or an HTTP-date,
+    never negative; None when absent or unreadable."""
+    value = (value or "").strip()
+    if value.isdigit():
+        return int(value)
+    try:
+        return max(0, int(email.utils.parsedate_to_datetime(value).timestamp() - now))
+    except (TypeError, ValueError):
+        return None
 
 
 def redirected(request: Request, answer: Response) -> Optional[Request]:

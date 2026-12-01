@@ -42,6 +42,24 @@ def answer(request: Request) -> Response:
     return Response(404, b"none here", (("content-type", "text/plain"),))
 
 
+class RetryAfterTest(unittest.TestCase):
+    """A Retry-After header's seconds from `now`: delta-seconds or an HTTP-date, never negative; None when absent or
+    unreadable."""
+
+    def test_delta_seconds(self) -> None:
+        self.assertEqual(tool_http.retry_after_seconds("45", 1000.0), 45)
+
+    def test_an_http_date_counts_from_now(self) -> None:
+        self.assertEqual(tool_http.retry_after_seconds("Tue, 01 Dec 2026 05:00:30 GMT", 1796101200.0), 30)
+
+    def test_a_date_already_past_is_zero(self) -> None:
+        self.assertEqual(tool_http.retry_after_seconds("Tue, 01 Dec 2026 04:00:00 GMT", 1796101200.0), 0)
+
+    def test_absent_or_garbled_is_none(self) -> None:
+        self.assertIsNone(tool_http.retry_after_seconds(None, 0.0))
+        self.assertIsNone(tool_http.retry_after_seconds("soon", 0.0))
+
+
 class Contract:
     """Holds the suite out of unittest's discovery: only its subclasses run."""
 
