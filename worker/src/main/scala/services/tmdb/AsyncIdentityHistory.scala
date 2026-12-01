@@ -38,8 +38,10 @@ final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, 
     extends IdentityHistory with tools.Stoppable with Logging {
   private val queue   = new AsyncIdentityHistory.Backlog(capacity)
   @volatile private var running = true
+  // Set when a stop's budget ran out: the writer gives up what is queued rather than keep at it after the stop.
+  @volatile private var abandoned = false
   private val writer  = {
-    val t = new Thread(() => while (running || !queue.isEmpty) writeSome(), "identity-history-writer")
+    val t = new Thread(() => writeUntilStopped(), "identity-history-writer")
     t.setDaemon(true); t.start(); t
   }
 
@@ -65,6 +67,11 @@ final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, 
     if (lost > 0) dropped(lost)
   }
 
+  /** The writer's loop: until stopped with nothing queued, or abandoned past a stop's budget. */
+  private def writeUntilStopped(): Unit =
+    try while (!abandoned && (running || !queue.isEmpty)) writeSome()
+    catch { case _: InterruptedException => () }                         // stopped past its budget
+
   private def writeSome(): Unit = {
     val batch = queue.take(AsyncIdentityHistory.Batch, 200L)
     if (batch.nonEmpty)
@@ -76,9 +83,16 @@ final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, 
   def queued: Int = queue.size
 
   def stop(): Unit = stopWithin(AsyncIdentityHistory.StopBudget)
+  /** Writes what is queued within `budget`; a writer still at it then (an insert hung on a Mongo out of reach) is
+   *  interrupted, so it does not outlive the stop. */
   override def stopWithin(budget: FiniteDuration): Unit = {
     running = false
     writer.join(budget.toMillis.max(1L))
+    if (writer.isAlive) {
+      logger.warn(s"identity history: the writer did not finish within $budget (${queue.size} entr(ies) queued) -- interrupted")
+      abandoned = true
+      writer.interrupt()
+    }
   }
 }
 
@@ -106,31 +120,46 @@ object AsyncIdentityHistory {
     later.copy(before = earlier.before, beforeUnknown = earlier.beforeUnknown)
 
   /** The writer's queue: at most `capacity` entries, oldest first, one per document of a value kind (a later change
-   *  [[coalesced]] into the one waiting, in its place) and each event in a slot of its own. [[offer]] never waits. */
+   *  [[coalesced]] into the one waiting, in its place) and each event in a slot of its own. [[offer]] never waits.
+   *  Lock-free: each waiting entry sits in its slot (`held`), the slots in the order their first entry came (`order`),
+   *  and a slot is put in that order only by the offer that filled it, after filling it; the writer takes a slot's
+   *  entry out with the slot, so a change coalesced meanwhile goes with it or, arriving after, opens the slot again. */
   private[services] final class Backlog(capacity: Int) {
-    private val held   = new java.util.LinkedHashMap[AnyRef, HistoryEntry]()
-    private var serial = 0L
+    private val held   = new java.util.concurrent.ConcurrentHashMap[AnyRef, HistoryEntry]()
+    private val order  = new java.util.concurrent.LinkedBlockingQueue[AnyRef]()
+    private val count  = new java.util.concurrent.atomic.AtomicInteger(0)
+    private val serial = new java.util.concurrent.atomic.AtomicLong(0L)
 
     /** Whether `entry` is held: false when the queue is full and nothing waiting is of its document. */
-    def offer(entry: HistoryEntry): Boolean = synchronized {
-      val slot: AnyRef = if (Events(entry.kind)) { serial += 1; java.lang.Long.valueOf(serial) } else (entry.kind, entry.id)
-      val waiting = held.get(slot)
-      if (waiting != null) { held.put(slot, coalesced(waiting, entry)); true }   // a key put again keeps its place
-      else if (held.size >= capacity) false
-      else { held.put(slot, entry); notifyAll(); true }
+    def offer(entry: HistoryEntry): Boolean = {
+      val slot: AnyRef = if (Events(entry.kind)) java.lang.Long.valueOf(serial.incrementAndGet()) else (entry.kind, entry.id)
+      var opened = false
+      val kept = held.compute(slot, (_, waiting) =>
+        if (waiting != null) coalesced(waiting, entry)                    // keeps its place in `order`
+        else if (count.incrementAndGet() <= capacity) { opened = true; entry }
+        else { count.decrementAndGet(); null })
+      if (opened) order.add(slot)
+      kept != null
     }
 
     /** Up to `max` entries, oldest first, taken out; waits up to `waitMillis` for the first. */
-    def take(max: Int, waitMillis: Long): Seq[HistoryEntry] = synchronized {
-      if (held.isEmpty) wait(waitMillis)
-      val out = Seq.newBuilder[HistoryEntry]
-      val it  = held.values.iterator
-      var n   = 0
-      while (n < max && it.hasNext) { out += it.next(); it.remove(); n += 1 }
-      out.result()
+    def take(max: Int, waitMillis: Long): Seq[HistoryEntry] = {
+      val first = order.poll(waitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      if (first == null) Nil
+      else {
+        val slots = new java.util.ArrayList[AnyRef]()
+        slots.add(first)
+        order.drainTo(slots, max - 1)
+        val out = Seq.newBuilder[HistoryEntry]
+        slots.forEach { slot =>
+          val entry = held.remove(slot)
+          if (entry != null) { count.decrementAndGet(); out += entry }
+        }
+        out.result()
+      }
     }
 
-    def size: Int        = synchronized(held.size)
-    def isEmpty: Boolean = synchronized(held.isEmpty)
+    def size: Int        = count.get()
+    def isEmpty: Boolean = count.get() == 0
   }
 }

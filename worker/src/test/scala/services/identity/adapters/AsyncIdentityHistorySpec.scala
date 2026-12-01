@@ -22,7 +22,7 @@ import services.identity.measures.Listing
 class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
   /** A history store that writes nothing until `open` is counted down: every insert waits on it. `entered` counts down
    *  when the first insert has begun waiting. */
-  private final class Blocked extends IdentityHistory {
+  private class Blocked extends IdentityHistory {
     val open    = new CountDownLatch(1)
     val entered = new CountDownLatch(1)
     val written = new InMemoryIdentityHistory
@@ -46,6 +46,19 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     store.open.countDown()
     history.stopWithin(10.seconds)
     store.written.all.map(_.id) shouldBe (1 to 11).map(i => s"u$i")
+  }
+
+  "a stop" should "interrupt a writer still stuck in an insert once its budget runs out, not leave it behind" in {
+    val interrupted = new CountDownLatch(1)
+    val store = new Blocked {
+      override def append(entries: Seq[HistoryEntry]): Unit =
+        try super.append(entries) catch { case e: InterruptedException => interrupted.countDown(); throw e }
+    }
+    val history = new AsyncIdentityHistory(store, _ => ())
+    history.append(Seq(entry(1)))
+    store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    history.stopWithin(1.milli)                                          // the store never answers: the budget runs out
+    interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
   "a backlog of one listing's changes" should "hold only its latest, from what the first one replaced, and drop none" in {
