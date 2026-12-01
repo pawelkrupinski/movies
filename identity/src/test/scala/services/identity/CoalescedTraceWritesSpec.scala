@@ -14,6 +14,8 @@ import scala.util.Random
  *  update — and what lands is what writing every hand-over in turn would have left. */
 class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
 
+  private def writerThread() = tools.ThreadPools.Unmanaged.singleThreadExecutor("identity-traces", CoalescedTraceWrites.Queued)
+
   private def trace(listing: Int, family: String, rule: String) =
     ListingTrace(ListingKey.Published("Kino Muza", s"Film $listing", None, Nil), family, None, "OwnMatch", Seq(rule), None)
 
@@ -30,7 +32,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     val release = new CountDownLatch(1)
     val collection = new Collection
     val writes = new CoalescedTraceWrites((removed, added) => { started.countDown(); release.await(); collection.write(removed, added) },
-      (_, e) => throw e)
+      (_, e) => throw e, writerThread())
     writes.replace(Set.empty, FamilyTraces.of(Seq(trace(0, "f0", "first"))))
     started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     (1 to 1000).foreach { update =>
@@ -49,7 +51,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
       val coalesced  = new Collection
       val inTurn     = new Collection
       val writes     = new CoalescedTraceWrites((removed, added) => { Thread.sleep(seed % 2L); coalesced.write(removed, added) },
-        (_, e) => throw e)
+        (_, e) => throw e, writerThread())
       (1 to 60).foreach { update =>
         val added   = Seq.fill(random.nextInt(3))(random.nextInt(8)).distinct.map { family =>
           val traces = (0 to random.nextInt(3)).map(i => trace(family * 10 + i, s"f$family", s"u$update"))
@@ -69,7 +71,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
   they should "be dropped on close, and nothing handed over after it be built or written" in {
     val release    = new CountDownLatch(1)
     val collection = new Collection
-    val writes     = new CoalescedTraceWrites((removed, added) => { release.await(); collection.write(removed, added) }, (_, _) => ())
+    val writes     = new CoalescedTraceWrites((removed, added) => { release.await(); collection.write(removed, added) }, (_, _) => (), writerThread())
     writes.replace(Set.empty, FamilyTraces.of(Seq(trace(0, "f0", "first"))))
     writes.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", "queued"))))
     writes.close()
@@ -92,7 +94,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     val writes  = new CoalescedTraceWrites((_, _) => {
       started.countDown()
       try new CountDownLatch(1).await() finally { unwind.acquireUninterruptibly(); ended.set(true) }
-    }, (_, _) => ())
+    }, (_, _) => (), writerThread())
     writes.replace(Set.empty, FamilyTraces.of(Seq(trace(0, "f0", "first"))))
     started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val closer   = Thread.currentThread

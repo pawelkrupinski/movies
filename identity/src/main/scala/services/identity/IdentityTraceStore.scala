@@ -77,7 +77,7 @@ object IdentityTraceStore {
 
 /** The traces in `identity_traces`: one document per listing, `_id` its serialised key, indexed on its rule ids
  *  (a rule's listings), its film (a film's listings' rules) and its family (what a family's replace drops). */
-final class MongoIdentityTraceStore(db: MongoDatabase) extends IdentityTraceStore {
+final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.ThreadPools) extends IdentityTraceStore {
   import MongoIdentityTraceStore._
   private val Timeout = 60.seconds
   private val logger  = play.api.Logger(getClass)
@@ -85,7 +85,8 @@ final class MongoIdentityTraceStore(db: MongoDatabase) extends IdentityTraceStor
   // One writer thread, each family's drop and write landing in the order the model replaced it; a resolve only
   // hands its families over. A trace is diagnostics: a failed write is logged and never fails a projection.
   private val writes = new CoalescedTraceWrites(write, (removed, e) =>
-    logger.warn(s"identity traces: ${removed.size} family drop(s) and their re-resolved traces not written: $e"))
+    logger.warn(s"identity traces: ${removed.size} family drop(s) and their re-resolved traces not written: $e"),
+    threadPools.singleThreadExecutor("identity-traces", CoalescedTraceWrites.Queued))
 
   def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = writes.replace(removed, added)
 
@@ -144,14 +145,15 @@ final class MongoIdentityTraceStore(db: MongoDatabase) extends IdentityTraceStor
  * hand-over is dropped from what waits.
  */
 private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator[ListingTrace]) => Unit,
-                                                   failed: (Set[String], Throwable) => Unit) {
+                                                   failed: (Set[String], Throwable) => Unit,
+                                                   /** The one writer thread ([[CoalescedTraceWrites.Queued]] deep), which [[close]] stops. */
+                                                   writer: java.util.concurrent.ExecutorService) {
   import CoalescedTraceWrites.Waiting
 
   // What waits is one immutable value, changed by compare-and-set: a hand-over never waits on the write under way.
   private val held = new tools.AtomicState(Waiting.Empty)
-  // The one writer thread, and whether a drain of what waits is queued or running on it: a hand-over queues one only
-  // when none is, so the writer's queue holds at most a drain and the flushes' markers.
-  private val writer    = tools.DaemonExecutors.singleThreadExecutor("identity-traces", queueCapacity = 64)
+  // Whether a drain of what waits is queued or running on the writer: a hand-over queues one only when none is, so the
+  // writer's queue holds at most a drain and the flushes' markers.
   private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = {
@@ -193,6 +195,8 @@ private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator
 }
 
 private[identity] object CoalescedTraceWrites {
+  /** How deep the writer's queue is: a drain and the flushes' markers. */
+  val Queued = 64
   /** How long [[CoalescedTraceWrites.close]] waits for an interrupted write to end. */
   val CloseWithin: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, "seconds")
 

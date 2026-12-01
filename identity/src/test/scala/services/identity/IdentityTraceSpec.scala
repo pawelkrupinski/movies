@@ -195,7 +195,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
   "a closed Mongo trace store" should "build nothing it is handed, and not throw" in {
     val client = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1") // never connected: nothing is written
     try {
-      val store = new MongoIdentityTraceStore(client.getDatabase("trace-store-close-spec"))
+      val store = new MongoIdentityTraceStore(client.getDatabase("trace-store-close-spec"), tools.ThreadPools.Unmanaged)
       store.close()
       var built = false
       noException should be thrownBy store.replace(Set.empty, Seq(FamilyTraces("f", () => { built = true; Nil })))

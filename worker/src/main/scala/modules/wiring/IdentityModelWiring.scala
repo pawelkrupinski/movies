@@ -196,7 +196,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   /** The store [[identityTraces]] holds, built once. */
   protected def newIdentityTraces: services.identity.IdentityTraceStore =
     identityTracesDatabase.fold[services.identity.IdentityTraceStore](services.identity.IdentityTraceStore.Discard)(
-      new services.identity.MongoIdentityTraceStore(_))
+      new services.identity.MongoIdentityTraceStore(_, threadPools))
   /** The database [[identityTraces]] writes into: the wiring's own. */
   protected def identityTracesDatabase: Option[org.mongodb.scala.MongoDatabase] = mongoConnection.database
 

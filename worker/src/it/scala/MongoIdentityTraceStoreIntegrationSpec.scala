@@ -26,7 +26,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val client = MongoClient(mongoTarget.uri.value)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "traces"))
     try {
-      val store = new MongoIdentityTraceStore(db)
+      val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:imdb-suggested", "title:xtra-pokaz-filmu")),
         trace(2, "f1", Seq("join:same-film")), trace(3, "f3", Seq("accept:imdb-suggested")),
         trace(4, "f4", Seq(Refused.ruleId)).copy(film = None, refusals = Seq(Refused), blocker = Some("search:found-nothing"),
@@ -71,7 +71,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val client = MongoClient(mongoTarget.uri.value)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "traces-batches"))
     try {
-      val store = new MongoIdentityTraceStore(db)
+      val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       val c     = db.getCollection[Document](MongoIdentityTraceStore.Collection)
       // how many traces were already stored when the 1001st was built — built lazily, as a restore's hand-over is
       @volatile var storedWhenBuilt = -1L
@@ -92,7 +92,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val client = MongoClient(mongoTarget.uri.value)
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "traces-unchanged"))
     try {
-      val store = new MongoIdentityTraceStore(db)
+      val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       val c     = db.getCollection[Document](MongoIdentityTraceStore.Collection)
       val first = (0 until 2500).map(n => trace(n, s"f${n / 10}", Seq("accept:sole-result")))
       store.replace(Set.empty, FamilyTraces.of(first))

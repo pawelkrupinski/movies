@@ -190,7 +190,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
       def trace(n: Int, family: String) = ListingTrace(key(n), family, Some(100 + n % 3), "OwnMatch", Seq(s"accept:rule-${n % 2}"), None, Nil,
         Some(100 + n % 3))
-      val store = new MongoIdentityTraceStore(db)
+      val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of((1 to 20).map(n => trace(n, s"f${n % 4}")) :+
         trace(21, "f9").copy(film = None, blocker = Some("search:found-nothing"))))
       store.flush()
