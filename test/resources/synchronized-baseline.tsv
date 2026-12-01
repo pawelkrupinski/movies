@@ -58,14 +58,6 @@ sync-use	worker/src/it/scala/deploy/ConvergenceBisectSpec.scala	1
 sync-use	worker/src/it/scala/deploy/LauncherJvmFlagsSpec.scala	1
 sync-use	worker/src/it/scala/tools/IssuerCertificateFetchingSpec.scala	2
 sync-use	worker/src/it/scala/tools/ProxiedAfterDirectFetchSpec.scala	2
-sync-use	worker/src/main/scala/services/corpus/CensusParts.scala	1
-sync-use	worker/src/main/scala/services/identitymodel/IdentityModelService.scala	2
-sync-use	worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala	1
-sync-use	worker/src/main/scala/services/readmodel/ReadModelProjector.scala	8
-sync-use	worker/src/main/scala/services/sharecards/CityFilms.scala	1
-sync-use	worker/src/main/scala/services/sharecards/FilmPageUrls.scala	1
-sync-use	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala	1
-sync-use	worker/src/main/scala/tools/RetriedLookup.scala	1
 sync-use	worker/src/test/scala/scripts/IdentityCapture.scala	3
 sync-use	worker/src/test/scala/scripts/IdentityCaptureSpec.scala	2
 sync-use	worker/src/test/scala/scripts/IdentityDrift.scala	4
@@ -85,6 +77,7 @@ lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	common/src/main/scala/tools/StripedLocks.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
+lock-use	worker/src/main/scala/services/identitymodel/IdentityModelService.scala	1
 volatile-use	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt	6
 volatile-use	common/src/main/scala/services/config/EnvOverrideStore.scala	1
 volatile-use	common/src/main/scala/services/fallback/FallbackStore.scala	3
@@ -157,7 +150,6 @@ volatile-use	worker/src/main/scala/services/readmodel/BootCorpusStudy.scala	2
 volatile-use	worker/src/main/scala/services/readmodel/ProjectionMemo.scala	1
 volatile-use	worker/src/main/scala/services/readmodel/ReadModelBoot.scala	1
 volatile-use	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala	1
-volatile-use	worker/src/main/scala/services/sharecards/CityFilms.scala	1
 volatile-use	worker/src/main/scala/services/sharecards/ShareCardStore.scala	1
 volatile-use	worker/src/main/scala/services/tasks/CinemaContentCensus.scala	1
 volatile-use	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala	1

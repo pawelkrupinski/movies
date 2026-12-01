@@ -290,7 +290,6 @@ mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.c
 mixed	worker/src/main/scala/services/refresh/RatingRefreshSource.scala:RatingRefreshSource.refresh	5
 mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	7
 mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	4
-mixed	worker/src/main/scala/services/sharecards/CityFilms.scala:CityFilms.of	4
 mixed	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.apply	3
 mixed	worker/src/main/scala/services/sharecards/LiveShareCards.scala:LiveShareCards.read	3
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	3
@@ -327,7 +326,7 @@ mixed	worker/src/main/scala/services/tasks/EnrichmentReaper.scala:EnrichmentReap
 mixed	worker/src/main/scala/services/tasks/GonePageScrapePolicy.scala:GonePageScrapePolicy.reportPlanFailure	5
 mixed	worker/src/main/scala/services/tasks/HostDownDeferrals.scala:HostDownDeferrals.say	3
 mixed	worker/src/main/scala/services/tasks/MeteredTaskQueue.scala:MeteredTaskQueue.enqueue	4
-mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	5
+mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	4
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/QueueEnrichmentRetrigger.scala:QueueEnrichmentRetrigger.retrigger	3
 mixed	worker/src/main/scala/services/tasks/RatingEnqueuer.scala:RatingEnqueuer.enqueueDueFor	4
@@ -363,7 +362,6 @@ mixed	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:Recorde
 mixed	worker/src/main/scala/services/venuepages/VenuePageReader.scala:VenuePageReader.read	3
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
 mixed	worker/src/main/scala/tools/HeapPressure.scala:HeapPressure.heldAfterCollection	3
-mixed	worker/src/main/scala/tools/RetriedLookup.scala:RetriedLookup.attempt	3
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
 clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	2
 clock-reads	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.request	2
@@ -386,6 +384,7 @@ clock-reads	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDe
 clock-reads	identity/src/main/scala/services/identity/CandidateRounds.scala:CandidateRounds.of	3
 clock-reads	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	5
 clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refresh.changed	2
+clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refresh.rebuildNodes	2
 clock-reads	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.seen	2
 clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	2
 clock-reads	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.applied	3
@@ -521,7 +520,6 @@ clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.sc
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.drainAndReschedule	3
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.takeUp	3
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.tick	2
-clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.wakeAfter	2
 clock-reads	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	2
 clock-reads	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.retaining	3
 clock-reads	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.admit	4
@@ -532,6 +530,7 @@ clock-reads	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:Mo
 clock-reads	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.tickChanged	2
 clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.apply	9
 clock-reads	worker/src/main/scala/services/identityprojection/ProjectionTakeReports.scala:ProjectionTakeReports.reported	2
+clock-reads	worker/src/main/scala/services/identityprojection/SuspectTakeCount.scala:SuspectTakeCount.apply	2
 clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	4
 clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.round	9
 clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFillChain.over	2
@@ -564,7 +563,6 @@ clock-reads	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCat
 clock-reads	worker/src/main/scala/services/sharecards/CityCardService.scala:CityCardService.render	2
 clock-reads	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	2
 clock-reads	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.apply	2
-clock-reads	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.slugFor	2
 clock-reads	worker/src/main/scala/services/sharecards/RescrapeFilmExpansion.scala:RescrapeFilmExpansion.expandDue	2
 clock-reads	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	2
 clock-reads	worker/src/main/scala/services/sharecards/RescrapeReplies.scala:RescrapeReplies.answered	2
@@ -581,7 +579,6 @@ clock-reads	worker/src/main/scala/services/tasks/FailedChunkPlan.scala:FailedChu
 clock-reads	worker/src/main/scala/services/tasks/GonePageScrapePolicy.scala:GonePageScrapePolicy.reportPlanFailure	2
 clock-reads	worker/src/main/scala/services/tasks/HostDownDeferrals.scala:HostDownDeferrals.deferral	2
 clock-reads	worker/src/main/scala/services/tasks/PlainCinemaScrape.scala:PlainCinemaScrape.run	2
-clock-reads	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	2
 clock-reads	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala:RetriggerEnqueuer.enqueue	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeFreshnessPolicy.scala:ScrapeFreshnessPolicy.failed	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueAll	2
