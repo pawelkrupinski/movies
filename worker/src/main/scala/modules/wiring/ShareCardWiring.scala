@@ -134,6 +134,7 @@ trait ShareCardWiring { self: WorkerWiring =>
 
   lazy val shareCardBackfill: ShareCardBackfill =
     new ShareCardBackfill(shareCardService, readModelRepository, taskQueue, shareCardMetrics, clock,
+      writer = threadPools.singleThreadExecutor("share-card-backfill", ShareCardBackfill.WriterQueue),
       maxBacklog = configuration.shareCardBackfillMaxBacklog(ShareCardBackfillMaxBacklog(ShareCardBackfill.DefaultMaxBacklog)))
 
   lazy val shareCardFollowUp: ShareCardFollowUp =

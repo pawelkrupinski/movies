@@ -17,8 +17,9 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
   private def newSeries() = new ShareCardMetrics.Series(Seq("pl"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
 
-  private def backfillOn(rig: Rig, series: ShareCardMetrics.Series = newSeries(), maxBacklog: Int = 30): ShareCardBackfill =
-    new ShareCardBackfill(rig.service, rig.readModel, rig.queue, series.forCountry("pl"), rig.clock,
+  private def backfillOn(rig: Rig, series: ShareCardMetrics.Series = newSeries(), maxBacklog: Int = 30,
+                         writer: java.util.concurrent.Executor = ShareCardTestKit.OnCaller): ShareCardBackfill =
+    new ShareCardBackfill(rig.service, rig.readModel, rig.queue, series.forCountry("pl"), rig.clock, writer,
       maxBacklog = settings.ShareCardBackfillMaxBacklog(maxBacklog))
 
   /** A `PruneShareCards` pass finished, as the task framework announces it. */
@@ -54,6 +55,31 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     rendered.map(_.size) shouldBe Seq(5, 5, 2)                             // each finished render made room for the next
     rendered.flatten should contain theSameElementsAs films.map(_._id)
     series.coverageFor("pl") shouldBe 1.0
+  }
+
+  it should "never hold the projection while its writer counts the render queue" in {
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val opened  = new java.util.concurrent.CountDownLatch(1)
+    val bound   = _root_.tools.SpecTimeouts.Io.toMillis
+    val rig = new Rig {
+      override val queue = new services.tasks.InMemoryTaskQueue {
+        override def waitingCount(taskType: TaskType): Int = {      // the Mongo count of a top-up, hung
+          entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS)
+          super.waitingCount(taskType)
+        }
+      }
+    }
+    seed(rig, 2)
+    val writer   = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val backfill = backfillOn(rig, writer = writer)
+    try {
+      val pruning = new Thread(() => prunePass(backfill), "prune-pass")
+      pruning.start()
+      entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {
+        backfill.onProjected(film(id = "fprojected"), screened = true)
+      }
+    } finally { opened.countDown(); writer.shutdown() }
   }
 
   it should "not end its sweep on an unread web_movies — the next prune pass sweeps again" in {

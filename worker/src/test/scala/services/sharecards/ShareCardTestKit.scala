@@ -19,6 +19,10 @@ object ShareCardTestKit {
   val T0: Instant = Instant.parse("2026-06-01T10:00:00Z")
   def clockAt(at: Instant): Clock = Clock.fixed(at, ZoneOffset.UTC)
 
+  /** A writer that runs each event on the caller's thread, done before the call returns: what a spec looking at the
+   *  backfill's state right after an event drives it with. */
+  val OnCaller: java.util.concurrent.Executor = _.run()
+
   /** A store over a fresh directory `temp` makes: a suite passes its `ScratchDirectories.tempDirectory`; a [[Rig]]'s
    *  default store goes when the test JVM exits ([[TempDirectories]]). */
   def tempStore(temp: String => Path = TempDirectories.create): ShareCardStore = {

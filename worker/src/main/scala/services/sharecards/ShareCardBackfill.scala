@@ -34,6 +34,11 @@ import services.tasktypes.TaskType
  *
  * THE GAUGE is the share of films on screen whose card for their latest inputs is on disk. Each
  * event re-checks only the film it is about, so publishing costs one file read, not one per film.
+ *
+ * ONE WRITER. Every event is handed to `writer` -- one thread in production -- which alone reads and writes the
+ * backfill's state and does its reads and enqueues (the queue's count, the card files, the read model's sweep). A
+ * caller only hands over: the projection, which tells it of each film it writes, never waits on a sweep, a count or a
+ * file read here. An event's instant is read when it happens, not when the writer gets to it.
  */
 class ShareCardBackfill(
   service:    ShareCardService,
@@ -41,6 +46,9 @@ class ShareCardBackfill(
   queue:      TaskProducer,
   metrics:    ShareCardMetrics,
   clock:      Clock,
+  // The backfill's one writer: a single thread in production, the caller's own in a spec that wants each event done
+  // before it looks.
+  writer:     java.util.concurrent.Executor,
   maxBacklog: settings.ShareCardBackfillMaxBacklog = settings.ShareCardBackfillMaxBacklog(ShareCardBackfill.DefaultMaxBacklog)
 ) extends Logging {
   import ShareCardBackfill.Tracked
@@ -63,41 +71,52 @@ class ShareCardBackfill(
 
   /** A prune pass finished: sweep when one is due — the first since boot, a daily one, or one
    *  after a sweep whose read failed — and top the queue up. */
-  def afterPrune(daily: Boolean): Unit = {
-    if (synchronized { sweepDue ||= daily; sweepDue }) sweep()
+  def afterPrune(daily: Boolean): Unit = written("a prune pass") {
+    sweepDue ||= daily
+    if (sweepDue) sweep()
     topUp(); ()
   }
 
   /** A render finished: re-check its film's card, and let the next missing one in. */
-  def afterRender(filmId: String): Unit = {
-    synchronized { recheck(filmId); publish() }
+  def afterRender(filmId: String): Unit = written(s"the render of $filmId") {
+    recheck(filmId); publish()
     topUp(); ()
   }
 
   /** The projection wrote `movie`'s document: its inputs are now the latest for its card. */
   def onProjected(movie: ResolvedMovie, screened: Boolean): Unit =
     if (!screened) onRetired(movie._id)
-    else synchronized {
-      tracked += movie._id -> Tracked(service.inputs(movie), clock.instant())
-      recheck(movie._id)
-      publish()
+    else {
+      val film = Tracked(service.inputs(movie), clock.instant())
+      written(s"the projection of ${movie._id}") {
+        tracked += movie._id -> film
+        recheck(movie._id)
+        publish()
+      }
     }
 
   /** The film left the screens: no card is expected of it any more. */
-  def onRetired(filmId: String): Unit = synchronized {
-    tracked   -= filmId
-    uncovered -= filmId
-    departed  += filmId -> clock.instant()
-    publish()
+  def onRetired(filmId: String): Unit = {
+    val at = clock.instant()
+    written(s"the retirement of $filmId") {
+      tracked   -= filmId
+      uncovered -= filmId
+      departed  += filmId -> at
+      publish()
+    }
   }
+
+  /** `event` handed to the writer; a failure is logged there, never lost with the task. */
+  private def written(what: String)(event: => Unit): Unit =
+    writer.execute(() =>
+      try event
+      catch { case scala.util.control.NonFatal(e) => logger.warn(s"share cards backfill: $what failed: ${e.getMessage}", e) })
 
   /** Enqueue what the last sweep found missing while the render backlog has room. Returns how many
    *  renders it enqueued. */
-  private def topUp(): Int = synchronized {
+  private def topUp(): Int =
     if (pending.isEmpty && posterless.isEmpty) 0 else enqueueWithinBacklog()
-  }
 
-  // Called holding the lock.
   private def enqueueWithinBacklog(): Int =
     Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.fold(0) { backlog =>
       var room     = maxBacklog.value - backlog
@@ -133,24 +152,22 @@ class ShareCardBackfill(
     read.answered.fold(logger.warn(s"share cards backfill: read-model read ${read.explain} — sweep skipped, retried at the next prune pass.")) { (screenings, movies) =>
       val screened = screenings.iterator.map(_.filmId).toSet
       val onScreen = movies.filter(movie => screened(movie._id))
-      synchronized {
-        val kept = ShareCardBackfill.retained(onScreen.map(movie => movie._id -> service.inputs(movie)), tracked, departed, sweptAt)
-        val disk = kept.map { case (id, film) => id -> ShareCardBackfill.Disk.of(film.inputs, service.existing(film.inputs)) }
-        val plan = ShareCardBackfill.sweepOf(onScreen.map(_._id), kept, disk)
-        tracked    = kept
-        departed   = Map.empty
-        uncovered  = plan.uncovered
-        pending    = plan.pending
-        posterless = plan.posterless
-        sweepDue   = false
-        swept      = true
-        publish()
-        logger.info(s"share cards backfill: ${pending.size} of ${tracked.size} cards missing, ${posterless.size} drawn without their poster.")
-      }
+      val kept = ShareCardBackfill.retained(onScreen.map(movie => movie._id -> service.inputs(movie)), tracked, departed, sweptAt)
+      val disk = kept.map { case (id, film) => id -> ShareCardBackfill.Disk.of(film.inputs, service.existing(film.inputs)) }
+      val plan = ShareCardBackfill.sweepOf(onScreen.map(_._id), kept, disk)
+      tracked    = kept
+      departed   = Map.empty
+      uncovered  = plan.uncovered
+      pending    = plan.pending
+      posterless = plan.posterless
+      sweepDue   = false
+      swept      = true
+      publish()
+      logger.info(s"share cards backfill: ${pending.size} of ${tracked.size} cards missing, ${posterless.size} drawn without their poster.")
     }
   }
 
-  /** Whether the tracked film's card for its latest inputs is on disk. Called holding the lock. */
+  /** Whether the tracked film's card for its latest inputs is on disk. */
   private def recheck(filmId: String): Unit =
     tracked.get(filmId).foreach { film =>
       if (service.existing(film.inputs).isDefined) uncovered -= filmId else uncovered += filmId
@@ -208,6 +225,10 @@ object ShareCardBackfill {
 
   /** No backfill enqueue while this many renders already wait (`KINOWO_SHARE_CARD_BACKFILL_MAX_BACKLOG`). */
   val DefaultMaxBacklog: Int = 40
+
+  /** Events the writer holds at most before a caller waits for room: a whole corpus's projections over, so the
+   *  wait is a backstop a derivation pass's burst never reaches. */
+  val WriterQueue: Int = 100_000
 }
 
 /** The ledger the projection talks to: the service's, with the backfill told which films are on
