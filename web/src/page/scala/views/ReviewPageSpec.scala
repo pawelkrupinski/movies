@@ -200,10 +200,29 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
 
   private def onQueue(body: CdpPage => Any): Unit = onPage("/debug/review?country=pl")(body)
 
+  /** A 1×1 PNG: what a poster's address answers when the spec says it loads. */
+  private val Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
+  /** The page reloaded with every request to `url` answered by the spec, never the network: `status`, and [[Png]] when
+   *  it is 200. Each answer tells `asked`. A poster's address is a live host (weserv, a venue's, TMDB's), whose answer
+   *  -- or silence -- no spec may wait on. */
+  private def answeredLocally(page: CdpPage, url: String, status: Int, asked: () => Unit = () => ()): Unit = {
+    val image = Option.when(status == 200)(Json.obj("body" -> Png,
+      "responseHeaders" -> Json.arr(Json.obj("name" -> "Content-Type", "value" -> "image/png")))).getOrElse(Json.obj())
+    page.onEvent("Fetch.requestPaused") { p =>
+      asked()
+      page.send("Fetch.fulfillRequest", Json.obj("requestId" -> (p \ "requestId").as[String], "responseCode" -> status) ++ image)
+    }
+    page.send("Fetch.enable", Json.obj("patterns" -> Json.arr(Json.obj("urlPattern" -> url))))
+    page.reload()
+  }
+
   private def card(title: String) = s"__review.card(${Json.toJson(title)})"
 
   "the review queue" should "render each card in the published pages' design: venue facts, lead film, candidates, the sticky bar" in {
     onQueue { page =>
+      // its poster's address answers nothing: a 404 from here, not from the poster proxy's live host
+      answeredLocally(page, tools.PosterProxy.proxy(ReviewFixtures.HeldPoster), status = 404)
       page.evalString("getComputedStyle(document.querySelector('.bar')).position") shouldBe "sticky"
       page.evalString("document.getElementById('count').textContent") shouldBe "0 / 3 answered"
       page.evalString("document.querySelector('.filters button[aria-pressed=true]').textContent") shouldBe "To review"
@@ -211,7 +230,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
       page.evalString(s"$kafka.querySelector('.tag').textContent") shouldBe "PL"
       page.evalString(s"$kafka.querySelector('.conf').textContent") shouldBe "86.4%"
       // the venue's poster beside what it says, its synopsis, and its cinema linked
-      // its poster URL answers nothing here, so the "no poster" placeholder takes its place
+      // its poster URL answers nothing, so the "no poster" placeholder takes its place
       page.waitFor(s"!!$kafka.querySelector('.listing .poster.empty')")
       page.evalString(s"$kafka.querySelector('.listing .poster.empty').textContent") shouldBe "no venue poster"
       page.evalString(s"$kafka.querySelector('.listing dl.facts').textContent") should (include ("Year2025") and include ("Runtime127 min") and
@@ -515,13 +534,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
     onPage("/listed/review") { page =>
       // the poster's address answers with a 1×1 PNG: no network, and positive proof the browser asked IT — biletyna's
       // own host, which refuses the weserv proxy (`PosterProxy`)
-      val png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-      page.onEvent("Fetch.requestPaused") { p =>
-        page.send("Fetch.fulfillRequest", Json.obj("requestId" -> (p \ "requestId").as[String], "responseCode" -> 200,
-          "responseHeaders" -> Json.arr(Json.obj("name" -> "Content-Type", "value" -> "image/png")), "body" -> png))
-      }
-      page.send("Fetch.enable", Json.obj("patterns" -> Json.arr(Json.obj("urlPattern" -> tools.PosterProxy.proxy(listedPoster)))))
-      page.reload()
+      answeredLocally(page, tools.PosterProxy.proxy(listedPoster), status = 200)
       page.waitFor("__review.loaded(document.querySelector('.listing img.poster'))")
       page.evalString("document.querySelector('.listing img.poster').src") shouldBe tools.PosterProxy.proxy(listedPoster)
     }
@@ -530,15 +543,8 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
   "a candidate's TMDB poster" should "load from TMDB's own address, looked up live when no stored read gives one" in {
     onPage("/odblask/review") { page =>
       // TMDB's image host answers with a 1×1 PNG: no network, and positive proof the lookup's redirect led the browser there
-      val png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
       val asked = new java.util.concurrent.atomic.AtomicBoolean(false)
-      page.onEvent("Fetch.requestPaused") { p =>
-        asked.set(true)
-        page.send("Fetch.fulfillRequest", Json.obj("requestId" -> (p \ "requestId").as[String], "responseCode" -> 200,
-          "responseHeaders" -> Json.arr(Json.obj("name" -> "Content-Type", "value" -> "image/png")), "body" -> png))
-      }
-      page.send("Fetch.enable", Json.obj("patterns" -> Json.arr(Json.obj("urlPattern" -> TmdbPosterLookupSpec.HowlsPoster))))
-      page.reload()
+      answeredLocally(page, TmdbPosterLookupSpec.HowlsPoster, status = 200, asked = () => asked.set(true))
       val lead = "document.querySelector('.card img.poster[alt=\"TMDB poster\"]')"
       page.waitFor(s"__review.loaded($lead)")
       page.evalString(s"$lead.getAttribute('src')") shouldBe "/debug/review/tmdb-poster/16878?country=pl"

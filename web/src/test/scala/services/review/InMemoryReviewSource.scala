@@ -38,6 +38,8 @@ final class InMemoryReviewSource(
  *  one with no candidate, and a matched one. */
 object ReviewFixtures {
   val Held    = ListingKey.Native("Kino Opalenica", "https://www.bilety24.pl/kino/967-franz-kafka-165208", "FRANZ KAFKA")
+  /** The poster the held listing's venue gives: an address nothing answers. */
+  val HeldPoster = "https://bilety24/kafka.jpg"
   val Vetoed  = ListingKey.Published("Kino Muza", "Macbeth", Some(1971), Seq("Roman Polański"))
   val Nothing = ListingKey.Native("Kino Kosmos", "https://kosmos/robaczki", "Filmowe popołudnie dla dzieci: Robaczki")
   val Matched = ListingKey.Native("Kino Bajka", "https://bajka/klondike", "Klondike")
@@ -72,7 +74,7 @@ object ReviewFixtures {
     Seq(heldDecision, vetoedDecision, nothingDecision, matchedDecision),
     slotsHeld = Map(
       Held    -> SlotFacts(VenueFacts(title = Some("Franz Kafka"), year = Some(2025), directors = Seq("Agnieszka Holland"),
-        poster = Some("https://bilety24/kafka.jpg"), synopsis = Some("Biografia Kafki.")), now.minusSeconds(7200)),
+        poster = Some(HeldPoster), synopsis = Some("Biografia Kafki.")), now.minusSeconds(7200)),
       Matched -> SlotFacts(VenueFacts(title = Some("Klondike"), year = Some(2022)), now.minusSeconds(3600))),
     pagesHeld = Map(Held.nativeId -> VenueFacts(runtime = Some(127), cast = Seq("Idan Weiss"))),
     feedsHeld = Map(("Kino Opalenica", "FRANZ KAFKA") -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("bilety24", "165208")), 1, Some("2026-10-10 18:00"), Some("2026-10-10 18:00"))),
