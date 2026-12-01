@@ -66,4 +66,14 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
 
     underlying.requested shouldBe List("a")
   }
+
+  // The fetch runs OUTSIDE the map: "Aa" and "BB" share a hash, so one bin. A request of the first that itself asks for
+  // the second (a stand-in for another URL hashing to a bin a slow request holds) must not run into that bin held.
+  it should "not hold the map's bin while a request is in flight" in {
+    var fetch: MemoizedHttpFetch = null
+    val underlying = new RequestLoggingHttpFetch(url => if (url == "Aa") fetch.get("BB") else s"body of $url")
+    fetch = new MemoizedHttpFetch(underlying)
+
+    fetch.get("Aa") shouldBe "body of BB"
+  }
 }

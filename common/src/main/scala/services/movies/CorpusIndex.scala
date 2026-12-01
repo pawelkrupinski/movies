@@ -1,6 +1,8 @@
 package services.movies
 
-import scala.collection.mutable
+import java.util.concurrent.ConcurrentHashMap
+
+import scala.jdk.CollectionConverters.*
 
 import models.{CacheKey, FilmId}
 
@@ -13,25 +15,28 @@ import models.{CacheKey, FilmId}
  * Kept AS ROWS ARE WRITTEN by the cache's write funnels, the only writers.
  */
 private[movies] final class CorpusIndex {
-  private val idByKey = mutable.Map.empty[CacheKey, FilmId]
-  private val keyById = mutable.Map.empty[FilmId, CacheKey]
+  private val idByKey = new ConcurrentHashMap[CacheKey, FilmId]
+  private val keyById = new ConcurrentHashMap[FilmId, CacheKey]
+  // The two maps change together; reads need no lock.
+  private val writing = new tools.Exclusive
 
   /** Index film `id` under `key`, replacing whatever that key named before. */
-  def put(key: CacheKey, id: FilmId): Unit = synchronized {
+  def put(key: CacheKey, id: FilmId): Unit = writing {
     forget(key)
-    idByKey.update(key, id); keyById.update(id, key)
+    idByKey.put(key, id); keyById.put(id, key)
+    ()
   }
 
-  def remove(key: CacheKey): Unit = synchronized(forget(key))
+  def remove(key: CacheKey): Unit = writing(forget(key))
 
-  def idOf(key: CacheKey): Option[FilmId] = synchronized(idByKey.get(key))
-  def keyOf(id: FilmId): Option[CacheKey] = synchronized(keyById.get(id))
-  def holdsId(id: FilmId): Boolean        = synchronized(keyById.contains(id))
+  def idOf(key: CacheKey): Option[FilmId] = Option(idByKey.get(key))
+  def keyOf(id: FilmId): Option[CacheKey] = Option(keyById.get(id))
+  def holdsId(id: FilmId): Boolean        = keyById.containsKey(id)
 
   /** The whole map, for the specs comparing two caches' indexes. */
-  private[movies] def snapshot: Map[CacheKey, FilmId] = synchronized(idByKey.toMap)
+  private[movies] def snapshot: Map[CacheKey, FilmId] = writing(idByKey.asScala.toMap)
 
   // Only this key's own id: `put` on another key may already have claimed the id.
   private def forget(key: CacheKey): Unit =
-    idByKey.remove(key).foreach(id => if (keyById.get(id).contains(key)) keyById -= id)
+    Option(idByKey.remove(key)).foreach(id => if (keyById.get(id) == key) keyById.remove(id))
 }

@@ -54,6 +54,30 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     calls shouldBe 2                                   // re-harvested
   }
 
+  // A harvest is a paid ~20 s browser fetch: a venue asking for the token meanwhile is answered with the still-valid one,
+  // never parked behind the fetch (it was: the harvest ran under the harvester's monitor).
+  it should "serve the still-valid token to a caller while another is harvesting" in {
+    val fetching, release = new java.util.concurrent.CountDownLatch(1)
+    var nowMs = 1_000_000_000_000L
+    val expMs = nowMs + 12.hours.toMillis
+    var first = true
+    val h = new OdeonAuthHarvester(
+      fetchPage = () => {
+        if (first) { first = false } else { fetching.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""")
+      }, now = () => nowMs, refreshMargin = 2.hours)
+    val token = h.token().get
+    nowMs = expMs - 90.minutes.toMillis                // inside the margin: the next caller harvests
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    try {
+      val harvesting = pool.submit[Option[String]](() => h.token())
+      fetching.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      pool.submit[Option[String]](() => h.token()).get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe Some(token)
+      release.countDown()
+      harvesting.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe defined
+    } finally { release.countDown(); pool.shutdownNow() }
+  }
+
   // 2026-11-04 17:04-17:20: a harvest that failed was asked again by every Odeon chunk that wanted a token,
   // 131 paid Zyte browser fetches (and 131 warnings) in 16 minutes. A failure is remembered for a cooldown:
   // the venues ride their flicks fallback meanwhile, and the next harvest is tried once it has run out.

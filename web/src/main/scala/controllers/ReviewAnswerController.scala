@@ -48,10 +48,11 @@ class ReviewAnswerController(cc: ControllerComponents,
     devOnly(ReviewAnswerReply.exported(exported(), labelsPath))
   }
 
-  private val exporting = new Object
+  // Exports take turns on one writer: no lock is held across the file write.
+  private val exporting = new tools.SerialRunner
 
   /** The labels file brought up to every answer given: what the export did. */
-  private def exported(): Try[LabelsExport.Summary] = exporting.synchronized {
+  private def exported(): Try[LabelsExport.Summary] = exporting.run {
     Try {
       if (!labelsWritable) throw new IllegalStateException(ReviewAnswerController.LabelsNotConfigured)
       answers.exportTo(labelsPath, sources)

@@ -14,8 +14,6 @@ mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.load	3
 mixed	common/src/main/scala/services/config/EnvConfigAdmin.scala:EnvConfigAdmin.set	3
 mixed	common/src/main/scala/services/movies/ChangeStreamReopen.scala:ChangeStreamReopen.failed	4
 mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:ChangeStreamResumeToken.save	4
-mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.replaceFilm	3
-mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.replaceRows	4
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.updateIfPresent	3
 mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	3
 mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.updateIfPresent	3

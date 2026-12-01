@@ -38,7 +38,7 @@ final class MoviesChangeCursor(
   // saved time-throttled and fire-and-forget ([[ChangeStreamResumeToken.acknowledgements]]).
   private val acknowledge = resumeToken.acknowledgements()
 
-  /** Open the cursor after `resumeFrom` (at "now" when `None`). Called under the stream's `changeLock`. */
+  /** Open the cursor after `resumeFrom` (at "now" when `None`). Called under the stream's `lifecycleLock`. */
   def open(resumeFrom: Option[BsonDocument]): Unit = {
     subscribe(resumeFrom, new Observer[ChangeStreamDocument[BsonDocument]] {
       override def onSubscribe(s: Subscription): Unit = {

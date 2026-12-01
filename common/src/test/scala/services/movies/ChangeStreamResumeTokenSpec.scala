@@ -91,6 +91,31 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     token.current shouldBe Some(new BsonDocument("_data", new BsonString("after-clear")))
   }
 
+  // A clean shutdown's save writes SYNCHRONOUSLY; an acknowledgement (the apply thread's advance) arriving meanwhile
+  // must not wait for that write -- it held the token's monitor across the store's IO.
+  "advance" should "not wait for a synchronous save still writing" in {
+    val writing, release = new java.util.concurrent.CountDownLatch(1)
+    val store = new ResumeTokenStore {
+      def load(streamId: String) = tools.ReadOutcome.none("test")
+      def save(streamId: String, token: BsonDocument, synchronously: Boolean) = {
+        writing.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); scala.concurrent.Future.unit
+      }
+      def clear(streamId: String): Unit = ()
+    }
+    val token = new ChangeStreamResumeToken("movies", store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    token.advance(new BsonDocument("_data", new BsonString("one")), token.generation)
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    try {
+      val saving = pool.submit[Unit](() => token.save(force = true))
+      writing.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      // returns while the write is still held open: bounded, so a regression fails rather than hangs
+      pool.submit[Unit](() => token.advance(new BsonDocument("_data", new BsonString("two")), token.generation)).get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+      token.current shouldBe Some(new BsonDocument("_data", new BsonString("two")))
+      release.countDown()
+      saving.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } finally { release.countDown(); pool.shutdownNow() }
+  }
+
   private def unreadableToken(failures: Int) = new ChangeStreamResumeToken("movies", ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)) {
     private var left = failures
     override def load(): tools.ReadOutcome[BsonDocument] =

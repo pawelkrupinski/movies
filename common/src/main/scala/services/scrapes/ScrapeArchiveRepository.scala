@@ -140,7 +140,8 @@ object ScrapeArchiveRepository {
  *  is kept as written through the archive's codec to BSON and read back. */
 class InMemoryScrapeArchiveRepository extends ScrapeArchiveRepository {
 
-  private val byCinema = scala.collection.mutable.Map.empty[String, ArchivedScrape]
+  // Immutable rows changed by compare-and-set: each write is one atomic step, reads take the current value.
+  private val byCinema = new tools.AtomicState(Map.empty[String, ArchivedScrape])
 
   private def stored(row: ArchivedScrape): ArchivedScrape =
     StoredScrapeDto.toDomain(row.cinema, tools.BsonRoundTrip.throughCodec(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(StoredScrapeDto.of(row)))
@@ -148,27 +149,27 @@ class InMemoryScrapeArchiveRepository extends ScrapeArchiveRepository {
   def enabled: Boolean = true
 
   protected def storeSuccess(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): Unit =
-    byCinema.synchronized(byCinema.update(cinema.displayName,
-      stored(ArchivedScrape(cinema, city, Some(scrape), lastBarren = None))))
+    byCinema.modify(rows => (rows.updated(cinema.displayName,
+      stored(ArchivedScrape(cinema, city, Some(scrape), lastBarren = None))), ()))
 
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
-    byCinema.synchronized {
-      val row = byCinema.getOrElse(cinema.displayName, ArchivedScrape(cinema, city, None, None))
-      if (!row.contentAt.exists(_.isAfter(attempt.at)))
-        byCinema.update(cinema.displayName,
-          stored(row.copy(lastBarren = Some(BarrenAttempt.continuing(row.lastBarren, attempt)))))
+    byCinema.modify { rows =>
+      val row = rows.getOrElse(cinema.displayName, ArchivedScrape(cinema, city, None, None))
+      if (row.contentAt.exists(_.isAfter(attempt.at))) (rows, ())
+      else (rows.updated(cinema.displayName,
+        stored(row.copy(lastBarren = Some(BarrenAttempt.continuing(row.lastBarren, attempt))))), ())
     }
 
   def find(cinema: Cinema): Option[ArchivedScrape] =
-    byCinema.synchronized(byCinema.get(cinema.displayName))
+    byCinema.get.get(cinema.displayName)
 
   def scan(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome = {
-    consume(byCinema.synchronized(byCinema.values.toSeq))
+    consume(byCinema.get.values.toSeq)
     tools.ScanOutcome.complete
   }
 
   // No projection to make here — the rows are already in memory, so reading the
   // stamp off each is the whole job. The Mongo one earns its own query.
   def contentStamps(): Map[String, ContentStamp] =
-    byCinema.synchronized(byCinema.view.mapValues(ContentStamp.of).toMap)
+    byCinema.get.view.mapValues(ContentStamp.of).toMap
 }

@@ -163,7 +163,10 @@ final class RefreshingSnapshot[A](
   // last and a restart came up on it.
   private var lastSaved: Option[Instant] = None
 
-  private def saveIfNewest(snapshot: DebugSnapshot[A]): Unit = synchronized {
+  // The one writer of the stored file: saves take turns on it, in the order asked, and no lock is held across the write.
+  private val saves = new tools.SerialRunner
+
+  private def saveIfNewest(snapshot: DebugSnapshot[A]): Unit = saves.run {
     if (lastSaved.forall(saved => snapshot.takenAt.exists(_.isAfter(saved)))) {
       store.save(label, snapshot)
       lastSaved = snapshot.takenAt

@@ -69,11 +69,15 @@ final class AddressFailover(clock: Clock, val active: Boolean, remember: Duratio
     val name      = host.toLowerCase(Locale.ROOT)
     val addresses = resolved.asScala.collect { case ((h, _), r) if h == name => r.addresses }.flatten.toSeq.distinct
     val at        = now()
-    if (addresses.nonEmpty && !Option(lastMoved.get(name)).exists(_.isAfter(startedAt))) {
-      ordered(addresses, at).headOption.foreach { tried =>
-        unreachable.put(tried, at)
-        lastMoved.put(name, at)
-      }
+    if (addresses.nonEmpty) {
+      // Decide and record in ONE atomic step on the host: two connects that began together and fail together
+      // otherwise both pass the check, and the second blames an address the first's move put at the head, never tried.
+      lastMoved.compute(name, (_, previous) =>
+        if (Option(previous).exists(_.isAfter(startedAt))) previous
+        else {
+          ordered(addresses, at).headOption.foreach(tried => unreachable.put(tried, at))
+          at
+        })
       unreachable.entrySet.removeIf(e => !failedRecently(e.getValue, at))
     }
     addresses.exists(a => !Option(unreachable.get(a)).exists(failedRecently(_, at)))

@@ -35,6 +35,8 @@ import play.api.Logger
 final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Settings, stopwatch: Stopwatch) {
   import RepeatedFailureLog.Entry
 
+  // The least-recently-asked order is state of ONE writer: every touch of `entries` runs on it, in turn, with no lock held.
+  private val writer  = new SerialRunner
   private val entries = new java.util.LinkedHashMap[String, Entry](16, 0.75f, true) {
     override def removeEldestEntry(eldest: java.util.Map.Entry[String, Entry]): Boolean = {
       val evict = size() > settings.maxEntries
@@ -51,7 +53,7 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
   def failed(key: String, detail: String, sameness: String = ""): Unit = {
     val hash = (if (sameness.isEmpty) detail else sameness).hashCode
     val at   = stopwatch.nanoTime()
-    val line: Option[String] = entries.synchronized {
+    val line: Option[String] = writer.run {
       val (entry, warning) = RepeatedFailureLog.next(Option(entries.get(key)), hash, at, settings.relogEvery.toNanos, detail)
       entries.put(key, entry)
       warning
@@ -65,11 +67,11 @@ final class RepeatedFailureLog(logger: Logger, settings: RepeatedFailureLog.Sett
   /** `key` produced an outcome other than a logged failure (an answer, a not-found). A
    *  remembered failure ending is news, so it is logged; otherwise nothing is. */
   def cleared(key: String, outcome: String): Unit = {
-    val removed = entries.synchronized(Option(entries.remove(key)))
+    val removed = writer.run(Option(entries.remove(key)))
     removed.foreach(e => logger.info(s"$key — $outcome after its logged failure (${e.suppressed} unlogged repeat(s))"))
   }
 
-  private[tools] def tracked: Int = entries.synchronized(entries.size)
+  private[tools] def tracked: Int = writer.run(entries.size)
 }
 
 object RepeatedFailureLog {

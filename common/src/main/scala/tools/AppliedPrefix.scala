@@ -16,26 +16,29 @@ import org.bson.BsonDocument
  * harmless re-read of the film's current state.
  */
 final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
-  private final class Entry(val token: BsonDocument, val generation: Long) { var done = false }
-  private val delivered = scala.collection.mutable.Queue.empty[Entry]
+  private final class Entry(val token: BsonDocument, val generation: Long) { @volatile var done = false }
+  private val delivered = new java.util.concurrent.ConcurrentLinkedQueue[Entry]
+  // The position is advanced by one writer at a time, in order, so two acknowledgements racing on
+  // different threads can never move it backwards.
+  private val advancing = new SerialRunner
 
   /** Record an event as its cursor delivers it — call in delivery order. The returned
    *  acknowledgement marks it applied, and may be called from any thread, any number of times. */
   def deliver(token: BsonDocument, generation: Long): () => Unit = {
     val entry = new Entry(token, generation)
-    synchronized(delivered.enqueue(entry))
+    delivered.add(entry)
     () => applied(entry)
   }
 
-  // The position is advanced under the same lock that orders the queue, so two acknowledgements
-  // racing on different threads can never move it backwards.
-  private def applied(entry: Entry): Unit = synchronized {
+  private def applied(entry: Entry): Unit = {
     entry.done = true
-    var last = Option.empty[Entry]
-    while (delivered.headOption.exists(_.done)) last = Some(delivered.dequeue())
-    last.foreach(e => advance(e.token, e.generation))
+    advancing.submit {
+      var last = Option.empty[Entry]
+      while (Option(delivered.peek()).exists(_.done)) last = Some(delivered.poll())
+      last.foreach(e => advance(e.token, e.generation))
+    }
   }
 
   /** How many delivered events still wait on an apply. */
-  def waiting: Int = synchronized(delivered.count(!_.done))
+  def waiting: Int = delivered.stream().filter(!_.done).count().toInt
 }

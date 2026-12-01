@@ -88,10 +88,11 @@ class MongoConnection(
   // — and could publish a live client into a connection its owner has already
   // torn down — plus every test that exercises the degraded path would leak a
   // retry thread for the rest of the JVM's life.
-  @volatile private var closed = false
-  // Makes a close and the reconnect's publish one step each — see `close()`. Declared before
-  // `initResult`, like `closed`: the reconnect thread starts in the constructor and reads both.
-  private val publishLock = new AnyRef
+  // `closed` and the connection are ONE value, changed by compare-and-set, so a close and the reconnect's publish are
+  // one step each — see `close()`.
+  private final case class Conn(closed: Boolean, result: (Option[MongoClient], Option[MongoDatabase]))
+  private def closed: Boolean = state.get().closed
+  private def initResult: (Option[MongoClient], Option[MongoDatabase]) = state.get().result
 
   // Eager — connecting now (at construction) surfaces wiring / network
   // problems at boot rather than at the first request. `Wiring` touches
@@ -101,7 +102,7 @@ class MongoConnection(
   // `var` because a `required` connection that found Mongo UNREACHABLE starts
   // degraded and swaps a live client in from the background retry (see
   // `retryInBackground`). `@volatile` so readers on request threads see it.
-  @volatile private var initResult: (Option[MongoClient], Option[MongoDatabase]) = init()
+  private val state = new java.util.concurrent.atomic.AtomicReference(Conn(closed = false, init()))
 
   // A connection that found Mongo unreachable at boot is the degraded one (a required one's every other
   // failure threw): reconnect in the background. Started only HERE, once `initResult` is assigned — the
@@ -124,11 +125,11 @@ class MongoConnection(
   // Only close a client WE built. A `sharedClient` is owned by the caller
   // (WorkerMain closes it once, after every borrowing connection is stopped).
   //
-  // Under `publishLock`, with the reconnect's publish: `closed` and `initResult` are two
+  // One step with the reconnect's publish: `closed` and `initResult` are two
   // fields, and a close landing between the reconnect's check of the one and its write of the
   // other found no client to close, while the reconnect published one nobody would close.
   def close(): Unit = {
-    val built = publishLock.synchronized { closed = true; initResult._1 }
+    val built = state.updateAndGet(conn => conn.copy(closed = true)).result._1
     if (sharedClient.isEmpty) built.foreach(_.close())
   }
 
@@ -200,7 +201,7 @@ class MongoConnection(
   /** Publish a reconnected client -- unless `close()` landed while the probe was in flight: publishing then would
    *  hand the owner a client it will never close, so it is closed here instead. One step with `close()` — see there. */
   private def publish(client: MongoClient, db: MongoDatabase): Unit = {
-    val published = publishLock.synchronized { if (!closed) initResult = (Some(client), Some(db)); !closed }
+    val published = !state.updateAndGet(conn => if (conn.closed) conn else Conn(closed = false, (Some(client), Some(db)))).closed
     if (published) logger.warn(s"MongoConnection to $dbName RECOVERED — but every repository wired at boot " +
       "holds no database; the process reports itself unhealthy so it is restarted onto it.")
     else if (sharedClient.isEmpty) client.close()

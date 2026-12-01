@@ -66,23 +66,27 @@ class MongoFallbackStore(
   // read under one lock, a boot asking once per cinema stalled for cinemas × 10 s and every web
   // /metrics scrape waited 10 s for its 500. Paced on a MONOTONIC clock, not the wiring's: the
   // harnesses pin theirs, and a pinned clock would never let the retry come due.
+  // One reader hydrates at a time, the rest wait for the hydrate under way: no lock is held across the read.
+  private val hydration = new tools.ExpiringSnapshot[Unit]
   @volatile private var hydrated = coll.isEmpty
   @volatile private var nextHydrateAt = 0L
   @volatile private var attempts = 0
-  coll.foreach(attemptHydrate)
+  coll.foreach(c => { attemptHydrate(c); () })
 
   /** How many hydrates were attempted — for the specs. */
   def hydrateAttempts: Int = attempts
 
-  private def attemptHydrate(c: MongoCollection[Document]): Unit = {
+  private def attemptHydrate(c: MongoCollection[Document]): Option[Unit] = {
     attempts += 1
-    hydrated = hydrate(c)
+    val landed = hydrate(c)
+    hydrated = landed
     nextHydrateAt = stopwatch.nanoTime() + HydrateRetry.toNanos
+    Option.when(landed)(())
   }
 
   private def ensureHydrated(): Unit =
     if (!hydrated) coll.foreach { c =>
-      synchronized { if (!hydrated && stopwatch.nanoTime() - nextHydrateAt >= 0) attemptHydrate(c) }
+      hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt >= 0)(attemptHydrate(c))
       if (!hydrated) throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
     }
 

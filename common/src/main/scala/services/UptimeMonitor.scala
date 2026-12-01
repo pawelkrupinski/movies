@@ -78,10 +78,12 @@ class UptimeMonitor(
   // hydrate lands, counts merge additively.
   coll.foreach { c =>
     val thread = new Thread(() => {
-      ensureIndexes(c)
-      db.foreach(serviceTags.ensureIndex)
-      sync.hydrate(c)
-      tagColl.foreach(serviceTags.load)
+      // Each step logs its own failure: one that threw ended this thread before the schedules below were armed.
+      def step(name: String)(work: => Unit): Unit = tools.ScheduledTick.logged(s"uptime monitor $name", logger)(work)
+      step("indexes")(ensureIndexes(c))
+      step("service-tag index")(db.foreach(serviceTags.ensureIndex))
+      step("hydrate")(sync.hydrate(c))
+      step("service-tag load")(tagColl.foreach(serviceTags.load))
       // Schedule background work only AFTER hydrate: flushing absolute cumulative
       // state before the on-disk base is loaded would overwrite Mongo with just
       // this process's fresh increments.

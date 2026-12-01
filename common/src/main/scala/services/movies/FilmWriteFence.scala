@@ -39,10 +39,11 @@ import models.FilmId
  * writes to 1 of 1,024 stripes inside one read).
  */
 final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
-  // Guarded by the stripe's own monitor. `started` numbers the stripe's writes (the n-th write
+  // Guarded by the stripe's own `exclusive`. `started` numbers the stripe's writes (the n-th write
   // to start is write n); `recent` holds the film of write n at `n % RememberedWrites`, and
   // `inFlight` the films of the writes started and not yet finished (a handful at most).
   private final class Stripe {
+    val exclusive = new tools.Exclusive
     var started  = 0L
     val recent   = new Array[String](FilmWriteFence.RememberedWrites)
     val inFlight = scala.collection.mutable.ArrayBuffer.empty[String]
@@ -61,25 +62,25 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   /** Run a local write of `id` — the resident row's change AND the store write behind it. */
   def writing[A](id: FilmId)(write: => A): A = {
     val stripe = stripeOf(id.value)
-    stripe.synchronized {
+    stripe.exclusive {
       stripe.started += 1
       stripe.recent((stripe.started % FilmWriteFence.RememberedWrites).toInt) = id.value
       stripe.inFlight += id.value
     }
-    try write finally stripe.synchronized { stripe.inFlight -= id.value; () }
+    try write finally stripe.exclusive { stripe.inFlight -= id.value; () }
   }
 
   /** Taken BEFORE re-reading `id`: what [[ifUndisturbed]] later compares against.
    *  [[FilmWriteFence.InFlight]] when a local write of it is under way right now. */
   def mark(id: String): Long = {
     val stripe = stripeOf(id)
-    stripe.synchronized(stripe.markOf(id))
+    stripe.exclusive(stripe.markOf(id))
   }
 
   /** [[mark]] for EVERY film at once — taken before a whole-corpus read (the cache's backstop
    *  `findAll`), whose films are not known until it returns. `marks.of(id)` is that film's mark. */
   def markAll(): FilmWriteFence.Marks = {
-    val taken = table.map(stripe => stripe.synchronized((stripe.started, stripe.inFlight.toSet)))
+    val taken = table.map(stripe => stripe.exclusive((stripe.started, stripe.inFlight.toSet)))
     new FilmWriteFence.Marks(id => {
       val (started, inFlight) = taken(Math.floorMod(id.hashCode, stripes))
       if (inFlight.contains(id)) FilmWriteFence.InFlight else started
@@ -93,7 +94,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
     if (mark == FilmWriteFence.Unfenced) { apply; true }
     else {
       val stripe = stripeOf(id)
-      stripe.synchronized {
+      stripe.exclusive {
         val undisturbed = stripe.undisturbed(id, mark)
         if (undisturbed) apply
         undisturbed

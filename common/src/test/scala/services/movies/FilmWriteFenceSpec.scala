@@ -128,14 +128,14 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     applying.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val write = new Thread(() => fence.writing(film) { order.add("wrote"); () })
     write.start()
-    // The write is parked on the fence's monitor, not running. Bounded by Settle, not a few
+    // The write is parked on the stripe's lock, not running. Bounded by Settle, not a few
     // seconds: on a loaded machine the write thread can sit RUNNABLE, unscheduled, past 5s.
     // A write that ran straight through (a broken fence) is TERMINATED: stop waiting and fail
     // now. Polled every millisecond, not spun, so the wait yields the CPU the write needs.
     val deadline = System.nanoTime() + SpecTimeouts.Settle.toNanos
-    def settled  = Set(Thread.State.BLOCKED, Thread.State.TERMINATED).contains(write.getState)
+    def settled  = Set(Thread.State.WAITING, Thread.State.TERMINATED).contains(write.getState)
     while (!settled && System.nanoTime() < deadline) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L)
-    write.getState shouldBe Thread.State.BLOCKED
+    write.getState shouldBe Thread.State.WAITING
     order.isEmpty shouldBe true
     release.countDown()
     apply.join(SpecTimeouts.Io.toMillis); write.join(SpecTimeouts.Io.toMillis)

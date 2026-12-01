@@ -46,24 +46,26 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   // that lists the other's sessions is scraped clean.
   private val copying     = mutable.HashMap.empty[Cinema, Set[Cinema]]
   @volatile private var seeded = false
+  // The one writer of the three maps above (and the gauge): landings and the seed take turns, none holds a lock.
+  private val landings = new tools.SerialRunner
 
   /** A venue's scrape landed with `films`: its listings now. */
   def venueScraped(cinema: Cinema, films: Seq[CinemaMovie]): Unit = if (watched(cinema)) {
     // Fingerprinted before the lock: it reads only `films`, and a scrape walk lands eight venues at
     // once — under the lock it was a quarter of each landing thread's time, one venue after another.
     val fingerprints = fingerprintsOf(films)
-    synchronized(land(cinema, fingerprints))
+    landings.run(land(cinema, fingerprints))
   }
 
   /** Every venue's latest archived scrape, as it stands — each a landing, but never over a venue a
    *  fresher scrape already landed for since boot. Publishes the gauge from here on. */
-  def seed(scrapes: Seq[ArchivedScrape]): Unit = synchronized {
+  def seed(scrapes: Seq[ArchivedScrape]): Unit = landings.run {
     scrapes.foreach(scrape => if (watched(scrape.cinema) && !held.contains(scrape.cinema))
       scrape.lastSuccess.foreach(s => land(scrape.cinema, fingerprintsOf(s.films))))
   }
 
   /** The archive has been read whole: from now on the gauge says what the roster holds. */
-  def seedComplete(): Unit = synchronized { seeded = true; publish() }
+  def seedComplete(): Unit = landings.run { seeded = true; publish() }
 
   /** [[seed]] from every venue's latest archived scrape, a page at a time, [[seedComplete]] once the
    *  archive was read whole. A partial read publishes nothing: a copy it missed would read as none. */
@@ -75,13 +77,13 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   /** Seed after `delay` on a thread of its own: past a boot's heavy stretch, which it would only slow. */
   def start(archive: ScrapeArchiveRepository, delay: scala.concurrent.duration.FiniteDuration): Unit = {
     val scheduler = tools.DaemonExecutors.scheduler(s"copied-feed-seed-$countryCode")
-    scheduler.schedule((() => try seedFrom(archive) finally scheduler.shutdown()): Runnable, delay.toSeconds,
+    scheduler.schedule((() => try tools.ScheduledTick.logged(s"copied feed ($countryCode) seed", logger)(seedFrom(archive)) finally scheduler.shutdown()): Runnable, delay.toSeconds,
       java.util.concurrent.TimeUnit.SECONDS)
     ()
   }
 
   /** The pairs whose one venue lists the other's sessions, each once. */
-  def copiedPairs: Set[(String, String)] = synchronized(pairsNow)
+  def copiedPairs: Set[(String, String)] = landings.run(pairsNow)
 
   private def land(cinema: Cinema, fingerprints: Array[Long]): Unit = {
     val shared       = fingerprints.iterator.flatMap(owners.get).flatMap(_.iterator).filter(other => other != cinema && watched(other))

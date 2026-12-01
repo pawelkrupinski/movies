@@ -135,8 +135,9 @@ trait DebugWiring { self: Wiring =>
       // contended so hard right after boot that each took 8–60 s instead of ~1 s.
       // A page asking for a cold country doesn't queue behind this — its own read
       // starts immediately.
-      ticker.scheduleWithFixedDelay(() => snapshots.foreach(snapshot =>
-          scala.concurrent.Await.ready(snapshot.refreshIfOlderThan(DebugSnapshotRefresh), scala.concurrent.duration.DurationInt(2).minutes)),
+      // A read that outlasts its wait must not end the schedule: a thrown tick cancels a fixed-delay task for good.
+      ticker.scheduleWithFixedDelay(() => tools.ScheduledTick.logged("debug snapshot refresh", play.api.Logger(getClass))(snapshots.foreach(snapshot =>
+          scala.concurrent.Await.ready(snapshot.refreshIfOlderThan(DebugSnapshotRefresh), scala.concurrent.duration.DurationInt(2).minutes))),
         0, DebugSnapshotRefresh.toSeconds, java.util.concurrent.TimeUnit.SECONDS)
       ticker
     }

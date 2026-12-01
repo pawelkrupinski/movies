@@ -1,6 +1,6 @@
 package tools
 
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
 import scala.util.Try
 
@@ -23,10 +23,16 @@ import scala.util.Try
  * unaffected: the next attempt builds a new instance.
  */
 class MemoizedHttpFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
-  private val outcomes = new ConcurrentHashMap[String, Try[String]]()
+  private val outcomes = new ConcurrentHashMap[String, CompletableFuture[Try[String]]]()
 
-  override def get(url: String): String =
-    outcomes.computeIfAbsent(url, _ => Try(underlying.get(url))).get
+  // Single flight: the first caller of a URL fetches OUTSIDE the map (an HTTP call inside `computeIfAbsent` held the
+  // bin for the whole request, so other URLs hashing to it waited); a rival of the same URL waits on its future.
+  override def get(url: String): String = {
+    val mine   = new CompletableFuture[Try[String]]
+    val winner = outcomes.putIfAbsent(url, mine)
+    if (winner == null) { mine.complete(Try(underlying.get(url))); mine.join().get }
+    else winner.join().get
+  }
 
   /** Every other member is forwarded, not memoised: headers can change what comes back (the URL alone is the wrong
    *  key for that), and no resolution ladder fetches bytes or posts. */

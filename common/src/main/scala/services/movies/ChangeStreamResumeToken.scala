@@ -1,7 +1,7 @@
 package services.movies
 
 import java.util.Locale
-import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+import java.util.concurrent.atomic.AtomicReference
 
 import org.bson.BsonDocument
 import play.api.Logging
@@ -32,11 +32,17 @@ class ChangeStreamResumeToken(
   // The owner's monotonic clock: what the save throttle times the gap since the last save on.
   stopwatch: tools.Stopwatch
 ) extends Logging {
-  import ChangeStreamResumeToken.TokenSaveThrottleMs
+  import ChangeStreamResumeToken.{Held, TokenSaveThrottleMs}
 
-  private val lastToken = new AtomicReference[BsonDocument](null)
+  // The position and the generation it belongs to, ONE value so an advance and a clear never interleave.
+  private val position = new AtomicReference(Held(0L, None))
+  // Saves and clears run one at a time on this writer, in the order they were asked: a clear queued behind
+  // a save can never be overtaken by it, and no lock is held across the store's write.
+  private val writes   = new tools.SerialRunner
   // When the last throttled save went out — none yet, so the first is never throttled.
-  private val lastSave  = new AtomicReference[Option[tools.Stopwatch.Started]](None)
+  private var lastSave: Option[tools.Stopwatch.Started] = None
+  // The last save sent: a fire-and-forget one may still be on its way when a clear comes.
+  private var lastWrite: scala.concurrent.Future[Unit] = scala.concurrent.Future.unit
 
   /** The persisted position to reopen from (a restart / prior terminal error): absent when none
    *  was saved, FAILED when it could not be read — which is not "none saved". */
@@ -61,20 +67,20 @@ class ChangeStreamResumeToken(
     opening.position
   }
 
-  // Bumped by every `clear()`. A position is advanced only once its event is APPLIED —
+  // The generation is bumped by every `clear()`. A position is advanced only once its event is APPLIED —
   // on the apply thread, possibly well after delivery — so an event delivered before a
   // clear can finish after it; its stale `generation` is what stops it re-arming the token
   // the clear threw away.
-  private val generations = new AtomicLong(0L)
 
   /** The generation to capture when an event is DELIVERED and hand back to [[advance]]
    *  once it has been applied. */
-  def generation: Long = generations.get()
+  def generation: Long = position.get().generation
 
   /** Record `token` as the position to resume AFTER — call once its event has been
    *  APPLIED, fan-out included. A token delivered before the last [[clear]] is ignored. */
-  def advance(token: BsonDocument, deliveredAt: Long): Unit = synchronized {
-    if (deliveredAt == generations.get()) lastToken.set(token)
+  def advance(token: BsonDocument, deliveredAt: Long): Unit = {
+    position.updateAndGet(held => if (deliveredAt == held.generation) held.copy(token = Some(token)) else held)
+    ()
   }
 
   /** A new cursor's acknowledgements: call it with each event's token as the cursor delivers it, in delivery
@@ -87,30 +93,31 @@ class ChangeStreamResumeToken(
   }
 
   /** The position a save would persist now — for specs. */
-  private[movies] def current: Option[BsonDocument] = Option(lastToken.get())
+  private[movies] def current: Option[BsonDocument] = position.get().token
 
   /** Persist the advanced position. `force` (clean shutdown) writes SYNCHRONOUSLY so a
    *  restart resumes deterministically; otherwise fire-and-forget + time-throttled. */
-  def save(force: Boolean): Unit = synchronized {
-    val token = lastToken.get()
-    if (token != null && (force || lastSave.get().forall(_.millis >= TokenSaveThrottleMs))) {
-      lastSave.set(Some(stopwatch.start()))
-      lastWrite = store.save(streamId, token, synchronously = force)
+  def save(force: Boolean): Unit = {
+    def write(): Unit = position.get().token.foreach { token =>
+      if (force || lastSave.forall(_.millis >= TokenSaveThrottleMs)) {
+        lastSave = Some(stopwatch.start())
+        lastWrite = store.save(streamId, token, synchronously = force)
+      }
     }
+    if (force) writes.run(write()) else writes.submit(write())
   }
-
-  // The last save sent: a fire-and-forget one may still be on its way when a clear comes.
-  private var lastWrite: scala.concurrent.Future[Unit] = scala.concurrent.Future.unit
 
   /** Drop the token so the next open starts fresh at "now" — for a too-old / invalidated
    *  token (oplog window exceeded), where resuming would loop on the same error. The stored one
    *  is deleted only once the last save sent has landed (bounded): deleted first, a save still in
    *  flight stored the invalid token again. Under the same lock as [[save]], so no save starts
    *  between the wait and the delete. */
-  def clear(): Unit = synchronized {
-    generations.incrementAndGet(); lastToken.set(null)
-    scala.util.Try(scala.concurrent.Await.ready(lastWrite, ChangeStreamResumeToken.SaveLandingWait))
-    store.clear(streamId)
+  def clear(): Unit = {
+    position.updateAndGet(held => Held(held.generation + 1, None))
+    writes.run {
+      scala.util.Try(scala.concurrent.Await.ready(lastWrite, ChangeStreamResumeToken.SaveLandingWait))
+      store.clear(streamId)
+    }
   }
 
   /** What a cursor reading from this position does on its terminal error, logged under the cursor's
@@ -127,6 +134,9 @@ class ChangeStreamResumeToken(
 }
 
 object ChangeStreamResumeToken {
+  /** The position to save and the generation (bumped by each clear) it belongs to. */
+  private[movies] final case class Held(generation: Long, token: Option[BsonDocument])
+
   private val TokenSaveThrottleMs = 5000L
 
   /** How long a [[ChangeStreamResumeToken.clear]] waits for a save still in flight: a write's own timeout. */

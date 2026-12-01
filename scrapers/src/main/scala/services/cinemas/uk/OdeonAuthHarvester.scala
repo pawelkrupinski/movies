@@ -53,51 +53,46 @@ class OdeonAuthHarvester(
 ) extends OdeonBearer with Logging {
   import OdeonAuthHarvester._
 
-  private val lock = new Object
-  private var cached: Option[(String, Long)] = None // (token, exp epoch millis)
+  // The harvested (token, exp epoch millis): one caller harvests at a time, the rest are answered from it -- no lock is held across the paid fetch.
+  private val cached = new tools.ExpiringSnapshot[(String, Long)]
   // Until when a failed harvest is not tried again (epoch millis): every harvest is a paid Zyte call.
-  private var failedUntil: Long = Long.MinValue
+  private val failedUntil = new java.util.concurrent.atomic.AtomicLong(Long.MinValue)
   // The token ocapi last refused: the page may still carry it, and serving it again would only be refused again.
-  private var refusedToken: Option[String] = None
+  private val refusedToken = new java.util.concurrent.atomic.AtomicReference[Option[String]](None)
 
   /** The current Bearer, harvesting a fresh one when the cache is empty or within
    *  `refreshMargin` of expiry. A failed harvest is not retried for [[FailureCooldown]]; meanwhile a token
    *  still short of its `exp` is served, and without one the answer is `None` — the client treats that as a
    *  scrape failure and falls back to flicks. */
-  def token(): Option[String] = lock.synchronized {
-    val at    = now()
-    val valid = cached.filter { case (_, exp) => at < exp }.map(_._1)
-    cached match {
-      case Some((t, exp)) if at < exp - refreshMargin.toMillis => Some(t)
-      case _ if at < failedUntil                               => valid
-      case _                                                   => harvest(at).orElse(valid)
-    }
+  def token(): Option[String] = {
+    val at = now()
+    val dueForHarvest = (held: Option[(String, Long)]) =>
+      !held.exists { case (_, exp) => at < exp - refreshMargin.toMillis } && at >= failedUntil.get()
+    cached.get(dueForHarvest)(harvest(at)).filter { case (_, exp) => at < exp }.map(_._1)
   }
 
-  def refused(token: String): Unit = lock.synchronized {
-    if (cached.exists(_._1 == token)) {
-      cached = None; refusedToken = Some(token)
+  def refused(token: String): Unit =
+    if (cached.peek.exists(_._1 == token)) {
+      cached.clearIf(_._1 == token); refusedToken.set(Some(token))
       logger.warn("Odeon refused the cached JWT before its expiry; the next token harvests a fresh one.")
     }
-  }
 
-  private def harvest(at: Long): Option[String] = {
+  private def harvest(at: Long): Option[(String, Long)] = {
     val fresh = for {
       html  <- fetchPage()
-      token <- extractToken(html) if !refusedToken.contains(token)
+      token <- extractToken(html) if !refusedToken.get().contains(token)
       exp   <- jwtExpiryMillis(token)
     } yield (token, exp)
     fresh match {
-      case Some((t, exp)) =>
-        cached = Some((t, exp)); failedUntil = Long.MinValue; refusedToken = None
+      case Some((_, exp)) =>
+        failedUntil.set(Long.MinValue); refusedToken.set(None)
         logger.info(s"Odeon JWT harvested; it expires at ${java.time.Instant.ofEpochMilli(exp)}.")
-        Some(t)
       case None =>
-        failedUntil = at + FailureCooldown.toMillis
+        failedUntil.set(at + FailureCooldown.toMillis)
         logger.warn(s"Odeon JWT harvest failed; venues ride the flicks fallback (or the unexpired token) " +
           s"until the next try in ${FailureCooldown.toMinutes} min.")
-        None
     }
+    fresh
   }
 }
 

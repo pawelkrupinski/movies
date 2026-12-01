@@ -232,44 +232,46 @@ object MongoUserStateRepository {
 
 /** The states as `userStates` would hold them: each written through its codec to BSON and read back. */
 class InMemoryUserStateRepository extends UserStateRepository {
-  private val store = scala.collection.mutable.Map.empty[String, UserState]
+  // Immutable states changed by compare-and-set: each write is one atomic step over the whole map.
+  private val store = new tools.AtomicState(Map.empty[String, UserState])
   private val stored = tools.BsonRoundTrip.throughCodec(UserCodecs.registry.get(classOf[UserState]))
-  private def put(state: UserState): UserState = { val kept = stored(state); store(kept.userId) = kept; kept }
+  /** `change` of the user's current state (None when absent): `Right` is written through the codec and answered as kept,
+   *  `Left` is answered as it is, nothing written. */
+  private def written(userId: String)(change: Option[UserState] => Either[UserState, UserState]): UserState = store.modify { states =>
+    change(states.get(userId)) match {
+      case Left(unchanged) => (states, unchanged)
+      case Right(next)     => val kept = stored(next); (states.updated(kept.userId, kept), kept)
+    }
+  }
 
   def enabled: Boolean = true
 
-  def find(userId: String): Option[UserState] = synchronized(store.get(userId))
+  def find(userId: String): Option[UserState] = store.get.get(userId)
 
   /** Whole-row replace, for SEEDING a spec — deliberately not on the trait: production
    *  writes only through the atomic field-scoped pipelines. The Mongo-side equivalent
    *  is the test-support `UserStateRows.replace`. */
-  def upsert(state: UserState): Unit = synchronized { put(state); () }
+  def upsert(state: UserState): Unit = { written(state.userId)(_ => Right(state)); () }
 
   def setLanguage(userId: String, language: Option[String], now: Instant): Option[UserState] = {
-    val after = synchronized {
-      val current = store.get(userId)
-      put(current.getOrElse(UserState.empty(userId, now))
-        .copy(language = language, updatedAt = UserState.nextUpdatedAt(current.map(_.updatedAt), now)))
-    }
-    Some(after)
+    Some(written(userId)(current => Right(current.getOrElse(UserState.empty(userId, now))
+      .copy(language = language, updatedAt = UserState.nextUpdatedAt(current.map(_.updatedAt), now)))))
   }
 
   def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = {
-    val after = synchronized {
-      val current = store.get(userId)
-      val base    = current.getOrElse(UserState.empty(userId, now))
+    Some(written(userId) { current =>
+      val base = current.getOrElse(UserState.empty(userId, now))
       change.applyTo(base.hiddenFilmsByCountry.getOrElse(country, Set.empty)) match {
-        case None         => base
+        case None         => Left(base)
         case Some(bucket) =>
-          put(base.copy(
+          Right(base.copy(
             hiddenFilmsByCountry = base.hiddenFilmsByCountry.updated(country, bucket),
             updatedAt            = UserState.nextUpdatedAt(current.map(_.updatedAt), now)))
       }
-    }
-    Some(after)
+    })
   }
 
-  def delete(userId: String): Unit = synchronized { store.remove(userId); () }
+  def delete(userId: String): Unit = store.modify(states => (states - userId, ()))
 
   def close(): Unit = ()
 }

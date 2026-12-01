@@ -93,10 +93,12 @@ object ChangeStreamReopen {
    *  re-subscribes a cursor, so it never blocks the thread for long. Also handed in on its own by a
    *  stream that builds its [[ChangeStreamReopen]] itself ([[services.tasks.TaskInsertStream]]). */
   final class DaemonSchedule(name: String) extends Schedule {
+    // The thread is created and ended by one writer, so a schedule after a close never starts one.
+    private val lifecycle = new tools.SerialRunner
     private var scheduler: Option[java.util.concurrent.ScheduledExecutorService] = None
     private var closed = false
 
-    def apply(delay: FiniteDuration, run: () => Unit): Unit = synchronized {
+    def apply(delay: FiniteDuration, run: () => Unit): Unit = lifecycle.run {
       if (!closed) {
         val running = scheduler.getOrElse(tools.DaemonExecutors.scheduler(s"$name-reopen"))
         scheduler = Some(running)
@@ -104,6 +106,6 @@ object ChangeStreamReopen {
       }
     }
 
-    override def close(): Unit = synchronized { closed = true; scheduler.foreach(_.shutdownNow()); scheduler = None }
+    override def close(): Unit = lifecycle.run { closed = true; scheduler.foreach(_.shutdownNow()); scheduler = None }
   }
 }

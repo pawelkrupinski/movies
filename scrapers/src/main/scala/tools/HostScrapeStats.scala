@@ -1,6 +1,5 @@
 package tools
 
-import scala.collection.mutable
 import scala.concurrent.duration.*
 
 /**
@@ -49,13 +48,12 @@ class HostScrapeStats(
   require(multiplier > 0, s"multiplier must be > 0, was $multiplier")
   require(floor <= ceiling, s"floor ($floor) must be ≤ ceiling ($ceiling)")
 
-  // host key -> recent successful scrape durations in ms (oldest first), bounded
-  // to `window`. The ConcurrentHashMap guards the map; each deque is guarded by
-  // synchronising on itself (concurrent scrapes can record/read the same host).
-  private val samplesByHost = new java.util.concurrent.ConcurrentHashMap[String, mutable.ArrayDeque[Long]]()
+  // host key -> recent successful scrape durations in ms (oldest first), bounded to `window`. Each key holds an
+  // immutable vector, replaced atomically by `compute` (concurrent scrapes can record/read the same host).
+  private val samplesByHost = new java.util.concurrent.ConcurrentHashMap[String, Vector[Long]]()
 
   // venue key -> that venue's own recent successful durations, bounded to `venueWindow`.
-  private val samplesByVenue = new java.util.concurrent.ConcurrentHashMap[String, mutable.ArrayDeque[Long]]()
+  private val samplesByVenue = new java.util.concurrent.ConcurrentHashMap[String, Vector[Long]]()
 
   /** Record a completed scrape of `venue` on `host`. Negative values (a clock
    *  going backwards) are ignored rather than poisoning the median. */
@@ -80,20 +78,14 @@ class HostScrapeStats(
     }
   }
 
-  private def append(by: java.util.concurrent.ConcurrentHashMap[String, mutable.ArrayDeque[Long]],
+  private def append(by: java.util.concurrent.ConcurrentHashMap[String, Vector[Long]],
                      key: String, durationMs: Long, bound: Int): Unit = {
-    val deque = by.computeIfAbsent(key, _ => mutable.ArrayDeque.empty[Long])
-    deque.synchronized {
-      deque.append(durationMs)
-      while (deque.size > bound) deque.removeHead()
-    }
+    by.compute(key, (_, held) => (Option(held).getOrElse(Vector.empty[Long]) :+ durationMs).takeRight(bound))
+    ()
   }
 
-  private def snapshot(by: java.util.concurrent.ConcurrentHashMap[String, mutable.ArrayDeque[Long]], key: String): Array[Long] =
-    Option(by.get(key)) match {
-      case Some(deque) => deque.synchronized(deque.toArray)
-      case None        => Array.empty[Long]
-    }
+  private def snapshot(by: java.util.concurrent.ConcurrentHashMap[String, Vector[Long]], key: String): Array[Long] =
+    Option(by.get(key)).fold(Array.empty[Long])(_.toArray)
 }
 
 object HostScrapeStats {
