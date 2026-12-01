@@ -12,22 +12,25 @@ import play.api.Logging
  *  boot-time lookup whose one failed read (a network hiccup) must not stand for the life of the process. Callers
  *  asking while a read runs wait for it, as on a lazy val. */
 final class RetriedLookup[A](label: String, read: () => A, fallback: A, retryAfter: FiniteDuration, clock: Clock) extends Logging {
-  @volatile private var held: Option[A] = None
-  private var nextTry: Instant = Instant.MIN
+  // The value once a read succeeded; one caller reads at a time, the others waiting for it (as on a lazy val).
+  private val held = new ExpiringSnapshot[A]
+  @volatile private var nextTry: Instant = Instant.MIN
 
   /** The value read, or `fallback` while no read has succeeded. */
-  def current: A = held.getOrElse(synchronized(held.getOrElse(attempt())))
+  def current: A = held.peek.getOrElse(firstValue())
 
-  private def attempt(): A = {
+  /** No read has succeeded yet: one now, unless the last failed less than `retryAfter` ago. */
+  private def firstValue(): A = {
     val now = clock.instant()
-    if (now.isBefore(nextTry)) fallback
-    else
-      try { val value = read(); held = Some(value); value }
-      catch {
-        case NonFatal(exception) =>
-          nextTry = now.plusMillis(retryAfter.toMillis)
-          logger.warn(s"$label failed (${exception.getMessage}) — trying again after $nextTry.")
-          fallback
-      }
+    held.get(_.isEmpty && !now.isBefore(nextTry))(attempt(now)).getOrElse(fallback)
   }
+
+  private def attempt(now: Instant): Option[A] =
+    try Some(read())
+    catch {
+      case NonFatal(exception) =>
+        nextTry = now.plusMillis(retryAfter.toMillis)
+        logger.warn(s"$label failed (${exception.getMessage}) — trying again after $nextTry.")
+        None
+    }
 }

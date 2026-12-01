@@ -17,19 +17,17 @@ final class CityFilms(reader: ReadModelReader, cities: Set[String], clock: Clock
   import CityFilms.{Candidates, FilmsMaxAge}
 
   private final case class Films(byCity: Map[String, Vector[String]], readAt: Instant)
-  @volatile private var films: Option[Films] = None
+  // The last read: one render re-reads it once it is an hour old, the others drawing from it meanwhile.
+  private val films = new tools.ExpiringSnapshot[Films]
 
   /** The city's films, the most widely shown first. Throws when no read has ever succeeded. */
   def of(citySlug: String): Vector[String] = {
     val now = clock.instant()
-    val snapshot = synchronized {
-      if (!films.exists(_.readAt.isAfter(now.minusMillis(FilmsMaxAge.toMillis))))
-        reader.findAllScreeningRefsChecked().answered match {
-          case Some(refs) => films = Some(Films(rank(refs), now))
-          case None       => logger.warn("city cards: web_screenings read failed — drawing from the last read, if any.")
-        }
-      films.getOrElse(throw new IllegalStateException("no read of web_screenings has succeeded yet"))
-    }
+    val snapshot = films.get(!_.exists(_.readAt.isAfter(now.minusMillis(FilmsMaxAge.toMillis)))) {
+      val read = reader.findAllScreeningRefsChecked().answered.map(refs => Films(rank(refs), now))
+      if (read.isEmpty) logger.warn("city cards: web_screenings read failed — drawing from the last read, if any.")
+      read
+    }.getOrElse(throw new IllegalStateException("no read of web_screenings has succeeded yet"))
     snapshot.byCity.getOrElse(citySlug, Vector.empty)
   }
 

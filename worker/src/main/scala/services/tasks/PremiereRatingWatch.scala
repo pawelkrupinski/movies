@@ -43,28 +43,27 @@ final class PremiereRatingWatch(
 ) extends Logging {
   private val sources = RatingSources.forCountry(country)
 
-  @volatile private var held: Option[(Instant, Set[String])] = None
+  // The set as last built and when: one caller rebuilds it once stale, the others answered from it meanwhile.
+  private val held = new tools.ExpiringSnapshot[(Instant, Set[String])]
   // Release dates by film, `None` for a film with none; dropped whole once a day so a corrected date is taken up.
-  private var dated: (LocalDate, Map[Int, Option[LocalDate]]) = (LocalDate.MIN, Map.empty)
+  // Read and replaced by the one rebuild running.
+  @volatile private var dated: (LocalDate, Map[Int, Option[LocalDate]]) = (LocalDate.MIN, Map.empty)
 
   /** Is `dedupKey`'s film around its release with no rating from that key's site yet? */
   def awaitingFirstRating(dedupKey: String): Boolean = current().contains(dedupKey)
 
   private def current(): Set[String] = {
-    def fresh(now: Instant) = held.collect { case (at, keys) if now.isBefore(at.plusMillis(rebuildEvery.toMillis)) => keys }
-    fresh(clock.instant()).getOrElse(synchronized {
-      val now = clock.instant()
-      fresh(now).getOrElse {
-        val keys = Try(build(now)) match {
-          case Success(built)     => built
-          case Failure(exception) =>
-            logger.warn(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}")
-            held.map(_._2).getOrElse(Set.empty)
-        }
-        held = Some(now -> keys)
-        keys
+    val now = clock.instant()
+    held.get(!_.exists { case (at, _) => now.isBefore(at.plusMillis(rebuildEvery.toMillis)) }) {
+      // A rebuild that fails keeps the last set, as of now: the next is tried a full period later, not at every ask.
+      val keys = Try(build(now)) match {
+        case Success(built)     => built
+        case Failure(exception) =>
+          logger.warn(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}")
+          held.peek.map(_._2).getOrElse(Set.empty)
       }
-    })
+      Some(now -> keys)
+    }.fold(Set.empty[String])(_._2)
   }
 
   private def build(now: Instant): Set[String] = {

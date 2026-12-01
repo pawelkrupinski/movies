@@ -38,6 +38,30 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     w.awaitingFirstRating(RtKey) shouldBe true
   }
 
+  // Every reaper tick and handler pickup asks: one rebuild (the release dates are a Mongo read) once the set is stale,
+  // the other askers answered from the last set meanwhile -- not queued behind the rebuild's read.
+  it should "answer from the last set while another asker rebuilds it" in {
+    val clock   = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
+    val bound   = _root_.tools.SpecTimeouts.Io.toMillis
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val opened  = new java.util.concurrent.CountDownLatch(1)
+    val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val w = new PremiereRatingWatch(cache, ids => {
+      if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
+      Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
+    }, Country.default, clock)
+    w.awaitingFirstRating(FwKey) shouldBe true                           // the first build
+    clock.advance(java.time.Duration.ofDays(1))                          // stale, and a new day: the dates are read again
+    val rebuilding = java.util.concurrent.CompletableFuture.runAsync(() => { w.awaitingFirstRating(FwKey); () })
+    try {
+      entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+      _root_.tools.Answered.at("an ask while another rebuilds")(w.awaitingFirstRating(FwKey)) shouldBe true
+    } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
+  }
+
   it should "leave alone a source that already has a rating" in {
     watch(at("2026-10-23T09:00:00Z")).awaitingFirstRating(ImdbKey) shouldBe false
   }

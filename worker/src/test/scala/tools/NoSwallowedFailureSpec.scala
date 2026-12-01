@@ -82,6 +82,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  number so an entry survives unrelated edits above it, and a new swallow elsewhere in
    *  the file is not covered by an old entry that happens to share its text. */
   private val Allowlist: Map[(String, String, String), String] = Map(
+    ("worker/src/main/scala/tools/RetriedLookup.scala", "attempt",
+      "case NonFatal(exception) =>") ->
+      "not a failure read as data: a failed read is logged, keeps no value (the snapshot stays empty) and is tried again after `retryAfter`; meanwhile the lookup answers its declared `fallback`, as it did before the snapshot held the value",
     ("worker/src/main/scala/services/enrichment/CacheRefresher.scala", "recheck",
       "case Failure(exception) =>") ->
       "not a failure read as data: a row whose operator re-check throws is logged and COUNTED as failed in the task's result (the /tasks page shows it), as the full-corpus walk counts one; the row keeps what it held and the other rows are still refreshed",
