@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.SpecTimeouts
 
 /** The cache's per-title serialisation, deterministic: latches and the waiting thread's own state, no sleeps. */
 class TitleLocksSpec extends AnyFlatSpec with Matchers {
@@ -15,7 +16,7 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
   private def started(body: => Unit): Thread = { val t = new Thread(() => body); t.setDaemon(true); t.start(); t }
 
   private def awaitParked(thread: Thread): Unit = {
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+    val deadline = System.nanoTime() + SpecTimeouts.Io.toNanos
     while (thread.getState != Thread.State.WAITING && System.nanoTime() < deadline) Thread.onSpinWait()
     thread.getState shouldBe Thread.State.WAITING
   }
@@ -26,12 +27,12 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
     val release  = new CountDownLatch(1)
     val secondIn = new AtomicBoolean(false)
     val first    = started(cache.withTitleLock("Dune")({ inside.countDown(); release.await() }))
-    inside.await(10, TimeUnit.SECONDS) shouldBe true
+    inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val second = started(cache.withTitleLock("Dune")(secondIn.set(true)))
     awaitParked(second)
     secondIn.get shouldBe false
     release.countDown()
-    second.join(10000); first.join(10000)
+    second.join(SpecTimeouts.Io.toMillis); first.join(SpecTimeouts.Io.toMillis)
     secondIn.get shouldBe true
   }
 
@@ -40,10 +41,10 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
     val inside   = new CountDownLatch(1)
     val release  = new CountDownLatch(1)
     val first    = started(cache.withTitleLock("Dune")({ inside.countDown(); release.await() }))
-    inside.await(10, TimeUnit.SECONDS) shouldBe true
+    inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val second = started(cache.withTitleLock("DUNE")(()))
     awaitParked(second)
-    release.countDown(); second.join(10000); first.join(10000)
+    release.countDown(); second.join(SpecTimeouts.Io.toMillis); first.join(SpecTimeouts.Io.toMillis)
     second.isAlive shouldBe false
   }
 
@@ -52,7 +53,7 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
     cache.withTitleLock("Dune")(cache.withTitleLock("Dune")(42)) shouldBe 42
     intercept[IllegalStateException](cache.withTitleLock("Dune")(throw new IllegalStateException("boom")))
     val done = new AtomicBoolean(false)
-    started(cache.withTitleLock("Dune")(done.set(true))).join(10000)
+    started(cache.withTitleLock("Dune")(done.set(true))).join(SpecTimeouts.Io.toMillis)
     done.get shouldBe true
   }
 
