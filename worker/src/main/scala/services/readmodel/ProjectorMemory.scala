@@ -157,20 +157,24 @@ private[readmodel] final case class MissingAtBoot(id: models.FilmId, metadataHas
 /** The rows the change stream changed while the boot reads ran, held to be projected once they are
  *  done. */
 private[readmodel] final class BootHold {
-  private var booting = true
-  private val held    = scala.collection.mutable.LinkedHashSet.empty[String]
+  import BootHold.Hold
+  // One immutable value, changed by compare-and-set: a row held and the hold's end can never interleave, so no row the
+  // stream changes is held after the take that ended the hold (and so never projected).
+  private val hold = new java.util.concurrent.atomic.AtomicReference(Hold(booting = true, Vector.empty, Set.empty))
 
   /** Whether a change to `rowId` is held (and, if so, recorded). */
-  def holds(rowId: String): Boolean = synchronized {
-    if (booting) held += rowId
-    booting
-  }
+  def holds(rowId: String): Boolean = hold.updateAndGet(_.holding(rowId)).booting
 
   /** The rows held since the last take; none ends the hold. */
-  def take(): Seq[String] = synchronized {
-    val rows = held.toList
-    held.clear()
-    if (rows.isEmpty) booting = false
-    rows
+  def take(): Seq[String] = hold.getAndUpdate(_.taken).rows
+}
+
+private[readmodel] object BootHold {
+  /** Whether the boot reads still run, and the rows held meanwhile, in the order first held. */
+  private final case class Hold(booting: Boolean, rows: Vector[String], held: Set[String]) {
+    def holding(rowId: String): Hold =
+      if (!booting || held(rowId)) this else copy(rows = rows :+ rowId, held = held + rowId)
+    /** After a take: nothing held, and the hold over once a take found nothing. */
+    def taken: Hold = Hold(booting = booting && rows.nonEmpty, Vector.empty, Set.empty)
   }
 }

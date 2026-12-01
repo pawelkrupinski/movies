@@ -64,10 +64,12 @@ final class ReadModelBoot(
    *  landing 1-4 s before the watch — and one a scrape removed stayed served until the content check
    *  reached its row: us/chicago a card over its corpus for 22 hours from 2026-09-30 08:55.
    *  Idempotent. */
-  def attach(): Unit = if (projector.enabled) bootHold.synchronized {
-    if (watchHandle.isEmpty)
-      watchHandle = projection.movieRepository.attachChangesWithVenues(streamedUpsert, streamedDelete, streamedVenueSlots)
-  }
+  def attach(): Unit = if (projector.enabled && attaching.compareAndSet(false, true))
+    try watchHandle = projection.movieRepository.attachChangesWithVenues(streamedUpsert, streamedDelete, streamedVenueSlots)
+    catch { case scala.util.control.NonFatal(e) => attaching.set(false); throw e }   // a later attach tries again
+
+  // Claimed by the one attach that registers: a second, or one racing it, has nothing to do.
+  private val attaching = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   // The stream's changes, each applied unless the boot hold takes it.
   private def streamedUpsert(stored: models.StoredMovieRecord): Unit = if (!heldForBoot(stored.id.value)) projector.onMovieUpsert(stored)
