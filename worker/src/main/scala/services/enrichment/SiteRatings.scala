@@ -223,41 +223,44 @@ class SiteRatings[A](
     given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock) // the audit's one read
     val key = cache.keyOf(title, year)
     cache.get(key).fold(SiteRatings.NoUrl) { row =>
-      (columns.url(row), site.find(key, row)) match {
-        case (Some(before), Some(found)) if urlOf(found) == before =>
-          pageOf(found).foreach { page =>
-            val backfilled = page.keepingScore(columns.score(row))
-            if (columns.withPage(row, backfilled) != row) {
-              cache.putIfPresent(key, columns.withPage(_, backfilled))
-              cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
-            }
-          }
-          SiteRatings.Kept(before)
-        case (before, Some(found)) =>
-          val url = urlOf(found)
-          cache.putIfPresent(key, current => columns.withUrl(pageOf(found).fold(current)(columns.withPage(current, _)), url))
-          cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
-          before.fold(SiteRatings.Kept(url))(SiteRatings.Corrected(_, url))
-        case (Some(before), None) =>
-          cache.putIfPresent(key, columns.cleared)
-          SiteRatings.Dropped(before)
-        case (None, None) => SiteRatings.NoUrl
-      }
+      val plan = SiteRatings.auditPlan(columns, row, site.find(key, row))
+      plan.write.foreach(write => cache.putIfPresent(key, write))
+      if (plan.retrigger) cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
+      plan.outcome
     }
-  }
-
-  private def urlOf(found: Found[A]): String = found match {
-    case Found.Link(url, _, _) => url
-    case Found.Whole(url, _)   => url
-  }
-
-  private def pageOf(found: Found[A]): Option[Page[A]] = found match {
-    case Found.Whole(_, page) => Some(page)
-    case _: Found.Link[A]     => None
   }
 }
 
 object SiteRatings {
+  /** What an audit does to a row once the site has been asked again: the edit to write (if any), whether the change is
+   *  announced to the enrichment retrigger, and what the audit reports. */
+  final case class AuditPlan(write: Option[MovieRecord => MovieRecord], retrigger: Boolean, outcome: AuditOutcome)
+
+  /** The audit's verdict on `row`'s stored URL against what the site finds now (`found`): the same URL only backfills
+   *  the page's slot (never a score it lacks), another URL is taken, a missing one drops the stored URL. */
+  def auditPlan[A](columns: Columns[A], row: MovieRecord, found: Option[Found[A]]): AuditPlan =
+    (columns.url(row), found) match {
+      case (Some(before), Some(found)) if urlOf(found) == before =>
+        val backfill = pageOf(found).map(_.keepingScore(columns.score(row))).filter(page => columns.withPage(row, page) != row)
+        AuditPlan(backfill.map(page => columns.withPage(_, page)), retrigger = backfill.isDefined, Kept(before))
+      case (before, Some(found)) =>
+        val url = urlOf(found)
+        AuditPlan(Some(current => columns.withUrl(pageOf(found).fold(current)(columns.withPage(current, _)), url)), retrigger = true,
+          before.fold[AuditOutcome](Kept(url))(Corrected(_, url)))
+      case (Some(before), None) => AuditPlan(Some(columns.cleared), retrigger = false, Dropped(before))
+      case (None, None)         => AuditPlan(None, retrigger = false, NoUrl)
+    }
+
+  private def urlOf[A](found: Found[A]): String = found match {
+    case Found.Link(url, _, _) => url
+    case Found.Whole(url, _)   => url
+  }
+
+  private def pageOf[A](found: Found[A]): Option[Page[A]] = found match {
+    case Found.Whole(_, page) => Some(page)
+    case _: Found.Link[A]     => None
+  }
+
   /**
    * THE PORT of a URL-keyed rating site (Metacritic, Rotten Tomatoes, Filmweb): what only the site knows -- how to find
    * a film's page on it (`find`: its search, slug ladder and same-film guards), and how to read a page (`read`: fetch,

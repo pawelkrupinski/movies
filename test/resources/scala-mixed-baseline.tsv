@@ -192,7 +192,6 @@ mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.at
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
 mixed	worker/src/main/scala/services/enrichment/RatingSiteLadder.scala:RatingSiteLadder.across	3
 mixed	worker/src/main/scala/services/enrichment/RottenTomatoesRatings.scala:RottenTomatoesRatings.read	3
-mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.auditOneSync	7
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.recheck	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.rediscover	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.refreshOne	5
