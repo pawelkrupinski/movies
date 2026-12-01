@@ -83,4 +83,28 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
     noException should be thrownBy repository.delete("never-existed")
   }
 
+  // Readers racing writers: a user whose upsert has returned is found, by id and by provider pair, by every reader after it.
+  it should "show a reader every user whose upsert already returned, while others are upserted" in {
+    val repository = new InMemoryUserRepository
+    val done       = new java.util.concurrent.ConcurrentLinkedQueue[User]()
+    val missed     = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val start      = new java.util.concurrent.CyclicBarrier(5)
+    val writers    = (0 until 4).map { w => new Thread(() => {
+      start.await()
+      (0 until 500).foreach { n =>
+        val user = Alice.copy(id = s"u-$w-$n", providerSub = s"sub-$w-$n")
+        repository.upsert(user); done.add(user)
+      }
+    }) }
+    val reader = new Thread(() => {
+      start.await()
+      while (writers.exists(_.isAlive)) done.forEach { user =>
+        if (!repository.findById(user.id).contains(user)) missed.add(s"id ${user.id}")
+        if (!repository.findByProviderSub(user.provider, user.providerSub).contains(user)) missed.add(s"sub ${user.providerSub}")
+      }
+    })
+    (writers :+ reader).foreach(_.start()); (writers :+ reader).foreach(_.join())
+    missed.size shouldBe 0
+  }
+
 }

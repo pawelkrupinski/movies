@@ -158,39 +158,45 @@ object MongoUserRepository {
  * through its codec to BSON and read back.
  */
 class InMemoryUserRepository extends UserRepository {
-  private val byId  = scala.collection.mutable.Map.empty[String, User]
-  private val bySub = scala.collection.mutable.Map.empty[(String, String), String]
+  /** Both indexes as one immutable value, swapped atomically: a reader sees a state that was whole, never a write half done. */
+  private final case class State(byId: Map[String, User], bySub: Map[(String, String), String])
+  private val state  = new java.util.concurrent.atomic.AtomicReference(State(Map.empty, Map.empty))
   private val stored = tools.BsonRoundTrip.throughCodec(UserCodecs.registry.get(classOf[User]))
 
   def enabled: Boolean = true
 
-  def findById(id: String): Option[User] = byId.get(id)
+  def findById(id: String): Option[User] = state.get.byId.get(id)
 
-  def findByProviderSub(provider: String, providerSub: String): Option[User] =
-    bySub.get((provider, providerSub)).flatMap(byId.get)
+  def findByProviderSub(provider: String, providerSub: String): Option[User] = {
+    val now = state.get
+    now.bySub.get((provider, providerSub)).flatMap(now.byId.get)
+  }
 
-  def upsert(user: User): User = synchronized {
-    val kept = stored(user.copy(sessionVersion = byId.get(user.id).map(_.sessionVersion).fold(user.sessionVersion)(_ max user.sessionVersion)))
-    // Account linking can change a user's (provider, providerSub) pair —
-    // sweep out any stale entries pointing to this id before re-indexing.
-    // Mongo's overwrite-on-upsert gives the same effect naturally; the
-    // in-memory impl has to do it explicitly.
-    bySub.filterInPlace { case (_, id) => id != user.id }
-    byId(user.id) = kept
-    bySub((user.provider, user.providerSub)) = user.id
+  def upsert(user: User): User = {
+    var kept = user
+    state.updateAndGet { was =>
+      kept = stored(user.copy(sessionVersion = was.byId.get(user.id).map(_.sessionVersion).fold(user.sessionVersion)(_ max user.sessionVersion)))
+      // Account linking can change a user's (provider, providerSub) pair —
+      // sweep out any stale entries pointing to this id before re-indexing.
+      // Mongo's overwrite-on-upsert gives the same effect naturally; the
+      // in-memory impl has to do it explicitly.
+      State(was.byId.updated(user.id, kept), was.bySub.filterNot(_._2 == user.id).updated((user.provider, user.providerSub), user.id))
+    }
     kept
   }
 
-  def revokeSessions(id: String): Option[User] = synchronized {
-    byId.get(id).map { stored =>
-      val revoked = this.stored(stored.copy(sessionVersion = stored.sessionVersion + 1))
-      byId(id) = revoked
-      revoked
+  def revokeSessions(id: String): Option[User] = {
+    var revoked = Option.empty[User]
+    state.updateAndGet { was =>
+      revoked = was.byId.get(id).map(found => stored(found.copy(sessionVersion = found.sessionVersion + 1)))
+      revoked.fold(was)(user => was.copy(byId = was.byId.updated(id, user)))
     }
+    revoked
   }
 
-  def delete(id: String): Unit = synchronized {
-    byId.remove(id).foreach(u => bySub.remove((u.provider, u.providerSub)))
+  def delete(id: String): Unit = {
+    state.updateAndGet(was => was.byId.get(id).fold(was)(u => State(was.byId - id, was.bySub - ((u.provider, u.providerSub)))))
+    ()
   }
 
   def close(): Unit = ()
