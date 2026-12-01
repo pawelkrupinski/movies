@@ -146,13 +146,18 @@ final class IdentityProjection(
   agreement:   (Resolution, ListingKey => Option[Listing], Option[Seq[ListingKey]]) => Resolution = (resolution, _, _) => resolution,
   /** Handed each WRITTEN projection of the whole corpus's resolution, as projected, and every listing it decided: what
    *  counts its suspect takes (`SuspectTakeCount.submit`), which must return at once — the count is no part of a projection. */
-  suspects:    (Resolution, Seq[Listing]) => Unit = (_, _) => ()
+  suspects:    (Resolution, Seq[Listing]) => Unit = (_, _) => (),
+  /** The projection's one writer thread: every projection runs on it, one at a time, in the order asked (the trigger's,
+   *  the reconcile's, an operator's settle), each caller waiting on its own run's future -- no monitor held across a
+   *  projection's minutes of archive reads, resolve and Mongo writes. */
+  runner:      java.util.concurrent.ExecutorService
 ) extends Logging {
   private val mapping = new FilmIdMapping(filmIds)
-  /** The projection's one writer: one projection at a time, in the order asked (the trigger's, the reconcile's, an
-   *  operator's settle), each caller waiting on its own run's answer — no monitor held across a projection's minutes of
-   *  archive reads, resolve and Mongo writes. Every `var` below is the writer's alone. */
-  private val projecting = new tools.SerialRunner
+  /** `body` on the projection's one writer thread (`runner`), its answer -- or what it threw -- handed back. Every `var`
+   *  below is that thread's alone. */
+  private def projecting[A](body: => A): A =
+    try runner.submit((() => body): java.util.concurrent.Callable[A]).get()
+    catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
   private var consecutiveShrinks = 0
 
   /** That the last projection wrote everything it planned, and the FilmId map's size once it had. */
@@ -178,11 +183,11 @@ final class IdentityProjection(
   @volatile private var lastTaken: Option[IdentityProjection.Projected] = None
   def lastProjected: Option[IdentityProjection.Projected] = lastTaken
   /** The kept index over `counters`: what a spec holds to the index built afresh from the same corpus. */
-  private[services] def keptIndex(counters: FilmIdCounters): ProjectionIndex = projecting.run(scoping.keptIndex(counters))
+  private[services] def keptIndex(counters: FilmIdCounters): ProjectionIndex = projecting(scoping.keptIndex(counters))
 
   /** One projection — of the corpus `whole` when asked, as the hourly reconciliation is, else of what moved. Throws only
    *  what reading its inputs throws. */
-  def tick(whole: Boolean = false): ProjectionTick = projecting.run {
+  def tick(whole: Boolean = false): ProjectionTick = projecting {
     started = true
     project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
   }
@@ -193,7 +198,7 @@ final class IdentityProjection(
   /** A projection of what moved since the last, run as the identity model takes this worker's scrapes in rather than on
    *  the period: its listings read only where this worker's own scrapes moved them ([[changedListings]]), and never the
    *  whole corpus's reconcile or the slot fingerprints' record, which stay with the periodic [[tick]]. */
-  def tickChanged(): Option[ProjectionTick] = projecting.run {
+  def tickChanged(): Option[ProjectionTick] = projecting {
     // With nothing written to build on — a projection refused, failed or declined a write — the next one reads and
     // projects the whole corpus. Until the period has asked for its first, that is the boot's, which waits its turn.
     if (last.isDefined) Some(project(IdentityProjection.Mode.Changed))

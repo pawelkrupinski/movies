@@ -63,21 +63,14 @@ final class IdentityListingIntake(
     // has read for itself, the rows are kept for it too ([[Held.seed]]), and its first read is by stamp, re-reading
     // only what moved since. Read twice, the boot decoded the archives twice within seconds (worker-us: ~100k
     // listings each time, beside the model's take-up).
-    // The seed is projected here and handed to the held listings' one writer, never waited for: a take-up never waits
-    // on a projection's archive reads. Run after the projection's first read, it finds `calls` moved and seeds nothing.
+    // The seed is projected here and handed to the projection's next read, never waited for: a take-up never waits on a
+    // projection's archive reads. Taken after the projection's first read, it finds `calls` moved and seeds nothing.
     val boot = calls.get == 0
     val (accepted, archived) = (Vector.newBuilder[LeanListing], Vector.newBuilder[LeanListing])
     val listings = read(live, lean = true, onAccepted = if (boot) accepted += _ else _ => (), onArchived = if (boot) archived += _ else _ => ())
     if (boot && listings.nonEmpty) {
       def projectAll(rows: Seq[LeanListing]) = rows.map(row => row.cinema -> (row.at, project(row.cinema, row.films)))
-      val (acceptedRows, archivedRows) = (projectAll(accepted.result()), projectAll(archived.result()))
-      heldWriter.submit {
-        if (calls.get == 0) {
-          heldAccepted.seed(acceptedRows)
-          heldArchived.seed(archivedRows)
-          calls.set(1)
-        }
-      }
+      seeded.set(Some((projectAll(accepted.result()), projectAll(archived.result()))))
     }
     listings
   }
@@ -96,16 +89,28 @@ final class IdentityListingIntake(
    *  By venue, each venue's listing the SAME object as last time while the venue was not read again — how the
    *  projection tells a venue that did not move from one that did without comparing their listings
    *  (`LiveProjectionIndex`). */
-  def projectedByVenue(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldWriter.run {
+  def projectedByVenue(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = {
+    takeSeed()
     val read = if (calls.getAndIncrement() % IdentityListingIntake.WholeReadEvery == 0) IdentityListingIntake.Read.Whole else IdentityListingIntake.Read.Stamped
     projectedBy(live, read)
+  }
+
+  /** The boot's seed, taken by the projection's first read: held as a whole read would have held it, unless a read came
+   *  first -- then the seed is of rows the projection has read for itself, and dropped. */
+  private def takeSeed(): Unit = seeded.getAndSet(None).foreach { case (acceptedRows, archivedRows) =>
+    if (calls.get == 0) {
+      heldAccepted.seed(acceptedRows)
+      heldArchived.seed(archivedRows)
+      calls.set(1)
+    }
   }
 
   /** [[projectedByVenue]] reading again only the venues this intake took a scrape of since the last read, a venue now
    *  another roster object, and a venue it holds nothing of: no archive's stamps are read. What another process filed
    *  meanwhile is read by the next [[projectedByVenue]] — what a projection run on this intake's own scrapes, between
    *  two of those, reads its listings by. */
-  def projectedChanged(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = heldWriter.run {
+  def projectedChanged(live: Seq[Cinema]): Seq[(Cinema, Seq[ProjectedListing])] = {
+    takeSeed()
     projectedBy(live, IdentityListingIntake.Read.Changed)
   }
 
@@ -128,7 +133,7 @@ final class IdentityListingIntake(
    *  from every scrape, the projection held a second copy of every listing beside the model's (worker-us: 100k listings,
    *  their keys and catalogue ids) — and from a worker's first read, taken before the model reached the intake, until the
    *  whole read an hour later. A venue that takes one is another object, which the projection reads as unmoved by value. */
-  def adopt(held: Seq[Listing]): Unit = heldWriter.run {
+  def adopt(held: Seq[Listing]): Unit = {
     // Only the venues not yet holding the model's objects throughout — those read since, and those with a listing the
     // model had not taken in — look the model's listings up: on a quiet tick, a few dozen keys, not a 100k-entry map.
     val wanted = (heldAccepted.unadopted ++ heldArchived.unadopted).toSet
@@ -139,10 +144,11 @@ final class IdentityListingIntake(
     }
   }
 
-  // The projection's held listings, by venue name, one set per archive, and how many reads they have served: owned by
-  // their one writer (a projection's read or adopt, the boot's seed), never a monitor held across the archives' reads,
-  // which a take-up's seed waited behind. The venues written since the last read: what scrapes hand the next read.
-  private val heldWriter   = new tools.SerialRunner
+  // The projection's held listings, by venue name, one set per archive, and how many reads they have served: the
+  // projection's alone -- [[projectedByVenue]], [[projectedChanged]] and [[adopt]] run on its one writer thread -- never
+  // under a monitor held across the archives' reads, which a take-up's seed waited behind. The take-up's seed is handed
+  // over ([[seeded]]), never waited for; the venues written since the last read are what scrapes hand the next read.
+  private val seeded       = new java.util.concurrent.atomic.AtomicReference[Option[(IdentityListingIntake.Seed, IdentityListingIntake.Seed)]](None)
   private val heldAccepted = new IdentityListingIntake.Held
   private val heldArchived = new IdentityListingIntake.Held
   private val dirty        = new java.util.concurrent.ConcurrentLinkedQueue[String]
@@ -315,6 +321,9 @@ object IdentityListingIntake {
   private def publishesAsRead(held: Listing, read: Listing): Boolean =
     held == read && held.poster == read.poster && held.names == read.names &&
       (read.screenings.isEmpty || held.screenings == read.screenings)
+
+  /** A boot's seed of one archive: each venue read whole, with its row's stamp and its listings ([[Held.seed]]). */
+  private type Seed = Seq[(Cinema, (java.time.Instant, Seq[ProjectedListing]))]
 
   /** How a projection read takes the archives: whole, by their rows' stamps, or only what this intake took since. */
   private[identity] enum Read { case Whole, Stamped, Changed }

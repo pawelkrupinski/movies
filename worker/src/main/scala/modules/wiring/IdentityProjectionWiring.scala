@@ -87,7 +87,8 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       // the agreement's takes, each a hand judgement calls wrong withdrawn from its own listing (TakeJudgements.withdraw)
       agreement   = (resolution, listingOf, republished) =>
         services.identity.TakeJudgements.withdraw(agreementStage.apply(resolution, listingOf, familyAnswerStore.version, republished), judged),
-      suspects    = (resolution, listings) => { suspectTakeCount.submit(resolution, listings); ruleFiringCount.submit(resolution, listings) })
+      suspects    = (resolution, listings) => { suspectTakeCount.submit(resolution, listings); ruleFiringCount.submit(resolution, listings) },
+      runner      = threadPools.singleThreadExecutor(s"identity-projection-run-${country.code}", queueCapacity = 16))
   }
 
   /** This country's hand judgements of takes, as the worker was built with them ([[BundledJudgements]]). */

@@ -435,11 +435,11 @@ object IncrementalResolver {
   final class Timings {
     private val contexts, resolving, slicing = tools.Stopwatch.total()
     // The slowest region resolves: (seconds, listings), the costliest few kept.
-    private val slowest = new tools.AtomicState(List.empty[(Double, Int)])
+    private val slowest = new java.util.concurrent.atomic.AtomicReference(List.empty[(Double, Int)])
     def context[A](body: => A): A  = contexts(body)
     def resolves[A](listings: Int)(body: => A): A = {
       val started = tools.Stopwatch.start()
-      try resolving(body) finally { val took = (started.seconds, listings); slowest.modify(held => ((took :: held).sortBy(-_._1).take(5), ())) }
+      try resolving(body) finally { val took = (started.seconds, listings); slowest.updateAndGet(held => (took :: held).sortBy(-_._1).take(5)); () }
     }
     def slices[A](body: => A): A   = slicing(body)
     def render: String = f"context ${contexts.seconds}%.1fs, resolves ${resolving.seconds}%.1fs, slices ${slicing.seconds}%.1fs; " +

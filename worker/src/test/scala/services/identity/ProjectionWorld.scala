@@ -97,7 +97,9 @@ private[identity] final class ProjectionWorld(
       new TakeReversals(clock, seed = services.tmdb.TakeHistory.reversalsHeld(history, clock.millis())), logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
-    suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () })
+    suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () },
+    // on the caller's thread: the specs read what a projection logs on their own thread (LogCapture.thisThread)
+    runner = tools.DaemonExecutors.directExecutor())
 
   def scrape(listings: Map[Cinema, Seq[CinemaMovie]]): Unit = listings.foreach { case (c, fs) =>
     archive.record(ScrapeAttempt(c, Cinema.cityOf(c), clock.instant(), listingComplete = true, fs))
