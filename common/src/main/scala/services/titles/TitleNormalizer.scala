@@ -455,12 +455,13 @@ object TitleNormalizer {
    *  rendered. `scripts/identity-measure --footprint` replays them under another commit's rules
    *  (`services.movies.NormalizerTrace`): a reading none of them changes moves no take. Called on the reading's thread. */
   trait Reader { def read(country: String, method: String, args: Array[String], out: String): Unit }
-  @volatile private[titles] var reader: Reader = null
+  private val current = new java.util.concurrent.atomic.AtomicReference[Reader]()
+  private[titles] def reader: Reader = current.get
 
   /** `body` with every normaliser's readings told to `r` — the process's, not one instance's: a tool sets it around a
    *  whole resolve, so a normaliser the code under it builds is heard too. One at a time. */
   def reading[A](r: Reader)(body: => A): A = {
-    synchronized { require(reader eq null, "a title reader is already set"); reader = r }
-    try body finally reader = null
+    require(current.compareAndSet(null, r), "a title reader is already set")
+    try body finally current.set(null)
   }
 }
