@@ -311,7 +311,7 @@ mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardSt
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.list	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.storedFile	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.usable	4
-mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.writeAtomically	6
+mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.writeAtomically	4
 mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQueue.enqueue	4
 mixed	worker/src/main/scala/services/tasks/ChunkFanOut.scala:ChunkFanOut.enqueue	4
 mixed	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.arm	3
@@ -571,7 +571,6 @@ clock-reads	worker/src/main/scala/services/sharecards/RescrapeReplies.scala:Resc
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.afterPrune	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.enqueueWithinBacklog	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onProjected	2
-clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onTaskFinished	3
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardDrawing.scala:ShareCardDrawing.CardDrawing.drawn	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:PruneShareCardsHandler.handle	2
 clock-reads	worker/src/main/scala/services/tasks/ChunkScrapeCoordinator.scala:ChunkScrapeCoordinator.onTaskFinished	2
