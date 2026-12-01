@@ -43,8 +43,7 @@ mixed	common/src/main/scala/services/movies/SlotKeyed.scala:SlotKeyed.distinctFi
 mixed	common/src/main/scala/services/movies/SlotKeyed.scala:SlotKeyed.rowWrittenAtChecked	3
 mixed	common/src/main/scala/services/movies/SlotsRepository.scala:SlotsRepository.applyFilm	4
 mixed	common/src/main/scala/services/movies/StitchedCorpusScan.scala:StitchedCorpusScan.scanStitched	3
-mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.deleteFrom	3
-mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.strandedFilms	6
+mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.strandedFilms	5
 mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.sweep	4
 mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.twinlessScreenings	6
 mixed	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	7
@@ -162,7 +161,6 @@ mixed	web/src/main/scala/controllers/DebugReadModelController.scala:DebugReadMod
 mixed	web/src/main/scala/controllers/DebugReadModelController.scala:DebugReadModelController.debugReadModelScreenings	3
 mixed	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.get	4
 mixed	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	4
-mixed	web/src/main/scala/controllers/FacebookDataDeletionController.scala:FacebookDataDeletionController.deleteAccountOf	4
 mixed	web/src/main/scala/controllers/FilmDeepLinks.scala:FilmDeepLinks.readModelFallback	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
 mixed	web/src/main/scala/controllers/ReviewCardsPage.scala:ReviewCardsPage.render	3
@@ -170,11 +168,10 @@ mixed	web/src/main/scala/controllers/ReviewQueues.scala:ReviewQueues.queue	3
 mixed	web/src/main/scala/controllers/SessionController.scala:SessionController.revokeEverySession	3
 mixed	web/src/main/scala/controllers/SignedInUser.scala:SignedInUser.forUser	3
 mixed	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	3
-mixed	web/src/main/scala/services/auth/FacebookGraphFetch.scala:FacebookGraphFetch.report	4
+mixed	web/src/main/scala/services/auth/FacebookGraphFetch.scala:FacebookGraphFetch.report	3
 mixed	web/src/main/scala/services/auth/OauthAccounts.scala:OauthAccounts.signIn	3
 mixed	web/src/main/scala/services/review/ReviewCardFacts.scala:ReviewCardFacts.read	3
 mixed	web/src/main/scala/services/review/ReviewCards.scala:ReviewCards.build	5
-mixed	web/src/main/scala/services/review/ReviewDigest.scala:ReviewDigest.readCandidates	4
 mixed	web/src/main/scala/services/review/ReviewLabelsCli.scala:ReviewLabelsCli.run	5
 mixed	web/src/main/scala/services/review/ReviewQueueReport.scala:ReviewQueueReport.queued	3
 mixed	web/src/main/scala/services/review/TmdbPosterLookup.scala:TmdbPosterLookup.film	3

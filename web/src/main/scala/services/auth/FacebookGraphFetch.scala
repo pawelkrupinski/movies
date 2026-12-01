@@ -31,10 +31,19 @@ class FacebookGraphFetch(brake: FacebookUsageBrake, tls: javax.net.ssl.SSLContex
 
   // The hold is the fleet's re-scrapes' business, never the sign-in's: a fleet database that cannot
   // be written is logged, and the sign-in goes on.
-  private def report(usage: AppUsage): Unit = Try(brake.observe(usage)) match {
+  private def report(usage: AppUsage): Unit =
+    FacebookGraphFetch.holdReport(usage, Try(brake.observe(usage))).foreach {
+      case (warning, text) => if (warning) logger.warn(text) else logger.info(text)
+    }
+}
+
+object FacebookGraphFetch {
+  /** What a reading's report to the brake says, if anything: `(warning, text)`. */
+  private[auth] def holdReport(usage: AppUsage, observed: Try[Option[java.time.Instant]]): Option[(Boolean, String)] = observed match {
     case Success(Some(until)) =>
-      logger.info(s"Facebook sign-in: Facebook says ${usage.percent}% of the app's hourly allowance is spent — the fleet's re-scrapes wait until $until")
-    case Success(None) => ()
-    case Failure(e)    => logger.warn(s"Facebook sign-in: could not hold the fleet's re-scrapes at ${usage.percent}% (${e.getClass.getSimpleName}: ${e.getMessage})")
+      Some(false -> s"Facebook sign-in: Facebook says ${usage.percent}% of the app's hourly allowance is spent — the fleet's re-scrapes wait until $until")
+    case Success(None) => None
+    case Failure(e)    =>
+      Some(true -> s"Facebook sign-in: could not hold the fleet's re-scrapes at ${usage.percent}% (${e.getClass.getSimpleName}: ${e.getMessage})")
   }
 }

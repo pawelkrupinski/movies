@@ -40,19 +40,25 @@ object ReviewLabelsCli {
           labelsFile: Option[java.nio.file.Path] = None): String = args match {
     case "import" :: path :: Nil =>
       val parsed = ReviewImport.parse(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8))
-      val added  = answers.importAll(parsed)
-      (s"imported $added of ${parsed.size} answers (${parsed.size - added} already there)" +:
-        parsed.flatMap(a => a.warnings.map(w => s"WARNING: ${a.country} ${a.title}: $w"))).mkString("\n")
+      importReport(parsed, answers.importAll(parsed))
     case "export" :: rest =>
       val path = rest.headOption.map(Paths.get(_)).orElse(labelsFile).getOrElse(noLabelsFile)
       s"$path\n" + answers.exportTo(path, sources).render
     case "queue" :: rest =>
-      val top     = rest.headOption.flatMap(_.toIntOption).getOrElse(50)
-      val first   = rest.drop(1).headOption.flatMap(_.toIntOption).getOrElse(170)
+      val (top, first) = queueLimits(rest)
       val judged  = new JudgedListings(LabelsTsv.read(labelsFile.getOrElse(noLabelsFile)))
       val index   = new ReviewAnswers.Index(answers.current())
       ReviewQueueReport.render(sources.toSeq.sortBy(_._1.code).map { case (c, s) => ReviewQueueReport.queued(c, s, judged, index) }, top, first)
     case _ =>
       "usage: ReviewLabelsCli import <answers.json> | export [identity-judgements.tsv] | queue [first per country] [first merged]"
   }
+
+  /** What an import said: the count added of those parsed, then each answer's contradiction warnings. */
+  private[review] def importReport(parsed: Seq[ReviewAnswer], added: Int): String =
+    (s"imported $added of ${parsed.size} answers (${parsed.size - added} already there)" +:
+      parsed.flatMap(a => a.warnings.map(w => s"WARNING: ${a.country} ${a.title}: $w"))).mkString("\n")
+
+  /** The queue command's limits: the first answers per country (default 50) and merged (default 170). */
+  private[review] def queueLimits(args: List[String]): (Int, Int) =
+    (args.headOption.flatMap(_.toIntOption).getOrElse(50), args.drop(1).headOption.flatMap(_.toIntOption).getOrElse(170))
 }

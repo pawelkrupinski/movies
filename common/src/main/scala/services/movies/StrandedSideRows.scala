@@ -65,17 +65,14 @@ object StrandedSideRows {
     slots:      Option[SlotKeyedRows],
     liveIds:    () => Option[Set[String]]
   ): StrandedSideRows = {
-    val screeningFilmsRead = filmIdsOf(screenings).answered
-    val slotFilmsRead      = filmIdsOf(slots).answered
-    val (screeningFilms, screeningsRead) = (screeningFilmsRead.getOrElse(Set.empty[String]), screeningFilmsRead.isDefined)
-    val (slotFilms, slotsRead)           = (slotFilmsRead.getOrElse(Set.empty[String]), slotFilmsRead.isDefined)
-    val candidates = screeningFilms ++ slotFilms
-    val stranded =
-      if (!screeningsRead && !slotsRead) {
+    val sides = SideFilms(filmIdsOf(screenings).answered, filmIdsOf(slots).answered)
+    val stranded = StrandedJudgement.scan(sides) match {
+      case StrandedJudgement.Scan.Unreadable =>
         logger.warn("Stranded side rows: neither side collection could be read — nothing removed.")
         none
-      } else if (candidates.isEmpty) none   // no side rows at all; not worth a corpus scan
-      else strandedFilms(screenings, slots, liveIds, screeningFilms, screeningsRead, slotFilms, slotsRead)
+      case StrandedJudgement.Scan.NoSideRows => none   // no side rows at all; not worth a corpus scan
+      case StrandedJudgement.Scan.Needed     => strandedFilms(screenings, slots, sides, liveIds())
+    }
     stranded.copy(twinless = twinlessScreenings(screenings, slots))
   }
 
@@ -99,39 +96,75 @@ object StrandedSideRows {
       case _ => 0L
     }
 
-  private def strandedFilms(
-    screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], liveIds: () => Option[Set[String]],
-    screeningFilms: Set[String], screeningsRead: Boolean, slotFilms: Set[String], slotsRead: Boolean
-  ): StrandedSideRows = {
-    val candidates = screeningFilms ++ slotFilms
-    liveIds() match {
-      case None =>
+  private def strandedFilms(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], sides: SideFilms,
+                             live: Option[Set[String]]): StrandedSideRows = {
+    val candidates = sides.candidates
+    StrandedJudgement.judge(candidates, live) match {
+      case StrandedJudgement.Verdict.Incomplete =>
         logger.warn(s"Stranded side rows: the movies scan was INCOMPLETE — refusing to treat any of the " +
           s"${candidates.size} film(s) with side rows as stranded.")
         none
-      case Some(live) if live.isEmpty =>
+      case StrandedJudgement.Verdict.Empty =>
         logger.warn(s"Stranded side rows: the movies collection read as EMPTY — refusing to treat the " +
           s"${candidates.size} film(s) with side rows as stranded.")
         none
-      case Some(live) =>
-        val stranded = candidates -- live
-        if (stranded.isEmpty) {
-          logger.info(s"Stranded side rows: none — every one of the ${candidates.size} film(s) with side rows is live.")
-          none
-        } else {
-          val screeningsDeleted = deleteFrom(screenings, screeningsRead, stranded & screeningFilms)
-          val slotsDeleted      = deleteFrom(slots, slotsRead, stranded & slotFilms)
-          logger.info(s"Stranded side rows: removed $screeningsDeleted screenings row(s) and $slotsDeleted movie_slots " +
-            s"row(s) filed under ${stranded.size} film id(s) with no movies document.")
-          RemovalAudit.strandedSideRowsRemoved("movies.deleteStrandedSideRows", screeningsDeleted, slotsDeleted, stranded)
-          StrandedSideRows(screeningsDeleted, slotsDeleted, stranded)
-        }
+      case StrandedJudgement.Verdict.AllLive =>
+        logger.info(s"Stranded side rows: none — every one of the ${candidates.size} film(s) with side rows is live.")
+        none
+      case StrandedJudgement.Verdict.Stranded(stranded) =>
+        val screeningsDeleted = deleteFrom(screenings, stranded & sides.screenings.getOrElse(Set.empty))
+        val slotsDeleted      = deleteFrom(slots, stranded & sides.slots.getOrElse(Set.empty))
+        logger.info(s"Stranded side rows: removed $screeningsDeleted screenings row(s) and $slotsDeleted movie_slots " +
+          s"row(s) filed under ${stranded.size} film id(s) with no movies document.")
+        RemovalAudit.strandedSideRowsRemoved("movies.deleteStrandedSideRows", screeningsDeleted, slotsDeleted, stranded)
+        StrandedSideRows(screeningsDeleted, slotsDeleted, stranded)
     }
   }
 
   private def filmIdsOf(store: Option[SlotKeyedRows]): tools.ReadOutcome[Set[String]] =
     store.fold[tools.ReadOutcome[Set[String]]](tools.ReadOutcome.Answered(Set.empty))(_.filmIdsChecked())
 
-  private def deleteFrom(store: Option[SlotKeyedRows], read: Boolean, filmIds: Set[String]): Long =
-    if (read && filmIds.nonEmpty) store.fold(0L)(_.deleteFilms(filmIds)) else 0L
+  /** A side collection that could not be read (its film ids are `None` in [[SideFilms]]) has none of `stranded` in
+   *  `filmIds`, so nothing is deleted from it. */
+  private def deleteFrom(store: Option[SlotKeyedRows], filmIds: Set[String]): Long =
+    if (filmIds.nonEmpty) store.fold(0L)(_.deleteFilms(filmIds)) else 0L
+}
+
+/** The film ids each side collection holds: `None` when its read failed (a store not wired holds none). */
+private[movies] final case class SideFilms(screenings: Option[Set[String]], slots: Option[Set[String]]) {
+  def candidates: Set[String] = screenings.getOrElse(Set.empty) ++ slots.getOrElse(Set.empty)
+}
+
+/** The decisions of [[StrandedSideRows.sweep]], over values already read: whether a corpus scan is worth making, and
+ *  which films the live ids convict. Pure. */
+private[movies] object StrandedJudgement {
+
+  enum Scan {
+    /** Neither side read: nothing is deleted on behalf of an unreadable store. */
+    case Unreadable
+    case NoSideRows
+    case Needed
+  }
+
+  enum Verdict {
+    /** The corpus scan stopped short: it would convict every film past the page it died on. */
+    case Incomplete
+    /** A corpus with no documents is nothing to draw conclusions from. */
+    case Empty
+    case AllLive
+    case Stranded(filmIds: Set[String])
+  }
+
+  def scan(sides: SideFilms): Scan =
+    if (sides.screenings.isEmpty && sides.slots.isEmpty) Scan.Unreadable
+    else if (sides.candidates.isEmpty) Scan.NoSideRows
+    else Scan.Needed
+
+  def judge(candidates: Set[String], live: Option[Set[String]]): Verdict = live match {
+    case None                      => Verdict.Incomplete
+    case Some(ids) if ids.isEmpty  => Verdict.Empty
+    case Some(ids)                 =>
+      val stranded = candidates -- ids
+      if (stranded.isEmpty) Verdict.AllLive else Verdict.Stranded(stranded)
+  }
 }

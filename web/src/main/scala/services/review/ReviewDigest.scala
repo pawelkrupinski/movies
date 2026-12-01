@@ -98,15 +98,18 @@ object ReviewDigest {
 
   def readCandidates(path: Path): Seq[DigestItem] =
     if (!Files.exists(path)) Nil
-    else Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq
-      .filter(_.trim.nonEmpty).filterNot(_.startsWith("#")).filterNot(_ == CandidatesHeader).map { line =>
-        line.split("\t", -1) match {
-          case Array(country, venue, raw, film, filmTitle, flagged, evidence) =>
-            val ref = FilmRef.formed(film).getOrElse(throw new IllegalArgumentException(s"$CandidatesFile: not a film ref: $film"))
-            DigestItem(country, venue, raw, ref, Option(filmTitle).filter(_.nonEmpty), None, flagged, evidence)
-          case other => throw new IllegalArgumentException(s"$CandidatesFile: ${other.length} fields, want 7: $line")
-        }
+    else parseCandidates(Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq)
+
+  /** The candidates of the file's `lines`: blank, comment and header lines skipped, the rest seven tab-separated fields. */
+  def parseCandidates(lines: Seq[String]): Seq[DigestItem] =
+    lines.filter(_.trim.nonEmpty).filterNot(_.startsWith("#")).filterNot(_ == CandidatesHeader).map { line =>
+      line.split("\t", -1) match {
+        case Array(country, venue, raw, film, filmTitle, flagged, evidence) =>
+          val ref = FilmRef.formed(film).getOrElse(throw new IllegalArgumentException(s"$CandidatesFile: not a film ref: $film"))
+          DigestItem(country, venue, raw, ref, Option(filmTitle).filter(_.nonEmpty), None, flagged, evidence)
+        case other => throw new IllegalArgumentException(s"$CandidatesFile: ${other.length} fields, want 7: $line")
       }
+    }
 
   /** Every item awaiting the user: each agent-judged row, and each candidate no row judges yet (an agent's row for the
    *  same take stands for it, any other row has judged it) — the agent's least sure first ([[Doubt.rank]]: with ~150 of
