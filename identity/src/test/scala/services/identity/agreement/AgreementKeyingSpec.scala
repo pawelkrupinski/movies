@@ -49,7 +49,8 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     var tried = true
     val told  = scala.collection.mutable.ArrayBuffer.empty[StagingEvent]
     val stage = AgreementStageFixture(families(counted), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
-      verdicts, clock = _root_.tools.SpecClock.Pinned, askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
+      // nothing filed since the boot: a restart's stored verdicts stand unread
+      verdicts, clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), askNow = askNow, staging = Some(told ++= _), clusterKeys = new ClusterKeys(keys),
       attempted = { case Question.Family(VoterFamily.RottenTomatoes, _) => tried; case _ => false })
     def apply(resolution: Resolution, version: Long): Seq[ResolverDecision] = stage.apply(resolution, listingOf, version).decisions
   }

@@ -833,14 +833,16 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts, clock = _root_.tools.SpecClock.Pinned)
       .apply(resolution, listingOf, version = 1)
     val dissent = agreeing() ++ Seq(VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
-    // Filmweb's and RT's answers refiled after the restart (version 1 → 2): only a verdict that read them is decided again.
+    // Filmweb's and RT's answers refiled after the first apply (version 1 → 2): only a verdict that read them is decided again.
+    var filed = false
     val refiled = new AnswerChanges {
       def changedSince(version: Long): Option[Set[String]] =
-        Some(if (version < 2) verdicts.all().filter(_.correction.isEmpty).head.reads.keySet.map(services.identity.vocabulary.Dependency.encode).filter(q => q.startsWith("filmweb|") || q.startsWith("rt|")) else Set.empty)
+        Some(if (filed && version < 2) verdicts.all().filter(_.correction.isEmpty).head.reads.keySet.map(services.identity.vocabulary.Dependency.encode).filter(q => q.startsWith("filmweb|") || q.startsWith("rt|")) else Set.empty)
     }
     val again = AgreementStageFixture(dissent, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts,
       clock = _root_.tools.SpecClock.Pinned, changes = refiled)
     again.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(913760)   // the restart trusts what it kept
+    filed = true
     again.apply(resolution, listingOf, version = 2).decisions.head shouldBe resolution.decisions.head
     verdicts.all().filter(_.correction.isEmpty).map(_.agreed) shouldBe Seq(None)
     val matchedNow = resolution.copy(decisions = resolution.decisions.map(_.copy(film = Some(1))(services.identity.measures.DecisionTrace.Empty)))

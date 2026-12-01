@@ -160,8 +160,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "be trusted as stored after a restart, reading no answer, and read at its first apply whatever the budget" in {
     val verdicts = new InMemoryAgreementVerdicts
     def stageOver(posters: PosterAnswers, perApply: Int = AgreementStage.CorrectionsPerApply) =
+      // nothing filed since the boot: the stored correction stands unread
       AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-        clock = _root_.tools.SpecClock.Pinned, posters = posters, tmdb = Some(table()), correctionsPerApply = perApply)
+        clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), posters = posters, tmdb = Some(table()), correctionsPerApply = perApply)
     decided(stageOver(hasPoster)).basis shouldBe ResolverDecision.Basis.Corrected
     var read = 0
     val counting = new PosterAnswers {
@@ -281,7 +282,8 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     var tried  = false
     val rtOpen = takingHas + (VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty, unanswered = true))
     val s = AgreementStageFixture(rtOpen, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0, attempted = _ => tried)
+      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0,
+      attempted = _ => tried)
     s.apply(both, listed, 1).decisions.head.basis shouldBe ResolverDecision.Basis.Corrected
     s.wanted should not be empty   // the other cluster waits on Rotten Tomatoes
     tried = true
