@@ -35,21 +35,26 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   // One tick at a time on one thread; a failed tick (the fleet database unreachable) is logged
   // at most once per ten minutes and the next tick tries again.
   private val failures = new LogThrottle(10.minutes.toNanos, stopwatch)
-  private var scheduler = Option.empty[ScheduledExecutorService]
+  // The running schedule, if any: claimed by compare-and-set, so two starts never both schedule.
+  private val scheduler = new java.util.concurrent.atomic.AtomicReference[Option[ScheduledExecutorService]](None)
 
-  def start(): Unit = synchronized {
-    if (scheduler.isEmpty) {
+  def start(): Unit =
+    if (scheduler.get().isEmpty) {
       val s = threadPools.scheduler(s"facebook-rescrapes-$country")
-      ticks.started("facebook-rescrape-drain", TickEvery, TickEvery)
-      s.scheduleWithFixedDelay(() => Try(tick()) match {
-        case Success(tools.TickRun.Completed)  => ticks.completed("facebook-rescrape-drain", TickEvery)
-        case Success(tools.TickRun.Incomplete) => ()   // a film's pages unreadable: logged by the tick
-        case Failure(e) => failures.admit().foreach(suppressed => logger.warn(
-          s"share card: re-scrape drain failed (${e.getClass.getSimpleName}: ${e.getMessage}); $suppressed more since the last report"))
-      }, TickEvery.toMillis, TickEvery.toMillis, TimeUnit.MILLISECONDS)
-      scheduler = Some(s)
+      if (!scheduler.compareAndSet(None, Some(s))) s.shutdownNow()   // another start won
+      else schedule(s)
     }
+
+  private def schedule(s: ScheduledExecutorService): Unit = {
+    ticks.started("facebook-rescrape-drain", TickEvery, TickEvery)
+    s.scheduleWithFixedDelay(() => Try(tick()) match {
+      case Success(tools.TickRun.Completed)  => ticks.completed("facebook-rescrape-drain", TickEvery)
+      case Success(tools.TickRun.Incomplete) => ()   // a film's pages unreadable: logged by the tick
+      case Failure(e) => failures.admit().foreach(suppressed => logger.warn(
+        s"share card: re-scrape drain failed (${e.getClass.getSimpleName}: ${e.getMessage}); $suppressed more since the last report"))
+    }, TickEvery.toMillis, TickEvery.toMillis, TimeUnit.MILLISECONDS)
+    ()
   }
 
-  def stop(): Unit = synchronized { scheduler.foreach(_.shutdownNow()); scheduler = None }
+  def stop(): Unit = scheduler.getAndSet(None).foreach(_.shutdownNow())
 }

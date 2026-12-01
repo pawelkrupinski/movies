@@ -19,15 +19,19 @@ final case class AlertBurst(max: Int, window: FiniteDuration)
  * fallback-saturation alert are for.
  */
 final class BurstLimitedNotifier(deliver: String => Unit, burst: AlertBurst, clock: Clock, kind: String) {
-  private var state = BurstLimit.Window.Fresh
+  // The window, one immutable value moved by compare-and-set: the pure `admit` decides, and the pages go out after.
+  private val window = new java.util.concurrent.atomic.AtomicReference(BurstLimit.Window.Fresh)
 
   def send(message: String): Unit = {
-    val toDeliver = synchronized {
-      val (next, pages) = BurstLimit.admit(state, clock.instant(), message, burst, kind)
-      state = next
-      pages
-    }
-    toDeliver.foreach(deliver)
+    val now = clock.instant()
+    admitted(message, now).foreach(deliver)
+  }
+
+  @scala.annotation.tailrec
+  private def admitted(message: String, now: Instant): List[String] = {
+    val current       = window.get()
+    val (next, pages) = BurstLimit.admit(current, now, message, burst, kind)
+    if (window.compareAndSet(current, next)) pages else admitted(message, now)
   }
 }
 

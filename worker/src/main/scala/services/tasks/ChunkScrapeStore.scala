@@ -103,52 +103,49 @@ trait ChunkScrapeStore {
 
 /**
  * In-memory `ChunkScrapeStore` for tests, Mongo-less dev, and the deterministic
- * fixture harness. Mirrors [[MongoChunkScrapeStore]]'s semantics; one monitor
- * guards all state. runIds are a per-store counter (deterministic for tests);
+ * fixture harness. Mirrors [[MongoChunkScrapeStore]]'s semantics; each cinema's run is one immutable value, changed
+ * atomically under its key (`compute`), as the Mongo store changes one run document at a time.
+ * runIds are a per-store counter (deterministic for tests);
  * the Mongo store uses UUIDs. Each run and chunk is kept as the Mongo store writes it,
  * to BSON and read back.
  */
 class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   private case class State(run: ChunkRun, chunks: Map[String, StoredChunk])
-  private val byCinema = scala.collection.mutable.Map.empty[String, State]
-  private val lock     = new Object
-  private var counter  = 0L
+  private val byCinema = new java.util.concurrent.ConcurrentHashMap[String, State]()
+  private val counter  = new java.util.concurrent.atomic.AtomicLong(0L)
 
-  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String] =
-    lock.synchronized {
-      byCinema.get(cinema) match {
-        case Some(State(r, _)) if !r.isStale(now, staleAfter) => None
-        case _ =>
-          counter += 1
-          val runId = s"$cinema#$counter"
-          val run = MongoChunkScrapeStore.toRun(tools.BsonRoundTrip(MongoChunkScrapeStore.runDoc(cinema, runId, expectedKeys, now)))
-          byCinema.put(cinema, State(run, Map.empty))
-          Some(runId)
-      }
-    }
-
-  def activeRun(cinema: String): Option[ChunkRun] = lock.synchronized(byCinema.get(cinema).map(_.run))
-
-  def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Unit =
-    lock.synchronized {
-      byCinema.get(cinema).foreach { st =>
-        if (st.run.runId == runId && st.chunks.get(key).forall(chunk.replaces))
-          byCinema.put(cinema, st.copy(chunks = st.chunks.updated(key,
-            MongoChunkScrapeStore.toChunk(tools.BsonRoundTrip(MongoChunkScrapeStore.chunkDoc(cinema, runId, key, chunk, now))))))
-      }
-    }
-
-  def storedKeys(cinema: String, runId: String): Set[String] = lock.synchronized {
-    byCinema.get(cinema).filter(_.run.runId == runId).map(_.chunks.keySet.toSet).getOrElse(Set.empty)
+  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String] = {
+    var started = Option.empty[String]
+    byCinema.compute(cinema, (_, had) =>
+      if (had != null && !had.run.isStale(now, staleAfter)) had
+      else {
+        val runId = s"$cinema#${counter.incrementAndGet()}"
+        started = Some(runId)
+        State(MongoChunkScrapeStore.toRun(tools.BsonRoundTrip(MongoChunkScrapeStore.runDoc(cinema, runId, expectedKeys, now))), Map.empty)
+      })
+    started
   }
 
-  def loadChunks(cinema: String, runId: String): Map[String, StoredChunk] = lock.synchronized {
-    byCinema.get(cinema).filter(_.run.runId == runId).map(_.chunks).getOrElse(Map.empty)
+  def activeRun(cinema: String): Option[ChunkRun] = Option(byCinema.get(cinema)).map(_.run)
+
+  def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Unit = {
+    byCinema.computeIfPresent(cinema, (_, st) =>
+      if (st.run.runId == runId && st.chunks.get(key).forall(chunk.replaces))
+        st.copy(chunks = st.chunks.updated(key,
+          MongoChunkScrapeStore.toChunk(tools.BsonRoundTrip(MongoChunkScrapeStore.chunkDoc(cinema, runId, key, chunk, now)))))
+      else st)
+    ()
   }
 
-  def activeRuns(): Seq[ChunkRun] = lock.synchronized(byCinema.values.map(_.run).toVector)
+  def storedKeys(cinema: String, runId: String): Set[String] = loadChunks(cinema, runId).keySet
 
-  def completeRun(cinema: String, runId: String): Unit = lock.synchronized {
-    if (byCinema.get(cinema).exists(_.run.runId == runId)) byCinema.remove(cinema)
+  def loadChunks(cinema: String, runId: String): Map[String, StoredChunk] =
+    Option(byCinema.get(cinema)).filter(_.run.runId == runId).map(_.chunks).getOrElse(Map.empty)
+
+  def activeRuns(): Seq[ChunkRun] = { import scala.jdk.CollectionConverters.*; byCinema.values.asScala.map(_.run).toVector }
+
+  def completeRun(cinema: String, runId: String): Unit = {
+    byCinema.computeIfPresent(cinema, (_, st) => if (st.run.runId == runId) null else st)
+    ()
   }
 }
