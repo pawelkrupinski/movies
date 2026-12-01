@@ -174,14 +174,19 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
   /** Each country's two holds of a take on its answers -- the input gate's listings ([[forCountry]]'s `held`) and the
    *  agreement stage's previous takes standing ([[standing]]) -- whose sum and oldest the held gauges draw: one bound
    *  (10 minutes), one pair of alerts (IdentityInputGateStuck / IdentityInputGateWaitsLong) for both. */
-  private val holding = new java.util.concurrent.ConcurrentHashMap[(String, String), (Int, Double)]()
+  // Each country's holds by part, updated -- and its two gauges drawn -- atomically per country (`compute` on its key),
+  // so the gate's and the stage's reports never leave a gauge drawn from the other's stale half.
+  private val holding = new java.util.concurrent.ConcurrentHashMap[String, Map[String, (Int, Double)]]()
   private val Gate  = "gate"
   private val Stage = "stage"
-  private def heldBy(country: String, by: String, count: Int, oldestSeconds: Double): Unit = synchronized {
-    holding.put((country, by), (count, oldestSeconds))
-    val parts = Seq(Gate, Stage).flatMap(part => Option(holding.get((country, part))))
-    held.labelValues(country).set(parts.map(_._1).sum.toDouble)
-    heldOldest.labelValues(country).set(parts.map(_._2).max)
+  private def heldBy(country: String, by: String, count: Int, oldestSeconds: Double): Unit = {
+    holding.compute(country, (_, had) => {
+      val parts = Option(had).getOrElse(Map.empty) + (by -> (count, oldestSeconds))
+      held.labelValues(country).set(parts.valuesIterator.map(_._1).sum.toDouble)
+      heldOldest.labelValues(country).set(parts.valuesIterator.map(_._2).max)
+      parts
+    })
+    ()
   }
 
   /** The agreement stage's previous takes standing while their cluster's take waits (`AgreementStage.standing`), after

@@ -30,14 +30,15 @@ final class RuleFiringCount(normalizer: TitleNormalizer, report: (Map[String, In
 
   private val counting = new OffThreadCount[(Resolution, Seq[Listing])]("identity rule firings", logger, runner, pressed)(
     { case (resolution, listings) => apply(resolution, listings) })
-  /** Each live listing's title rules, by venue and raw title, as the last count read them. */
-  private var titleRules = Map.empty[(String, String), Seq[String]]
+  /** Each live listing's title rules, by venue and raw title, as the last count read them: a cache of a pure function,
+   *  replaced whole by each count (one at a time, [[OffThreadCount]]'s). */
+  @volatile private var titleRules = Map.empty[(String, String), Seq[String]]
 
   /** Count `resolution`'s rule firings among `listings` on `runner`, once it is free. */
   def submit(resolution: Resolution, listings: Seq[Listing]): Unit = counting.submit((resolution, listings))
 
   /** Count `resolution`'s rule firings among `listings` (every listing it decided) and report them, on this thread. */
-  def apply(resolution: Resolution, listings: Seq[Listing]): Unit = synchronized {
+  def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
     val byClean = mutable.HashMap.empty[String, Seq[String]]
     val kept    = titleRules
     val now     = mutable.HashMap.empty[(String, String), Seq[String]]

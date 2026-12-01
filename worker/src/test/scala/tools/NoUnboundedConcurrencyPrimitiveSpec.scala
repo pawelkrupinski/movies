@@ -40,7 +40,11 @@ class NoUnboundedConcurrencyPrimitiveSpec extends AnyFlatSpec with Matchers {
     ("worker/src/main/scala/services/movies/ResidentCorpus.scala",
       "private val positive: Cache[CacheKey, MovieRecord] = Caffeine.newBuilder().recordStats().build()") ->
       ("the resident corpus, not a cache: every write funnels through it and CorpusIndex shadows it with no eviction " +
-        "path, so an evicted row would desync the index and drop a film from the scrape fold; its size is the corpus's"))
+        "path, so an evicted row would desync the index and drop a film from the scrape fold; its size is the corpus's"),
+    ("worker/src/main/scala/services/identitymodel/ListingRetainer.scala",
+      "private val titles = com.github.benmanes.caffeine.cache.Caffeine.newBuilder().weakKeys()") ->
+      ("weak keys bound it: an entry lives exactly as long as the listing object the model holds (the WeakHashMap it " +
+        "replaced, made concurrent); a size bound would only recompute the forms of listings still held"))
 
   private[tools] def offenders(path: String, source: String): Seq[(Int, String, String)] =
     if (Factories(path)) Nil

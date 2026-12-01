@@ -31,11 +31,11 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
    *  a decision of its own -- each drain recomputes it whole and moves the model by the difference. */
   private val retained = java.util.concurrent.ConcurrentHashMap.newKeySet[models.ListingKey]()
   /** Each held listing's title as [[ListingRetention]] reads it -- by the one title relation ([[TitleRelation]]) -- by the
-   *  listing object it was read off. */
-  private val titles = new java.util.WeakHashMap[Listing, TitleRelation.Forms]()
-  private def formsOf(listing: Listing): TitleRelation.Forms = titles.synchronized {
-    Option(titles.get(listing)).getOrElse { val t = TitleRelation.of(listing, normalizer); titles.put(listing, t); t }
-  }
+   *  listing object it was read off (weakly: gone with the listing). A pure function of the listing, so a racing
+   *  reader computing it again is harmless; the cache is concurrent, with no lock around the read. */
+  private val titles = com.github.benmanes.caffeine.cache.Caffeine.newBuilder().weakKeys()
+    .build[Listing, TitleRelation.Forms]()
+  private def formsOf(listing: Listing): TitleRelation.Forms = titles.get(listing, TitleRelation.of(_, normalizer))
 
   /** `seen` and the keys `leaving` as the model is handed them under [[ListingRetention]], a pure function of the inputs
    *  (R1, no stickiness): a listing back is billed again and is no departed one; a billed listing leaving is departed,

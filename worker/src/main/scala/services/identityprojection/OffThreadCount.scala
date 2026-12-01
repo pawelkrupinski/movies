@@ -16,16 +16,31 @@ final class OffThreadCount[A](name: String, logger: play.api.Logger, runner: Exe
 
   /** The latest submission waiting: what to count, and the log fields of the projection that submitted it. */
   private val waiting = new AtomicReference[Option[(A, Map[String, String])]](None)
+  /** Whether a count is handed to `runner` or running: one at a time, whatever threads `runner` has. */
+  private val counting = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Count `value` on `runner`, once it is free. */
-  def submit(value: A): Unit =
-    if (waiting.getAndSet(Some((value, tools.LogFields.current()))).isEmpty) runner.execute(() => countWaiting())
+  def submit(value: A): Unit = {
+    waiting.set(Some((value, tools.LogFields.current())))
+    countWhenFree()
+  }
 
-  private def countWaiting(): Unit = synchronized {
-    waiting.getAndSet(None).foreach { case (value, fields) => tools.LogFields.carrying(fields) {
-      if (pressed()) logger.info(s"$name: not counted, the heap is near its limit; the next projection of the corpus counts")
-      else try count(value)
-      catch { case NonFatal(e) => logger.warn(s"$name: counting failed", e) }
-    } }
+  private def countWhenFree(): Unit =
+    if (counting.compareAndSet(false, true)) runner.execute(() => countWaiting())
+
+  /** The latest submission counted; one that came while it counted is handed on next. */
+  private def countWaiting(): Unit =
+    try waiting.getAndSet(None).foreach { case (value, fields) => tools.LogFields.carrying(fields)(countOne(value)) }
+    finally freed()
+
+  private def countOne(value: A): Unit =
+    if (pressed()) logger.info(s"$name: not counted, the heap is near its limit; the next projection of the corpus counts")
+    else try count(value)
+    catch { case NonFatal(e) => logger.warn(s"$name: counting failed", e) }
+
+  /** The runner is free again: a submission that came meanwhile is counted next. */
+  private def freed(): Unit = {
+    counting.set(false)
+    if (waiting.get().nonEmpty) countWhenFree()
   }
 }
