@@ -57,9 +57,9 @@ module-edge	web->geodata	1
 module-edge	web->http	20
 module-edge	web->identity	42
 module-edge	worker->base	80
-module-edge	worker->common	1764
+module-edge	worker->common	1766
 module-edge	worker->http	179
-module-edge	worker->identity	549
+module-edge	worker->identity	558
 module-edge	worker->scrapers	148
 ce	clients	3
 ce	controllers	24
@@ -152,7 +152,7 @@ fanout	services.identity.VenueSlots	11
 fanout	services.identity.agreement.Agreement	17
 fanout	services.identity.agreement.AgreementCandidates	19
 fanout	services.identity.agreement.AgreementEvidence	16
-fanout	services.identity.agreement.AgreementPipeline	20
+fanout	services.identity.agreement.AgreementPipeline	21
 fanout	services.identity.agreement.AgreementSources	11
 fanout	services.identity.agreement.AgreementStage	13
 fanout	services.identity.agreement.AgreementTakes	16
@@ -186,7 +186,7 @@ fanout	services.movies.InPlaceMovieUpdate	11
 fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
 fanout	services.readmodel.WebReadModel	10
-fanout	services.tmdb.FamilyAnswerStore	12
+fanout	services.tmdb.FamilyAnswerStore	13
 datafanout	models.City	62
 datafanout	modules.wiring.IdentityModelWiring	18
 datafanout	modules.wiring.ScrapeWiring	23
@@ -248,7 +248,7 @@ databag	services.identity.StoredIdentityConfidence	15
 databag	services.identity.TitleRelation	12
 databag	services.identity.VenueSlots	23
 databag	services.identity.agreement.Agreement	29
-databag	services.identity.agreement.AgreementStageComposition	10
+databag	services.identity.agreement.AgreementStageComposition	11
 databag	services.identity.agreement.Broadcast	16
 databag	services.identity.agreement.Catalogue	16
 databag	services.identity.agreement.SuspectTakes	25

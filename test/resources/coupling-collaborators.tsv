@@ -1456,6 +1456,7 @@ services.identity.AcceptanceRuleTable	collaborator
 services.identity.AcceptanceStageRules	collaborator
 services.identity.AcceptanceTitleRules	collaborator
 services.identity.ArchiveSlotSources	collaborator
+services.identity.AskedSearches	collaborator
 services.identity.Authority	collaborator
 services.identity.Backer	collaborator
 services.identity.BilledPiece	collaborator
@@ -1645,6 +1646,7 @@ services.identity.agreement.QuestionHandOver	collaborator
 services.identity.agreement.RecordingAnswers	collaborator
 services.identity.agreement.RelayCorrection	collaborator
 services.identity.agreement.SameFilm	collaborator
+services.identity.agreement.SearchFilingShadow	collaborator
 services.identity.agreement.Showing	data
 services.identity.agreement.SourceHit	data
 services.identity.agreement.SourceRecord	data

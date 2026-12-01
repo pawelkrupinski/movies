@@ -502,6 +502,7 @@ services.identity.agreement.AgreementPipeline	services.identity.agreement.Agreem
 services.identity.agreement.AgreementPipeline	services.identity.agreement.ClusterVerdicts
 services.identity.agreement.AgreementPipeline	services.identity.agreement.DecisionCaches
 services.identity.agreement.AgreementPipeline	services.identity.agreement.InlineAsker
+services.identity.agreement.AgreementPipeline	services.identity.agreement.SearchFilingShadow
 services.identity.agreement.AgreementPipeline	services.identity.agreement.StageWaits
 services.identity.agreement.AgreementPipeline	services.identity.agreement.StandingTakes
 services.identity.agreement.AgreementPipeline	services.identity.agreement.TmdbReadTracking
@@ -944,6 +945,7 @@ services.readmodel.WebReadModel	services.readmodel.ReadModelStamps
 services.readmodel.WebReadModel	tools.ReadOutcome
 services.tmdb.FamilyAnswerStore	services.identity.IdentityAnswerBson
 services.tmdb.FamilyAnswerStore	services.identity.agreement.FamilyAnswers
+services.tmdb.FamilyAnswerStore	services.identity.agreement.SearchFilingShadow
 services.tmdb.FamilyAnswerStore	services.identity.measures.Film
 services.tmdb.FamilyAnswerStore	services.identity.vocabulary.Answer
 services.tmdb.FamilyAnswerStore	services.identity.vocabulary.BsonFields

@@ -59,22 +59,37 @@ final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuer
   def pruned(stillRead: CandidateQuery => Boolean): Unit =
     drained(toRelease)(query => if (!stillRead(query)) { reads.forget(Question.Candidate(query)); filedAt.remove(query) })
 
-  /** The receipt `receipt` (`reads`, checked at `at`) was found moved by the shared id's re-read of `read`: counted as
-   *  reached by the per-search filings, or MISSED — `read` a search none of them reached since `at`, and no other read of
-   *  the receipt they reached (a search filed since, or anything else filed since: `filed`, the filings since `at`)
-   *  moved (`again` false). A read not a search is no business of the shadow's. */
+  /** `again` for the receipt `receipt` (`receiptReads`, checked at `at`; `filed`, the filings since): each read it finds
+   *  moved told to [[moved]]. */
+  def watching(receipt: String, at: Long, receiptReads: collection.Map[Dependency, Long], filed: => Option[Set[String]],
+               again: (Dependency, Long) => Boolean): (Dependency, Long) => Boolean = {
+    lazy val filedSince = filed
+    (read, recorded) => again(read, recorded) || { moved(receipt, read, at, receiptReads, filedSince, again); false }
+  }
+
+  /** The receipt `receipt` (`receiptReads`, checked at `at`) was found moved by the shared id's re-read of `read`:
+   *  counted as reached by the per-search filings, or MISSED — `read` a search none of them reached since `at`, and no
+   *  other read of the receipt they reached (a search filed since, or anything else filed since: `filed`, the filings
+   *  since `at`) moved (`again` false). A read not a search is no business of the shadow's. */
   def moved(receipt: String, read: Dependency, at: Long, receiptReads: collection.Map[Dependency, Long], filed: => Option[Set[String]],
             again: (Dependency, Long) => Boolean): Unit = read match {
     case Dependency.Lookup(_, _, Question.Candidate(query)) =>
-      lazy val filedSince = filed
-      def reachedOther(other: Dependency): Boolean = other match {
-        case Dependency.Lookup(_, _, Question.Candidate(search)) => reached(search, at)
-        case _                                                   => filedSince.forall(_(other.filing))
-      }
-      val hit = reached(query, at) ||
-        receiptReads.exists { case (other, digest) => other != read && reachedOther(other) && !again(other, digest) }
-      if (hit) sink.reached() else sink.missed(receipt, query, at)
+      if (reached(query, at) || otherMoved(read, at, receiptReads, filed, again)) sink.reached() else sink.missed(receipt, query, at)
     case _ => ()
+  }
+
+  /** Did a read of the receipt besides `read` that the per-search filings reach since `at` move? */
+  private def otherMoved(read: Dependency, at: Long, receiptReads: collection.Map[Dependency, Long], filed: => Option[Set[String]],
+                         again: (Dependency, Long) => Boolean): Boolean = {
+    lazy val filedSince = filed
+    receiptReads.exists { case (other, digest) => other != read && reachedBy(other, at, filedSince) && !again(other, digest) }
+  }
+
+  /** Would the per-search filings since `at` read `read` again: a search filed since, or any other read filed since
+   *  (`filedSince`; unknown counts as filed)? */
+  private def reachedBy(read: Dependency, at: Long, filedSince: => Option[Set[String]]): Boolean = read match {
+    case Dependency.Lookup(_, _, Question.Candidate(search)) => reached(search, at)
+    case _                                                   => filedSince.forall(_(read.filing))
   }
 
   private def drained(queue: ConcurrentLinkedQueue[CandidateQuery])(each: CandidateQuery => Unit): Unit = {

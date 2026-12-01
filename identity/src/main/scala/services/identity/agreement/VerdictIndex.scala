@@ -66,16 +66,14 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   def clean(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): Boolean =
     memo.clean(id, digest, version, sources.changes.changedSince, shadowed(id, digest, version, again))
 
-  /** `again`, each read it finds moved told to the shadow of per-search filings ([[SearchFilingShadow.moved]]) with the
-   *  version `id`'s verdict was checked at. */
+  /** `again`, each read it finds moved told to the shadow of per-search filings ([[SearchFilingShadow.watching]]) with
+   *  the version `id`'s verdict was checked at, when it was checked before `version`. */
   private def shadowed(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): (Dependency, Long) => Boolean =
     (for {
-      shadow     <- searchFilings
-      (was, at)  <- memo.checked(id) if was == digest && at != version
-      verdict    <- memo.get(id)
-    } yield { (read: Dependency, recorded: Long) =>
-      again(read, recorded) || { shadow.moved(id, read, at, verdict.reads, sources.changes.changedSince(at), again); false }
-    }).getOrElse(again)
+      shadow  <- searchFilings
+      at      <- VerdictIndex.checkedBefore(memo.checked(id), digest, version)
+      verdict <- memo.get(id)
+    } yield shadow.watching(id, at, verdict.reads, sources.changes.changedSince(at), again)).getOrElse(again)
 
   /** The filing `filing`'s search, if it is one's own id, handed to the shadow by `tell`. */
   private def searched(filing: String)(tell: SearchFilingShadow => CandidateQuery => Unit): Unit =
@@ -131,6 +129,10 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 }
 
 private[identity] object VerdictIndex {
+  /** The version a verdict was checked at (`checked`: its stamp and version), when checked under `digest` before
+   *  `version`: what the dirty index reads again from. */
+  def checkedBefore(checked: Option[(Long, Long)], digest: Long, version: Long): Option[Long] =
+    checked.collect { case (was, at) if was == digest && at != version => at }
   /** What a correction's stored id is its cluster's id behind. */
   val CorrectionPrefix = "correction|"
   /** The dependencies no filing announces, which the held verdicts' index keeps their readers of ([[Memo.moved]]): the

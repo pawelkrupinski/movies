@@ -29,7 +29,7 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
    *  digest) and the version of the inputs it was found at. */
   private val checks  = TrieMap.empty[K, (Long, Long)]
   /** The dirty index: each indexed filing — and a search's own id beside the one all searches share
-   *  ([[Dependency.searchFiling]]: docs/design/search-filing-ids.md, stage 1) — with how many entries read it; `held`
+   *  ([[Dependency.searchFilingOf]]: docs/design/search-filing-ids.md, stage 1) — with how many entries read it; `held`
    *  told of each the first entry reading it came to read, `released` of each the last one left. */
   private val readers = new java.util.concurrent.ConcurrentHashMap[String, Integer]()
   /** The push index: each [[pushed]] dependency an entry read, with the keys of the entries that read it. */
@@ -118,7 +118,7 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
     })
 
   private def counted(value: V, by: Int): Unit =
-    dependenciesOf(value).keysIterator.filter(indexed).flatMap(read => read.filing +: read.searchFiling.toList).toSet.foreach { (filing: String) =>
+    dependenciesOf(value).keysIterator.filter(indexed).flatMap(read => read.filing +: Dependency.searchFilingOf(read).toList).toSet.foreach { (filing: String) =>
       val now = readers.merge(filing, by, (a, b) => { val n = a + b; if (n == 0) null else n })
       if (now == null) released(filing) else if (by > 0 && now == by) held(filing)
     }
