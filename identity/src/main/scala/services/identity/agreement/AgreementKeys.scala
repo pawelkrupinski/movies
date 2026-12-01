@@ -23,12 +23,13 @@ trait AgreementKeys {
 
 /** The keys as [[MongoAgreementKeys]] would hold them: each written through [[AgreementKeys.encode]] to BSON and read back. */
 final class InMemoryAgreementKeys extends AgreementKeys {
-  private val kept = scala.collection.mutable.LinkedHashMap.empty[Long, StoredKey]
-  private var next = 0L
+  // the keys and the counter, one value: a reader sees both as one replace left them
+  private val kept   = new tools.AtomicState((scala.collection.immutable.VectorMap.empty[Long, StoredKey], 0L))
   private val stored = tools.BsonRoundTrip.via(AgreementKeys.encode, AgreementKeys.decode)
-  def all(): AgreementKeys.Held = synchronized(AgreementKeys.Held(kept.values.toSeq, next))
-  def replace(retired: Set[Long], moved: Seq[StoredKey], next: Long): Unit = synchronized {
-    kept --= retired; moved.foreach(k => kept(k.key) = stored(k)); this.next = next
+  def all(): AgreementKeys.Held = { val (keys, next) = kept.get; AgreementKeys.Held(keys.values.toSeq, next) }
+  def replace(retired: Set[Long], moved: Seq[StoredKey], next: Long): Unit = {
+    val written = moved.map(k => k.key -> stored(k))
+    kept.modify { case (keys, _) => ((keys -- retired ++ written, next), ()) }
   }
 }
 

@@ -8,24 +8,24 @@ package services.identity.staging
  */
 final class ChangeFeed[A](capacity: Int) {
   require(capacity > 0, "a feed holds at least one change")
-  private val held    = new java.util.ArrayDeque[A]()
-  private var dropped = 0L
+  // A concurrent deque with its size kept beside it (the deque's own `size` walks it): offers and the drain never wait
+  // on one another. Under a race the cap may be passed by a change or two for an instant, never for long.
+  private val held    = new java.util.concurrent.ConcurrentLinkedDeque[A]()
+  private val size    = new java.util.concurrent.atomic.AtomicInteger
+  private val dropped = new java.util.concurrent.atomic.LongAdder
 
   /** `changes` appended, the oldest let go past the capacity. */
-  def offer(changes: Iterable[A]): Unit = synchronized {
-    changes.foreach { change =>
-      if (held.size == capacity) { held.pollFirst(); dropped += 1 }
-      held.addLast(change)
-    }
+  def offer(changes: Iterable[A]): Unit = changes.foreach { change =>
+    held.addLast(change)
+    if (size.incrementAndGet() > capacity && held.pollFirst() != null) { size.decrementAndGet(); dropped.increment() }
   }
 
   /** Everything held, oldest first, and how many were let go since the last drain; the feed empty after. */
-  def drain(): ChangeFeed.Drained[A] = synchronized {
+  def drain(): ChangeFeed.Drained[A] = {
     val all = Vector.newBuilder[A]
-    while (!held.isEmpty) all += held.pollFirst()
-    val drained = ChangeFeed.Drained(all.result(), dropped)
-    dropped = 0
-    drained
+    var next = held.pollFirst()
+    while (next != null) { size.decrementAndGet(); all += next; next = held.pollFirst() }
+    ChangeFeed.Drained(all.result(), dropped.sumThenReset())
   }
 }
 

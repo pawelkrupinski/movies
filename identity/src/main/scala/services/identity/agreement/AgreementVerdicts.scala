@@ -68,10 +68,13 @@ trait AgreementVerdicts {
 /** The verdicts as [[MongoAgreementVerdicts]] would hold them: each written through [[AgreementVerdicts.encode]] to BSON and
  *  read back. */
 final class InMemoryAgreementVerdicts extends AgreementVerdicts {
-  private val kept = scala.collection.mutable.LinkedHashMap.empty[String, StoredVerdict]
+  private val kept = new tools.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredVerdict])
   private val stored = tools.BsonRoundTrip.via(AgreementVerdicts.encode, AgreementVerdicts.decode)
-  def all(): Seq[StoredVerdict] = synchronized(kept.values.toSeq)
-  def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = synchronized { kept --= removed; added.foreach(v => kept(v.id) = stored(v)) }
+  def all(): Seq[StoredVerdict] = kept.get.values.toSeq
+  def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = {
+    val written = added.map(v => v.id -> stored(v))
+    kept.modify(held => (held -- removed ++ written, ()))
+  }
 }
 
 /** The verdicts in `identity_agreements`, one document per cluster (`_id` its cluster key, [[ClusterKeys]]; a model
