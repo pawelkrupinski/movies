@@ -52,10 +52,11 @@ class TaquillaClient(
    *  or a body that is not a calendar fails the scrape; an empty calendar is a
    *  venue selling nothing. */
   def planChunks(): Seq[String] = {
-    val notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)
+    val day      = today
+    val notAfter = day.plusDays(ScrapeHorizon.MaxDays.toLong)
     TaquillaParser.days(HttpRead.page(http, calendarUrl(venue.id)))
       .getOrElse(throw new IllegalStateException(s"taquilla.com answered venue ${venue.id}'s calendar without one"))
-      .filterNot(d => d.isBefore(today) || d.isAfter(notAfter))
+      .filterNot(d => d.isBefore(day) || d.isAfter(notAfter))
       .map(_.toString)
   }
 

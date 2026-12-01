@@ -50,9 +50,10 @@ class KinoPromienClient(
   protected def siteUrl: String = RepertoireUrl
 
   def fetch(): Seq[CinemaMovie] = {
+    val day        = today
     val detailUrls = filmUrls(HttpRead.page(http, RepertoireUrl))
     val slots = detailUrls.flatMap { url =>
-      val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(""), today)
+      val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(""), day)
       dateTimes.map(dt => (title, dt, url))
     }
 

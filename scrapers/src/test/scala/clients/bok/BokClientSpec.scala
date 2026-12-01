@@ -71,4 +71,10 @@ class BokClientSpec extends AnyFlatSpec with Matchers {
     glebRes.flatMap(_.showtimes).size shouldBe 9
     glebRes.map(_.cinema).toSet shouldBe Set(KinoGlebocka66)
   }
+
+  "BokClient" should "read today once per scrape, however many days and films it places" in {
+    var reads = 0
+    new BokClient(new FakeHttpFetch("kino-na-boku"), "kino-na-boku", KinoNaBoku, { reads += 1; today }, titles = titleNormalizer).fetch()
+    reads shouldBe 1
+  }
 }

@@ -56,7 +56,8 @@ class Cinema1Client(
     // Not wrapped in a Try: the listing is the whole scrape, so a failed fetch has
     // to surface as a failed (red) scrape with its cause, not an empty (white) one.
     // The per-film and room lookups below stay tolerant — they only enrich.
-    val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, today.atStartOfDay, today.plusYears(1).atStartOfDay)))
+    val day        = today
+    val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, day.atStartOfDay, day.plusYears(1).atStartOfDay)))
     if (screenings.isEmpty) return Seq.empty
 
     val roomByScreen = Try(HttpRead.page(http, screenHeadUrl(cinemaId))).toOption.map(parseScreenHeads).getOrElse(Map.empty)

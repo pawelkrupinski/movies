@@ -53,7 +53,8 @@ class IksorisCalendarClient(
   // not hide the programme that resumes after it. A day failing drops only that
   // day, unless every one did.
   def fetch(): Seq[CinemaMovie] = {
-    val first     = YearMonth.from(today)
+    val day       = today
+    val first     = YearMonth.from(day)
     val thisMonth = scheduledDays(HttpRead.page(http, calendarUrl(page, first)))
     val later     = Seq.newBuilder[LocalDate]
     ScrapeHorizon.liveMonths(first.plusMonths(1)) { month =>
@@ -61,7 +62,7 @@ class IksorisCalendarClient(
       later ++= days
       days.nonEmpty
     }
-    val days = (thisMonth ++ later.result()).filterNot(_.isBefore(today))
+    val days = (thisMonth ++ later.result()).filterNot(_.isBefore(day))
     // Parsed inside the day's Try: a day answering 200 with an HTML session page
     // or a `{"status":"error"}` without its `data` drops that day (and marks the
     // listing incomplete), not the whole scrape — and is never read as empty.

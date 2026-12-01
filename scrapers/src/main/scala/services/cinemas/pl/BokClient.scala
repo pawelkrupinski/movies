@@ -47,7 +47,8 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
 
   def fetch(): Seq[CinemaMovie] = {
     val listing = HttpRead.page(http, s"$BaseUrl/$prefix")
-    val days    = dayLinks(listing)
+    val day     = today
+    val days    = dayLinks(listing, day)
 
     // Fetch every day page (today's is the listing we already have); parse the
     // showing cards on each into per-slug, per-day screenings.
@@ -57,7 +58,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = 1.minute) { url =>
       Option(HttpRead.page(http, url))
     }.toMap
-    movies(showings, slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap)
+    movies(showings, slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap, day)
   }
 
   /** The showing cards of each day page, `dates` paired with `dayHtml` in order, as per-slug, per-day screenings. */
@@ -66,8 +67,8 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
 
   /** One CinemaMovie per slug, showtimes aggregated across the week, each matched to the Biletyna booking link its
    *  film's detail page (`details`) files under its date and time on the `movieshow-list` blocks. */
-  private def movies(showings: Seq[DayShowing], details: Map[String, Option[Document]]): Seq[CinemaMovie] = {
-    val bookings = details.map((slug, detail) => slug -> detail.toSeq.flatMap(detailBookings).toMap)
+  private def movies(showings: Seq[DayShowing], details: Map[String, Option[Document]], today: LocalDate): Seq[CinemaMovie] = {
+    val bookings = details.map((slug, detail) => slug -> detail.toSeq.flatMap(detailBookings(_, today)).toMap)
     SlotsToMovies.foldBlocks(showings, _.slug, s => s.dateTimes.map(dt => Showtime(dt, bookings(s.slug).get(dt))),
       distinctBy = _.dateTime, order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
       buildMovie(slug, group, details(slug), showtimes)
@@ -77,7 +78,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   /** The day tabs: "Dziś" → today (the bare `/<prefix>` URL), then a week of
    *  `/<prefix>,ts:<epoch-seconds>` links whose timestamp is local midnight of
    *  the day. Falls back to today-only if the calendar markup is missing. */
-  private def dayLinks(listing: String): List[(LocalDate, String)] = {
+  private def dayLinks(listing: String, today: LocalDate): List[(LocalDate, String)] = {
     val document  = Jsoup.parse(listing)
     val tabs = document.select("div.calendar-submenu-week a.day[href]").asScala.toList
     val parsed = tabs.flatMap { a =>
@@ -136,7 +137,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   }
 
   /** Date+time → biletyna URL from a detail page's `movieshow-list` blocks. */
-  private def detailBookings(document: Document): Seq[(LocalDateTime, String)] =
+  private def detailBookings(document: Document, today: LocalDate): Seq[(LocalDateTime, String)] =
     document.select("div.movieshow-list.p-relative").asScala.toSeq.flatMap { block =>
       val date = Option(block.selectFirst("div.fs-24.fw-black")).map(_.text.trim)
       val time = Option(block.selectFirst("div.fs-16.fw-black")).map(_.text.trim)

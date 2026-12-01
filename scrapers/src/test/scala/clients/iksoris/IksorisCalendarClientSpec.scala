@@ -108,4 +108,10 @@ class IksorisCalendarClientSpec extends AnyFlatSpec with Matchers with OptionVal
     val erroring = new PatchedHttpFetch(replay)({ case url if url.contains("pobierzTerminy") => """{"status":"error"}""" })
     an[IllegalStateException] should be thrownBy new IksorisCalendarClient(erroring, page, KinoWCK, today).fetch()
   }
+
+  it should "read today once per scrape" in {
+    var reads = 0
+    new IksorisCalendarClient(new FakeHttpFetch("kino-wck"), page, KinoWCK, { reads += 1; today }).fetch()
+    reads shouldBe 1
+  }
 }
