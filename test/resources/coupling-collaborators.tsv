@@ -1465,12 +1465,14 @@ services.identity.ArchiveSlotSources	collaborator
 services.identity.AskedSearches	collaborator
 services.identity.Authority	collaborator
 services.identity.Backer	collaborator
+services.identity.BatchAnswers	collaborator
 services.identity.BatchReads	collaborator
 services.identity.BilledPiece	collaborator
 services.identity.BillingDenials	collaborator
 services.identity.BillingReversals	collaborator
 services.identity.CandidateGeneration	collaborator
 services.identity.CandidateQueries	data
+services.identity.CandidateRounds	collaborator
 services.identity.CandidateScoring	collaborator
 services.identity.Cluster	data
 services.identity.ClusterDecisionFacts	collaborator
@@ -1539,7 +1541,6 @@ services.identity.ListingTrace	data
 services.identity.LiveCorpus	collaborator
 services.identity.LiveProjectionIndex	collaborator
 services.identity.LookupLedger	collaborator
-services.identity.LookupsAnswerSource	collaborator
 services.identity.ModelRead	data
 services.identity.MongoFilmIdCounterStore	collaborator
 services.identity.MongoIdentityModelStore	collaborator
@@ -1784,7 +1785,6 @@ services.identity.vocabulary.SortedHashes	collaborator
 services.identity.vocabulary.SortedLongMap	collaborator
 services.identity.vocabulary.StableNames	collaborator
 services.identity.vocabulary.StoredSlots	data
-services.identity.vocabulary.StripedLocks	collaborator
 services.identity.vocabulary.TitleDecorations	collaborator
 services.identity.vocabulary.VenueNames	collaborator
 services.identity.vocabulary.VoterFamily	data
@@ -2708,6 +2708,7 @@ tools.StoreOnce	collaborator
 tools.StoreReader	collaborator
 tools.StoreRetention	collaborator
 tools.StoreWriter	collaborator
+tools.StripedLocks	collaborator
 tools.SynopsisMarkdown	data
 tools.SynopsisSimilarity	collaborator
 tools.TempDirectories	collaborator

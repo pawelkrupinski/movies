@@ -253,11 +253,11 @@ services.identity.IdentityListingIntake	models.VenueClock
 services.identity.IdentityListingIntake	services.identity.measures.Listing
 services.identity.IdentityListingIntake	services.identity.vocabulary.ListingValuePool
 services.identity.IdentityListingIntake	services.identity.vocabulary.ScreeningDays
-services.identity.IdentityListingIntake	services.identity.vocabulary.StripedLocks
 services.identity.IdentityListingIntake	services.movies.ListingIntakeMetrics
 services.identity.IdentityListingIntake	services.movies.ScrapeGuardLedger
 services.identity.IdentityListingIntake	services.scrapes.ScrapeArchiveRepository
 services.identity.IdentityListingIntake	services.titles.TitleNormalizer
+services.identity.IdentityListingIntake	tools.StripedLocks
 services.identity.IdentityResolver	services.identity.CandidateGeneration
 services.identity.IdentityResolver	services.identity.CorpusContext
 services.identity.IdentityResolver	services.identity.Families
@@ -274,8 +274,8 @@ services.identity.IdentityResolver	services.identity.vocabulary.Question
 services.identity.IdentityResolver	services.identity.vocabulary.TitleDecorations
 services.identity.IdentityResolver	services.titles.TitleForms
 services.identity.IncrementalResolver	models.ListingKey
+services.identity.IncrementalResolver	services.identity.BatchAnswers
 services.identity.IncrementalResolver	services.identity.IdentityCalibration
-services.identity.IncrementalResolver	services.identity.IdentityLookups
 services.identity.IncrementalResolver	services.identity.IdentityTraceSink
 services.identity.IncrementalResolver	services.identity.InMemoryIdentityModelStore
 services.identity.IncrementalResolver	services.identity.LiveCorpus
@@ -880,6 +880,7 @@ services.movies.CaffeineMovieCache	services.movies.ResidentWrites
 services.movies.CaffeineMovieCache	services.titles.TitleNormalizer
 services.movies.CaffeineMovieCache	tools.ReadOutcome
 services.movies.CaffeineMovieCache	tools.Sleep
+services.movies.CaffeineMovieCache	tools.StripedLocks
 services.movies.CorpusHydrate	models.MovieRecord
 services.movies.CorpusHydrate	models.MovieRecordMerge
 services.movies.CorpusHydrate	models.ShowtimesDigest

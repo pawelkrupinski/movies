@@ -1,11 +1,14 @@
-package services.identity.vocabulary
+package tools
 
 import java.util.concurrent.locks.ReentrantLock
 
-/** A lock per key, striped over [[StripedLocks.Stripes]] locks: work on one key is serial, work on different keys
+/** WHY A LOCK: what a key guards is a read-modify-write that includes a store write (the IO), which a concurrent map's `compute`
+ *  may not hold and no queue serialises without a writer per key; a fixed array keeps the locks bounded however many keys come.
+ *
+ *  A lock per key, striped over [[StripedLocks.Stripes]] locks: work on one key is serial, work on different keys
  *  proceeds side by side (bar a stripe they happen to share). Several keys are locked in one order,
  *  so two holders never deadlock. */
-private[services] final class StripedLocks {
+final class StripedLocks {
   import StripedLocks.Stripes
   private val locks = Array.fill(Stripes)(new ReentrantLock())
 
@@ -17,7 +20,7 @@ private[services] final class StripedLocks {
   }
 }
 
-private[services] object StripedLocks {
+object StripedLocks {
   /** Enough that the threads a take-up or a scrape walk runs on rarely meet on one stripe. */
   val Stripes = 1024
 }

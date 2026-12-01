@@ -101,7 +101,7 @@ class CaffeineMovieCache(
   // WHY A LOCK: the section is a read of the resident row, a repository write and the put-back as one step (the writes are the IO),
   // which no concurrent map's `compute` may hold and no queue serialises without a writer per title. A fixed set of locks, so the memory of the title serialisation is bounded however many titles the corpus holds (a lock per
   // title in a map grew with it, never shrinking).
-  private val titleLocks = new services.identity.vocabulary.StripedLocks()
+  private val titleLocks = new tools.StripedLocks()
 
   /** The lock that serialises every read-modify-write on rows whose
    *  normalised cleanTitle matches `cleanTitle`. Reentrant, so a body that itself calls `rekey` or
