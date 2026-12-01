@@ -108,4 +108,20 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       if (c == 2) Some(s"matched-$c") else None
     } shouldBe Some("matched-2")
   }
+
+  it should "interrupt the probes still running once it has its answer, not leave them to finish after it returns" in {
+    val bound       = SpecTimeouts.Io.toMillis
+    val started     = new java.util.concurrent.CountDownLatch(1)
+    val interrupted = new java.util.concurrent.CountDownLatch(1)
+    val result = ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2)) { c =>
+      if (c == 1) { started.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); Some("first") }
+      else {
+        started.countDown()
+        try { new java.util.concurrent.CountDownLatch(1).await(bound, java.util.concurrent.TimeUnit.MILLISECONDS); None }
+        catch { case e: InterruptedException => interrupted.countDown(); throw e }
+      }
+    }
+    result shouldBe Some("first")
+    interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+  }
 }

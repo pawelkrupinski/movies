@@ -51,6 +51,8 @@ object ConcurrentCandidateProbe {
           .map(Await.result(_, Duration.Inf))
           .collectFirst { case Some(a) => a }
       }.collectFirst { case Some(a) => a }
-    finally ec.shutdown()
+    // The probes still running once the answer is known (a match, or a failure) are interrupted, not left to finish
+    // their requests after the call returned.
+    finally { ec.shutdownNow(); () }
   }
 }
