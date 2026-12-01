@@ -30,6 +30,8 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  * takes by basis to `takeMetrics`.
  *
  * Off the projection's thread, on its own schedule (`start`): the projection's quiet tick allocates nothing for it.
+ * Every publish runs on that schedule's one thread -- [[stop]]'s last one too, queued behind a tick still running --
+ * so what the publishes keep between them is that thread's alone, with no lock held across the store's read and write.
  */
 final class IdentityStagingPublisher(country: String, staging: IdentityStaging, taken: () => Option[Resolution],
                                      changes: () => ChangeFeed.Drained[StagingEvent], snapshots: StagingSnapshots, clock: Clock,
@@ -53,15 +55,25 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
       pacing = PeriodicLoop.Pacing.FixedDelay).start()
 
   /** Stops the schedule, and publishes once more: what happened since the last publish is written, not lost with the
-   *  worker's memory. Only a worker killed outright loses the events of its last publish interval. */
+   *  worker's memory. Only a worker killed outright loses the events of its last publish interval. The last publish is
+   *  the schedule's last task, on its thread, after any tick still running; stopping waits for it (up to [[StopBudget]]). */
   override def stop(): Unit = {
+    val last = scala.util.Try(scheduler.submit((() => publish()): Runnable)).toOption   // refused once already stopped
     scheduler.shutdown()
-    try publish() catch { case NonFatal(e) => logger.warn(s"identity staging ($country): the last publish before stopping failed", e) }
+    last.foreach { done =>
+      try { done.get(StopBudget.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }
+      catch {
+        case e: java.util.concurrent.ExecutionException =>
+          logger.warn(s"identity staging ($country): the last publish before stopping failed", e.getCause)
+        case _: java.util.concurrent.TimeoutException =>
+          logger.warn(s"identity staging ($country): the last publish before stopping did not finish within $StopBudget")
+      }
+    }
   }
 
   /** One snapshot: staging and recently resolved clusters worked out, the changed ones written. Nothing before the
-   *  projection's first written take. */
-  def publish(): Unit = synchronized {
+   *  projection's first written take. On the schedule's thread only (a spec drives it from its own, alone). */
+  def publish(): Unit = {
     taken().foreach { resolution =>
       val now      = clock.millis()
       val before   = published.getOrElse(staging.ofCountry(country).map(c => c.key -> c).toMap)
@@ -108,6 +120,9 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
 }
 
 object IdentityStagingPublisher {
+  /** How long [[IdentityStagingPublisher.stop]] waits for its last publish: past the store's own timeouts. */
+  val StopBudget: FiniteDuration = 1.minute
+
   /** Where every publish reports the takes it read, by basis (`ResolverDecision.Basis`): the clusters and listings each
    *  basis holds now, and the events it was never told. What changed is the projection's to count
    *  (`IdentityProjectionMetrics.takesChanged`). */

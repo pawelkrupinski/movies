@@ -445,6 +445,36 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     shown(docs).map(_.since) shouldBe Seq(since)
   }
 
+  it should "publish on its own thread only, the last publish on stopping queued behind a tick still running" in {
+    val entered = new java.util.concurrent.CountDownLatch(1)
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val writers = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val bound   = tools.SpecTimeouts.Io.toMillis
+    val docs = new StagingDocuments {
+      private val inner = new InMemoryStagingDocuments
+      def index()                    = inner.index()
+      def bodies(ids: Seq[String])   = inner.bodies(ids)
+      def remove(ids: Seq[String])   = inner.remove(ids)
+      def put(docs: Seq[StagingDoc]) = {
+        writers.add(Thread.currentThread.getName)
+        entered.countDown(); release.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS)
+        inner.put(docs)
+      }
+    }
+    waits = Map.empty
+    taken = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.OwnMatch)))
+    val live = publisher(docs)
+    live.start(1.milli)
+    entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true   // a tick writes, on the schedule's thread
+    val stopping = new Thread(() => live.stop(), "stopping")
+    stopping.start()
+    release.countDown()
+    stopping.join(bound)
+    import scala.jdk.CollectionConverters.*
+    writers.asScala.toSeq.size should be >= 2                     // the tick's write, and the last publish's
+    all(writers.asScala.toSeq) should startWith("identity-staging-pl")
+  }
+
   it should "publish nothing before the projection wrote its first take" in {
     val docs = new CountingDocuments
     taken = None
