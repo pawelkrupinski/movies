@@ -57,15 +57,30 @@ private[sharecards] final class ShareCardPrunePass(
   /** Evict the oldest retirable files kept until the directory is under `budgetBytes`; returns the bytes left. */
   def evictOver(budgetBytes: Long): Long = {
     val remaining = kept
-    var total = remaining.iterator.map(_.bytes).sum
-    if (total > budgetBytes) {
-      val it = remaining.filter(retirable).sortBy(_.modified).iterator
-      while (total > budgetBytes && it.hasNext) {
-        val file = it.next()
-        delete(file, PruneReason.Budget)
-        if (deleted(file.path)) total -= file.bytes
-      }
+    evicting(remaining.filter(retirable).sortBy(_.modified), remaining.iterator.map(_.bytes).sum, budgetBytes)
+  }
+
+  // Rounds of plan, then delete: a delete that fails leaves its bytes in the total, and the next round plans past it.
+  @scala.annotation.tailrec
+  private def evicting(candidates: Seq[StoredFile], total: Long, budgetBytes: Long): Long = {
+    val round = ShareCardPrunePass.evictions(candidates, total, budgetBytes)
+    if (round.isEmpty) total
+    else {
+      round.foreach(delete(_, PruneReason.Budget))
+      evicting(candidates.drop(round.size), total - round.filter(file => deleted(file.path)).map(_.bytes).sum, budgetBytes)
     }
-    total
+  }
+}
+
+private[sharecards] object ShareCardPrunePass {
+  /** The files, from the front of `candidates` (oldest first), that bring `total` bytes down to `budgetBytes` if every
+   *  one is deleted: none while the directory is within budget. */
+  def evictions(candidates: Seq[StoredFile], total: Long, budgetBytes: Long): Seq[StoredFile] = {
+    val over = total - budgetBytes
+    if (over <= 0) Nil
+    else {
+      val freed = candidates.scanLeft(0L)(_ + _.bytes)
+      candidates.take(freed.indexWhere(_ >= over) match { case -1 => candidates.size; case n => n })
+    }
   }
 }

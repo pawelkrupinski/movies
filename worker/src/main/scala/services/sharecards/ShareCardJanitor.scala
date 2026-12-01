@@ -53,8 +53,7 @@ class ShareCardJanitor(
       pass.deleteRetired()
       // A film off the screens whose document still points at a card just retired: re-project it,
       // so it points at nothing rather than at a missing file.
-      live.refs.filter(ref => ref.shareCard.nonEmpty && !live.screened(ref.filmId) && pass.deletedPath(store.cardPath(ref.filmId)))
-        .foreach(ref => refreshEach(ref.filmId))
+      ShareCardJanitor.dangling(live, filmId => pass.deletedPath(store.cardPath(filmId))).foreach(refreshEach)
     }
     val currentBytes = pass.currentBytesByKind
     // What happens AT the limit: what the eviction could not bring under the budget is referenced,
@@ -98,6 +97,10 @@ object ShareCardJanitor {
   /** An hour: longer than any render or poster fetch takes, and than a replica takes to record a
    *  card it wrote — so nothing still being written or about to be referenced is ever touched. */
   val Grace: FiniteDuration = 1.hour
+
+  /** The films off the screens whose document still points at a card the prune just deleted. */
+  def dangling(live: LiveShareCards.Films, cardDeleted: String => Boolean): Seq[String] =
+    live.refs.filter(ref => ref.shareCard.nonEmpty && !live.screened(ref.filmId) && cardDeleted(ref.filmId)).map(_.filmId)
 
   final case class Report(deleted: Map[String, Int], bytes: Long, currentBytes: Long, complete: Boolean)
 

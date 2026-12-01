@@ -289,7 +289,7 @@ mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModel
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.fromReadModel	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
-mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	8
+mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.arm	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
 mixed	worker/src/main/scala/services/readmodel/ScreeningRowWrites.scala:ScreeningRowWrites.applyVenues	4
@@ -316,8 +316,7 @@ mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCar
 mixed	worker/src/main/scala/services/sharecards/ShareCardDrawing.scala:ShareCardDrawing.CardDrawing.drawn	8
 mixed	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:RenderShareCardHandler.handle	4
 mixed	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:ShareCardFollowUp.onTaskFinished	5
-mixed	worker/src/main/scala/services/sharecards/ShareCardJanitor.scala:ShareCardJanitor.run	6
-mixed	worker/src/main/scala/services/sharecards/ShareCardPrunePass.scala:ShareCardPrunePass.evictOver	5
+mixed	worker/src/main/scala/services/sharecards/ShareCardJanitor.scala:ShareCardJanitor.run	4
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.deleteFilm	4
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.deletePath	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardStore.scala:ShareCardStore.list	3
@@ -360,13 +359,10 @@ mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:Coalesced
 mixed	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.writes	3
 mixed	worker/src/main/scala/services/tmdb/OutstandingQuestions.scala:OutstandingQuestions.outstanding	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.admits	4
-mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.due	5
-mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.failedAgainst	5
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.failing	6
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.markers	5
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.outcomes	3
 mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.recoveries	3
-mixed	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.roundEnded	7
 mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.agedRecords	4
 mixed	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.scan	4
 mixed	worker/src/main/scala/services/tmdb/TakeExplanation.scala:TakeExplanation.explain	4
@@ -606,8 +602,6 @@ clock-reads	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch
 clock-reads	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.writes	2
 clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.failing	2
 clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.mark	2
-clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.recovered	2
-clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.roundEnded	3
 clock-reads	worker/src/main/scala/services/tmdb/QuestionRenewals.scala:QuestionRenewals.due	2
 clock-reads	worker/src/main/scala/services/tmdb/TmdbStore.scala:TmdbStore.person	2
 clock-reads	worker/src/main/scala/services/tmdb/TmdbStore.scala:TmdbStore.question	2

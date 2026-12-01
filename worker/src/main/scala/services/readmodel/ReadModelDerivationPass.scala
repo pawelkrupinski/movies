@@ -35,7 +35,7 @@ class ReadModelDerivationPass(
   // [[ReadModelDerivation.owedSince]]). A parameter so a spec can stage a history.
   derivationHistory: Seq[Derivation] = ReadModelDerivation.History
 ) extends ContinuingSteps with Logging {
-  import ReadModelDerivationPass.{Pass, SliceWalk, TickSeconds}
+  import ReadModelDerivationPass.{Armed, Pass, Slice, SliceWalk, TickSeconds}
   import SweptProjection.ContentSlices
 
   // Where the whole-corpus re-projection a derivation change owes stands.
@@ -57,11 +57,13 @@ class ReadModelDerivationPass(
         logger.warn(s"read-model derivation pass: the recorded derivation could not be read (${exception.getMessage}) — " +
           "asking again next sweep.")
       case scala.util.Success((recorded, progress)) =>
-        ReadModelDerivation.owedSince(recorded, derivationHistory) match {
-          case None =>
+        ReadModelDerivationPass.armed(walk, recorded, progress, derivationHistory) match {
+          case Armed.Current(stale) =>
             state = Pass.Current
-            resetStaleProgress(progress)
-          case Some(scope) => start(walk, recorded, progress, scope)
+            stale.foreach(resetStaleProgress)
+          case Armed.Owed(running, from) =>
+            state = running
+            announce(running, recorded, from)
         }
     }
 
@@ -69,27 +71,17 @@ class ReadModelDerivationPass(
    *  for version B stopped at slice k, then a rollback to A (current), and A's change-stream
    *  projections rewrite cards in slices before k under A. Resumed at k on the roll forward, B's pass
    *  would never reach them — so the progress starts over. */
-  private def resetStaleProgress(progress: Option[DerivationProgress]): Unit = {
-    val reset = DerivationProgress(derivationHistory.last.version, 0)
-    if (progress.exists(_ != reset))
-      continuing("read-model derivation pass: resetting a stale pass's progress failed; a later pass may resume past rows it owes") {
-        derivationMarker.recordProgress(reset)
-      }
-  }
+  private def resetStaleProgress(reset: DerivationProgress): Unit =
+    continuing("read-model derivation pass: resetting a stale pass's progress failed; a later pass may resume past rows it owes") {
+      derivationMarker.recordProgress(reset)
+    }
 
-  /** Caller holds the projection lock. Start the pass `scope` owes over `walk`, from the slice a previous
-   *  process's pass towards the same version had reached. */
-  private def start(walk: SliceWalk, recorded: Option[DerivationVersion],
-                    progress: Option[DerivationProgress], scope: DerivationScope): Unit = {
-    val current = derivationHistory.last.version
-    val from    = progress.collect { case DerivationProgress(`current`, next) => next }.getOrElse(0)
-    state = Pass.Running(walk, scope, nextSlice = from, written = 0, complete = true)
+  private def announce(running: Pass.Running, recorded: Option[DerivationVersion], from: Int): Unit =
     logger.warn(s"read-model derivation pass: the stored read model was derived under " +
-      s"${recorded.getOrElse("no recorded version")}, this worker derives $current — re-projecting " +
-      s"${if (scope == DerivationScope.Cards) "the cards of" else "all"} ${walk.rows} row(s), one content slice of " +
+      s"${recorded.getOrElse("no recorded version")}, this worker derives ${derivationHistory.last.version} — re-projecting " +
+      s"${if (running.scope == DerivationScope.Cards) "the cards of" else "all"} ${running.walk.rows} row(s), one content slice of " +
       s"$ContentSlices every ${TickSeconds}s" +
       (if (from > 0) s", resuming at slice $from where an earlier pass stopped." else "."))
-  }
 
   /** One slice of the pass, when one is running.
    *
@@ -100,17 +92,17 @@ class ReadModelDerivationPass(
     state match {
       case running: Pass.Running =>
         val (written, complete) = running.walk.reproject(running.nextSlice, running.scope)
-        val next = running.copy(nextSlice = running.nextSlice + 1, written = running.written + written,
-                                complete = running.complete && complete)
-        // Only while every slice so far was complete: a restart then resumes after the last one,
-        // and a pass that missed a row starts over from the first slice it missed one in.
-        val progressRecorded =
-          if (next.complete && next.nextSlice < ContentSlices)
-            continuing("read-model derivation pass: recording its progress failed; a restart repeats this slice") {
-              derivationMarker.recordProgress(DerivationProgress(derivationHistory.last.version, next.nextSlice))
-            }.isDefined
-          else true
-        state = if (next.nextSlice < ContentSlices) next else finish(next)
+        val progressRecorded = ReadModelDerivationPass.afterSlice(running, written, complete, derivationHistory.last.version) match {
+          case Slice.Continue(next, progress) =>
+            state = next
+            progress.forall(recorded =>
+              continuing("read-model derivation pass: recording its progress failed; a restart repeats this slice") {
+                derivationMarker.recordProgress(recorded)
+              }.isDefined)
+          case Slice.Finished(done) =>
+            state = finish(done)
+            true
+        }
         TickRun.completedWhen(complete && progressRecorded && state != Pass.Unchecked)
       case _ => TickRun.Completed
     }
@@ -147,9 +139,43 @@ object ReadModelDerivationPass {
     def reproject(slice: Int, scope: DerivationScope): (Int, Boolean)
   }
 
+  /** What a booted worker owes of the derivation: nothing (a stale pass's progress to reset, when one is recorded) or a
+   *  pass, to start at slice `from`. */
+  private[readmodel] enum Armed {
+    case Current(staleProgress: Option[DerivationProgress])
+    case Owed(running: Pass.Running, from: Int)
+  }
+
+  /** What the pass does after a slice: run on (recording `progress` while every slice so far was complete, so a restart
+   *  resumes after it and a pass that missed a row starts over from the first slice it missed one in), or finish. */
+  private[readmodel] enum Slice {
+    case Continue(next: Pass.Running, progress: Option[DerivationProgress])
+    case Finished(done: Pass.Running)
+  }
+
+  /** The pass the recorded derivation and progress owe over `walk`: progress towards some other version is void once
+   *  the store is current under this code, and a pass resumes only from progress towards this version. */
+  private[readmodel] def armed(walk: SliceWalk, recorded: Option[DerivationVersion], progress: Option[DerivationProgress],
+                               history: Seq[Derivation]): Armed = {
+    val current = history.last.version
+    ReadModelDerivation.owedSince(recorded, history) match {
+      case None        => Armed.Current(progress.filter(_ != DerivationProgress(current, 0)).map(_ => DerivationProgress(current, 0)))
+      case Some(scope) =>
+        val from = progress.collect { case DerivationProgress(`current`, next) => next }.getOrElse(0)
+        Armed.Owed(Pass.Running(walk, scope, nextSlice = from, written = 0, complete = true), from)
+    }
+  }
+
+  /** `running` after a slice that wrote `written` documents and was `complete` or not. */
+  private[readmodel] def afterSlice(running: Pass.Running, written: Int, complete: Boolean, version: DerivationVersion): Slice = {
+    val next = running.copy(nextSlice = running.nextSlice + 1, written = running.written + written, complete = running.complete && complete)
+    if (next.nextSlice < SweptProjection.ContentSlices) Slice.Continue(next, Option.when(next.complete)(DerivationProgress(version, next.nextSlice)))
+    else Slice.Finished(next)
+  }
+
   /** Where the whole-corpus re-projection a derivation change owes stands. */
-  private sealed trait Pass
-  private object Pass {
+  private[readmodel] sealed trait Pass
+  private[readmodel] object Pass {
     /** The store's recorded derivation has not been read (yet, or again after a failed pass). */
     case object Unchecked extends Pass
     /** The store was derived under this process's version: nothing owed. */
