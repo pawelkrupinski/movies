@@ -178,7 +178,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "val parameterMap = Try {") ->
       "a NUXT page whose IIFE values do not parse is the degraded redirect page, which HeliosClient.fetch reads as film-less and hands to the empty-scrape guard",
     ("scrapers/src/main/scala/services/cinemas/pl/KinoPromienClient.scala", "fetch",
-      "val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(\"\"), today)") ->
+      "val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(\"\"), day)") ->
       "one film's detail page: the listing is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); a failed detail loses only its film",
     ("scrapers/src/main/scala/services/cinemas/uk/OdeonAuthHarvester.scala", "jwtExpiryMillis",
       "} catch { case NonFatal(_) => None }") ->
