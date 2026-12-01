@@ -263,13 +263,6 @@ mixed	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbNormali
 mixed	worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala:JvmVitalsSampler.start	3
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
 mixed	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.scala:RetiredVenueShowtimes.on	3
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.invalidateIf	3
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.patchProjected	8
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.persist	7
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putIfPresent	3
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	3
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.writeProjected	4
-mixed	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.writeThrough	4
 mixed	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	4
 mixed	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.putAll	4
 mixed	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.readByKey	7
@@ -557,7 +550,7 @@ clock-reads	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.patchProjected	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.put	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putIfPresent	2
-clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	3
+clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	3
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3

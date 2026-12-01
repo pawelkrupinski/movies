@@ -2,8 +2,8 @@ package services.movies
 
 import java.util.concurrent.ConcurrentHashMap
 
-import models.{CacheKey, FilmId, LeanRecords, StoredMovieRecord, StringPool}
-import models.{MovieRecord, Source, SourceData, ShowtimesDigest}
+import models.{CacheKey, FilmId, StoredMovieRecord, StringPool}
+import models.{MovieRecord, Source, SourceData}
 import play.api.Logging
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
@@ -54,7 +54,8 @@ class CaffeineMovieCache(
 ) extends MovieCache with Stoppable with Logging {
   // The resident corpus — the Caffeine map, its index and the funnels that are the only ways into it ([[ResidentCorpus]]).
   private val resident = new ResidentCorpus(repository, normalizer, clock, stringPool)
-  import resident.{announce, changed, evict, store, touch}
+  private val writes   = new ResidentWrites(repository, resident, listingIntakeMetrics)
+  import resident.changed
   private val corpusIndex   = resident.index
   private val residentShape = resident.shape
 
@@ -140,94 +141,23 @@ class CaffeineMovieCache(
    *  identity projection's to decide ([[writeProjected]]); this write folds nothing. */
   private[services] def put(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome =
     idFor(key).fold(deferUnreadableWrite(key)) { id =>
-      val outcome = persist(key, e, id)
+      val outcome = writes.persist(key, e, id)
       if (outcome == WriteOutcome.Written) changed(id)
       outcome
     }
 
-  private def persist(key: CacheKey, e: MovieRecord, id: FilmId): WriteOutcome = corpusIndex.idOf(key).filter(_ != id) match {
-    case Some(holder) =>
-      // A DIFFERENT film already answers to this key: two films sharing a title and a
-      // year. Writing would put a second document under one key and drop the holder out
-      // of the cache — the property spec's first find. The row stays where it is instead.
-      logger.warn(s"Refusing to write '${key.cleanTitle}' (${key.year.getOrElse("—")}) as $id: another film " +
-        s"($holder) holds that key. The row keeps its current key.")
-      WriteOutcome.Declined("key-held-by-another-film")
-    case None => repository.writeFence.writing(id) {
-      val clean  = ResidentRecords.withoutZeroRatings(e)
-      val prior  = resident.held(key)
-      val cached = residentShape.replacing(prior, clean)
-      store(key, cached, id)
-      // `clean` may carry stripped slots (folds/canonicalize read from the stripped cache);
-      // `upsert` re-stitches those from the film's screenings so a full write never deletes them.
-      val outcome = repository.upsert(id, key, clean)
-      if (outcome.failed || outcome == WriteOutcome.IdentityHeld) {
-        // …and a write that FAILED — or that `movies` DECLINED because another document holds
-        // the key or tmdbId, which writes nothing just the same — leaves the cache as it was
-        // before it. Kept, the unwritten row made every later identical scrape diff as a no-op
-        // (`putIfPresent`'s write guard compares against it), so the write was never retried:
-        // on 2026-09-24 a codec bug failed 34 upserts over ~6h and two new films never reached
-        // the site until a restart. Rolled back, the next scrape finds the row as Mongo has it
-        // — absent for a new film, so it `put`s again — and retries (a held identity is usually
-        // a merge's losers, gone by then). Only if the entry is still the one written here: a
-        // concurrent writer or an eviction may have replaced it since. A failure itself is
-        // logged and counted by the repository.
-        prior match {
-          case Some(previous) => resident.restore(key, cached, previous, id)
-          case None           => resident.unstore(key, cached)
-        }
-        announce(key)
-      }
-      touch()
-      outcome
-    }
-  }
-
-  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
-    corpusIndex.idOf(key).filter(_ != id) match {
-      case Some(_) => WriteOutcome.IdentityHeld
-      case None => repository.writeFence.writing(id) {
-        val clean   = ResidentRecords.withoutZeroRatings(e)
-        val outcome = repository.upsert(id, key, clean)
-        if (outcome == WriteOutcome.Written) {
-          corpusIndex.keyOf(id).filter(_ != key).foreach(evict)
-          store(key, residentShape.replacing(resident.held(key), clean), id)
-          touch()
-        }
-        outcome
-      }
-    }
+  private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = writes.writeProjected(id, key, e)
 
   private[services] def holdsSlotsLean: Boolean = repository.hasScreenings && repository.hasSlots
 
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
                                        only: Option[Set[Source]]): WriteOutcome = {
-    // Only over the production storage split: a store holding showtimes inline in the record compares slots
-    // showtime-blind, so a patch would not see a slot whose showtimes alone moved. And never a film changing TMDB id:
-    // that write's order against the other films' is the unique index's, which the whole write is ordered by.
-    val patched = repository.hasScreenings && repository.hasSlots && before.tmdbId == after.tmdbId && withTitleLock(key.cleanTitle) {
-      corpusIndex.idOf(key).contains(id) && repository.writeFence.writing(id) {
-        // Resident as the projection read it: what the store holds, so the patch from it is the whole change.
-        resident.held(key).exists(_ eq before) && {
-          val clean = ResidentRecords.withoutZeroRatings(after)
-          // Diffed only `only` when given: the sources that may differ, every other the same slot on both sides.
-          repository.updateIfPresent(id, key, only.fold(before)(LeanRecords.only(before, _)), only.fold(clean)(LeanRecords.only(clean, _))) &&
-            { store(key, residentShape.over(before, clean), id); touch(); true }
-        }
-      }
-    }
-    if (patched) WriteOutcome.Written else writeProjected(id, key, after)
+    val patched = CacheWrites.patchable(repository.hasScreenings, repository.hasSlots, before, after) &&
+      withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only))
+    Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
   }
 
-  private[services] def retireProjected(id: FilmId): WriteOutcome = {
-    val outcome = repository.delete(id)
-    if (outcome == WriteOutcome.Written) {
-      corpusIndex.keyOf(id).foreach(evict)
-      RemovalAudit.filmRemoved("identity.projection", id.value, reason = "retired-by-overlap")
-      touch()
-    }
-    outcome
-  }
+  private[services] def retireProjected(id: FilmId): WriteOutcome = writes.retire(id)
 
   // An enrichment write (Filmweb slot, IMDb slot, …) at a stable key: the injected [[EnrichmentRetrigger]] decides
   // which enrichments its input-field deltas invalidated and re-kicks them as worker tasks.
@@ -263,32 +193,12 @@ class CaffeineMovieCache(
    *  slow network call, and now wants to update one field doesn't clobber
    *  concurrent updates to other fields. */
   private[services] def putIfPresent(key: CacheKey, updater: MovieRecord => MovieRecord): Boolean =
-    updateResident[MovieRecord](key) { current =>
-      val u = updater(current)
-      // An updater that hands the row back untouched changed nothing: keep the resident
-      // value as it is, rather than stripping, re-indexing and diffing every slot of it
-      // to find that out. The landing's duplicate-slot drop does this once per listing,
-      // on a row that can carry thousands of venues. A zero rating still takes the long
-      // way, because `withoutZeroRatings` would change it.
-      // Cache stores the STRIPPED record; the write uses the FULL one so the
-      // screenings-diff has real showtimes.
-      Option.unless((u eq current) && !ResidentRecords.carriesZeroRating(current)) {
-        val full = ResidentRecords.withoutZeroRatings(u)
-        (residentShape.over(current, full), full)
-      }
-    } { (id, prior, updated, fullAfter) =>
-      // Write-guard by DIGEST: equal non-showtime fields AND equal per-slot showtime digest
-      // ⇒ no real change, skip the write. See ShowtimesDigest.leanEqual.
-      // Equal is the common case — an unchanged re-scrape re-asserting its slot — and it
-      // skips the repository entirely: each no-op write would be an `updatedAt`-only
-      // `updateOne`, an oplog entry and a change-stream `updateLookup` per row, per pass,
-      // the dominant load on the shared-CPU Mongo.
-      // Guard and write narrowed to the slots the updater handed back as other objects than the resident row's, as
-      // `putSlotsIfPresent` narrows them: every comparison and diff is per source, and a slot it hands back as held
-      // differs in none. A rating write of a US wide release compared and diffed all of its 3,000+ slots.
-      val moved = ResidentRecords.movedSources(prior, fullAfter)
-      LeanRecords.equalAt(fullAfter, prior, moved) ||
-        writeThrough(key, id, prior, updated, LeanRecords.only(prior, moved), LeanRecords.only(fullAfter, moved))
+    updateResident[MovieRecord](key)(current => CacheWrites.update(current, updater(current), residentShape)) { (id, prior, updated, fullAfter) =>
+      // Write-guard by DIGEST (`CacheWrites.guarded`): equal is the common case -- an unchanged re-scrape re-asserting its slot --
+      // and skips the repository entirely: each no-op write would be an `updatedAt`-only `updateOne`, an oplog entry and a
+      // change-stream `updateLookup` per row, per pass, the dominant load on the shared-CPU Mongo. Guard and write are narrowed to
+      // the slots the updater handed back as other objects than the resident row's: every comparison and diff is per source.
+      CacheWrites.guarded(prior, fullAfter).forall(writes.writeThrough(key, id, prior, updated, _))
     }
 
   /** The read-modify-write both [[putIfPresent]] and [[putSlotsIfPresent]] make of a resident row.
@@ -344,21 +254,13 @@ class CaffeineMovieCache(
    * than the slots.
    */
   private[services] override def putSlotsIfPresent(key: CacheKey, sources: Seq[Source])(slotOf: (Source, Option[SourceData]) => SourceData): Boolean =
-    if (sources.exists(Source.cinemaOf(_).isEmpty) || get(key).exists(ResidentRecords.carriesZeroRating))
+    if (!CacheWrites.slotwise(sources, get(key)))
       putIfPresent(key, current => current.copy(data = sources.foldLeft(current.data)((data, source) => data + (source -> slotOf(source, data.get(source))))))
     else updateResident[Map[Source, SourceData]](key) { current =>
-      // The write guard, asked of each slot written: `leanEqual` of the whole pair is exactly
-      // this, since nothing else differs between them.
-      val written = sources.distinct.flatMap { source =>
-        val held = current.data.get(source)
-        val slot = slotOf(source, held)
-        Option.unless(held.exists(ShowtimesDigest.slotLeanEqual(_, slot)))(source -> slot)
-      }.toMap
+      // The write guard, asked of each slot written: `leanEqual` of the whole pair is exactly this, since nothing else differs.
+      val written = CacheWrites.slotsWritten(current, sources)(slotOf)
       Option.when(written.nonEmpty)((current.copy(data = current.data ++ written.view.mapValues(residentShape.slot)), written))
-    } { (id, prior, updated, written) =>
-      def only(data: Map[Source, SourceData]) = prior.copy(data = data)
-      writeThrough(key, id, prior, updated, only(prior.data.view.filterKeys(written.contains).toMap), only(written))
-    }
+    } { (id, prior, updated, written) => writes.writeThrough(key, id, prior, updated, CacheWrites.slotDiff(prior, written)) }
 
   /** Run a local write of the row RESIDENT at `key` inside the repository's write fence, so a
    *  change-stream read taken before it cannot roll it back (see [[FilmWriteFence]]). A key
@@ -379,57 +281,15 @@ class CaffeineMovieCache(
       None
     }
 
-  /** The repository half of [[putIfPresent]] / [[putSlotsIfPresent]]: write the `before` →
-   *  `after` diff and announce the film changed, or on failure put the resident `prior` back in
-   *  place of `updated`. */
-  private def writeThrough(key: CacheKey, id: FilmId, prior: MovieRecord, updated: MovieRecord,
-                           before: MovieRecord, after: MovieRecord): Boolean = {
-    // ITS RESULT, not `true` — fixed 2026-09-13. This discarded
-    // `repository.updateIfPresent`'s answer and reported success unconditionally,
-    // so a genuine persistence failure (the Mongo document didn't match, or the
-    // write threw and was caught into `false`) was invisible at every caller:
-    // the index update already made the CACHE look correct, the since-deleted `ScrapeLanding`'s
-    // `landed` gate — which existed precisely "to read the write", per its own
-    // comment — saw `true` regardless, and the title was never spared from that
-    // tick's prune nor counted anywhere. A row this happens to can look perfectly
-    // healthy in-memory while Mongo silently never catches up.
-    val wrote = repository.updateIfPresent(id, key, before, after)
-    if (!wrote) {
-      logger.warn(s"MovieCache.putIfPresent(${key.cleanTitle}, ${key.year.getOrElse("—")}): " +
-        "the repository write reported failure for a row the cache still holds resident " +
-        "— the Mongo document didn't match, or the write itself failed.")
-      listingIntakeMetrics.recordWriteSkipped(ListingIntakeMetrics.SkipReason.RepositoryWriteFailed)
-      // …and put the resident row BACK. The write guard diffs against it, so a
-      // cache left holding the state Mongo never took would make the next identical
-      // update (the next tick re-asserting the same slot) look like a no-op: skipped,
-      // reported as success, the failure healed in memory and never in Mongo. `replace`
-      // only if it is still ours — under the title lock nothing else wrote this key,
-      // but an eviction may have.
-      if (resident.restore(key, updated, prior, id)) announce(key)
-    }
-    touch()
-    if (wrote) changed(id)
-    wrote
-  }
-
   /** Drop a row from the resident corpus + Mongo — used by the TMDB stage to clear
    *  a stale row before re-keying it under a corrected (title, year). */
-  private[services] def invalidate(key: CacheKey)(using LatestTitleYear): Unit = {
-    val id = corpusIndex.idOf(key)
-    evict(key)
-    id.orElse(repository.findByKeyChecked(key).answered.map(_.id)).foreach(repository.delete)
-    touch()
-  }
+  private[services] def invalidate(key: CacheKey)(using LatestTitleYear): Unit = writes.invalidate(key, storedId(key))
 
   private[services] override def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean)(using LatestTitleYear): Boolean =
-    withTitleLock(key.cleanTitle) {
-      get(key).forall(gone) && {
-        val deleted = corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).answered.map(_.id))
-          .forall(repository.delete(_) == WriteOutcome.Written)
-        if (deleted) { evict(key); touch() }
-        deleted
-      }
-    }
+    withTitleLock(key.cleanTitle)(get(key).forall(gone) && writes.deleteAt(key, storedId(key)))
+
+  /** The id of the row the store holds at `key`, when it answers. */
+  private def storedId(key: CacheKey)(using LatestTitleYear): Option[FilmId] = repository.findByKeyChecked(key).answered.map(_.id)
 
   def snapshot(): Seq[StoredMovieRecord] = resident.snapshot()
 

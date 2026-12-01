@@ -152,6 +152,8 @@ adapter	scala	common/src/main/scala/tools/MongoTtlIndex.scala	storage
 adapter	scala	common/src/main/scala/tools/KeysetScan.scala	process
 adapter	scala	common/src/main/scala/services/movies/MoviesKeysetPages.scala	storage
 adapter	scala	common/src/main/scala/services/movies/MongoMovieReads.scala	storage
+# the resident cache's writes: the repository call, then the cache put back or the film announced, as CacheWrites decided
+adapter	scala	worker/src/main/scala/services/movies/ResidentWrites.scala	storage
 # the identity model's TMDB and IMDb questions answered from the store's documents: the port's implementation over TmdbStore
 adapter	scala	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	storage
 #
