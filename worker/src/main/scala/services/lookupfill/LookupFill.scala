@@ -1,7 +1,9 @@
 package services.lookupfill
 
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import java.util.concurrent.{ConcurrentHashMap, ExecutorService}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicIntegerArray}
+
+import scala.jdk.CollectionConverters.*
 
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
@@ -18,51 +20,54 @@ import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusEx
  *  construction (a round is one question walk on one thread); the counters are atomic for the metrics
  *  reader. */
 final class LookupFillBudget(allowance: Int, pace: FiniteDuration, sleep: Long => Unit) {
-  private var used       = 0
-  private val overloaded = scala.collection.mutable.Set.empty[String]
+  // The round asks on one thread and its readers (metrics) read from others: every field is a concurrent value, no lock.
+  private val used       = new AtomicInteger()
+  private val overloaded = ConcurrentHashMap.newKeySet[String]()
   // Each host's DISTINCT requests: one asked again (a title's IMDb suggestions, read both as the films IMDb suggests
   // and as those it lists under the title) is one question, deferred or not.
-  private val wanted     = scala.collection.mutable.Map.empty[String, scala.collection.mutable.Set[String]]
+  private val wanted     = new ConcurrentHashMap[String, java.util.Set[String]]()
   val asked    = new AtomicInteger()
   val answered = new AtomicInteger()
   /** How many more asks this round's allowance has room for. */
-  def remaining: Int = synchronized(allowance - used)
+  def remaining: Int = allowance - used.get
   /** Asks whose read FAILED — taught nothing (a 5xx, a timeout, a 429, an open breaker); not a 404. */
   val failed   = new AtomicInteger()
   val deferred = new AtomicInteger()
   // each host's reads this round: answered, failed, deferred
-  private val byHost = scala.collection.mutable.Map.empty[String, Array[Int]]
+  private val byHost = new ConcurrentHashMap[String, AtomicIntegerArray]()
   @volatile private var failure: Option[Throwable] = None
-  private def count(host: String, outcome: Int): Unit = byHost.getOrElseUpdate(host, new Array[Int](3))(outcome) += 1
+  private def count(host: String, outcome: Int): Unit = byHost.computeIfAbsent(host, _ => new AtomicIntegerArray(3)).incrementAndGet(outcome)
 
   /** A read of `host` answered — a 404/410 too: the host's answer. */
-  def answeredBy(host: String): Unit = synchronized { answered.incrementAndGet(); count(host, 0) }
+  def answeredBy(host: String): Unit = { answered.incrementAndGet(); count(host, 0) }
   /** A read of `host` failed with `e`. */
-  def failedAt(host: String, e: Throwable): Unit = synchronized { failed.incrementAndGet(); count(host, 1); failure = Some(e) }
+  def failedAt(host: String, e: Throwable): Unit = { failed.incrementAndGet(); count(host, 1); failure = Some(e) }
   /** The round's latest failed read, what names the host a failed question's read went to. */
   def lastFailure: Option[Throwable] = failure
   /** How each host's wanted reads came out this round: (answered, failed, deferred). */
-  def hosts: Map[String, (Int, Int, Int)] = synchronized(byHost.map { case (host, c) => host -> (c(0), c(1), c(2)) }.toMap)
+  def hosts: Map[String, (Int, Int, Int)] = byHost.asScala.map { (host, c) => host -> (c.get(0), c.get(1), c.get(2)) }.toMap
 
   /** A slot for one live ask of `url` at `host`, waiting its pace; false once the allowance is spent or
-   *  the host has overloaded this round. */
-  def acquire(host: String, url: String): Boolean = synchronized {
-    wanted.getOrElseUpdate(host, scala.collection.mutable.Set.empty) += url
-    if (overloaded(host) || used >= allowance) { deferred.incrementAndGet(); count(host, 2); false }
-    else { if (used > 0) sleep(pace.toMillis); used += 1; asked.incrementAndGet(); true }
+   *  the host has overloaded this round. The slot is taken atomically, the pace waited out after it. */
+  def acquire(host: String, url: String): Boolean = {
+    wanted.computeIfAbsent(host, _ => ConcurrentHashMap.newKeySet[String]()).add(url)
+    val before = if (overloaded.contains(host)) allowance else used.getAndUpdate(n => if (n >= allowance) n else n + 1)
+    if (before >= allowance) { deferred.incrementAndGet(); count(host, 2); false }
+    else { asked.incrementAndGet(); if (before > 0) sleep(pace.toMillis); true }
   }
 
   /** `host` said stop (429, 5xx, a timeout, an open breaker): no more asks to it this round. The
    *  other hosts' questions go on — one venue page timing out says nothing about TMDB. */
-  def backOff(host: String): Unit = synchronized { overloaded += host }
-  def backedOff: Boolean = synchronized { overloaded.nonEmpty }
-  def overloadedHosts: Set[String] = synchronized { overloaded.toSet }
+  def backOff(host: String): Unit = { overloaded.add(host); () }
+  def backedOff: Boolean = !overloaded.isEmpty
+  def overloadedHosts: Set[String] = overloaded.asScala.toSet
 
   /** Did a host that overloaded carry most of the round's questions (asked or deferred) — the
    *  service the rate paces? Then the next round runs slower; a minor host's overload is answered
    *  by skipping it, and by the pipeline chain's own per-host gate and breaker. */
-  def paceOverloaded: Boolean = synchronized {
-    overloaded.exists(h => wanted.get(h).fold(0)(_.size) * 2 >= wanted.values.map(_.size).sum)
+  def paceOverloaded: Boolean = {
+    val sizes = wanted.asScala.view.mapValues(_.size).toMap
+    overloaded.asScala.exists(h => sizes.getOrElse(h, 0) * 2 >= sizes.values.sum)
   }
 }
 
