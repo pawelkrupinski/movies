@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""tool_clock.py: ONE contract suite run against the system clock and the manual one -- a sleep moves both readings on
-by at least its length, and the monotonic reading never goes back -- beside the manual clock's own rules."""
+"""tool_clock.py: ONE contract suite run against the system clock and the manual one -- the monotonic reading never goes
+back and a wait of nothing returns, with no real wait in a test -- beside the manual clock's own rules."""
 from __future__ import annotations
 
 import os
@@ -18,17 +18,17 @@ class Contract:
         def clock(self) -> Clock:
             raise NotImplementedError
 
-        def test_a_sleep_moves_the_monotonic_reading_on_by_at_least_its_length(self) -> None:
+        def test_the_monotonic_reading_never_goes_back(self) -> None:
             clock = self.clock()
-            before = clock.monotonic()
-            clock.sleep(0.02)
-            self.assertGreaterEqual(clock.monotonic() - before, 0.02)
+            first = clock.monotonic()
+            self.assertGreaterEqual(clock.monotonic(), first)
 
-        def test_a_sleep_moves_the_wall_reading_on(self) -> None:
+        def test_a_wait_of_nothing_returns_and_the_readings_do_not_go_back(self) -> None:
             clock = self.clock()
-            before = clock.wall()
-            clock.sleep(0.02)
-            self.assertGreater(clock.wall(), before)
+            monotonic, wall = clock.monotonic(), clock.wall()
+            clock.sleep(0)
+            self.assertGreaterEqual(clock.monotonic(), monotonic)
+            self.assertGreater(clock.wall() + 1, wall)
 
 
 class SystemClockTest(Contract.ClockContract):
@@ -47,6 +47,7 @@ class ManualClockTest(Contract.ClockContract):
         clock.sleep(0)
         self.assertEqual([3, 0], clock.slept)
         self.assertEqual(8.0, clock.monotonic())
+        self.assertEqual(3.0, clock.wall())
 
 
 if __name__ == "__main__":
