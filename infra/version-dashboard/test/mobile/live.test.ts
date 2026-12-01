@@ -23,7 +23,7 @@ afterEach(() => {
 function liveWith(next: () => MobileState | Promise<MobileState>) {
   let builds = 0;
   const restarts: number[] = [];
-  const live = new MobileLive(null, {
+  const live = new MobileLive({
     now: () => NOW,
     build: async () => {
       builds++;
@@ -220,9 +220,9 @@ describe("the page", () => {
 
 describe("releaseEnvironment", () => {
   it("puts sdkman's JDK first on PATH and names the Android SDK, where they exist", () => {
-    const env = releaseEnvironment("/home", () => true);
+    const env = releaseEnvironment("/home", () => true, "/usr/bin");
     expect(env).toMatchObject({ JAVA_HOME: "/home/.sdkman/candidates/java/current", ANDROID_HOME: "/opt/homebrew/share/android-commandlinetools" });
     expect(env.PATH?.startsWith("/home/.sdkman/candidates/java/current/bin:")).toBe(true);
-    expect(releaseEnvironment("/home", () => false)).not.toHaveProperty("JAVA_HOME");
+    expect(releaseEnvironment("/home", () => false, "/usr/bin")).not.toHaveProperty("JAVA_HOME");
   });
 });

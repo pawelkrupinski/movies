@@ -169,3 +169,6 @@ export function setExecutor(next: Executor): Executor {
   executor = next;
   return previous;
 }
+
+/** Ends this process the orderly way: SIGTERM, so the server drains running work and its supervisor relaunches it. */
+export const restartSelf = (): void => void process.kill(process.pid, "SIGTERM");

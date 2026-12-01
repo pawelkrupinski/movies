@@ -1,12 +1,13 @@
 import type { FastifyInstance } from "fastify";
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ascApi, playClient, RELEASE_SECRET_NAMES, SECRETS_BIN, VAULT_NAMESPACE, vaultSecrets } from "../app-stores/clients.js";
 import { CACHE_DIR, REPO_DIR } from "../shared/config.js";
+import { nodeFiles } from "../host/files.js";
 import { systemClock, systemEnvironment } from "../host/system.js";
 import type { Page } from "../shared/page.js";
-import type { MobileSources } from "./build.js";
+import { buildMobile, type MobileSources } from "./build.js";
+import { restartSelf } from "../shared/exec.js";
 import { MobileLive } from "./live.js";
 import type { MobileState } from "./model.js";
 import { realDetachedProcesses, ReleaseRuns } from "./release-run.js";
@@ -26,9 +27,9 @@ export function mobileSources(repoDir: string = REPO_DIR): MobileSources {
  * What the release lane's builds need that launchd's PATH lacks: Gradle's JDK (sdkman's current
  * java) and the Android SDK, both where a login shell on this Mac finds them.
  */
-export function releaseEnvironment(home = homedir(), exists: (path: string) => boolean = existsSync): Record<string, string> {
+export function releaseEnvironment(home: string, exists: (path: string) => boolean, basePath: string): Record<string, string> {
   const env: Record<string, string> = {};
-  const path = [systemEnvironment().PATH ?? ""];
+  const path = [basePath];
   const java = join(home, ".sdkman", "candidates", "java", "current");
   if (exists(java)) {
     env.JAVA_HOME = java;
@@ -40,12 +41,17 @@ export function releaseEnvironment(home = homedir(), exists: (path: string) => b
   return env;
 }
 
+/** The live page over real sources: builds from them, the system clock, SIGTERM to restart. */
+function liveOver(sources: MobileSources): MobileLive {
+  return new MobileLive({ build: () => buildMobile(sources), now: systemClock, restart: restartSelf });
+}
+
 /** The real release runs: scripts/mobile-ship.sh under the vault, its state outside the repository. */
 function mobileReleaseRuns(live: MobileLive): ReleaseRuns {
   return new ReleaseRuns({
     script: join(REPO_DIR, "scripts", "mobile-ship.sh"),
     cwd: REPO_DIR,
-    env: releaseEnvironment(),
+    env: releaseEnvironment(homedir(), (path) => nodeFiles.exists(path), systemEnvironment().PATH ?? ""),
     secrets: { bin: SECRETS_BIN, namespace: VAULT_NAMESPACE, names: RELEASE_SECRET_NAMES },
     stateDir: join(CACHE_DIR, "mobile-release"),
     processes: realDetachedProcesses,
@@ -56,7 +62,7 @@ function mobileReleaseRuns(live: MobileLive): ReleaseRuns {
 
 export function createMobilePage(
   wake: WakeSource,
-  live = new MobileLive(mobileSources()),
+  live = liveOver(mobileSources()),
   unlockVault: () => Promise<void> = vaultSecrets().unlock,
   releases: ReleaseRuns = mobileReleaseRuns(live),
 ): Page<MobileState> & { live: MobileLive } {

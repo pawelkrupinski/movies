@@ -3,7 +3,7 @@
  * adapter for files, so the deploy logic receives a reader and a watcher and a test passes its own.
  */
 import { existsSync, readFileSync, watch } from "node:fs";
-import { copyFile, mkdir, open, readFile, unlink } from "node:fs/promises";
+import { copyFile, mkdir, open, readdir, readFile, unlink } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 /** The text of `path`, or "" when it cannot be read. */
@@ -13,6 +13,15 @@ export function readTextOrEmpty(path: string): string {
   } catch {
     return "";
   }
+}
+
+/** Every file directly in `dir` ending in `suffix`, by name, untrimmed. */
+export async function readTextFilesEnding(dir: string, suffix: string): Promise<Map<string, string>> {
+  const texts = new Map<string, string>();
+  for (const name of await readdir(dir)) {
+    if (name.endsWith(suffix)) texts.set(name, await readFile(join(dir, name), "utf8"));
+  }
+  return texts;
 }
 
 /** Calls `onChange` with each changed path under `dir` (relative to it); returns how to stop watching. */

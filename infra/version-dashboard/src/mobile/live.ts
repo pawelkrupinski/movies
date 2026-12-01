@@ -3,8 +3,8 @@
  * open tab. A request never builds anything.
  */
 import { Store } from "../shared/store.js";
-import { systemClock } from "../host/system.js";
-import { buildMobile, nextBuildDelayMs, type MobileSources } from "./build.js";
+
+import { nextBuildDelayMs } from "./build.js";
 import { allPlatformsNetworkFailed, emptyMobileState, type MobileState, type ReleaseRun } from "./model.js";
 import { describeError } from "../app-stores/network.js";
 
@@ -21,11 +21,11 @@ export const SELF_RESTART_AFTER = 5;
 export const SELF_RESTART_GRACE_MS = 2_000;
 
 export interface MobileLiveOptions {
-  readonly build?: () => Promise<MobileState>;
-  readonly now?: () => number;
+  readonly build: () => Promise<MobileState>;
+  readonly now: () => number;
   /** How the process restarts: SIGTERM, so the server drains running work and exits, and launchd's
    * KeepAlive relaunches it. The process holds no state; a restart costs exactly one build. */
-  readonly restart?: () => void;
+  readonly restart: () => void;
 }
 
 export class MobileLive {
@@ -38,14 +38,10 @@ export class MobileLive {
   private restartScheduled = false;
   private stopped = true;
 
-  constructor(sources: MobileSources | null, options: MobileLiveOptions = {}) {
-    const now = options.now ?? systemClock;
-    this.store = new Store(emptyMobileState(), now);
-    this.build = options.build ?? (() => {
-      if (!sources) throw new Error("no sources to build from");
-      return buildMobile(sources);
-    });
-    this.restart = options.restart ?? (() => process.kill(process.pid, "SIGTERM"));
+  constructor(options: MobileLiveOptions) {
+    this.store = new Store(emptyMobileState(), options.now);
+    this.build = options.build;
+    this.restart = options.restart;
   }
 
   start(): void {

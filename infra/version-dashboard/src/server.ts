@@ -1,6 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { build } from "esbuild";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Autodeploy } from "./autodeploy.js";
 import { autodeploy as autodeployOn, HOST, port, ROOT } from "./shared/config.js";
@@ -8,7 +7,7 @@ import { watchOwnBinary } from "./host/binary-watch.js";
 import { systemClock, systemEnvironment, systemEvery, systemExecutable, systemFileExists } from "./host/system.js";
 import { killRunningCommands as killFleetCommands } from "fleetkit/exec";
 import { killRunningCommands, runCommand } from "./shared/exec.js";
-import { readTextOrEmpty, watchTree } from "./host/files.js";
+import { nodeFiles, readTextOrEmpty, watchTree } from "./host/files.js";
 import { drain, isDraining, runningWork } from "./lifecycle.js";
 import { isLocalHost, isOwnOriginWrite } from "./local-host.js";
 import type { Page } from "./shared/page.js";
@@ -66,10 +65,10 @@ function guardRequests(app: FastifyInstance, listenPort: number): void {
 /** The shared stylesheet and each page's script and stylesheet, built once at start-up. */
 async function serveAssets(app: FastifyInstance, pages: readonly Page<unknown>[]): Promise<void> {
   const assets = new Map<string, { type: string; body: string }>();
-  assets.set("styles.css", { type: "text/css", body: await readFile(join(ROOT, "web", "styles.css"), "utf8") });
+  assets.set("styles.css", { type: "text/css", body: await nodeFiles.readText(join(ROOT, "web", "styles.css")) });
   for (const page of pages) {
     assets.set(`${page.name}.js`, { type: "text/javascript", body: await bundle(page) });
-    if (page.stylesheet) assets.set(`${page.name}.css`, { type: "text/css", body: await readFile(page.stylesheet, "utf8") });
+    if (page.stylesheet) assets.set(`${page.name}.css`, { type: "text/css", body: await nodeFiles.readText(page.stylesheet) });
   }
   app.get<{ Params: { file: string } }>("/assets/:file", async (request, reply) => {
     const asset = assets.get(request.params.file);

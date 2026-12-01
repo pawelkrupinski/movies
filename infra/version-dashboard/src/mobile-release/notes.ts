@@ -6,8 +6,8 @@
  * so a release either brings its own (--notes-dir, one `<locale>.txt` per store locale or per
  * language: `pl.txt` covers Play's pl-PL and the App Store's pl) or ships the generic line below.
  */
-import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { readTextFilesEnding } from "../host/files.js";
 
 const GENERIC: Readonly<Record<string, string>> = {
   pl: "Poprawki błędów i ulepszenia.",
@@ -27,14 +27,18 @@ export function notesFrom(files: ReadonlyMap<string, string>): Notes {
   return (locale) => files.get(locale) ?? files.get(language(locale)) ?? GENERIC[language(locale)] ?? (GENERIC["en"] as string);
 }
 
-/** `<locale>.txt` files out of `dir`, trimmed; an empty file is refused rather than shipped blank. */
-export async function readNotesDir(dir: string): Promise<Map<string, string>> {
+/** Notes per locale out of `<locale>.txt` files' text, trimmed; an empty file is refused rather than shipped blank. */
+export function notesFiles(dir: string, texts: ReadonlyMap<string, string>): Map<string, string> {
   const files = new Map<string, string>();
-  for (const name of await readdir(dir)) {
-    if (!name.endsWith(".txt")) continue;
-    const text = (await readFile(join(dir, name), "utf8")).trim();
+  for (const [name, raw] of texts) {
+    const text = raw.trim();
     if (!text) throw new Error(`${join(dir, name)} is empty`);
     files.set(name.slice(0, -".txt".length), text);
   }
   return files;
+}
+
+/** The notes directory `dir`: read once, then decided by `notesFiles`. */
+export async function readNotesDir(dir: string): Promise<Map<string, string>> {
+  return notesFiles(dir, await readTextFilesEnding(dir, ".txt"));
 }
