@@ -17,7 +17,8 @@ import services.titles.TitleNormalizer
 private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear ?=> FilmCensus, describe: K => String,
                                               cities: Seq[City], clock: Clock) extends Logging {
 
-  // Both guarded by `parts`.
+  // Both changed together, only inside `draining` (a short, IO-free section: the drain derives and sums).
+  private val draining = new tools.Exclusive
   private val parts  = scala.collection.mutable.HashMap.empty[K, FilmCensus]
   private val static = new Array[Long](CensusSubsets.StaticNames.size)
   // The films the cache changed since the last drain, each as it now holds it (`None`: gone).
@@ -30,7 +31,7 @@ private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) =>
 
   /** The census as the films held now give it, against the clock now (read once for the drain: its films' latest
    *  title year and its tally's instant), and whether every film noted since the last drain could be counted. */
-  def drainedReading(): (CensusReading, Boolean) = parts.synchronized {
+  def drainedReading(): (CensusReading, Boolean) = draining {
     val now = clock.instant()
     val whole = drain()(using LatestTitleYear.at(now))
     (CensusReading.tally(parts.valuesIterator, static.toSeq, cities, now), whole)
@@ -38,7 +39,7 @@ private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) =>
 
   /** Derive the part of every film noted since the last drain, in place of its last one. A film whose derivation
    *  throws keeps its last part and stays noted, so the next drain tries it again rather than leaving it wrong until
-   *  its next write. Whether every film derived. Caller holds `parts`. */
+   *  its next write. Whether every film derived. Inside `draining`. */
   private def drain()(using LatestTitleYear): Boolean = dirty.keySet().asScala.toSeq.foldLeft(true) { (whole, key) =>
     Option(dirty.remove(key)).fold(whole) { film =>
       val prior = parts.get(key)

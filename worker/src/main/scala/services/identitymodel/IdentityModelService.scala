@@ -133,21 +133,29 @@ final class IdentityModelService(
    *  venues land in is resolved together, as the fixed `settle` period batched it, and an event alone is taken in within
    *  seconds. Nothing runs between events: there is no period, only the deadlines a drain leaves ([[drainAndReschedule]]).
    *  Called by every event this model queues, and by whoever files what a drain reads (`VenuePageIndex.pageRead`). */
-  def wake(): Unit = wakeAfter(None)
+  def wake(): Unit = scheduleWake(None)
 
-  private val wakeLock = new Object
+  // The wake's due drain and burst start, moved together (a short, IO-free section: a deadline and a schedule call).
+  // tools.Exclusive's shape, on the JDK lock itself: this class's fan-out is frozen.
+  private val wakeLock = new java.util.concurrent.locks.ReentrantLock()
+  private def waking[A](section: => A): A = { wakeLock.lock(); try section finally wakeLock.unlock() }
   private var wakeDue: Option[(java.util.concurrent.ScheduledFuture[?], Long)] = scala.None
   private var burstSince = 0L
   /** A drain at the next event's debounce, or at `at` (a deadline) when that is sooner than any drain already due. */
-  private def wakeAfter(at: Option[java.time.Instant]): Unit = wakeLock.synchronized {
+  private def scheduleWake(at: Option[java.time.Instant]): Unit = {
     val now = clock.millis()
+    waking(wakeAfter(at, now))
+  }
+
+  /** Inside `waking`: the drain due for an event at `now` (or the deadline `at`), scheduled when sooner than any due. */
+  private def wakeAfter(at: Option[java.time.Instant], now: Long): Unit = {
     val due = at.fold {
       if (wakeDue.isEmpty) burstSince = now
       math.min(now + IdentityModelService.Quiet.min(settle).toMillis, burstSince + settle.toMillis)
     }(_.toEpochMilli)
     if (wakeDue.forall { case (_, dueAt) => at.isEmpty || due < dueAt }) {
       wakeDue.foreach(_._1.cancel(false))
-      val run: Runnable = () => { wakeLock.synchronized { wakeDue = scala.None }; drainAndReschedule() }
+      val run: Runnable = () => { waking { wakeDue = scala.None }; drainAndReschedule() }
       wakeDue = scala.util.Try(scheduler.schedule(run, math.max(0L, due - now), TimeUnit.MILLISECONDS)).toOption.map(_ -> due)
     }
   }
@@ -213,7 +221,7 @@ final class IdentityModelService(
     tick()
     val takeUpRetry = if (model.isEmpty) retryAt else scala.None
     val settleRetry = Option.when(settleFailed)(clock.instant().plusMillis(settle.toMillis))
-    (takeUpRetry ++ settleRetry).minOption.foreach(at => wakeAfter(Some(at)))
+    (takeUpRetry ++ settleRetry).minOption.foreach(at => scheduleWake(Some(at)))
   }
   @volatile private var settleFailed = false
 

@@ -33,11 +33,14 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
   /** `page` of `detailGroup` was written to venue_pages: re-read it at the next [[settle]]. */
   def pageRead(detailGroup: String, page: String): Unit = { pending.add((detailGroup, page)); () }
 
-  /** Take in what was announced since the last settle, telling the model of every page whose answer moved. */
-  def settle(): Unit = synchronized {
+  /** Take in what was announced since the last settle, telling the model of every page whose answer moved. One settle
+   *  at a time, on [[settling]]: a caller waits for its own, run after any under way, no monitor held across the reads. */
+  def settle(): Unit = settling.run {
     if (!complete) rescan()
     else if (!pending.isEmpty) rereadPending()
   }
+
+  private val settling = new tools.SerialRunner
 
   /** The whole store scanned again ([[settle]] while the last scan was not complete): every answer it moved announced. */
   private def rescan(): Unit = {
