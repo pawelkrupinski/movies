@@ -1,6 +1,5 @@
 package tools
 
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference, AtomicReferenceArray}
 
 import scala.concurrent.duration.*
@@ -43,7 +42,7 @@ object AdaptiveParallel {
    *  drain it, shrinking on each throttle. */
   private final class Run[A, B](items: Seq[A], workers: Int, backoff: FiniteDuration, maxAttempts: Int,
                                 sleep: FiniteDuration => Unit, isThrottle: Throwable => Boolean, f: A => B) {
-    private val queue     = new ConcurrentLinkedQueue[(Int, Int)]()
+    private val queue     = new java.util.concurrent.LinkedBlockingQueue[(Int, Int)]()
     items.indices.foreach(i => queue.add(i -> 0))
     private val results   = new AtomicReferenceArray[Try[B]](items.size)
     private val allowed   = new AtomicInteger(workers)
@@ -80,8 +79,10 @@ object AdaptiveParallel {
     @scala.annotation.tailrec
     private def work(worker: Int): Unit =
       if (remaining.get != 0 && worker < allowed.get && fatal.get == null) {
-        Option(queue.poll()) match {
-          case None                    => sleep(50.millis)   // another worker holds the rest; one may still come back
+        // Another worker may hold the rest; one may still come back: wait for it on the queue itself, a while at a time
+        // (the loop's checks run between waits), rather than sleeping a fixed interval and looking again.
+        Option(queue.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS)) match {
+          case None                    => ()
           case Some((index, attempts)) => attempt(index, attempts)
         }
         work(worker)

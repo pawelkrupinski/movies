@@ -52,7 +52,10 @@ object WorkerMain extends Logging {
       val shared    = SharedResources.build(process, countries, stopwatch)
       val wirings   = startWirings(process, countries, shared, health)
       // Registered as soon as the countries run, so an exit on a failure below still drains them.
-      Runtime.getRuntime.addShutdownHook(new Thread(() => shutDown(shared, wirings, health, done)))
+      // What the operator endpoints start below and the drain stops first: the /metrics refresh, which must not keep
+      // rendering against wirings being stopped.
+      val endpointStops = new java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
+      Runtime.getRuntime.addShutdownHook(new Thread(() => shutDown(shared, wirings, health, endpointStops, done)))
       // /health is a property of the MACHINE, not of any one country, so it folds
       // across every wiring — see [[WorkerFleet]]. Metrics likewise cover all countries
       // (shared registry, `country` label).
@@ -62,7 +65,7 @@ object WorkerMain extends Logging {
       // Process-wide config (KINOWO_HEAP_DUMP_DIR), so it reads the same on every
       // wiring — one dump dir per machine, not per country.
       val heapDumpDir = wirings.head.heapDumpDirectory
-      addOperatorEndpoints(health, port, shared.metrics, wirings, heapDumpDir)
+      endpointStops.add(addOperatorEndpoints(health, port, shared.metrics, wirings, heapDumpDir))
 
       // Now that the heartbeat + watchdog are running, let /health report real
       // liveness: it goes 503 (and the watchdog restarts the process) only once a
@@ -187,13 +190,15 @@ object WorkerMain extends Logging {
     }
 
   /** /metrics — registered now that every country's queue + metrics are live: one scrape renders the
-   *  shared registry with all countries' series — and the on-demand /heapdump and /profile. */
+   *  shared registry with all countries' series — and the on-demand /heapdump and /profile. What stops /metrics'
+   *  refresh. */
   private def addOperatorEndpoints(health: HttpServer, port: Int, metrics: modules.wiring.WorkerMetrics,
-                                   wirings: Seq[WorkerWiring], heapDumpDir: HeapDumpDirectory): Unit = {
-    addMetricsEndpoint(health, metrics, wirings)
+                                   wirings: Seq[WorkerWiring], heapDumpDir: HeapDumpDirectory): () => Unit = {
+    val stopMetrics = addMetricsEndpoint(health, metrics, wirings)
     logger.info(s"Worker metrics up on :$port/metrics")
     addHeapDumpEndpoint(health, heapDumpDir, (directory, reason) => tools.HeapDumper.dump(directory.value, reason, wirings.head.clock))
     addProfileEndpoint(health, new JfrFlightRecorder(heapDumpDir, clock = wirings.head.clock))
+    stopMetrics
   }
 
   /** The drain's steps in order, each failure logged and the drain going on, whatever a step threw -- a fatal error
@@ -210,13 +215,20 @@ object WorkerMain extends Logging {
 
   /** The SIGTERM drain: the process samplers, then each wiring, then the shared client — last, since each
    *  wiring's `stop()` closed only its own (per-country) resources; the borrowed client is owned here. */
-  private def shutDown(shared: SharedResources, wirings: Seq[WorkerWiring], health: HttpServer, done: CountDownLatch): Unit = {
+  private def shutDown(shared: SharedResources, wirings: Seq[WorkerWiring], health: HttpServer,
+                       endpointStops: java.util.Collection[() => Unit], done: CountDownLatch): Unit = {
     logger.info("Worker received shutdown signal — draining the enrichment cascade…")
+    import scala.jdk.CollectionConverters.*
     drain(
-      ("Metrics stop" -> (() => shared.metrics.stop())) +: // process-level samplers, once
+      (endpointStops.asScala.toSeq.map(stop => "Metrics refresh stop" -> stop) :+
+        ("Metrics stop" -> (() => shared.metrics.stop()))) ++ // process-level samplers, once
         wirings.map(w => "Drain" -> (() => w.stop())) :+
         ("Mongo client close" -> (() => shared.client.foreach(_.close()))))
     health.stop(0)
+    health.getExecutor match {                               // the server leaves its own pool to whoever made it
+      case pool: java.util.concurrent.ExecutorService => pool.shutdownNow(); ()
+      case _                                          => ()
+    }
     done.countDown()
   }
 
@@ -347,8 +359,8 @@ object WorkerMain extends Logging {
    *  block in each worker overlay). Registered on the SAME HttpServer as /health, AFTER
    *  WorkerWiring is up since it reads the live queue + metrics. Served from a
    *  [[services.metrics.worker.MetricsSnapshotCache]] so the scrape never blocks on the
-   *  Mongo reads taskMetrics.scrape performs — see that class for why. */
-  private def addMetricsEndpoint(server: HttpServer, workerMetrics: modules.wiring.WorkerMetrics, wirings: Seq[WorkerWiring]): Unit = {
+   *  Mongo reads taskMetrics.scrape performs — see that class for why. What stops its refresh. */
+  private def addMetricsEndpoint(server: HttpServer, workerMetrics: modules.wiring.WorkerMetrics, wirings: Seq[WorkerWiring]): () => Unit = {
     // Render the exposition OFF the scrape request path. The per-country scrape
     // reads each country's queue depth + staging counts from Mongo (a find + three
     // countDocuments + a full staging scan, each a 10s Await); doing that inside the
@@ -376,6 +388,6 @@ object WorkerMain extends Logging {
         respond(exchange, 200, body)
       }
     })
-    ()
+    () => snapshot.stop()
   }
 }

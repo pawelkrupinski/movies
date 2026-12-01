@@ -152,10 +152,9 @@ class CinemaContentCensus(
     override protected def storeBarren(cinema: models.Cinema, city: Option[String], attempt: BarrenAttempt): Unit = {
       super.storeBarren(cinema, city, attempt)
       // A venue not held yet is left to the read: its content stamp is the archive's to say.
-      stamps.computeIfPresent(cinema.displayName, (_, held) => {
-        moved.add(cinema.displayName)
-        if (held.lastContentAt.exists(_.isAfter(attempt.at))) held else held.copy(noScheduleListed = attempt.noScheduleListed)
-      })
+      val kept = stamps.computeIfPresent(cinema.displayName, (_, held) =>
+        if (held.lastContentAt.exists(_.isAfter(attempt.at))) held else held.copy(noScheduleListed = attempt.noScheduleListed))
+      if (kept != null) moved.add(cinema.displayName)   // noted after the update, never inside its remapping
       ()
     }
   }
