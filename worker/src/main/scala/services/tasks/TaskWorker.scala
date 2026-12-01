@@ -4,7 +4,6 @@ import java.net.InetAddress
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 
-import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
@@ -107,13 +106,14 @@ class TaskWorker(
   private val inFlight = new java.util.concurrent.ConcurrentHashMap[String, Task]()
   // Set by `stop()` alone: a worker driven without `start()` (a test's `claimAndRun`) is not stopping.
   @volatile private var stopping = false
-  private val workers:  mutable.Buffer[Thread] = mutable.Buffer.empty
+  // Written by `start()`, read by `stop()` on another thread: both published through concurrent holders.
+  private val workers = new java.util.concurrent.CopyOnWriteArrayList[Thread]()
   // Decouples the change-stream producer from the worker threads: producers ring,
   // idle workers park on it. Carries no task — the claim is still the source of
   // truth.
   private val doorbell: TaskDoorbell           = new TaskDoorbell(stopwatch)
   // Handle to the queue's new-task push; closed on stop().
-  private var watchHandle: Option[AutoCloseable] = None
+  @volatile private var watchHandle: Option[AutoCloseable] = None
 
   def start(): Unit = {
     running.set(true)
@@ -127,7 +127,7 @@ class TaskWorker(
       val t  = new Thread(() => runLoop(id), s"task-worker-$i")
       t.setDaemon(true)
       t.start()
-      workers += t
+      workers.add(t)
     }
     logger.info(s"TaskWorker started (${poolSize.value} worker(s) $baseId-0..${poolSize.value - 1}, ${dispatch.handlerCount} handler(s), push=${watchHandle.isDefined}, idle-backstop ${idleBackstop.value.toSeconds}s, reap ${leases.interval.value.toSeconds}s).")
   }
@@ -213,10 +213,11 @@ class TaskWorker(
     watchHandle.foreach(h => Try(h.close()))
     leases.stop()                  // the reap, and every hold's pending ring with it
     doorbell.ringAll()             // wake every parked worker so it sees running=false
-    workers.foreach(_.interrupt()) // break any in-flight retryBackoff sleep or fetch
+    workers.asScala.foreach(_.interrupt()) // break any in-flight retryBackoff sleep or fetch
     val waited = stopwatch.start()
-    workers.foreach(t => Try(t.join((stopGrace - waited.elapsed).toMillis.max(1L))))
-    val held = inFlight.asScala.toSeq
+    workers.asScala.foreach(t => Try(t.join((stopGrace - waited.elapsed).toMillis.max(1L))))
+    // A task is handed back only by whoever takes it out of `inFlight`: a handler that returned meanwhile took its own.
+    val held = inFlight.asScala.toSeq.filter { case (workerId, task) => inFlight.remove(workerId, task) }
     held.foreach { case (workerId, task) =>
       Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = true))
     }
@@ -328,29 +329,59 @@ object TaskWorker {
  * wakes everyone.
  */
 private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
-  private val lock = new Object
-  private var gen  = 0L
+  import TaskDoorbell.Waiter
+  private val gen     = new java.util.concurrent.atomic.AtomicLong(0L)
+  // The parked workers, oldest first. A waiter joins BEFORE it reads the generation, and a ring moves the generation
+  // BEFORE it looks for a waiter: a ring the waiter's read missed therefore finds it here, and none is lost.
+  private val waiters = new java.util.concurrent.ConcurrentLinkedQueue[Waiter]()
 
   /** The current ring count; snapshot it before a claim, pass to `awaitSince`. */
-  def generation: Long = lock.synchronized(gen)
+  def generation: Long = gen.get()
 
   /** Wake ONE parked worker and advance the generation (the baton hands off to the
    *  next as each claim succeeds — see the class doc). */
-  def ring(): Unit = lock.synchronized { gen += 1L; lock.notify() }
+  def ring(): Unit = { gen.incrementAndGet(); wakeOne(); () }
 
   /** Wake EVERY parked worker (shutdown only — so all see `running=false`). */
-  def ringAll(): Unit = lock.synchronized { gen += 1L; lock.notifyAll() }
+  def ringAll(): Unit = { gen.incrementAndGet(); while (wakeOne()) () }
+
+  /** The oldest waiter still parked, woken; false when none is. A waiter that gave up (its backstop ran out) is
+   *  passed over: the ring goes to one still waiting. */
+  private def wakeOne(): Boolean = {
+    var woke   = false
+    var waiter = waiters.poll()
+    while (!woke && waiter != null) {
+      woke = waiter.wake()
+      if (!woke) waiter = waiters.poll()
+    }
+    woke
+  }
 
   /** Park until `generation` moves past `since`, or `timeoutMs` elapses
    *  (whichever first). Interrupt-safe so `stop()` can break it. */
-  def awaitSince(since: Long, timeoutMs: Long): Unit = lock.synchronized {
-    val deadline  = stopwatch.nanoTime() + timeoutMs * 1000000L
-    var remaining = timeoutMs
-    try
-      while (gen <= since && remaining > 0L) {
-        lock.wait(remaining)
+  def awaitSince(since: Long, timeoutMs: Long): Unit = {
+    val waiter = new Waiter
+    waiters.add(waiter)
+    try {
+      val deadline  = stopwatch.nanoTime() + timeoutMs * 1000000L
+      var remaining = timeoutMs
+      while (gen.get() <= since && remaining > 0L && !waiter.awaited(remaining))
         remaining = (deadline - stopwatch.nanoTime()) / 1000000L
-      }
-    catch { case _: InterruptedException => Thread.currentThread().interrupt() }
+    } catch { case _: InterruptedException => Thread.currentThread().interrupt() }
+    finally if (waiter.giveUp()) { waiters.remove(waiter); () }
+  }
+}
+
+private[tasks] object TaskDoorbell {
+  /** One parked worker: woken by a ring at most once, or given up on its own -- whichever claims it first. */
+  private[tasks] final class Waiter {
+    private val claimed = new java.util.concurrent.atomic.AtomicBoolean(false)
+    private val woken   = new java.util.concurrent.CountDownLatch(1)
+    /** A ring's claim: true when this waiter was still parked, and is now woken. */
+    def wake(): Boolean = claimed.compareAndSet(false, true) && { woken.countDown(); true }
+    /** The waiter's own claim as it leaves: true when no ring woke it (it leaves the queue itself). */
+    def giveUp(): Boolean = claimed.compareAndSet(false, true)
+    /** Wait up to `millis` for a ring: whether one woke it. */
+    def awaited(millis: Long): Boolean = woken.await(millis, java.util.concurrent.TimeUnit.MILLISECONDS)
   }
 }
