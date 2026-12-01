@@ -30,6 +30,14 @@ final case class ProjectionTick(resolution: Option[Resolution], plan: Option[Pro
   def atRest: Boolean = refused.isEmpty && wroteNothing && !backlog
 }
 
+object ProjectionTick {
+  /** `projection`'s tick, saying what it allocated on the thread that ran it (`allocatedBytes`). */
+  def measured(projection: => ProjectionTick): ProjectionTick = {
+    val (tick, allocated) = tools.ThreadAllocation.of(projection)
+    tick.copy(allocatedBytes = allocated)
+  }
+}
+
 /** One step of a projection: how long it took and what it allocated on the projecting thread (the
  *  details and writes it fans out allocate on their pools' threads, which this does not count). */
 final case class ProjectionPhase(name: String, seconds: Double, allocatedBytes: Long) {
@@ -190,11 +198,10 @@ final class IdentityProjection(
   /** One projection — of the corpus `whole` when asked, as the hourly reconciliation is, else of what moved. Throws only
    *  what reading its inputs throws. */
   def tick(whole: Boolean = false): ProjectionTick = projecting {
-    val (projected, allocated) = tools.ThreadAllocation.of {
+    ProjectionTick.measured {
       started = true
       project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
     }
-    projected.copy(allocatedBytes = allocated)
   }
 
   /** Whether a periodic projection has been asked for yet: until then, the boot's — of the whole corpus — waits its turn. */
