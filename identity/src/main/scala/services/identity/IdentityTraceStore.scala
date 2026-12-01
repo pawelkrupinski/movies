@@ -156,11 +156,10 @@ private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator
   // writer's queue holds at most a drain and the flushes' markers.
   private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)
 
-  def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = {
-    // Closed: a drain racing the stop keeps nothing, and builds nothing.
-    val handed = held.modify(w => if (w.closed) (w, false) else (w.handed(gone, added), true))
-    if (handed && scheduled.compareAndSet(false, true)) writer.execute(() => drain())
-  }
+  def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = if (held.modify(_.handedOver(gone, added))) wake()
+
+  /** A drain queued on the writer, unless one is queued or running already. */
+  private def wake(): Unit = if (scheduled.compareAndSet(false, true)) writer.execute(() => drain())
 
   /** How many families' traces wait to be built and written. */
   def waiting: Int = held.get.pending.size
@@ -209,6 +208,9 @@ private[identity] object CoalescedTraceWrites {
       val kept = pending -- gone
       copy(removed = removed ++ gone, pending = added.foldLeft(kept)((p, family) => p.updated(family.family, family.build)))
     }
+    /** [[handed]], and whether it was taken: closed, a drain racing the stop keeps nothing, and builds nothing. */
+    def handedOver(gone: Set[String], added: Seq[FamilyTraces]): (Waiting, Boolean) =
+      if (closed) (this, false) else (handed(gone, added), true)
     /** Nothing waiting: what a drain leaves when it takes everything. */
     def taken: Waiting = copy(removed = Set.empty, pending = scala.collection.immutable.VectorMap.empty)
   }
