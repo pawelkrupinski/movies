@@ -86,8 +86,8 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
   private def clashes(document: BsonDocument): Boolean =
     unique.exists(field => Option(document.get(field)).exists(v => held.values.asScala.exists(other => Option(read(other).get(field)).contains(v))))
 
-  // A ReentrantLock because no atomic structure holds this invariant: a unique index is a check of EVERY held document
-  // followed by a put, which two racing batches must not interleave. Every other write is one atomic map call.
+  // A ReentrantLock, the one place no j.u.c. structure fits: a unique index is a scan of every held document then a put into
+  // the skip list, and every other write path (take, delete, expiry) would have to keep a side index of claims in step.
   private val uniqueness = new java.util.concurrent.locks.ReentrantLock()
 
   def insertAll(documents: Seq[BsonDocument]): Int = {
