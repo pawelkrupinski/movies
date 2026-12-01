@@ -21,6 +21,8 @@ class IntegrationToolCommandLinesSpec extends AnyFlatSpec with Matchers {
     an[tools.CommandLine.InvalidArguments] should be thrownBy
       IdentityUnifiedDataset.commandLine.parse(Nil).toOption.get.requiredPath("out")
     ModelTakeCorrectionCost.commandLine.parse(Seq("--answer", "d")).isLeft shouldBe true
+    AgreementSearchFilingCost.commandLine.parse(Seq("--country", "de")).toOption.get.requiredInt("ticks") shouldBe 30
+    AgreementSearchFilingCost.commandLine.parse(Seq("--country")).isLeft shouldBe true
   }
 
   "the decoration and take-answer tools" should "read their options and defaults, and refuse a flag left without its value" in {

@@ -55,12 +55,13 @@ object ProdLookupInputs {
   val ReadTimeout: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(5, "minutes")
 
   /** The worker's lookups over `docs` and `pages` (`WorkerWiring.cutoverLookups`): the TMDB store's answers, venue_pages
-   *  for a listing's detail, and on a gap the question memory over `docs` deciding whether `live` is asked. */
+   *  for a listing's detail, and on a gap the question memory over `docs` deciding whether `live` is asked. Every store
+   *  document a question reads filed with `reads` (the live agreement stage's index: `AgreementWiring.agreementSearchFilings`). */
   def lookups(docs: TmdbDocuments, pages: Seq[BsonDocument], enrichers: Seq[services.cinemas.common.DetailEnricher], live: IdentityLookups,
-              country: Country, clock: Clock): IdentityLookups = {
+              country: Country, clock: Clock, reads: ObservationReads = ObservationReads.Untracked): IdentityLookups = {
     val language = country.language.toLanguageTag
     val details  = new VenueDetailLookups(VenuePageDetails.of(enrichers, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
-    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, ObservationReads.Untracked), live,
+    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, reads), live,
       LiveAsks.remembered(new QuestionMemory(docs, language, clock)))
   }
 

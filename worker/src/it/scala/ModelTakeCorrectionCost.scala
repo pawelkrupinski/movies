@@ -86,8 +86,6 @@ object ModelTakeCorrectionCost {
       def first(): Unit = inputs.indices.foreach { i =>
         stageOf(i, new InMemoryAgreementVerdicts).apply(resolutionOf(i, true), inputs(i)._6.get, inputs(i)._2.version) }
       val os  = java.lang.management.ManagementFactory.getOperatingSystemMXBean.asInstanceOf[com.sun.management.OperatingSystemMXBean]
-      val rt  = Runtime.getRuntime
-      def used(): Long = { (1 to 3).foreach(_ => System.gc()); rt.totalMemory - rt.freeMemory }
       def measured(run: => Unit): (Long, Long, Long) = {
         System.gc()
         var allocated = 0L
@@ -105,16 +103,13 @@ object ModelTakeCorrectionCost {
         // a warm apply: the same decisions, one answer filed elsewhere since (under an agreement id no verdict reads)
         val warms = (1 to 5).map { n => measured(inputs.indices.foreach { i =>
           inputs(i)._2.noteFiled(FamilyAnswerStore.questionId(services.identity.vocabulary.VoterFamily.values.head, s"cost|$n")); stages(i).apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version) }) }
-        val before = used()
-        val held   = cold(correcting)
-        val after  = used()
-        java.lang.ref.Reference.reachabilityFence(held)
+        val (held, heldBytes) = tools.costs.HeapMeter.retained(cold(correcting))
         java.lang.ref.Reference.reachabilityFence(stages)
         val taken = held.zipWithIndex.map { case (stage, i) => stage.apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version) }
         def of(basis: ResolverDecision.Basis) = taken.map(_.decisions.count(_.basis == basis)).sum
         println(f"cost\t${if (correcting) "correcting" else "as it was"}\tcold cpu ${median(colds.map(_._1)) / 1e6}%.0f ms alloc ${median(colds.map(_._2)) / 1e6}%.1f MB" +
           f" wall ${median(colds.map(_._3)) / 1e6}%.0f ms\twarm cpu ${median(warms.map(_._1)) / 1e6}%.0f ms alloc ${median(warms.map(_._2)) / 1e6}%.1f MB" +
-          f" wall ${median(warms.map(_._3)) / 1e6}%.0f ms\theld by the stages ${(after - before) / 1e6}%.2f MB" +
+          f" wall ${median(warms.map(_._3)) / 1e6}%.0f ms\theld by the stages ${heldBytes / 1e6}%.2f MB" +
           s"\twithdrawn ${of(ResolverDecision.Basis.Withdrawn)} corrected ${of(ResolverDecision.Basis.Corrected)}")
       }
     } finally storages.foreach(s => scala.util.Try(s.close()))
