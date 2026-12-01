@@ -27,7 +27,6 @@ mixed	common/src/main/scala/services/movies/MovieRepository.scala:KeyAddressedMo
 mixed	common/src/main/scala/services/movies/MovieRepository.scala:KeyAddressedMovieWrites.upsert	6
 mixed	common/src/main/scala/services/movies/MovieRepositoryReader.scala:MovieRepositoryReader.foreachPage	4
 mixed	common/src/main/scala/services/movies/MovieRepositoryReader.scala:MovieRepositoryReader.holdsId	4
-mixed	common/src/main/scala/services/movies/MovieSideStitch.scala:MovieSideStitch.decode	5
 mixed	common/src/main/scala/services/movies/ScreeningsSplit.scala:ScreeningsSplit.applyFilm	4
 mixed	common/src/main/scala/services/movies/ScreeningsSplit.scala:ScreeningsWrites.applyTo	4
 mixed	common/src/main/scala/services/movies/SideChangeCursor.scala:SideChangeCursor.applyChange	4
@@ -37,7 +36,7 @@ mixed	common/src/main/scala/services/movies/SlotKeyed.scala:SlotKeyed.rowWritten
 mixed	common/src/main/scala/services/movies/SlotsRepository.scala:SlotsRepository.applyFilm	4
 mixed	common/src/main/scala/services/movies/StitchedCorpusScan.scala:StitchedCorpusScan.scanStitched	3
 mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.twinlessScreenings	6
-mixed	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	7
+mixed	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	6
 mixed	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.checkpointUnavailable	3
 mixed	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.coldRetryTick	5
 mixed	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.open	3

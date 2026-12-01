@@ -60,4 +60,20 @@ class MoviesUpsertSpec extends AnyFlatSpec with Matchers {
       StoredMovieDto.fromDomain(id, id, record.copy(data = stripped(record.data)), now)
     plan(Success(None)).document shouldBe StoredMovieDto.fromDomain(id, id, record, now)
   }
+
+  "the pre-check's gate" should "fail the upsert whole on an unreadable check, refuse a held identity, and clear the rest" in {
+    val broken = new RuntimeException("unreadable")
+    UpsertGate.of(Failure(broken)) shouldBe UpsertGate.Unknown(broken)
+    UpsertGate.of(Success(true)) shouldBe UpsertGate.Held
+    UpsertGate.of(Success(false)) shouldBe UpsertGate.Clear
+  }
+
+  "the replace's landing" should "land on success, hold on a duplicate key, and pass any other failure on" in {
+    val duplicate = new RuntimeException("E11000")
+    val other     = new RuntimeException("timeout")
+    val isDuplicate = (e: Throwable) => e eq duplicate
+    UpsertLanding.of(Success(()), isDuplicate) shouldBe Success(UpsertLanding.Landed)
+    UpsertLanding.of(Failure(duplicate), isDuplicate) shouldBe Success(UpsertLanding.Held("E11000"))
+    UpsertLanding.of(Failure(other), isDuplicate) shouldBe Failure(other)
+  }
 }

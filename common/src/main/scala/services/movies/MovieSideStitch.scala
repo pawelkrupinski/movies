@@ -92,21 +92,14 @@ final class MovieSideStitch(
    *  film has. Declining to produce a record costs one missed re-projection, which the
    *  film's next write repeats; producing an empty one empties a live film off the site.
    *  `withShowtimes = false` skips the `screenings` read entirely: the slots-only row. */
-  def decode(dto: StoredMovieDto, withShowtimes: Boolean = true)(using LatestTitleYear): Option[StoredMovieRecord] =
-    MovieSideStitch.read(slots)(_.findForFilmChecked(dto._id)) match {
-      case None =>
-        logger.warn(s"MovieRepository: skipping ${dto._id} — its movie_slots read failed, and serving the row " +
-          "without them would present a live film as having no cinemas.")
-        None
-      case Some(storedSlots) =>
-        MovieSideStitch.read(screenings.filter(_ => withShowtimes))(_.findForFilmChecked(dto._id)) match {
-          case None =>
-            logger.warn(s"MovieRepository: skipping ${dto._id} — its screenings read failed, and serving the row " +
-              "without them would present a live film as having no showtimes.")
-            None
-          case Some(storedShowtimes) => Some(row(StoredMovieDto.toDomain(dto, normalizer), storedShowtimes, storedSlots))
-        }
-    }
+  def decode(dto: StoredMovieDto, withShowtimes: Boolean = true)(using LatestTitleYear): Option[StoredMovieRecord] = {
+    val storedSlots = MovieSideStitch.read(slots)(_.findForFilmChecked(dto._id))
+    // Only read once the slots were: a failed slot read skips the row whatever the showtimes say.
+    val read = MovieSideStitch.SideRead(storedSlots,
+      storedSlots.flatMap(_ => MovieSideStitch.read(screenings.filter(_ => withShowtimes))(_.findForFilmChecked(dto._id))))
+    read.skipReason(dto._id).foreach(logger.warn(_))
+    read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
+  }
 
   /** The slot rows of the films `ids`, by film — None when the read failed. */
   def slotRowsOf(ids: Set[String]): Option[Map[String, Map[String, SourceData]]] =
@@ -122,6 +115,21 @@ final class MovieSideStitch(
 }
 
 object MovieSideStitch {
+
+  /** What the two side reads of one film's decode answered (`None`: that read failed, or was never made after the first
+   *  one did): whether the row can be made whole, and if not why it is skipped. */
+  final case class SideRead(slots: Option[Map[String, SourceData]], showtimes: Option[Map[String, Seq[Showtime]]]) {
+    def both: Option[(Map[String, SourceData], Map[String, Seq[Showtime]])] = slots.zip(showtimes)
+
+    def skipReason(filmId: String): Option[String] =
+      if (slots.isEmpty)
+        Some(s"MovieRepository: skipping $filmId — its movie_slots read failed, and serving the row " +
+          "without them would present a live film as having no cinemas.")
+      else if (showtimes.isEmpty)
+        Some(s"MovieRepository: skipping $filmId — its screenings read failed, and serving the row " +
+          "without them would present a live film as having no showtimes.")
+      else None
+  }
 
   /** The film's slots at `cinemas` stitched from those venues' `slotRows` and `showtimeRows` ([[VenueSlots]]). None
    *  when a showtimes row has no slot row beside it (a whole-film read would take that slot from the `movies`
