@@ -55,4 +55,17 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     Seq(filer, later).foreach(query => reads.forget(Question.Candidate(query)))
     reads.keys shouldBe 0
   }
+
+  "a question reading a key it already read" should "file nothing, allocating nothing" in {
+    // every store read of a model passes through `read`: a re-read of a held key is most of them, and what it built
+    // (an option, three closures, a copy of the question's keys) was noise enough to cross the index's heap budget
+    // (SearchFilingShadowSpec, Main #3158 and #3162: 14.06 MB of 14.00)
+    val reads = new ObservationReads
+    val bytes = reads.asking(Question.Candidate(CandidateQuery.Title("lalka"))) {
+      reads.read("tmdb_films:603")
+      tools.costs.AllocationMeter.median(warmups = 3, runs = 5)((1 to 10000).foreach(_ => reads.read("tmdb_films:603")))
+    }
+    bytes should be < 10000L
+    reads.keys shouldBe 1
+  }
 }

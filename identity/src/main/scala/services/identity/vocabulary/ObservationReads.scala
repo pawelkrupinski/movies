@@ -35,12 +35,22 @@ class ObservationReads {
     try body finally asking.set(outer)
   }
 
-  /** The store read `key` for the question this thread is asking, if any. */
-  def read(key: String): Unit = asking.get.foreach { question => synchronized {
-    val held = readers.getOrElseUpdate(key, new ObservationReads.Readers(key))
+  /** The store read `key` for the question this thread is asking, if any. Every store read of a model passes here, so
+   *  it builds no closure or option of its own, only the entries it files, and a key its question already read files
+   *  nothing (`SearchFilingShadowSpec`'s heap budget). */
+  def read(key: String): Unit = {
+    val question = asking.get
+    if (question.isDefined) filed(question.get, key)
+  }
+
+  private def filed(question: Question, key: String): Unit = synchronized {
+    val known = readers.getOrElse(key, null)
+    val held  = if (known != null) known else { val fresh = new ObservationReads.Readers(key); readers.update(key, fresh); fresh }
     held.questions += question
-    keysOf.updateWith(question)(asked => Some(asked.fold(Asked(0L, Set(held.key)))(asked => asked.copy(keys = asked.keys + held.key))))
-  } }
+    val asked = keysOf.getOrElse(question, null)
+    if (asked == null) keysOf.update(question, Asked(0L, Set(held.key)))
+    else if (!asked.keys.contains(held.key)) keysOf.update(question, asked.copy(keys = asked.keys + held.key))
+  }
 
   /** Drop what `question` read: it is being asked anew. */
   def forget(question: Question): Unit = synchronized {
