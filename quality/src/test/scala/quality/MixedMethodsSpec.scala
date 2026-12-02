@@ -182,6 +182,71 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.clockReads(measured, Seq(23, 24).map(site)) shouldBe empty
   }
 
+  /** The repeated-read shapes: a source whose lines marked `// <name>` hold the reads of a repository's `find` or `list`. */
+  private val repeatPath = "worker/src/main/scala/a/Repeats.scala"
+  private val repeatSource =
+    """package a
+      |
+      |final class Repeats(repo: Repo) {
+      |  def twice(id: Int): Unit = {
+      |    repo.find(id) // twice first
+      |    repo.find(id) // twice second
+      |  }
+      |  def different(id: Int): Unit = {
+      |    repo.find(id) // different find
+      |    repo.list() // different list
+      |  }
+      |  def retry(id: Int): Unit = {
+      |    repo.find(id) // retry first
+      |    repo.find(id) // reread: the compare-and-set lost, so the winner is fetched again
+      |  }
+      |  def paging(): Unit = {
+      |    var page = 0
+      |    while (page < 3) { repo.list(); page += 1 } // paging
+      |  }
+      |  def outer(id: Int): Unit = {
+      |    repo.find(id) // outer own
+      |    inner(id) // outer calls
+      |  }
+      |  def inner(id: Int): Unit = repo.find(id) // inner own
+      |  def writes(id: Int): Unit = {
+      |    repo.update(id) // writes first
+      |    repo.update(id) // writes second
+      |  }
+      |}
+      |""".stripMargin
+  private def repeatLine(name: String): Int = repeatSource.linesIterator.indexWhere(_.endsWith("// " + name)) + 1
+  private def access(name: String, method: String, entry: String, reaches: String = "") =
+    MixedMethods.Site(repeatPath, repeatLine(name), s"a.Repeats#$method", if (reaches.isEmpty) s"$entry -> com.mongodb.X#y" else reaches, entry)
+  private def repeats(sites: MixedMethods.Site*): Seq[(String, Int)] =
+    MixedMethods.repeatReads(QualityReport.measure(Seq(QualityReport.SourceFile(repeatPath, repeatSource))), sites,
+      MixedMethods.rereadLines(repeatPath, repeatSource))
+  private val find = "a.MongoRepo#find"
+
+  "a repeated read" should "be one row at the root of a chain fetching one source twice; two different reads none" in {
+    repeats(access("twice first", "twice", find), access("twice second", "twice", find)) shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+    repeats(access("different find", "different", find), access("different list", "different", "a.MongoRepo#list")) shouldBe empty
+  }
+
+  it should "reach through a callee: one row at the caller, none for the callee" in {
+    repeats(access("outer own", "outer", find), access("outer calls", "outer", find, s"a.Repeats#inner -> $find -> com.mongodb.X#y"),
+      access("inner own", "inner", find)) shouldBe Seq(s"$repeatPath:Repeats.outer" -> 2)
+  }
+
+  it should "leave out a line marked `// reread: <why>` (a compare-and-set retry), a paging loop's one line and writes" in {
+    repeats(access("retry first", "retry", find), access("retry second", "retry", find)) shouldBe empty
+    repeats(access("paging", "paging", "a.MongoRepo#list")) shouldBe empty
+    repeats(access("writes first", "writes", "a.MongoRepo#update"), access("writes second", "writes", "a.MongoRepo#update")) shouldBe empty
+    MixedMethods.repeatReadRows(Seq("k" -> 2)) shouldBe Seq("limit\trepeat-reads\t1", "repeat-reads\tk\t2")
+  }
+
+  it should "be read from the sites file's fifth column, and leave the clock to clock-reads" in {
+    MixedMethods.sites(Seq(s"$repeatPath\t5\ta.X#m\ta.R#find -> java.nio.file.Files#readAllBytes\ta.R#find")) shouldBe
+      Seq(MixedMethods.Site(repeatPath, 5, "a.X#m", "a.R#find -> java.nio.file.Files#readAllBytes", "a.R#find"))
+    MixedMethods.readsSource(MixedMethods.Site(repeatPath, 5, "m", "a.Clocks#now -> java.time.Clock#instant", "a.Clocks#now")) shouldBe false
+    MixedMethods.readsSource(MixedMethods.Site(repeatPath, 5, "m", "java.lang.System#getenv", "java.lang.System#getenv")) shouldBe true
+  }
+
   /** The dispatch shapes: a source whose lines marked `// <name>` hold the sites. */
   private val dispatchPath = "worker/src/main/scala/a/Dispatcher.scala"
   private val dispatchSource =

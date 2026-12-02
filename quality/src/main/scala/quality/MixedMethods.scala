@@ -19,11 +19,20 @@ package quality
  * The unit is the CALL CHAIN ([[clockReads]]): the reads a method makes itself and through every method it calls, a read
  * reached twice counted once, one row at the chain's root. A site records only the shortest path through its call (one
  * implementation of a virtual call, not every override), so a chain's reads can be undercounted, never over.
+ *
+ * THE REPEATED READ (CLAUDE.md, "Read once": anything stateful fetched twice in one unit of work): the same chain rule over
+ * the sites that READ a source ([[readsSource]]: the entry's name is a find, get, read, load, fetch, list, count ...), the
+ * source being a site's entry (the first adapter method on its path: `MongoMovieRepository#find`). A chain reaching one
+ * entry on two source lines is a `repeat-reads` row at its root; a loop's one line is one read (a paging loop), and a
+ * deliberate second read -- a read-your-write check, a compare-and-set retry -- carries `// reread: <why>` on its line.
+ * The same entry with other arguments (`find(a)`, `find(b)`) counts: the measure sees the method, never the values.
  */
 object MixedMethods {
 
-  /** One effect site: `path:line`, the class file method making the call, and how it reaches IO. */
-  final case class Site(path: String, line: Int, method: String, reaches: String)
+  /** One effect site: `path:line`, the class file method making the call, how it reaches IO, and its ENTRY -- the source
+   *  it reads or writes: the first adapter method on its path (`a.MongoRepo#find`), else the last production method
+   *  before the IO call, else the IO call itself; empty in a file written before the entry column. */
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "")
 
   /** A mixed method: its key, where it starts, its cyclomatic complexity and the first effect site it holds. */
   final case class Mixed(key: String, path: String, line: Int, cyclomatic: Int, site: Site) {
@@ -32,8 +41,8 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[Site] =
-    lines.filter(_.nonEmpty).map(_.split("\t", 4)).collect {
-      case Array(path, line, method, reaches) if line.forall(_.isDigit) && line.nonEmpty => Site(path, line.toInt, method, reaches)
+    lines.filter(_.nonEmpty).map(_.split("\t", 5)).collect {
+      case Array(path, line, method, reaches, rest @ _*) if line.forall(_.isDigit) && line.nonEmpty => Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""))
     }
 
   /** The `mixed-cyclomatic` limit of the design rules table's lines (`limit<TAB>mixed-cyclomatic<TAB><n><TAB>...`). */
@@ -79,10 +88,13 @@ object MixedMethods {
     ClockReads.contains(io) || io.startsWith("java.time.") && io.endsWith("#now")
   }
 
-  /** A node's own reads and its callees: the clock reads a method makes itself (a leaf per site line) or through a callee
-   *  with no site of its own (a by-name body a constructor keeps: a leaf per callee and clock call), and the methods whose
+  /** One read of a chain: where (`id`, a source line or a callee's IO call) and of what (`source`: the clock, or a read's entry). */
+  private final case class Leaf(id: String, source: String)
+
+  /** A node's own reads and its callees: the reads a method makes itself (a leaf per site line) or through a callee
+   *  with no site of its own (a by-name body a constructor keeps: a leaf per callee and IO call), and the methods whose
    *  reads it reaches. */
-  private final case class Chain(leaves: Set[String], callees: Set[String])
+  private final case class Chain(leaves: Set[Leaf], callees: Set[String])
 
   /** The `owner#name` of a class file method without the lambda suffix (`run$$anonfun$1` is `run`'s own code). */
   private def lambdaless(method: String): String = {
@@ -97,20 +109,48 @@ object MixedMethods {
    *  cycle counts once. A chain of 2 or more reads is ONE row, at its root: the topmost method with no caller whose own
    *  reads are 2 or more (a cycle's least key); a callee under it, and a caller with one read, is none. A `main` is a
    *  composition root, left out. */
-  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] = {
-    val reads: Seq[(Site, String)] = sites.groupBy(s => (s.path, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(readsClock).flatMap { site =>
+  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
+    chainRoots(measured, sites, readsClock, _ => "", s => (s.path, s.line), _.size, byLine = false)
+
+  /** The method-name prefixes of a READ entry point (a find, a load, a count ...): a call that returns the source's state. */
+  private val ReadNames = Seq("find", "get", "read", "load", "fetch", "list", "count", "exists", "lookup", "lines", "is", "has")
+
+  /** Whether a site reads a source that can change meanwhile: its entry's name is a read's, and it is no clock read. */
+  def readsSource(site: Site): Boolean = {
+    val name = site.entry.substring(site.entry.indexOf('#') + 1).stripSuffix("()")
+    site.entry.nonEmpty && !readsClock(site) && ReadNames.exists(name.startsWith)
+  }
+
+  /** The lines carrying a `// reread: <why>` marker (or just under one): a deliberate second read -- a read-your-write
+   *  check after our own write, a compare-and-set retry's refetch -- whose sites are no repeat. */
+  def rereadLines(path: String, text: String): Set[(String, Int)] =
+    text.linesIterator.zipWithIndex.collect { case (l, i) if "//\\s*reread:\\s*\\S".r.findFirstIn(l).isDefined => Seq(i + 1, i + 2) }.flatten.map(path -> _).toSet
+
+  /** Every CALL CHAIN fetching one source twice, by the key of its root, with how many of its reads repeat (CLAUDE.md,
+   *  "Read once"): the chain rule of [[clockReads]] over the sites that read ([[readsSource]]), a source being a site's
+   *  entry -- the same adapter method reached on two source lines (a loop's one line is one read: a paging loop); a site
+   *  on a line marked `// reread: <why>` ([[rereadLines]]) is left out. */
+  def repeatReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
+    chainRoots(measured, sites.filterNot(s => allowed((s.path, s.line))), readsSource, _.entry, s => (s.path, s.line, s.entry),
+      leaves => leaves.groupBy(_.source).values.map(_.size).filter(_ >= 2).sum, byLine = true)
+
+  /** The chain rule: the roots of the call chains whose reads weigh 2 or more, with the weight. A read through a callee with
+   *  no site of its own is one per source line when `byLine` (two calls of one port are two fetches), else one per callee. */
+  private def chainRoots(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], picked: Site => Boolean, source: Site => String,
+                         perLine: Site => Any, weight: Set[Leaf] => Int, byLine: Boolean): Seq[(String, Int)] = {
+    val reads: Seq[(Site, String)] = sites.groupBy(perLine).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(picked).flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
         .minByOption(_.method.lines).filter(_.method.name != "main").map(m => site -> m.key)
     }
     val holders: Map[String, Set[String]] = reads.groupBy(r => lambdaless(r._1.method)).map { case (method, rs) => method -> rs.map(_._2).toSet }
     val chains: Map[String, Chain] = reads.groupBy(_._2).map { case (key, rs) =>
       val steps = rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq }
-      val leaves = steps.collect { case (site, Seq(_)) => s"$key@${site.line}" } ++
-        steps.collect { case (_, Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) => s"$callee>${rest.last}" }
+      val leaves = steps.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", source(site)) } ++
+        steps.collect { case (site, Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) => Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site)) }
       key -> Chain(leaves.toSet, steps.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }.flatten.toSet)
     }
-    /** The methods a method's chain reaches (itself included) and the clock reads on them. */
-    def reached(root: String): (Set[String], Set[String]) = {
+    /** The methods a method's chain reaches (itself included) and the reads on them. */
+    def reached(root: String): (Set[String], Set[Leaf]) = {
       var seen = Set(root)
       var frontier = Seq(root)
       while (frontier.nonEmpty) {
@@ -121,14 +161,17 @@ object MixedMethods {
     }
     val reach = chains.keys.map(k => k -> reached(k)).toMap
     val callers = chains.toSeq.flatMap { case (k, c) => c.callees.map(_ -> k) }.groupMap(_._1)(_._2)
-    reach.collect { case (key, (nodes, leaves)) if leaves.size >= 2 &&
-      !callers.getOrElse(key, Nil).exists(c => !nodes(c) && reach(c)._2.size >= 2) &&
-      key == nodes.filter(n => reach(n)._1(key)).min => key -> leaves.size
+    reach.collect { case (key, (nodes, leaves)) if weight(leaves) >= 2 &&
+      !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weight(reach(c)._2) >= 2) &&
+      key == nodes.filter(n => reach(n)._1(key)).min => key -> weight(leaves)
     }.toSeq.sorted
   }
 
   /** The double clock reads' rows: the limit (one read a method), then a row a method reading more. */
   def clockReadRows(reads: Seq[(String, Int)]): Seq[String] = "limit\tclock-reads\t1" +: reads.map { case (k, n) => s"clock-reads\t$k\t$n" }
+
+  /** The repeated reads' rows: the limit (a source read once a chain), then a row a chain reading one twice. */
+  def repeatReadRows(reads: Seq[(String, Int)]): Seq[String] = "limit\trepeat-reads\t1" +: reads.map { case (k, n) => s"repeat-reads\t$k\t$n" }
 
   /** The ratchet's rows: the limit (every mixed method needs a row), then one row a mixed method. */
   def rows(mixed: Seq[Mixed]): Seq[String] = "limit\tmixed\t0" +: mixed.map(m => s"mixed\t${m.key}\t${m.cyclomatic}")

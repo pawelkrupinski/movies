@@ -42,6 +42,8 @@ limit\tmixed\t0
 mixed\ta/src/main/scala/A.scala:A.f\t12
 limit\tclock-reads\t1
 clock-reads\ta/src/main/scala/A.scala:A.f\t2
+limit\trepeat-reads\t1
+repeat-reads\ta/src/main/scala/A.scala:A.f\t2
 """
 
 
@@ -274,6 +276,12 @@ class QualityRatchetTest(ScratchRepositoryCase):
         twice = rows("clock-reads\ta/src/main/scala/B.scala:B.g\t2")
         self.assert_fails(twice, "MIXED GREW", "clock-reads a/src/main/scala/B.scala:B.g")
         bare = self.commit({MIXED: twice}, "a second read of the clock")
+        self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
+
+    def test_a_new_repeated_read_fails_and_its_row_lands_only_under_design(self):
+        twice = rows("repeat-reads\ta/src/main/scala/B.scala:B.g\t2")
+        self.assert_fails(twice, "MIXED GREW", "repeat-reads a/src/main/scala/B.scala:B.g")
+        bare = self.commit({MIXED: twice}, "a second fetch of one source")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
     def test_a_mixed_row_with_the_design_trailer_passes(self):

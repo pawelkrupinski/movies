@@ -29,6 +29,8 @@ import scala.jdk.CollectionConverters.*
  *               cyclomatic complexity; limit 0 -- every mixed method is a row
  *   clock-reads a method reading the wall clock on two lines or more (MixedMethods.clockReads, the same sites), how
  *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once")
+ *   repeat-reads a call chain reading one source (an adapter's read entry point) on two source lines or more
+ *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>]]
@@ -70,8 +72,10 @@ object QualityReport {
       } finally cpd.shutdown()
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
     val clockReads = options.get("--effects").map(effects => MixedMethods.clockReads(measured, effectSites(effects)))
+    val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
+    val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReads(measured, effectSites(effects), rereads))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
-      clockReads.toSeq.flatMap(MixedMethods.clockReadRows))
+      clockReads.toSeq.flatMap(MixedMethods.clockReadRows) ++ repeatReads.toSeq.flatMap(MixedMethods.repeatReadRows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))

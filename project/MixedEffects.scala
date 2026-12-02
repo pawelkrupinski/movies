@@ -84,8 +84,15 @@ object MixedEffects {
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
    *  call itself, or `<production method> -> ... -> <IO call>`. */
-  final case class Site(path: String, line: Int, method: String, reaches: String) {
-    def row: String = s"$path\t$line\t$method\t$reaches"
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "") {
+    def row: String = s"$path\t$line\t$method\t$reaches\t$entry"
+  }
+
+  /** The source a site reads or writes (the repeated-read measure's unit): the first method of its path in an adapter's
+   *  type (`a.MongoMovieRepository#find`), else the last production method before the IO call, else the IO call itself. */
+  def entryOf(reaches: String, adapter: String => Boolean): String = {
+    val steps = reaches.split(" -> ").map(_.stripSuffix("()")).toSeq
+    steps.init.find(step => adapter(topOf(step.takeWhile(_ != '#')))).orElse(steps.init.lastOption).getOrElse(steps.last)
   }
 
   /** A binary name's top-level class: the name to its first `$` past the package (`a.Foo$Bar$` -> `a.Foo`). */
@@ -267,7 +274,7 @@ object MixedEffects {
       m <- c.shape.methods if !handedOn(m.name)
       (call, line) <- m.sites if line > 0
       reaches <- how(c.name, m, call)
-    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches)
+    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entryOf(reaches, skipped))
     // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
     found.groupBy(s => (s.path, s.line, calledName(s.reaches))).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line, s.reaches))
   }

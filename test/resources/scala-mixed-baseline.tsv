@@ -6,10 +6,13 @@
 #          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
 #   limit  clock-reads 1: a method without a row reads the wall clock on one line at most (CLAUDE.md, "Read once")
 #   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (quality.MixedMethods)
+#   limit  repeat-reads 1: a call chain reads one source (an adapter's read entry point) on one source line at most
+#   repeat-reads  <path>:<Owner.method>, the chain's root, and how many of its reads repeat one (`// reread: <why>` marks a deliberate one)
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
 # `Design: <why>` (CLAUDE.md, "Side effects live at the leaves").
 limit	mixed	0
 limit	clock-reads	1
+limit	repeat-reads	1
 mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.load	3
 mixed	common/src/main/scala/services/config/EnvConfigAdmin.scala:EnvConfigAdmin.set	3
 mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:ChangeStreamResumeToken.save	4
@@ -382,3 +385,12 @@ clock-reads	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	3
 clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	3
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	4
+repeat-reads	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	4
+repeat-reads	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanBaseByCity	3
+repeat-reads	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.scrapeHosts	2
+repeat-reads	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:PolishScraperCatalog.scrapers	3
+repeat-reads	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scrapers	2
+repeat-reads	scrapers/src/main/scala/services/cinemas/pl/venues/MazowieckieVenues.scala:MazowieckieVenues.WarszawaVenues.venues	3
+repeat-reads	scrapers/src/main/scala/services/cinemas/pl/venues/WielkopolskieVenues.scala:WielkopolskieVenues.PoznanVenues.venues	5
+repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5
+repeat-reads	web/src/main/scala/controllers/ReviewReads.scala:ReviewReads.cards	5
