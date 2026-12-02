@@ -26,8 +26,8 @@ import os
 import sys
 from typing import Dict, List, Sequence
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "design-rules"))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(SCRIPTS, "lib"), os.path.join(SCRIPTS, "design-rules")]  # tool_files ...; the exemptions' lint
 import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import nosync_measure as measure  # noqa: E402
