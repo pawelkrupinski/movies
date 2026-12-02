@@ -17,9 +17,9 @@ tried again next pass, and settled unreported after GIVE_UP_AFTER failures. Repo
 It never fails into anything: an error is a line in its journal (VictoriaLogs) and a sample of its own health gauges,
 pushed beside the timings (charted on the "CI — build timings" board):
 
-    # TYPE kinowo_ci_timings_poller_last_pass_timestamp_seconds gauge
-    # TYPE kinowo_ci_timings_poller_lag_seconds gauge
-    # TYPE kinowo_ci_timings_poller_runs gauge
+    # TYPE kinowo_timings_poller_last_pass_timestamp_seconds gauge
+    # TYPE kinowo_timings_poller_lag_seconds gauge
+    # TYPE kinowo_timings_poller_runs gauge
 
   last_pass_timestamp_seconds  when a pass last listed the runs (stops rising when GitHub or the token fails)
   lag_seconds                  how long the oldest completed run still unreported has waited (0 when none)
@@ -150,9 +150,9 @@ def health(the_plan: Plan, failed: Mapping[str, str], now: float) -> grafana_otl
               "skipped": len(the_plan.skipped), "waiting": len(the_plan.waiting)}
     runs = [grafana_otlp.point(stamp, n, {"outcome": outcome}) for outcome, n in sorted(counts.items())]
     return grafana_otlp.document(SERVICE, [
-        grafana_otlp.gauge("kinowo_ci_timings_poller_last_pass_timestamp_seconds", [grafana_otlp.point(stamp, now, {})]),
-        grafana_otlp.gauge("kinowo_ci_timings_poller_lag_seconds", [grafana_otlp.point(stamp, lag(the_plan, failed, now), {})]),
-        grafana_otlp.gauge("kinowo_ci_timings_poller_runs", runs)])
+        grafana_otlp.gauge("kinowo_timings_poller_last_pass_timestamp_seconds", [grafana_otlp.point(stamp, now, {})]),
+        grafana_otlp.gauge("kinowo_timings_poller_lag_seconds", [grafana_otlp.point(stamp, lag(the_plan, failed, now), {})]),
+        grafana_otlp.gauge("kinowo_timings_poller_runs", runs)])
 
 
 def summary(the_plan: Plan, failed: Mapping[str, str], now: float) -> List[str]:

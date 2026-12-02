@@ -15,7 +15,7 @@
 # DynamicUser service with LoadCredential and read from systemd's credentials directory (%d), never argv or the store.
 #
 # IT NEVER FAILS THE UNIT: an error is a journal line (`ci-timings-poller: ...` in VictoriaLogs) and the poller's own
-# gauges (kinowo_ci_timings_poller_*, on the same board): a stopped last-pass timestamp or a rising lag.
+# gauges (kinowo_timings_poller_*, on the same board): a stopped last-pass timestamp or a rising lag.
 #
 # THE CODE IS THE CLOSURE'S: the poller's sources (scripts/ci, scripts/lib) and the workflow files it reads each job's
 # `timeout-minutes` from (.github/workflows) are copied in from the flake's repository, so a change to them reaches this

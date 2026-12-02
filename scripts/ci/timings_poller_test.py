@@ -101,10 +101,10 @@ class LagAndHealthTest(unittest.TestCase):
         the_plan = poller.plan(completed(run(1), run(2), run(3, conclusion="cancelled"), run(4)), EMPTY, 2)
         metrics = poller.health(the_plan, {"2/1": "x"}, NOW)["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]
         runs = {p["attributes"][0]["value"]["stringValue"]: p["asDouble"]
-                for m in metrics if m["name"] == "kinowo_ci_timings_poller_runs" for p in m["gauge"]["dataPoints"]}
+                for m in metrics if m["name"] == "kinowo_timings_poller_runs" for p in m["gauge"]["dataPoints"]}
         self.assertEqual({"reported": 1.0, "failed": 1.0, "skipped": 1.0, "waiting": 1.0}, runs)
-        self.assertEqual(["kinowo_ci_timings_poller_last_pass_timestamp_seconds", "kinowo_ci_timings_poller_lag_seconds",
-                          "kinowo_ci_timings_poller_runs"], [m["name"] for m in metrics])
+        self.assertEqual(["kinowo_timings_poller_last_pass_timestamp_seconds", "kinowo_timings_poller_lag_seconds",
+                          "kinowo_timings_poller_runs"], [m["name"] for m in metrics])
 
 
 class FakeRuns:
@@ -165,9 +165,10 @@ class PollTest(unittest.TestCase):
 # ---------------------------------------------------------------- the CLI, black-box
 
 GH = r"""
-import json, time
+import datetime, json
 def at(seconds):
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - seconds))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return (now - datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 path = [a for a in argv if a.startswith("repos/")][0]
 run = {"id": 11, "run_attempt": 1, "conclusion": "success", "status": "completed", "workflow_id": 5, "name": "iOS",
        "path": ".github/workflows/none.yml", "head_branch": "measure/x", "head_sha": "abc", "run_number": 3,
@@ -230,7 +231,7 @@ class CliTest(cli_harness.ToolCase):
         self.assertIn("ci-timings-poller: reported=1 failed=0 skipped=1 waiting=0 lag=0s", first.stdout)
         self.assertEqual({"/api/v1/otlp/v1/metrics"}, {path for path, _ in Receiver.received})
         self.assertEqual(1, self.names().count("kinowo_ci_job_seconds"))
-        self.assertIn("kinowo_ci_timings_poller_lag_seconds", self.names())
+        self.assertIn("kinowo_timings_poller_lag_seconds", self.names())
         second = self.poll()
         self.assertIn("ci-timings-poller: reported=0 failed=0 skipped=0 waiting=0 lag=0s", second.stdout)
         self.assertEqual(1, self.names().count("kinowo_ci_job_seconds"))

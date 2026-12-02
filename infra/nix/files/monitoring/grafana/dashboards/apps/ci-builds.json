@@ -826,7 +826,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "max_over_time(kinowo_ci_timings_poller_lag_seconds[$__interval])",
+     "expr": "max_over_time(kinowo_timings_poller_lag_seconds[$__interval])",
      "legendFormat": "lag",
      "datasource": {
       "type": "prometheus",
@@ -835,7 +835,7 @@
     },
     {
      "refId": "B",
-     "expr": "time() - max_over_time(kinowo_ci_timings_poller_last_pass_timestamp_seconds[1h])",
+     "expr": "time() - max_over_time(kinowo_timings_poller_last_pass_timestamp_seconds[1h])",
      "legendFormat": "since last pass",
      "datasource": {
       "type": "prometheus",
@@ -844,7 +844,7 @@
     },
     {
      "refId": "C",
-     "expr": "sum by (outcome) (max_over_time(kinowo_ci_timings_poller_runs[$__interval]))",
+     "expr": "sum by (outcome) (max_over_time(kinowo_timings_poller_runs[$__interval]))",
      "legendFormat": "{{outcome}}",
      "datasource": {
       "type": "prometheus",
