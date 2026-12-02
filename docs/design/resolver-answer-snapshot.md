@@ -29,7 +29,20 @@ posters, a correction's programmes (`AgreementPass.Read` is gone). An inline ask
 asked is read again (`refetched`). A unit of work besides an apply -- one listing's questions for the model's input gate,
 a look at the waits -- reads a snapshot of its own. `OneVersionPerApplySpec` is its fail-before. The reads are still
 made on first use, not gathered in rounds before deciding, so the agreement's `mixed` rows stand: their fall is the
-gather step below, not built. Stage 5 is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+gather step below, not built. Stage 4's second step began (2026-12-02): what the stage reads besides the answers is read
+before anything decides -- the stored verdicts once, as `VerdictIndex` is made (no decision or filing reader reads the
+store from inside it); what an apply stores is a value (`AgreementPipeline.storedOf`) the commit writes; an inline ask's
+next round a pure decision (`InlineAsker.Rounds`), timed by the asks' own stopwatch; the apply reads the time once. Six
+rows fell (four `mixed`, two `clock-reads`); the ~46 left reach IO only through the answers -- the families', posters',
+catalogue's and TMDB's, read on first use through `AgreementSnapshot` -- and fall only with the rounds gathered before
+deciding (not built: the decisions also mutate the pass and the memos as they read, so a miss cannot simply be fetched
+and decided again; each stage must return its changes as a value first). Of stage 5, the fetch's position on the change
+feed (2026-12-02): a round's questions are read from `ObservationReads.position` taken as the fetch began, so a filing
+between the round's batched store read and a question's ask wakes it (`TrackedLookupsSpec`), and `ObservationReads` is
+two concurrent maps, no monitor. Still to build: the keys returned by the stores and filed at commit (the `asking`
+thread-local goes), `TrackedLookups.round` off its lock (it needs each round's holding as a view of its own through
+`StoredFirstLookups` and `StoredTmdbLookups`), the snapshot carrying the record aspects and venue pages' presence for
+`LookupLedger` and `ReplayLookups`, and drift slices stored as snapshots. Stage 5 is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence
