@@ -23,7 +23,7 @@ import tools.CacheOccupancy
  */
 final class IdentityTmdbLayer(database: Option[MongoDatabase], clock: Clock, history: IdentityHistory = IdentityHistory.Discard,
                               build: String = "", memory: => TmdbDocuments & TmdbDocumentRetention = new InMemoryTmdbDocuments,
-                              threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) {
+                              tmdbWrites: tools.concurrent.KeyedSerial[String] = tools.concurrent.KeyedSerial.callerRuns) {
   /** Where the documents are kept, under the coalescing: what the retention sweep scans and deletes through — every
    *  answer a write or a delete moves kept in `history` ([[HistoryTmdbDocuments]]). */
   lazy val backend: TmdbDocuments & TmdbDocumentRetention =
@@ -34,6 +34,6 @@ final class IdentityTmdbLayer(database: Option[MongoDatabase], clock: Clock, his
   lazy val documents: TmdbDocuments = database.fold[TmdbDocuments](backend)(_ => new CoalescedTmdbDocuments(backend))
   /** Where every filing of the layer's stores, and of the venue page index, is announced. */
   lazy val feed: services.identity.agreement.AnswerFeed = new FiledAnswerFeed
-  lazy val store: TmdbStore = new TmdbStore(documents, clock, feed, history, build, threadPools)
+  lazy val store: TmdbStore = new TmdbStore(documents, clock, feed, history, build, tmdbWrites)
   lazy val familyAnswers: FamilyAnswerStore = new FamilyAnswerStore(documents, clock, feed)
 }

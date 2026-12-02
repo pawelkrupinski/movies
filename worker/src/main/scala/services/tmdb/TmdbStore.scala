@@ -178,7 +178,7 @@ final class MongoTmdbDocuments(db: MongoDatabase) extends TmdbDocuments with Tmd
 final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
                       feed: services.identity.agreement.AnswerFeed = new FiledAnswerFeed,
                       history: IdentityHistory = IdentityHistory.Discard, build: String = "",
-                      threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) {
+                      writes: KeyedSerial[String] = KeyedSerial.callerRuns) {
   import TmdbStore._
 
   /** Call `listener` with a document's key ([[keyOf]]) whenever its value changes: the feed's TMDB keys ([[isKey]]). */
@@ -193,7 +193,6 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   // interleave (a film's two partials would lose one) — but writes of different documents need not
   // wait for each other: a take-up of an empty store files every film it names from the prefetch's
   // threads, and one store-wide lock made those round-trips serial. So a chain per document (a batch takes its documents' chains together; no lock is held while it reads and writes).
-  private val writes = new KeyedSerial[String](threadPools.virtualThreadEC("tmdb-store-writes"))
 
   /** `change` each of `ids`' documents; write, and announce, only those whose value moved — in one
    *  read and one write however many there are. One whose value did not move is only re-stamped

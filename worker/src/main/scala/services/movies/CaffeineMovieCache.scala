@@ -48,8 +48,8 @@ class CaffeineMovieCache(
   // change-stream mirror ([[CorpusMirror]]). The worker's root builds it with its retry budget,
   // cadence, metrics and boot readers; specs and a lone cache take the defaults.
   mirror: CorpusMirror = CorpusMirror.standalone(tools.Sleep.Blocking),
-  // Where a title's writes run (virtual threads, outside any lock): the worker's root hands its managed pools, specs the defaults.
-  threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged
+  // The chain a title's read-modify-write runs on, its jobs on the root's virtual threads; a spec takes the caller-runs default.
+  titleWrites: tools.concurrent.KeyedSerial[String] = tools.concurrent.KeyedSerial.callerRuns
 ) extends MovieCache with Stoppable with Logging {
   // The resident corpus — the Caffeine map, its index and the funnels that are the only ways into it ([[ResidentCorpus]]).
   private val resident = new ResidentCorpus(repository, normalizer, clock, stringPool)
@@ -75,10 +75,9 @@ class CaffeineMovieCache(
   // different `(title, year)` key. Serialising the redirect-then-put step
   // per normalised title eliminates that race; films with different
   // normalised titles still scrape in parallel.
-  // A single-writer chain per normalised title (tools.concurrent.KeyedSerial): the section is a read of the resident row, a repository write and the
+  // `titleWrites`, a single-writer chain per normalised title (tools.concurrent.KeyedSerial): the section is a read of the resident row, a repository write and the
   // put-back as one step, which no concurrent map's `compute` may hold; no lock is held across the write, and a title's entry goes
   // when its chain goes idle, so the memory is bounded by the titles in flight.
-  private val titleWrites = new tools.concurrent.KeyedSerial[String](threadPools.virtualThreadEC("title-writes"))
 
   /** Runs `body` after every earlier read-modify-write on rows whose
    *  normalised cleanTitle matches `cleanTitle`. Reentrant, so a body that itself calls `rekey` or

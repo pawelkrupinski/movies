@@ -57,3 +57,9 @@ final class KeyedSerial[K](executor: Executor) {
     ()
   }
 }
+
+object KeyedSerial {
+  /** Jobs run on the thread that frees them: no pool, so a spec's chain is as deterministic as its callers. Production
+   *  takes the root's virtual-thread pool instead, so a job's IO never rides the thread that finished the one before. */
+  def callerRuns[K]: KeyedSerial[K] = new KeyedSerial[K](_.run())
+}
