@@ -13,9 +13,13 @@ name: Landing check build cache
 # classes the heavy rows run -- and saves it as the `sbt-target-precheck-<os>-` family, which only it writes. A landing
 # check restores the newest entry (an EXACT hit for a change touching no Scala source: nothing compiles).
 #
-# After Main, never beside it: on a GitHub-hosted runner, so it takes none of ci-runner's check slots, and none of the
-# 20 Main starts with (CiRunnerBudgetSpec). Runs queue rather than cancel: the cache is saved at the job's end, so a
-# cancelled run would save nothing. Off the gate: a red here costs the landing check speed, never correctness.
+# After Main, never beside it: on ci-runner's optional `movies-measure` lane (scripts/ci/lane-policy.tsv, rank 4; a
+# GitHub-hosted runner only while MOVIES_CI_RUNNERS is not `self-hosted`), so it takes none of ci-runner's check slots,
+# and none of the 20 Main starts with (CiRunnerBudgetSpec). That lane yields to landing-check rows and to the host's CPU:
+# after a busy spell its jobs may wait hours (2026-12-02: #1055 queued 03:32-06:10Z, the scheduler journalling
+# 'STARVED measure ... held by cpu'), and newer runs wait `pending` behind it in the concurrency group. Runs queue
+# rather than cancel: the cache is saved at the job's end, so a cancelled run would save nothing. Off the gate: a red
+# here costs the landing check speed, never correctness.
 #
 # ONLY WHEN SBT'S INPUTS MOVED (the owner, 2026-11-28; ~3,500 wall-min/month): `plan` diffs main's newest commit against the
 # commit of this workflow's newest successful run and runs both jobs only when a path the cache covers changed -- a module's
