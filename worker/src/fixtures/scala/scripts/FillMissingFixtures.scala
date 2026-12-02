@@ -67,8 +67,7 @@ object FillMissingFixtures {
     val tls   = TlsTrust.newContext()
     val pace  = new InMemoryFleetHostPace
     def paced(leaf: HttpFetch): HttpFetch =
-      modules.wiring.HttpWiring.pacedWire(leaf, configuration, pace, clock, tools.Sleep.BlockingMillis,
-        tools.HostWait.parked(tools.Sleep.BlockingMillis))  // a batch program: nothing else wants its thread
+      modules.wiring.HttpWiring.pacedWire(leaf, configuration, pace, clock, tools.Sleep.BlockingMillis)
     // The residential proxy, when the process holds its credentials: what the origin refuses directly is asked again
     // through it, as production reaches those origins (`MissingFixtureFill.route`).
     val proxy = MissingFixtureFill.residentialProxy(configuration, tls).map(paced)

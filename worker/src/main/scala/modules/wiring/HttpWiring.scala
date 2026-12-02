@@ -67,8 +67,8 @@ trait HttpWiring { self: WorkerWiring =>
     new MonitoringHttpFetch(
       HttpWiring.pacedWire(
         new CountingHttpFetch(sharedRealHttpLeaf, workerMetrics.httpMetrics.recorderFor(country.code, phase)),
-        configuration, pacingFleet, pacingClock, pacingSleep, hostWaitFor(phase), workerMetrics.httpBreakers.meterFor(country.code, phase),
-        breakerListener(phase), breakerMemory(phase)),
+        configuration, pacingFleet, pacingClock, pacingSleep, workerMetrics.httpBreakers.meterFor(country.code, phase),
+        breakerListener(phase), breakerMemory(phase), Some(hostWaitFor(phase))),
       uptimeMonitor, cinemaScraperCatalog.scrapeHosts)
 
   /** Where the `phase` chain's breaker keeps the hosts it saw fail and not answer, across a restart: this country's
@@ -179,10 +179,13 @@ object HttpWiring {
    *  with no worker around it (a convergence leg's `FillMissingFixtures`) is this over the bare one, so
    *  it asks every host exactly as politely as the worker does. */
   def pacedWire(leaf: HttpFetch, configuration: settings.ProcessConfiguration, fleetHostPace: FleetHostPace,
-                clock: java.time.Clock, sleep: Long => Unit, hostWait: HostWait,
+                clock: java.time.Clock, sleep: Long => Unit,
                 breakerMeter: CircuitBreakerMeter = CircuitBreakerMeter.noop,
                 breakerListener: (String, HostCircuitBreakerHttpFetch.Transition) => Unit = (_, _) => (),
-                breakerMemory: UnrecoveredHosts = UnrecoveredHosts.none): HttpFetch = {
+                breakerMemory: UnrecoveredHosts = UnrecoveredHosts.none,
+                waits: Option[HostWait] = None): HttpFetch = {
+    // How callers meet a host's pause (`hostWaitFor`); a process with no task pool around it parks for it.
+    val hostWait = waits.getOrElse(HostWait.parked(sleep))
     val pace = PacedHttpFetch.configuredInterval(configuration.hostPace)
     new PacedHttpFetch(
       new ThrottledHttpFetch(
