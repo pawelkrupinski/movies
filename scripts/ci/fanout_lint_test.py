@@ -79,19 +79,21 @@ class FanoutLintTest(unittest.TestCase):
         self.assertEqual(["scripts/handmade-test.sh:2"], [line.split(": ", 1)[0] for line in r.stdout.splitlines()
                                                           if line.startswith("scripts/")])
         why = "a race under test: four racers contend for one lock, the point of the test"
-        self.assertEqual(0, lint({"scripts/handmade-test.sh": BACKGROUND_POOL}, f"scripts/handmade-test.sh\t{why}\n").returncode)
+        self.assertEqual(0, lint({"scripts/handmade-test.sh": BACKGROUND_POOL}, f"allow\tscripts/handmade-test.sh\t2026-11-25\t{why}\n").returncode)
 
     def test_an_allowed_pool_passes_and_a_stale_row_fails(self) -> None:
         ok = {"infra/bin/fetch": FILES["infra/bin/fetch"]}
         why = "network-bound: HTTP fetches, the laptop only waits"
-        self.assertEqual(lint(ok, f"infra/bin/fetch\t{why}\n").returncode, 0)
-        stale = lint(ok, f"infra/bin/fetch\t{why}\nscripts/gone.py\t{why}\n")
+        self.assertEqual(lint(ok, f"allow\tinfra/bin/fetch\t2026-11-25\t{why}\n").returncode, 0)
+        stale = lint(ok, f"allow\tinfra/bin/fetch\t2026-11-25\t{why}\nallow\tscripts/gone.py\t2026-11-25\t{why}\n")
         self.assertEqual(stale.returncode, 1)
-        self.assertIn("scripts/gone.py: stale", stale.stdout)
+        self.assertIn("scripts/gone.py: within its rule now", stale.stdout)
 
-    def test_an_allow_row_without_a_real_why_is_malformed(self) -> None:
-        r = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "infra/bin/fetch\tneeded\n")
+    def test_an_allow_row_without_a_real_why_or_date_is_malformed(self) -> None:
+        r = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "allow\tinfra/bin/fetch\t2026-11-25\tneeded\n")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        undated = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "allow\tinfra/bin/fetch\tsoon\tnetwork-bound: HTTP fetches, the laptop only waits\n")
+        self.assertEqual(undated.returncode, 2, undated.stdout + undated.stderr)
 
     def test_this_repository_is_clean(self) -> None:
         r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "fanout_lint.py"), "--root", REPO],

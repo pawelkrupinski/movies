@@ -9,11 +9,11 @@ in every tool under the roots below:
 - an `xargs ... -P N` (or --max-procs) anywhere but scripts/gov-parallel (scripts/gov_parallel.py);
 - a ThreadPoolExecutor, ProcessPoolExecutor, multiprocessing pool or pytest `-n auto` that is not sized by
   governed_workers( in its own statement (the same `with`, or the `with governed_workers(...) as width:` just above
-  it) -- unless the file has a row in scripts/ci/fanout-allow.tsv (<path> TAB <why>, 30+ characters: a network-bound
+  it) -- unless the file has a row in scripts/ci/fanout-allow.tsv (`allow<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 30+ characters: a network-bound
   pool, a race under test, workers each holding a ticket of their own);
 - a shell loop that starts a background job per iteration (`... &` between `do` and `done`) in a file that also
   `wait`s: a hand-rolled pool, to run through scripts/gov-parallel instead;
-- an allow row whose file no longer fans out, or names no file (stale).
+- an allow row whose file no longer fans out, or names no file (stale: the exception model's presence rule).
 
   python3 scripts/ci/fanout_lint.py [--root DIR]
 Exit 0 clean, 1 findings (each `<path>:<line>: <why>`), 2 a malformed allow table."""
@@ -25,6 +25,10 @@ import re
 import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "design-rules")]
+import exemptions  # noqa: E402
 
 ROOTS = ("scripts/", ".github/scripts/", ".github/actions/", "infra/bin/", "infra/nix/files/", "android/scripts/",
          "ios/scripts/")
@@ -40,6 +44,8 @@ QUOTED = re.compile(r"\'[^\']*\'|\"[^\"]*\"")
 DO = re.compile(r"(?:^|[;\s])do(?=$|[;\s])")
 DONE = re.compile(r"(?:^|[;\s])done(?=$|[;\s])")
 MIN_WHY = 30
+ALLOW_KIND = "allow"
+ALLOW_TABLE = exemptions.Table(ALLOW, only_kinds=(ALLOW_KIND,), limited=False, reason=exemptions.long_reason(MIN_WHY))
 
 
 def tool_files(root: str) -> List[str]:
@@ -48,19 +54,16 @@ def tool_files(root: str) -> List[str]:
 
 
 def read_allow(root: str) -> Dict[str, str]:
-    rows: Dict[str, str] = {}
+    """The allow rows' files and whys; a malformed row (date, why, kind) raises ValueError."""
     try:
-        with open(os.path.join(root, ALLOW)) as f:
-            for n, line in enumerate(f, 1):
-                if not line.strip() or line.startswith("#"):
-                    continue
-                path, sep, why = line.rstrip("\n").partition("\t")
-                if not sep or len(why.strip()) < MIN_WHY:
-                    raise ValueError(f"{ALLOW}:{n}: <path> TAB <why of {MIN_WHY}+ characters>")
-                rows[path] = why
+        with open(os.path.join(root, ALLOW), encoding="utf-8") as f:
+            text = f.read()
     except FileNotFoundError:
-        pass
-    return rows
+        return {}
+    bad = exemptions.refusals(ALLOW_TABLE, text, {(ALLOW_KIND, key): 1.0 for kind, key in exemptions.parse(text)})
+    if bad:
+        raise ValueError("; ".join(bad))
+    return {key: why for (_, key), (_, why) in exemptions.parse(text).items()}
 
 
 def is_comment(line: str) -> bool:
@@ -152,7 +155,8 @@ def findings(root: str, files: List[str], allow: Dict[str, str]) -> List[str]:
         if fans:
             fanning.add(rel)
         out += found
-    out += [f"{ALLOW}: {rel}: stale -- the file no longer fans out" for rel in sorted(allow) if rel not in fanning]
+    out += [f"{ALLOW}: {p}" for p in exemptions.presence_problems(
+        {(ALLOW_KIND, rel) for rel in allow}, {(ALLOW_KIND, rel): 1.0 for rel in fanning}, lambda _: True)]
     return out
 
 

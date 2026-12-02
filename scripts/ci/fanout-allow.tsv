@@ -1,18 +1,19 @@
-# THE FAN-OUT LINT's allow table (scripts/ci/fanout_lint.py): a pool that needs no governor ticket, and why. <path> TAB <why, 30+ chars>
-infra/bin/backtest_checks.py	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP
-infra/bin/backtest_run.py	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP
-infra/bin/snapshot-label-values	network-bound: label-value reads from the metrics API over HTTP
-infra/bin/stage-nixos-closures	network-bound: nix copy of built closures to hosts over ssh
-scripts/agent_procs_core.py	short git reads (rev-parse, status) per worktree: seconds of I/O, no CPU fan-out
-scripts/ci/trend_source.py	network-bound: GitHub API pages fetched through gh
-scripts/discover-cinemas/discover.py	network-bound: cinema site and search requests over HTTP
-scripts/identity_ci_run_test.py	a race under test: three concurrent identity-ci-run calls against a fake forge
-scripts/identity_landing_check.py	waits on CI: each group dispatches identity-ci-run on GitHub and polls it
-scripts/identity_measure_cli_recordings.py	waits on CI: one identity-measure dispatch per recording, polled on GitHub
-scripts/identity_stamp_carry_rows.py	each worker's build takes its own JVM ticket (identity-stamp-carry stamps: jvm_slot_take)
-scripts/lib/mobile/store_screenshots_common.py	network-bound: the repertoire API of each city over HTTP
-scripts/poster_eval_dataset.py	network-bound: reads of the local mirror Mongo, two countries at a time
-scripts/poster_eval_images.py	network-bound: poster and TMDB list fetches over HTTP
-scripts/design-rules/python_facts.py	no pool: the process-pool module is named as an effect the extractor reads, never run
-scripts/identity-tools-test.sh	a race under test: twelve racers contend for one identity lock, the point of the test
-scripts/local-mirror/mongosh-at-test.sh	one background mongosh per shell under test, the kill-and-reap behaviour the test asserts
+# THE FAN-OUT LINT's allow table (scripts/ci/fanout_lint.py): a pool that needs no governor ticket, and why. A presence-only table of the one exception model (scripts/design-rules/exemptions.py), the why 30+ characters; a row whose file no longer fans out is stale.
+# allow	path	added	why
+allow	infra/bin/backtest_checks.py	2026-11-28	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP
+allow	infra/bin/backtest_run.py	2026-11-28	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP
+allow	infra/bin/snapshot-label-values	2026-11-25	network-bound: label-value reads from the metrics API over HTTP
+allow	infra/bin/stage-nixos-closures	2026-11-25	network-bound: nix copy of built closures to hosts over ssh
+allow	scripts/agent_procs_core.py	2026-11-26	short git reads (rev-parse, status) per worktree: seconds of I/O, no CPU fan-out
+allow	scripts/ci/trend_source.py	2026-11-26	network-bound: GitHub API pages fetched through gh
+allow	scripts/discover-cinemas/discover.py	2026-11-25	network-bound: cinema site and search requests over HTTP
+allow	scripts/identity_ci_run_test.py	2026-11-25	a race under test: three concurrent identity-ci-run calls against a fake forge
+allow	scripts/identity_landing_check.py	2026-11-25	waits on CI: each group dispatches identity-ci-run on GitHub and polls it
+allow	scripts/identity_measure_cli_recordings.py	2026-11-25	waits on CI: one identity-measure dispatch per recording, polled on GitHub
+allow	scripts/identity_stamp_carry_rows.py	2026-11-28	each worker's build takes its own JVM ticket (identity-stamp-carry stamps: jvm_slot_take)
+allow	scripts/lib/mobile/store_screenshots_common.py	2026-11-28	network-bound: the repertoire API of each city over HTTP
+allow	scripts/poster_eval_dataset.py	2026-11-25	network-bound: reads of the local mirror Mongo, two countries at a time
+allow	scripts/poster_eval_images.py	2026-11-25	network-bound: poster and TMDB list fetches over HTTP
+allow	scripts/design-rules/python_facts.py	2026-11-26	no pool: the process-pool module is named as an effect the extractor reads, never run
+allow	scripts/identity-tools-test.sh	2026-11-26	a race under test: twelve racers contend for one identity lock, the point of the test
+allow	scripts/local-mirror/mongosh-at-test.sh	2026-11-26	one background mongosh per shell under test, the kill-and-reap behaviour the test asserts
