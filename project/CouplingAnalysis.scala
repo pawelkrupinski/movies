@@ -19,7 +19,8 @@ object CouplingAnalysis {
   /** A source of two or more top-level classes: its binary names -> top-level classes, its compiled classes, its text. */
   private final case class SharedSource(tops: Map[String, String], compiled: Seq[ClassReferences.Compiled], text: String)
 
-  def graph(repo: File, units: Seq[(String, xsbti.compile.CompileAnalysis)], converter: xsbti.FileConverter): Coupling.Graph = {
+  def graph(repo: File, units: Seq[(String, xsbti.compile.CompileAnalysis)], converter: xsbti.FileConverter,
+            infrastructure: Set[String] = Set.empty): Coupling.Graph = {
     val all = units.map { case (module, a) => module -> a.asInstanceOf[sbt.internal.inc.Analysis] }
     // class -> its top-level class, and top-level class -> (module, abstract), for production sources only
     val topOf = scala.collection.mutable.Map.empty[String, String]
@@ -62,7 +63,7 @@ object CouplingAnalysis {
     val topOfUnit: Map[String, String] = sourceNameOf.collect { case (binary, name) if topOf.contains(name) => Coupling.Collaborators.unitOf(binary, name) -> topOf(name) }
     val unitOf: String => Option[String] = Coupling.foldBinary(_, unitOfBinary)
     val logic = Coupling.Collaborators.logic(compiled, unitOf)
-    val reasons = Coupling.Collaborators.withLogic(Coupling.Collaborators.classify(compiled, unitOf), logic)
+    val reasons = Coupling.Collaborators.withLogic(Coupling.Collaborators.classify(compiled, unitOf, infrastructure), logic, infrastructure)
     val classFileUses: Map[String, Set[String]] = compiled.flatMap(c => Coupling.foldBinary(c.name, topOfBinary).map(_ -> c.uses.flatMap(u => unitOf(u).toSeq)))
       .groupBy(_._1).map { case (k, v) => k -> v.flatMap(_._2).toSet }
     val typed = types.result().sortBy(_.name)

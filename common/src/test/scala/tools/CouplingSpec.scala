@@ -362,6 +362,7 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("layer\tzero\ttools\tu"))
     an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("allow\tmodels->services\t "))
     an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("lyer\t0\ttools\tu"))
+    an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("infrastructure\ttools.concurrent\t "))
     an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("layer\t2\tservices\ta", "rank\tx\tservices.a\tu"))
     an[IllegalArgumentException] should be thrownBy Coupling.Layers.parse(Seq("layer\t2\tservices\ta", "rank\t0\tservices.a\t "))
     an[IllegalArgumentException] should be thrownBy
@@ -379,6 +380,8 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     Seq("services.identity", "services.cinemas", "services.tasks", "services.identityadapters").flatMap(table.rankOf) shouldBe
       Seq("services.identity", "services.cinemas", "services.tasks", "services.identityadapters").flatMap(table.rankOf).sorted.distinct
     table.rankOf("modules.wiring").get should be < table.rankOf("modules").get
+    table.infrastructure shouldBe Set("tools.concurrent")
+    table.layerOf("tools.concurrent") shouldBe Some(0)
   }
 
   // ── the same-file uses (ClassReferences: the fixture's class files, compiled into this test configuration) ──
@@ -505,6 +508,38 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     kindReasons.keySet should not contain "Numbering" // Counter's var is Counter's state, not its reader's
     kindReasons("Source") shouldBe s"implemented by $kinds.Live"
     kindReasons.keySet should not contain "Fixed"
+  }
+
+  // ── infrastructure packages (Coupling.Collaborators.infrastructureType: tools.concurrent, the owner's 2026-12-02 decision) ──
+
+  private val infra = s"$fixture.infra"
+  private val shared = s"$infra.shared" // the declared infrastructure package: Gate, Busy
+  private def infraReasons(infrastructure: Set[String]): Map[String, String] = {
+    val classes = compiled(infra) ++ compiled(shared)
+    val unitOf = Coupling.foldBinary(_: String, tops(infra, "Ledger", "Gated", "Booked") ++ tops(shared, "Gate", "Busy"))
+    Coupling.Collaborators.withLogic(Coupling.Collaborators.classify(classes, unitOf, infrastructure),
+      Coupling.Collaborators.logic(classes, unitOf), infrastructure)
+  }
+
+  "an infrastructure type" should "be a collaborator by the rules when its package is not declared, and none when it is" in {
+    infraReasons(Set.empty)(s"$shared.Gate") should startWith("state:")
+    infraReasons(Set.empty)(s"$shared.Busy") should startWith("data type with logic")
+    val declared = infraReasons(Set(shared))
+    declared.keySet.filter(_.startsWith(shared)) shouldBe empty
+    declared(s"$infra.Ledger") should startWith("state:")
+  }
+
+  it should "make a class holding one a collaborator all the same, as a JDK atomic would" in {
+    infraReasons(Set(shared))(s"$infra.Gated") should startWith("state:")
+  }
+
+  it should "cost a class no fan-out, while a real collaborator still does" in {
+    val (gated, booked, gate, ledger) = (s"$infra.Gated", s"$infra.Booked", s"$shared.Gate", s"$infra.Ledger")
+    val edges = Set(gated -> gate, booked -> gate, booked -> ledger)
+    def coupled(infrastructure: Set[String]): Set[(String, String)] =
+      Coupling.Collaborators.coupledEdges(edges, Map.empty, Map.empty, identity, infraReasons(infrastructure).contains)
+    coupled(Set.empty) shouldBe edges
+    coupled(Set(shared)) shouldBe Set(booked -> ledger)
   }
 
   // ── data that holds logic is a collaborator (Coupling.Collaborators.withLogic) ──

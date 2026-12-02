@@ -218,12 +218,13 @@ object Coupling {
 
     /** Why ONE class file makes its type a collaborator by itself, none when it does not. `all`: every production class
      *  by binary name. */
-    def ownReason(c: ClassReferences.Compiled, all: Map[String, ClassReferences.Compiled]): Option[String] = {
+    def ownReason(c: ClassReferences.Compiled, all: Map[String, ClassReferences.Compiled],
+                  infrastructureBinary: String => Boolean = _ => false): Option[String] = {
       val s = c.shape
       // a field holding an object (an `export`ed object's alias) is a read of that object, judged as one, no state
       def holdsObject(f: ClassReferences.Field): Boolean = f.types.nonEmpty && f.types.forall(t => all.get(t).exists(isModule))
       val fields = s.fields.filterNot(f => lazyMachinery(f.name) || f.name == "MODULE$" || holdsObject(f))
-      val state = fields.find(f => s.rewritten(f.name) || f.types.exists(any(StatefulTypes)))
+      val state = fields.find(f => s.rewritten(f.name) || f.types.exists(t => any(StatefulTypes)(t) || infrastructureBinary(t)))
       val effect = s.calls.toSeq.sorted.find(any(EffectCalls))
       // an anonymous class's fields are what its enclosing code captured: that code is judged itself
       val function = if (isModule(c) || isAnonymous(c)) None else fields.find(f => !f.isStatic && f.types.exists(any(FunctionTypes)))
@@ -232,17 +233,30 @@ object Coupling {
         .orElse(function.map(f => s"behaviour: ${c.name}.${f.name} is a function"))
     }
 
+    /** Whether a named type sits in one of the INFRASTRUCTURE packages (test/resources/coupling-layers.tsv's `infrastructure`
+     *  rows; the owner, 2026-12-02): the shared concurrency helpers (`tools.concurrent`). Such a type is treated as the
+     *  JDK's `java.util.concurrent` types are: never a collaborator, so a use of it costs no fan-out and it counts in no
+     *  package's abstractness A, while a field of one is state (its holder is a collaborator, as with an `AtomicReference`)
+     *  and cycles, layers, module edges, Ca and Ce still see it. */
+    def infrastructureType(packages: Set[String])(name: String): Boolean = {
+      val pkg = fullPackageOf(name)
+      packages.exists(p => pkg == p || pkg.startsWith(p + "."))
+    }
+
     /** Every production type's verdict: its name -> why it is a collaborator, absent for a DATA type. `compiled`: every
      *  production class file; `topOf`: a binary name's top-level production type (None: a library class). */
-    def classify(compiled: Seq[ClassReferences.Compiled], topOf: String => Option[String]): Map[String, String] = {
+    def classify(compiled: Seq[ClassReferences.Compiled], topOf: String => Option[String],
+                 infrastructure: Set[String] = Set.empty): Map[String, String] = {
       val all: Map[String, ClassReferences.Compiled] = compiled.map(c => c.name -> c).toMap
-      val byTop: Map[String, Seq[ClassReferences.Compiled]] = compiled.flatMap(c => topOf(c.name).map(_ -> c)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
+      val infra: String => Boolean = infrastructureType(infrastructure)
+      // an infrastructure type is judged by no rule (it is never a collaborator), and a field of one is state, as a JDK atomic is
+      val byTop: Map[String, Seq[ClassReferences.Compiled]] = compiled.flatMap(c => topOf(c.name).filterNot(infra).map(_ -> c)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
       // each production abstract class's direct implementations
       val implementations: Map[String, Seq[ClassReferences.Compiled]] = compiled
         .flatMap(c => (c.shape.superName +: c.shape.interfaces).filter(all.contains).map(_ -> c)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
       val reason = scala.collection.mutable.Map.empty[String, String]
       byTop.foreach { case (top, classes) =>
-        classes.iterator.flatMap(c => ownReason(c, all)).toSeq.headOption.foreach(r => reason(top) = r)
+        classes.iterator.flatMap(c => ownReason(c, all, b => topOf(b).exists(infra))).toSeq.headOption.foreach(r => reason(top) = r)
         classes.filter(isAbstractType).foreach { a =>
           if (!reason.contains(top) && implementations.getOrElse(a.name, Nil).isEmpty) reason(top) = s"an interface: ${a.name} has no implementation"
         }
@@ -336,8 +350,8 @@ object Coupling {
      *  made a collaborator: moving logic into a case class or an object of pure functions would otherwise hide it from
      *  fan-out and abstractness. Added after [[classify]], so a type holding such a type stays data: the reason is the
      *  type's own, it does not spread. */
-    def withLogic(reasons: Map[String, String], logic: Map[String, Logic]): Map[String, String] =
-      reasons ++ logic.collect { case (t, l) if !reasons.contains(t) && (l.methods > DataMethodCut || l.decisions > DataDecisionCut) =>
+    def withLogic(reasons: Map[String, String], logic: Map[String, Logic], infrastructure: Set[String] = Set.empty): Map[String, String] =
+      reasons ++ logic.collect { case (t, l) if !reasons.contains(t) && !infrastructureType(infrastructure)(t) && (l.methods > DataMethodCut || l.decisions > DataDecisionCut) =>
         t -> s"data type with logic: ${l.methods} methods, total cognitive ${l.decisions}"
       }
 
@@ -470,7 +484,8 @@ object Coupling {
    *  (one any `rank` row names) only on its own rank or a lower one; a package no row places is a violation too, so a
    *  new package takes a place before it lands. With the package graph acyclic, the ranks are its order made explicit:
    *  an edge that would close a cycle is an upward edge first, named with the direction allowed. */
-  final case class Layers(rows: Seq[(String, Int)], allowed: Set[(String, String)], ranks: Map[String, Int] = Map.empty) {
+  final case class Layers(rows: Seq[(String, Int)], allowed: Set[(String, String)], ranks: Map[String, Int] = Map.empty,
+                          infrastructure: Set[String] = Set.empty) {
     /** A package's layer: the longest `prefix` row naming it (`services` names `services.movies`), None for none. */
     def layerOf(pkg: String): Option[Int] =
       rows.filter { case (prefix, _) => pkg == prefix || pkg.startsWith(prefix + ".") }.sortBy(-_._1.length).headOption.map(_._2)
@@ -485,12 +500,14 @@ object Coupling {
 
   object Layers {
     /** The table's rows: `layer<TAB><n><TAB><package prefix><TAB><why>`, `rank<TAB><n><TAB><package><TAB><why>` and
-     *  `allow<TAB><from>-><to><TAB><why>`; `#` lines and blank lines are comments. A row of any other shape, an `allow`
+     *  `allow<TAB><from>-><to><TAB><why>` and `infrastructure<TAB><package><TAB><why>` (a package of shared helpers the
+     *  collaborator rules treat as the JDK's: [[Collaborators.infrastructureType]]); `#` lines and blank lines are comments. A row of any other shape, an `allow`
      *  without its why, a package ranked twice or a ranked package no `layer` row places is an error. */
     def parse(lines: Seq[String]): Layers = {
       val layers = Seq.newBuilder[(String, Int)]
       val allowed = Set.newBuilder[(String, String)]
       val ranks = scala.collection.mutable.LinkedHashMap.empty[String, Int]
+      val infrastructure = Set.newBuilder[String]
       lines.zipWithIndex.foreach { case (line, index) =>
         val n: Int = index + 1
         val cols: Array[String] = line.split("\t", -1)
@@ -509,9 +526,12 @@ object Coupling {
           val ends: Array[String] = cols(1).split("->", -1)
           if (ends.length != 2 || ends(0).isEmpty || ends(1).isEmpty) bad(s"`${cols(1)}` is not <from>-><to>")
           allowed += ((ends(0), ends(1)))
-        } else bad("not a `layer` or `allow` row")
+        } else if (cols(0) == "infrastructure" && cols.length == 3) {
+          if (cols(2).trim.isEmpty) bad(s"the infrastructure package ${cols(1)} has no why")
+          infrastructure += cols(1)
+        } else bad("not a `layer`, `rank`, `allow` or `infrastructure` row")
       }
-      val table = Layers(layers.result(), allowed.result(), ranks.toMap)
+      val table = Layers(layers.result(), allowed.result(), ranks.toMap, infrastructure.result())
       ranks.keys.filter(p => table.layerOf(p).isEmpty).foreach(p => throw new IllegalArgumentException(s"coupling-layers.tsv: $p is ranked but no `layer` row places it"))
       table
     }

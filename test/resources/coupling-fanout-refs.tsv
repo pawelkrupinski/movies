@@ -868,7 +868,6 @@ services.movies.CaffeineMovieCache	services.movies.ResidentWrites
 services.movies.CaffeineMovieCache	services.titles.TitleNormalizer
 services.movies.CaffeineMovieCache	tools.ReadOutcome
 services.movies.CaffeineMovieCache	tools.Sleep
-services.movies.CaffeineMovieCache	tools.StripedSerial
 services.movies.CorpusHydrate	models.MovieRecord
 services.movies.CorpusHydrate	models.MovieRecordMerge
 services.movies.CorpusHydrate	models.ShowtimesDigest

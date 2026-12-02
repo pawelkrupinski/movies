@@ -69,10 +69,9 @@ sync-use	worker/src/test/scala/services/sharecards/InMemoryFacebookRescrapeStore
 sync-use	worker/src/test/scala/tools/DefaultedMemberForwardingSpec.scala	1
 sync-use	worker/src/test/scala/tools/UnmatchedClustersRecordingSpec.scala	1
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
-lock-use	common/src/main/scala/tools/StripedLocks.scala	1
+lock-use	common/src/main/scala/tools/concurrent/StripedLocks.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
-lock-use	worker/src/main/scala/services/identitymodel/IdentityModelService.scala	1
 volatile-use	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt	3
 volatile-use	common/src/main/scala/services/fallback/FallbackStore.scala	2
 volatile-use	common/src/main/scala/services/movies/MovieChangeApply.scala	2

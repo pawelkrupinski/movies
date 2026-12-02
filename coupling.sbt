@@ -34,7 +34,7 @@ lazy val couplingGraph = Def.task {
   val layerLines = IO.readLines(baseDirectory.value / "test" / "resources" / "coupling-layers.tsv")
   val layers = kinowo.build.Coupling.Layers.parse(layerLines)
   // a package of three or more segments with a layer-table row of its own is measured as a package of its own
-  val graph = CouplingAnalysis.graph(baseDirectory.value, couplingUnits.value, fileConverter.value).copy(units = layers.units)
+  val graph = CouplingAnalysis.graph(baseDirectory.value, couplingUnits.value, fileConverter.value, layers.infrastructure).copy(units = layers.units)
   val exemptions = kinowo.build.Coupling.Exemptions.parse(IO.readLines(baseDirectory.value / "test" / "resources" / "coupling-exemptions.tsv"))
   (graph, layerLines, exemptions)
 }

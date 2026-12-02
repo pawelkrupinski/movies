@@ -136,9 +136,8 @@ final class IdentityModelService(
   def wake(): Unit = scheduleWake(None, clock.millis())
 
   // The wake's due drain and burst start, moved together (a short, IO-free section: a deadline and a schedule call).
-  // A short lock section on the JDK lock itself: this class's fan-out is frozen.
-  private val wakeLock = new java.util.concurrent.locks.ReentrantLock()
-  private def waking[A](section: => A): A = { wakeLock.lock(); try section finally wakeLock.unlock() }
+  private val wakeSerial = new tools.concurrent.SerialRunner
+  private def waking[A](section: => A): A = wakeSerial.run(section)
   private var wakeDue: Option[(java.util.concurrent.ScheduledFuture[?], Long)] = scala.None
   private var burstSince = 0L
   /** A drain at the next event's debounce, or at `at` (a deadline) when that is sooner than any drain already due. */
