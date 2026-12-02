@@ -82,8 +82,8 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     first.start()
     inner.entered.await()
     second.start()
-    // the second either reaches the source beside the first (the race) or waits its turn outside it
-    tools.Eventually.poll()(inner.overlapped.get || second.getState == Thread.State.BLOCKED) shouldBe true
+    // the second either reaches the source beside the first (the race) or waits its turn (parked on its own turn, not inside the source)
+    tools.Eventually.poll()(inner.overlapped.get || second.getState == Thread.State.WAITING) shouldBe true
     inner.release.countDown()
     first.join(); second.join()
     inner.overlapped.get shouldBe false
