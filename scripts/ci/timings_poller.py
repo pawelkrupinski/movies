@@ -200,30 +200,61 @@ def poll(runs: Runs, reporter: Reporter, state: State, pusher: ci_timings.Pusher
 
 # ---------------------------------------------------------------- the reporters
 
+# What quality_metrics reads of a revision, fetched in ONE request before it reads: left to the promisor's lazy fetch,
+# every blob was a connection of its own (1400 of them for the migration counter's tools), and a cold read failed on one
+# refused connection (`could not fetch <oid> from promisor remote`, 2026-12-02). The movies roots are the sparse checkout
+# report-timings.yml read the baselines through; a root ending in `/*` is that directory's own files only.
+MOVIES_READS = ("test/resources/*", "scripts/", ".github/scripts/", "android/scripts/", "ios/scripts/", "infra/bin/",
+                "infra/nix/bin/", "infra/nix/files/", "infra/version-dashboard/scripts/")
+AGENTCTL_READS = ("quality/", "tests/")
+
+
+def read_by(path: str, roots: Sequence[str]) -> bool:
+    """Whether quality_metrics may read `path`: under a root, or a file of a `<dir>/*` root's own directory."""
+    return any(path.startswith(root[:-1]) and "/" not in path[len(root) - 1:] if root.endswith("/*")
+               else path.startswith(root) for root in roots)
+
+
+def wanted_blobs(listing: str, roots: Sequence[str]) -> List[str]:
+    """The blob ids of an `ls-tree -r` listing that quality_metrics may read."""
+    found = []
+    for line in listing.splitlines():
+        meta, _, path = line.partition("\t")
+        fields = meta.split()
+        if len(fields) == 3 and fields[1] == "blob" and read_by(path, roots):
+            found.append(fields[2])
+    return found
+
+
 class Clones:
     """Blobless clones of movies (one commit deep per fetch) and agentctl, kept under `root` between passes: what
-    quality_metrics reads a revision's baselines from (a lazy fetch brings the few blobs it reads)."""
+    quality_metrics reads a revision's baselines from, its blobs fetched in one request (MOVIES_READS)."""
 
-    def __init__(self, root: str) -> None:
-        self.root = root
+    def __init__(self, root: str, movies_url: str = MOVIES_URL, agentctl_url: str = AGENTCTL_URL) -> None:
+        self.root, self.movies_url, self.agentctl_url = root, movies_url, agentctl_url
 
-    def git(self, *args: str) -> None:
-        done = tool_git.Git.here(self.root).call(*args, timeout=GIT_TIMEOUT_SECONDS, quiet=True)
+    def git(self, *args: str, input: Optional[str] = None) -> str:
+        done = tool_git.Git.here(self.root).call(*args, timeout=GIT_TIMEOUT_SECONDS, quiet=True, input=input)
         if done.code != 0:
             raise tool_git.Failed(done.code, ["git", *args], done.stdout, done.stderr)
+        return done.stdout
 
-    def fetched(self, name: str, url: str, *refs: str) -> str:
-        """The clone `name`, made when missing (`init` keeps an existing one), with `refs` fetched from `url`."""
+    def fetched(self, name: str, url: str, rev: str, roots: Sequence[str], *refs: str) -> str:
+        """The clone `name`, made when missing (`init` keeps an existing one), with `refs` fetched from `url` and the
+        blobs under `roots` at `rev` fetched in one request."""
         self.git("init", "-q", "--bare", name)
         for key, value in (("url", url), ("promisor", "true"), ("partialclonefilter", "blob:none")):
             self.git("-C", name, "config", "remote.origin." + key, value)
         self.git("-C", name, "fetch", "-q", "--filter=blob:none", "origin", *refs)
+        blobs = wanted_blobs(self.git("-C", name, "ls-tree", "-r", rev), roots)
+        self.git("-C", name, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
+                 "--filter=blob:none", "--stdin", "origin", input="".join(blob + "\n" for blob in blobs))
         return os.path.join(self.root, name)
 
     def at(self, sha: str) -> Tuple[str, str]:
         """The movies clone holding `sha`, and the agentctl clone at its main."""
-        return (self.fetched("movies.git", MOVIES_URL, "--depth=1", sha),
-                self.fetched("agentctl.git", AGENTCTL_URL, "+refs/heads/main:refs/heads/main"))
+        return (self.fetched("movies.git", self.movies_url, sha, MOVIES_READS, "--depth=1", sha),
+                self.fetched("agentctl.git", self.agentctl_url, "main", AGENTCTL_READS, "+refs/heads/main:refs/heads/main"))
 
 
 class RunReporter:

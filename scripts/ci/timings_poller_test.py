@@ -9,13 +9,16 @@ import http.server
 import json
 import os
 import sys
+import tempfile
 import threading
 import unittest
+import unittest.mock
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import timings_poller as poller  # noqa: E402
 from harness import cli_harness  # noqa: E402
+from harness.cli_harness import commit_files, scratch_git, scratch_repo  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_state import JsonState  # noqa: E402
 
@@ -160,6 +163,40 @@ class PollTest(unittest.TestCase):
         poller.poll(runs, reporter, self.state, self.pusher, NOW, 2)
         poller.poll(runs, reporter, self.state, self.pusher, NOW, 2)
         self.assertEqual(["1/1", "2/1", "3/1", "4/1"], reporter.reported)
+
+
+class ClonesTest(unittest.TestCase):
+    """A cold clone reads a revision's quality series with no lazy fetch: what it reads came in one request (a lazy
+    fetch a blob, 1400 connections, failed a cold read on one refused connection, 2026-12-02)."""
+
+    def test_only_the_read_roots_blobs_are_wanted(self) -> None:
+        listing = "".join("100644 blob %s\t%s\n" % (oid, path) for oid, path in (
+            ("a1", "test/resources/py-quality-baseline.tsv"), ("a2", "test/resources/fixtures/big.json"),
+            ("a3", "scripts/tool.py"), ("a4", "web/app.js"))) + "040000 tree t1\tscripts\n"
+        self.assertEqual(["a1", "a3"], poller.wanted_blobs(listing, poller.MOVIES_READS))
+
+    def test_a_cold_clone_reads_the_quality_series_without_a_lazy_fetch(self) -> None:
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        origins = {}
+        for name, files in (("movies", {"test/resources/py-quality-baseline.tsv": "cognitive\tscripts/a.py:f\t14\n",
+                                         "test/resources/fixtures/big.json": "{}\n", "scripts/a.py": "print(1)\n"}),
+                            ("agentctl", {"quality/types-baseline.tsv": "mypy-errors\talpha\t20\n"})):
+            origin = scratch_repo(os.path.join(work.name, name))
+            commit_files(origin, files, "baselines")
+            scratch_git(origin, "config", "uploadpack.allowFilter", "true")
+            scratch_git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+            origins[name] = origin
+        sha = scratch_git(origins["movies"], "rev-parse", "HEAD").strip()
+        state = os.path.join(work.name, "state")
+        os.makedirs(state)
+        clones = poller.Clones(state, "file://" + origins["movies"], "file://" + origins["agentctl"])
+        movies, agentctl = clones.at(sha)
+        with unittest.mock.patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            document = poller.quality_metrics.revision_payload(movies, sha, agentctl, "main")
+        points = document["resourceMetrics"][0]["scopeMetrics"][0]["metrics"][0]["gauge"]["dataPoints"]
+        self.assertTrue(any(p["asDouble"] == 1.0 and {"key": "repo", "value": {"stringValue": "agentctl"}} in p["attributes"]
+                            for p in points))
 
 
 # ---------------------------------------------------------------- the CLI, black-box
