@@ -8,7 +8,7 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
  * The verdicts the agreement stage keeps, by their cluster's key — each a cache of its receipt ([[Memo]]), standing while
  * none of it moved: checked at a version under its listings' digest, and indexed by every TMDB record and search it read
  * — and beside them the same verdicts by their listings' digest, a model take's correction apart from a cluster's: what a
- * verdict is FOUND by, its key only naming it ([[heldFor]]). Loaded from `sources`' stored verdicts when first read.
+ * verdict is FOUND by, its key only naming it ([[heldFor]]). Loaded from `sources`' stored verdicts as it is made.
  *
  * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads, and the shadow of
  * per-search filing ids they carry (docs/design/search-filing-ids.md, stage 1), told which searches the kept receipts
@@ -17,13 +17,12 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
 private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
   /** The shadow of per-search filing ids its changes carry, if any. */
   private def searchFilings: Option[SearchFilingShadow] = sources.changes.searchFilings
-  /** The verdicts kept, by their cluster's key. */
-  lazy val memo: Memo[String, StoredVerdict] = {
-    val loaded = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
-      held = searched(_)(_.held), released = searched(_)(_.released))
-    sources.stored.all().foreach(v => loaded.put(v.id, v))
-    loaded
-  }
+  /** The verdicts kept, by their cluster's key: the stored ones read as the index is made -- the stage's boot, its read
+   *  of them before any apply decides or any filing asks what they read ([[reads]]). Before, the first decision or
+   *  reader to touch one read the store from inside it. */
+  val memo: Memo[String, StoredVerdict] = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
+    held = searched(_)(_.held), released = searched(_)(_.released))
+  sources.stored.all().foreach(v => memo.put(v.id, v))
   /** The held verdicts by their listings' digest, a model take's correction apart from a cluster's. Kept beside
    *  [[memo]] by every [[file]] and [[unfile]]. */
   private lazy val byDigest: (mutable.LongMap[StoredVerdict], mutable.LongMap[StoredVerdict]) = {

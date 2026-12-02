@@ -158,7 +158,8 @@ final class AgreementStage private[agreement] (
    *  decision; `None` when the caller cannot tell, and every cluster's listings are read again. */
   def apply(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long,
             republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = synchronized {
-    val year = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC).getYear
+    val now  = clock.instant()   // the apply's one read of the time: its year, and when it began (AgreementPass.startedAt)
+    val year = java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC).getYear
     // the year an input no filing announces: its turning reaches the verdicts that read another year, through the index
     val turned = pipeline.yearTurned(year)
     last = last.filterNot(_ => turned)
@@ -166,7 +167,7 @@ final class AgreementStage private[agreement] (
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
     AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread, standingTakes.due), version, resolution).getOrElse {
-      val came = applied(resolution, listingOf, version)
+      val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
     }
@@ -186,9 +187,9 @@ final class AgreementStage private[agreement] (
   /** One apply that reads, in its phases: [[opened]] (the pass, its keys, its reads begun), [[decidedAll]] (each
    *  model decision read by [[AgreementPipeline.decide]]), [[servedAll]] (what is kept and served of them), the staging screen told the
    *  waits that moved ([[tellWaits]]), and [[closed]] (what the apply read and asks, handed over). */
-  private[agreement] def applied(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long): Resolution = {
+  private[agreement] def applied(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long, startedAt: Long): Resolution = {
     val started      = tools.Stopwatch.start()
-    val pass         = opened(resolution, version)
+    val pass         = opened(resolution, version, startedAt)
     val waitedBefore = staging.map(_ => waits.waitingClusters)
     val served       = servedAll(resolution, decidedAll(resolution, listingOf, pass), pass)
     staging.zip(waitedBefore).foreach { case (tell, before) => tellWaits(tell, before, pass) }
@@ -200,8 +201,8 @@ final class AgreementStage private[agreement] (
   /** The apply at `version` begins: its [[AgreementPass]], the memos' passes, each decision of `resolution` keyed
    *  ([[ClusterKeys.assign]]), on the stage's first pass every verdict stored under these rules trusted ([[AgreementPipeline.opened]]),
    *  TMDB's reads begun afresh, and the full validation's turn taken ([[validating]]). */
-  private def opened(resolution: Resolution, version: Long): AgreementPass = {
-    val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply)
+  private def opened(resolution: Resolution, version: Long, startedAt: Long): AgreementPass = {
+    val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply, startedAt)
     clusterKeys.assign(resolution, first = loadedAt.isEmpty, pass.keys, pass.merged)
     val first = loadedAt.isEmpty
     if (first) loadedAt = Some(version)

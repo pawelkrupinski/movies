@@ -9,6 +9,46 @@ import org.scalatest.matchers.should.Matchers
 class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest.LoneElement {
   private def read(id: String): Dependency = Dependency.parse(id)
 
+  "the verdict index" should "read the stored verdicts once, as it is made: before any apply decides or a filing asks what they read" in {
+    // docs/design/resolver-answer-snapshot.md, stage 4: the stored verdicts are the stage's read round, never read from
+    // inside the first decision (or filing's reader) to touch one
+    val held    = new InMemoryAgreementVerdicts
+    val verdict = StoredVerdict("k", 42L, Map(read("tmdb|title|Klondike") -> 7L), None)
+    held.replace(Set.empty, Seq(verdict))
+    var reads   = 0
+    val counted = new AgreementVerdicts {
+      def all(): Seq[StoredVerdict] = { reads += 1; held.all() }
+      def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = held.replace(removed, added)
+    }
+    val index = new VerdictIndex(new AgreementSources.VerdictSource { val stored = counted; val changes = AnswerChanges.Unknown })
+    reads shouldBe 1
+    index.get("k") shouldBe Some(verdict)
+    index.byListings(42L, correction = false) shouldBe Some(verdict)
+    index.size shouldBe 1
+    reads shouldBe 1
+  }
+
+  "an apply's stored verdicts" should "remove those it no longer reads and keep those it moved, a backfill decided again to a wait dropped" in {
+    val pass  = new AgreementPass(1L, 1)
+    val kept  = StoredVerdict("a", 1L, Map.empty, None, rules = "now")
+    val again = StoredVerdict("b", 2L, Map.empty, None, rules = "then")
+    pass.seen ++= Seq("a", "b"); pass.moved ++= Seq(kept, again); pass.backfilled += "b"
+    AgreementPipeline.storedOf(pass, held = Set("a", "b", "gone"), decidedUnder = "now") shouldBe Some((Set("b", "gone"), Seq(kept)))
+    val quiet = new AgreementPass(2L, 1)
+    quiet.seen += "a"
+    AgreementPipeline.storedOf(quiet, held = Set("a"), decidedUnder = "now") shouldBe None
+  }
+
+  "an inline ask's rounds" should "ask while questions are left, rounds remain and their time is not spent" in {
+    val first = InlineAsker.Rounds("read 0", Set(Question.Find("tt1")))
+    first.due(elapsed = 1000L).map(_.toMillis) shouldBe Some(AgreementStage.AskNowWithin.toMillis - 1000L)
+    first.due(elapsed = AgreementStage.AskNowWithin.toMillis) shouldBe None
+    val next = first.read("read 1", (_, asked) => Set(Question.Find("tt2")) -- asked)
+    next shouldBe InlineAsker.Rounds("read 1", Set(Question.Find("tt2")), Set(Question.Find("tt1")), 1)
+    next.read("read 2", (_, _) => Set.empty).due(1000L) shouldBe None
+    Iterator.iterate(first)(_.read("again", (_, _) => Set(Question.Find("tt3")))).drop(AgreementStage.InlineRounds).next().due(1000L) shouldBe None
+  }
+
   "a stored verdict" should "read back with its reads and its agreed film's families, leaning families, ids, cross-ids, title and year" in {
     val film    = Film("Klondike", None, Nil, Some(2022), None, None, None, None)
     val agreed  = StoredVerdict("k", 42L, Map(read("imdb|title|Klondike") -> 7L, read("rt|record|klondike_2022") -> -3L),

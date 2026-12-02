@@ -19,7 +19,7 @@ import services.identity.vocabulary.{Answer, Dependency, Question}
  * decided under other rules is decided again while the apply's backfill budget lasts.
  */
 private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verdicts: VerdictIndex, takes: AgreementTakes,
-                                               inline: InlineAsker, decidedUnder: String, clock: java.time.Clock) {
+                                               inline: InlineAsker, decidedUnder: String) {
   /** The clusters a family has not answered for yet, at the `version` and listings' digest they were last resolved at,
    *  with the questions they wait on: not resolved again until one of those is answered or their listings move. */
   val waiting = TrieMap.empty[String, ClusterWait]
@@ -137,7 +137,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
       // apply none of its own inputs moved at, another cluster's ask having filed it (UK Rio's "Rocky Horror",
       // convergence #2473: the record of a hit Metacritic's search found)
       inline.asked += digest
-      pass.inline(id) = (clock.millis(), gaps.toSet)
+      pass.inline(id) = (pass.startedAt, gaps.toSet)
       inline.askedInline(first, gaps.toSet) { () => gaps.clear(); reads.clear(); evidence.verdictsOf(listings, gaps, reads) } { (now, asked) =>
         if (now.contains(Answer.Unknown)) gaps.toSet -- asked else Set.empty
       }

@@ -43,13 +43,13 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** The TMDB films a cluster's own evidence reaches, its posters' distances to them: what the takes and corrections read. */
   private[agreement] val candidates      = new AgreementCandidates(evidence, sources.changes)
   /** A cluster met in a new shape has its families asked inline ([[askNow]]). */
-  private[agreement] val inline          = new InlineAsker(askNow, clock, evidence.refetched)
+  private[agreement] val inline          = new InlineAsker(askNow, evidence.refetched)
   /** A model take read against the evidence that can contradict it. */
   private[agreement] val corrections = new AgreementCorrections(evidence, candidates, verdicts, inline, decidedUnder, listedOn)
   /** A no-match's take of its families' verdict: the agreed film, else the posters', the broadcast's, a fill's or the catalogue's. */
   private[agreement] val takes           = new AgreementTakes(evidence, candidates, rules, identities)
   /** A no-match's families' verdict, held while what it read stands. */
-  private[agreement] val clusterVerdicts = new ClusterVerdicts(evidence, verdicts, takes, inline, decidedUnder, clock)
+  private[agreement] val clusterVerdicts = new ClusterVerdicts(evidence, verdicts, takes, inline, decidedUnder)
   import corrections.{correctable, corrected}
   import AgreementTakes.taking
 
@@ -115,17 +115,13 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** Forget what the clusters `resolution` no longer holds were kept with — their verdicts, waits, candidates,
    *  corrections and the model's decisions — and store the verdicts `pass` moved. */
   def forgetGone(resolution: Resolution, pass: AgreementPass): Unit = {
-    // a verdict under other rules decided again to a wait, none under these rules in its place: a cache of nothing now
-    val renewed    = pass.moved.iterator.filter(_.rules == decidedUnder).map(_.id).toSet
-    val superseded = pass.backfilled.toSet -- renewed
-    val removed    = verdicts.ids -- pass.seen -- pass.correcting ++ superseded
-    val moved      = pass.moved.filterNot(verdict => superseded(verdict.id))
+    val stored = AgreementPipeline.storedOf(pass, verdicts.ids, decidedUnder)
     clusterVerdicts.forgetAllBut(pass.seen)
     inline.asked.filterInPlace(pass.shapes)
     candidates.forgetAllBut(pass.seen)   // a correction's candidates are read, never kept
     corrections.correctionWaits --= corrections.correctionWaits.keySet.toSet -- pass.correcting
     takes.forgetAllBut(pass.seen)
-    if (removed.nonEmpty || moved.nonEmpty) verdicts.store(removed, moved.toSeq)
+    stored.foreach((removed, moved) => verdicts.store(removed, moved))
     caches.retainOnly(resolution)
   }
 
@@ -183,4 +179,17 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
 
   /** Forget the listings read for every decision: each read again. */
   def forgetAllRead(): Unit = caches.forgetAllRead()
+}
+
+private[agreement] object AgreementPipeline {
+  /** What the apply `pass` stores of the verdicts: those `held` it no longer reads -- clusters and model takes it did not
+   *  meet, and verdicts under other rules decided again to a wait, none under `decidedUnder` in their place (a cache of
+   *  nothing now) -- removed, and the verdicts it moved but those kept; none where it stores nothing. */
+  def storedOf(pass: AgreementPass, held: Set[String], decidedUnder: String): Option[(Set[String], Seq[StoredVerdict])] = {
+    val renewed    = pass.moved.iterator.filter(_.rules == decidedUnder).map(_.id).toSet
+    val superseded = pass.backfilled.toSet -- renewed
+    val removed    = held -- pass.seen -- pass.correcting ++ superseded
+    val moved      = pass.moved.filterNot(verdict => superseded(verdict.id)).toSeq
+    Option.when(removed.nonEmpty || moved.nonEmpty)((removed, moved))
+  }
 }

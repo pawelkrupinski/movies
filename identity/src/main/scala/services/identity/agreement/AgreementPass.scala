@@ -7,8 +7,9 @@ import services.identity.vocabulary.{PosterAnswers, PosterQuestion, Question}
 
 /** One apply at the families' `version` (its answers one version of each: [[AgreementEvidence.answers]]): where its takes and corrections note what they wait on (`asked`: the families'
  *  questions, the IMDb ids TMDB was not asked about, the posters, the catalogue questions and the records to read again
- *  for their day) with the verdicts it moved, the clusters and model takes it read, and its cost. */
-private[agreement] final class AgreementPass(val version: Long, corrections: Int, backfills: Int = Int.MaxValue) {
+ *  for their day) with the verdicts it moved, the clusters and model takes it read, and its cost. `startedAt`: when it
+ *  began, read once ([[AgreementStage]]'s clock): what a new cluster's inline ask is timed by. */
+private[agreement] final class AgreementPass(val version: Long, corrections: Int, backfills: Int = Int.MaxValue, val startedAt: Long = 0L) {
   val asked        = mutable.Set.empty[Question]
   /** The posters the model takes' corrections wait on: handed to the queue a few at a time ([[wanted]]). */
   val correctionPosters = mutable.Set.empty[PosterQuestion]
