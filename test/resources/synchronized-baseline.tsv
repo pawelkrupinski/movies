@@ -14,7 +14,6 @@ limit	thread-new	0
 sync-use	identity/src/main/scala/services/identity/TrackedLookups.scala	1
 sync-use	identity/src/main/scala/services/identity/agreement/AgreementStage.scala	1
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
-lock-use	common/src/main/scala/tools/concurrent/StripedLocks.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
 volatile-use	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt	3

@@ -2761,6 +2761,5 @@ tools.WhenFull	collaborator
 tools.Whitespace	data
 tools.concurrent.AtomicState	data
 tools.concurrent.ExpiringSnapshot	data
+tools.concurrent.KeyedSerial	data
 tools.concurrent.SerialRunner	data
-tools.concurrent.StripedLocks	data
-tools.concurrent.StripedSerial	data

@@ -15,7 +15,7 @@ import services.identity.*
 import services.identity.measures.*
 import services.identity.measures.Film
 import services.identity.vocabulary.{BsonFields, CandidateQuery, Hit, PopularityBucket}
-import tools.concurrent.StripedLocks
+import tools.concurrent.KeyedSerial
 
 /** The kinds of document the normalized TMDB store keeps, each its own collection. */
 enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) {
@@ -191,16 +191,16 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   // Each write reads its documents and writes them back, so two writes of ONE document must not
   // interleave (a film's two partials would lose one) — but writes of different documents need not
   // wait for each other: a take-up of an empty store files every film it names from the prefetch's
-  // threads, and one store-wide lock made those round-trips serial. So a lock per document, striped.
-  private val locks = new StripedLocks()
+  // threads, and one store-wide lock made those round-trips serial. So a chain per document (a batch takes its documents' chains together; no lock is held while it reads and writes).
+  private val writes = new KeyedSerial[String](tools.DaemonExecutors.virtualThreadEC("tmdb-store-writes"))
 
   /** `change` each of `ids`' documents; write, and announce, only those whose value moved — in one
    *  read and one write however many there are. One whose value did not move is only re-stamped
    *  (`fetchedAt`), at most once per [[TmdbStore.RenewEvery]], and announced to no one. Announced once
-   *  written and unlocked, so a listener never runs holding a document's lock. */
+   *  written and released, so a listener never runs inside a document's chain. */
   private def updateAll(kind: TmdbKind, ids: Seq[String], renew: Boolean = true)(change: (String, Option[BsonDocument]) => BsonDocument): Unit = {
     val distinct = ids.distinct
-    val moved = locks.locking(distinct.map(keyOf(kind, _))) {
+    val moved = writes.run(distinct.map(keyOf(kind, _))) {
       val now     = clock.millis()
       val before  = docs.get(kind, distinct)
       val written = distinct.flatMap(id => rewritten(id, before.get(id), renew, now)(change))

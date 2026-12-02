@@ -17,7 +17,7 @@
 # close a cycle is an upward edge first. To cut one: move the type to the package its users sit on, or one rank down,
 # or put a small trait in the lower package. Packages of one rank may use each other only one way (no cycle).
 layer	0	tools	generic utilities and the HTTP layer: text, digests, clocks, fetches; they know no film, venue or setting (they take values)
-layer	0	tools.concurrent	the shared concurrency helpers (SerialRunner, AtomicState, ExpiringSnapshot, StripedSerial, StripedLocks), beside the other tools
+layer	0	tools.concurrent	the shared concurrency helpers (SerialRunner, AtomicState, ExpiringSnapshot, KeyedSerial), beside the other tools
 infrastructure	tools.concurrent	the owner, 2026-12-02: shared concurrency helpers are infrastructure like java.util.concurrent -- never a collaborator for fan-out or abstractness; a field of one is state; cycles, layers, Ca and Ce still see them
 layer	1	models	the domain data -- films, venues, cities, countries -- and the pure readings of it
 layer	2	settings	typed configuration: values resolved from the environment, which name models (a Country)

@@ -73,10 +73,10 @@ class CaffeineMovieCache(
   // different `(title, year)` key. Serialising the redirect-then-put step
   // per normalised title eliminates that race; films with different
   // normalised titles still scrape in parallel.
-  // A single-writer chain per title stripe (tools.concurrent.StripedSerial): the section is a read of the resident row, a repository write and the
-  // put-back as one step, which no concurrent map's `compute` may hold; no lock is held across the write, and a fixed set of
-  // stripes bounds the memory however many titles the corpus holds.
-  private val titleWrites = new tools.concurrent.StripedSerial()
+  // A single-writer chain per normalised title (tools.concurrent.KeyedSerial): the section is a read of the resident row, a repository write and the
+  // put-back as one step, which no concurrent map's `compute` may hold; no lock is held across the write, and a title's entry goes
+  // when its chain goes idle, so the memory is bounded by the titles in flight.
+  private val titleWrites = new tools.concurrent.KeyedSerial[String](tools.DaemonExecutors.virtualThreadEC("title-writes"))
 
   /** Runs `body` after every earlier read-modify-write on rows whose
    *  normalised cleanTitle matches `cleanTitle`. Reentrant, so a body that itself calls `rekey` or
