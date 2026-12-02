@@ -43,7 +43,6 @@ import workflow_runs  # noqa: E402
 from script_tests.select import script_tests_found  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
-import trailers  # noqa: E402
 
 BASELINE = "test/resources/shell-baseline.tsv"
 KEEPS = "test/resources/shell-keeps.tsv"
@@ -84,7 +83,7 @@ def self_tests(sources: Dict[str, str], tracked: Sequence[str]) -> Set[str]:
 SPEC = baseline_ratchet.Spec(
     title="SHELL", tool="shell gate", baseline=BASELINE, header=HEADER, hint=MIGRATE,
     update_command="scripts/design-rules/shell_gate.py update", held_rows="shell tools' rows past a limit, frozen",
-    trailers={"Shell": KINDS}, held=held)
+    trailers={}, unadmitted=KINDS, held=held)
 
 
 def candidate(path: str) -> bool:
@@ -146,25 +145,6 @@ def keep_refusals(keeps_text: str, current: Rows) -> List[str]:
     return [f"{KEEPS}: {p}" for p in exemptions.refusals(KEEPS_TABLE, keeps_text, {(KEEP, f): 1.0 for f in frozen_files(current)})]
 
 
-def run_block(key: str) -> bool:
-    """A key of a workflow's `run:` block (`<file>#<job>/<step>`), not of a shell script."""
-    return "#" in key.split(":", 1)[0]
-
-
-def grown(baseline: Rows, old_text: str, renames: baseline_ratchet.Renames) -> List[str]:
-    """How the baseline grew from `old_text` (a row added or raised, a limit raised): refused, trailer or not -- except
-    the run blocks' rows when `old_text` had no `run-lines` limit yet: the gate's first freeze of them, once."""
-    if not old_text:
-        return []
-    old = baseline_ratchet.parse(old_text)
-    found = baseline_ratchet.growth(SPEC, KINDS, old, baseline, renames)
-    return found if ("limit", "run-lines") in old else [g for g in found if "run-lines" not in g and not run_block(g.split(" ")[1])]
-
-
-def range_growth(ranges: Sequence[str], baseline: Rows, renames: baseline_ratchet.Renames) -> List[str]:
-    return [f"{rng}: {g}" for rng in ranges for g in grown(baseline, trailers.text_at(rng.split("..")[0], BASELINE), renames)]
-
-
 def say(title: str, lines: Sequence[str], hint: str = "") -> bool:
     if lines:
         print(title)
@@ -180,8 +160,7 @@ def check(current: Rows, baseline: Rows, keeps_text: str, ranges: Sequence[str])
     renames = baseline_ratchet.Renames()
     refused = [
         say("SHELL PAST A LIMIT -- migrate to Python:", baseline_ratchet.violations(SPEC, current, baseline, renames), MIGRATE),
-        say(f"THE SHELL BASELINE GREW ({BASELINE} only falls; no trailer admits a rise):",
-            range_growth(ranges, baseline, renames), MIGRATE),
+        baseline_ratchet.say_unadmitted_rises(SPEC, baseline_ratchet.unadmitted_rises(SPEC, list(ranges), baseline, renames)),
         say("THE SHELL KEEPS REFUSED:", keep_refusals(keeps_text, current)),
         baseline_ratchet.refused_falls(SPEC.title, BASELINE, SPEC.update_command,
                                        baseline_ratchet.falls(SPEC, current, baseline)),

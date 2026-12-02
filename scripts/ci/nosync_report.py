@@ -17,7 +17,6 @@ test/resources/sleep-exceptions.tsv), which `scripts/nosync-report --check` runs
 Exit 0; 1 on a violation; 2 on an error."""
 from __future__ import annotations
 
-import dataclasses
 import os
 import sys
 from typing import Dict, List, Sequence
@@ -28,7 +27,6 @@ import nosync_measure as measure  # noqa: E402
 import ratchet_report_cli  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
-import trailers  # noqa: E402
 
 BASELINE = "test/resources/synchronized-baseline.tsv"
 FROZEN_KINDS = tuple(kind for kind in measure.DESIGN_KINDS if kind != measure.SLEEP_KIND)  # the baseline's `Design:` kinds
@@ -47,9 +45,8 @@ HINT = ("Use an atomic contract (AtomicReference updateAndGet / compareAndSet ov
         " fits>` (CLAUDE.md, \"No `synchronized`\").")
 SPEC = baseline_ratchet.Spec(
     title="NO-SYNCHRONIZED", tool="nosync", baseline=BASELINE, header=HEADER, hint=HINT, update_command=UPDATE,
-    held_rows="files still using a monitor", trailers={"Synchronized": (measure.KIND,), "Design": FROZEN_KINDS},  # "Synchronized" is never read: nothing admits a rise
+    held_rows="files still using a monitor", trailers={"Design": FROZEN_KINDS}, unadmitted=(measure.KIND,),  # no trailer admits a sync-use
     held=lambda part: True)
-DESIGN_SPEC = dataclasses.replace(SPEC, trailers={"Design": FROZEN_KINDS})  # the kinds a trailer may admit
 LIMIT: Dict[str, float] = {kind: 0.0 for kind in measure.KINDS}
 
 
@@ -65,37 +62,14 @@ def totals(rows: Sequence[measure.Row]) -> Dict[str, int]:
     return out
 
 
-def refused_rises(spec: baseline_ratchet.Spec, current: baseline_ratchet.Rows, ranges: List[str]) -> List[str]:
-    """What the pushed ranges raised in the baseline file itself: no trailer admits a rise, so each is a refusal."""
-    now = baseline_ratchet.baseline_rows(spec)
-    out: List[str] = []
-    for rng in ranges:
-        old_text = trailers.text_at(rng.split("..")[0], spec.baseline)
-        if old_text and now:
-            out += baseline_ratchet.growth(spec, (measure.KIND,), baseline_ratchet.parse(old_text), now, baseline_ratchet.Renames())
-    return out
-
-
 def check(current: baseline_ratchet.Rows, ranges: List[str]) -> bool:
-    """The engine's verdict (a use past its row, a file with no row, an unrecorded fall) and the baseline's own rise."""
-    ok = baseline_ratchet.check(SPEC, current, [])  # no ranges: the trailer rule is applied below, per kind
-    baseline = baseline_ratchet.baseline_rows(SPEC) or {}
-    ok = not baseline_ratchet.ranges_refused(DESIGN_SPEC, ranges, baseline, baseline_ratchet.Renames()) and ok  # every kind but sync-use: `Design:`
-    risen = refused_rises(SPEC, current, ranges)
-    if risen:
-        print(f"{SPEC.baseline} ROSE in the pushed range -- no trailer admits a `synchronized`:")
-        print("\n".join(f"  - {r}" for r in risen))
-    return ok and not risen
+    """The engine's verdict: a use past its row, a file with no row, an unrecorded fall, a kind's rise without its trailer
+    and a sync-use rise (no trailer admits one)."""
+    return baseline_ratchet.check(SPEC, current, ranges)
 
 
 def update(current: baseline_ratchet.Rows) -> bool:
-    """Record the measure unless it would raise the baseline (a first recording writes freely)."""
-    old = baseline_ratchet.baseline_rows(SPEC)
-    rises = baseline_ratchet.growth(SPEC, (measure.KIND,), old, current, baseline_ratchet.Renames()) if old else []
-    if rises:
-        print("nosync: refusing to record a rise -- no trailer admits one; remove the use:", file=sys.stderr)
-        print("\n".join(f"  - {r}" for r in rises), file=sys.stderr)
-        return False
+    """Record the measure unless it would raise the baseline's sync-use (a first recording writes freely)."""
     return baseline_ratchet.update_saying_rises(SPEC, current)  # a lock-use rise is said: it needs `Design:`
 
 

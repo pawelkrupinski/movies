@@ -14,6 +14,8 @@ holds -- and gets the one check and the one update:
     BELOW its baseline row (or gone) fails until the baseline records it, the message naming the update command --
     an unrecorded fall is headroom for the code to creep back to the old row (`refused_falls`, which the Scala
     quality and coupling ratchets call too);
+  - an UNADMITTED kind (`Spec.unadmitted`: the shell gate's every kind, nosync's `sync-use`) may not rise in the baseline
+    at all: the pushed range's rise is refused whatever trailer the commit carries, and `update` records no rise of one;
   - a STRICT row (one of the spec's strict paths: the Python ratchet's migrated tools) past a limit fails whatever the
     baseline holds or a trailer says: no row admits it;
   - a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` has its own step's Coupling rises
@@ -54,10 +56,17 @@ class Spec:
     strict_hint: str = ""                     # what to do about a strict row
     # (sha, its `split of` value, its step's Coupling rises) -> the rises its split does not excuse; None: no split rule
     split_check: Optional[Callable[[str, List[str], List["Grown"]], List[str]]] = None
+    unadmitted: Tuple[str, ...] = ()          # kinds no trailer admits a rise of (the shell gate's all, nosync's sync-use)
 
     @property
     def kinds(self) -> Tuple[str, ...]:
-        return tuple(kind for kinds in self.trailers.values() for kind in kinds)
+        """Every kind the baseline holds: the unadmitted ones, then the trailers' (each once)."""
+        return tuple(dict.fromkeys(self.unadmitted + tuple(kind for kinds in self.trailers.values() for kind in kinds)))
+
+    @property
+    def admitted(self) -> Dict[str, Tuple[str, ...]]:
+        """The trailers' kinds a trailer may admit a rise of: never an unadmitted kind, whatever a trailer says."""
+        return {trailer: tuple(k for k in kinds if k not in self.unadmitted) for trailer, kinds in self.trailers.items()}
 
 
 class Renames:
@@ -226,7 +235,7 @@ def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Renames) -
     if not old_text:
         return False
     found = False
-    for trailer, kinds in spec.trailers.items():
+    for trailer, kinds in spec.admitted.items():
         def rose(a: str, b: str, kinds: Tuple[str, ...] = kinds) -> List[str]:
             return growth(spec, kinds, parse(a), parse(b), renames)
         net_grew = bool(growth(spec, kinds, parse(old_text), baseline, renames))  # a step's rise counts though a later step falls it
@@ -277,6 +286,21 @@ def say_split_refusals(spec: Spec, ranges: List[str], renames: Renames) -> bool:
         print(f"THE {spec.title} BASELINE GREW in a `Coupling: split of` commit past what the split credit admits:")
         print("\n".join(f"  - {r}" for r in found))
     return len(found) > 0
+
+
+def unadmitted_rises(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> List[str]:
+    """`<range>: <rise>` for what each pushed range raised in the baseline in an unadmitted kind: refused, trailer or not."""
+    return [f"{rng}: {g}" for rng in ranges if spec.unadmitted for old_text in [trailers.text_at(rng.split("..")[0], spec.baseline)]
+            if old_text for g in growth(spec, spec.unadmitted, parse(old_text), baseline, renames)]
+
+
+def say_unadmitted_rises(spec: Spec, rises: List[str]) -> bool:
+    """Whether `rises` holds any; says each, with the spec's hint."""
+    if rises:
+        print(f"THE {spec.title} BASELINE GREW ({spec.baseline} only falls in {', '.join(spec.unadmitted)}; no trailer admits a rise):")
+        print("\n".join(f"  - {r}" for r in rises))
+        print(f"  {spec.hint}")
+    return len(rises) > 0
 
 
 def ranges_refused(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> bool:
@@ -334,6 +358,8 @@ def check(spec: Spec, current: Rows, ranges: List[str]) -> bool:
         print(f"  {spec.strict_hint}")
     if ranges_refused(spec, ranges, baseline, renames):
         ok = False
+    if say_unadmitted_rises(spec, unadmitted_rises(spec, ranges, baseline, renames)):
+        ok = False
     if refused_falls(spec.title, spec.baseline, spec.update_command, falls(spec, current, baseline)):
         ok = False
     if ok:
@@ -371,6 +397,12 @@ def say_rises(tool: str, baseline: str, rises: List[str]) -> bool:
 def update_saying_rises(spec: Spec, current: Rows) -> bool:
     """`update`, then whether the baseline it replaced took no rise (False: each said, see say_rises)."""
     old = baseline_rows(spec)
+    refused = growth(spec, spec.unadmitted, old, current, Renames()) if old else []
+    if refused:
+        print(f"{spec.tool}: refusing to record a rise -- no trailer admits one of {', '.join(spec.unadmitted)}; cut the code back:",
+              file=sys.stderr)
+        print("\n".join(f"  - {r}" for r in refused), file=sys.stderr)
+        return False
     rises = growth(spec, spec.kinds, old, current, Renames()) if old else []
     update(spec, current)
     return not say_rises(spec.tool, spec.baseline, rises)

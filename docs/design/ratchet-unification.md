@@ -138,8 +138,8 @@ Each step is behaviour-identical. The proof for each step has two parts:
 | 1 | The sleep rule (`sleep_rule.py`) → `refusals` (`unlisted`) | **landed** |
 | 1 | The shell keeps → a `keep` kind column, a presence `Table` with `long_reason(40)` | **landed** (differential: 329/329 variants agree) |
 | 1 | The weekly `Design:` listing also reads `sleep-exceptions.tsv` and `synchronized-baseline.tsv` | **landed** |
-| 2 | `fanout-allow.tsv` → `allow` kind, `added` column (backfilled from `git log --diff-filter=A`), a presence `Table` with `long_reason(30)` | next |
-| 2 | `Spec.unadmitted`: fold the shell gate's `grown` and nosync's `refused_rises` into the engine | next |
+| 2 | `fanout-allow.tsv` → `allow` kind, `added` column (backfilled from `git log --diff-filter=A`), a presence `Table` with `long_reason(30)` (differential over the allow table's variants: exit codes agree) | **landed** |
+| 2 | `Spec.unadmitted`: fold the shell gate's `grown` and nosync's `refused_rises` / `DESIGN_SPEC` into the engine (3 copies → 1). Dropped with it: the shell gate's one-time admission of the run blocks' first freeze (its base always holds `run-lines` now) | **landed** |
 | 3 | `quality_ratchet.py` onto `Spec` / `check` (`Spec.number = int`); delete its own violations, growth and falls | next |
 | 3 | `quality-data-tables.tsv` → a presence `Table` whose `reason` is the data-table lead; the Scala reader → `ExceptionTable` | next |
 | 4 | `coupling-exemptions.tsv` → the unified column order (`kind pattern added why limit\|exempt`). `added` is backfilled from git blame and `owner` dropped. `Coupling.Exemptions` and `coupling_exemption_history` move to `ExceptionTable` and `refusals` (`limited="optional"`) | needs a Scala lane |

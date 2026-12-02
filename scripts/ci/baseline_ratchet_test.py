@@ -104,5 +104,69 @@ class UpdateRisesTest(unittest.TestCase):
         self.assertIn("cognitive\ta.py:f\t11", written)
 
 
+class UnadmittedKindTest(unittest.TestCase):
+    """`Spec.unadmitted`: a kind no trailer admits a rise of, in the pushed range and in `update`, while a trailer still
+    admits the spec's other kinds (the shell gate's and nosync's `sync-use` rule, once, in the engine)."""
+
+    def unadmitting(self, baseline: str) -> baseline_ratchet.Spec:
+        return baseline_ratchet.Spec(
+            title="DEMO", tool="demo", baseline=baseline, header="# demo", hint="fix it", update_command="demo --update",
+            held_rows="rows", trailers={"Design": ("sync", "lock")}, unadmitted=("sync",), held=lambda _path: True)
+
+    def baseline(self, sync: int, lock: int) -> str:
+        return f"limit\tsync\t0\nlimit\tlock\t0\nsync\ta.py\t{sync}\nlock\ta.py\t{lock}\n"
+
+    def push(self, sync: int, lock: int, trailer: str) -> tuple:
+        with tempfile.TemporaryDirectory() as work:
+            scratch_repo(work)
+            path = os.path.join(work, "baseline.tsv")
+            commits = []
+            for values, message in (((1, 1), "base"), ((sync, lock), f"raise\n\n{trailer}Co-Authored-By: x <x@x>")):
+                with open(path, "w") as f:
+                    f.write(self.baseline(*values))
+                scratch_git(work, "add", "baseline.tsv")
+                scratch_git(work, "commit", "-q", "-m", message)
+                commits.append(scratch_git(work, "rev-parse", "HEAD").strip())
+            cwd = os.getcwd()
+            os.chdir(work)
+            try:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    ok = baseline_ratchet.check(self.unadmitting("baseline.tsv"), baseline_ratchet.parse(self.baseline(sync, lock)),
+                                                [f"{commits[0]}..{commits[1]}"])
+            finally:
+                os.chdir(cwd)
+        return ok, out.getvalue()
+
+    def test_the_kinds_are_the_unadmitted_then_the_trailers_each_once(self) -> None:
+        self.assertEqual(("sync", "lock"), self.unadmitting("b.tsv").kinds)
+        self.assertEqual({"Design": ("lock",)}, self.unadmitting("b.tsv").admitted)
+
+    def test_an_unadmitted_rise_is_refused_whatever_trailer_the_commit_carries(self) -> None:
+        ok, said = self.push(2, 1, "Design: a reason that sounds good\n")
+        self.assertFalse(ok)
+        self.assertIn("no trailer admits a rise", said)
+        self.assertIn("sync a.py raised 1 -> 2", said)
+
+    def test_an_admitted_kinds_rise_still_needs_and_takes_its_trailer(self) -> None:
+        self.assertFalse(self.push(1, 2, "")[0])
+        self.assertTrue(self.push(1, 2, "Design: no atomic structure fits the two-field invariant\n")[0])
+
+    def test_update_records_no_rise_of_an_unadmitted_kind_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            path = os.path.join(work, "baseline.tsv")
+            with open(path, "w") as f:
+                f.write(self.baseline(1, 1))
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                ok = baseline_ratchet.update_saying_rises(
+                    self.unadmitting(path), {("limit", "sync"): 0.0, ("limit", "lock"): 0.0, ("sync", "a.py"): 2.0, ("lock", "a.py"): 1.0})
+            with open(path) as f:
+                written = f.read()
+        self.assertFalse(ok)
+        self.assertIn("sync a.py raised 1 -> 2", err.getvalue())
+        self.assertEqual(self.baseline(1, 1), written)
+
+
 if __name__ == "__main__":
     unittest.main()
