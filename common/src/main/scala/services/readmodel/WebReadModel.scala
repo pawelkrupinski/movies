@@ -230,14 +230,12 @@ class WebReadModel(
     // from whichever city bucket holds it -- and bump only the cities that
     // actually held it.
     streamed(id)
-    var found = false
-    byCity.forEach { (city, bucket) =>
-      if (bucket.remove(id) != null) { found = true; stamps.touchCity(city) }
-    }
-    // A delete for a row we never held still moves the model-wide stamp, as it
-    // always did; no city's bytes changed, so no city stamp does.
-    if (!found) stamps.touch()
+    stamps.touchRemoved(evictFromBuckets(id))
   }
+
+  /** Drop `id` from whichever city buckets hold it: the cities that did. */
+  private def evictFromBuckets(id: String): Seq[String] =
+    byCity.asScala.collect { case (city, bucket) if bucket.remove(id) != null => city }.toSeq
 
   /** Full reload from the derived collections — boot hydrate, periodic backstop,
    *  and the `/rehydrate` endpoint. Additive-then-evict so a page render mid-
@@ -273,57 +271,74 @@ class WebReadModel(
   private val streamedDuringReload = new java.util.concurrent.atomic.AtomicReference[Option[WebReadModel.Streamed]](None)
   private def streamed(id: String): Unit = streamedDuringReload.get.foreach(_.ids.add(id))
 
+  /** One reload: the movie documents read and written over the live ones, then the screenings streamed over them, then
+   *  the verdict on what was read. Returns the movie-document count. */
   private def reloadAround(during: WebReadModel.Streamed): Int = {
-    val (moviesRead, moviesComplete) = reloadMovies(during)
-    val screeningsComplete           = reloadScreenings(during)
+    val moviesRead         = reader.findAllMoviesChecked().answered
+    val moviesComplete     = applyMovies(moviesRead, during)
+    val screeningsComplete = reloadScreenings(during)
+    recordReload(moviesComplete, screeningsComplete)
+    stamps.coverEveryCity()
+    moviesRead.fold(0)(_.size)
+  }
+
+  /** What a reload's two reads were, for the model: whether the latest was complete, and whether it now serves a complete corpus. */
+  private def recordReload(moviesComplete: Boolean, screeningsComplete: Boolean): Unit = {
     _lastReloadComplete = moviesComplete && screeningsComplete
     if (_lastReloadComplete) _hydrated = true
     else
       logger.warn(s"WebReadModel reload: incomplete read (movies complete=$moviesComplete, " +
         s"screenings complete=$screeningsComplete) — added what was read, evicted nothing it could not see.")
-    stamps.coverEveryCity()
-    moviesRead
   }
 
-  /** Write every movie document read over the live ones — but none the streams applied meanwhile —
-   *  and, on a complete read, evict the ones it no longer holds: how many it read, and whether
-   *  that read was complete. */
-  private def reloadMovies(during: WebReadModel.Streamed): (Int, Boolean) = {
-    val applied    = during.ids
-    val moviesRead = reader.findAllMoviesChecked().answered
-    val ms         = moviesRead.getOrElse(Seq.empty)
+  /** Write every movie document `moviesRead` holds over the live ones — but none the streams applied meanwhile —
+   *  and, on a complete read, evict the ones it no longer holds: whether that read was complete. */
+  private def applyMovies(moviesRead: Option[Seq[ResolvedMovie]], during: WebReadModel.Streamed): Boolean = {
+    val applied = during.ids
+    val ms      = moviesRead.getOrElse(Seq.empty)
     ms.foreach(m => movies.compute(m._id, (id, held) => if (applied.contains(id)) held else m))
     moviesRead.foreach { _ =>
       val liveMovieIds = ms.iterator.map(_._id).toSet
       movies.keySet().removeIf(id => !liveMovieIds(id) && !applied.contains(id))
     }
-    (ms.size, moviesRead.isDefined)
+    moviesRead.isDefined
   }
 
   /** Stream every served screening over the live rows — but none the streams applied meanwhile —
    *  and, on a complete read, evict the ones it did not see: whether that read was complete. */
   private def reloadScreenings(during: WebReadModel.Streamed): Boolean = {
-    val applied        = during.ids
-    val seenByCity     = new java.util.HashMap[String, java.util.HashSet[String]]()
-    val nextFilmCities = new java.util.HashMap[String, java.util.Set[String]]()
-    val complete = reader.foreachServedScreening { projected =>
+    val sweep    = new ScreeningSweep(during)
+    val complete = reader.foreachServedScreening(sweep.accept).isComplete
+    sweep.conclude(complete)
+    complete
+  }
+
+  /** One streamed screenings read: each row written over the live ones as it arrives (none a stream applied meanwhile),
+   *  what it saw kept per city, and, once the scan is over, the rows it did not see evicted if it was complete. */
+  private final class ScreeningSweep(during: WebReadModel.Streamed) {
+    private val applied        = during.ids
+    private val seenByCity     = new java.util.HashMap[String, java.util.HashSet[String]]()
+    private val nextFilmCities = new java.util.HashMap[String, java.util.Set[String]]()
+
+    def accept(projected: CityScreening): Unit = {
       val s = onCurrentPage(projected)
       byCity.computeIfAbsent(s.city, _ => new ConcurrentHashMap[String, CityScreening]())
         .compute(s._id, (id, held) => if (applied.contains(id)) held else s)
       seenByCity.computeIfAbsent(s.city, _ => new java.util.HashSet[String]()).add(s._id)
       nextFilmCities.computeIfAbsent(s.filmId, _ => new java.util.HashSet[String]()).add(s.city)
-    }.isComplete
-    if (complete) {
-      // A bucket left empty stays: removing it would race a stream apply already holding it.
-      byCity.forEach { (city, bucket) =>
-        val seen = Option(seenByCity.get(city)).getOrElse(java.util.Collections.emptySet[String]())
-        bucket.keySet().removeIf(id => !seen.contains(id) && !applied.contains(id))
-      }
-      // The incrementally-grown superset made exact again — with the rows the streams applied
-      // meanwhile, which the scan may not have read.
-      filmCities.rebuild(nextFilmCities, (filmId, city) => during.placements.contains((filmId, city)))
-    } else filmCities.addAll(nextFilmCities)
-    complete
+    }
+
+    def conclude(complete: Boolean): Unit =
+      if (complete) {
+        // A bucket left empty stays: removing it would race a stream apply already holding it.
+        byCity.forEach { (city, bucket) =>
+          val seen = Option(seenByCity.get(city)).getOrElse(java.util.Collections.emptySet[String]())
+          bucket.keySet().removeIf(id => !seen.contains(id) && !applied.contains(id))
+        }
+        // The incrementally-grown superset made exact again — with the rows the streams applied
+        // meanwhile, which the scan may not have read.
+        filmCities.rebuild(nextFilmCities, (filmId, city) => during.placements.contains((filmId, city)))
+      } else filmCities.addAll(nextFilmCities)
   }
 
   // Whether the latest reload read both collections whole. Read by the tick thread right after its

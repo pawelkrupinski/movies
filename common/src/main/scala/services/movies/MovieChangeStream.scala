@@ -169,14 +169,16 @@ final class MovieChangeStream(
    *  fall back to their periodic backstop (cache rehydrate / sweeper reconcile)
    *  meanwhile. */
   private def ensureWatching(): Unit = changeReopen.serially {
-    if (!moviesCursor.isWatching && !openDeferred.get()) {
-      // Resume from the last persisted token if we have one (a restart / prior terminal
-      // error) so events missed while down are replayed; else open at "now".
-      resumeToken.openFrom() match {
-        case ChangeStreamResumeToken.Position.Deferred => openDeferred.set(true); changeReopen.failed()
-        case ChangeStreamResumeToken.Position.At(resumeFrom) => open(resumeFrom)
-      }
-    }
+    // Resume from the last persisted token if we have one (a restart / prior terminal
+    // error) so events missed while down are replayed; else open at "now". The position is read
+    // only once the open is wanted: every read counts against `MaxDeferredOpens`.
+    if (MovieChangeStream.opensNow(moviesCursor.isWatching, openDeferred.get())) openAt(resumeToken.openFrom())
+  }
+
+  /** Open the cursor at the position the resume token gave, or leave the open to the reopen driver when it was unreadable. */
+  private def openAt(position: ChangeStreamResumeToken.Position): Unit = position match {
+    case ChangeStreamResumeToken.Position.Deferred       => openDeferred.set(true); changeReopen.failed()
+    case ChangeStreamResumeToken.Position.At(resumeFrom) => open(resumeFrom)
   }
 
   /** Open the shared cursor after `resumeFrom` (at "now" when `None`). Called on the lifecycle writer ([[ChangeStreamReopen.serially]]). */
@@ -222,6 +224,10 @@ final class MovieChangeStream(
 
 object MovieChangeStream {
 
+  /** Whether a registration opens the shared cursor now: not while it runs, and not while an open deferred on an
+   *  unreadable resume position waits on the reopen driver. */
+  private[movies] def opensNow(watching: Boolean, openDeferred: Boolean): Boolean = !watching && !openDeferred
+
   /** How long a film's re-read waits for the rest of its burst: each event pushes it to `quiet`
    *  after that event, never past `cap` after the burst's first. A venue scrape writes a film's rows
    *  seconds apart, a Flicks venue lands in day-chunks, and a wide release is written by one venue
@@ -229,7 +235,11 @@ object MovieChangeStream {
    *  Measured over ten minutes of each country's own writes (2026-09-30), 30 s / 2 min saved the
    *  re-read work US 60%, UK 43%, DE 23% — and PL ~1%, ES 0%, where a film's changes rarely cluster,
    *  so there it would be delay for nothing ([[forCountry]]). */
-  final case class Debounce(quiet: scala.concurrent.duration.FiniteDuration, cap: scala.concurrent.duration.FiniteDuration)
+  final case class Debounce(quiet: scala.concurrent.duration.FiniteDuration, cap: scala.concurrent.duration.FiniteDuration) {
+    /** When (epoch millis) a re-read opened at `openedAt` is due after an event at `now` rode it: `quiet` after the event,
+     *  never past `cap` after the burst's first. */
+    def dueFor(openedAt: Long, now: Long): Long = math.min(now + quiet.toMillis, openedAt + cap.toMillis)
+  }
 
   object Debounce {
     val Worker: Debounce = Debounce(scala.concurrent.duration.Duration(30, "seconds"), scala.concurrent.duration.Duration(2, "minutes"))

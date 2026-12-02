@@ -110,6 +110,13 @@ final class MovieChangeApply(
     @volatile var venues: Option[Set[models.Cinema]] = Some(Set.empty)
     private val handedOff = new java.util.concurrent.atomic.AtomicBoolean(false)
     def queued: Boolean = handedOff.get()
+    /** One more event rides this re-read at `now`: its acknowledgement, the venue it changed, and — for a `debounced`
+     *  event while the debounce still holds the re-read — the pushed due time ([[MovieChangeStream.Debounce.dueFor]]). */
+    def rideWith(ack: () => Unit, venue: Option[models.Cinema], pushing: Option[MovieChangeStream.Debounce], now: Long): Unit = {
+      acks.add(ack)
+      venues = MovieChangeApply.venuesAfter(venues, venue)
+      if (!queued) pushing.foreach(d => dueAt = d.dueFor(openedAt, now))
+    }
     /** True for exactly one caller: the timer and `close` may race to queue it. */
     def handOff(): Boolean = handedOff.compareAndSet(false, true)
   }
@@ -128,15 +135,11 @@ final class MovieChangeApply(
    *  cursors' events are: they come in a film's bursts, while a `movies` write is one enrichment
    *  landing, which opens a re-read due at once (and rides a held one without moving it). */
   private def ride(filmId: String, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
-                   debounced: Boolean, venue: Option[models.Cinema]): Option[Pending] = {
+                   debounced: Boolean, venue: Option[models.Cinema], now: Long): Option[Pending] = {
     var opened = Option.empty[Pending]
     pending.compute(filmId, (_, existing) => {
-      val now   = clock.millis()
       val entry = Option(existing).getOrElse { val fresh = new Pending(now, cursor, demand, holdOf(cursor)); opened = Some(fresh); fresh }
-      entry.acks.add(ack)
-      entry.venues = for { seen <- entry.venues; at <- venue } yield seen + at
-      debounce.filter(_ => debounced && !entry.queued)
-        .foreach(d => entry.dueAt = math.min(now + d.quiet.toMillis, entry.openedAt + d.cap.toMillis))
+      entry.rideWith(ack, venue, debounce.filter(_ => debounced), now)
       entry
     })
     opened
@@ -145,13 +148,15 @@ final class MovieChangeApply(
   /** Re-read `filmId` for an event `cursor` delivered, acknowledged by `ack` once the film is
    *  applied: true when the event opened the film's re-read (and it is scheduled), false when it
    *  rode one already pending — whose caller still owes its cursor's demand the event's
-   *  `applied()`, since a rider never reaches that re-read's `finally`. See [[ride]]. */
+   *  `applied()`, since a rider never reaches that re-read's `finally`. See [[ride]]. The clock is read ONCE here, for the
+   *  ride and the schedule alike. */
   private[movies] def request(filmId: String, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
-                              debounced: Boolean, venue: Option[models.Cinema] = None): Boolean =
-    ride(filmId, cursor, demand, ack, debounced, venue) match {
-      case Some(opened) => schedule(filmId, opened); true
-      case None         => false
-    }
+                              debounced: Boolean, venue: Option[models.Cinema] = None): Boolean = {
+    val now    = clock.millis()
+    val opened = ride(filmId, cursor, demand, ack, debounced, venue, now)
+    opened.foreach(schedule(filmId, _, now))
+    opened.isDefined
+  }
 
   /** A delete is a coalescing BARRIER (see `MovieChangeStream`'s delete apply): `id`'s re-read, when
    *  one is already QUEUED, is taken out of `pending`, so a later event for the same id queues its
@@ -167,16 +172,17 @@ final class MovieChangeApply(
    *  the final positions are saved, and wherever a caller must see the stream settled. */
   def releaseHeld(): Unit = pending.forEach((filmId, entry) => queue(filmId, entry))
 
-  // Waits out a film's debounce; the re-read itself runs on `changeApply`, like every apply.
-  private lazy val debouncer = debounceScheduler()
+  // Waits out a film's debounce; the re-read itself runs on `changeApply`, like every apply. Only with a debounce.
+  private val debouncer = debounce.map(_ => debounceScheduler())
 
-  /** Queue `entry`'s re-read once its film is due: at once without a debounce, else when its due
-   *  time — moved by every event that rides it — has passed. */
-  private def schedule(filmId: String, entry: Pending): Unit = {
-      val wait = entry.dueAt - clock.millis()
+  /** Queue `entry`'s re-read once its film is due as of `now`: at once without a debounce, else when its due
+   *  time — moved by every event that rides it — has passed (the timer's firing reads the clock afresh: its own tick). */
+  private def schedule(filmId: String, entry: Pending, now: Long): Unit = {
+      val wait = entry.dueAt - now
       if (wait <= 0) queue(filmId, entry)
-      else scala.util.Try(debouncer.schedule((() => schedule(filmId, entry)): Runnable, wait, java.util.concurrent.TimeUnit.MILLISECONDS))
-        .failed.foreach(_ => queue(filmId, entry)) // shut down by `close`: queue it now, to drain with the rest
+      else debouncer.fold(queue(filmId, entry))(timer => // no debounce holds nothing: queue it now
+        scala.util.Try(timer.schedule((() => schedule(filmId, entry, clock.millis())): Runnable, wait, java.util.concurrent.TimeUnit.MILLISECONDS))
+          .failed.foreach(_ => queue(filmId, entry))) // shut down by `close`: queue it now, to drain with the rest
   }
 
   /** Hand `entry` to the apply thread. It is TAKEN — removed, if still this film's — before the
@@ -209,6 +215,12 @@ final class MovieChangeApply(
       first
     }
     def isFailing(filmId: String): Boolean = failing.contains(filmId)
+    /** The end of one apply's re-read of `filmId`: once it was `read`, its `acks` run now; else the failure is held with them.
+     *  True when the film's retry chain must start. */
+    def settle(filmId: String, read: Boolean, acks: Seq[() => Unit]): Boolean =
+      if (read) { acks.foreach(_()); false } else fail(filmId, acks)
+    /** True when `filmId` is still failing after `attempt` — a film some apply read meanwhile is not, and is not attempted. */
+    def stillFailsAfter(filmId: String, attempt: => Boolean): Boolean = isFailing(filmId) && !attempt
     /** `filmId`'s current state has been fanned out: the events that waited on it are applied. */
     def applied(filmId: String): Unit =
       failing.remove(filmId).foreach { acks =>
@@ -286,8 +298,7 @@ final class MovieChangeApply(
    *  of the film is fanned out (by its retry, or by any later apply of it — each reads the film's
    *  CURRENT state), its waiting events are applied and acknowledged. */
   private def applyReread(filmId: String, hold: CursorHold)(acks: Seq[() => Unit]): Unit =
-    if (rereadAndDispatch(filmId)) acks.foreach(_())
-    else if (hold.fail(filmId, acks)) rereadLater(filmId, hold, 1)
+    if (hold.settle(filmId, rereadAndDispatch(filmId), acks)) rereadLater(filmId, hold, 1)
 
   /** Re-read `filmId` once and fan it out, with the fence mark the read was taken under; false when it failed.
    *  The apply thread never waits between attempts: the quick retries are scheduled ([[rereadLater]]), so the
@@ -314,22 +325,27 @@ final class MovieChangeApply(
    *  defers to any re-read pending for the film: that read serves, and this chain looks again
    *  after the next delay. Its success acknowledges the events waiting on the film (through the
    *  [[CursorHold]]); it owes no demand, since no cursor delivered it. */
-  private def rereadLater(filmId: String, hold: CursorHold, failures: Int): Unit = {
-    scala.util.Try(rereadRetry.schedule((() =>
-      if (pending.containsKey(filmId)) rereadLater(filmId, hold, failures + 1)
-      else changeApply.execute { () =>
-        // Counted once it runs, not when queued: a task the shut apply pool drops (`dropRejectedAfterShutdown`) never runs,
-        // and one counted at the hand-off would stay in the gauge for good.
-        backlog.incrementAndGet()
-        try {
-          if (hold.isFailing(filmId) && !rereadAndDispatch(filmId)) {
-            logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
-            rereadLater(filmId, hold, failures + 1)
-          }
-        } finally backlog.decrementAndGet()
-      }): Runnable, MovieChangeApply.rereadDelay(failures, rereadRetryMillis), java.util.concurrent.TimeUnit.MILLISECONDS))
+  private def rereadLater(filmId: String, hold: CursorHold, failures: Int): Unit =
+    scala.util.Try(rereadRetry.schedule((() => retryDue(filmId, hold, failures)): Runnable,
+      MovieChangeApply.rereadDelay(failures, rereadRetryMillis), java.util.concurrent.TimeUnit.MILLISECONDS))
       // Rejected only once `close()` has shut the scheduler: the repository is being discarded.
       .failed.foreach(exception => logger.debug(s"re-read retry of $filmId not scheduled: ${exception.getMessage}"))
+
+  /** The retry timer's firing: defers to a re-read pending for the film, else hands the attempt to the apply thread. */
+  private def retryDue(filmId: String, hold: CursorHold, failures: Int): Unit =
+    if (pending.containsKey(filmId)) rereadLater(filmId, hold, failures + 1)
+    else changeApply.execute(() => retryOnApplyThread(filmId, hold, failures))
+
+  private def retryOnApplyThread(filmId: String, hold: CursorHold, failures: Int): Unit = {
+    // Counted once it runs, not when queued: a task the shut apply pool drops (`dropRejectedAfterShutdown`) never runs,
+    // and one counted at the hand-off would stay in the gauge for good.
+    backlog.incrementAndGet()
+    try {
+      if (hold.stillFailsAfter(filmId, rereadAndDispatch(filmId))) {
+        logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
+        rereadLater(filmId, hold, failures + 1)
+      }
+    } finally backlog.decrementAndGet()
   }
 
   /** No more late re-reads: the stream is closing. */
@@ -340,7 +356,7 @@ final class MovieChangeApply(
    *  queued FINISH (bounded) — saved first, a position misses them; and the apply thread is a
    *  daemon, so JVM exit would otherwise cut a fan-out short. */
   private[movies] def drainForClose(): Unit = {
-    if (debounce.isDefined) debouncer.shutdownNow()
+    debouncer.foreach(_.shutdownNow())
     releaseHeld()
     changeApply.shutdown()
     if (!changeApply.awaitTermination(MovieChangeApply.CloseDrainSeconds, java.util.concurrent.TimeUnit.SECONDS))
@@ -361,6 +377,11 @@ object MovieChangeApply {
     if (failures < RereadAttempts) RereadBackoffMillis * failures
     else if (failures - RereadAttempts >= 20) RereadRetryMaxMillis
     else math.min(retryMillis << (failures - RereadAttempts), RereadRetryMaxMillis)
+
+  /** The venues a re-read's riders changed once one more rides it at `venue`: None as soon as one rode that was not a
+   *  `screenings` row at a known venue (only the whole film will do), and for good. */
+  private[movies] def venuesAfter(seen: Option[Set[models.Cinema]], venue: Option[models.Cinema]): Option[Set[models.Cinema]] =
+    for { before <- seen; at <- venue } yield before + at
 
   /** Where each film's debounce is waited out when no spec steps it by hand: a daemon scheduler of its own. */
   val DebounceScheduler: () => java.util.concurrent.ScheduledExecutorService =

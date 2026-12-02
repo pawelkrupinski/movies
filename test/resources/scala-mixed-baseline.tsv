@@ -19,12 +19,6 @@ mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:Change
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.updateIfPresent	3
 mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	3
 mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.updateIfPresent	3
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.applyReread	3
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.drainForClose	3
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.request	3
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.rereadLater	4
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.ride	3
-mixed	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.ensureWatching	5
 mixed	common/src/main/scala/services/movies/MovieIndexes.scala:MovieIndexes.ensure	3
 mixed	common/src/main/scala/services/movies/MovieRepositoryReader.scala:MovieRepositoryReader.foreachPage	4
 mixed	common/src/main/scala/services/movies/MovieRepositoryReader.scala:MovieRepositoryReader.holdsId	4
@@ -35,10 +29,6 @@ mixed	common/src/main/scala/services/movies/SlotKeyed.scala:SlotKeyed.distinctFi
 mixed	common/src/main/scala/services/movies/SlotKeyed.scala:SlotKeyed.rowWrittenAtChecked	3
 mixed	common/src/main/scala/services/movies/StitchedCorpusScan.scala:StitchedCorpusScan.scanStitched	3
 mixed	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	6
-mixed	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.applyScreeningDelete	3
-mixed	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.reloadAround	3
-mixed	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.reloadMovies	3
-mixed	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.reloadScreenings	4
 mixed	common/src/main/scala/services/scrapes/ScrapeArchiveRepository.scala:ScrapeArchiveRepository.record	4
 mixed	common/src/main/scala/services/tasks/TaskLeases.scala:TaskLeases.release	3
 mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	4
@@ -327,8 +317,8 @@ mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandi
 mixed	worker/src/main/scala/tools/HeapPressure.scala:HeapPressure.heldAfterCollection	3
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
 clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	2
-clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	4
-clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	4
+clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
+clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
 clock-reads	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	4
 clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	2
 clock-reads	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	2

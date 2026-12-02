@@ -64,7 +64,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
 
   private def advance(previous: java.time.Instant): java.time.Instant = tools.MonotonicStamp.after(previous, clock)
 
-  def touch(): Unit = { _lastModified.updateAndGet(previous => advance(previous)); () }
+  private def touch(): Unit = { _lastModified.updateAndGet(previous => advance(previous)); () }
 
   /** Bump one city's validator (and the model-wide stamp with it): past its own stamp AND
    *  the floor, so `lastModifiedFor` moves even when the clock reads no later than the floor
@@ -74,6 +74,10 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
     cityStamps.compute(citySlug, (_, previous) => advance(laterOf(_globalFloor.get(), previous)))
     ()
   }
+
+  /** A deleted row left the cities that held it: bump exactly those. A delete of a row no city held still moves the
+   *  model-wide stamp, as it always did; no city's bytes changed, so no city stamp does. */
+  def touchRemoved(cities: Seq[String]): Unit = if (cities.isEmpty) touch() else cities.foreach(touchCity)
 
   /** Bump the floor, and with it every city. */
   def touchEveryCity(): Unit = {
