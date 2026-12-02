@@ -80,14 +80,10 @@ object Catalogue {
    *  one noted in `asked`: a catalogue question, a family's record, TMDB's find of an IMDb id. `stated`: the listings with what their venue's own pages state — the year and director a record must
    *  not contradict (PL Kinoteka's "Czarne zombie" page credits Bedward's 2026 film, and links Corman's 1963 one).
    *  `titlePicks`: the films the listings' own titles pick, each search's most popular hit ([[AgreementStage]]), read
-   *  only for a feed's id ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. */
-  /** What the cluster's catalogue ids name, to take: `Known(None)` for no take, `Unknown` while a question is open — each
-   *  one noted in `asked`: a catalogue question, a family's record, TMDB's find of an IMDb id — over the catalogue's, the
-   *  `families`' and TMDB's finds' answers `held` ([[CatalogueKeys.decidedOver]]). `stated`: the listings with what their
-   *  venue's own pages state. `titlePicks`: the films the listings' own titles pick, read only for a feed's id
-   *  ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. */
+   *  only for a feed's id ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. Over the
+   *  catalogue's, the `families`' and TMDB's finds' answers `held`, read before it decides ([[CatalogueKeys.decidedOver]]). */
   def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[Int],
-             asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
+           asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
     // a feed's ids alone, and nothing that could corroborate the film they name: no question worth asking
     if (uncorroborable(listings, stated, titlePicks)) Answer.Known(None)
     else namedIn(listings, held, asked, attempted).flatMap {
