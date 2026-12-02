@@ -55,8 +55,8 @@ class InMemoryEnvOverrideStore extends EnvOverrideStore {
  *  synchronously on a stored set/clear so the writing process sees its own flip
  *  without waiting for the next refresh, and not at all on a failed one: the page
  *  showed a flip as applied that no other process ever read, and the next refresh
- *  quietly reverted it here too. */
-/** `backing`: the collection the overrides live in, or none (disabled: a store of this process alone). */
+ *  quietly reverted it here too. A refresh keeps a flip made after it began (its read may predate it). `backing` is
+ *  the collection the overrides live in, or none (disabled: a store of this process alone). */
 class MongoEnvOverrideStore private[config] (backing: Seq[OverrideDocuments]) extends EnvOverrideStore with Logging {
   def this(sharedDb: Option[MongoDatabase]) = this(sharedDb.toSeq.map(db => new MongoOverrideDocuments(db.getCollection[Document]("env_overrides"))))
 
