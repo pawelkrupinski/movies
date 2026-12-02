@@ -270,6 +270,29 @@ Risks:
      `FamilyAnswerStore.agreementKeyOf`).
    - Update `identity-no-drift.md`'s "One dependency index" pull paragraph, which still cites the shared id.
 
+## The shadow's misses (2026-12-01/02)
+
+Stage 1's first 36 hours counted 11 misses: de 4, us 4, pl 2, uk 1, es 0. Each worker logs one line per miss,
+`agreement search filings: MISSED receipt <id>, its search <search id> ... since version <n>`. All 11 came after the
+boot-trust fix (9e9e2f904e) was live. Each miss was traced to the store document that moved its search, using
+`identity_history` on the mirror (its `build` and `at`) and comparing that with the pod's start. They fall into two
+classes:
+
+| class | misses | what moved the search | why no filing reached the receipt |
+|---|---|---|---|
+| **A. restart window** | de *Moulin Rouge!*, *O Agente Secreto*, *Love & Murder*; us *Rebecca*; uk *Pressure*; pl *Pociąg* | a root, or a hit's film, filed by the PREVIOUS pod 7 to 103 s before it stopped, after its last apply | the restart trusts the stored receipts as of the boot (`VerdictIndex.trustStored`), and nothing filed since the boot names the search. The primed search counted as filed at the first apply's version, which a receipt checked at or after that version (0, or advanced unread to 1, 7, 11) does not see |
+| **B. a document below a search** | de *d:Matt Jaissle*, us *d:Chris Columbus*, pl *d:Józef Robakowski* (a person); us *t:* and *i:November 1963* (a hit's film) | a person or a film hit, filed in-pod | under the shared id, a person or hit filing moves no version: the coverage hole of 2.2. Each receipt's check then advanced past the filing unread, and only another search's filing re-read it. The shadow counted the search as filed before that advance |
+
+Both classes are real routes the shared id covers only by accident. Class A would also be missed under per-search
+ids. The fix is in the filing:
+
+- **A:** the first apply files, by its own id, every search that a stored receipt names. Steady state is unchanged: a
+  search the index never saw is filed once primed.
+- **B:** a filing of any document below a search that a receipt reads also files the shared id.
+
+The alerts `IdentityAgreementSearchFilingMissed` and `IdentityAgreementValidationDrifted` (`identity-agreement.rules`)
+fire on any rise of either count in an hour.
+
 ## Appendix: the probe
 
 A read-only mongosh script over `mongodb://127.0.0.1:28017/kinowo_<cc>_prod_mirror` (PL: `kinowo_prod_mirror`):
