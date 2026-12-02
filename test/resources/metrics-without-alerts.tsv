@@ -26,7 +26,6 @@ kinowo_mongodump_offbox_copies	dashboard only: off-box copy inventory; off-box f
 kinowo_mongodump_offbox_last_size_bytes	dashboard only: off-box copy inventory; off-box freshness is alerted through kinowo_mongodump_offbox_newest_dump_timestamp_seconds	fleet
 kinowo_mongodump_offbox_last_success_timestamp_seconds	dashboard only: off-box copy inventory; off-box freshness is alerted through kinowo_mongodump_offbox_newest_dump_timestamp_seconds	fleet
 kinowo_timings_poller_lag_seconds	dashboard only: the CI timings poller's own health beside the CI timings it pushes (timings_poller.py, the ci-builds board); a reading aid like the series it feeds, not a production signal	ci
-kinowo_timings_poller_last_pass_timestamp_seconds	dashboard only: the CI timings poller's own health beside the CI timings it pushes (timings_poller.py, the ci-builds board); a reading aid like the series it feeds, not a production signal	ci
 kinowo_timings_poller_runs	dashboard only: the CI timings poller's own health beside the CI timings it pushes (timings_poller.py, the ci-builds board); a reading aid like the series it feeds, not a production signal	ci
 kinowo_web_cache_entries	dashboard only: cache sizing and hit-ratio tuning	web
 kinowo_web_cache_evictions_total	dashboard only: cache sizing and hit-ratio tuning	web

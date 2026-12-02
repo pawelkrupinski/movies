@@ -294,3 +294,24 @@ groups:
             waited {{ $value | humanizeDuration }} from when it could start to its first job starting, against a
             target of under 2 minutes. Check the `main-lane` runners on ci-runner (infra nix/hosts/ci-runner/ci-tiers.nix): one
             down, or a job from another workflow holding the label.
+
+      # THE BOARD GOING STALE: every series above is pushed by the CI timings poller on monitoring-1
+      # (scripts/ci/timings_poller.py, roles/ci-timings-poller.nix), which never fails its unit -- an error is a journal
+      # line and its own gauges. It pushes kinowo_timings_poller_last_pass_timestamp_seconds after every pass (about every
+      # 3-5 minutes), stamped when it pushed, so a raw read would vanish between passes: the newest of the last week is
+      # read instead, and a poller stopped for up to a week still fires (no `absent`: before the poller existed the
+      # series had no history, and the backtest would read that as firing).
+      - alert: CiTimingsPollerStale
+        expr: time() - max_over_time(kinowo_timings_poller_last_pass_timestamp_seconds[7d]) > 1800
+        for: 10m
+        labels:
+          severity: warning
+          domain: ci
+        annotations:
+          summary: "The CI timings poller has not finished a pass for {{ $value | humanizeDuration }}"
+          description: >-
+            ci-timings-poller.timer on monitoring-1 reports every completed GitHub Actions run to the "CI — build
+            timings" board every few minutes; nothing has reached Prometheus for {{ $value | humanizeDuration }}, so
+            the board and every build-time alert above are going stale. `systemctl status ci-timings-poller.timer` and
+            `journalctl -u ci-timings-poller -n 50` on monitoring-1 (`ci-timings-poller: ...` lines: no GitHub token,
+            the listing failed, or the unit never started).

@@ -554,3 +554,51 @@ tests:
       - eval_time: 432h
         alertname: CiJobDurationRegressed
         exp_alerts: []
+
+  # ────────────────────────────────────────────────────────────────────────────────────────
+  # THE POLLER STOPS: a pass every 5 minutes for an hour (each sample its push time), then none. Quiet while it runs and
+  # at 30 minutes after (not past 1800 s); pending at 2h, firing at the next evaluation (this file evaluates every 30m);
+  # and still firing hours on.
+  # ────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 5m
+    name: the timings poller going quiet fires, a running one never does
+    input_series:
+      - series: 'kinowo_timings_poller_last_pass_timestamp_seconds{job="kinowo-ci-timings-poller"}'
+        values: '0+300x12 _x60'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: CiTimingsPollerStale
+        exp_alerts: []
+      - eval_time: 1h30m
+        alertname: CiTimingsPollerStale
+        exp_alerts: []
+      - eval_time: 2h30m
+        alertname: CiTimingsPollerStale
+        exp_alerts:
+          - exp_labels:
+              domain: ci
+              severity: warning
+              job: kinowo-ci-timings-poller
+            exp_annotations:
+              summary: 'The CI timings poller has not finished a pass for 1h 30m 0s'
+              description: >-
+                ci-timings-poller.timer on monitoring-1 reports every completed GitHub Actions run to the "CI — build
+                timings" board every few minutes; nothing has reached Prometheus for 1h 30m 0s, so the board and every
+                build-time alert above are going stale. `systemctl status ci-timings-poller.timer` and `journalctl -u
+                ci-timings-poller -n 50` on monitoring-1 (`ci-timings-poller: ...` lines: no GitHub token, the listing
+                failed, or the unit never started).
+      - eval_time: 5h
+        alertname: CiTimingsPollerStale
+        exp_alerts:
+          - exp_labels:
+              domain: ci
+              severity: warning
+              job: kinowo-ci-timings-poller
+            exp_annotations:
+              summary: 'The CI timings poller has not finished a pass for 4h 0m 0s'
+              description: >-
+                ci-timings-poller.timer on monitoring-1 reports every completed GitHub Actions run to the "CI — build
+                timings" board every few minutes; nothing has reached Prometheus for 4h 0m 0s, so the board and every
+                build-time alert above are going stale. `systemctl status ci-timings-poller.timer` and `journalctl -u
+                ci-timings-poller -n 50` on monitoring-1 (`ci-timings-poller: ...` lines: no GitHub token, the listing
+                failed, or the unit never started).
