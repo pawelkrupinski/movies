@@ -157,7 +157,6 @@ fanout	services.identity.agreement.AgreementSources	11
 fanout	services.identity.agreement.AgreementStage	13
 fanout	services.identity.agreement.AgreementTakes	15
 fanout	services.identity.agreement.Broadcast	12
-fanout	services.identity.agreement.Catalogue	11
 fanout	services.identity.agreement.ClusterVerdicts	15
 fanout	services.identity.agreement.FamilyVerdicts	10
 fanout	services.identity.agreement.FillTake	10
@@ -250,7 +249,7 @@ databag	services.identity.VenueSlots	23
 databag	services.identity.agreement.Agreement	29
 databag	services.identity.agreement.AgreementStageComposition	10
 databag	services.identity.agreement.Broadcast	16
-databag	services.identity.agreement.Catalogue	16
+databag	services.identity.agreement.Catalogue	15
 databag	services.identity.agreement.SuspectTakes	25
 databag	services.identity.agreement.UnifiedEvidence	30
 databag	services.identity.measures.IdentityMeasures	23

@@ -1,6 +1,6 @@
 package scripts
 
-import services.identity.agreement.{FamilyIdentification, UnifiedEvidence, VenueListings}
+import services.identity.agreement.{FamilyIdentification, FamilyKeys, UnifiedEvidence, VenueListings}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
@@ -100,7 +100,7 @@ object IdentityConjunctionProbe {
           }
           val contenders = UnifiedEvidence.contenders(UnifiedEvidence.ClusterEvidence(listings, model, nodes, verdicts, distances,
             imdb => capture.finds.get(imdb).flatten, today.getYear, stated, Some(x => Evidence.of(x, page(x)).measured)))
-          val listed = programmes.flatMap(p => VenueListings.listed(listings, p).answered.flatten)
+          val listed = programmes.flatMap(p => FamilyKeys.decided(p)(VenueListings.listed(listings, _)).answered.flatten)
           val candidates = nodes.flatMap(_.candidates).groupBy(_.tmdbId)
           val rawTitle = listings.map(_.rawTitle).groupBy(identity).toSeq.sortBy(t => (-t._2.size, t._1)).head._1
           contenders.map { k =>

@@ -4,7 +4,7 @@ import scala.collection.mutable
 
 import services.identity.measures.SourceReliability.Trust
 import services.identity.measures.{Listing, ListingShape, SourceReliability}
-import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueSources, Question, VoterFamily}
+import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, CatalogueId, CatalogueQuestion, CatalogueSources, Question, VoterFamily}
 
 /**
  * The film a cluster's own catalogue ids name ([[services.identity.vocabulary.CatalogueSources]]): the venue's exact naming of it in
@@ -44,10 +44,10 @@ object Catalogue {
    *  attempted and not answered is read as naming nothing (the settle rule), and still asked. */
   def named(listings: Seq[Listing], catalogue: CatalogueAnswers, asked: mutable.Set[Question],
             attempted: Question => Boolean = _ => false): Answer[Option[Named]] =
-    HeldAnswers.decided[HeldAnswers.CatalogueKey[?], Answer[Option[Named]]](_.readFrom(catalogue))(namedIn(listings, _, asked, attempted))
+    CatalogueKeys.decided(catalogue)(namedIn(listings, _, asked, attempted))
 
   /** [[named]] over the catalogue's answers `held`. */
-  def namedIn(listings: Seq[Listing], held: HeldAnswers, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Named]] = {
+  def namedIn(listings: Seq[Listing], held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Named]] = {
     var open = false
     def known[A](answer: Answer[A], question: Question): Option[A] = Agreement.settledBy(attempted)(question, answer) match {
       case Answer.Known(value) => Some(value)
@@ -57,12 +57,11 @@ object Catalogue {
     }
     // the ids each listing carries, then those its venue's page links (marked: the explanation says where it came from)
     val ids: Seq[(CatalogueId, Boolean)] = (listings.flatMap(_.catalogueIds).map(_ -> false) ++ listings.flatMap(_.page).distinct.flatMap { page =>
-      val linked = HeldAnswers.Linked(page)
-      known(held(linked), linked.question).getOrElse(Nil).map(_ -> true)
+      known(held.linked(page), Question.Catalogue(CatalogueQuestion.Page(page))).getOrElse(Nil).map(_ -> true)
     }).filter { case (id, _) => CatalogueSources.mappable(id) }.distinctBy(_._1)
     val hits: Seq[(CatalogueId, Boolean, CatalogueHit)] = ids.flatMap { case (id, linked) =>
       if (id.source == CatalogueSources.Imdb) Seq((id, linked, CatalogueHit(None, None, Some(id.id), "TMDB's find")))
-      else { val mapped = HeldAnswers.Mapped(id); known(held(mapped), mapped.question).getOrElse(Nil).map(hit => (id, linked, hit)) }
+      else known(held.mapped(id), Question.Catalogue(CatalogueQuestion.Id(id))).getOrElse(Nil).map(hit => (id, linked, hit))
     }
     if (open) Answer.Unknown else Answer.Known(namedBy(hits))
   }
@@ -82,13 +81,12 @@ object Catalogue {
    *  not contradict (PL Kinoteka's "Czarne zombie" page credits Bedward's 2026 film, and links Corman's 1963 one).
    *  `titlePicks`: the films the listings' own titles pick, each search's most popular hit ([[AgreementStage]]), read
    *  only for a feed's id ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. */
-  def take(listings: Seq[Listing], stated: Seq[Listing], answers: AgreementSnapshot, titlePicks: () => Set[Int],
-           asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
-    HeldAnswers.decided[HeldAnswers.Key[?], Answer[Option[Taken]]](_.readFrom(answers))(
-      takeIn(listings, stated, _, answers.families.keySet, titlePicks, asked, attempted))
-
-  /** [[take]] over the catalogue's, the `families`' and TMDB's finds' answers `held`. */
-  def takeIn(listings: Seq[Listing], stated: Seq[Listing], held: HeldAnswers, families: Set[VoterFamily], titlePicks: () => Set[Int],
+  /** What the cluster's catalogue ids name, to take: `Known(None)` for no take, `Unknown` while a question is open — each
+   *  one noted in `asked`: a catalogue question, a family's record, TMDB's find of an IMDb id — over the catalogue's, the
+   *  `families`' and TMDB's finds' answers `held` ([[CatalogueKeys.decidedOver]]). `stated`: the listings with what their
+   *  venue's own pages state. `titlePicks`: the films the listings' own titles pick, read only for a feed's id
+   *  ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. */
+  def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[Int],
              asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
     // a feed's ids alone, and nothing that could corroborate the film they name: no question worth asking
     if (uncorroborable(listings, stated, titlePicks)) Answer.Known(None)
@@ -102,7 +100,7 @@ object Catalogue {
         record.fold[Answer[Option[Taken]]](Answer.Known(None))(_.flatMap {
           case None => Answer.Known(None)   // no film item, no IMDb title: nothing a card can stand on
           case Some(facts) if Agreement.contradictedByTheListing(stated, facts) => Answer.Known(None)
-          case Some(facts) => takenOn(film, facts, listings, stated, imdb => held(HeldAnswers.Found(imdb)), titlePicks, asked, attempted)
+          case Some(facts) => takenOn(film, facts, listings, stated, held.found, titlePicks, asked, attempted)
         })
     }
 
@@ -158,10 +156,10 @@ object Catalogue {
     hits.flatMap(_.item).distinct.sizeIs <= 1 && hits.flatMap(_.tmdb).distinct.sizeIs <= 1 && hits.flatMap(_.imdb).distinct.sizeIs <= 1
 
   /** `family`'s record of `id`, a question noted when it is not answered yet, or stale — none once it was `attempted`. */
-  private def noted(family: VoterFamily, id: String, held: HeldAnswers, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[SourceRecord]] = {
-    val record = HeldAnswers.Record(family, id)
-    val answer = held(record)
-    if (answer == Answer.Unknown || !held(HeldAnswers.Fresh(family, s"record|$id"))) asked += record.question
-    Agreement.settledBy(attempted)(record.question, answer).failedAs(None)
+  private def noted(family: VoterFamily, id: String, held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[SourceRecord]] = {
+    val answer   = held.record(family, id)
+    val question = Question.Family(family, s"record|$id")
+    if (answer == Answer.Unknown || !held.fresh(family, s"record|$id")) asked += question
+    Agreement.settledBy(attempted)(question, answer).failedAs(None)
   }
 }

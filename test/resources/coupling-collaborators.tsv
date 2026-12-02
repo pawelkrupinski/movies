@@ -1632,6 +1632,7 @@ services.identity.agreement.Broadcast	collaborator
 services.identity.agreement.BroadcastTake	collaborator
 services.identity.agreement.Catalogue	collaborator
 services.identity.agreement.CatalogueBlind	collaborator
+services.identity.agreement.CatalogueKeys	data
 services.identity.agreement.CatalogueSplits	data
 services.identity.agreement.CatalogueTake	collaborator
 services.identity.agreement.ClusterKeys	collaborator
@@ -1643,11 +1644,13 @@ services.identity.agreement.DecisionCaches	collaborator
 services.identity.agreement.FamilyAnswers	collaborator
 services.identity.agreement.FamilyCorrection	collaborator
 services.identity.agreement.FamilyIdentification	collaborator
+services.identity.agreement.FamilyKeys	data
 services.identity.agreement.FamilyLookups	collaborator
 services.identity.agreement.FamilyPick	data
 services.identity.agreement.FamilyVerdict	data
 services.identity.agreement.FamilyVerdicts	collaborator
 services.identity.agreement.FillTake	collaborator
+services.identity.agreement.HeldAnswers	data
 services.identity.agreement.InMemoryAgreementKeys	collaborator
 services.identity.agreement.InMemoryAgreementVerdicts	collaborator
 services.identity.agreement.InlineAsker	collaborator

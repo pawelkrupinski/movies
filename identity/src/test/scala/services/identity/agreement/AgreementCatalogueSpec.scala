@@ -230,8 +230,8 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     reads.toSeq shouldBe Seq(s"linked $page", "mapped 325279")
     asked shouldBe empty
     // the decision reads no source: over nothing read yet, its first round ends at the page
-    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[HeldAnswers.CatalogueKey[?], Answer[Option[Catalogue.Named]]](
-      key => throw HeldAnswers.Unheld(key))(Catalogue.namedIn(Seq(listing(ids = Nil, page = Some(page))), _, asked, _ => false))
-    unread.key shouldBe HeldAnswers.Linked(page)
+    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[CatalogueKeys.CatalogueKey[?], Answer[Option[Catalogue.Named]]](
+      key => throw HeldAnswers.Unheld(key))(held => Catalogue.namedIn(Seq(listing(ids = Nil, page = Some(page))), new CatalogueKeys.Held(held), asked, _ => false))
+    unread.key shouldBe CatalogueKeys.Linked(page)
   }
 }

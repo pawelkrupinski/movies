@@ -13,6 +13,8 @@ import java.time.LocalDate
  *  its title on its days, half the listings at least by the same one and none by another (PL cases of 2026-10-05,
  *  Filmweb's programmes then). */
 class VenueListingsSpec extends AnyFlatSpec with Matchers {
+  private def listed(listings: Seq[services.identity.measures.Listing], answers: FamilyAnswers) =
+    FamilyKeys.decided(answers)(VenueListings.listed(listings, _))
   private def days(ds: String*) = ScreeningDays.of(ds.map(LocalDate.parse))
   private def screening(venue: models.Cinema, title: String, on: String*) = FilmTable.listing(venue, title).copy(screenings = days(on*))
   private def film(title: String, original: Option[String], year: Int, director: String) =
@@ -29,36 +31,36 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
   "A cluster's listings" should "name the one film their venue's programme bears under their title, on their days" in {
     // PL Kozienicki Dom Kultury's bare "Dyrygent" on 7 October: Filmweb's Kozienice programme screens Broken Voices that day
     val kozienice = filmweb(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07")), Showing("10057628", days("2026-10-05", "2026-10-07"))))
-    VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), kozienice) shouldBe named("10085635")
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), kozienice) shouldBe named("10085635")
     // on a day the programme does not screen it, nothing
-    VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-08")), kozienice) shouldBe Answer.Known(None)
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-08")), kozienice) shouldBe Answer.Known(None)
   }
 
   it should "tell two namesakes on the same days apart only by a title one of them alone bears" in {
     // PL Kino Echo screens both Kawalski's "Lalka" and Blackhurst's (Filmweb's "Lalka", originally "Dolly")
     val echo = filmweb(KinoMuza.displayName -> Seq(Showing("10057628", days("2026-10-05")), Showing("10094291", days("2026-10-05"))))
-    VenueListings.listed(Seq(screening(KinoMuza, "Lalka", "2026-10-05")), echo) shouldBe Answer.Known(None)
-    VenueListings.listed(Seq(screening(KinoMuza, "Lalka (Dolly)", "2026-10-05")), echo) shouldBe named("10094291")
+    listed(Seq(screening(KinoMuza, "Lalka", "2026-10-05")), echo) shouldBe Answer.Known(None)
+    listed(Seq(screening(KinoMuza, "Lalka (Dolly)", "2026-10-05")), echo) shouldBe named("10094291")
     // Kino za Rogiem's "Lalka" on 6 October is the one film of that name its programme screens then: Has's
     val zaRogiem = filmweb(KinoMuza.displayName -> Seq(Showing("1174", days("2026-10-06")), Showing("10057628", days("2026-10-08"))))
-    VenueListings.listed(Seq(screening(KinoMuza, "Lalka", "2026-10-06")), zaRogiem) shouldBe named("1174")
+    listed(Seq(screening(KinoMuza, "Lalka", "2026-10-06")), zaRogiem) shouldBe named("1174")
   }
 
   it should "name the film half of them at least are named by, the rest named by none, and none where two are named" in {
     // PL Kino Seniora's "Ktoś całkiem obcy" at three venues the 2024 film, pooled with Kino Kryterium's past screening
     val seniora = filmweb(KinoMuza.displayName -> Seq(Showing("1174", days("2026-10-06"))), Multikino.displayName -> Nil)
     val pooled  = Seq(screening(KinoMuza, "Lalka", "2026-10-06"), screening(Multikino, "Lalka", "2026-10-02"))
-    VenueListings.listed(pooled, seniora) shouldBe named("1174")
+    listed(pooled, seniora) shouldBe named("1174")
     // one venue's programme speaks for no cluster of many
-    VenueListings.listed(pooled :+ screening(Multikino, "Lalka", "2026-10-03"), seniora) shouldBe Answer.Known(None)
+    listed(pooled :+ screening(Multikino, "Lalka", "2026-10-03"), seniora) shouldBe Answer.Known(None)
     // PL "Dyrygent": Kino Marzenie's (Wajda's) pooled with Kozienice's Broken Voices, each named by its own
     val two = filmweb(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07"))), Multikino.displayName -> Seq(Showing("1174", days("2026-10-08"))))
-    VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08")), two) shouldBe Answer.Known(None)
-    VenueListings.listed(Nil, two) shouldBe Answer.Known(None)
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08")), two) shouldBe Answer.Known(None)
+    listed(Nil, two) shouldBe Answer.Known(None)
   }
 
   it should "be unknown while a venue's programme or the record of a film on its days is not answered yet" in {
-    VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), filmweb()) shouldBe Answer.Unknown
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), filmweb()) shouldBe Answer.Unknown
     val noRecords = new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty, programmes = Map(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07")))))
     val unrecorded = new FamilyAnswers {
       val family: VoterFamily = VoterFamily.Filmweb
@@ -67,7 +69,7 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
       def record(id: String): Answer[Option[SourceRecord]] = Answer.Unknown
       override def showing(venue: String) = noRecords.showing(venue)
     }
-    VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), unrecorded) shouldBe Answer.Unknown
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), unrecorded) shouldBe Answer.Unknown
   }
 
   it should "be decided over the programmes and records read before it, each read once and none past where it stops" in {
@@ -83,11 +85,11 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
       override def showing(venue: String) = { reads += s"showing|$venue"; two.showing(venue) }
     }
     val listings = Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08"), screening(Helios, "Lalka", "2026-10-09"))
-    VenueListings.listed(listings, counted) shouldBe Answer.Known(None)
+    listed(listings, counted) shouldBe Answer.Known(None)
     reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
     // the decision itself reads no source: over answers not read yet, it ends the round at the first it meets
-    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[HeldAnswers.FamilyKey[?], Answer[Option[SourceRecord]]](
-      key => throw HeldAnswers.Unheld(key))(VenueListings.listedIn(listings, VoterFamily.Filmweb, _))
-    unread.key shouldBe HeldAnswers.Programme(VoterFamily.Filmweb, KinoMuza.displayName)
+    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[FamilyKeys.FamilyKey[?], Answer[Option[SourceRecord]]](
+      key => throw HeldAnswers.Unheld(key))(held => VenueListings.listed(listings, new FamilyKeys.Held(VoterFamily.Filmweb, held)))
+    unread.key shouldBe FamilyKeys.Programme(VoterFamily.Filmweb, KinoMuza.displayName)
   }
 }

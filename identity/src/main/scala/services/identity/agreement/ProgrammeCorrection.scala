@@ -17,7 +17,7 @@ private[agreement] final class ProgrammeCorrection(records: CorrectionRecords, e
              reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[SourceRecord] =
     records.source(model).flatMap { modelRecord =>
       val listed = evidence.answers.programmes(listedOn).filter(_ => questioned).fold[Answer[Option[SourceRecord]]](Answer.Known(None))(answers =>
-        VenueListings.listed(digested.listings, AgreementEvidence.recording(answers, asked, reads)))
+        FamilyKeys.decided(AgreementEvidence.recording(answers, asked, reads))(VenueListings.listed(digested.listings, _)))
       listed.answered.flatten.filter(record => !SameFilm.sameFilm(record, modelRecord) && records.contradicts(record, model))
     }
 }
