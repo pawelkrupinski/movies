@@ -47,6 +47,24 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     override def find(userId: String): Option[UserState] = { findCalls += 1; super.find(userId) }
   }
 
+  // Read once (CLAUDE.md): a request's actions judge and stamp by ONE instant, whichever branch they take.
+  "Every action" should "read the clock once per request" in {
+    val clock = new _root_.tools.MutableClock(specClock.instant()).movingEachReadBy(java.time.Duration.ofDays(1))
+    val users = new InMemoryUserRepository; users.upsert(testUser("u1"))
+    val ctl = new UserStateController(Helpers.stubControllerComponents(), new InMemoryUserStateRepository, users, clock)
+    def signedIn(method: String, path: String) = FakeRequest(method, path).withSession("userId" -> "u1")
+    Seq[(String, () => Any)](
+      "get"        -> (() => status(ctl.get()(signedIn("GET", "/api/me/state")))),
+      "hide"       -> (() => status(ctl.hideFilm("pl", "Diuna")(signedIn("PUT", "/api/me/pl/hidden-films/Diuna")))),
+      "putAbsent"  -> (() => status(ctl.put()(signedIn("PUT", "/api/me/state").withBody(Json.obj())))),
+      "putLanguage" -> (() => status(ctl.put()(signedIn("PUT", "/api/me/state").withBody(Json.obj("language" -> "pl")))))
+    ).foreach { case (action, run) =>
+      val before = clock.readCount
+      run()
+      withClue(s"$action: ")(clock.readCount - before shouldBe 1)
+    }
+  }
+
   // ── GET /api/me/state ─────────────────────────────────────────────────────
 
   "GET /api/me/state" should "401 anonymous requests" in {

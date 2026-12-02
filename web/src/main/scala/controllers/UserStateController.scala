@@ -50,8 +50,8 @@ class UserStateController(
   /** `onRead` over this user's stored state — an empty one when they have none yet — or
    *  a 503 when it could not be READ. The empty state is a real answer ("nothing hidden"),
    *  with a validator a client caches, so a store that failed must never produce it. */
-  private def readState(userId: String)(onRead: UserState => Result): Result = {
-    val stored = scala.util.Try(userStateRepository.find(userId).getOrElse(UserState.empty(userId, clock.instant())))
+  private def readState(userId: String, now: Instant)(onRead: UserState => Result): Result = {
+    val stored = scala.util.Try(userStateRepository.find(userId).getOrElse(UserState.empty(userId, now)))
     stored.failed.foreach(e => logger.warn(s"UserStateController: state for $userId unreadable: ${e.getClass.getSimpleName}: ${e.getMessage}"))
     stored.fold(_ => ServiceUnavailable(Json.obj("error" -> "state unavailable")), onRead)
   }
@@ -61,7 +61,8 @@ class UserStateController(
   // at all, these endpoints and `/api/me` are the ENTIRE per-user surface, and a
   // cached copy of one is the whole privacy failure the split was meant to end.
   def get(): Action[AnyContent] = Action { request =>
-    SignedInUser.forUserId(request, userLookup)(userId => readState(userId)(state => Ok(toJson(state))))
+    val now = clock.instant()
+    SignedInUser.forUserId(request, userLookup)(userId => readState(userId, now)(state => Ok(toJson(state))))
   }
 
   /** `GET /api/me/:country/hidden-films` — the hiddenFilms-only successor to
@@ -84,8 +85,9 @@ class UserStateController(
    *  validators — it stopped being a server-synced field (device-local now).
    */
   def hiddenFilms(country: String): Action[AnyContent] = Action { request =>
+    val now = clock.instant()
     inSignedInCountry(request, country) { (userId, signedInCountry) =>
-      readState(userId)(hiddenFilmsAnswer(_, signedInCountry.code, request))
+      readState(userId, now)(hiddenFilmsAnswer(_, signedInCountry.code, request))
     }
   }
 
@@ -118,9 +120,10 @@ class UserStateController(
    *  write (see `HiddenFilmsChange.Hide`), so parallel hides can't overshoot it;
    *  the title missing from the bucket the store answers with is the refusal. */
   def hideFilm(country: String, title: String): Action[AnyContent] = Action { request =>
+    val now = clock.instant()
     inSignedInCountry(request, country) { (userId, c) =>
       hideRefusal(title).getOrElse(
-        changeHiddenFilms(userId, c.code, HiddenFilmsChange.Hide(title, MaxHiddenPerCountry))(hideAnswer(title, _, _)))
+        changeHiddenFilms(userId, c.code, HiddenFilmsChange.Hide(title, MaxHiddenPerCountry), now)(hideAnswer(title, _, _)))
     }
   }
 
@@ -128,7 +131,8 @@ class UserStateController(
    *  Idempotent: unhiding a title that was never hidden (or already unhidden)
    *  is a no-op success. See `hideFilm` for the encoding note and response shape. */
   def unhideFilm(country: String, title: String): Action[AnyContent] = Action { request =>
-    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Unhide(title))(hiddenFilmsOk))
+    val now = clock.instant()
+    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Unhide(title), now)(hiddenFilmsOk))
   }
 
   /** `DELETE /api/me/:country/hidden-films` — unhide everything in ONE
@@ -136,7 +140,8 @@ class UserStateController(
    *  narrower than "clear everything", matching how `hiddenFilms()` reads
    *  only one country at a time. */
   def clearHiddenFilms(country: String): Action[AnyContent] = Action { request =>
-    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Clear)(hiddenFilmsOk))
+    val now = clock.instant()
+    inSignedInCountry(request, country)((userId, c) => changeHiddenFilms(userId, c.code, HiddenFilmsChange.Clear, now)(hiddenFilmsOk))
   }
 
   /** `answer` for the signed-in user in the country the path names: a 401 signed out, else a 400 for a country code
@@ -153,8 +158,8 @@ class UserStateController(
    *  moved past. An applied change always bumps `updatedAt`, even a no-op one —
    *  same "every write bumps it" behaviour the language PUT has. A 503 when the
    *  store could not write at all. */
-  private def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange)(respond: (Set[String], Instant) => Result): Result =
-    userStateRepository.changeHiddenFilms(userId, country, change, clock.instant())
+  private def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant)(respond: (Set[String], Instant) => Result): Result =
+    userStateRepository.changeHiddenFilms(userId, country, change, now)
       .fold(ServiceUnavailable(Json.obj("error" -> "hidden films could not be saved — retry")))(state =>
         respond(state.hiddenFilmsByCountry.getOrElse(country, Set.empty), state.updatedAt))
 
@@ -168,15 +173,16 @@ class UserStateController(
    *  lose that language too, for a set the server stopped keeping. The answer
    *  is the stored state after the write, same shape as `get()`. */
   def put(): Action[JsValue] = Action(parse.json) { request =>
+    val now = clock.instant()
     SignedInUser.forUserId(request, userLookup) { userId =>
-      languageFrom(request.body).fold(why => BadRequest(Json.obj("error" -> why)), changeLanguage(userId, _))
+      languageFrom(request.body).fold(why => BadRequest(Json.obj("error" -> why)), changeLanguage(userId, _, now))
     }
   }
 
   /** The `PUT /api/me/state` answer for a language change asked: the stored state when none was, else the state after the write. */
-  private def changeLanguage(userId: String, change: Option[Option[String]]): Result =
-    change.fold(readState(userId)(state => Ok(toJson(state)))) { language =>
-      userStateRepository.setLanguage(userId, language, clock.instant())
+  private def changeLanguage(userId: String, change: Option[Option[String]], now: Instant): Result =
+    change.fold(readState(userId, now)(state => Ok(toJson(state)))) { language =>
+      userStateRepository.setLanguage(userId, language, now)
         .fold(ServiceUnavailable(Json.obj("error" -> "state could not be saved — retry")))(state => Ok(toJson(state)))
     }
 }
