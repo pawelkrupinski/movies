@@ -86,16 +86,8 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
     record(titleUrl(title, year, key)).flatMap(candidateFrom)
 
   private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[String] = {
-    val hits = record(searchUrl(title, year, key)).toSeq
-      .flatMap(js => (js \ "Search").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty))
-      .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt"))).distinct.take(MaxCandidates)
-    val matches = hits
-      .flatMap(id => detail(id, key))
-      .filter(c => directorsOverlap(directors, c.directors) && !YearWindow.contradicts(year, c.year, YearTolerance))
-      .map(_.imdbId).distinct
-    // Accept ONLY when exactly one candidate's director corroborates — same
-    // "never guess among several" rule as ImdbClient.disambiguateByDirector.
-    if (matches.sizeIs == 1) matches.headOption else None
+    val hits = record(searchUrl(title, year, key)).toSeq.flatMap(OMDbClient.searchedImdbIds).take(MaxCandidates)
+    OMDbClient.soleCorroborated(hits.flatMap(id => detail(id, key)), year, directors)
   }
 
   /** Full record for an imdb id (director credits + title + year). */
@@ -170,6 +162,21 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
 }
 
 object OMDbClient {
+  /** The distinct imdb ids a title-search answer lists. */
+  private[enrichment] def searchedImdbIds(js: JsObject): Seq[String] =
+    (js \ "Search").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty)
+      .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt"))).distinct
+
+  /** The one candidate whose director corroborates `directors` in a year `year` does not contradict; accept ONLY
+   *  then — the same "never guess among several" rule as `ImdbClient.soleDirectorMatch`. */
+  private[enrichment] def soleCorroborated(candidates: Seq[Candidate], year: Option[Int], directors: Set[String]): Option[String] =
+    candidates
+      .filter(c => directorsOverlap(directors, c.directors) && !YearWindow.contradicts(year, c.year, YearTolerance))
+      .map(_.imdbId).distinct match {
+        case Seq(only) => Some(only)
+        case _         => None
+      }
+
   private val ApiBase       = "https://www.omdbapi.com/"
   private val MaxCandidates = 5
   private val YearTolerance = 1

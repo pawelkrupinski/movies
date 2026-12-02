@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.Try
 
-import models.CacheKey
+import models.{CacheKey, MovieRecord}
 import services.movies.MovieCache
 import services.tasks.BulkRefreshResult
 
@@ -46,24 +46,20 @@ class ImdbRatings(
   // 2026-07-30 CDN block look like ~47h of films that simply have no rating.
   // A film IMDb genuinely doesn't rate still returns None — see tools.ReadOutcome.
   protected def refreshOne(key: CacheKey): Option[String] =
-    cache.get(key).flatMap { e =>
-      val label = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
-      e.imdbId match {
-        case None =>
-          logger.info(s"IMDb: $label → no imdbId yet, skipping rating")
-          None
-        case Some(id) =>
-          // Write the rating whenever the displayed badge value changed; the
-          // details slot writes as soon as its content changes.
-          val freshRating = imdb.lookup(id)
-          val update      = updates.of(e, freshRating, imdb.details(id))
-          logger.info(s"IMDb: $label $id → rating ${update.fresh.getOrElse("none")}" +
-            update.rating.fold("")(_ => s" (changed from ${e.imdbRating.getOrElse("—")})") +
-            (if (update.slotMoves) " + details slot" else ""))
-          if (update.moves) cache.putIfPresent(key, update.applyTo)
-          update.badge
-      }
-    }
+    cache.get(key).flatMap(e => e.imdbId.fold(skipWithoutId(key))(id => refreshRow(key, e, id)))
+
+  private def skipWithoutId(key: CacheKey): Option[String] = {
+    logger.info(s"IMDb: ${ImdbRatings.label(key)} → no imdbId yet, skipping rating")
+    None
+  }
+
+  // Write the rating whenever the displayed badge value changed; the details slot writes as soon as its content changes.
+  private def refreshRow(key: CacheKey, e: MovieRecord, id: String): Option[String] = {
+    val update = updates.of(e, imdb.lookup(id), imdb.details(id))
+    logger.info(s"IMDb: ${ImdbRatings.label(key)} $id → ${update.describe(e.imdbRating)}")
+    update.writes.foreach(cache.putIfPresent(key, _))
+    update.badge
+  }
 
   // ── Full-corpus walk ───────────────────────────────────────────────────────
 
@@ -74,31 +70,47 @@ class ImdbRatings(
   private[services] def refreshAll(): BulkRefreshResult = {
     val snapshot  = cache.entries
     val startedAt = tools.Stopwatch.start()
-    val withImdb  = snapshot.collect { case (k, e) if e.imdbId.isDefined => (k, e, e.imdbId.get) }
-    val skipped   = snapshot.size - withImdb.size
-    logger.info(s"IMDb refresh: starting tick over ${withImdb.size} cached row(s) with imdbId" +
-                (if (skipped > 0) s" (skipping $skipped without imdbId)." else "."))
+    val withImdb  = snapshot.flatMap { case (k, e) => e.imdbId.map((k, e, _)) }
+    logger.info(ImdbRatings.startMessage(snapshot.size, withImdb.size))
     val changed = new AtomicInteger(0)
     val failed  = new AtomicInteger(0)
     walkEach("IMDb-refresh", withImdb) { case (key, enrichment, id) =>
-      val ratingResult  = Try(imdb.lookup(id))
-      val detailsResult = Try(imdb.details(id))
-      ratingResult.failed.foreach { exception =>
-        failed.incrementAndGet()
-        logger.debug(s"IMDb refresh: $id lookup failed: ${exception.getMessage}")
-      }
-      val update = updates.of(enrichment, ratingResult.toOption.flatten, detailsResult.toOption.flatten)
-      if (update.moves) {
-        update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
-        cache.putIfPresent(key, update.applyTo)
-        update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
-        // Each row counts once: one whose rating read failed is a failure, whatever its slot did.
-        ratingResult.foreach(_ => changed.incrementAndGet())
-      }
+      val count = refreshWalked(key, enrichment, id)
+      changed.addAndGet(count.changed)
+      failed.addAndGet(count.failed)
     }
-    val took = startedAt.millis
-    val message = s"tick done in ${took}ms — ${changed.get} changed, ${failed.get} failed, ${withImdb.size - changed.get - failed.get} unchanged."
+    val message = ImdbRatings.doneMessage(startedAt.millis, withImdb.size, changed.get, failed.get)
     logger.info(s"IMDb refresh: $message")
     BulkRefreshResult.counts(walked = withImdb.size, changed = changed.get, discovered = 0, failed = failed.get, message = message)
   }
+
+  // A failed read is counted, never thrown: the walk goes on to the next row.
+  private def refreshWalked(key: CacheKey, enrichment: MovieRecord, id: String): ImdbRatings.RowCount = {
+    val ratingResult  = Try(imdb.lookup(id))
+    val detailsResult = Try(imdb.details(id))
+    ratingResult.failed.foreach(exception => logger.debug(s"IMDb refresh: $id lookup failed: ${exception.getMessage}"))
+    val update = updates.of(enrichment, ratingResult.toOption.flatten, detailsResult.toOption.flatten)
+    update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
+    update.writes.foreach(cache.putIfPresent(key, _))
+    update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
+    ImdbRatings.count(ratingResult, update)
+  }
+}
+
+object ImdbRatings {
+  /** What one walked row adds to the tick's tallies. */
+  final case class RowCount(changed: Int, failed: Int)
+
+  /** Each row counts once: one whose rating read failed is a failure, whatever its slot did. */
+  def count(ratingResult: Try[?], update: ImdbRowUpdates.Update): RowCount =
+    RowCount(changed = if (ratingResult.isSuccess && update.moves) 1 else 0, failed = if (ratingResult.isFailure) 1 else 0)
+
+  private[enrichment] def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
+
+  def startMessage(cached: Int, withImdb: Int): String =
+    s"IMDb refresh: starting tick over $withImdb cached row(s) with imdbId" +
+      (if (cached > withImdb) s" (skipping ${cached - withImdb} without imdbId)." else ".")
+
+  def doneMessage(tookMillis: Long, walked: Int, changed: Int, failed: Int): String =
+    s"tick done in ${tookMillis}ms — $changed changed, $failed failed, ${walked - changed - failed} unchanged."
 }

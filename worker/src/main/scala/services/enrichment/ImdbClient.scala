@@ -193,18 +193,8 @@ class ImdbClient(http: HttpFetch) {
    *  Requires director data on the IMDb side; skips candidates with empty director
    *  lists so an undocumented entry doesn't accidentally match. */
   private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[String] = {
-    val candidates = suggested(movieSuggestions(js))
-    if (candidates.isEmpty) return None
-    val matching = candidates.filter { id =>
-      details(id) match {
-        case None    => false
-        case Some(d) =>
-          // Require director data on IMDb's side — an undocumented entry provides no
-          // evidence and must not be accepted without the confirmatory signal.
-          d.director.nonEmpty && d.director.exists(dir => directors.exists(SamePerson(dir, _)))
-      }
-    }
-    if (matching.sizeIs == 1) Some(matching.head) else None
+    val read = suggested(movieSuggestions(js)).map(id => id -> details(id))
+    ImdbClient.soleDirectorMatch(read, directors)
   }
 
   /** Parse the IMDb suggestion JSON. See `findId` for the matching rules.
@@ -267,6 +257,14 @@ object ImdbClient {
   /** Whether IMDb's `found` year can be the row's `wanted` one — true when either is unknown. */
   private[services] def yearAgrees(found: Option[Int], wanted: Option[Int]): Boolean =
     (for (f <- found; w <- wanted) yield math.abs(f - w) <= YearTolerance).getOrElse(true)
+
+  /** The one candidate whose details name one of `directors`; none when 0 or several do. A candidate with no details,
+   *  or with no director on IMDb's side, is no evidence and never matches. */
+  private[enrichment] def soleDirectorMatch(read: Seq[(String, Option[Details])], directors: Set[String]): Option[String] =
+    read.collect { case (id, Some(d)) if d.director.exists(dir => directors.exists(SamePerson(dir, _))) => id } match {
+      case Seq(only) => Some(only)
+      case _         => None
+    }
 
   val Endpoint                = "https://caching.graphql.imdb.com/"
 

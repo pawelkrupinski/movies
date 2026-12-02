@@ -104,18 +104,7 @@ class MetacriticClient(http: HttpFetch) {
    *  both being 2025 films of that name. Reading the page also yields its
    *  Metascore, which this path previously left as None. */
   private def verified(url: String, directors: Set[String]): Option[Resolved] =
-    if (directors.isEmpty) Some(Resolved(url, None))   // nothing to check it against
-    else HttpRead.pageOrNone(http, MetacriticClient.requestUrl(url)) match {
-      case Some(body) =>
-        val page = JsonLdAggregateRating.of(body)
-        // Read and CONTRADICTED — a different film, drop it; consistent — keep it, and take the
-        // Metascore while we have the page.
-        Option.when(MetacriticClient.directorsCompatible(directors, page.directorNames))(Resolved(url, page.rating))
-      // The page 404s. Silence is not contradiction: the search already matched
-      // this page on title and year, so keep it exactly as before rather than
-      // letting a missing page throw a good link away. (A failed read throws.)
-      case None => Some(Resolved(url, None))
-    }
+    MetacriticClient.verdict(url, directors, Option.when(directors.nonEmpty)(HttpRead.pageOrNone(http, MetacriticClient.requestUrl(url))).flatten)
 
   /** Canonical URL ONLY if any candidate returns 200; otherwise None. Tries
    *  the primary slug first and a leading-article-stripped variant second
@@ -229,6 +218,17 @@ class MetacriticClient(http: HttpFetch) {
 }
 
 object MetacriticClient {
+  /** `url` kept or dropped given the `directors` the row names and the `page` read (only when there are directors to
+   *  check it against). No directors: nothing to check it against. Read and CONTRADICTED — a different film, drop it;
+   *  consistent — keep it, and take the Metascore while we have the page. The page 404s (none): silence is not
+   *  contradiction, the search already matched this page on title and year, so keep it rather than letting a missing
+   *  page throw a good link away. (A failed read throws.) */
+  private[enrichment] def verdict(url: String, directors: Set[String], page: Option[String]): Option[Resolved] =
+    page.fold(Option(Resolved(url, None))) { body =>
+      val parsed = JsonLdAggregateRating.of(body)
+      Option.when(directorsCompatible(directors, parsed.directorNames))(Resolved(url, parsed.rating))
+    }
+
   /** Search pages, each parsed once per distinct content ([[tools.ParsedByContent]]): [[parseSearchResults]] reads the
    *  text alone, and a replay reads the same recorded page again on every refresh of the film. */
   private val searchPages = new tools.ParsedByContent[Seq[SearchHit]](16_384)

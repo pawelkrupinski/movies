@@ -799,4 +799,12 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     val unrelated = "Komedia o grupie przyjaciół otwierających food truck nad morzem."
     client.pickBest(Seq(bankThriller, bearDoc), "Niedźwiedzica", Some(2026), Set.empty, Some(unrelated)).map(_.id) shouldBe Some(100)
   }
+
+  "Candidate.bare" should "hold until a director, a genre or a plot is on it" in {
+    val bare = Candidate(1, "film", "T", None, None, Set.empty)
+    bare.bare shouldBe true
+    bare.copy(directors = Set("D")).bare shouldBe false
+    bare.copy(genres = Seq("g")).bare shouldBe false
+    bare.copy(plot = Some("p")).bare shouldBe false
+  }
 }

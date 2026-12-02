@@ -192,4 +192,28 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     wikidataStub(Map("list=search" -> """{"query":{"search":[]}}"""))
       .findImdbIdByTitle("Nothing Here", Some(2026)) shouldBe None
   }
+
+  // ── the pure reads of a response ───────────────────────────────────────────
+
+  "searchHitIds" should "keep the item ids of a list=search body, and be none for a body without the result" in {
+    WD.searchHitIds(play.api.libs.json.Json.parse("""{"query":{"search":[{"title":"Q1"},{"title":"Talk:X"}]}}""")) shouldBe Some(Seq("Q1"))
+    WD.searchHitIds(play.api.libs.json.Json.parse("""{"error":{}}""")) shouldBe None
+  }
+
+  "asksNothing" should "hold for a batch with no property or no value" in {
+    WD.asksNothing(Seq.empty, Seq("1")) shouldBe true
+    WD.asksNothing(Seq("P1"), Seq.empty) shouldBe true
+    WD.asksNothing(Seq("P1"), Seq("1")) shouldBe false
+  }
+
+  "filmRecord" should "build the record from the item, the director items read and the countries, with no title none" in {
+    val item = play.api.libs.json.Json.parse(
+      """{"labels":{"en":{"value":"Ashes"}},"claims":{"P57":[{"mainsnak":{"datavalue":{"value":{"id":"Q9"}}}}]}}""")
+    val named = Map("Q9" -> play.api.libs.json.Json.parse("""{"labels":{"en":{"value":"Wajda"}}}"""))
+    val (film, crossIds) = WD.filmRecord("Q1", item, "en", named, Seq("PL")).get
+    film.directors shouldBe Some(Seq("Wajda"))
+    film.countries shouldBe Some(Seq("PL"))
+    crossIds("wikidata") shouldBe "Q1"
+    WD.filmRecord("Q1", play.api.libs.json.Json.parse("{}"), "en", Map.empty, Seq.empty) shouldBe None
+  }
 }

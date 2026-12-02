@@ -102,12 +102,8 @@ class FilmwebClient(http: HttpFetch) {
       // `/preview` carries both directors AND genres; we fold both onto the
       // candidate in one shot so director-verification + genre extraction
       // share the same round-trip.
-      val candidates = if (directors.isEmpty) infoCandidates else infoCandidates.map(withPreview)
-      pickBest(candidates, query, year, directors, referenceSynopsis, aliases).map { picked =>
-        // A winner-only /preview when director verification was skipped (caller
-        // didn't supply directors), so the Filmweb slot carries its full content
-        // (directors + genres + plot) — one extra round-trip, only on the winner.
-        val c = if (picked.directors.nonEmpty || picked.genres.nonEmpty || picked.plot.isDefined) picked else withPreview(picked)
+      val candidates = previewedWhenVerifying(infoCandidates, directors)
+      pickBest(candidates, query, year, directors, referenceSynopsis, aliases).map(withPreviewIfBare).map { c =>
         FilmwebInfo(
           url           = models.FilmwebPages.url(c.id, c.kind, c.title, c.year),
           rating        = rating(c.id),
@@ -120,6 +116,14 @@ class FilmwebClient(http: HttpFetch) {
         )
       }
   }
+
+  /** Every candidate `/preview`-enriched when the caller supplied directors to verify; else as they are. */
+  private def previewedWhenVerifying(candidates: Seq[Candidate], directors: Set[String]): Seq[Candidate] =
+    if (directors.isEmpty) candidates else candidates.map(withPreview)
+
+  /** A winner-only /preview when director verification was skipped (caller didn't supply directors), so the Filmweb
+   *  slot carries its full content (directors + genres + plot) — one extra round-trip, only on the winner. */
+  private def withPreviewIfBare(picked: Candidate): Candidate = if (picked.bare) withPreview(picked) else picked
 
   /** `c` with the directors, genres and plot its `/preview` carries, when it answers. */
   private def withPreview(c: Candidate): Candidate =
@@ -453,6 +457,9 @@ object FilmwebClient {
   ) {
     /** Every title Filmweb knows this candidate by: its Polish title, then its original. */
     def titles: Seq[String] = title +: originalTitle.toSeq
+
+    /** Whether no `/preview` content (directors, genres, plot) is on it yet. */
+    def bare: Boolean = directors.isEmpty && genres.isEmpty && plot.isEmpty
   }
 
   /** The year a canonical Filmweb URL names, when it carries one:

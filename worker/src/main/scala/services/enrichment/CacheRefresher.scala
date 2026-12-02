@@ -1,6 +1,6 @@
 package services.enrichment
 
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.CacheKey
 import models.MovieRecord
@@ -73,20 +73,20 @@ abstract class CacheRefresher(
    *  ([[SiteRatings]]): its per-row refresh trusts the stored URL, so a re-check through it could never correct a
    *  wrong one. */
   private[services] def recheck(rows: Seq[(CacheKey, MovieRecord)]): BulkRefreshResult = {
-    val outcomes = rows.map { case (key, record) =>
-      Try(refreshOneSync(key)) match {
-        case Success(moved) =>
-          moved.foreach(value => recordCadenceChange(key, record.tmdbId, Some(value)))
-          Some(moved.isDefined)
-        case Failure(exception) =>
-          logger.warn(s"$sourceName: re-check of '${key.cleanTitle}' (${key.year.getOrElse("?")}) failed: ${exception.getMessage}")
-          None
-      }
-    }
-    val (changed, failed) = (outcomes.count(_.contains(true)), outcomes.count(_.isEmpty))
-    BulkRefreshResult.counts(walked = rows.size, changed = changed, discovered = 0, failed = failed,
-      message = s"$changed of ${rows.size} row(s) changed, $failed failed")
+    CacheRefresher.recheckResult(rows.map { case (key, record) => recheckRow(key, record) })
   }
+
+  /** One row's re-check: whether it moved, or none when its refresh threw. */
+  private def recheckRow(key: CacheKey, record: MovieRecord): Option[Boolean] =
+    Try(refreshOneSync(key)).fold(
+      exception => {
+        logger.warn(s"$sourceName: re-check of '${key.cleanTitle}' (${key.year.getOrElse("?")}) failed: ${exception.getMessage}")
+        None
+      },
+      moved => {
+        moved.foreach(value => recordCadenceChange(key, record.tmdbId, Some(value)))
+        Some(moved.isDefined)
+      })
 
   /** Subclass hook: the per-row work. Returns the new displayed value if it moved. */
   protected def refreshOne(key: CacheKey): Option[String]
@@ -111,4 +111,13 @@ abstract class CacheRefresher(
    *  source's step catches its own row's failure. */
   protected def walkEach[A](pool: String, rows: Seq[A])(step: A => Unit): Unit =
     tools.BoundedParallel.foreach(pool, rows, refreshConcurrency)(step)
+}
+
+object CacheRefresher {
+  /** The result of a re-check over rows' outcomes (moved, unmoved, or none for a refresh that threw). */
+  private[enrichment] def recheckResult(outcomes: Seq[Option[Boolean]]): BulkRefreshResult = {
+    val (changed, failed) = (outcomes.count(_.contains(true)), outcomes.count(_.isEmpty))
+    BulkRefreshResult.counts(walked = outcomes.size, changed = changed, discovered = 0, failed = failed,
+      message = s"$changed of ${outcomes.size} row(s) changed, $failed failed")
+  }
 }

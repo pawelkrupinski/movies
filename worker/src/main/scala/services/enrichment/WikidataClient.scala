@@ -83,22 +83,22 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
 
   /** The item ids a `list=search` query returned — empty when nothing matched. */
   private def searchHits(url: String): Seq[String] =
-    HttpRead.jsonObject(http, url, userAgent.header) { js =>
-      (js \ "query" \ "search").asOpt[JsArray] match {
-        case Some(hits) =>
-          ReadOutcome.Answered(hits.value.toSeq.flatMap(entry => (entry \ "title").asOpt[String]).filter(_.startsWith("Q")))
-        case None => ReadOutcome.unexpectedBody(url, "no query.search", js.toString)
-      }
-    }.required
+    answered(url, "no query.search")(WikidataClient.searchHitIds)
 
   /** The `entities` a `wbgetentities` call returned, by item id. */
   private def entitiesOf(url: String): collection.Map[String, JsValue] =
+    answered(url, "no entities")(WikidataClient.entityMap)
+
+  /** The body of `url`, read by `parse` (none: not the shape the API answers, `expected` saying what was missing); a
+   *  failed read throws. `excerpt` caps how much of an unexpected body is quoted. */
+  private def answered[A](url: String, expected: String, excerpt: Int = Int.MaxValue)(parse: JsValue => Option[A]): A =
     HttpRead.jsonObject(http, url, userAgent.header) { js =>
-      (js \ "entities").asOpt[JsObject] match {
-        case Some(entities) => ReadOutcome.Answered(entities.value)
-        case None           => ReadOutcome.unexpectedBody(url, "no entities", js.toString)
-      }
+      parse(js).fold(ReadOutcome.unexpectedBody(url, expected, js.toString.take(excerpt)))(ReadOutcome.Answered(_))
     }.required
+
+  /** The entities of `ids` with the `props` asked, none for no id (no request). */
+  private def itemsOf(ids: Seq[String], props: Seq[String]): collection.Map[String, JsValue] =
+    if (ids.isEmpty) Map.empty else entitiesOf(entitiesUrl(ids, props))
 
   /** Year from the first P577 (publication date) claim, whose value is a time
    *  object (`{"time":"+2026-01-01T00:00:00Z",…}`), not a plain string. */
@@ -127,14 +127,14 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     val found = Seq(language, "en").distinct.flatMap { lang =>
       entitySearch(s"$ActionBase?action=wbsearchentities&search=${quote(text)}&language=$lang&uselang=$lang&type=item&limit=15&format=json")
     }.distinctBy(_._1)
-    val items = if (found.isEmpty) Map.empty else entitiesOf(entitiesUrl(found.map(_._1), Seq("claims")))
+    val items = itemsOf(found.map(_._1), Seq("claims"))
     found.filter { case (id, _) => items.get(id).exists(isFilm) }.take(limit)
   }
 
   /** The items crediting as director (P57) the first two people an entity search in `language` finds for `name`. */
   def identityDirectedBy(name: String, language: String): Seq[String] = {
     val people = entitySearch(s"$ActionBase?action=wbsearchentities&search=${quote(name)}&language=$language&type=item&limit=5&format=json").map(_._1)
-    val items  = if (people.isEmpty) Map.empty else entitiesOf(entitiesUrl(people, Seq("claims")))
+    val items  = itemsOf(people, Seq("claims"))
     people.filter(person => items.get(person).exists(item => claimIds(item, "P31").contains(QHuman))).take(2).flatMap { person =>
       searchHits(s"$ActionBase?action=query&list=search&srsearch=haswbstatement:P57=$person&srnamespace=0&srlimit=60&format=json")
     }.distinct.take(60)
@@ -145,23 +145,9 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  know it by, each as that database's family spells its own; `None` for no film item. */
   def identityRecord(id: String, language: String): Option[(services.identity.measures.Film, Map[String, String])] =
     entitiesOf(entitiesUrl(Seq(id), Seq("claims", "labels", "aliases", "sitelinks"))).get(id).filter(isFilm).flatMap { item =>
-      val order = (Seq(language, "en", "mul") ++ PreferredLanguages).distinct
-      def rank(lang: String) = { val at = order.indexOf(lang); if (at < 0) order.size else at }
-      val labels   = (item \ "labels").asOpt[Map[String, JsObject]].getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(l => (l._2 \ "value").asOpt[String])
-      val aliases  = (item \ "aliases").asOpt[Map[String, Seq[JsObject]]].getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1))
-        .flatMap(_._2.flatMap(a => (a \ "value").asOpt[String]))
-      val original = claimValues(item, "P1476").flatMap(v => (v \ "text").asOpt[String]).headOption
-      val year     = claimValues(item, PPublicationDate).flatMap(v => (v \ "time").asOpt[String]).flatMap(t => raw"(18|19|20)\d\d".r.findFirstIn(t)).map(_.toInt).minOption
-      val runtime  = claimValues(item, "P2047").flatMap(v => (v \ "amount").asOpt[String]).flatMap(_.toDoubleOption).headOption.map(_.toInt)
-      val directors = { val ids = claimIds(item, "P57"); val named = if (ids.isEmpty) Map.empty else entitiesOf(entitiesUrl(ids, Seq("labels")))
-        ids.flatMap(named.get).flatMap(labelOf(_, "en")) }
-      val countries = claimIds(item, "P495").flatMap(isoOf)
-      val crossIds = Map("wikidata" -> id) ++ CrossIds.flatMap { case (property, database, own) => firstClaim(item, property).map(value => database -> own(value)) }
-      labelOf(item, language).map { title =>
-        (services.identity.measures.Film(title, original.filterNot(_ == title),
-          (labels ++ aliases).filterNot(t => t == title || original.contains(t)).distinct.take(40), year, runtime,
-          Option(directors).filter(_.nonEmpty), Option(countries).filter(_.nonEmpty)), crossIds)
-      }
+      val named     = itemsOf(WikidataClient.directorIds(item), Seq("labels"))
+      val countries = WikidataClient.countryIds(item).flatMap(isoOf)
+      WikidataClient.filmRecord(id, item, language, named, countries)
     }
 
   // ── As a catalogue mapping: the items stating another database's ids ───────────────────────────────────────
@@ -171,15 +157,10 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
    *  SPARQL endpoint: the Action API's statement search is one request an id. A value no item states is absent; an
    *  item stating two TMDB or IMDb ids states neither. A failed read throws. */
   def itemsStating(properties: Seq[String], values: Seq[String]): Map[String, Seq[WikidataClient.StatingItem]] =
-    if (values.isEmpty || properties.isEmpty) Map.empty
+    if (WikidataClient.asksNothing(properties, values)) Map.empty
     else {
       val url = s"$SparqlBase?format=json&query=${quote(catalogueQuery(properties, values))}"
-      HttpRead.jsonObject(http, url, userAgent.header) { js =>
-        (js \ "results" \ "bindings").asOpt[Seq[JsObject]] match {
-          case Some(rows) => ReadOutcome.Answered(statingItems(rows))
-          case None       => ReadOutcome.unexpectedBody(url, "no results.bindings", js.toString.take(300))
-        }
-      }.required
+      answered(url, "no results.bindings", excerpt = 300)(js => (js \ "results" \ "bindings").asOpt[Seq[JsObject]].map(statingItems))
     }
 
   /** A country item's ISO code (P297), asked once per client: a country's claims are megabytes, and few countries recur. */
@@ -192,12 +173,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
 
   /** The items a `wbsearchentities` search returned, with their labels. */
   private def entitySearch(url: String): Seq[(String, String)] =
-    HttpRead.jsonObject(http, url, userAgent.header) { js =>
-      (js \ "search").asOpt[Seq[JsObject]] match {
-        case Some(hits) => ReadOutcome.Answered(hits.flatMap(hit => (hit \ "id").asOpt[String].map(_ -> (hit \ "label").asOpt[String].getOrElse(""))))
-        case None       => ReadOutcome.unexpectedBody(url, "no search", js.toString)
-      }
-    }.required
+    answered(url, "no search")(WikidataClient.searchedItems)
 
   private def searchByFilmwebId(filmwebId: String): Seq[String] = {
     val encoded = URLEncoder.encode(s"haswbstatement:P5032=$filmwebId", StandardCharsets.UTF_8)
@@ -307,6 +283,47 @@ object WikidataClient {
   private val CrossIds: Seq[(String, String, String => String)] = Seq(
     (PImdb, "imdb", identity), (PTmdb, "tmdb", identity), ("P5032", "filmweb", identity),
     (PRottenTomatoes, "rt", _.stripPrefix("m/")), (PMetacritic, "metacritic", _.stripPrefix("movie/")))
+
+  /** The item ids a `list=search` response lists — none for a body without the search result. */
+  def searchHitIds(js: JsValue): Option[Seq[String]] =
+    (js \ "query" \ "search").asOpt[JsArray].map(_.value.toSeq.flatMap(entry => (entry \ "title").asOpt[String]).filter(_.startsWith("Q")))
+
+  /** The `entities` of a `wbgetentities` response, by item id. */
+  private[enrichment] def entityMap(js: JsValue): Option[collection.Map[String, JsValue]] = (js \ "entities").asOpt[JsObject].map(_.value)
+
+  /** The (id, label) items of a `wbsearchentities` response. */
+  private[enrichment] def searchedItems(js: JsValue): Option[Seq[(String, String)]] =
+    (js \ "search").asOpt[Seq[JsObject]].map(_.flatMap(hit => (hit \ "id").asOpt[String].map(_ -> (hit \ "label").asOpt[String].getOrElse(""))))
+
+  /** Whether a catalogue batch asks about nothing: no property or no value. */
+  def asksNothing(properties: Seq[String], values: Seq[String]): Boolean = values.isEmpty || properties.isEmpty
+
+  /** The items a film item names as its directors (P57). */
+  private[enrichment] def directorIds(item: JsValue): Seq[String] = claimIds(item, "P57")
+
+  /** The items a film item names as its countries of origin (P495). */
+  private[enrichment] def countryIds(item: JsValue): Seq[String] = claimIds(item, "P495")
+
+  /** The record of film `item` (id `id`): its titles ranked with `language` first, `named` the director items read by
+   *  id and `countries` the ISO codes of its countries, and the ids other databases know it by. None for no title. */
+  def filmRecord(id: String, item: JsValue, language: String, named: collection.Map[String, JsValue],
+                                     countries: Seq[String]): Option[(services.identity.measures.Film, Map[String, String])] = {
+    val order = (Seq(language, "en", "mul") ++ PreferredLanguages).distinct
+    def rank(lang: String) = { val at = order.indexOf(lang); if (at < 0) order.size else at }
+    val labels   = (item \ "labels").asOpt[Map[String, JsObject]].getOrElse(Map.empty).toSeq.sortBy(l => rank(l._1)).flatMap(l => (l._2 \ "value").asOpt[String])
+    val aliases  = (item \ "aliases").asOpt[Map[String, Seq[JsObject]]].getOrElse(Map.empty).toSeq.sortBy(a => rank(a._1))
+      .flatMap(_._2.flatMap(a => (a \ "value").asOpt[String]))
+    val original = claimValues(item, "P1476").flatMap(v => (v \ "text").asOpt[String]).headOption
+    val year     = claimValues(item, PPublicationDate).flatMap(v => (v \ "time").asOpt[String]).flatMap(t => raw"(18|19|20)\d\d".r.findFirstIn(t)).map(_.toInt).minOption
+    val runtime  = claimValues(item, "P2047").flatMap(v => (v \ "amount").asOpt[String]).flatMap(_.toDoubleOption).headOption.map(_.toInt)
+    val directors = directorIds(item).flatMap(named.get).flatMap(labelOf(_, "en"))
+    val crossIds = Map("wikidata" -> id) ++ CrossIds.flatMap { case (property, database, own) => firstClaim(item, property).map(value => database -> own(value)) }
+    labelOf(item, language).map { title =>
+      (services.identity.measures.Film(title, original.filterNot(_ == title),
+        (labels ++ aliases).filterNot(t => t == title || original.contains(t)).distinct.take(40), year, runtime,
+        Option(directors).filter(_.nonEmpty), Option(countries).filter(_.nonEmpty)), crossIds)
+    }
+  }
 
   /** A film item: one naming a film class, or stating an IMDb title or TMDB movie id — never one only a non-film class
    *  (a novel, a person, a series) names. */

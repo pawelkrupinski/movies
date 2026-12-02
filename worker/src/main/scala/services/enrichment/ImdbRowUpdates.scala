@@ -35,6 +35,14 @@ object ImdbRowUpdates {
       imdbRating = rating.orElse(current.imdbRating),
       data       = slot.map(s => current.data + ((Imdb: Source) -> s)).getOrElse(current.data))
 
+    /** The row write this read asks for: none when nothing moved. */
+    def writes: Option[MovieRecord => MovieRecord] = Option.when(moves)(applyTo)
+
+    /** The log line: the rating read, what it moved from (`previous`) and whether the details slot moves too. */
+    def describe(previous: Option[Double]): String =
+      s"rating ${fresh.getOrElse("none")}" + rating.fold("")(_ => s" (changed from ${previous.getOrElse("—")})") +
+        (if (slotMoves) " + details slot" else "")
+
     /** The cadence signal: the DISPLAYED rating moving (its badge text); a details-slot-only refresh isn't one. */
     def badge: Option[String] = rating.map(RatingDisplay.label)
   }
