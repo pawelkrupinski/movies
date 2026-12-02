@@ -96,4 +96,14 @@ class KeyedSerialSpec extends AnyFlatSpec with Matchers {
     serial.run("a")(3) shouldBe 3
     serial.inFlight shouldBe 0
   }
+
+  it should "not hold its one linking writer while a caller-runs job is mid-write, so another thread's key still links and runs" in {
+    val serial = KeyedSerial.callerRuns[String]
+    val inside, release = new CountDownLatch(1)
+    val held = pool.submit[Unit](() => serial.run("a") { inside.countDown(); await(release) })
+    await(inside)
+    serial.run("b")(42) shouldBe 42
+    release.countDown()
+    held.get(timeout, TimeUnit.MILLISECONDS)
+  }
 }

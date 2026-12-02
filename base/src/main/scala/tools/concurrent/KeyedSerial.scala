@@ -27,11 +27,9 @@ final class KeyedSerial[K](executor: Executor) {
     else {
       val result = new CompletableFuture[A]
       val done   = new CompletableFuture[Unit]
-      linking.submit {
-        val before = own.toSeq.flatMap(key => Option(tails.put(key, done)))
-        CompletableFuture.allOf(before*).whenCompleteAsync((_, _) => execute(own, result, done)(task), executor)
-        ()
-      }
+      val before = linking.run(own.toSeq.flatMap(key => Option(tails.put(key, done))))
+      // Outside the linking step: an executor that runs a job on the calling thread must not hold the one writer meanwhile.
+      CompletableFuture.allOf(before*).whenCompleteAsync((_, _) => execute(own, result, done)(task), executor)
       result
     }
   }
