@@ -48,21 +48,39 @@ class AdaptiveTimeoutScraper(
     val task   = executor.submit(new Callable[Seq[CinemaMovie]] {
       override def call(): Seq[CinemaMovie] = read()
     })
-    try {
-      val result = task.get(budget.toMillis, TimeUnit.MILLISECONDS)
-      stats.record(hostKey, cinema.displayName, t0.millis)
-      result
-    } catch {
-      case _: TimeoutException =>
+    AdaptiveTimeoutScraper.outcome(awaited(task, budget), cinema.displayName, hostKey, budget) match {
+      case AdaptiveTimeoutScraper.Outcome.Finished(result) => stats.record(hostKey, cinema.displayName, t0.millis); result
+      case failed: AdaptiveTimeoutScraper.Outcome.Failed =>
         // Interrupt the in-flight scrape so it stops holding a worker slot and
-        // CPU instead of running on to its own (much longer) request timeouts.
+        // CPU instead of running on to its own (much longer) request timeouts; a no-op on one that already finished.
         task.cancel(true)
-        logger.warn(s"${cinema.displayName} scrape cut after ${budget.toMillis}ms — host $hostKey exceeded its adaptive budget")
-        throw new TimeoutException(
-          s"${cinema.displayName} scrape exceeded ${budget.toMillis}ms adaptive budget for host $hostKey")
-      case e: ExecutionException =>
-        // Unwrap so retry/uptime see the real scrape failure, not the wrapper.
-        throw Option(e.getCause).getOrElse(e)
+        failed.warning.foreach(logger.warn(_))
+        throw failed.error
     }
+  }
+
+  /** What the scrape did within `budget`: its result, or what it threw (or that the wait timed out). */
+  private def awaited(task: java.util.concurrent.Future[Seq[CinemaMovie]], budget: scala.concurrent.duration.FiniteDuration): Either[Exception, Seq[CinemaMovie]] =
+    try Right(task.get(budget.toMillis, TimeUnit.MILLISECONDS))
+    catch { case e: (TimeoutException | ExecutionException) => Left(e) }
+}
+
+object AdaptiveTimeoutScraper {
+
+  /** What a scrape within its adaptive budget came to. A [[Failed]] one is raised, after its task is cancelled. */
+  enum Outcome {
+    case Finished(result: Seq[CinemaMovie])
+    case Failed(error: Throwable, warning: Option[String])
+  }
+
+  /** The decision over what the wait answered: a timeout is cut (an adaptive-budget `TimeoutException` naming the venue
+   *  and host, warned); a scrape that threw is unwrapped so retry and uptime see the real failure, not the wrapper. */
+  def outcome(answered: Either[Exception, Seq[CinemaMovie]], venue: String, host: String,
+              budget: scala.concurrent.duration.FiniteDuration): Outcome = answered match {
+    case Right(result)                   => Outcome.Finished(result)
+    case Left(_: TimeoutException)       => Outcome.Failed(
+      new TimeoutException(s"$venue scrape exceeded ${budget.toMillis}ms adaptive budget for host $host"),
+      Some(s"$venue scrape cut after ${budget.toMillis}ms — host $host exceeded its adaptive budget"))
+    case Left(e)                         => Outcome.Failed(Option(e.getCause).getOrElse(e), None)
   }
 }

@@ -6,6 +6,7 @@ import clients.tools.{FakeHttpFetch, WriteCineamo}
 import tools.{DaemonExecutors, HostScrapeStats, LogCapture, RealHttpFetch}
 import models.{CinemaMovie, GermanCinema, Multikino}
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.ScriptedCinemaScraper.OneMovie
 import services.cinemas.common.{AdaptiveTimeoutScraper, CineamoClient, CinemaScraper}
@@ -28,6 +29,19 @@ class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
   it should "fall back to the cinema name when the scraper declares no host" in {
     val s = new AdaptiveTimeoutScraper(delegate(Set.empty)(OneMovie), new HostScrapeStats(), DaemonExecutors.directExecutor())
     s.hostKey shouldBe Multikino.displayName
+  }
+
+  "outcome" should "decide a timeout is cut with the host named, a throw is unwrapped, and a result is finished" in {
+    import AdaptiveTimeoutScraper.Outcome
+    def decided(answered: Either[Exception, Seq[CinemaMovie]]) = AdaptiveTimeoutScraper.outcome(answered, "Venue", "slow.pl", 2.seconds)
+    decided(Right(OneMovie)) shouldBe Outcome.Finished(OneMovie)
+    val cut = decided(Left(new TimeoutException())).asInstanceOf[Outcome.Failed]
+    cut.error.getMessage should (include("slow.pl") and include("2000ms"))
+    cut.warning.value should include("scrape cut after 2000ms")
+    val cause  = new IllegalStateException("page down")
+    val thrown = decided(Left(new java.util.concurrent.ExecutionException(cause))).asInstanceOf[Outcome.Failed]
+    (thrown.error eq cause) shouldBe true
+    thrown.warning shouldBe None
   }
 
   "fetch" should "pass the result through and record the scrape's duration in the stats" in {
