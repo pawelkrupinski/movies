@@ -41,7 +41,7 @@ class FixtureTestWiring(val fixture: String) extends TestWiring {
   // which the intake reads for a venue with no accepted listing yet) and the intake's own accepted
   // listings, in memory, keeping what the boot's scrapes publish.
   override lazy val scrapeArchive: services.scrapes.ScrapeArchiveRepository     = new services.scrapes.InMemoryScrapeArchiveRepository
-  override lazy val acceptedListings: services.scrapes.ScrapeArchiveRepository  = new services.scrapes.InMemoryScrapeArchiveRepository
+  override lazy val acceptedListings: services.scrapes.VersionedScrapeArchive  = new services.scrapes.InMemoryScrapeArchiveRepository
 
   // The fixture's capture day, parsed from a `dd-MM-yyyy` directory name (e.g.
   // "08-06-2026" → 2026-06-08). `None` for fixtures named for something else

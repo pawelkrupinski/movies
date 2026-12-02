@@ -6,7 +6,7 @@ import scala.concurrent.duration.FiniteDuration
 import com.mongodb.client.model.{ReplaceOptions, UpdateOptions}
 import org.bson.conversions.Bson
 import org.bson.{BsonDocument, BsonValue}
-import org.mongodb.scala.model.Filters
+import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{MongoCollection, SingleObservableFuture}
 import tools.{MongoErrors, MongoExpressions, MongoWriteErrors}
 
@@ -38,6 +38,17 @@ object MongoGuard {
    *  is compared as the string it is. */
   def wholeUnchanged(id: BsonValue, asRead: BsonDocument): Bson =
     Filters.and(Filters.eq("_id", id), Filters.expr(MongoExpressions.op("$eq", MongoExpressions.field("$ROOT"), MongoExpressions.literal(asRead))))
+
+  /** Matches `id`'s row only while its `field` counts `expected` writes (a document stamped before versions were kept
+   *  has no such field, and counts 0): the guard of a write decided over a version read ([[tools.Versioned]]). */
+  def atVersion(id: BsonValue, field: String, expected: Long): Bson =
+    Filters.and(Filters.eq("_id", id), if (expected == 0L) Filters.exists(field, false) else Filters.eq(field, expected))
+
+  /** The version a row holds in `field`: 0 for none. */
+  def versionOf(field: Option[BsonValue]): Long = field.filter(_.isNumber).fold(0L)(_.asNumber.longValue)
+
+  /** The write that takes `field`'s count one on, creating it at 1: what every write of a versioned row carries. */
+  def bumped(field: String): Bson = Updates.inc(field, 1L)
 
   /** `update` only where `guard` matches — whether it landed. With `insert`, a row absent when read is
    *  created; a duplicate `_id` then is the guard's insert meeting a row another writer created since

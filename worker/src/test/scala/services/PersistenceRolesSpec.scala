@@ -43,7 +43,7 @@ class PersistenceRolesSpec extends AnyFlatSpec with Matchers {
       writerTypedIn(classOf[services.tasks.GonePageScrapePolicy], classOf[ScrapeArchiveRepository])
     ).flatten shouldBe empty
     // The intake writes the listings it accepts, and only reads the archive's copy.
-    writerTypedIn(classOf[services.identity.IdentityListingIntake], classOf[ScrapeArchiveRepository]) should have size 1
+    writerTypedIn(classOf[services.identity.IdentityListingIntake], classOf[services.scrapes.VersionedScrapeArchive]) should have size 1
   }
 
   "the task queue's users" should "take the role they play — producer, consumer or monitor — never TaskQueue" in {

@@ -11,7 +11,10 @@ import com.mongodb.WriteConcern
 import com.mongodb.client.model.UpdateOptions
 import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, LeanListing, SuccessfulScrape}
 import org.bson.codecs.EncoderContext
+import org.bson.conversions.Bson
 import org.bson.{BsonDocument, BsonDocumentWriter, BsonString}
+import services.MongoGuard
+import tools.{Versioned, VersionedWrite}
 import org.mongodb.scala.model.{Filters, Projections, Updates}
 import org.mongodb.scala.{FindObservable, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 
@@ -35,7 +38,7 @@ class MongoScrapeArchiveRepository(
   collection: String = ScrapeArchiveRepository.Collection,
   // Called once per lean page whose stage relays' days could not be read (`screeningDays`).
   daysUnread: () => Unit = () => ()
-) extends ScrapeArchiveRepository with BestEffortVenueStore {
+) extends VersionedScrapeArchive with BestEffortVenueStore {
   protected val storeName = "ScrapeArchiveRepository"
 
   private lazy val coll: Option[MongoCollection[StoredScrapeDto]] = sharedDb.map { db =>
@@ -54,21 +57,34 @@ class MongoScrapeArchiveRepository(
    *  among them), rather than replacing the row: the row also carries fields this repository
    *  does not own (the scrape guards' state, `MongoScrapeGuardLedger`), which a replace on
    *  every scrape would wipe. An empty field encodes as nothing at all, so without the unset
-   *  the previous scrape's value would outlive it. */
+   *  the previous scrape's value would outlive it. Every write takes the row's version one on. */
   protected def storeSuccess(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): Unit =
     coll.foreach { c =>
-      val dto     = StoredScrapeDto.fromSuccess(cinema, city, scrape)
-      val encoded = new BsonDocument()
-      ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])
-        .encode(new BsonDocumentWriter(encoded), dto, EncoderContext.builder().build())
-      val fields  = encoded.entrySet().asScala.toSeq.filterNot(_.getKey == "_id")
-        .map(e => Updates.set(e.getKey, e.getValue))
-      val emptied = dto.productElementNames.filterNot(encoded.containsKey).map(Updates.unset).toSeq
+      val (id, update) = successUpdate(cinema, city, scrape)
       bestEffort(cinema, "record") {
-        Await.result(c.updateOne(Filters.eq("_id", dto._id), Updates.combine((fields ++ emptied)*),
-          new UpdateOptions().upsert(true)).toFuture(), 30.seconds)
+        Await.result(c.updateOne(Filters.eq("_id", id), update, new UpdateOptions().upsert(true)).toFuture(), 30.seconds)
       }
     }
+
+  /** [[storeSuccess]]'s update, only while the row is still at the version `expected` — what [[readVersioned]] read. */
+  def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite =
+    coll.fold(VersionedWrite.Landed) { c =>
+      val (id, update) = successUpdate(cinema, city, scrape)
+      VersionedWrite.of(bestEffort(cinema, "replaceListing")(
+        MongoGuard.updateIfUnchanged(c, MongoGuard.atVersion(new BsonString(id), MongoScrapeArchiveRepository.VersionField, expected),
+          update, 30.seconds, insert = true)))
+    }
+
+  private def successUpdate(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): (String, Bson) = {
+    val dto     = StoredScrapeDto.fromSuccess(cinema, city, scrape)
+    val encoded = new BsonDocument()
+    ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])
+      .encode(new BsonDocumentWriter(encoded), dto, EncoderContext.builder().build())
+    val fields  = encoded.entrySet().asScala.toSeq.filterNot(_.getKey == "_id")
+      .map(e => Updates.set(e.getKey, e.getValue))
+    val emptied = dto.productElementNames.filterNot(encoded.containsKey).map(Updates.unset).toSeq
+    (dto._id, Updates.combine((fields ++ emptied :+ MongoGuard.bumped(MongoScrapeArchiveRepository.VersionField))*))
+  }
 
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
     coll.foreach { c =>
@@ -84,11 +100,12 @@ class MongoScrapeArchiveRepository(
             // The decision itself is the shared pure one, never this store's own idea of when a run began.
             val run    = BarrenAttempt.continuing(existing.flatMap(_.lastBarren).flatMap(_.toDomain), attempt)
             val marker = Updates.set("lastBarren", BarrenAttemptDto.from(run))
-            city.fold(marker)(name => Updates.combine(marker, Updates.setOnInsert("city", name)))
+            val bumped = Updates.combine(marker, MongoGuard.bumped(MongoScrapeArchiveRepository.VersionField))
+            city.fold(bumped)(name => Updates.combine(bumped, Updates.setOnInsert("city", name)))
           }
         } { (asRead, update) =>
-          services.MongoGuard.updateIfUnchanged(c,
-            services.MongoGuard.unchanged(new BsonString(cinema.displayName), asRead, MongoScrapeArchiveRepository.BarrenGuardFields),
+          MongoGuard.updateIfUnchanged(c,
+            MongoGuard.unchanged(new BsonString(cinema.displayName), asRead, MongoScrapeArchiveRepository.BarrenGuardFields),
             update, 30.seconds, insert = true)
         }
         written match {
@@ -116,20 +133,25 @@ class MongoScrapeArchiveRepository(
   /** Read raw and decoded apart: a row the codec refuses is NOT a failed read. Answered as one, the
    *  identity intake would leave every scrape of its venue undecided for good; read as absent, the
    *  next scrape's write replaces it. */
-  override def read(cinema: Cinema): Try[Option[ArchivedScrape]] = coll.fold[Try[Option[ArchivedScrape]]](Success(None)) { c =>
-    val row = Try(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", cinema.displayName)).headOption(), 30.seconds))
-    row.failed.foreach(e => logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}) failed: ${e.getMessage}"))
-    row.map(_.flatMap { document =>
-      Try(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])
-        .decode(new org.bson.BsonDocumentReader(document), org.bson.codecs.DecoderContext.builder().build())) match {
-        case Success(dto) => StoredScrapeDto.toDomain(dto)
-        case Failure(exception) =>
-          logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}): undecodable row " +
-            s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — read as absent, for the next scrape to replace")
-          None
-      }
-    })
-  }
+  override def read(cinema: Cinema): Try[Option[ArchivedScrape]] = readVersioned(cinema).map(_.value)
+
+  def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] =
+    coll.fold[Try[Versioned[Option[ArchivedScrape]]]](Success(Versioned(None, 0L))) { c =>
+      val row = Try(Await.result(c.withDocumentClass[BsonDocument]().find(Filters.eq("_id", cinema.displayName)).headOption(), 30.seconds))
+      row.failed.foreach(e => logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}) failed: ${e.getMessage}"))
+      row.map(document => Versioned(document.flatMap(decodedRow(cinema, _)),
+        MongoGuard.versionOf(document.flatMap(d => Option(d.get(MongoScrapeArchiveRepository.VersionField))))))
+    }
+
+  private def decodedRow(cinema: Cinema, document: BsonDocument): Option[ArchivedScrape] =
+    Try(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])
+      .decode(new org.bson.BsonDocumentReader(document), org.bson.codecs.DecoderContext.builder().build())) match {
+      case Success(dto) => StoredScrapeDto.toDomain(dto)
+      case Failure(exception) =>
+        logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}): undecodable row " +
+          s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — read as absent, for the next scrape to replace")
+        None
+    }
 
   /** Paged exactly like `scan` and for the same reason — the row COUNT, not
    *  the row size, is what recurses the driver's completion chain into a
@@ -381,6 +403,9 @@ class MongoScrapeArchiveRepository(
 }
 
 object MongoScrapeArchiveRepository {
+  /** The row's write count, absent on a row stored before versions were kept (read as 0). */
+  val VersionField = "version"
+
   /** The fields a blank scrape's marker is decided on — and guarded on. */
   val BarrenGuardFields: Seq[String] = Seq("scrapedAt", "lastBarren")
 

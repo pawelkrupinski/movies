@@ -3,7 +3,7 @@ package modules.wiring
 import services.identity.{FilmIdCounterStore, IdentityListingIntake, InMemoryFilmIdCounterStore, InMemoryVenueSlotFingerprints, MongoFilmIdCounterStore, MongoVenueSlotFingerprints, VenueSlotFingerprints}
 import services.identityprojection.IdentityProjection
 import services.movies.{CinemaSlotBuilder, ScrapeHealth}
-import services.scrapes.{MongoScrapeArchiveRepository, ScrapeArchiveRepository}
+import services.scrapes.{MongoScrapeArchiveRepository, VersionedScrapeArchive}
 import services.tasks.SettleReaper
 import settings.SettleInterval
 
@@ -18,7 +18,7 @@ import settings.SettleInterval
 trait IdentityProjectionWiring { self: WorkerWiring =>
 
   /** Each venue's accepted listing (`identity_listings`). */
-  lazy val acceptedListings: ScrapeArchiveRepository =
+  lazy val acceptedListings: VersionedScrapeArchive =
     new MongoScrapeArchiveRepository(mongoConnection.database, IdentityListingIntake.Collection,
       daysUnread = workerMetrics.identityAgreement.daysUnread(country.code, "accepted"))
 

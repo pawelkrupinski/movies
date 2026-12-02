@@ -6,6 +6,9 @@ import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.scrapes.InMemoryScrapeArchiveRepository
+import tools.Versioned
+
+import scala.util.{Failure, Try}
 
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
@@ -20,7 +23,7 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
 
   /** The accepted listings, `onFind` run before each read of one. */
   private final class WatchedArchive(onFind: Cinema => Unit) extends InMemoryScrapeArchiveRepository {
-    override def find(cinema: Cinema): Option[ArchivedScrape] = { onFind(cinema); super.find(cinema) }
+    override def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] = { onFind(cinema); super.readVersioned(cinema) }
   }
 
   private def land(intake: IdentityListingIntake, cinema: Cinema, films: Seq[CinemaMovie]): Unit = {
@@ -60,11 +63,10 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     val full     = listing(Multikino, (1 to 30).map(n => s"Film $n")*)
     val shrunk   = listing(Multikino, "Film 1")
     val failing  = new java.util.concurrent.atomic.AtomicBoolean(false)
-    // Fails as the Mongo store does: `read` says so, `find` answers as if the row were absent.
+    // Fails as the Mongo store does: the read says so, rather than answering as if the row were absent.
     val accepted = new InMemoryScrapeArchiveRepository {
-      override def find(cinema: Cinema): Option[ArchivedScrape] = if (failing.get) None else super.find(cinema)
-      override def read(cinema: Cinema): scala.util.Try[Option[ArchivedScrape]] =
-        if (failing.get) scala.util.Failure(new RuntimeException("accepted listing unreadable")) else super.read(cinema)
+      override def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] =
+        if (failing.get) Failure(new RuntimeException("accepted listing unreadable")) else super.readVersioned(cinema)
     }
     // The old path's archive holds the shrunken scrape the depth guard held back from the accepted listing.
     val archive  = new InMemoryScrapeArchiveRepository

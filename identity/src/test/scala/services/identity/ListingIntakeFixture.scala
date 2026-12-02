@@ -4,7 +4,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics, SingleCountryNormalizer}
-import services.scrapes.{InMemoryScrapeArchiveRepository, ScrapeArchiveReader, ScrapeArchiveRepository}
+import services.scrapes.{InMemoryScrapeArchiveRepository, ScrapeArchiveReader, VersionedScrapeArchive}
 
 /** What the intake specs share: a pinned clock, the evening every film screens from, and an intake over two archives. */
 trait ListingIntakeFixture {
@@ -17,7 +17,7 @@ trait ListingIntakeFixture {
     CinemaMovie(Movie(title), cinema, None, None, None, Nil, Nil, hours.map(hour => Showtime(start.plusHours(hour.toLong), None)))
 
   /** The intake over `accepted` and `archive`, at most 3 rejections a venue, each listing it keeps handed to `published`. */
-  protected def intakeOver(accepted: ScrapeArchiveRepository, archive: ScrapeArchiveReader = new InMemoryScrapeArchiveRepository,
+  protected def intakeOver(accepted: VersionedScrapeArchive, archive: ScrapeArchiveReader = new InMemoryScrapeArchiveRepository,
                            published: (Cinema, Seq[CinemaMovie]) => Unit = (_, _) => ()): IdentityListingIntake =
     new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, clock, ListingIntakeMetrics.noop, published)
 }

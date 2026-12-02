@@ -2,6 +2,7 @@ package services.scrapes
 
 import scala.util.{Success, Try}
 
+import tools.{Versioned, VersionedWrite}
 import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, LeanListing, ScrapeAttempt, ScrapeOutcome, SuccessfulScrape}
 
 /**
@@ -118,6 +119,24 @@ trait ScrapeArchiveRepository extends ScrapeArchiveReader {
   def close(): Unit = ()
 }
 
+/**
+ * A scrape archive whose rows carry a version, every write bumping it: what a landing that reads a row, decides over it
+ * and writes it back needs to learn that another landing wrote it in between ([[tools.VersionedWrite.Moved]]), instead
+ * of a lock held across the read, the decision and the write. A row stored before versions were kept reads as version 0.
+ *
+ * Only the listing a landing replaces is conditional: the intake files a listing with films (a scrape with none is a
+ * barren marker, [[ScrapeArchiveRepository.record]]'s other branch, which the intake never files).
+ */
+trait VersionedScrapeArchive extends ScrapeArchiveRepository {
+
+  /** [[ScrapeArchiveReader.read]] with the version the row was read at (0 for an absent row). */
+  def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]]
+
+  /** `scrape` as the row's listing, dropping any barren marker as [[record]] does, only while the row is still at
+   *  `expected` (what [[readVersioned]] answered). */
+  def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite
+}
+
 object ScrapeArchiveRepository {
 
   val Collection: String = "cinema_scrapes"
@@ -137,39 +156,51 @@ object ScrapeArchiveRepository {
 /** In-memory `ScrapeArchiveRepository` for tests and Mongo-less dev. Same
  *  semantics as the Mongo one: one row per cinema, content replaced only by
  *  content, barren markers applied only when newer than the stored listing. Each row
- *  is kept as written through the archive's codec to BSON and read back. */
-class InMemoryScrapeArchiveRepository extends ScrapeArchiveRepository {
+ *  is kept as written through the archive's codec to BSON and read back, with the version
+ *  every write bumps ([[VersionedScrapeArchive]]). */
+class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
 
   // Immutable rows changed by compare-and-set: each write is one atomic step, reads take the current value.
-  private val byCinema = new tools.AtomicState(Map.empty[String, ArchivedScrape])
+  private val byCinema = new tools.AtomicState(Map.empty[String, Versioned[ArchivedScrape]])
 
   private def stored(row: ArchivedScrape): ArchivedScrape =
     StoredScrapeDto.toDomain(row.cinema, tools.BsonRoundTrip.throughCodec(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(StoredScrapeDto.of(row)))
 
+  /** `rows` with `row` filed as `name`'s, one version on. */
+  private def filed(rows: Map[String, Versioned[ArchivedScrape]], name: String, row: ArchivedScrape) =
+    rows.updated(name, Versioned(stored(row), rows.get(name).fold(0L)(_.version) + 1))
+
   def enabled: Boolean = true
 
   protected def storeSuccess(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): Unit =
-    byCinema.modify(rows => (rows.updated(cinema.displayName,
-      stored(ArchivedScrape(cinema, city, Some(scrape), lastBarren = None))), ()))
+    byCinema.modify(rows => (filed(rows, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)), ()))
+
+  def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite =
+    byCinema.modify { rows =>
+      if (rows.get(cinema.displayName).fold(0L)(_.version) != expected) (rows, VersionedWrite.Moved)
+      else (filed(rows, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)), VersionedWrite.Landed)
+    }
 
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
     byCinema.modify { rows =>
-      val row = rows.getOrElse(cinema.displayName, ArchivedScrape(cinema, city, None, None))
+      val row = rows.get(cinema.displayName).fold(ArchivedScrape(cinema, city, None, None))(_.value)
       if (row.contentAt.exists(_.isAfter(attempt.at))) (rows, ())
-      else (rows.updated(cinema.displayName,
-        stored(row.copy(lastBarren = Some(BarrenAttempt.continuing(row.lastBarren, attempt))))), ())
+      else (filed(rows, cinema.displayName, row.copy(lastBarren = Some(BarrenAttempt.continuing(row.lastBarren, attempt)))), ())
     }
 
   def find(cinema: Cinema): Option[ArchivedScrape] =
-    byCinema.get.get(cinema.displayName)
+    byCinema.get.get(cinema.displayName).map(_.value)
+
+  def readVersioned(cinema: Cinema): Try[Versioned[Option[ArchivedScrape]]] =
+    Success(byCinema.get.get(cinema.displayName).fold(Versioned(Option.empty[ArchivedScrape], 0L))(row => Versioned(Some(row.value), row.version)))
 
   def scan(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome = {
-    consume(byCinema.get.values.toSeq)
+    consume(byCinema.get.values.map(_.value).toSeq)
     tools.ScanOutcome.complete
   }
 
   // No projection to make here — the rows are already in memory, so reading the
   // stamp off each is the whole job. The Mongo one earns its own query.
   def contentStamps(): Map[String, ContentStamp] =
-    byCinema.get.view.mapValues(ContentStamp.of).toMap
+    byCinema.get.view.mapValues(row => ContentStamp.of(row.value)).toMap
 }

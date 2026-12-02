@@ -248,16 +248,6 @@ services.identity.FeedLinkOverrule	services.identity.measures.MeasuredListing
 services.identity.FeedLinkOverrule	services.identity.measures.SearchMeasures
 services.identity.FeedLinkOverrule	services.identity.measures.SourceReliability
 services.identity.FeedLinkOverrule	services.identity.vocabulary.ScreeningDays
-services.identity.IdentityListingIntake	models.Cinema
-services.identity.IdentityListingIntake	models.VenueClock
-services.identity.IdentityListingIntake	services.identity.measures.Listing
-services.identity.IdentityListingIntake	services.identity.vocabulary.ListingValuePool
-services.identity.IdentityListingIntake	services.identity.vocabulary.ScreeningDays
-services.identity.IdentityListingIntake	services.movies.ListingIntakeMetrics
-services.identity.IdentityListingIntake	services.movies.ScrapeGuardLedger
-services.identity.IdentityListingIntake	services.scrapes.ScrapeArchiveRepository
-services.identity.IdentityListingIntake	services.titles.TitleNormalizer
-services.identity.IdentityListingIntake	tools.StripedSerial
 services.identity.IdentityResolver	services.identity.CandidateGeneration
 services.identity.IdentityResolver	services.identity.CorpusContext
 services.identity.IdentityResolver	services.identity.Families

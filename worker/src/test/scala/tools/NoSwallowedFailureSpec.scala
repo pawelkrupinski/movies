@@ -231,7 +231,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("worker/src/main/scala/services/scrapes/MongoScrapeArchiveRepository.scala", "seasonFirstDays",
       "case Failure(e) =>") ->
       "a failed read of the other films' first days leaves them no season (logged), as every lean read gave before 2026-10-21, until the next read",
-    ("worker/src/main/scala/services/scrapes/MongoScrapeArchiveRepository.scala", "read",
+    ("worker/src/main/scala/services/scrapes/MongoScrapeArchiveRepository.scala", "decodedRow",
       "case Failure(exception) =>") ->
       "a row the codec refuses holds no listing to keep: read as absent (logged at WARN) the next scrape replaces it, where a failed read would leave the venue's every scrape undecided",
     ("common/src/main/scala/services/tasks/KeyedBulkTaskResultStore.scala", "latest",

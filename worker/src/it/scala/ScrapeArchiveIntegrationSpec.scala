@@ -1,6 +1,6 @@
 package integration
 
-import tools.SpecTimeouts
+import tools.{SpecTimeouts, VersionedWrite}
 
 import models.{Cinema, CinemaMovie, ContentStamp, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
 import org.mongodb.scala.model.Filters
@@ -374,7 +374,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       new MongoScrapeArchiveRepository(Some(db)).record(scraped(Morning, Seq(minimal)))
       ledger.get(Multikino) shouldBe Some(ScrapeGuardState.Fresh)
       val state = ScrapeGuardState(Some("filmweb.pl/cinema/2352"), depthRejections = 2, breadthRejections = 1)
-      ledger.put(Multikino, state)
+      ledger.putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
       // A second instance: what a restarted worker would read.
       new MongoScrapeGuardLedger(Some(db)).get(Multikino) shouldBe Some(state)
     } finally purge()
@@ -387,7 +387,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
     purge()
     try {
       val state = ScrapeGuardState(Some("filmweb.pl/cinema/2352"), depthRejections = 1)
-      new MongoScrapeGuardLedger(Some(db)).put(Multikino, state)
+      new MongoScrapeGuardLedger(Some(db)).putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
       val archive = new MongoScrapeArchiveRepository(Some(db))
       // Until the archive writes, the guard-only row reads as a venue with no scrape on record, not a broken row.
       archive.read(Multikino).map(_.flatMap(_.films.headOption)) shouldBe scala.util.Success(None)
@@ -409,7 +409,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       val ledger  = new MongoScrapeGuardLedger(Some(db))
       archive.record(scraped(Morning, Seq(minimal)))
       val state = ScrapeGuardState(Some("filmweb.pl/cinema/2352"), depthRejections = 1)
-      ledger.put(Multikino, state)
+      ledger.putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
 
       archive.record(scraped(Noon, Seq(fullyPopulated)))
       archive.record(blank(Evening))

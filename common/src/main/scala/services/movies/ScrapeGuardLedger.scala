@@ -2,6 +2,7 @@ package services.movies
 
 import models.Cinema
 import org.bson.{BsonDocument, BsonInt32, BsonString}
+import tools.{Versioned, VersionedWrite}
 
 /** What the scrape-health guards remember about one venue between ticks.
  *
@@ -57,17 +58,30 @@ object ScrapeGuardState {
  * decisions live in [[ScrapeHealth]] and the listing intake.
  */
 trait ScrapeGuardLedger {
-  /** The venue's remembered state, [[ScrapeGuardState.Fresh]] when there is none — and None
-   *  when it could not be READ. The two are not the same answer: a venue judged as Fresh
+  /** The venue's remembered state with the version it was read at, [[ScrapeGuardState.Fresh]] at version 0 when
+   *  there is none — and None when it could not be READ. The two are not the same answer: a venue judged as Fresh
    *  whose state is then written back resets the rejection count it was carrying. */
-  def get(cinema: Cinema): Option[ScrapeGuardState]
-  def put(cinema: Cinema, state: ScrapeGuardState): Unit
+  def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]]
+
+  /** `state` as the venue's, only while its version is still `expected` (what [[read]] answered): a landing that
+   *  read the venue before another landing wrote it learns so ([[VersionedWrite.Moved]]) and decides again, rather
+   *  than writing its count over the other's. */
+  def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite
+
+  final def get(cinema: Cinema): Option[ScrapeGuardState] = read(cinema).map(_.value)
 }
 
 /** The states as `MongoScrapeGuardLedger` would hold them: each written as its document to BSON and read back. */
 final class InMemoryScrapeGuardLedger extends ScrapeGuardLedger {
-  private val byCinema = scala.collection.concurrent.TrieMap.empty[String, ScrapeGuardState]
-  def get(cinema: Cinema): Option[ScrapeGuardState] = Some(byCinema.getOrElse(cinema.displayName, ScrapeGuardState.Fresh))
-  def put(cinema: Cinema, state: ScrapeGuardState): Unit =
-    byCinema.update(cinema.displayName, tools.BsonRoundTrip.via(ScrapeGuardState.encode, ScrapeGuardState.decode)(state))
+  private val byCinema = new tools.AtomicState(Map.empty[String, Versioned[ScrapeGuardState]])
+
+  def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] =
+    Some(byCinema.get.getOrElse(cinema.displayName, Versioned(ScrapeGuardState.Fresh, 0L)))
+
+  def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite =
+    byCinema.modify { rows =>
+      if (rows.get(cinema.displayName).fold(0L)(_.version) != expected) (rows, VersionedWrite.Moved)
+      else (rows.updated(cinema.displayName,
+        Versioned(tools.BsonRoundTrip.via(ScrapeGuardState.encode, ScrapeGuardState.decode)(state), expected + 1)), VersionedWrite.Landed)
+    }
 }

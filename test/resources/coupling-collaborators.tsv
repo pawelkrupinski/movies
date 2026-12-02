@@ -1578,6 +1578,7 @@ services.identity.ResolverRun	collaborator
 services.identity.RuleAblation	collaborator
 services.identity.RuleContract	collaborator
 services.identity.ScopeDrafting	collaborator
+services.identity.ScrapeLanding	collaborator
 services.identity.SettledFamily	collaborator
 services.identity.ShortFilms	collaborator
 services.identity.SourceCannotLinks	collaborator
@@ -1763,6 +1764,7 @@ services.identity.vocabulary.ListedCast	collaborator
 services.identity.vocabulary.ListingDating	data
 services.identity.vocabulary.ListingIntake	data
 services.identity.vocabulary.ListingKeyBson	collaborator
+services.identity.vocabulary.ListingLanding	data
 services.identity.vocabulary.ListingValuePool	collaborator
 services.identity.vocabulary.Memo	collaborator
 services.identity.vocabulary.MultiMaps	data
@@ -2164,6 +2166,7 @@ services.scrapes.StoredScrapeDto	data
 services.scrapes.StreamingArchivedFilmCodec	collaborator
 services.scrapes.VenueClosure	collaborator
 services.scrapes.VenueWebsites	collaborator
+services.scrapes.VersionedScrapeArchive	collaborator
 services.sharecards.BackfilledShareCardLedger	collaborator
 services.sharecards.CardSuperseded	data
 services.sharecards.CityCardBackoff	collaborator
@@ -2735,5 +2738,7 @@ tools.UnexpectedBodyException	data
 tools.UnrecoveredHosts	collaborator
 tools.UnresolvedHost	data
 tools.UrlHost	data
+tools.Versioned	data
+tools.VersionedWrite	data
 tools.WhenFull	collaborator
 tools.Whitespace	data

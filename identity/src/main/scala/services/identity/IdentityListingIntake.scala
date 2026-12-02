@@ -1,15 +1,12 @@
 package services.identity
 
-import java.time.Clock
+import java.time.{Clock, LocalDateTime}
 
-import scala.util.{Failure, Success, Try}
-
-import models.{Cinema, CinemaMovie, LeanListing, ScrapeAttempt, VenueClock, ListingKey}
+import models.{Cinema, CinemaMovie, LeanListing, ListingKey, VenueClock}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{ListingIntake, ListingValuePool}
-import tools.StripedSerial
-import services.movies.{ScrapeGuardLedger, ScrapeGuardState, ListingIntakeMetrics, ScrapeSink}
-import services.scrapes.{ScrapeArchiveReader, ScrapeArchiveRepository}
+import services.movies.{ScrapeGuardLedger, ListingIntakeMetrics, ScrapeSink}
+import services.scrapes.{ScrapeArchiveReader, VersionedScrapeArchive}
 import services.titles.TitleNormalizer
 
 /**
@@ -24,7 +21,7 @@ import services.titles.TitleNormalizer
  * `guards` is the landing's own ledger, so a country switched back and forth keeps one count.
  */
 final class IdentityListingIntake(
-  accepted:      ScrapeArchiveRepository,
+  accepted:      VersionedScrapeArchive,
   archive:       ScrapeArchiveReader,
   guards:        ScrapeGuardLedger,
   normalizer:    TitleNormalizer,
@@ -34,17 +31,11 @@ final class IdentityListingIntake(
   published:     (Cinema, Seq[CinemaMovie]) => Unit = (_, _) => ()
 ) extends ScrapeSink with play.api.Logging {
 
-  /** The listing `cinema` is taken to publish now. */
-  def listingOf(cinema: Cinema): Seq[CinemaMovie] = knownListing(cinema).getOrElse(Nil)
+  // The venue's scrapes land in its two documents through [[ScrapeLanding]]: one venue's landing never waits for another's.
+  private val landings = new ScrapeLanding(accepted, archive, guards, normalizer, maxRejections, metrics)
 
-  /** [[listingOf]], or the failure of a read it rests on: an accepted listing that could not be read
-   *  is not an absent one, and judged against the archive's copy in its place, a scrape the guards
-   *  held back from it would replace it. */
-  private def knownListing(cinema: Cinema): Try[Seq[CinemaMovie]] =
-    accepted.read(cinema).flatMap(_.flatMap(_.lastSuccess) match {
-      case Some(scrape) => Success(scrape.films)
-      case None         => archive.read(cinema).map(_.flatMap(_.lastSuccess).fold(Seq.empty[CinemaMovie])(_.films))
-    })
+  /** The listing `cinema` is taken to publish now. */
+  def listingOf(cinema: Cinema): Seq[CinemaMovie] = landings.listingOf(cinema)
 
   /** Every venue of `live` with the listing it is taken to publish, venues publishing nothing left out.
    *
@@ -167,39 +158,18 @@ final class IdentityListingIntake(
     IdentityListingIntake.acceptedElseArchived(live, acceptedByVenue.get, archivedByVenue.get)
   }
 
-  // A venue's guard state and accepted listing are its own, so one venue's scrape waits only for
-  // another of the SAME venue — never for the whole country's: a US scrape walk lands 4,462 venues.
-  private val venueWrites = new StripedSerial()
-
   override def recordCinemaScrape(cinema: Cinema, movies: Seq[CinemaMovie], listingIsComplete: Boolean, sourceKey: Option[String],
-                                  viaFallback: Boolean): Unit = venueWrites.run(cinema.displayName) {
-    knownListing(cinema) match {
-      case Failure(exception) =>
-        // Nothing decided, written or published: the venue's next scrape judges against what it holds.
-        logger.warn(s"Identity intake: ${cinema.displayName}'s listing could not be read (${exception.getMessage}) — " +
-          "leaving its scrape undecided")
-      case Success(known) => land(cinema, known, ListingIntake.Offer(movies, listingIsComplete, sourceKey, viaFallback))
-    }
-  }
-
-  private def land(cinema: Cinema, known: Seq[CinemaMovie], offer: ListingIntake.Offer): Unit = {
-    val stored = guards.get(cinema)
-    val guard  = stored.getOrElse(ScrapeGuardState.Fresh)
-    val verdict = ListingIntake.decide(cinema, known, offer, guard, new VenueClock(clock).nowAt(cinema, clock.getZone), maxRejections, normalizer)
-    verdict.guarded.foreach(g => metrics.recordGuardVerdict(g.guard, g.verdict))
-    // An unreadable ledger is judged as fresh, and its state is never written back over it.
-    if (stored.isDefined && verdict.guard != guard) guards.put(cinema, verdict.guard)
-    val recorded = verdict.outcome != ListingIntake.Outcome.Kept && verdict.accepted != known
-    if (recorded)
-      accepted.record(ScrapeAttempt(cinema, Cinema.cityOf(cinema), clock.instant(), listingComplete = true, verdict.accepted, error = None))
+                                  viaFallback: Boolean): Unit = {
+    // The clock is read ONCE per landing, whatever its retries; the venue's wall-clock time is that instant in its zone.
+    val at     = clock.instant()
+    val landed = landings.land(cinema, ListingIntake.Offer(movies, listingIsComplete, sourceKey, viaFallback), at,
+      LocalDateTime.ofInstant(at, VenueClock.zoneOf(cinema, clock.getZone)))
     // Read the venue again at the next projection, whatever was recorded: a scrape archived at the instant of the
     // one before it — a pinned clock — moves no stamp, and the archive's copy is what a venue with no accepted
     // listing publishes.
-    dirty.add(cinema.displayName)
-    // What the venue is taken to publish now — its accepted listing, or the archive's when the intake
-    // kept none of its own — to whoever keeps a model of it (the identity model). Unrecorded, that is
-    // still the listing just read: read again only when the archive's own rules decided what landed.
-    published(cinema, if (recorded) listingOf(cinema) else known)
+    if (landed.decided) dirty.add(cinema.displayName)
+    // What the venue is taken to publish now, to whoever keeps a model of it (the identity model).
+    landings.published(cinema, landed).foreach(published(cinema, _))
   }
 }
 

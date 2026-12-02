@@ -4,10 +4,13 @@ import scala.concurrent.Await
 import scala.concurrent.duration.*
 
 import models.Cinema
+import org.bson.BsonString
 import org.mongodb.scala.bson.BsonDocument
 import org.mongodb.scala.model.{Filters, Projections, Updates}
-import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture}
+import org.mongodb.scala.{Document, MongoCollection, MongoDatabase}
+import services.MongoGuard
 import services.movies.{ScrapeGuardLedger, ScrapeGuardState}
+import tools.{Versioned, VersionedWrite}
 
 /**
  * [[ScrapeGuardLedger]] kept in `cinema_scrapes`, as a `guard` sub-document on the
@@ -25,25 +28,33 @@ import services.movies.{ScrapeGuardLedger, ScrapeGuardState}
  * A failed read returns None — "could not look", which the listing intake judges as Fresh
  * (conservative: no rewire inferred) but never writes back, so the stored count survives.
  * A failed write logs and the next tick writes again.
+ *
+ * The guard carries a version (`guardVersion` on the row, absent = 0), every write taking it one on, and a write
+ * lands only while it is still the one the decision read: two landings of one venue cannot overwrite each other's
+ * count, the later one reads and decides again.
  */
 class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuardLedger with BestEffortVenueStore {
   protected val storeName = "ScrapeGuardLedger"
 
-  private val Field = "guard"
+  private val Field        = "guard"
+  // The writes the guard has taken, beside it on the row (not inside it: the archive's own writes of the row never touch it).
+  private val VersionField = "guardVersion"
 
   private lazy val coll: Option[MongoCollection[Document]] =
     sharedDb.map(_.getCollection[Document](ScrapeArchiveRepository.Collection))
 
-  def get(cinema: Cinema): Option[ScrapeGuardState] = coll.fold(Option(ScrapeGuardState.Fresh)) { c =>
+  def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] = coll.fold(Option(Versioned(ScrapeGuardState.Fresh, 0L))) { c =>
     bestEffort(cinema, "get")(Await.result(
-      c.find(Filters.eq("_id", cinema.displayName)).projection(Projections.include(Field)).headOption(),
-      10.seconds)).map(_.flatMap(_.get[BsonDocument](Field)).fold(ScrapeGuardState.Fresh)(ScrapeGuardState.decode))
+      c.find(Filters.eq("_id", cinema.displayName)).projection(Projections.include(Field, VersionField)).headOption(),
+      10.seconds)).map(row => Versioned(
+        row.flatMap(_.get[BsonDocument](Field)).fold(ScrapeGuardState.Fresh)(ScrapeGuardState.decode),
+        MongoGuard.versionOf(row.flatMap(_.get(VersionField)))))
   }
 
-  def put(cinema: Cinema, state: ScrapeGuardState): Unit = coll.foreach { c =>
-    bestEffort(cinema, "put")(Await.result(
-      c.updateOne(Filters.eq("_id", cinema.displayName), Updates.set(Field, ScrapeGuardState.encode(state)),
-        new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(),
-      10.seconds))
+  def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite = coll.fold(VersionedWrite.Landed) { c =>
+    VersionedWrite.of(bestEffort(cinema, "put")(MongoGuard.updateIfUnchanged(c,
+      MongoGuard.atVersion(new BsonString(cinema.displayName), VersionField, expected),
+      Updates.combine(Updates.set(Field, ScrapeGuardState.encode(state)), MongoGuard.bumped(VersionField)),
+      10.seconds, insert = true)))
   }
 }

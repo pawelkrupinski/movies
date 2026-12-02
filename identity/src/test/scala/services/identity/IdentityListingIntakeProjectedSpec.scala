@@ -3,7 +3,7 @@ package services.identity
 import models.{ArchivedScrape, Cinema, CinemaMovie, Helios, KinoApollo, KinoMuza, LeanListing, Multikino, ScrapeAttempt}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.scrapes.{ForwardingScrapeArchive, InMemoryScrapeArchiveRepository}
+import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.Instant
 import services.identity.vocabulary.ScreeningDays
@@ -18,13 +18,14 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
   private val live       = Seq(Multikino, Helios, KinoApollo, KinoMuza)
 
   /** An in-memory archive that counts the rows its keyed reads hand over, with their showtimes and without. */
-  private class Counting extends ForwardingScrapeArchive(new InMemoryScrapeArchiveRepository) {
+  private class Counting extends InMemoryScrapeArchiveRepository {
     var wholeRowsRead, leanRowsRead = 0
     def rowsRead: Int = wholeRowsRead + leanRowsRead
     override def scanVenues(keep: Cinema => Boolean)(consume: Seq[ArchivedScrape] => Unit): tools.ScanOutcome =
       super.scanVenues(keep) { rows => wholeRowsRead += rows.size; consume(rows) }
     override def scanLean(keep: Cinema => Boolean, keepsDays: CinemaMovie => Boolean)(consume: Seq[LeanListing] => Unit): tools.ScanOutcome =
-      super.scanLean(keep, keepsDays) { rows => leanRowsRead += rows.size; consume(rows) }
+      // Through the plain scan, not `scanVenues` above: a lean row is no whole one.
+      super.scanVenues(keep) { rows => val lean = rows.flatMap(LeanListing.of(_, keepsDays)); leanRowsRead += lean.size; consume(lean) }
     def store(cinema: Cinema, at: Instant, films: CinemaMovie*): Unit =
       record(ScrapeAttempt(cinema, Cinema.cityOf(cinema), at, listingComplete = true, films, error = None))
   }
