@@ -232,10 +232,15 @@ Every change lands through a batch (the owner, 2026-11-20: "batching waiting cha
 
 - **Joining it**: a production change that must wait (no `Fixes-Red:` naming the red) is still checked on its own
   (`--checks-only`, in parallel in the free check trees) and joins the waiting batch: `WAITING <sha> (entry <id>, n
-  waiting)`.
+  waiting)`. It is CHECKED, HOLDING FOR GREEN -- `agentctl land status` and the status line say so (`checked, holding
+  for green`; the item's state is `waiting`). The gate itself is unchanged: nothing holding is pushed while red.
 - **The pre-check**: the waiting batch pre-checks the waiting changes, at most 8 a round in queue order, as ONE tree on
-  the current main: `pre-push --checks-only` over the combined tip, every check but the red gate, the union of their
-  areas. It runs again whenever a change joins or leaves; main moving while red is judged once, at green. A change that
+  what they will be pushed onto (the owner, 2026-12-02): `pre-push --checks-only` over the combined tip, every check
+  but the red gate, the union of their areas. While a `Fixes-Red:` fix of the gate red is in flight (checking, checked
+  or pushing) it waits for that fix; once the fix lands it runs again on main with the fix, so at green the batch's
+  tree is main's (batch #166, 2026-12-02: pre-checked before the fix landed, it was checked again alone at green while
+  five checked changes waited behind it). It also runs again whenever a change joins or leaves; main moving otherwise
+  while red (a tools-only change) is judged once, at green. A change that
   no longer applies is rejected alone, its conflict files named; a generated or hand-written table (the baselines,
   coupling-exemptions.tsv, ...) is merged row by row, never a conflict. A failure is searched prefix by prefix, and the
   culprit is rejected only when the failure is its own: a test failing only where main fails too (the red itself)
@@ -245,9 +250,12 @@ Every change lands through a batch (the owner, 2026-11-20: "batching waiting cha
   - **No check again**: when its members are exactly the pre-checked ones and none of their checks reads what main
     changed since (the red's fix, usually; agentctl's MINIMAL RECHECKS reads the hook's own plans). The verdict is
     `pre-checked as one on <sha>; ... its verdict kept`.
-  - **The `--fast-only` check of the combined tip**: when a check of theirs does read what main changed.
+  - **The `--fast-only` check of the combined tip**: when a check of theirs does read what main changed -- ONE check of
+    all of them together, a failure bisected as any batch's (the culprit rejected, the rest landing).
 
   Each change then prints `LANDED <sha>` and goes on to its watch (stage 4).
+- **Its deadline is not spent on the gate**: while red a holding change's deadline is kept ahead, and at green it
+  counts afresh from the green (agentctl `holdforgreen.py`, `~/bin/AGENTCTL.md` "CHECKED, HOLDING FOR GREEN").
 - **Not for**: tools-only changes, which land while red, and `Fixes-Red:` fixes. A red fix keeps its own lane, checked
   and pushed alone first: in 2026-11-17..20 a red fix landed in a median 14 min, a batch member in 56.
 
@@ -563,7 +571,7 @@ reports. Its first green run proves it: `scripts/ci/gating_checks.py prove --wor
 | `blocked by: identity` with `SLICE ANSWERS MISSING` | the change asks requests pinned slices do not hold (named) | `scripts/identity-slice-coverage --repin`, check the takes still hold (`IdentitySliceCasesSpec`), commit the slices' `http.jsonl.gz` with the change |
 | `WATCH RED: <workflow> #n …` (exit 3) | main's CI is red on a run containing your commit | read the ci-why summary; yours → fix forward now with `Fixes-Red: <n>`; not yours → say so in your report |
 | `WATCH UNKNOWN …` (exit 2) | undecided after 3 h, or GitHub unreadable | `agentctl ci-why` later; report it |
-| `WAITING <sha> (n changes queued on waiting)` | main is red; your production change waits on `waiting` | nothing: land keeps running and ends LANDED + the watch once main is green |
+| `WAITING <sha> (n changes queued on waiting)` | main is red; your production change is checked and holds for green (`checked, holding for green` in `land status`) | nothing: land keeps running and ends LANDED + the watch once main is green |
 | `NOT LANDED: main is red, and the change conflicts with the changes already waiting` | your change and a waiting one touch the same lines | rebase onto `waiting` (`git rebase waiting`) and land again, or wait for them to land |
 | `NOT LANDED: the checks failed on waiting` | the combined tip fails a check | yours: fix forward, land again |
 | `NOT LANDED: main moved while it waited and the change no longer applies` | main conflicts with your waiting change | rebase onto origin/main, land again |
