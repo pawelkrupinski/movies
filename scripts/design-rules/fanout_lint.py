@@ -9,13 +9,13 @@ in every tool under the roots below:
 - an `xargs ... -P N` (or --max-procs) anywhere but scripts/gov-parallel (scripts/gov_parallel.py);
 - a ThreadPoolExecutor, ProcessPoolExecutor, multiprocessing pool or pytest `-n auto` that is not sized by
   governed_workers( in its own statement (the same `with`, or the `with governed_workers(...) as width:` just above
-  it) -- unless the file has a row in scripts/ci/fanout-allow.tsv (`allow<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 30+ characters: a network-bound
+  it) -- unless the file has a row in scripts/design-rules/fanout-allow.tsv (`allow<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 30+ characters: a network-bound
   pool, a race under test, workers each holding a ticket of their own);
 - a shell loop that starts a background job per iteration (`... &` between `do` and `done`) in a file that also
   `wait`s: a hand-rolled pool, to run through scripts/gov-parallel instead;
 - an allow row whose file no longer fans out, or names no file (stale: the exception model's presence rule).
 
-  python3 scripts/ci/fanout_lint.py [--root DIR]
+  python3 scripts/design-rules/fanout_lint.py [--root DIR]
 Exit 0 clean, 1 findings (each `<path>:<line>: <why>`), 2 a malformed allow table."""
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ import sys
 from typing import Dict, List, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "design-rules")]
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "ci")]
 import exemptions  # noqa: E402
 
 ROOTS = ("scripts/", ".github/scripts/", ".github/actions/", "infra/bin/", "infra/nix/files/", "android/scripts/",
          "ios/scripts/")
-HELPERS = {"scripts/gov-parallel", "scripts/gov_parallel.py", "scripts/lib/governor/tool_pool.py", "scripts/ci/fanout_lint.py",
-           "scripts/ci/fanout_lint_test.py"}
-ALLOW = "scripts/ci/fanout-allow.tsv"
+HELPERS = {"scripts/gov-parallel", "scripts/gov_parallel.py", "scripts/lib/governor/tool_pool.py", "scripts/design-rules/fanout_lint.py",
+           "scripts/design-rules/fanout_lint_test.py"}
+ALLOW = "scripts/design-rules/fanout-allow.tsv"
 XARGS = re.compile(r"\bxargs\b[^|;&]*?(\s-P\s*\S|\s--max-procs)")
 POOL = re.compile(r"\b(ThreadPoolExecutor|ProcessPoolExecutor)\(|\bmultiprocessing\b|\s-n\s+auto\b")
 GOVERNED = re.compile(r"\bgoverned_workers\(")
@@ -173,7 +173,7 @@ def main(argv: List[str]) -> int:
     for line in found:
         print(line)
     if found:
-        print(f"fanout lint: {len(found)} ungoverned fan-out(s) (THE GOVERNED FAN-OUT, scripts/ci/fanout_lint.py)",
+        print(f"fanout lint: {len(found)} ungoverned fan-out(s) (THE GOVERNED FAN-OUT, scripts/design-rules/fanout_lint.py)",
               file=sys.stderr)
         return 1
     print("fanout lint: every fan-out governed")

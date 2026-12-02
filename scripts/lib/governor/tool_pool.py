@@ -17,8 +17,8 @@ THE TICKET'S MEASURED CPU: the CPU of this process's whole tree (every worker's 
 for the block (cpu_meter.py) and handed to the helper, which records it (`gov usage`) when it holds a ticket of its own:
 the job's charge follows what the pool really used, not the width it asked for.
 Inside, every process the pool starts runs with AGENTCTL_GOV_WIDTH=1 (os.environ, restored after): one core of it each.
-scripts/ci/fanout_lint.py refuses a ThreadPoolExecutor / ProcessPoolExecutor / multiprocessing pool / `xargs -P` in a
-file that does not size it here, unless its row in scripts/ci/fanout-allow.tsv says why (a network-bound pool)."""
+scripts/design-rules/fanout_lint.py refuses a ThreadPoolExecutor / ProcessPoolExecutor / multiprocessing pool / `xargs -P` in a
+file that does not size it here, unless its row in scripts/design-rules/fanout-allow.tsv says why (a network-bound pool)."""
 from __future__ import annotations
 
 import os

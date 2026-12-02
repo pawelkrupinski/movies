@@ -167,8 +167,6 @@ effect	scripts/ci/drift_seeds.py:files	8
 effect	scripts/ci/family_flips_report.py:files	4
 effect	scripts/ci/family_reach.py:files	2
 effect	scripts/ci/family_shards.py:files	2
-effect	scripts/ci/fanout_lint.py	1
-effect	scripts/ci/fanout_lint.py:files	3
 effect	scripts/ci/gating_checks.py	2
 effect	scripts/ci/gating_checks.py:files	6
 effect	scripts/ci/gh_bounded.py	1
@@ -282,6 +280,8 @@ effect	scripts/deploy_watch.py:files	2
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
 effect	scripts/design-rules/extractors.py:files	4
+effect	scripts/design-rules/fanout_lint.py	1
+effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
 effect	scripts/discover-cinemas/discover.py	1
 effect	scripts/discover-cinemas/discover.py:files	2
@@ -695,8 +695,6 @@ mixed	scripts/ci/drift_seeds.py:seeds_text	4
 mixed	scripts/ci/family_flips_report.py:joined	3
 mixed	scripts/ci/family_flips_report.py:read_rows	3
 mixed	scripts/ci/family_shards.py:costs	5
-mixed	scripts/ci/fanout_lint.py:read_allow	7
-mixed	scripts/ci/fanout_lint.py:tool_files	3
 mixed	scripts/ci/gating_checks.py:hook_gate_files	3
 mixed	scripts/ci/gating_checks.py:load	7
 mixed	scripts/ci/gating_checks.py:save	4
@@ -911,6 +909,8 @@ mixed	scripts/deploy_watch.py:prometheus_query	5
 mixed	scripts/design-rules/design_check.py:ratchet	4
 mixed	scripts/design-rules/extractors.py:js_modules	5
 mixed	scripts/design-rules/extractors.py:read_js	5
+mixed	scripts/design-rules/fanout_lint.py:read_allow	5
+mixed	scripts/design-rules/fanout_lint.py:tool_files	3
 mixed	scripts/design-rules/scala_names.py:sources	5
 mixed	scripts/e2e/e2e_world.py:World.__init__	4
 mixed	scripts/e2e/e2e_world.py:World.env	3

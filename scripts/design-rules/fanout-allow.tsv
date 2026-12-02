@@ -1,4 +1,4 @@
-# THE FAN-OUT LINT's allow table (scripts/ci/fanout_lint.py): a pool that needs no governor ticket, and why. A presence-only table of the one exception model (scripts/design-rules/exemptions.py), the why 30+ characters; a row whose file no longer fans out is stale.
+# THE FAN-OUT LINT's allow table (scripts/design-rules/fanout_lint.py): a pool that needs no governor ticket, and why. A presence-only table of the one exception model (scripts/design-rules/exemptions.py), the why 30+ characters; a row whose file no longer fans out is stale.
 # allow	path	added	why
 allow	infra/bin/backtest_checks.py	2026-11-28	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP
 allow	infra/bin/backtest_run.py	2026-11-28	network-bound: range queries to VictoriaMetrics, the laptop only waits on HTTP

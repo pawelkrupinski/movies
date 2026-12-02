@@ -655,8 +655,8 @@ parallel fan-out is sized by THE GOVERNED FAN-OUT** (the owner, 2026-11-25: load
 processes ticketless): `scripts/gov-parallel --job J -P N` for `xargs -P`, `scripts/lib/governor/tool_pool.py` governed_workers
 for a Python pool, run-script-tests' own pool (`scripts/jvm-gate width`): a ticket charged its width, or under one
 already (`AGENTCTL_GOV_WIDTH`: a check's hook, a pool's own workers, which get 1) none and at most that wide, so a
-nested runner never waits on its parent. `scripts/ci/fanout_lint.py` refuses any other (a network-bound pool takes a
-row of `scripts/ci/fanout-allow.tsv` saying why). scripts/jvm-gate trusts only `agentctl gov probe`, never agentctl's source. A
+nested runner never waits on its parent. `scripts/design-rules/fanout_lint.py` refuses any other (a network-bound pool takes a
+row of `scripts/design-rules/fanout-allow.tsv` saying why). scripts/jvm-gate trusts only `agentctl gov probe`, never agentctl's source. A
 whole-module `testUnit` / `<module>/test` and `scripts/fail-before` it would hold go to ci-runner's measure lane by
 themselves when that is free (`scripts/ci-sbt`; `--ci` / `--local` decide instead; the proof's verdict is each CI run's
 own sbt step, a run with none is no verdict). Narrow `testOnly` runs and compiles stay local.

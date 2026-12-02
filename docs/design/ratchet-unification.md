@@ -36,7 +36,7 @@ The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, t
 | `shell-keeps.tsv` | `keep path added why` (was `path added why`) | 40+ characters only | none: presence; a key within every limit is stale | `added` | none | none | `shell_gate.py` |
 | `quality-data-tables.tsv` | `table path:Owner.member added why` | its own variant of the specific lint ("what the table holds") | none: presence, plus "the member must read as data" | `added` | `Length:` | none | `quality.DataTables` (Scala) and `quality_ratchet.py` |
 | `coupling-exemptions.tsv` | `kind pattern limit\|exempt owner why [added]` | specific, for `class` / `package` rows an agent adds | a number or `exempt` | `owner` (module), `added` (optional on old rows) | `Coupling:` + `Coupling: exempt <X> — <why>` | `scripts/coupling-report --new-exemptions` (weekly issue), `--exemption-slack` | `project/Coupling.scala` `Exemptions`, `coupling_exemption_history.py` |
-| `scripts/ci/fanout-allow.tsv` | `path why` (30+ characters) | length only | none | none | none | none | `fanout_lint.py` |
+| `scripts/design-rules/fanout-allow.tsv` | `path why` (30+ characters) | length only | none | none | none | none | `fanout_lint.py` |
 | `.github/gating-checks.tsv` | `kind workflow name proven note` | none | n/a (a registry: unproven / proven) | none | none | none | `gating_checks.py` |
 | `Fix-Replay: none — <why>` | a trailer, not a table | none | n/a | commit date | itself | `fix_replay_exemptions.py` | `agentctl land` |
 

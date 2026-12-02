@@ -14,9 +14,7 @@ trap 'rm -rf "$work"' EXIT
 
 # <name> @@ <exact text in the tool> @@ <what replaces it>
 mutants=(
-  'the gate is gone: no violation fails @@ ok = False
-        print(f"{spec.title} GREW @@ ok = True
-        print(f"{spec.title} GREW'
+  'the gate is gone: no violation fails @@ say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint), @@ False,'
   'a frozen row rising passes @@ if value > base[key]: @@ if False:'
   'a new key past the limit passes @@ elif value > limit and not moved_from @@ elif False and not moved_from'
   'the measure'"'"'s limit is not compared @@ if limit_of(current, kind) > limit: @@ if False:'

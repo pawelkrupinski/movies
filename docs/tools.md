@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (313)
+## Landing and CI (312)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -122,7 +122,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/download-run-artifacts.sh` | Download every artifact of this run whose name matches <pattern> into <dir> | `scripts/ci/download-run-artifacts.sh` | 1 tool | download-run-artifacts-test.sh | KEEP |
 | `scripts/ci/drop-microsoft-apt-sources.sh` | Drop the GitHub-hosted Ubuntu runner's packages.microsoft.com apt sources before an `apt-get update` | `scripts/ci/drop-microsoft-apt-sources.sh` | 3 tools | drop-microsoft-apt-sources-test.sh | KEEP |
 | `scripts/ci/enable-kvm.sh` | Give every user on a GitHub-hosted Linux runner /dev/kvm, so the x86_64 Android emulator runs hardware-accelerated | `scripts/ci/enable-kvm.sh` | wf android, order-independence | enable-kvm-test.sh | KEEP |
-| `scripts/ci/fanout_lint.py` | The fan-out lint: a parallel runner in movies' scripts starts only through the governed fan-out (gov-parallel, tool_pool), or its allow row says why | `scripts/ci/fanout_lint.py` | skill CLAUDE.md; 2 tools | fanout_lint_test.py | Python |
 | `scripts/ci/fetch-retry` | Retry a dependency fetch (sbt update, Gradle, SwiftPM) only when it failed fetching | `scripts/ci/fetch-retry` | wf order-independence | fetch-retry-test.sh | KEEP |
 | `scripts/ci/fetch-verified.sh` | Download <url> to <file> only if its sha256 is <sha256>: the fetch behind every pinned CI tool | `scripts/ci/fetch-verified.sh` | 7 tools | - | KEEP |
 | `scripts/ci/fix_replay_exemptions.py` | THE WEEKLY FIX-REPLAY EXEMPTION LIST (the owner, 2026-11-20: "3 approve and enforce for gate reds"). | `scripts/ci/fix_replay_exemptions.py` | wf coupling-exemptions; agentctl; 1 tool | fix_replay_exemptions_test.py | Python |
@@ -809,7 +808,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (173)
+## Dev (174)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -831,6 +830,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/design_lint.py` | THE DESIGN LINT, for Python and JS/TS (CLAUDE.md, "Design rules": Dependency Inversion; the injected clock; no | `imported` | skill CLAUDE.md; 3 tools | - | Python |
 | `scripts/design-rules/exemptions.py` | THE DESIGN EXEMPTIONS (test/resources/design-exemptions.tsv): a NEW row past a general rule admitted on purpose, as | `imported` | wf coupling-exemptions; skill CLAUDE.md; 12 tools | exemptions_test.py | Python |
 | `scripts/design-rules/extractors.py` | EVERY LANGUAGE'S MODULES, for the general rule core: the Python tools (python_facts.py over the quality report's | `imported` | 4 tools | - | Python |
+| `scripts/design-rules/fanout_lint.py` | The fan-out lint: a parallel runner in movies' scripts starts only through the governed fan-out (gov-parallel, tool_pool), or its allow row says why | `scripts/design-rules/fanout_lint.py` | skill CLAUDE.md; 2 tools | fanout_lint_test.py | Python |
 | `scripts/design-rules/model.py` | THE LANGUAGE-AGNOSTIC MODEL the general rule core reads (scripts/design-rules/): every language's extractor | `imported` | wf ci, convergence-bisect, country-convergence-leg +14; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 113 tools | - | Python |
 | `scripts/design-rules/naming.py` | THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; CLAUDE.md, "Design | `imported` | wf ci, country-convergence-leg, discover-cinemas +8; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 114 tools | - | Python |
 | `scripts/design-rules/naming_lint.py` | THE NAMING LINT (the owner's "names must match behaviour", 2026-11-19), over EVERY language: the production Scala's | `python3 scripts/design-rules/naming_lint.py` | hook pre-push; skill CLAUDE.md; 6 tools | naming_lint_test.py | Python |

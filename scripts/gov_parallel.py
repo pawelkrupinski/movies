@@ -12,7 +12,7 @@ Under a ticket already ($AGENTCTL_GOV_WIDTH: a check's hook, run-script-tests' t
 none and runs at most that wide -- a nested fan-out never waits on its own parent; else it waits for a ticket charged
 N cores, held on descriptor 7 by xargs and every command it starts, given back when they have all ended. Each command
 runs with AGENTCTL_GOV_WIDTH=1: one core of it, so a fan-out inside runs one wide. No governor (Linux CI,
-KINOWO_GOVERNOR=0): N wide. scripts/ci/fanout_lint.py refuses an `xargs -P` anywhere else.
+KINOWO_GOVERNOR=0): N wide. scripts/design-rules/fanout_lint.py refuses an `xargs -P` anywhere else.
 Exit: xargs's; 64 usage. Tests: scripts/gov-parallel-test.sh."""
 from __future__ import annotations
 
