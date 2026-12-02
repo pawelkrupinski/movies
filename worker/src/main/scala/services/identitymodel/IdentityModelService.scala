@@ -161,32 +161,33 @@ final class IdentityModelService(
    *  own thread: what a projection reads. `None` when it cannot be had within `timeout` (a rebuild
    *  still running) or the model could not be taken up. */
   def current(timeout: FiniteDuration): Option[ModelSnapshot] = onModel(timeout) {
+    val now = clock.millis()
     // A take-up is tried here only if none was yet; one that failed is retried by [[tick]] alone, on its
     // backoff — never again at once, which held the model's thread for a second full take-up
     // (117–259 s on US) per refused projection, with nothing to drain meanwhile.
-    if (model.isEmpty && retryAt.isEmpty) tryTakeUp(clock.millis())
-    catchUp()
+    if (model.isEmpty && retryAt.isEmpty) tryTakeUp(now)
+    catchUp(now)
     model.map(snapshotOf)
   }
 
   /** Each listing's family, the model brought up to now as [[current]] brings it — which a snapshot's resolution does
    *  not carry. `None` as [[current]]'s. */
   def familyOf(timeout: FiniteDuration): Option[Map[models.ListingKey, Int]] = onModel(timeout) {
-    catchUp()
+    catchUp(clock.millis())
     model.map(_.familyOf)
   }
 
   /** `read` of the model caught up as [[peek]] catches it up -- never a take-up: what an operator's `TmdbFilmRefresh` reads
    *  its families from. `None` as [[peek]]'s. */
   def caughtUp[A](timeout: FiniteDuration)(read: IncrementalResolver => A): Option[A] = onModel(timeout) {
-    catchUp()
+    catchUp(clock.millis())
     model.map(read)
   }
 
   /** The model caught up with what queued, if it has been taken up — never a take-up: what the
    *  fill reads, which must not wait on one. */
   def peek(timeout: FiniteDuration): Option[ModelSnapshot] = onModel(timeout) {
-    catchUp()
+    catchUp(clock.millis())
     model.map(snapshotOf)
   }
 
@@ -236,7 +237,7 @@ final class IdentityModelService(
   /** [[tick]] at `now`, the instant its unit of work began: the retry's due check, the take-up and the drain. */
   private def tickAt(now: java.time.Instant): Unit = {
     if (model.isEmpty && retryAt.exists(at => !now.isBefore(at))) tryTakeUp(now.toEpochMilli)
-    safely("drain")(drainAt(now.toEpochMilli))
+    safely("drain", now.toEpochMilli)(drainAt(now.toEpochMilli))
   }
 
   private def tryTakeUp(now: Long): Unit =
@@ -327,18 +328,18 @@ final class IdentityModelService(
     retention.report(engine)
     logger.info(s"identity model: taken up — ${engine.heldCount} listings in ${engine.familyCount} families, " +
       s"${engine.familiesResolved} re-resolved (${engine.timings.render}; ${reading()}); ${sizes.render}")
-    safely("announce the take-up")(takenUp())
+    safely("announce the take-up", now)(takenUp())
   }
 
   /** Drain what queued into the model, if it has been taken up. */
-  private def catchUp(): Unit = model.foreach(_ => safely("catch up") { drain(); () })
+  private def catchUp(now: Long): Unit = model.foreach(_ => safely("catch up", now) { drainAt(now); () })
 
-  private def safely(what: String)(body: => Unit): Unit =
+  private def safely(what: String, now: Long)(body: => Unit): Unit =
     try body
     catch { case NonFatal(e) =>
       logger.error(s"identity model: $what failed — rebuilding from its store: $e", e)
       metrics.rebuilt()
-      try takeUp() catch { case NonFatal(again) => logger.error(s"identity model: rebuild failed: $again", again); takeUpFailed(clock.millis()) }
+      try takeUpAt(now) catch { case NonFatal(again) => logger.error(s"identity model: rebuild failed: $again", again); takeUpFailed(now) }
     }
 }
 
