@@ -155,7 +155,7 @@ class UpcomingPage(screenings: ScreeningStore, clock: Clock) {
 Read once is not frozen at boot. A long-running worker reads the clock again for each new unit of work, so the first
 tick after New Year sees the new year; only the reads inside one unit of work fold into one. The same holds for
 configuration (one snapshot per request, not each setting read from a reloading source) and for a store (read the rows
-the decision needs, decide, then write with a conditional write, rule 4).
+the decision needs, decide, then write with a conditional write, rule 4). A change that touches a call chain reading the clock (or another world value) more than once fixes the WHOLE chain: read once at the chain's root and pass the value down every frame to each former read -- moving a read within the chain is no fix, the chain's row must fall.
 
 ## No `synchronized`, and few locks
 
