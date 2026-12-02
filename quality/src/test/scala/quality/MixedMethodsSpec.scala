@@ -178,6 +178,12 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     chains(read("tasked task", "tasked$$anonfun$1")) shouldBe empty
   }
 
+  it should "leave out an adapter's own stamp (the adapter does other IO too) but count a clock port's" in {
+    val stamp = "a.PacedFetch#get -> a.PacedFetch#pace -> java.time.Clock#instant"
+    chains(read("caller own", "caller"), read("caller calls", "caller", stamp).copy(entry = "a.PacedFetch#get", stamping = true)) shouldBe empty
+    chains(read("caller own", "caller"), read("caller calls", "caller", "a.Ports#now -> java.time.Clock#instant").copy(entry = "a.Ports#now")) shouldBe Seq(row("caller", 2))
+  }
+
   it should "leave out a composition root's main" in {
     MixedMethods.clockReads(measured, Seq(23, 24).map(site)) shouldBe empty
   }
@@ -238,6 +244,10 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     repeats(access("paging", "paging", "a.MongoRepo#list")) shouldBe empty
     repeats(access("writes first", "writes", "a.MongoRepo#update"), access("writes second", "writes", "a.MongoRepo#update")) shouldBe empty
     MixedMethods.repeatReadRows(Seq("k" -> 2)) shouldBe Seq("limit\trepeat-reads\t1", "repeat-reads\tk\t2")
+  }
+
+  it should "not count two stamping writes of an adapter as a repeated fetch" in {
+    repeats(access("writes first", "writes", "a.MongoRepo#touch").copy(stamping = true), access("writes second", "writes", "a.MongoRepo#touch").copy(stamping = true)) shouldBe empty
   }
 
   it should "be read from the sites file's fifth column, and leave the clock to clock-reads" in {

@@ -31,8 +31,10 @@ object MixedMethods {
 
   /** One effect site: `path:line`, the class file method making the call, how it reaches IO, and its ENTRY -- the source
    *  it reads or writes: the first adapter method on its path (`a.MongoRepo#find`), else the last production method
-   *  before the IO call, else the IO call itself; empty in a file written before the entry column. */
-  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "")
+   *  before the IO call, else the IO call itself; empty in a file written before the entry column. `stamping`: the entry is an
+   *  ADAPTER's method that also performs other IO, so a clock read on its path is the adapter's own per-operation stamp (a
+   *  paced fetch's, a breaker's, a write's `touched` time), not the caller's unit of work reading the time. */
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false)
 
   /** A mixed method: its key, where it starts, its cyclomatic complexity and the first effect site it holds. */
   final case class Mixed(key: String, path: String, line: Int, cyclomatic: Int, site: Site) {
@@ -41,8 +43,9 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[Site] =
-    lines.filter(_.nonEmpty).map(_.split("\t", 5)).collect {
-      case Array(path, line, method, reaches, rest @ _*) if line.forall(_.isDigit) && line.nonEmpty => Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""))
+    lines.filter(_.nonEmpty).map(_.split("\t", 6)).collect {
+      case Array(path, line, method, reaches, rest @ _*) if line.forall(_.isDigit) && line.nonEmpty =>
+        Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""), rest.drop(1).headOption.contains("stamping"))
     }
 
   /** The `mixed-cyclomatic` limit of the design rules table's lines (`limit<TAB>mixed-cyclomatic<TAB><n><TAB>...`). */
@@ -108,9 +111,11 @@ object MixedMethods {
    *  site's shortest path resolves it, a by-name body evaluated in the chain); a read reached by two paths (a diamond) or a
    *  cycle counts once. A chain of 2 or more reads is ONE row, at its root: the topmost method with no caller whose own
    *  reads are 2 or more (a cycle's least key); a callee under it, and a caller with one read, is none. A `main` is a
-   *  composition root, left out. */
+   *  composition root, left out. A clock read that is an ADAPTER's own per-operation stamp (`Site.stamping`: the adapter method
+   *  performs other IO too -- a paced fetch, a circuit breaker, a write's `touched` time) is no read of the caller's chain;
+   *  a clock PORT (an adapter whose only IO is the clock) is, and the adapter's own methods are measured on their own terms. */
   def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    chainRoots(measured, sites, readsClock, _ => "", s => (s.path, s.line), _.size, byLine = false)
+    chainRoots(measured, sites, s => readsClock(s) && !s.stamping, _ => "", s => (s.path, s.line), _.size, byLine = false)
 
   /** The method-name prefixes of a READ entry point (a find, a load, a count ...): a call that returns the source's state. */
   private val ReadNames = Seq("find", "get", "read", "load", "fetch", "list", "count", "exists", "lookup", "lines", "is", "has")

@@ -37,6 +37,8 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   it should "name its entry: the adapter's method it reads through, else the last production method, else the IO call itself" in {
     sites.find(_.line == marked("port")).map(_.entry) shouldBe Some(s"$fixture.ClockStamps#now")
     sites.find(_.line == marked("direct")).map(_.entry) shouldBe Some("java.nio.file.Files#exists")
+    sites.find(_.line == marked("stamping")).map(_.stamping) shouldBe Some(true)
+    sites.find(_.line == marked("port")).map(_.stamping) shouldBe Some(false)
     val adapter = Set("a.MongoRepo")
     MixedEffects.entryOf("a.Helper#load -> a.MongoRepo#find -> a.MongoRepo#run -> com.mongodb.X#y", adapter) shouldBe "a.MongoRepo#find"
     MixedEffects.entryOf("a.Helper#load -> a.Other#read -> java.nio.file.Files#readAllBytes", adapter) shouldBe "a.Other#read"
@@ -44,7 +46,7 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave out the adapter (a port's implementation doing IO itself), the pure decision and logging" in {
-    MixedEffects.adapters(Seq(source), Nil) shouldBe Set(s"$fixture.ClockStamps")
+    MixedEffects.adapters(Seq(source), Nil) shouldBe Set(s"$fixture.ClockStamps", s"$fixture.FileJournal")
     sites.map(_.method).filter(m => m.contains("ClockStamps") || m.contains("Refresh$") || m.contains("Noted")) shouldBe empty
   }
 

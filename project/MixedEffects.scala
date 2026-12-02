@@ -84,9 +84,14 @@ object MixedEffects {
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
    *  call itself, or `<production method> -> ... -> <IO call>`. */
-  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "") {
-    def row: String = s"$path\t$line\t$method\t$reaches\t$entry"
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false) {
+    def row: String = s"$path\t$line\t$method\t$reaches\t$entry\t${if (stamping) "stamping" else ""}"
   }
+
+  /** The wall-clock reads: an injected clock's calls, `System.currentTimeMillis`, a `java.time` type's `now`. */
+  def isClockCall(call: String): Boolean =
+    call.startsWith("java.time.Clock#") || call.startsWith("java.time.InstantSource#") || call.startsWith("java.lang.System#currentTimeMillis") ||
+      call.startsWith("java.time.") && call.stripSuffix("()").endsWith("#now")
 
   /** The source a site reads or writes (the repeated-read measure's unit): the first method of its path in an adapter's
    *  type (`a.MongoMovieRepository#find`), else the last production method before the IO call, else the IO call itself. */
@@ -208,12 +213,12 @@ object MixedEffects {
 
   /** Each production method (`binary#name`, overloads as one) that reaches an IO call -> how: the IO call, or the
    *  production method it calls on the way. */
-  private def reaching(index: Index): Map[String, String] = {
+  private def reaching(index: Index, io: String => Boolean = isIo): Map[String, String] = {
     val calls: Map[String, Seq[String]] = index.classes.toSeq.flatMap { case (owner, c) =>
       c.shape.methods.groupBy(_.name).map { case (name, ms) => s"$owner#$name" -> (ms.flatMap(_.calls) ++ ms.flatMap(index.lifted(owner, _))).distinct }
     }.toMap
     val reach = scala.collection.mutable.Map.empty[String, String]
-    calls.foreach { case (m, cs) => cs.find(isIo).foreach(io => reach(m) = io) }
+    calls.foreach { case (m, cs) => cs.find(io).foreach(call => reach(m) = call) }
     // each call's production targets, once
     val edges: Map[String, Seq[String]] = calls.map { case (m, cs) =>
       m -> cs.flatMap(index.targets).distinct.filter(_ != m)
@@ -261,6 +266,8 @@ object MixedEffects {
     val index = new Index(sources)
     val reach = reaching(index)
     val skipped = adapters(sources, adapterPaths)
+    // the methods reaching IO other than the clock: an adapter method among them stamps its OWN operation, not a caller's
+    val reachesOther = reaching(index, c => isIo(c) && !isClockCall(c))
     def evaluated(owner: String, method: String): Option[String] =
       index.evaluators.getOrElse(s"$owner#$method", Nil).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")
     def how(owner: String, m: ClassReferences.Method, call: String): Option[String] =
@@ -274,7 +281,8 @@ object MixedEffects {
       m <- c.shape.methods if !handedOn(m.name)
       (call, line) <- m.sites if line > 0
       reaches <- how(c.name, m, call)
-    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entryOf(reaches, skipped))
+          entry = entryOf(reaches, skipped)
+    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entry, stamping = skipped(topOf(entry.takeWhile(_ != '#'))) && reachesOther.contains(entry))
     // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
     found.groupBy(s => (s.path, s.line, calledName(s.reaches))).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line, s.reaches))
   }

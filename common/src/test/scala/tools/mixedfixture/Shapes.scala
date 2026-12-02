@@ -12,6 +12,15 @@ final class ClockStamps(clock: Clock) extends Stamps {
   def now(): Instant = { val at = clock.instant(); if (at.getEpochSecond > 0 && at.getNano >= 0) at else Instant.EPOCH }
 }
 
+/** An adapter that does other IO and stamps its own operation: a caller's call of it is a stamping site. */
+trait Journal { def append(): Instant }
+final class FileJournal(clock: Clock, path: Path) extends Journal {
+  def append(): Instant = { if (Files.exists(path)) clock.instant() else Instant.EPOCH }
+}
+final class Journaling(journal: Journal) {
+  def log(): Instant = journal.append() // site: stamping
+}
+
 /** The mixed shape: it reads through the port and decides in one method. */
 final class MixedRefresher(stamps: Stamps) {
   def refresh(counts: Seq[Int]): Int = {
