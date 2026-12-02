@@ -11,6 +11,7 @@ import services.identity.vocabulary.Question
 final class InlineFamilyAsks(asker: AgreementAsker, pool: java.util.concurrent.ExecutorService, stopwatch: tools.Stopwatch,
                              metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent)
     extends services.identity.agreement.AgreementStage.AskNow {
+  override def timedBy: Option[tools.Stopwatch] = Some(stopwatch)
   def apply(questions: Set[Question], within: scala.concurrent.duration.FiniteDuration): Unit = {
     val started = stopwatch.start()
     val late    = new java.util.concurrent.atomic.AtomicBoolean(false)

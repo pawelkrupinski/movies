@@ -443,7 +443,12 @@ object AgreementStage {
   /** Asks families' questions now, on the calling thread, for at most `within`, filing what they answer: a cluster with a
    *  newly scraped listing reads its families' answers in its first take (docs/design/identity-questions.md, step 3, the
    *  owner's choice). A question not answered by then is handed to the queue as every other is. */
-  trait AskNow { def apply(questions: Set[Question], within: scala.concurrent.duration.FiniteDuration): Unit }
+  trait AskNow {
+    def apply(questions: Set[Question], within: scala.concurrent.duration.FiniteDuration): Unit
+    /** What times an inline ask's rounds against [[AskNowWithin]]: the asks' own stopwatch, which the wiring hands them.
+     *  None for asks that take no time (a harness answering at once): the rounds are bounded by [[InlineRounds]] alone. */
+    def timedBy: Option[tools.Stopwatch] = None
+  }
   object AskNow {
     val Never: AskNow = (_, _) => ()
   }

@@ -11,8 +11,7 @@ import services.identity.vocabulary.Question
  * Each shape is asked so once, whichever key names its cluster — a key only names (docs/design/identity-no-drift.md,
  * "One dependency index"): [[asked]] keeps the shapes asked, while a cluster of that shape is met.
  */
-private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetched: Set[Question] => Unit,
-                                           stopwatch: tools.Stopwatch = tools.Stopwatch.System) {
+private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetched: Set[Question] => Unit) {
   /** Whether the apply under way is the stage's first: the one that meets every cluster, and asks none inline. */
   var firstPass: Boolean = true
   /** The SHAPES whose families were asked inline. */
@@ -25,19 +24,20 @@ private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetc
 
   /** The INLINE ASK of a cluster or a take's correction met in a new shape: `first`, read, asks `firstAsking` now, reads
    *  again, and asks what that read leads to (`asking`, given what was asked) — a round each, asking only what no round
-   *  before did, all rounds within [[AgreementStage.AskNowWithin]] (a duration, timed by `stopwatch`) and at most [[AgreementStage.InlineRounds]] of them.
+   *  before did, all rounds within [[AgreementStage.AskNowWithin]] (a duration, timed by the asks' own stopwatch, `timedBy`) and at most [[AgreementStage.InlineRounds]] of them.
    *  What the last read came to; a question still open there is handed to the queue as every other is. Each round is the
    *  apply's own fetch: what it asked is read again (`refetched`, [[AgreementSnapshot.refetched]]), every other answer as
    *  the apply read it. */
   def askedInline[A](first: A, firstAsking: Set[Question])(read: () => A)(asking: (A, Set[Question]) => Set[Question]): A = {
-    val started = stopwatch.start()
+    val started = askNow.timedBy.map(_.start())
+    def elapsed = started.fold(0L)(_.millis)
     var rounds  = InlineAsker.Rounds(first, firstAsking)
-    var due     = rounds.due(started.millis)
+    var due     = rounds.due(elapsed)
     while (due.isDefined) {
       due.foreach(askNow(rounds.next, _))
       refetched(rounds.next)
       rounds = rounds.read(read(), asking)
-      due    = rounds.due(started.millis)
+      due    = rounds.due(elapsed)
     }
     rounds.now
   }
