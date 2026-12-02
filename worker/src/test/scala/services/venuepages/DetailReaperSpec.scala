@@ -304,7 +304,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
       failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
     val r = reaperOver(Seq(gone), cache, queue, fresh, dueWindow = window)
     val h = EnrichDetailsHandlerOf(Map("kino-apollo" -> gone), cache, fresh,
-      new services.UptimeMonitor(clock = _root_.tools.SpecClock.Pinned), new InProcessEventBus(), window, clock = _root_.tools.SpecClock.Pinned, enrichmentLanguage = models.Country.Poland.language)
+      new services.UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), new InProcessEventBus(), window, clock = _root_.tools.SpecClock.Pinned, enrichmentLanguage = models.Country.Poland.language)
 
     r.tick().added shouldBe 1
     // Run the task the way the worker does, so the queue is clear for the next tick

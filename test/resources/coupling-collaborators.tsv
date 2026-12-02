@@ -2605,6 +2605,7 @@ tools.HostPace	data
 tools.HostPolicies	collaborator
 tools.HostPolicy	collaborator
 tools.HostScrapeStats	collaborator
+tools.HostWait	collaborator
 tools.HotSpotPerfData	collaborator
 tools.HtmlScripts	collaborator
 tools.HttpFetch	collaborator
@@ -2731,6 +2732,7 @@ tools.TickRun	data
 tools.TlsTrust	collaborator
 tools.TtlIndexDecision	collaborator
 tools.TtlIndexMismatches	collaborator
+tools.Turns	collaborator
 tools.UnexpectedBodyException	data
 tools.UnrecoveredHosts	collaborator
 tools.UnresolvedHost	data

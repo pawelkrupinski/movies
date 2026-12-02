@@ -38,7 +38,7 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
     Json.parse(frame.stripPrefix("data: ").trim).as[List[JsObject]].map(o => (o \ "service").as[String])
 
   "the uptime SSE stream" should "coalesce a burst of per-service updates into a handful of frames, not one per service" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     // `eventSource()` registers its listener before it returns and buffers what arrives before the
     // stream runs, so recording straight after it is safe — no head start to sleep through.
     val collecting = controller(monitor).eventSource().takeWithin(1500.millis).runWith(Sink.seq)
@@ -58,14 +58,14 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
   }
 
   it should "emit nothing while idle — no empty-batch spam" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val frames = Await.result(
       controller(monitor).eventSource().takeWithin(700.millis).runWith(Sink.seq), SpecTimeouts.Io)
     frames shouldBe empty
   }
 
   it should "deliver a lone update as a one-element batch frame" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val collecting = controller(monitor).eventSource().take(1).runWith(Sink.seq)
     monitor.recordFailure("TMDB", "boom")
 
@@ -80,7 +80,7 @@ class UptimeStreamSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll 
   // feed pushes: a scrape that came back empty must surface as status "zero"
   // with a non-zero `zeroes` count, never green.
   it should "surface an empty scrape as a zero-status bar in the JSON frame" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val collecting = controller(monitor).eventSource().take(1).runWith(Sink.seq)
     monitor.recordEmpty("Multikino Stary Browar", 120L)
 

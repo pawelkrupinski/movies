@@ -18,8 +18,11 @@ import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusEx
 /** One fill round's live asks: at most `allowance`, each but the first on its own turn of the round's pace (`turns`),
  *  and none to a host after it overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
  *  construction (a round is one question walk on one thread); the counters are atomic for the metrics
- *  reader. */
-final class LookupFillBudget(allowance: Int, turns: tools.Turns) {
+ *  reader. Closed with its round: its turns end with it. */
+final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoCloseable {
+  /** The round is over: no more turns of its pace. */
+  def close(): Unit = turns.close()
+
   // The round asks on one thread and its readers (metrics) read from others: every field is a concurrent value, no lock.
   private val used       = new AtomicInteger()
   private val overloaded = ConcurrentHashMap.newKeySet[String]()
@@ -120,7 +123,12 @@ object LookupFillLiveFetch {
  *  lookup chain) within that budget ([[LookupFillLiveFetch]]), its answer normalized into the model's TMDB store
  *  (`normalizer`, [[NormalizingHttpFetch]]), asked by TMDB (`tmdb` over that fetch) and IMDb
  *  ([[TmdbIdentityLookups.live]]), each request the store could not answer counted in the round's gaps. */
-final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch, normalizer: TmdbNormalizer) {
+final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch, normalizer: TmdbNormalizer,
+                            turns: FiniteDuration => tools.Turns) {
+  /** A round's budget: `allowance` asks, each but the first on a turn of `pace` ([[tools.Turns.scheduled]] on the root's
+   *  scheduler; a replay's never wait), closed by the round as it ends. */
+  def budget(allowance: Int, pace: FiniteDuration): LookupFillBudget = new LookupFillBudget(allowance, turns(pace))
+
   /** One round's TMDB client and lookups over `budget`, and its gaps. */
   def over(budget: LookupFillBudget): LookupFillChain.Round = {
     val gaps   = new LookupGaps
@@ -174,8 +182,6 @@ final class LookupFill(
   window:      => settings.IdentityLookupFillInterval,
   metrics:     LookupFillMetrics,
   executor:    ExecutorService,
-  // The round's turns at its pace, one ask each ([[tools.Turns.scheduled]] on the root's scheduler); closed as it ends.
-  turns:       FiniteDuration => tools.Turns,
   renewals:    () => Seq[Question],
   // What the fill keeps of its questions: which gaps are due, and what each round's asks came to.
   ledger:      LookupFillLedger,
@@ -202,8 +208,7 @@ final class LookupFill(
       java.util.concurrent.TimeUnit.MILLISECONDS).min(window.value))
     lastRound  = Some(now)
     // Each ask but the first on a turn of the round's pace; the turns end with the round, however it ends.
-    val paced  = turns(at.pace)
-    val budget = new LookupFillBudget(at.allowanceOver(span), paced)
+    val budget = chain.budget(at.allowanceOver(span), at.pace)
     try {
       // Live within the budget, every answer normalized into the model's TMDB store — where the model's
       // gaps are, by definition, not yet.
@@ -226,7 +231,7 @@ final class LookupFill(
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
         s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r
-    } finally paced.close()
+    } finally budget.close()
   }
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */

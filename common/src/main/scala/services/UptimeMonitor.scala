@@ -51,8 +51,8 @@ class UptimeMonitor(
   ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
   // Where its flusher / poller scheduler comes from: the root's managed pools; a spec's own threads otherwise.
   threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged,
-  // The wait between the boot hydrate's attempts: the root's sleep; a spec's monitor has no Mongo to retry.
-  sleep: scala.concurrent.duration.FiniteDuration => Unit = tools.Sleep.Blocking
+  // The wait (millis) between the boot hydrate's attempts: the root's sleep (`tools.Sleep`), a spec's no-op.
+  sleep: Long => Unit
 ) extends UptimeRecorder with UptimeHistory with Logging {
   import UptimeMonitor._
 
@@ -66,7 +66,7 @@ class UptimeMonitor(
   // The cross-process reads (boot hydrate + serving-app poll) share this
   // process's bucket map and listener fan-out; see `UptimeSync`. Package-private
   // so a spec can seed buckets the way a polled worker write would.
-  private[services] val sync = new UptimeSync(bucketStore, notifyListeners, clock, tools.Sleep.inMillis(sleep))
+  private[services] val sync = new UptimeSync(bucketStore, notifyListeners, clock, sleep)
   // Per-service labels ride their own collection; see `ServiceTags`.
   private val serviceTags = new ServiceTags(tagColl)
 

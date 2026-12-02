@@ -264,7 +264,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
 
   "the uptime monitor" should "flush buckets and tag services by index" in {
     val recorded = plansOf("uptime") { db =>
-      val monitor = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned)
+      val monitor = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())
       awaitIndexes(db, "uptimeBuckets", 3)
       awaitIndexes(db, ServiceTags.Collection, 2)
       (1 to 5).foreach { i => monitor.recordSuccess(s"venue-$i", 120L); monitor.recordFailure(s"venue-$i", "boom") }

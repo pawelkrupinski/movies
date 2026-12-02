@@ -30,7 +30,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
   private val fallbackStore = new InMemoryFallbackStore
   private val closures      = new services.closure.InMemoryClosureLedger
   private def controllerFor(country: models.Country) = {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     new UptimeController(Helpers.stubControllerComponents(), TestAdminAction(), monitor,
       new UptimeBars(monitor, country.zone, _root_.tools.SpecClock.Pinned), new UptimeTriage(country),
       new UptimePage(fallbackStore, closures, country))
@@ -376,7 +376,7 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
   }
 
   it should "403 a logged-in user whose email is not on the allowlist" in {
-    val monitor  = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor  = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val outsider = new UptimeController(Helpers.stubControllerComponents(),
       TestAdminAction(allow = Set("someone-else@example.com")), monitor,
       new UptimeBars(monitor, models.Country.Poland.zone, _root_.tools.SpecClock.Pinned), new UptimeTriage(models.Country.Poland),

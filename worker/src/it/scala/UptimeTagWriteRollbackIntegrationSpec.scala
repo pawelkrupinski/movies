@@ -46,7 +46,7 @@ class UptimeTagWriteRollbackIntegrationSpec extends AnyFlatSpec with Matchers wi
     SpecTimeouts.Io)
 
   private val tagCollection: MongoCollection[Document] = db.getCollection("uptimeServiceTags")
-  private val monitor  = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned)
+  private val monitor  = new UptimeMonitor(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())
   private val service  = "__uptime-tag-rollback-sentinel__"
 
   /**

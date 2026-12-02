@@ -30,7 +30,7 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
     val store     = new InMemoryVenuePageStore
     val freshness = new InMemoryFreshnessStore
     val bus       = new RecordingEventBus
-    val uptime    = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val uptime    = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val handler   = handlerOver(Map("kino-apollo" -> enricher), store, freshness, e => bus.publish(e), uptime)
 
     handler.handle(taskFor(enricher)) shouldBe HandlerOutcome.Done
@@ -43,7 +43,7 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
   it should "leave a page that failed for now unread, and record the failure" in {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val store    = new InMemoryVenuePageStore
-    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val uptime   = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     handlerOver(Map("kino-apollo" -> enricher), store, new InMemoryFreshnessStore, _ => (), uptime)
       .handle(taskFor(enricher)) shouldBe HandlerOutcome.Done
     store.get(VenuePageKey("kino-apollo", Page)) shouldBe None
@@ -54,7 +54,7 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
     val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(Detail))
     val freshness = new InMemoryFreshnessStore
     val bus       = new RecordingEventBus
-    val handler   = handlerOver(Map("kino-apollo" -> enricher), new _root_.tools.UnacknowledgedVenuePageWrites(new InMemoryVenuePageStore), freshness, e => bus.publish(e), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned))
+    val handler   = handlerOver(Map("kino-apollo" -> enricher), new _root_.tools.UnacknowledgedVenuePageWrites(new InMemoryVenuePageStore), freshness, e => bus.publish(e), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()))
 
     handler.handle(taskFor(enricher)) shouldBe a [HandlerOutcome.Reschedule]
     freshness.lastFetchedAt(EnrichDetailsTasks.pageAttempted("kino-apollo", Page)) shouldBe None
@@ -67,7 +67,7 @@ class ReadVenuePageHandlerSpec extends AnyFlatSpec with Matchers {
   it should "stamp the page as tried, whatever the read said — a display-only venue's listing waits for no more" in {
     val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val freshness = new InMemoryFreshnessStore
-    handlerOver(Map("kino-apollo" -> enricher), new InMemoryVenuePageStore, freshness, _ => (), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)).handle(taskFor(enricher)) shouldBe HandlerOutcome.Done
+    handlerOver(Map("kino-apollo" -> enricher), new InMemoryVenuePageStore, freshness, _ => (), new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())).handle(taskFor(enricher)) shouldBe HandlerOutcome.Done
     freshness.lastFetchedAt(EnrichDetailsTasks.pageAttempted("kino-apollo", Page)) shouldBe Some(clock.instant())
   }
 

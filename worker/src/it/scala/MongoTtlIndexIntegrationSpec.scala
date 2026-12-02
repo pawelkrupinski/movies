@@ -239,7 +239,7 @@ class MongoTtlIndexIntegrationSpec extends AnyFlatSpec with Matchers with Before
       new com.mongodb.client.model.IndexOptions().expireAfter(100L, TimeUnit.SECONDS)
     ).toFuture(), SpecTimeouts.Io)
     forget()
-    val monitor = new UptimeMonitor(Some(database), tier = services.UptimeTier.Surfacing(), clock = _root_.tools.MongoTtlSpecClock.Pinned)
+    val monitor = new UptimeMonitor(Some(database), tier = services.UptimeTier.Surfacing(), clock = _root_.tools.MongoTtlSpecClock.Pinned, sleep = _ => ())
     try {
       // The index work runs on a daemon thread, so give it room to have done the wrong thing.
       eventually(timeout(SpecTimeouts.Settle), interval(Span(150, Millis))) {

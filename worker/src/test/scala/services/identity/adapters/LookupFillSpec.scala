@@ -59,8 +59,8 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
                    executor: java.util.concurrent.ExecutorService = DaemonExecutors.directExecutor()) = {
     val normalized = new TmdbNormalizer(store)
     new LookupFill(() => gaps(store), new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))),
-      service, normalized), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
-      executor, LookupFillSpec.recordedTurns(sleeps), renewals,
+      service, normalized, LookupFillSpec.recordedTurns(sleeps)), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
+      executor, renewals,
       // a memory of its own unless the test shares one: nothing remembered, every gap due
       new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", fillClock)), normalized.recordAbsent),
       fillClock, ticks)

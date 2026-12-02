@@ -222,14 +222,13 @@ trait IdentityModelWiring { self: WorkerWiring =>
   lazy val lookupFill: services.lookupfill.LookupFill =
     new services.lookupfill.LookupFill(
       questions   = () => identityModel.peek(WorkerWiring.IdentityModelPeek).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
-      chain       = new services.lookupfill.LookupFillChain(tmdbClientOver, enrichmentFetch, identityTmdbNormalizer),
+      chain       = new services.lookupfill.LookupFillChain(tmdbClientOver, enrichmentFetch, identityTmdbNormalizer, lookupFillTurns),
       ledger      = new services.lookupfill.LookupFillLedger(identityQuestionMemory, identityTmdbNormalizer.recordAbsent),
       renewals    = () => identityRenewals.due(),
       rate        = configuration.identityLookupFillRate(WorkerWiring.DefaultLookupFillRate),
       window      = identityLookupFillInterval,
       metrics     = workerMetrics.identityLookupFill.lookupsForCountry(country.code),
       executor    = lookupFillExecutor,
-      turns       = lookupFillTurns,
       clock       = clock,
       ticks       = ticks)
 

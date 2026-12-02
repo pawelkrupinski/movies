@@ -57,7 +57,7 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
     val cineamo = ScriptedCinemaScraper(Seq(Right(OneMovie), Right(Nil)), repeatLast = true)
     val chain   = new FirstAnsweringScraper(Seq(source(Left(boom("Filmstarts"))), source(Right(listing("kinoheld")))))
     val store   = new InMemoryFallbackStore
-    val monitor = new UptimeMonitor(clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
+    val monitor = new UptimeMonitor(clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC), sleep = _ => ())
     val venue   = new SourceFallbackScraper(cineamo, fallback = () => Some(chain), fallbackName = "Filmstarts → kinoheld",
       fallbackRef = () => Some("A1489"), monitor, store, now = () => now, fallbackAfter = FallbackAfter.FailedRuns(3))
     def run() = { val served = Try(venue.fetchWithSource()); now = now.plusSeconds(3600); served.get }

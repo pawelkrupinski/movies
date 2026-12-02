@@ -36,7 +36,7 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
       def instant(): Instant                     = clock
       def getZone: java.time.ZoneId              = java.time.ZoneOffset.UTC
       override def withZone(zone: java.time.ZoneId): java.time.Clock = this
-    })
+    }, sleep = _ => ())
     val primary = ScriptedCinemaScraper(primaryPlan, forCinema = cinema, repeatLast = true)
     var clock: Instant = Instant.parse("2026-06-10T08:00:00Z")
     val events = collection.mutable.ListBuffer.empty[(FallbackState, FallbackEvent)]

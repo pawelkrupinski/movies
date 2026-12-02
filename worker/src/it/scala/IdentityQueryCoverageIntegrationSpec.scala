@@ -150,7 +150,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
       override protected def realHttpLeaf: HttpFetch = wire
       override lazy val clock: java.time.Clock = java.time.Clock.fixed(TestWiring.FixedInstant, java.time.ZoneOffset.UTC)
       override lazy val backgroundBudget: ExecutionBudget = new SameThreadExecutionBudget
-      override lazy val uptimeMonitor = new services.UptimeMonitor(None, clock = clock)
+      override lazy val uptimeMonitor = new services.UptimeMonitor(None, clock = clock, sleep = _ => ())
       override def tmdbClientOver(http: HttpFetch): clients.TmdbClient = new clients.HttpTmdbClient(http, apiKey = Some(_root_.settings.TmdbApiKey("replay")), language = language)
     }
     info(s"recording pass: ${IdentityLookupSweep.over(recording)}")

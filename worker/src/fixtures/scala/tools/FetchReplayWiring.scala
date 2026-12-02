@@ -36,7 +36,7 @@ object FetchReplayWiring {
       override lazy val enrichmentFetch: HttpFetch = fetch
       // Held in memory: its daemon flusher outlives the pass and would re-create the
       // pass's database after `afterAll` dropped it. Uptime has no part in the claims.
-      override lazy val uptimeMonitor = new services.UptimeMonitor(None, clock = clock)
+      override lazy val uptimeMonitor = new services.UptimeMonitor(None, clock = clock, sleep = _ => ())
       // `venue_pages` through `venuePages`: a pass may run its own, one whose writes misbehave.
       override lazy val venuePageStore: services.venuepages.VenuePageStore = venuePages(newVenuePageStore)
       // The identity lookup fill's turns between its asks: `fillTurns` when the caller names them (a replay that never

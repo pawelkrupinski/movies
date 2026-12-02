@@ -55,8 +55,8 @@ class WorkerHttpPathSpec extends AnyFlatSpec with Matchers {
   private def lookupFill(wire: Wire, gaps: AnswersChanged = AnswersChanged.Empty, refreshes: Seq[CandidateQuery] = Nil) = {
     val store = new TmdbStore(new InMemoryTmdbDocuments, clock)
     val normalized = new TmdbNormalizer(store)
-    new LookupFill(() => gaps, new LookupFillChain(wire.tmdbOver, wire.fetch, normalized), IdentityLookupFillRate(600),
-      IdentityLookupFillInterval(30.minutes), _ => (), DaemonExecutors.directExecutor(), tools.Turns.Unpaced,
+    new LookupFill(() => gaps, new LookupFillChain(wire.tmdbOver, wire.fetch, normalized, tools.Turns.Unpaced), IdentityLookupFillRate(600),
+      IdentityLookupFillInterval(30.minutes), _ => (), DaemonExecutors.directExecutor(),
       () => refreshes.map(services.identity.vocabulary.Question.Candidate(_)),
       new LookupFillLedger(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock), normalized.recordAbsent), clock,
       tools.TickRecorder.Unrecorded)

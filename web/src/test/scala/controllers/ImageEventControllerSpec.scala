@@ -28,7 +28,7 @@ class ImageEventControllerSpec extends AnyFlatSpec with Matchers {
     FakeRequest().withBody(Json.obj("events" -> JsArray(events)))
 
   private def imgController = {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     (new ImageEventController(Helpers.stubControllerComponents(), new ImageLoadBeacon(monitor)), monitor)
   }
 
@@ -80,7 +80,7 @@ class ImageEventControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stop an anonymous caller growing the monitor a row at a time" in {
-    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned)
+    val monitor = new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ())
     val ctl = new ImageEventController(Helpers.stubControllerComponents(), new ImageLoadBeacon(monitor))
     // The host is client-controlled and becomes a KEY — one bucket map and one
     // Mongo document per distinct value. Past the cap they all share a row.
