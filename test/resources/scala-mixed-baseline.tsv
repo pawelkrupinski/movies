@@ -65,7 +65,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.sc
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.productionsOf	7
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.titledFilms	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.uncatalogued	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCorrections.scala:AgreementCorrections.corrected	5
@@ -81,9 +80,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:A
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStageComposition.scala:AgreementStageComposition.apply	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.fellWaiting	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.takeOfVerdict	9
-mixed	identity/src/main/scala/services/identity/agreement/Catalogue.scala:Catalogue.named	8
-mixed	identity/src/main/scala/services/identity/agreement/Catalogue.scala:Catalogue.noted	3
-mixed	identity/src/main/scala/services/identity/agreement/Catalogue.scala:Catalogue.take	10
 mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.familiesAsked	4
 mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.resolved	4
 mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.stands	7
@@ -104,8 +100,6 @@ mixed	identity/src/main/scala/services/identity/agreement/PosterCorrection.scala
 mixed	identity/src/main/scala/services/identity/agreement/PosterCorrection.scala:PosterCorrection.farVeto	9
 mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	9
 mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.waitingOn	5
-mixed	identity/src/main/scala/services/identity/agreement/VenueListings.scala:VenueListings.listed	8
-mixed	identity/src/main/scala/services/identity/agreement/VenueListings.scala:VenueListings.named	5
 mixed	identity/src/main/scala/services/identity/agreement/VenueText.scala:VenueText.synopsisAgainst	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.ofCountry	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.read	6

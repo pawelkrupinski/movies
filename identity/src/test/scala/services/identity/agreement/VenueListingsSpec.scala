@@ -3,7 +3,7 @@ package services.identity.agreement
 import services.identity.FilmTable
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, ScreeningDays, VoterFamily}
-import models.{KinoMuza, Multikino}
+import models.{Helios, KinoMuza, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -68,5 +68,26 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
       override def showing(venue: String) = noRecords.showing(venue)
     }
     VenueListings.listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), unrecorded) shouldBe Answer.Unknown
+  }
+
+  it should "be decided over the programmes and records read before it, each read once and none past where it stops" in {
+    // two listings naming two films settle it: the third listing's programme is never read, as reading on first use never read it
+    val two = filmweb(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07"))),
+      Multikino.displayName -> Seq(Showing("10057628", days("2026-10-08"))))
+    val reads = scala.collection.mutable.ArrayBuffer.empty[String]
+    val counted = new FamilyAnswers {
+      val family: VoterFamily = VoterFamily.Filmweb
+      def titled(text: String)     = two.titled(text)
+      def directedBy(name: String) = two.directedBy(name)
+      def record(id: String): Answer[Option[SourceRecord]] = { reads += s"record|$id"; two.record(id) }
+      override def showing(venue: String) = { reads += s"showing|$venue"; two.showing(venue) }
+    }
+    val listings = Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08"), screening(Helios, "Lalka", "2026-10-09"))
+    VenueListings.listed(listings, counted) shouldBe Answer.Known(None)
+    reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
+    // the decision itself reads no source: over answers not read yet, it ends the round at the first it meets
+    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[HeldAnswers.FamilyKey[?], Answer[Option[SourceRecord]]](
+      key => throw HeldAnswers.Unheld(key))(VenueListings.listedIn(listings, VoterFamily.Filmweb, _))
+    unread.key shouldBe HeldAnswers.Programme(VoterFamily.Filmweb, KinoMuza.displayName)
   }
 }

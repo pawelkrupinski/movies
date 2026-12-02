@@ -216,4 +216,22 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     hits = hits + (other -> Seq(CatalogueHit(Some("Q2"), Some(31506), None, "Letterboxd")))   // it names another film:
     decidedAt(2).film shouldBe None                                       // two films named, none taken
   }
+
+  "A cluster's catalogue ids" should "be named over the answers read before deciding, in rounds: a page's links, then the ids they link" in {
+    val page  = "https://kinoteka.pl/film/fantasy/"
+    val inner = new HeldCatalogue(Map(page -> Seq(fantasy)), Map(fantasy -> Seq(fantasyHit)))
+    val reads = scala.collection.mutable.ArrayBuffer.empty[String]
+    val counted = new CatalogueAnswers {
+      def linked(at: String): Answer[Seq[CatalogueId]]        = { reads += s"linked $at"; inner.linked(at) }
+      def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = { reads += s"mapped ${id.id}"; inner.mapped(id) }
+    }
+    val asked = scala.collection.mutable.Set.empty[Question]
+    Catalogue.named(Seq(listing(ids = Nil, page = Some(page))), counted, asked).answered.flatten.map(_.hit) shouldBe Some(fantasyHit)
+    reads.toSeq shouldBe Seq(s"linked $page", "mapped 325279")
+    asked shouldBe empty
+    // the decision reads no source: over nothing read yet, its first round ends at the page
+    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[HeldAnswers.CatalogueKey[?], Answer[Option[Catalogue.Named]]](
+      key => throw HeldAnswers.Unheld(key))(Catalogue.namedIn(Seq(listing(ids = Nil, page = Some(page))), _, asked, _ => false))
+    unread.key shouldBe HeldAnswers.Linked(page)
+  }
 }

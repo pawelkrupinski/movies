@@ -75,6 +75,14 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  `receipt`, a verdict's where it reads them, notes each. */
   private[agreement] def productionsOf(listings: Seq[Listing], asked: mutable.Set[Question], receipt: Option[mutable.Map[Dependency, Long]]): Answer[Seq[services.identity.measures.Film]] = {
     val queries = listings.flatMap(listing => services.identity.measures.IdentityMeasures.searchQueries(measured(listing))).distinct
+    val answers = evidence.answers
+    HeldAnswers.decided[HeldAnswers.FamilyKey[?], Answer[Seq[services.identity.measures.Film]]](_.readFrom(answers))(
+      productionsIn(queries, answers.familiesInOrder.map(_._1), _, asked, receipt))
+  }
+
+  /** [[productionsOf]] of the listings' search `queries` over the `families`' answers `held`, in their order. */
+  private def productionsIn(queries: Seq[String], families: Seq[VoterFamily], held: HeldAnswers, asked: mutable.Set[Question],
+                            receipt: Option[mutable.Map[Dependency, Long]]): Answer[Seq[services.identity.measures.Film]] = {
     var unknown = false
     def noted[A](family: VoterFamily, question: String, answer: Answer[A]): Option[A] = {
       // a verdict's fill reads them: in its receipt, answered or not
@@ -84,11 +92,11 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
       if (settled(gap, answer).isAwaited) unknown = true
       answer.answered
     }
-    val found = evidence.answers.familiesInOrder.flatMap { case (family, answers) =>
+    val found = families.flatMap { family =>
       queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).flatMap { text =>
-        noted(family, s"title|$text", answers.titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
+        noted(family, s"title|$text", held(HeldAnswers.Titled(family, text))).toSeq.flatMap(_.take(FamilyLookups.Records))
           .filter(hit => Broadcast.billsAProduction(hit.title)).map(family -> _.id)
-      }.distinct.flatMap { case (_, hit) => noted(family, s"record|$hit", answers.record(hit)).flatten.map(_.film) }
+      }.distinct.flatMap { case (_, hit) => noted(family, s"record|$hit", held(HeldAnswers.Record(family, hit))).flatten.map(_.film) }
     }
     if (unknown) Answer.Unknown else Answer.Known(found)
   }
