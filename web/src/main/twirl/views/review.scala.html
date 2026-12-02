@@ -55,6 +55,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>@view.page.title · Review</title>
   @_reviewHead()
+  <script>
+    // A poster that fails to load gives way to the next it has, then to the "no poster" placeholder. Listened for
+    // here, before any poster: one failing while the parser waits on a script below would fail unheard.
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img.classList || !img.classList.contains('poster') || img.tagName !== 'IMG') return;
+      var rest = (img.getAttribute('data-fallbacks') || '').split('|').filter(Boolean);
+      if (rest.length) {
+        img.setAttribute('data-fallbacks', rest.slice(1).join('|'));
+        img.src = rest[0];
+        return;
+      }
+      var empty = document.createElement('div');
+      empty.className = 'poster empty';
+      empty.textContent = 'no ' + (img.alt || 'poster').replace(/ poster$/, '') + ' poster';
+      img.replaceWith(empty);
+    }, true);
+  </script>
 </head>
 <body>
 <div class="wrap">
@@ -406,21 +424,6 @@
           list.appendChild(item);
         });
       });
-    }, true);
-    // A poster that fails to load gives way to the next it has, then to the "no poster" placeholder.
-    document.addEventListener('error', function (e) {
-      var img = e.target;
-      if (!img.classList || !img.classList.contains('poster') || img.tagName !== 'IMG') return;
-      var rest = (img.getAttribute('data-fallbacks') || '').split('|').filter(Boolean);
-      if (rest.length) {
-        img.setAttribute('data-fallbacks', rest.slice(1).join('|'));
-        img.src = rest[0];
-        return;
-      }
-      var empty = document.createElement('div');
-      empty.className = 'poster empty';
-      empty.textContent = 'no ' + (img.alt || 'poster').replace(/ poster$/, '') + ' poster';
-      img.replaceWith(empty);
     }, true);
 
     setFilter(filter);

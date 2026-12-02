@@ -217,12 +217,32 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
     page.reload()
   }
 
+  /** [[answeredLocally]] with `poster` failing (a 404 from here) BEFORE the page's own script runs: `js/filmRef.js`,
+   *  the script the parser stops for just above it, is held until that poster has failed -- as a slow script, or a
+   *  poster failing at once, leaves it on a real visit (CI's Main #3158 and #3168). */
+  private def failedBeforeTheScript(page: CdpPage, poster: String): Unit = {
+    val failed = new java.util.concurrent.CountDownLatch(1)
+    page.onEvent("Fetch.requestPaused") { p =>
+      val id = (p \ "requestId").as[String]
+      if (!(p \ "request" \ "url").as[String].contains("filmRef")) {
+        page.send("Fetch.fulfillRequest", Json.obj("requestId" -> id, "responseCode" -> 404))
+        failed.countDown()
+      } else try {
+        failed.await(tools.SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+        page.waitFor(s"![...document.images].some(i => i.src === new URL(${Json.toJson(poster)}).href && !i.complete)")
+      } finally page.send("Fetch.continueRequest", Json.obj("requestId" -> id))
+    }
+    page.send("Fetch.enable", Json.obj("patterns" -> Json.arr(Json.obj("urlPattern" -> poster), Json.obj("urlPattern" -> "*js/filmRef*"))))
+    page.reload()
+  }
+
   private def card(title: String) = s"__review.card(${Json.toJson(title)})"
 
   "the review queue" should "render each card in the published pages' design: venue facts, lead film, candidates, the sticky bar" in {
     onQueue { page =>
-      // its poster's address answers nothing: a 404 from here, not from the poster proxy's live host
-      answeredLocally(page, tools.PosterProxy.proxy(ReviewFixtures.HeldPoster), status = 404)
+      // its poster's address answers nothing: a 404 from here, not from the poster proxy's live host, and before the
+      // page's script has run
+      failedBeforeTheScript(page, tools.PosterProxy.proxy(ReviewFixtures.HeldPoster))
       page.evalString("getComputedStyle(document.querySelector('.bar')).position") shouldBe "sticky"
       page.evalString("document.getElementById('count').textContent") shouldBe "0 / 3 answered"
       page.evalString("document.querySelector('.filters button[aria-pressed=true]').textContent") shouldBe "To review"
