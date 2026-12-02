@@ -694,7 +694,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val repository = new GatedRepository
     val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val key        = cache.keyOf("Serial", Some(2024))
-    cache.put(key, mkEnrichment("tt-serial", rating = Some(5.0)))
+    ProjectedRows.write(cache, key, mkEnrichment("tt-serial", rating = Some(5.0)))
     val pool   = Executors.newFixedThreadPool(2)
     val queued = new CountDownLatch(1)
     try {
