@@ -143,4 +143,25 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
     ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
   }
+
+  "a stale verdict" should "be refreshed by ONE probe: a venue failing meanwhile is answered from the last verdict" in {
+    val clock   = new MutableClock(start)
+    val inProbe = new java.util.concurrent.CountDownLatch(1)
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val asked   = new AtomicInteger(0)
+    val probe   = new ProxyProbe {
+      def passes(): Boolean = { if (asked.incrementAndGet() == 2) { inProbe.countDown(); release.await() }; true }
+    }
+    val parking = new ProxyParking(probe, clock)
+    parking.parkIfProxyDown("first") shouldBe false // probe 1 passes: the verdict is taken
+    clock.advance(java.time.Duration.ofMillis(ProxyParking.ProbeInterval.toMillis + 1))
+
+    val refresher = java.util.concurrent.CompletableFuture.supplyAsync(() => parking.parkIfProxyDown("second")) // probe 2, held in flight
+    inProbe.await()
+    parking.parkIfProxyDown("third") shouldBe false // a rival parks meanwhile: no second probe
+    asked.get shouldBe 2
+
+    release.countDown()
+    refresher.get(10, java.util.concurrent.TimeUnit.SECONDS) shouldBe false
+  }
 }

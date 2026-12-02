@@ -61,27 +61,29 @@ class MongoEnvOverrideStore(sharedDb: Option[MongoDatabase]) extends EnvOverride
   private val coll: Option[MongoCollection[Document]] =
     sharedDb.map(_.getCollection[Document]("env_overrides"))
 
-  @volatile private var cache: Map[String, String] = Map.empty
+  // An immutable map swapped atomically: `set` / `clear` from concurrent request threads each apply to the latest
+  // map (a `cache = cache + ...` over a volatile read lost one of two racing flips).
+  private val cache = new java.util.concurrent.atomic.AtomicReference[Map[String, String]](Map.empty)
   locally { refresh(); () }
 
-  def lookup(key: String): Option[String] = cache.get(key)
-  def all(): Map[String, String] = cache
+  def lookup(key: String): Option[String] = cache.get.get(key)
+  def all(): Map[String, String] = cache.get
 
   def refresh(): Boolean = coll.forall { c =>
     val read = Try(Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds))
     read.fold(
       e => logger.warn(s"EnvOverrideStore.refresh failed, the overrides kept as last read: ${e.getMessage}"),
-      docs => cache = docs.flatMap(decode).toMap)
+      docs => cache.set(docs.flatMap(decode).toMap))
     read.isSuccess
   }
 
   def set(key: String, value: String): Boolean =
     stored(s"set($key)") { c =>
       c.replaceOne(Filters.eq("_id", key), encode(key, value), ReplaceOptions().upsert(true)).toFuture()
-    } && { cache = cache + (key -> value); true }
+    } && { cache.updateAndGet(_ + (key -> value)); true }
 
   def clear(key: String): Boolean =
-    stored(s"clear($key)")(_.deleteOne(Filters.eq("_id", key)).toFuture()) && { cache = cache - key; true }
+    stored(s"clear($key)")(_.deleteOne(Filters.eq("_id", key)).toFuture()) && { cache.updateAndGet(_ - key); true }
 
   /** Whether `write` reached the collection (trivially, with no collection to write to). */
   private def stored(what: String)(write: MongoCollection[Document] => scala.concurrent.Future[?]): Boolean =

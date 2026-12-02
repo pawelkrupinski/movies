@@ -70,14 +70,14 @@ class MongoFallbackStore(
   private val hydration = new tools.ExpiringSnapshot[Unit]
   @volatile private var hydrated = coll.isEmpty
   @volatile private var nextHydrateAt = 0L
-  @volatile private var attempts = 0
+  private val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
   coll.foreach(c => { attemptHydrate(c); () })
 
   /** How many hydrates were attempted — for the specs. */
-  def hydrateAttempts: Int = attempts
+  def hydrateAttempts: Int = attempts.get
 
   private def attemptHydrate(c: MongoCollection[Document]): Option[Unit] = {
-    attempts += 1
+    attempts.incrementAndGet()
     val landed = hydrate(c)
     hydrated = landed
     nextHydrateAt = stopwatch.nanoTime() + HydrateRetry.toNanos

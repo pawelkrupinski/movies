@@ -29,8 +29,8 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
   private val parked = ConcurrentHashMap.newKeySet[String]()
 
   // The last verdict and when it was taken: a park asks the probe at most once per `interval`, however many venues
-  // fail inside it.
-  @volatile private var verdict: Option[(Boolean, Instant)] = None
+  // fail inside it -- ONE caller probes (no lock held across the probe's IO), the rest are answered from the last verdict.
+  private val verdict = new tools.ExpiringSnapshot[(Boolean, Instant)]
 
   /** Park `key` on the proxy being down — if the probe says it is. False (and nothing parked) when it passes: the
    *  venue's failure is then its own. */
@@ -61,12 +61,11 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
 
   private def probeAtMost(maxAge: FiniteDuration): Boolean = {
     val now = clock.instant()
-    ProxyParking.fresh(verdict, maxAge, now).getOrElse {
+    verdict.get(held => ProxyParking.fresh(held, maxAge, now).isEmpty) {
       val passes = probe.passes()
-      ProxyParking.changed(verdict, passes).foreach(logger.warn(_))
-      verdict = Some(passes -> now)
-      passes
-    }
+      ProxyParking.changed(verdict.peek, passes).foreach(logger.warn(_))
+      Some(passes -> now)
+    }.exists(_._1)
   }
 
 }

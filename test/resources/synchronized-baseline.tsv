@@ -12,8 +12,6 @@ limit	lock-use	0
 limit	volatile-use	0
 limit	sleep-use	0
 limit	thread-new	0
-sync-use	android/app/src/main/java/pl/kinowo/net/PersistentCookieJar.kt	3
-sync-use	android/baselineprofile/src/main/java/pl/kinowo/baselineprofile/KinowoJourney.kt	2
 sync-use	common/src/test/scala/services/movies/MovieChangeStreamSpec.scala	4
 sync-use	common/src/test/scala/services/movies/SlotKeyedRowsForFilmsSpec.scala	1
 sync-use	common/src/test/scala/tools/GuardedWriteSpec.scala	1
@@ -76,9 +74,8 @@ lock-use	common/src/main/scala/tools/StripedLocks.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
 lock-use	worker/src/main/scala/services/identitymodel/IdentityModelService.scala	1
-volatile-use	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt	6
-volatile-use	common/src/main/scala/services/config/EnvOverrideStore.scala	1
-volatile-use	common/src/main/scala/services/fallback/FallbackStore.scala	3
+volatile-use	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt	3
+volatile-use	common/src/main/scala/services/fallback/FallbackStore.scala	2
 volatile-use	common/src/main/scala/services/movies/MovieChangeApply.scala	2
 volatile-use	common/src/main/scala/services/readmodel/ReadModelStreams.scala	2
 volatile-use	common/src/main/scala/services/readmodel/WebReadModel.scala	3
@@ -151,7 +148,6 @@ volatile-use	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.sc
 volatile-use	worker/src/main/scala/services/sharecards/ShareCardStore.scala	1
 volatile-use	worker/src/main/scala/services/tasks/CinemaContentCensus.scala	1
 volatile-use	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala	1
-volatile-use	worker/src/main/scala/services/tasks/ProxyParking.scala	1
 volatile-use	worker/src/main/scala/services/tasks/RatingRunCensus.scala	1
 volatile-use	worker/src/main/scala/services/tasks/TaskWorker.scala	2
 volatile-use	worker/src/main/scala/services/tasks/WorkerHeartbeat.scala	1
