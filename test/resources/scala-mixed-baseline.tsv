@@ -171,7 +171,6 @@ mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureReti
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.retire	5
 mixed	worker/src/main/scala/services/closure/ClosureSweep.scala:ClosureSweep.settle	4
 mixed	worker/src/main/scala/services/closure/ClosureSweep.scala:ClosureSweep.sweep	3
-mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.detailsOf	4
 mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.publishTmdbOutcome	3
 mixed	worker/src/main/scala/services/enrichment/CacheRefresher.scala:CacheRefresher.recheck	4
 mixed	worker/src/main/scala/services/enrichment/FilmwebClient.scala:FilmwebClient.lookupWithQuery	5
@@ -473,8 +472,7 @@ clock-reads	worker/src/main/scala/services/agreementasks/AgreementCatalogueQuest
 clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	4
 clock-reads	worker/src/main/scala/services/agreementasks/FilmwebFamily.scala:FilmwebFamily.record	3
-clock-reads	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.detailsOf	3
-clock-reads	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.resolvedTmdbSlot	2
+clock-reads	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.fetched	4
 clock-reads	worker/src/main/scala/services/enrichment/FilmwebClient.scala:FilmwebClient.detailsFor	4
 clock-reads	worker/src/main/scala/services/enrichment/FilmwebClient.scala:FilmwebClient.lookup	2
 clock-reads	worker/src/main/scala/services/enrichment/FilmwebClient.scala:FilmwebClient.lookupWithQuery	5
@@ -545,7 +543,6 @@ clock-reads	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbN
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.refresh	2
 clock-reads	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.scala:RetiredVenueShowtimes.on	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.patchProjected	2
-clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.put	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	3
