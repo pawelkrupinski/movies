@@ -1,7 +1,5 @@
 package tools
 
-import tools.concurrent.SerialRunner
-
 import scala.annotation.nowarn
 
 import services.identity._
@@ -46,17 +44,23 @@ final class MemoLookups(inner: IdentityLookups) extends IdentityLookups {
     val newQueries = qs.toSeq.distinct.filterNot(queries.containsKey)
     val newFilms   = ids.toSeq.distinct.filterNot(films.containsKey)
     val newPages   = pages.toSeq.filterNot(l => details.containsKey((l.venue, l.page.getOrElse(""))))
-    if (newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty) prefetching.run {
-      inner.prefetch(newQueries, newFilms, newPages)
-      val pool = java.util.concurrent.Executors.newFixedThreadPool(MemoLookups.PrefetchThreads)
-      try {
-        (newQueries.map(q => () => { candidates(q); () }) ++ newFilms.map(id => () => { film(id); () }) ++
-          newPages.map(l => () => { detail(l); () }))
-          .map(task => pool.submit(new java.util.concurrent.Callable[Unit] { def call(): Unit = task() })).foreach(_.get())
-      } finally pool.shutdown()
+    if (newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty) {
+      prefetching.acquire()
+      try prefetchNew(newQueries, newFilms, newPages) finally prefetching.release()
     }
   }
-  private val prefetching = new SerialRunner
+  private def prefetchNew(newQueries: Seq[CandidateQuery], newFilms: Seq[Int], newPages: Seq[Listing]): Unit = {
+    inner.prefetch(newQueries, newFilms, newPages)
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(MemoLookups.PrefetchThreads)
+    try {
+      (newQueries.map(q => () => { candidates(q); () }) ++ newFilms.map(id => () => { film(id); () }) ++
+        newPages.map(l => () => { detail(l); () }))
+        .map(task => pool.submit(new java.util.concurrent.Callable[Unit] { def call(): Unit = task() })).foreach(_.get())
+    } finally pool.shutdown()
+  }
+  // one prefetch at a time; a JDK permit, not tools.concurrent.SerialRunner: a tool file, dropped into old refs
+  // (scripts/identity-slice TOOL_FILES), which have no tools.concurrent
+  private val prefetching = new java.util.concurrent.Semaphore(1)
   def sizes: (Int, Int, Int) = (details.size, queries.size, films.size)
   /** Whether `l`'s venue detail was asked through it and had no answer: its page unread. */
   def unreadDetail(l: Listing): Boolean = Option(details.get((l.venue, l.page.getOrElse("")))).exists(!answered(_))
