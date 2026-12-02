@@ -64,8 +64,8 @@ trait NeverSent { self: Throwable => }
  * whatever page they hang on.
  *
  * Other 4xx and non-failure outcomes never trip it — 404 is a real "not found"
- * signal for the MC/RT slug probes, not host trouble; sustained 429 is the one
- * 4xx that does (see `HostFailure.isTripWorthy`). `now` is injectable for tests. Wire it CLOSE
+ * signal for the MC/RT slug probes, not host trouble; sustained 429, and 403 from
+ * as many pages as the threshold (a bot wall), are the 4xx that do (see `HostFailure.isTripWorthy`). `now` is injectable for tests. Wire it CLOSE
  * to the wire (inside `ThrottledHttpFetch`/`MonitoringHttpFetch`) so a fast-fail
  * still surfaces to uptime as the genuine unavailability it is.
  */

@@ -170,6 +170,23 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     cb.openRemainingMillis(hostA) should be > 0L
   }
 
+  // Flicks (2026-12-02 from ~15:25Z): www.flicks.co.uk answered 403 to every page, direct and through the residential
+  // proxy, and the UK worker kept sending ~1,600 requests an hour into the block (9,914 in six hours, each page asked
+  // three times) while uptime saw only scattered "HTTP 403" lines. A 403 on page after page is the host refusing us,
+  // like a sustained 429; one forbidden page is the host answering about that page, like a 5xx, so it counts once.
+  it should "open on 403s from as many pages as its threshold, but never on one forbidden page" in {
+    val forbiddenPage = s"$urlA/private"
+    val onePage = new RequestLoggingHttpFetch(url => if (url == forbiddenPage) throw new HttpStatusException(403, "GET", url, None) else "ok")
+    val onePageCb = breaker(onePage)
+    (1 to 10).foreach(_ => a[HttpStatusException] should be thrownBy onePageCb.get(forbiddenPage))
+    onePageCb.openRemainingMillis(hostA) shouldBe 0L
+
+    val blocked = breaker(new RequestLoggingHttpFetch(url => throw new HttpStatusException(403, "GET", url, None)))
+    (1 to 4).foreach(page => a[HttpStatusException] should be thrownBy blocked.get(s"$urlA/$page"))
+    blocked.openRemainingMillis(hostA) should be > 0L
+    a[CircuitOpenException] should be thrownBy blocked.get(s"$urlA/5")
+  }
+
   it should "trip on SUSTAINED 429 — a host refusing us, unlike other 4xx" in {
     // Filmstarts (2026-07-18) answered every request 429 for hours. Without this
     // the breaker never opened (429 is a 4xx) and the worker kept firing ~14k

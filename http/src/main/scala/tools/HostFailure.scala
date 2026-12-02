@@ -8,15 +8,18 @@ object HostFailure {
    *  HttpConnectTimeoutException is a subtype), a 5xx, a 429, or a lower-level IO
    *  error (connection refused/reset).
    *
-   *  429 is the one 4xx that counts. Every other 4xx is the host ANSWERING (404 is
+   *  429 and 403 are the 4xx that count. Every other 4xx is the host ANSWERING (404 is
    *  a real "not found" for the MC/RT slug probes) — but a 429 is it declining to,
    *  and `failureThreshold` CONSECUTIVE ones (any success resets the count) mean it
    *  is refusing us outright rather than shaping a burst. Without this the breaker
    *  could not open on the case that most needs it: Filmstarts 429'd every request
    *  for hours on 2026-07-18 while the worker kept firing ~14k of them an hour,
-   *  since ThrottledHttpFetch's gate only paces retries and never gives up. */
+   *  since ThrottledHttpFetch's gate only paces retries and never gives up.
+   *  A 403 on page after page is the same refusal by a bot wall: Flicks answered every page 403 from 2026-12-02
+   *  ~15:25Z, direct and through the residential proxy, while the UK worker sent it ~1,600 requests an hour. One
+   *  forbidden page is the host answering about that page, so a 403 counts once per page (`failingPage`). */
   def isTripWorthy(e: Throwable): Boolean = e match {
-    case s: HttpStatusException                 => s.code >= 500 || s.code == 429
+    case s: HttpStatusException                 => s.code >= 500 || s.code == 429 || s.code == 403
     case _: java.net.http.HttpTimeoutException  => true
     case _: java.io.IOException                 => true
     case _                                      => false
@@ -27,11 +30,11 @@ object HostFailure {
    *  half-open probe used to count as an answer and close the breaker on a host that had said nothing. */
   def saysNothing(e: Throwable): Boolean = e.isInstanceOf[NeverSent] || CallerCancelled(e)
 
-  /** The page a failure is about, when it is about one: a server error is the host answering for that URL, so it
-   *  counts once per page. Any other trip-worthy failure (a timeout, a lost connection, a 429) is the host's, and
-   *  counts every time. */
+  /** The page a failure is about, when it is about one: a server error or a 403 is the host answering for that URL,
+   *  so it counts once per page. Any other trip-worthy failure (a timeout, a lost connection, a 429) is the host's,
+   *  and counts every time. */
   def failingPage(url: String, cause: Throwable): Option[String] = cause match {
-    case s: HttpStatusException if s.code >= 500 => Some(url)
+    case s: HttpStatusException if s.code >= 500 || s.code == 403 => Some(url)
     case _                                       => None
   }
 
