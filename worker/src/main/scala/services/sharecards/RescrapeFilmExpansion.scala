@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.{Clock, Instant}
+import java.time.Instant
 
 import scala.util.{Failure, Success, Try}
 
@@ -12,18 +12,19 @@ import services.facebook.FacebookFetches
  *  those go first. A film whose pages cannot be read waits and tries again, and is dropped after
  *  [[RescrapePacing.MaxAttempts]]. */
 final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String => Seq[String], fetches: FacebookFetches,
-                                  country: String, clock: Clock) extends Logging {
+                                  country: String) extends Logging {
   import RescrapePacing.*
 
   /** Expand the films due into their pages: [[tools.TickRun.Incomplete]] when one film's pages could not be read. */
-  def expandDue(): tools.TickRun =
-    Iterator.continually(store.claim(country, RescrapeKind.Film, clock.instant(), Lease)).take(FilmsPerTick)
-      .takeWhile(_.isDefined).flatten.map(expand)
+  def expandDue(now: Instant): tools.TickRun = {
+    Iterator.continually(store.claim(country, RescrapeKind.Film, now, Lease)).take(FilmsPerTick)
+      .takeWhile(_.isDefined).flatten.map(expand(_, now))
       .foldLeft(tools.TickRun.Completed)((all, one) => if (one == tools.TickRun.Incomplete) one else all)
+  }
 
-  private def expand(film: RescrapeEntry): tools.TickRun = {
+  private def expand(film: RescrapeEntry, now: Instant): tools.TickRun = {
     val filmId    = RescrapeFilmExpansion.filmIdOf(film)
-    val expansion = RescrapeFilmExpansion.expansion(film, filmId, Try(previewed(pages(filmId))), country, clock.instant())
+    val expansion = RescrapeFilmExpansion.expansion(film, filmId, Try(previewed(pages(filmId), now)), country, now)
     expansion.warning.foreach(logger.warn(_))
     expansion.deferral.foreach(logger.info(_))
     store.add(expansion.pages)
@@ -32,8 +33,8 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String =>
   }
 
   /** Each of `urls` with whether Facebook holds a preview of it — fetched within its preview's lifetime. */
-  private def previewed(urls: Seq[String]): Seq[(String, Boolean)] = {
-    val seen = fetches.fetchedSince(urls, clock.instant().minusMillis(FacebookFetches.PreviewLifetime.toMillis))
+  private def previewed(urls: Seq[String], now: Instant): Seq[(String, Boolean)] = {
+    val seen = fetches.fetchedSince(urls, now.minusMillis(FacebookFetches.PreviewLifetime.toMillis))
     urls.map(url => url -> seen(url))
   }
 }

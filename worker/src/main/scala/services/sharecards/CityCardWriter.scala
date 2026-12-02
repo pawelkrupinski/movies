@@ -1,7 +1,7 @@
 package services.sharecards
 
 import java.nio.file.{Files, Path}
-import java.time.Clock
+import java.time.Instant
 
 import scala.util.Try
 
@@ -11,24 +11,23 @@ import tools.{CityCardRenderer, Digest}
 
 /** Draws a city's card from its current films ([[CityFilms]]) and writes it to the share-card directory — or, when it
  *  would be the picture already on disk, only marks it rendered now. When a city is due is [[CityCardService]]'s. */
-final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityCardRenderer.Brand, metrics: ShareCardMetrics,
-    clock: Clock) extends Logging {
+final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityCardRenderer.Brand, metrics: ShareCardMetrics) extends Logging {
   import ShareCardMetrics.CityOutcome
 
-  /** Draw and write `city`'s card. A city with no card the directory has no room for is refused first, before its
+  /** Draw and write `city`'s card, stamped `now` (the instant its unit of work began). A city with no card the directory has no room for is refused first, before its
    *  films are read or a poster decoded. */
-  def render(city: City): String = {
+  def render(city: City, now: Instant): String = {
     val path    = store.cityCardPath(city)
     var posters = Vector.empty[Path]
     val outcome = Try {
       store.admitNew(path)
-      posters = films.of(city.slug).iterator.map(store.posterPath).filter(Files.isRegularFile(_)).take(CityCardRenderer.PosterCount).toVector
+      posters = films.of(city.slug, now).iterator.map(store.posterPath).filter(Files.isRegularFile(_)).take(CityCardRenderer.PosterCount).toVector
       val version = versionOf(city, posters)
-      if (store.version(path).contains(version)) { store.touch(path, clock.instant()); CityOutcome.Unchanged }
+      if (store.version(path).contains(version)) { store.touch(path, now); CityOutcome.Unchanged }
       else {
         store.writeAtomically(path, CityCardDrawing.png(city.heading, brand, posters), version)
         // The schedule reads the injected clock, so the file is stamped by it, not the filesystem's.
-        store.touch(path, clock.instant())
+        store.touch(path, now)
         CityOutcome.Rendered
       }
     }.recover {

@@ -68,10 +68,10 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
     val clock   = java.time.Clock.fixed(java.time.Instant.parse("2026-10-12T00:00:00Z"), java.time.ZoneOffset.UTC)
     val country = Country.Poland
     val writer  = new services.sharecards.CityCardWriter(store,
-      new services.sharecards.CityFilms(reading, country.cities.iterator.map(_.slug).toSet, clock),
-      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), services.sharecards.ShareCardMetrics.noop, clock)
+      new services.sharecards.CityFilms(reading, country.cities.iterator.map(_.slug).toSet),
+      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), services.sharecards.ShareCardMetrics.noop)
     try {
-      writer.render(poznan) shouldBe services.sharecards.ShareCardMetrics.CityOutcome.Rendered
+      writer.render(poznan, clock.instant()) shouldBe services.sharecards.ShareCardMetrics.CityOutcome.Rendered
       read.toSet shouldBe Set("poznan", "krakow")
       val card   = javax.imageio.ImageIO.read(store.cityCardPath(poznan).toFile)
       val (x, y) = tools.CityCardRenderer.tileAt(0)

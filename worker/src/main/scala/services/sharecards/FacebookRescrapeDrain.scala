@@ -17,7 +17,7 @@ import tools.{LogThrottle, ThreadPools}
  * at most one page ([[RescrapePageSender]]).
  */
 class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePageSender, country: String,
-                            stopwatch: tools.Stopwatch,
+                            stopwatch: tools.Stopwatch, clock: java.time.Clock,
                             // Where each completed tick is reported (`ScheduledTickStale`).
                             ticks: tools.TickRecorder = tools.TickRecorder.Unrecorded,
                             threadPools: tools.ThreadPools) extends tools.Stoppable with Logging {
@@ -27,8 +27,9 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
    *  logged) — a drain whose reads fail every tick must go stale. Facebook's own answers (refused, rate-limited) are its
    *  word on a page, and the holds they bring are waits: they complete. */
   def tick(): tools.TickRun = {
-    val expanded = expansion.expandDue()
-    sender.sendDue()
+    val now      = clock.instant()   // the tick's one read: its claims, pages and slot are judged by it
+    val expanded = expansion.expandDue(now)
+    sender.sendDue(now)
     expanded
   }
 

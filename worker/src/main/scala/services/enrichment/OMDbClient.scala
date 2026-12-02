@@ -67,13 +67,13 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
    *  throws, so a dead source is never booked as a miss and backed off for days. */
   def findImdbId(titles: Seq[String], year: Option[Int], directors: Set[String], ask: OmdbAsk = OmdbAsk.Routine): Option[String] =
     apiKey.map(_.value).flatMap { key =>
-      given OmdbAsk = ask
+      given Lookup = Lookup(ask, clock.instant())
       titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
         .flatMap(t => resolveTitle(t, year, directors, key).iterator)
         .nextOption()
     }
 
-  private def resolveTitle(title: String, year: Option[Int], directors: Set[String], key: String)(using OmdbAsk): Option[String] = {
+  private def resolveTitle(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[String] = {
     // Cheap path: OMDb's single best MOVIE match, accepted only if corroborated.
     val best = byTitle(title, year, key).filter(c => corroborated(c, title, year, directors)).map(_.imdbId)
     // Director-walk backstop: when the cheap path abstains and we know a director,
@@ -82,10 +82,10 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
   }
 
   /** OMDb's single best `type=movie` match (`?t=`), with its director credits. */
-  private def byTitle(title: String, year: Option[Int], key: String)(using OmdbAsk): Option[Candidate] =
+  private def byTitle(title: String, year: Option[Int], key: String)(using Lookup): Option[Candidate] =
     record(titleUrl(title, year, key)).flatMap(candidateFrom)
 
-  private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using OmdbAsk): Option[String] = {
+  private def directorWalk(title: String, year: Option[Int], directors: Set[String], key: String)(using Lookup): Option[String] = {
     val hits = record(searchUrl(title, year, key)).toSeq
       .flatMap(js => (js \ "Search").asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty))
       .flatMap(h => (h \ "imdbID").asOpt[String].filter(_.startsWith("tt"))).distinct.take(MaxCandidates)
@@ -99,48 +99,48 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
   }
 
   /** Full record for an imdb id (director credits + title + year). */
-  private def detail(imdbId: String, key: String)(using OmdbAsk): Option[Candidate] =
+  private def detail(imdbId: String, key: String)(using Lookup): Option[Candidate] =
     record(idUrl(imdbId, key)).flatMap(candidateFrom)
 
   /** One OMDb answer: its record, `None` when OMDb says it has none, and a throw for
    *  anything else (see [[OMDbClient.answer]]). */
-  private def record(url: String)(using ask: OmdbAsk): Option[JsObject] = {
-    val probe = probeOrRefuse()
+  private def record(url: String)(using lookup: Lookup): Option[JsObject] = {
+    val probe = probeOrRefuse(lookup.at)
     try {
-      takeBudget(ask)
+      takeBudget(lookup)
       val read = HttpRead.jsonObject(http, url)(answer(url, _)).toOptionOrThrow
       // An answer — this probe's, or a read in flight since before the pause — means the key works.
       refusals.set(0)
       pausedUntil.set(None)
       read
     } catch {
-      case NonFatal(failure) if refusesKey(failure) => countRefusal(failure); throw failure
+      case NonFatal(failure) if refusesKey(failure) => countRefusal(failure, lookup.at); throw failure
     } finally if (probe) probing.set(false)
   }
 
   /** Whether this read is the probe of a key past its pause. Still paused, or past the pause with another read
    *  already probing: THROWS, failing fast without a call. */
-  private def probeOrRefuse(): Boolean = pausedUntil.get.exists { until =>
-    if (clock.instant().isBefore(until) || !probing.compareAndSet(false, true))
+  private def probeOrRefuse(now: Instant): Boolean = pausedUntil.get.exists { until =>
+    if (now.isBefore(until) || !probing.compareAndSet(false, true))
       throw new KeyRefusedException(s"OMDb refused its key ${refusals.get} times in a row (spent quota or bad key); " +
-        s"not asked again until $until${if (clock.instant().isBefore(until)) "" else " and a probe has answered"}")
+        s"not asked again until $until${if (now.isBefore(until)) "" else " and a probe has answered"}")
     true
   }
 
   /** Take one call of `ask`'s share of the day's budget; THROWS when it is spent. */
-  private def takeBudget(ask: OmdbAsk): Unit = budget.take(ask, clock.instant()) match {
+  private def takeBudget(lookup: Lookup): Unit = budget.take(lookup.ask, lookup.at) match {
     case OmdbBudget.Granted => ()
     case OmdbBudget.Spent(retryAt) =>
-      val wait = java.time.Duration.between(clock.instant(), retryAt).toMillis.max(0L).millis
-      throw new BudgetSpentException(ask, retryAt, wait)
+      val wait = java.time.Duration.between(lookup.at, retryAt).toMillis.max(0L).millis
+      throw new BudgetSpentException(lookup.ask, retryAt, wait)
   }
 
   /** OMDb refused the key with `failure`. Its day's quota gone (its 401 or its "Request limit reached!" document):
    *  nobody in the fleet asks again until its day turns. A bad key ("Invalid API key!") is the pause's alone. */
-  private def countRefusal(failure: Throwable): Unit = {
-    if (spentQuota(failure)) budget.markSpent(clock.instant())
+  private def countRefusal(failure: Throwable, now: Instant): Unit = {
+    if (spentQuota(failure)) budget.markSpent(now)
     if (refusals.incrementAndGet() >= RefusalsBeforePause) {
-      pausedUntil.set(Some(clock.instant().plusMillis(RefusalPause.toMillis)))
+      pausedUntil.set(Some(now.plusMillis(RefusalPause.toMillis)))
       logger.warn(s"OMDb refused its key ${refusals.get} times in a row — not asking it for ${RefusalPause.toMinutes} min " +
         s"(last: ${tools.RedactedUrl(Option(failure.getMessage).getOrElse(failure.toString)).linesIterator.nextOption().getOrElse("")})")
     }
@@ -199,6 +199,10 @@ object OMDbClient {
    *  "Request limit reached!" document. "Invalid API key!" is not: no new day fixes that. */
   private[enrichment] def spentQuota(failure: Throwable): Boolean = refusesKey(failure) &&
     !Option(failure.getMessage).getOrElse("").contains("Invalid API key!")
+
+  /** One `findImdbId`'s ask and the instant it began: the pause, the budget and a refusal's pause all read it, so a lookup
+   *  straddling a day's turn is judged by one day. */
+  private final case class Lookup(ask: OmdbAsk, at: Instant)
 
   /** A read not made because the key is paused — a failed read, as the refusals before it were. */
   final class KeyRefusedException(message: String) extends RuntimeException(message)

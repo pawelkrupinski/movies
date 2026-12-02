@@ -24,8 +24,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   /** One country's drain as the wiring builds it. */
   private def drainOf(store: FacebookRescrapeStore, graph: FacebookGraph, pages: String => Seq[String], fetches: FacebookFetches,
                       country: String, metrics: ShareCardMetrics, clock: java.time.Clock): FacebookRescrapeDrain =
-    new FacebookRescrapeDrain(new RescrapeFilmExpansion(store, pages, fetches, country, clock),
-      new RescrapePageSender(store, graph, new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), metrics, clock), country, metrics, clock), country, _root_.tools.SpecStopwatch.Frozen,
+    new FacebookRescrapeDrain(new RescrapeFilmExpansion(store, pages, fetches, country),
+      new RescrapePageSender(store, graph, new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), metrics), country, metrics), country, _root_.tools.SpecStopwatch.Frozen, clock,
       threadPools = tools.ThreadPools.Unmanaged)
   import services.facebook.AppUsage
   import services.facebook.FacebookUsageBrake.{UsageCeiling, UsageHold}
@@ -75,6 +75,16 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     at.zip(at.tail).map { case (a, b) => java.time.Duration.between(a, b).toMillis }.min should be >= (Spacing - TickEvery).toMillis
     fleet.graph.sent.map(_._2).toSet shouldBe (pagesOf("doctor-who", 40, "us") ++ pagesOf("doctor-who", 40, "uk")).toSet
     fleet.store.waiting shouldBe empty
+  }
+
+  "A tick" should "read the clock once, for the films it expands and the page it sends" in {
+    val fleet = new Fleet(cities = 3)
+    fleet.request("us", "film")
+    fleet.clock.movingEachReadBy(java.time.Duration.ofSeconds(1))
+    val before = fleet.clock.readCount
+    fleet.drains("us").tick()
+    fleet.graph.sent should have size 1
+    fleet.clock.readCount - before shouldBe 2  // the tick's own, and the recording graph's stamp of the one request it sent
   }
 
   // The drain ticks on a fixed DELAY, so a tick that sends starts the next one late by the

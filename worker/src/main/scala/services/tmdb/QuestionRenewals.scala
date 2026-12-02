@@ -42,9 +42,10 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   /** What this round should ask again: the aged questions, then the round's share of aged records and people. A scan of
    *  the records that throws is tried again the next round, the questions still asked. */
   def due(): Seq[Question] = {
-    val queries = aged(questions())
+    val now     = clock.millis()
+    val queries = aged(questions(), now)
     val records =
-      try agedRecords()
+      try agedRecords(now)
       catch {
         case scala.util.control.NonFatal(e) =>
           logger.warn("identity lookup fill: no records or people fetched again for their age, this round", e); Nil
@@ -52,17 +53,16 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
     queries.map(Question.Candidate(_)) ++ records
   }
 
-  private def aged(families: Seq[(Set[CandidateQuery], Boolean)]): Seq[CandidateQuery] = {
+  private def aged(families: Seq[(Set[CandidateQuery], Boolean)], now: Long): Seq[CandidateQuery] = {
     val settledOf = QuestionRenewals.settledOf(families)
     val ids  = settledOf.keys.map(q => q -> TmdbStore.questionId(language, q)).toMap
     val held = store.get(TmdbKind.Query, ids.values.toSeq)
     // A held answer with no fetch stamp counts as fetched at the epoch: the oldest.
     val fetchedAt = ids.flatMap { case (query, id) => held.get(id).map(doc => query -> TmdbStore.fetchedAt(doc).getOrElse(0L)) }
-    QuestionRenewals.agedBy(settledOf, fetchedAt, clock.millis())
+    QuestionRenewals.agedBy(settledOf, fetchedAt, now)
   }
 
-  private def agedRecords(): Seq[Question] = {
-    val now = clock.millis()
+  private def agedRecords(now: Long): Seq[Question] = {
     if (pending.isEmpty && scannedAt.forall(now - _ >= ScanEvery.toMillis)) {
       pending = scan(now)
       scannedAt = Some(now)

@@ -52,6 +52,15 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
     w.due(families*) shouldBe candidates(hamlet, lalka, rosa)             // Hamlet was asked first
   }
 
+  it should "read the clock once a round, for the questions' ages and the records' scan alike" in {
+    val w = new World
+    w.asked("Lalka"); w.later(2)
+    w.clock.movingEachReadBy(Duration.ofDays(1))
+    val before = w.clock.readCount
+    w.due(Set[CandidateQuery](lalka) -> false)
+    w.clock.readCount - before shouldBe 1
+  }
+
   it should "count a question any unsettled family asks as unsettled, and leave a question never answered to the fill" in {
     val w = new World
     w.asked("Lalka"); w.later(2)

@@ -49,7 +49,7 @@ class CityCardService(
 
   private val citiesBySlug: Map[String, City] = cities.iterator.map(city => city.slug -> city).toMap
 
-  private val backoff = new CityCardBackoff(clock)
+  private val backoff = new CityCardBackoff()
 
   /** The reaper's tick: enqueue the cities with no card, then those due, up to the cap; publish
    *  the coverage gauge. Returns what its enqueues came to: how many renders it added, and how many failed. */
@@ -67,17 +67,21 @@ class CityCardService(
    *  same question [[enqueueDue]] asked, so the two never disagree. */
   def renderIfDue(slug: String): Option[String] =
     citiesBySlug.get(slug).flatMap { city =>
+      val now     = clock.instant()
       val written = store.written(store.cityCardPath(city))
-      Option.when(schedule.isDue(dedupKey(city), written, clock.instant()))(render(city))
+      Option.when(schedule.isDue(dedupKey(city), written, now))(renderAt(city, now))
     }
 
   /** Draw the city's card and write it ([[CityCardWriter]]), holding a city whose render failed or was refused out
    *  of the reaper's ticks for a while ([[CityCardBackoff]]); a drawn card clears that. */
-  def render(city: City): String = {
-    val outcome = writer.render(city)
+  def render(city: City): String = renderAt(city, clock.instant())
+
+  /** [[render]] at `now`, the instant its unit of work began: the card is stamped and a miss held from it. */
+  private def renderAt(city: City, now: Instant): String = {
+    val outcome = writer.render(city, now)
     outcome match {
       case CityOutcome.Rendered | CityOutcome.Unchanged => backoff.drawn(city.slug)
-      case _                                            => backoff.missed(city.slug)
+      case _                                            => backoff.missed(city.slug, now)
     }
     outcome
   }

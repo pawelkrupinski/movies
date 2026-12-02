@@ -123,6 +123,17 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
     service.render(Poznan) shouldBe ShareCardMetrics.CityOutcome.Refused
   }
 
+  "A city card's unit of work" should "read the clock once: a reaper tick, and a render the handler runs" in new Setup {
+    showAt("fwide", "poznan", "Kino Muza")
+    clock.movingEachReadBy(Duration.ofDays(2))
+    val before = clock.readCount
+    service.enqueueDue()
+    clock.readCount - before shouldBe 1
+    val beforeRender = clock.readCount
+    service.renderIfDue(Poznan.slug)
+    clock.readCount - beforeRender shouldBe 1
+  }
+
   "The handler" should "skip a city whose card is not due, and render one that is" in new Setup {
     service.render(Poznan)
     handler.handle(task(Poznan)) shouldBe HandlerOutcome.Skipped // just rendered: its phase has not come round
@@ -169,8 +180,8 @@ object CityCardServiceSpec {
   /** `country`'s city cards over `reader`'s screenings, wired as `ShareCardWiring` wires them. */
   def serviceFor(country: Country, store: ShareCardStore, reader: services.readmodel.ReadModelReader, queue: InMemoryTaskQueue,
       metrics: ShareCardMetrics, clock: java.time.Clock, cap: Int = CityCardService.MaxEnqueuePerTick): CityCardService =
-    new CityCardService(country.cities, store, new CityCardWriter(store, new CityFilms(reader, country.cities.iterator.map(_.slug).toSet, clock),
-      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), metrics, clock), queue, metrics, clock,
+    new CityCardService(country.cities, store, new CityCardWriter(store, new CityFilms(reader, country.cities.iterator.map(_.slug).toSet),
+      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), metrics), queue, metrics, clock,
       maxEnqueuePerTick = cap)
 
   def near(c: Color, target: Color, tol: Int = 40): Boolean =

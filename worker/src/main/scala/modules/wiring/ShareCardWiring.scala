@@ -107,10 +107,10 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val facebookRescrapeDrain: Option[FacebookRescrapeDrain] = managedResources.stoppingEach(
     for { store <- facebookRescrapeStore; graph <- facebookGraph if shareCardsEnabled; fetches <- facebookFetches }
     yield new FacebookRescrapeDrain(
-      new RescrapeFilmExpansion(store, new FilmPageUrls(readModelRepository, country, clock), fetches, country.code, clock),
+      new RescrapeFilmExpansion(store, new FilmPageUrls(readModelRepository, country, clock), fetches, country.code),
       new RescrapePageSender(store, graph,
-        new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), shareCardMetrics, clock), country.code, shareCardMetrics, clock),
-      country.code, stopwatch, ticks, threadPools = threadPools))
+        new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), shareCardMetrics), country.code, shareCardMetrics),
+      country.code, stopwatch, clock, ticks, threadPools = threadPools))
 
   def startFacebookRescrapes(): Unit = facebookRescrapeDrain.foreach(_.start())
 
@@ -128,8 +128,8 @@ trait ShareCardWiring { self: WorkerWiring =>
   /** The country's city cards, each re-rendered weekly at its own phase. */
   lazy val cityCardService: CityCardService =
     new CityCardService(country.cities, shareCardStore, new CityCardWriter(shareCardStore,
-      new CityFilms(readModelRepository, country.cities.iterator.map(_.slug).toSet, clock),
-      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), shareCardMetrics, clock),
+      new CityFilms(readModelRepository, country.cities.iterator.map(_.slug).toSet),
+      tools.CityCardRenderer.Brand(country.brandName, country.shareHost, country.filmwebEnabled), shareCardMetrics),
       taskQueue, shareCardMetrics, clock)
 
   lazy val shareCardBackfill: ShareCardBackfill =

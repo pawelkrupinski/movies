@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.Clock
+import java.time.Instant
 
 import services.facebook.FacebookGraph
 
@@ -8,21 +8,20 @@ import services.facebook.FacebookGraph
  *  come round, one Facebook holds a preview of before any it never fetched. What each answer does to the page and to
  *  the fleet's pace is [[RescrapeReplies]]'. */
 final class RescrapePageSender(store: FacebookRescrapeStore, graph: FacebookGraph, replies: RescrapeReplies, country: String,
-                               metrics: ShareCardMetrics, clock: Clock) {
+                               metrics: ShareCardMetrics) {
   import RescrapePacing.*
 
   /** Send the page due, if the fleet's slot has come round, then report how many of the country's pages wait. */
-  def sendDue(): Unit = {
-    sendPage()
+  def sendDue(now: Instant): Unit = {
+    sendPage(now)
     metrics.rescrapesWaiting(store.waitingPages(country))
   }
 
-  private def sendPage(): Unit = {
-    val now = clock.instant()
+  private def sendPage(now: Instant): Unit = {
     // The pages Facebook holds a preview of first; the ones it never fetched with what is left.
     for {
       kind <- RescrapeKind.Pages.find(store.hasDue(country, _, now)) if store.takeSlot(now, Spacing, TickEvery)
       page <- store.claim(country, kind, now, Lease)
-    } replies.answered(page, graph.scrape(page.url))
+    } replies.answered(page, graph.scrape(page.url), now)
   }
 }

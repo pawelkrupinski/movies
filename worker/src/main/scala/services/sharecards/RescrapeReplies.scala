@@ -1,6 +1,6 @@
 package services.sharecards
 
-import java.time.{Clock, Instant}
+import java.time.Instant
 
 import play.api.Logging
 import services.facebook.{AppUsage, FacebookReply, FacebookScrape, FacebookUsageBrake}
@@ -10,12 +10,12 @@ import services.facebook.{AppUsage, FacebookReply, FacebookScrape, FacebookUsage
  *  fleet's quota waits [[RescrapePacing.RateLimitHold]] and the page goes back without spending an attempt.
  *  Unavailable (unreachable, a 5xx): the same for [[RescrapePacing.UnavailableHold]]. Refused: that page alone retries,
  *  backing off, and is dropped after [[RescrapePacing.MaxAttempts]]. */
-final class RescrapeReplies(store: FacebookRescrapeStore, brake: FacebookUsageBrake, metrics: ShareCardMetrics, clock: Clock)
+final class RescrapeReplies(store: FacebookRescrapeStore, brake: FacebookUsageBrake, metrics: ShareCardMetrics)
   extends Logging {
 
-  /** Act on `reply`, Facebook's answer to the re-scrape of the claimed `page`. */
-  def answered(page: RescrapeEntry, reply: FacebookReply): Unit = {
-    val handling = RescrapeReplies.handling(page, reply.outcome, clock.instant())
+  /** Act at `now` on `reply`, Facebook's answer to the re-scrape of the claimed `page`. */
+  def answered(page: RescrapeEntry, reply: FacebookReply, now: Instant): Unit = {
+    val handling = RescrapeReplies.handling(page, reply.outcome, now)
     metrics.rescrape(handling.outcome)
     handling.warning.foreach(logger.warn(_))
     handling.note.foreach(logger.info(_))

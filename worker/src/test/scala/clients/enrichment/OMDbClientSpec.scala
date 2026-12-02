@@ -15,6 +15,13 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   private def tParam(url: String): String =
     java.net.URLDecoder.decode(url.split("[?&]").find(_.startsWith("t=")).map(_.drop(2)).getOrElse(""), "UTF-8")
 
+  "findImdbId" should "read the clock once for a lookup that asks OMDb several times" in {
+    val clock = new tools.MutableClock(java.time.Instant.parse("2026-12-31T23:59:00Z")).movingEachReadBy(java.time.Duration.ofDays(1))
+    val omdb  = new OMDbClient(fnFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")), clock = clock)
+    omdb.findImdbId(Seq("Alpha", "Beta"), None, Set("Someone"))
+    clock.readCount shouldBe 1
+  }
+
   // ── findImdbId: exact-title acceptance ───────────────────────────────────────
 
   "findImdbId" should "accept OMDb's best movie match on an exact (diacritic-folded) title" in {
