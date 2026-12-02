@@ -60,7 +60,7 @@ def read_allow(root: str) -> Dict[str, str]:
             text = f.read()
     except FileNotFoundError:
         return {}
-    bad = exemptions.refusals(ALLOW_TABLE, text, {(ALLOW_KIND, key): 1.0 for kind, key in exemptions.parse(text)})
+    bad = exemptions.refusals(ALLOW_TABLE, text, {(ALLOW_KIND, key): 1.0 for _, key in exemptions.parse(text)})
     if bad:
         raise ValueError("; ".join(bad))
     return {key: why for (_, key), (_, why) in exemptions.parse(text).items()}

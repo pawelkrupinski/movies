@@ -296,11 +296,8 @@ def unadmitted_rises(spec: Spec, ranges: List[str], baseline: Rows, renames: Ren
 
 def say_unadmitted_rises(spec: Spec, rises: List[str]) -> bool:
     """Whether `rises` holds any; says each, with the spec's hint."""
-    if rises:
-        print(f"THE {spec.title} BASELINE GREW ({spec.baseline} only falls in {', '.join(spec.unadmitted)}; no trailer admits a rise):")
-        print("\n".join(f"  - {r}" for r in rises))
-        print(f"  {spec.hint}")
-    return len(rises) > 0
+    return say_lines(f"THE {spec.title} BASELINE GREW ({spec.baseline} only falls in {', '.join(spec.unadmitted)}; no trailer admits a rise):",
+                     rises, spec.hint)
 
 
 def ranges_refused(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> bool:
@@ -339,29 +336,27 @@ def read_baseline(spec: Spec) -> Optional[Rows]:
     return rows
 
 
+def say_lines(title: str, lines: List[str], hint: str) -> bool:
+    """Whether `lines` holds any; says them under `title`, then the hint."""
+    if lines:
+        print(title)
+        print("\n".join(f"  - {v}" for v in lines))
+        print(f"  {hint}")
+    return len(lines) > 0
+
+
 def check(spec: Spec, current: Rows, ranges: List[str]) -> bool:
     baseline = read_baseline(spec)
     if baseline is None:
         return False
-    ok, renames = True, Renames()
-    found = violations(spec, current, baseline, renames)
-    if found:
-        ok = False
-        print(f"{spec.title} GREW past {spec.baseline}:")
-        print("\n".join(f"  - {v}" for v in found))
-        print(f"  {spec.hint}")
-    strict = strict_violations(spec, current)
-    if strict:
-        ok = False
-        print(f"{spec.title} PAST A LIMIT where no row is admitted:")
-        print("\n".join(f"  - {v}" for v in strict))
-        print(f"  {spec.strict_hint}")
-    if ranges_refused(spec, ranges, baseline, renames):
-        ok = False
-    if say_unadmitted_rises(spec, unadmitted_rises(spec, ranges, baseline, renames)):
-        ok = False
-    if refused_falls(spec.title, spec.baseline, spec.update_command, falls(spec, current, baseline)):
-        ok = False
+    renames = Renames()
+    ok = not any([
+        say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint),
+        say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, current), spec.strict_hint),
+        ranges_refused(spec, ranges, baseline, renames),
+        say_unadmitted_rises(spec, unadmitted_rises(spec, ranges, baseline, renames)),
+        refused_falls(spec.title, spec.baseline, spec.update_command, falls(spec, current, baseline)),
+    ])
     if ok:
         held = sum(len(of_kind(spec, current, kind)) for kind in spec.kinds)
         print(f"{spec.tool}: within {spec.baseline} ({held} {spec.held_rows})")
