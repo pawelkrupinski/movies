@@ -21,6 +21,20 @@ class ReviewPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ReviewLabelsCli.queueLimits(List("10", "20")) shouldBe (10 -> 20)
   }
 
+  "the command line" should "parse to the command it names, usage for any other" in {
+    import ReviewLabelsCli.Command
+    Command.parse(List("import", "a.json")) shouldBe Command.Import("a.json")
+    Command.parse(List("export")) shouldBe Command.Export(None)
+    Command.parse(List("export", "j.tsv")) shouldBe Command.Export(Some("j.tsv"))
+    Command.parse(List("queue", "10")) shouldBe Command.Queue(10, 170)
+    Command.parse(List("import")) shouldBe Command.Usage
+  }
+
+  "TMDB's answer" should "be none for a durable refusal and a failure otherwise" in {
+    TmdbPosterLookup.answer(scala.util.Failure(new tools.HttpStatusException(404, "GET", "u", None))) shouldBe None
+    an[tools.HttpStatusException] should be thrownBy TmdbPosterLookup.answer(scala.util.Failure(new tools.HttpStatusException(429, "GET", "u", None)))
+  }
+
   "an import report" should "count the answers added and name those already there" in {
     ReviewLabelsCli.importReport(Nil, 0) shouldBe "imported 0 of 0 answers (0 already there)"
   }

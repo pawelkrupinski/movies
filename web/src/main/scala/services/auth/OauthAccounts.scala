@@ -16,10 +16,21 @@ final class OauthAccounts(userRepository: UserRepository, clock: Clock) {
    *  when the profile carries no email: there is nothing to identify the user by. */
   def signIn(provider: String, profile: OauthProfile): User = {
     val now   = clock.instant()
-    val email = profile.email.getOrElse(
+    val email = OauthAccounts.emailOf(provider, profile)
+    userRepository.upsert(OauthAccounts.signedIn(userRepository.findById(email), email, provider, profile, now))
+  }
+}
+
+object OauthAccounts {
+  /** The address that identifies `profile`'s user; throws for a profile with none. */
+  private[auth] def emailOf(provider: String, profile: OauthProfile): String =
+    profile.email.getOrElse(
       throw new RuntimeException(s"OAuth $provider profile has no email — cannot identify user")
     ).toLowerCase(Locale.ROOT)
-    val user = userRepository.findById(email) match {
+
+  /** The row a sign-in at `now` stores: the existing one refreshed from the profile, or a new one. */
+  private[auth] def signedIn(found: Option[User], email: String, provider: String, profile: OauthProfile, now: java.time.Instant): User =
+    found match {
       case Some(existing) =>
         existing.copy(
           provider    = provider,
@@ -40,6 +51,4 @@ final class OauthAccounts(userRepository: UserRepository, clock: Clock) {
           lastSeenAt  = now
         )
     }
-    userRepository.upsert(user)
-  }
 }

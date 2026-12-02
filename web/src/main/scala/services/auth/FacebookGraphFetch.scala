@@ -32,18 +32,21 @@ class FacebookGraphFetch(brake: FacebookUsageBrake, tls: javax.net.ssl.SSLContex
   // The hold is the fleet's re-scrapes' business, never the sign-in's: a fleet database that cannot
   // be written is logged, and the sign-in goes on.
   private def report(usage: AppUsage): Unit =
-    FacebookGraphFetch.holdReport(usage, Try(brake.observe(usage))).foreach {
-      case (warning, text) => if (warning) logger.warn(text) else logger.info(text)
-    }
+    FacebookGraphFetch.holdReport(usage, Try(brake.observe(usage))).foreach(_.writeTo(logger))
 }
 
 object FacebookGraphFetch {
-  /** What a reading's report to the brake says, if anything: `(warning, text)`. */
-  private[auth] def holdReport(usage: AppUsage, observed: Try[Option[java.time.Instant]]): Option[(Boolean, String)] = observed match {
+  /** One line of the log, at WARN or INFO. */
+  private[auth] final case class Notice(warning: Boolean, text: String) {
+    def writeTo(logger: play.api.Logger): Unit = if (warning) logger.warn(text) else logger.info(text)
+  }
+
+  /** What a reading's report to the brake says, if anything. */
+  private[auth] def holdReport(usage: AppUsage, observed: Try[Option[java.time.Instant]]): Option[Notice] = observed match {
     case Success(Some(until)) =>
-      Some(false -> s"Facebook sign-in: Facebook says ${usage.percent}% of the app's hourly allowance is spent — the fleet's re-scrapes wait until $until")
+      Some(Notice(warning = false, s"Facebook sign-in: Facebook says ${usage.percent}% of the app's hourly allowance is spent — the fleet's re-scrapes wait until $until"))
     case Success(None) => None
     case Failure(e)    =>
-      Some(true -> s"Facebook sign-in: could not hold the fleet's re-scrapes at ${usage.percent}% (${e.getClass.getSimpleName}: ${e.getMessage})")
+      Some(Notice(warning = true, s"Facebook sign-in: could not hold the fleet's re-scrapes at ${usage.percent}% (${e.getClass.getSimpleName}: ${e.getMessage})"))
   }
 }

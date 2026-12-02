@@ -19,25 +19,37 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
     DevMode.gate(environment) {
       val country   = readModels.resolve(request)
       val readModel = readModels(country)
-      readModel.dump() match {
-        case Some(dump) =>
-          implicit val c: models.City = models.City.all.head   // only for the shared debug navbar's city link
-          Ok(views.html.debugReadModel(dump, country, readModel.source, sameOrigin = readModels.countries.sizeIs > 1,
-            mirror = readModel.mirrorAge(clock.instant())))
-        // Not a smaller listing: that reads as films missing from the read model.
-        case None       => ServiceUnavailable(s"could not read the ${country.code} read model whole (${readModel.source})")
-      }
+      val dump      = readModel.dump()
+      DebugReadModelController.dumpReply(dump, country, readModel.source, sameOrigin = readModels.countries.sizeIs > 1,
+        mirror = readModel.mirrorAge(clock.instant()))
     }
   }
 
   /** ONE read-model film's screening docs, every field of every showtime. */
   def debugReadModelScreenings(id: String): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
-      readModels(readModels.resolve(request)).screeningsOf(id) match {
-        case Some(screenings) => Ok(views.html.debugReadModelScreenings(id, screenings))
-        // Not an empty list: that reads as "this film has no screenings".
-        case None             => ServiceUnavailable(s"could not read the screenings of $id")
-      }
+      DebugReadModelController.screeningsReply(id, readModels(readModels.resolve(request)).screeningsOf(id))
     }
   }
+}
+
+/** What the `/debug/readmodel` pages answer for what was read: pure, so the controller only reads and dispatches. */
+object DebugReadModelController {
+  import play.api.mvc.Results.*
+
+  /** The dump page, or a 503 when the read model could not be read whole. */
+  def dumpReply(dump: Option[ReadModelDump], country: models.Country, source: String, sameOrigin: Boolean,
+                mirror: Option[MirrorFreshness.Age]): Result =
+    dump.fold(
+      // Not a smaller listing: that reads as films missing from the read model.
+      ServiceUnavailable(s"could not read the ${country.code} read model whole ($source)")) { read =>
+      implicit val c: models.City = models.City.all.head   // only for the shared debug navbar's city link
+      Ok(views.html.debugReadModel(read, country, source, sameOrigin = sameOrigin, mirror = mirror))
+    }
+
+  /** One film's screenings page, or a 503 when they could not be read. */
+  def screeningsReply(id: String, screenings: Option[Seq[models.CityScreening]]): Result =
+    // Not an empty list: that reads as "this film has no screenings".
+    screenings.fold[Result](ServiceUnavailable(s"could not read the screenings of $id"))(read =>
+      Ok(views.html.debugReadModelScreenings(id, read)))
 }

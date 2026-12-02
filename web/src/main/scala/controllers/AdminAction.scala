@@ -24,8 +24,5 @@ class AdminAction(
     extends ActionBuilder[Request, AnyContent] {
 
   override def invokeBlock[A](request: Request[A], block: Request[A] => Future[Result]): Future[Result] =
-    Future.fromTry(AdminGate.admission(Try(SignedInUser(request, userLookup)), adminAllowlist.value)).flatMap {
-      case AdminGate.Admission.Admitted      => block(request)
-      case AdminGate.Admission.Denied(reply) => Future.successful(reply)
-    }
+    Future.fromTry(AdminGate.admission(Try(SignedInUser(request, userLookup)), adminAllowlist.value)).flatMap(AdminGate.answer(_)(block(request)))
 }

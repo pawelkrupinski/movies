@@ -73,10 +73,7 @@ object SignedInUser extends Logging {
    *  through [[answering]], so per-user and a 503 when the row could not be read.
    *  Every endpoint that acts for the signed-in visitor answers through this. */
   def forUser(request: RequestHeader, users: UserLookup)(answer: User => Result): Result =
-    answering(apply(request, users) match {
-      case None       => NotSignedIn
-      case Some(user) => answer(user)
-    })
+    answering(apply(request, users).fold(NotSignedIn)(answer))
 
   /** [[forUser]], by the user's id. */
   def forUserId(request: RequestHeader, users: UserLookup)(answer: String => Result): Result =

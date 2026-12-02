@@ -37,20 +37,45 @@ object ReviewLabelsCli {
 
   /** One command against `answers`, its report as text. */
   def run(answers: ReviewAnswers, args: List[String], sources: Map[models.Country, ReviewSource] = Map.empty,
-          labelsFile: Option[java.nio.file.Path] = None): String = args match {
-    case "import" :: path :: Nil =>
-      val parsed = ReviewImport.parse(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8))
-      importReport(parsed, answers.importAll(parsed))
-    case "export" :: rest =>
-      val path = rest.headOption.map(Paths.get(_)).orElse(labelsFile).getOrElse(noLabelsFile)
-      s"$path\n" + answers.exportTo(path, sources).render
-    case "queue" :: rest =>
-      val (top, first) = queueLimits(rest)
-      val judged  = new JudgedListings(LabelsTsv.read(labelsFile.getOrElse(noLabelsFile)))
-      val index   = new ReviewAnswers.Index(answers.current())
-      ReviewQueueReport.render(sources.toSeq.sortBy(_._1.code).map { case (c, s) => ReviewQueueReport.queued(c, s, judged, index) }, top, first)
-    case _ =>
-      "usage: ReviewLabelsCli import <answers.json> | export [identity-judgements.tsv] | queue [first per country] [first merged]"
+          labelsFile: Option[java.nio.file.Path] = None): String =
+    Command.parse(args).run(answers, sources, labelsFile)
+
+  /** One command line, parsed: what to do, before any of it is done. */
+  private[review] sealed trait Command {
+    def run(answers: ReviewAnswers, sources: Map[models.Country, ReviewSource], labelsFile: Option[java.nio.file.Path]): String
+  }
+
+  private[review] object Command {
+    final case class Import(path: String) extends Command {
+      def run(answers: ReviewAnswers, sources: Map[models.Country, ReviewSource], labelsFile: Option[java.nio.file.Path]): String = {
+        val parsed = ReviewImport.parse(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8))
+        importReport(parsed, answers.importAll(parsed))
+      }
+    }
+    final case class Export(path: Option[String]) extends Command {
+      def run(answers: ReviewAnswers, sources: Map[models.Country, ReviewSource], labelsFile: Option[java.nio.file.Path]): String = {
+        val target = path.map(Paths.get(_)).orElse(labelsFile).getOrElse(noLabelsFile)
+        s"$target\n" + answers.exportTo(target, sources).render
+      }
+    }
+    final case class Queue(top: Int, first: Int) extends Command {
+      def run(answers: ReviewAnswers, sources: Map[models.Country, ReviewSource], labelsFile: Option[java.nio.file.Path]): String = {
+        val judged = new JudgedListings(LabelsTsv.read(labelsFile.getOrElse(noLabelsFile)))
+        val index  = new ReviewAnswers.Index(answers.current())
+        ReviewQueueReport.render(sources.toSeq.sortBy(_._1.code).map { case (c, s) => ReviewQueueReport.queued(c, s, judged, index) }, top, first)
+      }
+    }
+    case object Usage extends Command {
+      def run(answers: ReviewAnswers, sources: Map[models.Country, ReviewSource], labelsFile: Option[java.nio.file.Path]): String =
+        "usage: ReviewLabelsCli import <answers.json> | export [identity-judgements.tsv] | queue [first per country] [first merged]"
+    }
+
+    def parse(args: List[String]): Command = args match {
+      case "import" :: path :: Nil => Import(path)
+      case "export" :: rest        => Export(rest.headOption)
+      case "queue" :: rest         => val (top, first) = queueLimits(rest); Queue(top, first)
+      case _                       => Usage
+    }
   }
 
   /** What an import said: the count added of those parsed, then each answer's contradiction warnings. */

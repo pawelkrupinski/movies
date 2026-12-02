@@ -2,6 +2,7 @@ package controllers
 
 import models.User
 import play.api.mvc.{Result, Results}
+import scala.concurrent.Future
 import scala.util.{Failure, Success, Try}
 
 /** [[AdminAction]]'s decision over the session lookup it has already run: let the request through or answer
@@ -11,6 +12,12 @@ object AdminGate {
   enum Admission {
     case Admitted
     case Denied(result: Result)
+  }
+
+  /** The reply to the request: `block`'s when admitted, the denial otherwise. */
+  def answer(admission: Admission)(block: => Future[Result]): Future[Result] = admission match {
+    case Admission.Admitted      => block
+    case Admission.Denied(reply) => Future.successful(reply)
   }
 
   /** Admitted for a signed-in user on the allowlist; 401 for nobody, 403 for somebody else, the per-user 503

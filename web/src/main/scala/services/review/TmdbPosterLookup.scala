@@ -2,6 +2,8 @@ package services.review
 
 import java.util.Locale
 
+import scala.util.{Failure, Success, Try}
+
 import play.api.libs.json.Json
 import services.identity.vocabulary.PosterAnswers
 
@@ -22,19 +24,25 @@ final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) {
 
   /** The film as TMDB names it in `language` — its title, year and poster — from the same read as its poster. */
   def film(tmdbId: Int, language: Locale): Option[Film] =
-    try found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })
-    catch { case scala.util.control.NonFatal(_) => None }
+    Try(found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })).toOption.flatten
 
   private def read(tmdbId: Int, tag: String): Option[Film] =
-    try {
-      val movie = Json.parse(http.get(s"https://api.themoviedb.org/3/movie/$tmdbId?language=$tag&api_key=${key.value}", key.authorization))
-      Some(Film((movie \ "title").asOpt[String].filter(_.nonEmpty),
-        (movie \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption),
-        (movie \ "poster_path").asOpt[String].map(PosterAnswers.FilmPosterBase + _)))
-    } catch { case e: tools.HttpStatusException if tools.HttpStatusException.isDurable(e.code) => None }
+    TmdbPosterLookup.answer(Try(http.get(s"https://api.themoviedb.org/3/movie/$tmdbId?language=$tag&api_key=${key.value}", key.authorization)))
 }
 
 object TmdbPosterLookup {
+  /** What TMDB's answer says of the film: its film, none for a durable refusal (the film is gone), the failure otherwise
+   *  (rethrown, so the lookup keeps nothing for a read that failed for the moment). */
+  private[review] def answer(body: Try[String]): Option[Film] = body match {
+    case Success(text) =>
+      val movie = Json.parse(text)
+      Some(Film((movie \ "title").asOpt[String].filter(_.nonEmpty),
+        (movie \ "release_date").asOpt[String].flatMap(_.take(4).toIntOption),
+        (movie \ "poster_path").asOpt[String].map(PosterAnswers.FilmPosterBase + _)))
+    case Failure(e: tools.HttpStatusException) if tools.HttpStatusException.isDurable(e.code) => None
+    case Failure(e)                                                                           => throw e
+  }
+
   final case class Film(title: Option[String], year: Option[Int], poster: Option[String]) {
     /** "Title (year)", as `identity-judgements.tsv` files a film's title. */
     def describe: Option[String] = title.map(t => t + year.fold("")(y => s" ($y)"))

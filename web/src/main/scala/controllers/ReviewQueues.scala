@@ -6,7 +6,7 @@ import scala.concurrent.duration.Duration
 import scala.concurrent.{Await, ExecutionContext, Future, blocking}
 import scala.util.Try
 
-import services.review.{JudgedListings, LabelRow, ReviewCard, ReviewCluster, ReviewSelection}
+import services.review.{JudgedListings, LabelRow, ReviewCard, ReviewCluster, ReviewPriority, ReviewSelection}
 
 /** The clusters each dev-only review queue selects ([[ReviewQueueController]]): the unmatched ranked by what an
  *  answer settles, those the resolver rated matchable and still left, and those it matched lately. */
@@ -19,10 +19,7 @@ final class ReviewQueues(reads: ReviewReads, labels: ReviewLabels, clock: Clock)
     val judged     = new JudgedListings(labelsRead._1)
     val (chosen, errors) = reads.chosenOf(reads.countriesOf(country), unmatchedOnly = false)(c =>
       ReviewSelection.queue(_, reads.sourceOf(c).served(), judged))
-    val ranked = chosen.sortBy { case (c, p) => (-p.score, -p.listings, c.title) }
-    val priorities = ranked.map { case (c, p) => c.id -> p }.toMap
-    Selected(ranked.map(_._1 -> None), errors, ReviewView.Controls.none, labelsRead,
-      card => card.withPriority(priorities.get(card.cluster.id)))
+    ReviewQueues.ranked(chosen, errors, labelsRead)
   }
 
   def matchable(country: Option[String], min: Double, basis: Option[String]): Selected = {
@@ -46,6 +43,15 @@ final class ReviewQueues(reads: ReviewReads, labels: ReviewLabels, clock: Clock)
 }
 
 object ReviewQueues {
+  /** The chosen clusters in the queue's order (most settled first), each card carrying its priority. */
+  private[controllers] def ranked(chosen: Seq[(ReviewCluster, ReviewPriority)], errors: Seq[String],
+                                  labelsRead: (Seq[LabelRow], Option[String])): Selected = {
+    val ordered    = chosen.sortBy { case (c, p) => (-p.score, -p.listings, c.title) }
+    val priorities = ordered.map { case (c, p) => c.id -> p }.toMap
+    Selected(ordered.map(_._1 -> None), errors, ReviewView.Controls.none, labelsRead,
+      card => card.withPriority(priorities.get(card.cluster.id)))
+  }
+
   /** What a queue selected, the reads that failed, the page's controls, the labels file as read, and what the page adds
    *  to each card. */
   final case class Selected(clusters: Seq[(ReviewCluster, Option[Instant])], errors: Seq[String], controls: ReviewView.Controls,

@@ -81,23 +81,27 @@ class DebugController(cc: ControllerComponents,
       // which the row read and the row details cap a title's year by
       val now = clock.instant()
       given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
-      stack.movieRepository.findById(models.FilmId(id)) match {
-        case Some(row) =>
-          // The per-source enrichment log, joined on the tmdbId-keyed rating key.
-          // Two bounded `_id in [...]` lookups (4 keys each), not the readers'
-          // full-collection reads — this runs per row-expand. Issued CONCURRENTLY:
-          // the reads are independent, and against a remote Mongo the round-trip
-          // is the whole cost (see `buildFrom`).
-          scala.util.Try(stack.attemptReport(row.record.tmdbId)) match {
-            case scala.util.Success(statuses) =>
-              Ok(views.html.debugDetails(row.title, row.year, row.record,
-                stack.movieRepository.normalizer, cinemaSourceUrls(), statuses, summon[services.evidence.LatestTitleYear], now))
-            // Not an empty report: that reads as "never attempted".
-            case scala.util.Failure(e) =>
-              ServiceUnavailable(s"could not read the enrichment log for this row: ${e.getMessage}")
-          }
-        case None      => NotFound("no such row")
-      }
+      // The per-source enrichment log, joined on the tmdbId-keyed rating key. Two bounded `_id in [...]` lookups
+      // (4 keys each), not the readers' full-collection reads — this runs per row-expand. Issued CONCURRENTLY: the
+      // reads are independent, and against a remote Mongo the round-trip is the whole cost (see `buildFrom`).
+      val row      = stack.movieRepository.findById(models.FilmId(id))
+      val attempts = row.map(r => scala.util.Try(stack.attemptReport(r.record.tmdbId)))
+      DebugController.detailsReply(row, attempts)((r, statuses) =>
+        views.html.debugDetails(r.title, r.year, r.record, stack.movieRepository.normalizer, cinemaSourceUrls(), statuses,
+          summon[services.evidence.LatestTitleYear], now))
     }
   }
+}
+
+object DebugController {
+  /** The details answer for what was read: the row's page, a 404 for no such row, or a 503 when its enrichment log
+   *  could not be read: not an empty report, which reads as "never attempted". */
+  def detailsReply(row: Option[StoredMovieRecord], attempts: Option[scala.util.Try[Seq[SourceAttemptStatus]]])(
+      page: (StoredMovieRecord, Seq[SourceAttemptStatus]) => play.twirl.api.Html): Result =
+    (row, attempts) match {
+      case (Some(r), Some(scala.util.Success(statuses))) => Results.Ok(page(r, statuses))
+      case (Some(_), Some(scala.util.Failure(e)))        =>
+        Results.ServiceUnavailable(s"could not read the enrichment log for this row: ${e.getMessage}")
+      case _                                             => Results.NotFound("no such row")
+    }
 }

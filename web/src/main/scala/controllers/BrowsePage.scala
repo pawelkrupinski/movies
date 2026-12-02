@@ -23,13 +23,8 @@ final class BrowsePage(
    *  caller's to render as the main listing. */
   def render(city: City, country: Option[String], director: Option[String], cast: Option[String], genre: Option[String],
              request: RequestHeader): Option[Result] = {
-    val all = movieControllerService.toSchedules(city)
-    (country, director, cast, genre) match {
-      case (Some(name), _, _, _) => Some(renderBrowse(city, name, all.filter(_.movie.countries.contains(name)), request))
-      case (_, Some(name), _, _) => Some(renderBrowse(city, name, all.filter(_.director.contains(name)),        request))
-      case (_, _, Some(name), _) => Some(renderBrowse(city, name, all.filter(_.cast.contains(name)),            request))
-      case (_, _, _, Some(name)) => Some(renderBrowse(city, name, all.filter(_.movie.genres.contains(name)),    request))
-      case _                     => None
+    BrowsePage.facet(country, director, cast, genre).map { case (name, keep) =>
+      renderBrowse(city, name, movieControllerService.toSchedules(city).filter(keep), request)
     }
   }
 
@@ -59,6 +54,15 @@ final class BrowsePage(
 }
 
 object BrowsePage {
+
+  /** The facet the request names, the first given (country, director, cast, genre, in that order): its name and which
+   *  films it keeps. */
+  def facet(country: Option[String], director: Option[String], cast: Option[String],
+            genre: Option[String]): Option[(String, FilmSchedule => Boolean)] =
+    country.map(name => name -> ((s: FilmSchedule) => s.movie.countries.contains(name)))
+      .orElse(director.map(name => name -> ((s: FilmSchedule) => s.director.contains(name))))
+      .orElse(cast.map(name => name -> ((s: FilmSchedule) => s.cast.contains(name))))
+      .orElse(genre.map(name => name -> ((s: FilmSchedule) => s.movie.genres.contains(name))))
 
   /** What the faceted browse pages tell a crawler about themselves.
    *

@@ -1,5 +1,7 @@
 package controllers
 
+import scala.util.{Failure, Success, Try}
+
 import play.api.Logging
 import play.api.mvc.*
 import services.users.UserRepository
@@ -54,12 +56,19 @@ class SessionController(
   }
 
   private def revokeEverySession(request: RequestHeader): Unit =
-    try SignedInUser(request, userRepository).foreach { user =>
-      if (userRepository.revokeSessions(user.id).isEmpty)
-        logger.warn(s"logout: sessions of ${user.id} could not be revoked; only this cookie is dropped")
-    } catch {
-      case SignedInUser.LookupFailed(exception) =>
-        logger.warn(s"logout: user unreadable, only this cookie is dropped: ${exception.getMessage}")
-    }
+    SessionController.revocationNote(Try(SignedInUser(request, userRepository).map(user =>
+      user.id -> userRepository.revokeSessions(user.id).isDefined))).foreach(logger.warn(_))
 
+}
+
+object SessionController {
+  /** The warning a logout owes for how its revocation went (`None` when nothing went wrong): `revoked` is the signed-in
+   *  user's id and whether the store revoked their sessions. A failure to read the user is the lookup's; any other
+   *  failure stays one. */
+  private[controllers] def revocationNote(revoked: Try[Option[(String, Boolean)]]): Option[String] = revoked match {
+    case Success(Some((id, false)))                       => Some(s"logout: sessions of $id could not be revoked; only this cookie is dropped")
+    case Failure(SignedInUser.LookupFailed(exception))    => Some(s"logout: user unreadable, only this cookie is dropped: ${exception.getMessage}")
+    case Failure(other)                                   => throw other
+    case Success(_)                                       => None
+  }
 }
