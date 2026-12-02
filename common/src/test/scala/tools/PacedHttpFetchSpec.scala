@@ -25,7 +25,7 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
       clock       = clock,
       // Sleeping IS the passage of time here: record it and advance the clock,
       // so a second call sees the state a real sleep would have left behind.
-      sleep       = ms => { slept += ms; clock.advanceMillis(ms) }
+      hostWait       = HostWait.parked(ms => { slept += ms; clock.advanceMillis(ms) })
     )
     (delegate, paced, slept, clock)
   }
@@ -40,7 +40,7 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
       delegate,
       intervalFor = PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace),
       clock       = clock,
-      sleep       = ms => { slept += ms; clock.advanceMillis(ms) }
+      hostWait       = HostWait.parked(ms => { slept += ms; clock.advanceMillis(ms) })
     )
     (delegate, paced, slept, clock)
   }
@@ -64,9 +64,21 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     val slept    = mutable.ListBuffer.empty[Long]
     // The clock never moves: every call queues behind the last, an hour of slots deep.
     val paced    = PacedHttpFetch.perProcess(delegate, _ => Some(10.minutes), new MutableClock(Instant.EPOCH),
-      sleep = ms => { slept += ms; () })
+      hostWait = HostWait.parked(ms => { slept += ms; () }))
     (1 to 7).foreach(_ => paced.get(Paced) shouldBe "body")
     slept.toList shouldBe (1 to 6).map(_ * 10.minutes.toMillis).toList
+  }
+
+  it should "turn a slot past a deferring caller's horizon back, untaken, naming when to come" in {
+    val delegate = new RequestLoggingHttpFetch(_ => "body")
+    val slept    = mutable.ListBuffer.empty[Long]
+    val paced    = PacedHttpFetch.perProcess(delegate, _ => Some(1.second), new MutableClock(Instant.EPOCH),
+      hostWait = HostWait.deferredPast(2.seconds, ms => { slept += ms; () }))
+    (1 to 3).foreach(_ => paced.get(Paced) shouldBe "body")     // slots at 0, +1 s, +2 s: within the horizon
+    val back = intercept[CircuitOpenException](paced.get(Paced))
+    back.openForMs shouldBe 3000L
+    intercept[CircuitOpenException](paced.get(Paced)).openForMs shouldBe 3000L   // the refused slot was not taken
+    slept.toList shouldBe List(1000L, 2000L)
   }
 
   it should "pace across DIFFERENT paths on the same host" in {

@@ -16,9 +16,10 @@ import play.api.Logging
  * lands. Pacing is global per host, not per thread, so it holds however many worker threads or `ParallelDetailFetch`
  * slots fan out onto the same origin — the property the burst-y `maxConcurrent` caps alone cannot give.
  *
- * Two shapes, one class, told apart only by their `pace` and `horizon`:
- *  - one process ([[PacedHttpFetch.perProcess]]: an [[InMemoryFleetHostPace]], no horizon) — the `HostPolicies`
- *    `minRequestInterval`, every slot waited for however far off. Wired INSIDE [[HostCircuitBreakerHttpFetch]], so a
+ * Two shapes, one class, told apart only by their `pace` and how a caller meets a slot (`hostWait`, [[HostWait]]):
+ *  - one process ([[PacedHttpFetch.perProcess]]: an [[InMemoryFleetHostPace]]) — the `HostPolicies`
+ *    `minRequestInterval`, each slot met as the chain's root chose: waited for however far off ([[HostWait.parked]]),
+ *    or, past a horizon, turned back as below ([[HostWait.deferredPast]]). Wired INSIDE [[HostCircuitBreakerHttpFetch]], so a
  *    fast-failed call neither takes nor waits for a slot, and inside [[ThrottledHttpFetch]], so a 429 gate still
  *    overrides the steady-state pace.
  *  - the whole fleet (a [[MongoFleetHostPace]], [[PacedHttpFetch.FleetHorizon]]) — a host every country's worker shares
@@ -31,8 +32,7 @@ import play.api.Logging
  * `paceName` is how the logs and a turned-back request name this pace.
  */
 final class PacedHttpFetch(delegate: HttpFetch, pace: FleetHostPace, intervalFor: String => Option[FiniteDuration],
-                           horizon: Duration, clock: java.time.Clock, sleep: Long => Unit = Thread.sleep,
-                           paceName: String = "the pace")
+                           hostWait: HostWait, clock: java.time.Clock, paceName: String = "the pace")
     extends ForwardingHttpFetch with Logging {
 
   private def hostOf(url: String): Option[String] = UrlHost.of(url)
@@ -41,10 +41,8 @@ final class PacedHttpFetch(delegate: HttpFetch, pace: FleetHostPace, intervalFor
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     for { interval <- intervalFor(url); host <- hostOf(url) } {
       val at = clock.instant()
-      pace.take(host, interval, horizon, at) match {
-        case Right(slot) =>
-          val waitMs = java.time.Duration.between(at, slot).toMillis
-          if (waitMs > 0) sleep(waitMs)
+      pace.take(host, interval, hostWait.horizon, at) match {
+        case Right(slot) => hostWait.await(host, java.time.Duration.between(at, slot).toMillis, s"$paceName for this host")
         case Left(next) =>
           throw new CircuitOpenException(host, java.time.Duration.between(at, next).toMillis.max(1L), Some(s"$paceName for this host"))
       }
@@ -68,10 +66,10 @@ object PacedHttpFetch {
   /** How far off a fleet slot is still waited for: further, and the request comes back later instead of holding its thread. */
   val FleetHorizon: FiniteDuration = 2.seconds
 
-  /** This process's own pace: its slots in memory, every one waited for however far off. */
+  /** This process's own pace: its slots in memory, each met as `hostWait` says. */
   def perProcess(delegate: HttpFetch, intervalFor: String => Option[FiniteDuration], clock: java.time.Clock,
-                 sleep: Long => Unit = Thread.sleep): PacedHttpFetch =
-    new PacedHttpFetch(delegate, new InMemoryFleetHostPace, intervalFor, Duration.Inf, clock, sleep)
+                 hostWait: HostWait): PacedHttpFetch =
+    new PacedHttpFetch(delegate, new InMemoryFleetHostPace, intervalFor, hostWait, clock)
 
   /** The pacing interval for `url`'s host, read off the one per-host policy table
    *  ([[HostPolicies]]) so a paced host is a DATA row like any

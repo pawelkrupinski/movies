@@ -23,6 +23,11 @@ trait TestWiring extends WorkerWiring {
    *  determinism specs compare whole records across arrival orders. */
   override lazy val clock: java.time.Clock = java.time.Clock.fixed(TestWiring.FixedInstant, java.time.ZoneOffset.UTC)
 
+  /** Every chain PARKS for a host's pause, the enrich chain too: on the pinned clock a pause never ends, so a
+   *  deferring chain would turn back each request after a recorded 429 that production retries once the pause is
+   *  out, and a run's answers would hang on when a 429 came. A harness has no task pool to keep free. */
+  override protected def hostWaitFor(phase: String): HostWait = HostWait.parked(pacingSleep)
+
   // Scrape every city in tests, independent of any KINOWO_SCRAPE_CITIES the
   // local/CI env might set, so the recorded fixtures and the coverage spec
   // always see the full catalogue. (Production defaults to its country's own

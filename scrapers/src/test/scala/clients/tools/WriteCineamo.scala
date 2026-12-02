@@ -2,7 +2,7 @@ package clients.tools
 
 import models.GermanCinema
 import services.cinemas.common.CineamoClient
-import tools.{PacedHttpFetch, RealHttpFetch}
+import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 
 import java.time.{Clock, LocalDate}
 import scala.concurrent.duration._
@@ -24,7 +24,7 @@ object WriteCineamo {
 
   def main(args: Array[String]): Unit = {
     val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteCineamo <yyyy-MM-dd>")))
-    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(300.millis), Clock.systemUTC())
+    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(300.millis), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
     val fetch = new RecordMissingFetch("cineamo", Set("cineamo.com"), live)
     Venues.foreach { case (name, id) =>
       val movies = new CineamoClient(fetch, id, new GermanCinema(name, name), today = today).fetch()

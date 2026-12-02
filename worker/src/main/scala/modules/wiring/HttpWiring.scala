@@ -4,7 +4,7 @@ import clients.{HttpTmdbClient, TmdbClient}
 import services.MonitoringHttpFetch
 import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, LetterboxdIdResolver, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
 import services.metrics.worker.WorkerHttpMetrics
-import tools.{CircuitBreakerMeter, CountingHttpFetch, FleetHostPace, HostCircuitBreakerHttpFetch, HttpFetch, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
+import tools.{CircuitBreakerMeter, CountingHttpFetch, FleetHostPace, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
 
 /** The two phase-labelled HTTP chains over ONE wire leaf, and the third-party
  *  metadata / rating / resolution clients that draw from the `enrich` one.
@@ -51,6 +51,8 @@ trait HttpWiring { self: WorkerWiring =>
   // independent per-host 429-gate / circuit-breaker state, which is fine: their
   // host sets are disjoint (cinema sites vs metadata APIs) bar Filmweb, whose
   // rating client and fallback-scraper client legitimately live on opposite phases.
+  // They differ too in how a caller meets a host's pause (`hostWaitFor`): the scrape chain's callers park, the
+  // enrich chain's come back later.
   // The TLS context (default CAs + the bundled Certum roots, see TlsTrust) every
   // client this wiring builds handshakes with — one per wiring, so they share its
   // session cache.
@@ -65,7 +67,7 @@ trait HttpWiring { self: WorkerWiring =>
     new MonitoringHttpFetch(
       HttpWiring.pacedWire(
         new CountingHttpFetch(sharedRealHttpLeaf, workerMetrics.httpMetrics.recorderFor(country.code, phase)),
-        configuration, pacingFleet, pacingClock, pacingSleep, workerMetrics.httpBreakers.meterFor(country.code, phase),
+        configuration, pacingFleet, pacingClock, pacingSleep, hostWaitFor(phase), workerMetrics.httpBreakers.meterFor(country.code, phase),
         breakerListener(phase), breakerMemory(phase)),
       uptimeMonitor, cinemaScraperCatalog.scrapeHosts)
 
@@ -83,7 +85,19 @@ trait HttpWiring { self: WorkerWiring =>
   /** How the chain's pacing layers wait out a host's slot. A real wait wherever a request can go
    *  out; a wiring whose leaf never sends one (a hermetic replay) keeps every pacing decision and
    *  skips only the wait. */
-  protected def pacingSleep: Long => Unit = Thread.sleep
+  protected def pacingSleep: Long => Unit = tools.Sleep.inMillis(sleep)
+
+  /** How the `phase` chain's callers meet a host's pause -- its 429 gate, its per-process pace ([[HostWait]]):
+   *  - `scrape`: PARKED. Its callers are scrapes mid-way through a listing, each on a virtual thread
+   *    (`adaptiveTimeoutExecutor`, `ParallelDetailFetch`) under the scrape's own budget, which already bounds what a
+   *    pause costs; turned back half-way, a listing would be cut short of the pages it had still to read.
+   *  - `enrich`: DEFERRED past [[PacedHttpFetch.FleetHorizon]], as the fleet pace already is. Its callers are queue
+   *    tasks on the pool's few platform threads (`TaskWorker`) and the identity model's bounded pools; a wait of seconds
+   *    is waited out, a longer pause comes back as a [[tools.CircuitOpenException]] naming when, and the task defers to
+   *    then (`TaskSettlement`) while the pool runs every other task. */
+  protected def hostWaitFor(phase: String): HostWait =
+    if (phase == WorkerHttpMetrics.Phase.Scrape) HostWait.parked(pacingSleep)
+    else HostWait.deferredPast(PacedHttpFetch.FleetHorizon, pacingSleep)
 
   /** The time the chain's pacers, 429 gate and breaker measure their slots and windows in: the
    *  time requests actually go out in. The wiring's own clock in production; a harness whose
@@ -165,7 +179,7 @@ object HttpWiring {
    *  with no worker around it (a convergence leg's `FillMissingFixtures`) is this over the bare one, so
    *  it asks every host exactly as politely as the worker does. */
   def pacedWire(leaf: HttpFetch, configuration: settings.ProcessConfiguration, fleetHostPace: FleetHostPace,
-                clock: java.time.Clock, sleep: Long => Unit,
+                clock: java.time.Clock, sleep: Long => Unit, hostWait: HostWait,
                 breakerMeter: CircuitBreakerMeter = CircuitBreakerMeter.noop,
                 breakerListener: (String, HostCircuitBreakerHttpFetch.Transition) => Unit = (_, _) => (),
                 breakerMemory: UnrecoveredHosts = UnrecoveredHosts.none): HttpFetch = {
@@ -175,11 +189,11 @@ object HttpWiring {
         // a timeout, a lost connection or a server error asked again on the spot, each try through the breaker
         new RetryingHttpFetch(
           new HostCircuitBreakerHttpFetch(
-            PacedHttpFetch.perProcess(leaf, pace, clock = clock, sleep = sleep),
+            PacedHttpFetch.perProcess(leaf, pace, clock = clock, hostWait = hostWait),
             meter = breakerMeter, clock = clock, onTransition = breakerListener, remembered = breakerMemory),
           sleep),
-        paceFor = pace, clock = clock, sleep = sleep),
+        paceFor = pace, clock = clock, hostWait = hostWait),
       fleetHostPace, PacedHttpFetch.configuredFleetInterval(configuration.hostPace),
-      PacedHttpFetch.FleetHorizon, clock, sleep = sleep, paceName = "the fleet's pace")
+      HostWait.deferredPast(PacedHttpFetch.FleetHorizon, sleep), clock, paceName = "the fleet's pace")
   }
 }

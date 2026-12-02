@@ -100,6 +100,35 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.claim("w1", 1.minute, until).map(_.dedupKey) shouldBe Some("imdb|x")             // claimable the moment it lifts
   }
 
+  // A host paused by its 429 gate, met by the enrich chain's deferring wait (`HostWait.deferredPast`): every queue task
+  // that asks it comes back at the pause's end, its attempt given back, and no pool thread waits the pause out.
+  it should "defer every task asking a paused host to the pause's end, parking no thread" in {
+    val q      = new InMemoryTaskQueue
+    val slept  = new java.util.concurrent.ConcurrentLinkedQueue[Long]()
+    val asked  = new AtomicInteger
+    val wire   = new tools.HttpFetch {
+      def get(url: String): String = { asked.incrementAndGet(); throw new tools.HttpStatusException(429, "GET", url, Some(30.seconds)) }
+      def post(url: String, body: String, contentType: String): String = get(url)
+    }
+    val throttle = new tools.ThrottledHttpFetch(wire, jitterMillis = () => 0, clock = specClock,
+      hostWait = tools.HostWait.deferredPast(2.seconds, ms => { slept.add(ms); () }))
+    val rating = new TaskHandler {
+      val taskType = ImdbRating
+      def handle(task: Task): HandlerOutcome = { throttle.get(s"https://api.themoviedb.org/3/movie/${task.dedupKey}"); HandlerOutcome.Done }
+    }
+    Seq("1", "2").foreach(id => q.enqueue(ImdbRating, id, submittedAt = t0))
+    val w = worker(q, Seq(rating))
+    w.claimAndRun("w0") shouldBe PollResult.Returned      // the 429 pauses the host for 30 s; this task defers to then
+    w.claimAndRun("w1") shouldBe PollResult.Returned      // the next task meets the same pause, unsent
+    asked.get shouldBe 1
+    slept shouldBe empty
+    val pausedUntil = specClock.instant().plusSeconds(30)
+    q.claim("w2", 1.minute, pausedUntil.minusMillis(1)) shouldBe None
+    val back = Seq(q.claim("w2", 1.minute, pausedUntil), q.claim("w3", 1.minute, pausedUntil)).flatten
+    back.map(_.dedupKey).sorted shouldBe Seq("1", "2")
+    back.map(_.attempts) shouldBe Seq(1, 1)               // neither deferral was charged an attempt
+  }
+
   it should "hold a Deferred task no longer than the backoff cap, however far off its instant" in {
     // The named instant is a hint: one six hours out (a breaker misconfigured, a bug)
     // would otherwise park the task past every point the pool retries a real failure.

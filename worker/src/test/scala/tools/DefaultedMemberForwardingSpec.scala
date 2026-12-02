@@ -45,8 +45,8 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
     // One class per classes directory a decorator may live in: http, common, the scrapers, the worker.
     anchors = Seq(classOf[HttpFetch], classOf[PacedHttpFetch], classOf[services.cinemas.CinemaScraperCatalog], classOf[services.lookupfill.LookupFillLiveFetch]),
     factories = Map(
-      classOf[PacedHttpFetch]              -> ((d: HttpFetch) => PacedHttpFetch.perProcess(d, intervalFor = _ => None, clock = SpecClock.Pinned)),
-      classOf[ThrottledHttpFetch]          -> ((d: HttpFetch) => new ThrottledHttpFetch(d, clock = SpecClock.Pinned)),
+      classOf[PacedHttpFetch]              -> ((d: HttpFetch) => PacedHttpFetch.perProcess(d, intervalFor = _ => None, clock = SpecClock.Pinned, hostWait = HostWait.parked(_ => ()))),
+      classOf[ThrottledHttpFetch]          -> ((d: HttpFetch) => new ThrottledHttpFetch(d, clock = SpecClock.Pinned, hostWait = HostWait.parked(_ => ()))),
       classOf[HostCircuitBreakerHttpFetch] -> ((d: HttpFetch) => new HostCircuitBreakerHttpFetch(d, clock = SpecClock.Pinned)),
       classOf[MemoizedHttpFetch]           -> ((d: HttpFetch) => new MemoizedHttpFetch(d)),
       classOf[CachingDetailFetch]          -> ((d: HttpFetch) => new CachingDetailFetch(d)),

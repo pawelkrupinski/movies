@@ -41,9 +41,6 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
   private val Scoped =
     "a scoped pool: built, used and shut inside one call (a fan-out that returns when its work is done), so there is " +
       "nothing long-lived for a root to own"
-  private val SleepSeamDefault =
-    "the default of a `sleep: Long => Unit` seam the class already takes; every spec passes its own, and the roots pass " +
-      "theirs where they build it"
   private val Workstream =
     "TODO(executor-backlog): its constructor is being reshaped by a parallel workstream; take `threadPools` once that lands"
 
@@ -61,8 +58,6 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
       (Workstream + " (the debounce's scheduler, built inside MovieChangeStream, in MongoMovieChangeFeed, the repository workstream's)"),
     ("common/src/main/scala/services/movies/ChangeStreamReopen.scala", Rule.PoolBuilt)             ->
       (Workstream + " (built inside TaskInsertStream, the task-queue workstream's)"),
-    ("common/src/main/scala/tools/PacedHttpFetch.scala", Rule.ThreadSleep)                         -> SleepSeamDefault,
-    ("worker/src/main/scala/tools/ThrottledHttpFetch.scala", Rule.ThreadSleep)                     -> SleepSeamDefault
   )
 
   private def exempt(file: String, source: String): Boolean =

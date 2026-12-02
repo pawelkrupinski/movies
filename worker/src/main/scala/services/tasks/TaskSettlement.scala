@@ -103,6 +103,12 @@ object TaskSettlement {
       case Success(Deferred(err, notBefore)) =>
         Settled.Release(err, Some(notBefore.fold(backoffUntil(task.attempts, now))(capped(_, now))), refundAttempt = true,
           Outcome.Deferred)
+      // The task's host turned it back unsent -- its breaker open, or a pause (the 429 gate, a pace) past what the
+      // caller waits for (`tools.HostWait`): deferred as `Deferred` is, to when the host takes requests again, its
+      // attempt given back. Nothing was attempted, so nothing is owed a backoff.
+      case Failure(HostDownDeferrals.HostDown(open)) =>
+        Settled.Release(Some(open.getMessage), Some(capped(now.plusMillis(open.openForMs), now)), refundAttempt = true,
+          Outcome.Deferred)
       case Failure(exception) if TaskWorker.isDeterministic(exception) =>
         Settled.Complete(Outcome.Permanent, chained = false,
           Seq(s"Task ${task.taskType.name}/${task.dedupKey} failed permanently on attempt ${task.attempts} — " +

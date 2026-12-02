@@ -41,9 +41,13 @@ import play.api.Logging
  * A rate limit must arrive TYPED: a `FallbackHttpFetch` below rethrows it
  * rather than its composite failure.
  *
+ * How a caller meets the pause is `hostWait`'s ([[HostWait]], the composition root's choice for the chain): parked for it,
+ * or -- past the horizon -- turned back at once with a [[CircuitOpenException]] naming `pausedUntil`, so a queue task
+ * defers to that instant instead of holding a pool thread for the pause. The pause holds for every caller either way.
+ *
  * The async path delegates directly — every TMDB call is synchronous
  * (`TmdbClient` uses `get`); `getAsync` is the cinema-scrape fan-out, not a
- * rate-limited path. `now`/`sleep`/`jitterMillis` are injectable for tests.
+ * rate-limited path. `clock`/`hostWait`/`jitterMillis` are injectable for tests.
  */
 class ThrottledHttpFetch(
   delegate:     HttpFetch,
@@ -63,7 +67,7 @@ class ThrottledHttpFetch(
   maxPause:     FiniteDuration = 60.seconds,
   jitterMillis: () => Long     = () => (scala.util.Random.nextDouble() * 250).toLong,
   clock:          java.time.Clock,
-  sleep:        Long => Unit   = Thread.sleep,
+  hostWait:     HostWait,
   summaryInterval: FiniteDuration = 5.minutes,
   // Where the pace-report goes. Defaults to this class's logger; injected in
   // tests so the summary can be asserted on as data instead of scraped out of
@@ -112,11 +116,10 @@ class ThrottledHttpFetch(
     ()
   }
 
-  /** Park until this host's gate elapses, plus a little jitter so the fleet
-   *  doesn't resume in lockstep and immediately re-trip the limit. */
+  /** Wait out this host's gate, plus a little jitter so the fleet doesn't resume in lockstep and immediately re-trip
+   *  the limit -- or, past `hostWait`'s horizon, come back at `pausedUntil` ([[HostWait]]). */
   private def awaitGate(host: String): Unit = Option(pausedUntil.get(host)).foreach { until =>
-    val waitMs = java.time.Duration.between(clock.instant(), until).toMillis + jitterMillis()
-    if (waitMs > 0) sleep(waitMs)
+    hostWait.await(host, java.time.Duration.between(clock.instant(), until).toMillis + jitterMillis(), "the 429 gate for this host")
   }
 
   /** Overload signals OTHER than 429 — the host saying "too much" without saying

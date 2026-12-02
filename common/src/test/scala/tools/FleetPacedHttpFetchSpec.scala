@@ -20,7 +20,7 @@ class FleetPacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     }
     /** One country's worker's fetch: its own decorator, the fleet's one pace. */
     def worker(): PacedHttpFetch = new PacedHttpFetch(leaf, pace,
-      url => Option.when(url.contains("wikidata"))(500.millis), horizon = 2.seconds, clock = clock, sleep = ms => { slept += ms; () })
+      url => Option.when(url.contains("wikidata"))(500.millis), HostWait.deferredPast(2.seconds, ms => { slept += ms; () }), clock = clock)
   }
   private val wikidata = "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1"
 

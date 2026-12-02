@@ -192,7 +192,7 @@ object WhatIfResolve {
         val key  = configuration.tmdbApiKey.getOrElse(sys.error("--answers live: no TMDB_API_KEY (secrets run movies TMDB_API_KEY -- ...)"))
         val dir  = Path.of(opt("--answers-dir").getOrElse(sys.error("--answers live needs --answers-dir DIR (the local what-if store)")))
         val wire = modules.wiring.HttpWiring.pacedWire(new tools.RealHttpFetch(tls = tools.TlsTrust.newContext()), configuration,
-          new tools.InMemoryFleetHostPace, clock, Thread.sleep)
+          new tools.InMemoryFleetHostPace, clock, tools.Sleep.BlockingMillis, tools.HostWait.parked(tools.Sleep.BlockingMillis))
         WhatIfAnswers.live(_, dir.resolve(country.code), wire, key, country, clock)
       case other => sys.error(s"--answers $other: offline, cached or live")
     }

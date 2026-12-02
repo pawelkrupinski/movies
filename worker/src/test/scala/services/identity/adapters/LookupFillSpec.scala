@@ -248,7 +248,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val interval = 1000L
     val clock    = new tools.MutableClock(Instant.EPOCH)
     def at       = clock.millis()
-    val pacer    = PacedHttpFetch.perProcess(new ConstantHttpFetch("{}"), _ => Some(interval.millis), clock = clock, sleep = ms => clock.advanceMillis(ms))
+    val pacer    = PacedHttpFetch.perProcess(new ConstantHttpFetch("{}"), _ => Some(interval.millis), clock = clock, hostWait = tools.HostWait.parked(ms => clock.advanceMillis(ms)))
     val rate     = IdentityLookupFillRate(6)   // one every 10 s
     val budget   = new LookupFillBudget(rate.allowanceOver(10.minutes), rate.pace, _ => ())
     val live     = new LookupFillLiveFetch(pacer, budget)

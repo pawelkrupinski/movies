@@ -37,9 +37,25 @@ class FilmwebDiffDetailSpec extends AnyFlatSpec with Matchers {
     FilmwebDiff.perFilmDetail(Map.empty, Map.empty) shouldBe "  (no screenings in window on either side)"
   }
 
-  "filmwebPauseMillis" should "not wait before the first cinema, and wait longer once 3 Filmweb fetches in a row failed" in {
-    FilmwebDiff.filmwebPauseMillis(0, 5) shouldBe 0L
-    FilmwebDiff.filmwebPauseMillis(1, 2) shouldBe 1500L
-    FilmwebDiff.filmwebPauseMillis(4, 3) shouldBe 8000L
+  "filmwebInterval" should "space Filmweb's requests 1.5 s apart, and 8 s once 3 cinemas' fetches in a row failed" in {
+    FilmwebDiff.filmwebInterval(2).toMillis shouldBe 1500L
+    FilmwebDiff.filmwebInterval(3).toMillis shouldBe 8000L
+  }
+
+  "Filmweb's pace" should "wait nothing before the first request, then pace only Filmweb's host, slower after failures" in {
+    val clock = new tools.MutableClock(java.time.Instant.EPOCH)
+    val waits = scala.collection.mutable.Buffer.empty[Long]
+    val pace  = new FilmwebDiff.FilmwebPace
+    val paced = tools.PacedHttpFetch.perProcess(new clients.tools.ConstantHttpFetch("{}"), pace.intervalFor, clock,
+      tools.HostWait.parked(ms => { waits += ms; clock.advanceMillis(ms) }))
+    val api   = "https://www.filmweb.pl/api/v1/cinema/1/seances"
+    paced.get(api); paced.get("https://bok.waw.pl/repertuar"); paced.get(api)
+    waits.toSeq shouldBe Seq(1500L)                     // the first at once, the other host unpaced
+    (1 to 3).foreach(_ => pace.fetched(succeeded = false))
+    paced.get(api); paced.get(api)
+    waits.toSeq shouldBe Seq(1500L, 1500L, 8000L)       // the slot after the third failure is 8 s off
+    pace.fetched(succeeded = true)
+    paced.get(api); paced.get(api)
+    waits.toSeq shouldBe Seq(1500L, 1500L, 8000L, 8000L, 1500L)
   }
 }

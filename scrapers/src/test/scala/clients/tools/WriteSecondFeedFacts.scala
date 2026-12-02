@@ -2,7 +2,7 @@ package clients.tools
 
 import models.GermanCinema
 import services.cinemas.common.{CineamoClient, KinoheldClient, KinoheldVenue}
-import tools.{PacedHttpFetch, RealHttpFetch}
+import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 
 import java.time.{Clock, LocalDate}
 import scala.concurrent.duration._
@@ -32,7 +32,7 @@ object WriteSecondFeedFacts {
 
   def main(args: Array[String]): Unit = {
     val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteSecondFeedFacts <yyyy-MM-dd>")))
-    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(500.millis), Clock.systemUTC())
+    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(500.millis), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
     val fetch = new RecordMissingFetch(Dir, Set("cineamo.com", "kinoheld.de"), live)
     Venues.foreach { case (name, cineamo, kinoheld) =>
       val cinema = new GermanCinema(name, name)

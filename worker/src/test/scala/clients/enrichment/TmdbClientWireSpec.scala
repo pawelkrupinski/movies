@@ -34,7 +34,7 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
   private def client(wire: HttpFetch) = {
     val clock = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
     val chain = HttpWiring.pacedWire(wire, new settings.ProcessConfiguration(tools.Env.of()), new InMemoryFleetHostPace,
-      clock, ms => clock.advanceMillis(ms))
+      clock, ms => clock.advanceMillis(ms), tools.HostWait.parked(ms => clock.advanceMillis(ms)))
     new HttpTmdbClient(chain, apiKey = Some(settings.TmdbApiKey("test-key")))
   }
 

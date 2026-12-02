@@ -22,22 +22,30 @@ final class HostDownDeferrals(clock: Clock) extends Logging {
   private val saidUntil = new ConcurrentHashMap[String, Instant]()
 
   /** The deferral `failure` calls for, when it is a host down; `label` names the task in what is logged. */
-  def deferral(failure: Exception, label: String): Option[HandlerOutcome] = hostDown(failure).map { open =>
+  def deferral(failure: Exception, label: String): Option[HandlerOutcome] = HostDownDeferrals.hostDown(failure).map { open =>
     val now       = clock.instant()
     val notBefore = now.plusMillis(open.openForMs)
     say(open.host, now, notBefore, s"$label deferred: ${open.getMessage}")
     HandlerOutcome.Deferred(Some(open.getMessage), Some(notBefore))
   }
 
-  /** The block to wait out, when the task's host is down: its breaker open, bare or behind every egress route. */
-  private def hostDown(e: Exception): Option[CircuitOpenException] = e match {
-    case open: CircuitOpenException => Some(open)
-    case other                      => AllBackendsFailedException.hostDown(other)
-  }
-
   private def say(host: String, now: Instant, notBefore: Instant, line: String): Unit = {
     val said = saidUntil.get(host)
     if (said == null || !now.isBefore(said)) { saidUntil.put(host, notBefore); logger.info(line) }
     else logger.debug(line)
+  }
+}
+
+object HostDownDeferrals {
+  /** The block to wait out, when the task's host is down or paused: its breaker open, its pause past the caller's
+   *  horizon (`tools.HostWait`), bare or behind every egress route. */
+  def hostDown(e: Throwable): Option[CircuitOpenException] = e match {
+    case open: CircuitOpenException => Some(open)
+    case other                      => AllBackendsFailedException.hostDown(other)
+  }
+
+  /** [[hostDown]] as a pattern: `case Failure(HostDown(open)) =>`. */
+  object HostDown {
+    def unapply(e: Throwable): Option[CircuitOpenException] = hostDown(e)
   }
 }

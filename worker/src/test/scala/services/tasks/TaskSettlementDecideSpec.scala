@@ -51,6 +51,20 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
       Settled.Release(None, Some(now.plusMillis(TaskWorker.retryBackoffFor(3).toMillis)), refundAttempt = true, Outcome.Deferred)
   }
 
+  "A host that turned the task back unsent" should "defer it to when the host takes requests again, refunding the attempt" in {
+    // A paused host (its 429 gate past the caller's horizon) or an open breaker: the task never reached the wire, so it
+    // comes back when the host does -- even on its last attempt, never exhausted by a pause.
+    val paused = new tools.CircuitOpenException("api.themoviedb.org", 30000L, Some("the 429 gate for this host"))
+    decide(Failure(paused), attempts = 3) shouldBe
+      Settled.Release(Some(paused.getMessage), Some(now.plusSeconds(30)), refundAttempt = true, Outcome.Deferred)
+    val behindEveryRoute = new tools.AllBackendsFailedException("all down", List("proxy", "direct"),
+      List(new java.io.IOException("proxy refused"), paused))
+    decide(Failure(behindEveryRoute)) shouldBe
+      Settled.Release(Some(paused.getMessage), Some(now.plusSeconds(30)), refundAttempt = true, Outcome.Deferred)
+    decide(Failure(new tools.CircuitOpenException("h", 86400000L))).asInstanceOf[Settled.Release].notBefore shouldBe
+      Some(now.plusMillis(TaskWorker.MaxBackoff.toMillis))
+  }
+
   "A deterministic failure" should "complete the task as permanent, without the chain hook" in {
     decide(Failure(new IllegalArgumentException("bad payload"))) shouldBe
       Settled.Complete(Outcome.Permanent, chained = false,

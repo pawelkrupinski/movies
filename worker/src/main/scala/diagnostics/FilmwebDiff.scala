@@ -5,7 +5,7 @@ package diagnostics
 import java.io.PrintWriter
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.concurrent.duration.Duration
+import scala.concurrent.duration.*
 import scala.concurrent.{Await, Future}
 import scala.util.{Failure, Success, Try}
 
@@ -141,7 +141,7 @@ object FilmwebDiff {
    *  sides with. */
   private final case class Run(options: Options, clock: java.time.Clock, now: LocalDateTime, http: HttpFetch,
                                titles: services.titles.TitleNormalizer, catalog: CinemaScraperCatalog,
-                               commit: String, report: Report) {
+                               commit: String, report: Report, filmweb: HttpFetch, filmwebPace: FilmwebPace) {
     def today: LocalDate     = now.toLocalDate
     def windowEnd: Option[LocalDate] = options.daysAhead.map(days => today.plusDays(days.toLong))
     def emit(line: String): Unit = report.emit(line)
@@ -198,7 +198,10 @@ object FilmwebDiff {
     val shards  = ResidentialShards.fromCredentials(process.proxyUser, process.proxyPassword, TlsTrust.newContext())
     val catalog = new CinemaScraperCatalog(http, venueClock = models.VenueClock.fixedOn(now.toLocalDate), clock = clock,
       titles = titles, proxyShards = shards)
-    Run(options, clock, now, http, titles, catalog, process.githubCommit.value, new Report)
+    // Filmweb's side, one request at a time on its pace ([[FilmwebPace]]), each waited out on the process's one sleep.
+    val filmwebPace = new FilmwebPace
+    val filmweb = tools.PacedHttpFetch.perProcess(http, filmwebPace.intervalFor, clock, tools.HostWait.parked(tools.Sleep.BlockingMillis))
+    Run(options, clock, now, http, titles, catalog, process.githubCommit.value, new Report, filmweb, filmwebPace)
   }
 
   /** Both sides of every cinema with a resolved Filmweb id, in city order, diffed. */
@@ -221,22 +224,30 @@ object FilmwebDiff {
     emit(s"Pre-fetching our side for ${ourScrapers.size} cinema(s) (≤$OurFetchWorkers at once)…")
     val ourResults: Map[Cinema, Try[Seq[CinemaMovie]]] = fetchOursInParallel(ourScrapers)
 
-    var consecutiveFwFailures = 0
-    ourScrapers.zipWithIndex.map { case (scraper, i) =>
-      Thread.sleep(filmwebPauseMillis(i, consecutiveFwFailures))
+    ourScrapers.map { scraper =>
       val cinema = scraper.cinema
       emit(s"… ${cinema.displayName}")
-      val fwTry = Try(new FilmwebShowtimesClient(run.http, fwIdByCinema(cinema), cinema).fetch())
-      consecutiveFwFailures = if (fwTry.isFailure) consecutiveFwFailures + 1 else 0
+      val fwTry = Try(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
+      run.filmwebPace.fetched(fwTry.isSuccess)
       val r = resolutionByCinema(cinema)
       diffFor(cinema, r.filmwebId, r.source, ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
     }
   }
 
-  /** The pause before the `index`th Filmweb fetch: none before the first, and a longer one once 3 in a row failed —
+  /** Filmweb's interval between two of its requests: 1.5 s, and 8 s once 3 cinemas' fetches in a row failed —
    *  Filmweb soft-blocks a caller it finds aggressive by holding its sockets open. */
-  private[diagnostics] def filmwebPauseMillis(index: Int, consecutiveFailures: Int): Long =
-    if (index == 0) 0L else if (consecutiveFailures >= 3) 8000L else 1500L
+  private[diagnostics] def filmwebInterval(consecutiveFailures: Int): FiniteDuration =
+    if (consecutiveFailures >= 3) 8.seconds else 1500.millis
+
+  /** The run's pace for Filmweb's host ([[filmwebInterval]] after the failures so far), every other host unpaced; told of
+   *  each cinema's fetch as it ends. Read by the pacer's thread and told by the run's: its one count is atomic. */
+  private[diagnostics] final class FilmwebPace {
+    private val consecutiveFailures = new java.util.concurrent.atomic.AtomicInteger
+    def intervalFor(url: String): Option[FiniteDuration] =
+      Option.when(tools.UrlHost.of(url).exists(_.endsWith("filmweb.pl")))(filmwebInterval(consecutiveFailures.get))
+    def fetched(succeeded: Boolean): Unit =
+      if (succeeded) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
+  }
 
   private def emitSummaryAndDetail(run: Run, diffs: Seq[CinemaDiff]): Unit = {
     import run.emit

@@ -33,7 +33,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val slept    = mutable.ListBuffer.empty[Long]
     val throttle = new ThrottledHttpFetch(
       delegate, maxAttempts = maxAttempts,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), sleep = ms => { slept += ms; () })
+      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     (delegate, throttle, slept)
   }
 
@@ -76,6 +76,31 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     delegate.queue(Filmweb, () => "okb")
     throttle.get(Filmweb) shouldBe "okb"
     slept shouldBe empty
+  }
+
+  // The enrich chain's callers are queue tasks on the pool's few platform threads: a pause past the horizon turns each
+  // call back at once, naming when the pause ends, so the task defers to then; the pause still holds for every caller.
+  "A deferring caller" should "come back at pausedUntil instead of parking, the pause holding for every caller" in {
+    val delegate = new ScriptedFetch
+    val slept    = mutable.ListBuffer.empty[Long]
+    val clock    = new MutableClock(Instant.EPOCH)
+    val throttle = new ThrottledHttpFetch(delegate, jitterMillis = () => 0, clock = clock,
+      hostWait = HostWait.deferredPast(2.seconds, ms => { slept += ms; () }))
+    delegate.queue(Tmdb, http429(Some(30.seconds)), () => "ok")
+
+    val first = intercept[CircuitOpenException](throttle.get(Tmdb))      // the 429 sets the gate; no retry parks for it
+    (first.host, first.openForMs) shouldBe (("api.themoviedb.org", 30000L))
+    clock.advanceMillis(10000)
+    delegate.queue(Tmdb2, () => "never asked")
+    intercept[CircuitOpenException](throttle.get(Tmdb2)).openForMs shouldBe 20000L   // another caller: the same pause
+    slept shouldBe empty                                                              // no thread parked
+
+    throttle.get(Filmweb) shouldBe "default"                                          // another host: no pause
+    clock.advanceMillis(19000)                                                        // 1 s left: within the horizon
+    throttle.get(Tmdb) shouldBe "ok"
+    slept.toList shouldBe List(1000L)
+    delegate.queue(Tmdb2, () => "asked")
+    throttle.get(Tmdb2) shouldBe "asked"                                              // the turned-back call was never sent
   }
 
   it should "pause the host after a 503 so an overloaded upstream gets back-pressure" in {
@@ -145,7 +170,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val slept = mutable.ListBuffer.empty[Long]
     val delegate = new ScriptedFetch
     val t = new ThrottledHttpFetch(delegate, maxAttempts = 4, defaultPause = 1.second, maxPause = 3.seconds,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), sleep = ms => { slept += ms; () })
+      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), () => "ok")
     t.get(Tmdb) shouldBe "ok"
     slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
@@ -157,7 +182,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val slept = mutable.ListBuffer.empty[Long]
     val delegate = new ScriptedFetch
     val t = new ThrottledHttpFetch(delegate, maxAttempts = 4, defaultPause = 1.second, maxPause = 60.seconds,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), sleep = ms => { slept += ms; () })
+      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), http429(None))
     a [HttpStatusException] should be thrownBy t.get(Tmdb)   // its 4th 429 leaves the host gated 8s
     delegate.queue(Tmdb2, http429(None), () => "ok")
@@ -183,7 +208,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val chain    = new FallbackHttpFetch(Seq("direct" -> direct, "proxy" -> proxy), _root_.tools.SpecStopwatch.Frozen,
                                          endsChain = FallbackHttpFetch.OriginAnswered)
     val throttle = new ThrottledHttpFetch(chain, jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH),
-                                          sleep = ms => { slept += ms; () })
+                                          hostWait = HostWait.parked(ms => { slept += ms; () }))
     direct.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
     proxy.queue(Tmdb, () => throw new java.io.IOException("proxy refused"))
     throttle.get(Tmdb) shouldBe "ok"
@@ -193,7 +218,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "use the default pause when the server sends no Retry-After" in {
     val (delegate, _, slept) = fixture()
     val t = new ThrottledHttpFetch(delegate, defaultPause = 7.seconds,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), sleep = ms => { slept += ms; () })
+      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     delegate.queue(Tmdb, http429(None), () => "ok")
     t.get(Tmdb) shouldBe "ok"
     slept should contain (7000L)
@@ -209,7 +234,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.EPOCH)
     val throttle = new ThrottledHttpFetch(
       delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, sleep = _ => (),
+      clock = clock, hostWait = HostWait.parked(_ => ()),
       summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
 
     // Three clean calls, then one 429 — 4 requests, 1 throttled = 75% clean.
@@ -239,7 +264,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.EPOCH)
     val throttle = new ThrottledHttpFetch(
       delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, sleep = _ => (),
+      clock = clock, hostWait = HostWait.parked(_ => ()),
       summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
 
     delegate.queue(Tmdb, () => throw new HttpStatusException(503, "GET", Tmdb, None))
@@ -259,7 +284,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.EPOCH)
     val throttle = new ThrottledHttpFetch(
       delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, sleep = _ => (),
+      clock = clock, hostWait = HostWait.parked(_ => ()),
       summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
 
     delegate.queue(Tmdb, () => throw new HttpStatusException(500, "GET", Tmdb, None),
@@ -281,7 +306,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.EPOCH)
     val throttle = new ThrottledHttpFetch(
       delegate, maxAttempts = 1, jitterMillis = () => 0,
-      clock = clock, sleep = _ => (),
+      clock = clock, hostWait = HostWait.parked(_ => ()),
       summaryInterval = 5.minutes, report = Some(msg => { reports += msg; () }))
 
     delegate.queue(Tmdb, http429(None))
