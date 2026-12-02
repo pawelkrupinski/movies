@@ -72,7 +72,6 @@ mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:Pop
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	5
 mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
-mixed	identity/src/main/scala/services/identity/TrackedLookups.scala:TrackedLookups.fetch	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.candidatesOf	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
@@ -355,7 +354,6 @@ clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieC
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	4
 clock-reads	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	4
 clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	2
-clock-reads	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.apply	5
 clock-reads	scrapers/src/main/scala/services/cinemas/CinemaEgress.scala:CinemaEgress.diagnostic	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/FilmwebProgrammes.scala:FilmwebProgrammes.of	2
 clock-reads	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	2
