@@ -347,14 +347,3 @@ jobs:
                   phase: finish
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
-
-    # EVERY JOB'S AND STEP'S TIME (.github/workflows/report-timings.yml). After every other job.
-    timings:
-        needs: [ preflight, leg, order-independence-p01, order-independence-p12, pin ]
-        if: ${{ !cancelled() }}
-        permissions:
-            actions: read
-            contents: read
-        uses: ./.github/workflows/report-timings.yml
-        # `inherit`: report-timings.yml declares no secrets.
-        secrets: inherit

@@ -46,8 +46,6 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     RepoFile.jobs(explorer)("publish") should include("scripts/ci/drift-explorer-publish.sh \"$RUNNER_TEMP/explore\"")
     RepoFile.block(RepoFile.jobs(workflow)("preflight"), "outputs") should include(
       "explorer: ${{ contains(github.workflow_ref, '/.github/workflows/identity-drift-explorer.yml@') }}")
-    RepoFile.jobs(workflow)("timings") should include(
-      "if: ${{ !cancelled() && needs.preflight.outputs.explorer != 'true' }}")
     withClue("the explorer dispatches no run of a gate workflow any more: ") {
       RepoFile.read("scripts/ci/drift-explorer-publish.sh") should not include "dispatch_workflow"
     }

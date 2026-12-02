@@ -194,7 +194,7 @@
    },
    "options": {
     "mode": "markdown",
-    "content": "One point per run, at the run's start. **Identity model convergence**, per country, first: **target every run under 10 minutes** (red band); its phases are the suite's top-level `PhaseTimer` lines (`[uk] bootCutover done in …`), the longest copy when several ran side by side. **Then every build**, one row each: **left the run** (first job start → last job end, and the wait before any job started), **right each job**. Every step is in Prometheus too (`kinowo_ci_step_seconds`, `kinowo_ci_phase_seconds`). Pushed by each workflow's own last job, `timings` (`.github/actions/report-timings`), which prints the same table in that run's log and summary."
+    "content": "One point per run, at the run's start. **Identity model convergence**, per country, first: **target every run under 10 minutes** (red band); its phases are the suite's top-level `PhaseTimer` lines (`[uk] bootCutover done in …`), the longest copy when several ran side by side. **Then every build**, one row each: **left the run** (first job start → last job end, and the wait before any job started), **right each job**. Every step is in Prometheus too (`kinowo_ci_step_seconds`, `kinowo_ci_phase_seconds`). Pushed once each run has completed by the CI timings poller on monitoring-1 (`scripts/ci/timings_poller.py`, through `scripts/ci/ci_timings.py`; its own lag is the panel beside the runner machines); `ci_timings.py --repo … --run-id N` prints the same table for one run by hand."
    }
   },
   {
@@ -725,7 +725,7 @@
    },
    "gridPos": {
     "h": 5,
-    "w": 24,
+    "w": 12,
     "x": 0,
     "y": 32
    },
@@ -760,6 +760,92 @@
      "expr": "max by (cpu_model, runner_os, runner, ref) (last_over_time(kinowo_ci_job_cores{workflow=~\"$workflow\",ref=~\"$ref\",runner=~\"$runner\"}[7d]))",
      "legendFormat": "{{cpu_model}} · {{runner_os}} {{runner}} {{ref}}",
      "instant": true,
+     "datasource": {
+      "type": "prometheus",
+      "uid": "local-prometheus"
+     }
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "title": "Timings poller: lag and runs per pass",
+   "description": "The CI timings poller (scripts/ci/timings_poller.py, a timer on monitoring-1) that pushes every series on this board: how long the oldest completed run still unreported has waited (lag), how long since its last pass, and each pass's runs by outcome (reported, failed, skipped = cancelled, waiting = past the pass's bound). A lag that keeps rising, or a pass older than ten minutes, is the board going stale: its journal says why (`ci-timings-poller:` in VictoriaLogs).",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "local-prometheus"
+   },
+   "gridPos": {
+    "h": 5,
+    "w": 12,
+    "x": 12,
+    "y": 32
+   },
+   "interval": "1m",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "spanNulls": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "lag|since last pass"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max_over_time(kinowo_ci_timings_poller_lag_seconds[$__interval])",
+     "legendFormat": "lag",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "local-prometheus"
+     }
+    },
+    {
+     "refId": "B",
+     "expr": "time() - max_over_time(kinowo_ci_timings_poller_last_pass_timestamp_seconds[1h])",
+     "legendFormat": "since last pass",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "local-prometheus"
+     }
+    },
+    {
+     "refId": "C",
+     "expr": "sum by (outcome) (max_over_time(kinowo_ci_timings_poller_runs[$__interval]))",
+     "legendFormat": "{{outcome}}",
      "datasource": {
       "type": "prometheus",
       "uid": "local-prometheus"

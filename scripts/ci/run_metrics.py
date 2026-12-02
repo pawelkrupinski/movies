@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A run's jobs' metrics (their ci-metrics-* artifacts, joined to the API's jobs by ci_trends.py) as Report run timings
+"""A run's jobs' metrics (their ci-metrics-* artifacts, joined to the API's jobs by ci_trends.py) as the run timings
 (ci_timings.py) reports them: the summary's per-leg tables (leg_summary), and each job's CPU: the RUNNER's CPU over the job's window (its steps' first
 start to last end), read from the job's `ci-metrics-*` artifact (.github/actions/job-telemetry: cgroup-sampler.sh's
 series on Linux, darwin_sampler.py's on macOS; JobTelemetryCoverageSpec holds every job to it), pushed as OTLP gauges

@@ -82,7 +82,7 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
       a[NoSuchFileException] should be thrownBy
         Files.writeString(info.resolve("sparse-checkout"), "\nscripts/ci\n", CREATE, APPEND)
     }
-    repo.git("sparse-checkout", "set", "scripts/ci", ".github/actions/report-timings")
+    repo.git("sparse-checkout", "set", "scripts/ci", ".github/actions/job-telemetry")
     Files.readString(info.resolve("sparse-checkout")) should include("/scripts/ci/")
   }
 

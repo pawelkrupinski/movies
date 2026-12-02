@@ -120,7 +120,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Every ratchet baseline main COMMITS, read back after each Main run (`scripts/ci/quality_metrics.py`, from `report-timings.yml`): nothing is re-measured. **Rows** = the frozen rows past a limit (a method, file, clone set, package or module each); **sum** = their values added up (lines, errors, fan-out). Families: **quality** (the complexity / length / duplication / coupling / pyright / mypy ratchets), **design** (the general rule core, `design-baseline.tsv`), **migration** (the shell-to-Python MIGRATE list), **ceilings** (agentctl's `ctx` and locator ceilings). The ratchets only let a row fall, so every line here should step DOWN."
+        "content": "Every ratchet baseline main COMMITS, read back after each Main run (`scripts/ci/quality_metrics.py`, pushed by the CI timings poller on monitoring-1, `scripts/ci/timings_poller.py`): nothing is re-measured. **Rows** = the frozen rows past a limit (a method, file, clone set, package or module each); **sum** = their values added up (lines, errors, fan-out). Families: **quality** (the complexity / length / duplication / coupling / pyright / mypy ratchets), **design** (the general rule core, `design-baseline.tsv`), **migration** (the shell-to-Python MIGRATE list), **ceilings** (agentctl's `ctx` and locator ceilings). The ratchets only let a row fall, so every line here should step DOWN."
       }
     },
     {

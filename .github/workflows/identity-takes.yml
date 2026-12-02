@@ -20,9 +20,9 @@
 # AND ONE CALLER, OUTSIDE THE GATE: the nightly drift explorer (identity-drift-explorer.yml) CALLS it (`workflow_call`,
 # drift-only, `drift-explore: auto`), so its rows run inside the explorer's own run, under the explorer's name. A run of
 # this workflow on main is then always a gate verdict: the explorer's drift-only replay, which no `verdict complete` can
-# call complete, is never one (it was a red NO VERDICT run every night, 2026-11-15). Inside a call `verdict complete` and
-# `timings` are skipped -- the run is not THE GATE's, and Report run timings reports the explorer's run itself -- and every
-# job runs on ci-runner (`measurement-lane`), never on the hosted runners the gate's own runs wait for.
+# call complete, is never one (it was a red NO VERDICT run every night, 2026-11-15). Inside a call `verdict complete` is
+# skipped -- the run is not THE GATE's -- and every job runs on ci-runner (`measurement-lane`), never on the hosted
+# runners the gate's own runs wait for. (Every run's timings: the CI timings poller, scripts/ci/timings_poller.py.)
 #
 # A VERDICT ALREADY PROVEN IS NOT RUN AGAIN: Main's kick hands convergence a landing check's convergence run (`reuse-run`),
 # and convergence hands it here; this preflight judges the takes run THAT run dispatched (convergence_reuse.py verify
@@ -224,7 +224,7 @@ jobs:
             light-runner: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && (github.ref != 'refs/heads/main' || inputs.measurement-lane) && 'movies' || 'ubuntu-26.04' }}
             on-main: ${{ github.ref == 'refs/heads/main' }}
             # THE DRIFT EXPLORER'S CALL (identity-drift-explorer.yml): `github` is the CALLER's context in a called workflow,
-            # so this names the explorer's run -- no gate verdict, no in-run timings. Matched on the explorer by name, never
+            # so this names the explorer's run -- no gate verdict. Matched on the explorer by name, never
             # on "not this workflow": a context read otherwise keeps `verdict complete` running (red noise, never a false green).
             explorer: ${{ contains(github.workflow_ref, '/.github/workflows/identity-drift-explorer.yml@') }}
         steps:
@@ -534,23 +534,3 @@ jobs:
                   phase: finish
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
-
-    # EVERY JOB'S AND STEP'S TIME (.github/workflows/report-timings.yml), DISPATCHED as a run of its own that waits for this
-    # one to end: this run's end is THE GATE's verdict (RunTimingsWiringSpec). Not inside the drift explorer's call: its
-    # run's `workflow_run` reports it whole, these jobs with it.
-    timings:
-        needs: [ preflight, leg, takes-drift-aa, verdict-complete ]
-        if: ${{ !cancelled() && needs.preflight.outputs.explorer != 'true' }}
-        runs-on: ${{ needs.preflight.outputs.light-runner }}
-        timeout-minutes: 5
-        permissions:
-            actions: write
-        steps:
-            - name: Report this run's timings once it has ended
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  GH_REPO: ${{ github.repository }}
-              # never fails the run: a chart is not a gate
-              run: |
-                  gh workflow run report-timings.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID" \
-                      || echo "::warning::the timings report was not dispatched: this run is charted nowhere"

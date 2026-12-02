@@ -51,9 +51,7 @@ class OrderCompareWiringSpec extends AnyFlatSpec with Matchers {
   "Identity model convergence" should "skip p12 when its legs ran one order phase, and wait for the order jobs where it waits for the legs" in {
     jobsOf(convergence)("order-independence-p12") should include("needs.preflight.outputs.order-phases != 'one'")
     jobsOf(convergence)("order-independence-p01") should include("needs.preflight.outputs.reused-from == ''")
-    Seq("timings", "request-bisect").foreach { job =>
-      pairs.foreach(pair => jobsOf(convergence)(job) should include(pair))
-    }
+    pairs.foreach(pair => jobsOf(convergence)("request-bisect") should include(pair))
   }
 
   "Identity takes" should "create no order comparison, and hold the A/A comparison under its old name" in {
@@ -69,7 +67,6 @@ class OrderCompareWiringSpec extends AnyFlatSpec with Matchers {
     aa should include("""> "$RUNNER_TEMP/leg-verdict-why"""")
     aa should include("leg:    takes-drift-aa (${{ matrix.country }})")
     RepoFile.withoutComments(aa) should not include "name: ${{"
-    jobsOf(takes)("timings") should include("takes-drift-aa")
   }
 
   "the order-compare action" should "read one pair's passes under the check's name" in {

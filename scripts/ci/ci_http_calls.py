@@ -9,8 +9,8 @@ the process's sum as a TSV under target/ci-http-calls/ (a header of label names,
 sums every file there. A job that asked nothing writes no file and reports nothing.
 
 Pushed through grafana.kinowo.net's token-gated OTLP path (roles/public-proxy.nix
-`tokenGatedRequests`) with the deploy marker's Grafana token, exactly as ci_timings.py pushes the
-build timings: no port, password or firewall rule of its own. OTLP's `service.name` is Prometheus's
+`tokenGatedRequests`) with the deploy marker's Grafana token, as ci_timings.py's by-hand `--push`
+does: no port, password or firewall rule of its own. OTLP's `service.name` is Prometheus's
 `job`, `ci-recording`. Each push is ONE sample per (country, service, outcome, phase, row) at the time
 of the push, labelled with its `run_id`; a run's series end with that sample, so the live series are
 one run's few dozen at a time and the store gains that many per run. Never fails the job.

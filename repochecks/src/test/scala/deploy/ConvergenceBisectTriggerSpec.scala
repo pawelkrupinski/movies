@@ -97,7 +97,7 @@ class ConvergenceBisectTriggerSpec extends AnyFlatSpec with Matchers {
           .takeWhile(_.startsWith("- ")).map(_.stripPrefix("- ").trim).toSet)
     }
     val waiting = byFile.filter { case (_, yml) => RepoFile.block(yml, "on").linesIterator.exists(_.trim == "workflow_run:") }
-    waiting.keySet should contain ("report-timings.yml")
+    waiting.keySet should contain ("identity-live-drift.yml")
     waiting.foreach { case (file, yml) =>
       withClue(s"$file: ")(awaited(yml).intersect(dispatched) shouldBe empty)
     }

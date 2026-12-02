@@ -108,7 +108,7 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
     // What `git sparse-checkout set scripts/ci .github/actions/upstream-run` checks out, and what it leaves out.
     Seq("scripts/ci/ci-row-scope.sh", "scripts/tool-conventions.sh", ".github/convergence-paths.txt", "build.sbt",
       ".github/actions/upstream-run/action.yml").filterNot(checkoutHolds(sparse, _)) shouldBe empty
-    Seq("scripts/hooks/pre-push", ".github/workflows/ci.yml", ".github/actions/report-timings/action.yml")
+    Seq("scripts/hooks/pre-push", ".github/workflows/ci.yml", ".github/actions/job-telemetry/action.yml")
       .filter(checkoutHolds(sparse, _)) shouldBe empty
     checkoutHolds(job("        - uses: actions/checkout@v5\n"), "scripts/hooks/pre-push") shouldBe true
     checkoutHolds(job(""), "build.sbt") shouldBe false
@@ -133,14 +133,14 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
         |        - uses: actions/checkout@v5
         |          with:
         |              repository: other/repo
-        |        - uses: ./.github/actions/report-timings
+        |        - uses: ./.github/actions/job-telemetry
         |        - uses: actions/checkout@v5
-        |        - uses: ./.github/actions/report-timings
+        |        - uses: ./.github/actions/job-telemetry
         |""".stripMargin
     localActionsOutsideCheckout("ci.yml (job)", job) shouldBe Seq(
       "ci.yml (job): uses ./.github/actions/setup-jdk with no checkout of this repository before it",
       "ci.yml (job): uses ./.github/actions/setup-sbt-build, outside its sparse checkout (scripts/ci, .github/actions/upstream-run)",
-      "ci.yml (job): uses ./.github/actions/report-timings, outside its sparse checkout (scripts/ci, .github/actions/upstream-run)",
+      "ci.yml (job): uses ./.github/actions/job-telemetry, outside its sparse checkout (scripts/ci, .github/actions/upstream-run)",
     )
     val ownCheckout =
       """    runs-on: ubuntu-22.04
@@ -149,7 +149,7 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
         |          run: |
         |              git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
         |              git checkout -q --force -B main refs/remotes/origin/main
-        |        - uses: ./.github/actions/report-timings
+        |        - uses: ./.github/actions/job-telemetry
         |""".stripMargin
     withClue("a run step fetching and checking out this repository is a checkout of it: ") {
       localActionsOutsideCheckout("ci.yml (own)", ownCheckout) shouldBe empty
@@ -163,7 +163,7 @@ class WorkflowScriptsRunnableSpec extends AnyFlatSpec with Matchers {
         |              sparse-checkout: scripts/ci
         |        - name: Check out the commit
         |          run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py
-        |        - uses: ./.github/actions/report-timings
+        |        - uses: ./.github/actions/job-telemetry
         |""".stripMargin
     withClue("a run step downloading and running the checkout script is a checkout of this repository: ") {
       localActionsOutsideCheckout("ci.yml (script)", scriptCheckout) shouldBe empty

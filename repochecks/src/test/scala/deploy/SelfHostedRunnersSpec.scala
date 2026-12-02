@@ -131,7 +131,6 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     all(labels("identity-model-convergence.yml", measure).values) should (be("movies") or be("movies-measure"))
     all(labels("identity-takes.yml", measure).values) should (be("movies") or be("movies-measure"))
     all(labels("convergence-bisect.yml", ctx(RunnerLabel.Main)).values) should (be("movies") or be("movies-measure"))
-    all(labels("report-timings.yml", measure).values) shouldBe "movies"
   }
 
   "a landing check's takes rows" should "queue in the measure lane their plan job names, never hosted (2026-11-16)" in {
@@ -164,7 +163,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     leg should not include ("row-runners")
     leg should not include ("movies-main")
     yml("identity-model-convergence.yml") should not include ("runner_scheduler.py")
-    val main = Seq("main.yml", "ci.yml", "identity-model-convergence.yml", "identity-takes.yml", "report-timings.yml")
+    val main = Seq("main.yml", "ci.yml", "identity-model-convergence.yml", "identity-takes.yml")
       .flatMap(f => labels(f, onMain).map((job, label) => s"$f: $job" -> label))
     main should not be empty
     withClue("a job of Main's on a self-hosted label: ")(main.filterNot((_, l) => Hosted(l)) shouldBe empty)
@@ -173,7 +172,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
   /** THE GATE's workflows and what they call, the landing check, and Branch CI (it is ci.yml, Main's own suite): they
    *  keep their own rules above. */
   private val GateSide = Set("main.yml", "ci.yml", "identity-model-convergence.yml", "identity-takes.yml", "country-convergence-leg.yml",
-    "report-timings.yml", "precommit-check.yml", "branch-ci.yml")
+    "precommit-check.yml", "branch-ci.yml")
   /** What ci-runner's job container cannot give: macOS, and an Android emulator (no /dev/kvm proven in it). */
   private val NeedsHosted = Set("ios.yml: ui-tests", "android.yml: instrumented", "order-independence.yml: swift",
     "order-independence.yml: ios", "order-independence.yml: android-instrumented",
@@ -244,25 +243,6 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
     RepoFile.read("scripts/ci/runner_scheduling/model.py") should include("""EXPLORE_LANE = MEASURE_LANES[-1]""")
   }
 
-  "the timings report" should "run where its caller does: hosted for THE GATE's workflows on main, ci-runner otherwise" in {
-    def report(workflow: String, ref: String = RunnerLabel.Main) =
-      labels("report-timings.yml", ctx(ref).copy(workflow = workflow)).values.toSet
-    report("Main") shouldBe Set("ubuntu-26.04")
-    report("Identity model convergence") shouldBe Set("ubuntu-26.04")
-    report("Identity model convergence", "refs/heads/measure/x") shouldBe Set("movies")
-    report("Identity drift explorer") shouldBe Set("movies")
-  }
-
-  it should "run where the run it reports did, when a workflow_run starts it (always on main, as Report run timings)" in {
-    def reported(name: String, branch: String) =
-      labels("report-timings.yml", ctx(RunnerLabel.Main).copy(workflow = "Report run timings",
-        workflowRun = Map("name" -> name, "head_branch" -> branch))).values.toSet
-    reported("Main", "main") shouldBe Set("ubuntu-26.04")
-    reported("Main", "feature") shouldBe Set("movies")
-    reported("Pre-commit check", "check/abc") shouldBe Set("movies")
-    reported("Identity run", "main") shouldBe Set("movies")
-  }
-
   "every workflow that can run on ci-runner" should "set the UTF-8 locale a hosted VM sets and ci-runner's image does not" in {
     // unset, the JVM encodes file names as ASCII: a fixture path with a Polish letter throws InvalidPathException
     // (precommit-check run 41356052566). Workflow-level env does not cross into a called workflow, so each declares it.
@@ -276,7 +256,7 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
 
   "with the variable unset" should "run every job on GitHub's hosted runners (the fallback)" in {
     val off = Seq("precommit-check.yml" -> "refs/heads/check/x", "identity-model-convergence.yml" -> "refs/heads/measure/y",
-      "convergence-bisect.yml" -> RunnerLabel.Main, "report-timings.yml" -> "refs/heads/measure/y")
+      "convergence-bisect.yml" -> RunnerLabel.Main)
       .flatMap((f, ref) => labels(f, ctx(ref, Map.empty)).values)
     off should not be empty
     all(off.map(Hosted)) shouldBe true

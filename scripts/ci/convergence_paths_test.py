@@ -17,11 +17,11 @@ class Generate(unittest.TestCase):
         self.write(".github/convergence-paths.txt", "# hand\nworker/src/main/**\n.github/actions/whole/**\n")
         self.write(".github/workflows/identity-model-convergence.yml",
                    "jobs:\n  a:\n    steps:\n      - uses: ./.github/actions/setup\n      - uses: ./.github/actions/whole\n"
-                   "      # scripts/ci/commented.sh\n      - uses: ./.github/actions/report-timings\n")
+                   "      # scripts/ci/commented.sh\n      - uses: ./.github/actions/convergence-bisect-request\n")
         self.write(".github/workflows/country-convergence-leg.yml", "")
         self.write(".github/actions/setup/action.yml", "runs:\n  steps:\n    - run: scripts/ci/helper.sh\n")
         self.write(".github/actions/whole/action.yml", "runs:\n  steps:\n    - run: scripts/ci/whole-helper.sh\n")
-        self.write(".github/actions/report-timings/action.yml", "runs:\n  steps:\n    - run: scripts/ci/after.py\n")
+        self.write(".github/actions/convergence-bisect-request/action.yml", "runs:\n  steps:\n    - run: scripts/ci/after.py\n")
         for f in ("scripts/ci/helper.sh", "scripts/ci/whole-helper.sh", "scripts/ci/after.py", "scripts/ci/commented.sh"):
             self.write(f, "")
 

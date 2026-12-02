@@ -13,7 +13,7 @@ name: Identity drift explorer
 # `workflow_call`), not dispatched -- so they run under this workflow's name, and no run of Identity takes on main is ever
 # this drift-only replay. Dispatched, it was one: a red run every night, failing only `verdict complete` (no takes row ran),
 # that THE GATE's readers had to pass over as NO VERDICT (Identity takes 42697734861, 42900211334, 43640167303). Inside
-# the call that job and Identity takes' `timings` are skipped; this run's own `workflow_run` reports its timings.
+# the call that job is skipped; the CI timings poller (scripts/ci/timings_poller.py) reports this run whole.
 #
 # FILING. Actions cannot push main (the ruleset's bypass is the owner and agentctl's lander app). So the explorer only
 # PUBLISHES (`publish`, scripts/ci/drift-explorer-publish.sh): it merges the rows' explore-<cc>.tsv (the flips no backlog
