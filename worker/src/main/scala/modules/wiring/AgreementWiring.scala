@@ -41,12 +41,12 @@ trait AgreementWiring { self: WorkerWiring =>
   }
   /** The live stage's own index of which TMDB store documents each search it asks read, and over it the shadow of
    *  per-search filing ids (docs/design/search-filing-ids.md, stage 1): counted beside the shared id, deciding nothing.
-   *  A search a stored receipt names is asked once through the store alone to fill the index (never live). */
+   *  A search a stored receipt names is asked once through the store alone to fill the index (never live), and filed. */
   lazy val agreementSearchFilings: services.identity.agreement.SearchFilingShadow = {
     val reads  = new services.identity.vocabulary.ObservationReads
     val stored = new services.identity.AskedSearches(storedLookups(reads), reads)
     new services.identity.agreement.SearchFilingShadow(reads, prime = query => { val _ = stored.candidates(query) },
-      workerMetrics.identityAgreement.searchFilings(country.code, logger.warn(_)))
+      file = familyAnswerStore.fileSearch, workerMetrics.identityAgreement.searchFilings(country.code, logger.warn(_)))
   }
   /** The agreement's questions queued as tasks, those inside the wait a failed ask left them held back. */
   private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question]): services.tasks.Enqueued =

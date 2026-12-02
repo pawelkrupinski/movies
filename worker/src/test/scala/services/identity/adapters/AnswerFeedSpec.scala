@@ -153,7 +153,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
   }
 
   // docs/design/search-filing-ids.md, stage 1: the filings each search would get of its own, beside the shared id
-  "the shadow of per-search filings" should "be told of a search whose hit's film was filed, at the version before it, while a verdict reads it" in {
+  "the shadow of per-search filings" should "be told of a search whose hit's film was filed, at the version before it, while a verdict reads it, the shared id filed with it" in {
     import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads}
     val clock    = new MutableClock(Instant.parse("2026-10-24T00:00:00Z"))
     val docs     = new InMemoryTmdbDocuments
@@ -161,7 +161,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val tmdb     = new TmdbStore(docs, clock, feed)
     val families = new FamilyAnswerStore(docs, clock, feed)
     val reads    = new ObservationReads
-    val shadow   = new services.identity.agreement.SearchFilingShadow(reads, _ => (), new services.identity.agreement.SearchFilingShadow.Sink {
+    val shadow   = new services.identity.agreement.SearchFilingShadow(reads, _ => (), families.fileSearch, new services.identity.agreement.SearchFilingShadow.Sink {
       def reached(): Unit = (); def missed(receipt: String, query: CandidateQuery, at: Long): Unit = () })
     val (lalka, akira) = (CandidateQuery.Title("lalka"), CandidateQuery.Title("akira"))
     val read     = mutable.Set[String](Dependency.searchId(lalka), Dependency.QueryFiled)
@@ -174,15 +174,25 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val asked = new AskedSearches(new services.lookupfill.StoredTmdbLookups(tmdb, "pl", UnansweredTmdbLookups, reads), reads)
     Seq(lalka, akira).foreach(asked.candidates)
     val before = families.version
-    film(9, 1969)   // the hit's film: no record any verdict reads, so the shared id moves nothing -- the hole 2.2 closes
-    families.version shouldBe before
-    (shadow.reached(lalka, before), shadow.reached(lalka, before + 1), shadow.reached(akira, before)) shouldBe ((true, false, false))
-    film(10, 1989)  // a search no verdict reads: no filing of its own
-    shadow.reached(akira, before) shouldBe false
-    // its root filed: the shared id moves, and the search's own filing comes at the version before it
-    tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1969), 1.0), Hit(11, "Lalka", None, Some(2026), 1.0)))
+    // the hit's film: no record any verdict reads, yet it moves what the search answers -- filed as the search (the hole
+    // of 2.2; prod 2026-12-01/02: five receipts whose person or hit moved stood unread until another search was filed)
+    film(9, 1969)
     families.changedSince(before) shouldBe Some(Set(Dependency.QueryFiled))
+    (shadow.reached(lalka, before), shadow.reached(lalka, before + 1), shadow.reached(akira, before)) shouldBe ((true, false, false))
+    val unread = families.version
+    film(10, 1989)  // a search no verdict reads: no filing of its own, and the shared id moves not
+    (families.version, shadow.reached(akira, before)) shouldBe ((unread, false))
+    // its root filed: the shared id moves once, and the search's own filing comes at the version before it
+    tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1969), 1.0), Hit(11, "Lalka", None, Some(2026), 1.0)))
+    (families.version, families.changedSince(unread)) shouldBe ((unread + 1, Some(Set(Dependency.QueryFiled))))
     shadow.reached(lalka, families.version - 1) shouldBe true
     shadow.reached(lalka, families.version) shouldBe false
+    // a search filed itself (a restart's stored receipt's): as its own filing and the shared id, the model hearing nothing
+    val heard = mutable.ArrayBuffer.empty[String]
+    tmdb.onChanged(heard += _)
+    families.fileSearch(lalka)
+    (families.changedSince(unread + 1), shadow.reached(lalka, unread + 1), heard.toSeq) shouldBe ((Some(Set(Dependency.QueryFiled)), true, Nil))
+    families.fileSearch(akira)   // none reads it
+    families.version shouldBe unread + 2
   }
 }

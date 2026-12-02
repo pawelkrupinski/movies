@@ -41,8 +41,9 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** Does a verdict kept read the TMDB record or search a filing under `filing` comes as? */
   def reads(filing: String): Boolean = memo.reads(filing)
   /** An apply's pass begins: the filings met in the last one forgotten ([[Memo.newPass]]), and every search a receipt
-   *  came to name that the shadow's index never saw asked asked once ([[SearchFilingShadow.primed]]). */
-  def newPass(version: Long): Unit = { memo.newPass(); searchFilings.foreach(_.primed(version)) }
+   *  came to name that the shadow's index never saw asked asked once and filed -- on the stage's `first` apply, every
+   *  search a stored receipt names filed ([[SearchFilingShadow.primed]]). */
+  def newPass(first: Boolean): Unit = { memo.newPass(); searchFilings.foreach(_.primed(first)) }
   /** An apply ends: the searches no receipt names and no take read any more (`unread`: the last apply's takes read them,
    *  this one's did not) dropped from the shadow's index unless a kept verdict or this apply `reads` it, by its id ([[SearchFilingShadow.pruned]]). */
   def searchesPruned(unread: Iterable[CandidateQuery], reads: String => Boolean): Unit =
@@ -56,7 +57,9 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** Every verdict stored under `rules`, of the year `evidence` reads now, checked as of the boot
    *  ([[VerdictIndex.Booted]]): trusted to stand on the stage's first apply ([[AgreementPipeline.opened]]) unless a
    *  read of its receipt was filed since -- as of the first apply's version, a filing between the boot and it was never
-   *  read, and the verdict stood on what it no longer answers until full validation's turn. */
+   *  read, and the verdict stood on what it no longer answers until full validation's turn. The worker before this one
+   *  may have filed a search after its last apply: that apply files every search a stored receipt names
+   *  ([[newPass]]). */
   def trustStored(rules: String, evidence: AgreementEvidence): Unit = {
     val year = evidence.readNow(Dependency.Year)
     values.filter(v => v.rules == rules && v.reads.get(Dependency.Year).forall(year.contains)).foreach(v => check(v.id, v.listings, VerdictIndex.Booted))
@@ -142,8 +145,9 @@ private[identity] object VerdictIndex {
   def checkedBefore(checked: Option[(Long, Long)], digest: Long, version: Long): Option[Long] =
     checked.collect { case (was, at) if was == digest && at != version => at }
   /** The answers' version a process starts at: what was filed before it -- this worker's own filings, which cannot move
-   *  while it is down -- every stored verdict read; what was filed since, not ([[trustStored]]). Every feed's view counts
-   *  from it (`FiledAnswerFeed`). */
+   *  while it is down -- every stored verdict read, but for its predecessor's last filings, which its last apply never
+   *  read (the first apply files every stored receipt's searches for them: [[newPass]]); what was filed since, not
+   *  ([[trustStored]]). Every feed's view counts from it (`FiledAnswerFeed`). */
   val Booted = 0L
   /** What a correction's stored id is its cluster's id behind. */
   val CorrectionPrefix = "correction|"

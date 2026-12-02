@@ -20,12 +20,17 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationRead
  * The index holds the searches a kept receipt or the last apply names, no more: a search the last receipt naming it
  * left, and no apply read since, is dropped at an apply's end ([[pruned]]); one a receipt names that the index never
  * saw asked — every stored verdict at a boot, trusted unread — is asked once through `prime` (the store's lookups,
- * tracked into `reads`) at the next apply's start ([[primed]]), so a document below it filed later finds it.
+ * tracked into `reads`) at the next apply's start ([[primed]]), so a document below it filed later finds it. What its
+ * documents' filings were before the index knew it is unknown, so each such search is FILED then (`file`: a filing of
+ * the search itself, published on the answers' feed as any document's is), and at the stage's first apply every search
+ * a stored receipt names is: the process before this one filed what its last apply never read (prod, 2026-12-01/02:
+ * six receipts a restart trusted read a search its predecessor had filed 7 to 103 s before it stopped).
  *
  * Concurrency: [[filed]] and [[reached]] from any thread (the filing thread and the applying one); [[held]],
  * [[released]], [[primed]], [[pruned]] and [[moved]] on the applying thread.
  */
-final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuery => Unit, sink: SearchFilingShadow.Sink) {
+final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuery => Unit, file: CandidateQuery => Unit,
+                               sink: SearchFilingShadow.Sink) {
   /** Each search's latest filing, as the first version of the stage's answers that holds it. */
   private val filedAt  = new ConcurrentHashMap[CandidateQuery, java.lang.Long]()
   /** Searches a receipt came to name since the last apply began: asked at its start unless already tracked. */
@@ -44,9 +49,10 @@ final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuer
   def searchesReading(key: String): Set[CandidateQuery] = reads.changedBy(Seq(key)).queries
 
   /** What a store's filing of a document tells this shadow (the family store's `searchFiledBy`): the searches
-   *  `searchesOf` names for its key, read through this shadow's index ([[searchesReading]]), at the version before it. */
-  def filing(searchesOf: (String, String => Set[CandidateQuery]) => Set[CandidateQuery]): (String, Long) => Unit =
-    (key, version) => filed(searchesOf(key, searchesReading), version)
+   *  `searchesOf` names for its key, read through this shadow's index ([[searchesReading]]), filed at the version before
+   *  it, and handed back -- the store files them under the shared id too. */
+  def filing(searchesOf: (String, String => Set[CandidateQuery]) => Set[CandidateQuery]): (String, Long) => Set[CandidateQuery] =
+    (key, version) => { val searches = searchesOf(key, searchesReading); filed(searches, version); searches }
 
   /** `searches` filed with the stage's answers at `version` (before the filing counts in it): a receipt checked at an
    *  earlier version than the one after it has not read them. */
@@ -63,13 +69,15 @@ final class SearchFilingShadow(val reads: ObservationReads, prime: CandidateQuer
   /** The searches the last apply's takes read that this one's did not. */
   def unread(queries: Iterable[CandidateQuery]): Unit = queries.foreach(toRelease.add)
 
-  /** An apply at `version` begins: every search a receipt came to name that the index never saw asked, asked once
-   *  ([[prime]]) and counted filed before `version`: what its documents' filings were before the index knew them is
-   *  unknown, so a receipt checked earlier is read again for it (at a boot, every stored one filed since the boot). */
-  def primed(version: Long): Unit = drained(toPrime)(query => if (!reads.tracks(Question.Candidate(query))) {
-    prime(query)
-    filed(Seq(query), version - 1)
-  })
+  /** An apply begins: every search a receipt came to name that the index never saw asked, asked once ([[prime]]) and
+   *  filed ([[file]]): what its documents' filings were before the index knew them is unknown, so a receipt checked
+   *  before is read again for it. On the stage's `first` apply every search a stored receipt names is filed, asked or
+   *  not: the receipts are trusted as of the boot, and the process before filed what its last apply never read. */
+  def primed(first: Boolean): Unit = drained(toPrime) { query =>
+    val unknown = !reads.tracks(Question.Candidate(query))
+    if (unknown) prime(query)
+    if (unknown || first) file(query)
+  }
 
   /** An apply ends: each search released or no longer read, dropped from the index unless `stillRead`. */
   def pruned(stillRead: CandidateQuery => Boolean): Unit =

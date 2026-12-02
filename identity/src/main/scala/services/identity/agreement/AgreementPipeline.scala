@@ -160,10 +160,11 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  which meets every cluster and asks none inline — every verdict stored under these rules, of the year it read,
    *  trusted to stand as of the boot: what this worker's families answered cannot have moved while it was down (prod PL
    *  2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass), and what was filed since is read
-   *  again ([[VerdictIndex.trustStored]]). Every answer it reads is read through a snapshot of its own ([[AgreementEvidence.answers]]). */
+   *  again ([[VerdictIndex.trustStored]]) -- every search a stored receipt names among it, filed by this apply: the worker
+   *  before may have filed one after its last apply. Every answer it reads is read through a snapshot of its own ([[AgreementEvidence.answers]]). */
   def opened(version: Long, first: Boolean): Unit = {
     evidence.answersAfresh()
-    verdicts.newPass(version); candidates.newPass()
+    verdicts.newPass(first); candidates.newPass()
     inline.firstPass = first
     if (first) verdicts.trustStored(decidedUnder, evidence)
     evidence.version = version

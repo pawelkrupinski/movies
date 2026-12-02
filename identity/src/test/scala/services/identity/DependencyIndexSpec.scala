@@ -104,7 +104,8 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
    *  lies below a search moves with its root. Receipts name searches; a document filed names the searches that read it
    *  ([[SearchFilingShadow.searchesReading]]), and a pass reads again ONLY the receipts a search they name was filed for
    *  since their check — the per-search filings deciding, as stage 2 will. A restart now and then starts a new index,
-   *  the receipts trusted as stored and their searches asked once ([[SearchFilingShadow.primed]]). */
+   *  the receipts trusted as stored and their searches asked once and filed ([[SearchFilingShadow.primed]]); the process
+   *  before it may have filed a document its last pass never read (prod, 2026-12-01/02: six such receipts). */
   private final class SearchHistory(seed: Long) {
     val random   = new Random(seed)
     val searches = IndexedSeq.tabulate(6)(i => CandidateQuery.Title(s"s$i"))
@@ -118,6 +119,8 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     var reads: ObservationReads = null
     var shadow: SearchFilingShadow = null
     var memo: Memo[String, Entry] = null
+    /** Is the next pass the first since a boot? */
+    var first = false
     /** `query` asked through the index: its answer, each document it read filed under it. */
     def ask(query: CandidateQuery): Long = reads.asking(Question.Candidate(query)) { documentsOf(searches.indexOf(query)).foreach(reads.read); answer(query) }
     private def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
@@ -125,7 +128,9 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     /** A worker's boot: a new index, the receipts kept as stored and trusted at the version. */
     def boot(kept: Seq[(String, Entry)]): Unit = {
       reads = new ObservationReads
-      shadow = new SearchFilingShadow(reads, query => { val _ = ask(query) }, new SearchFilingShadow.Sink {
+      first = true
+      // a search filed itself (SearchFilingShadow.primed): at the version before it, as any document's filing
+      shadow = new SearchFilingShadow(reads, query => { val _ = ask(query) }, query => shadow.filed(Seq(query), version), new SearchFilingShadow.Sink {
         def reached(): Unit = (); def missed(receipt: String, query: CandidateQuery, at: Long): Unit = () })
       memo = new Memo[String, Entry](_.reads, _.readsTmdb, VerdictIndex.pushed, held = tell(_)(shadow.held), released = tell(_)(shadow.released))
       kept.foreach { case (key, entry) => memo.put(key, entry); memo.check(key, 0L, version) }
@@ -140,8 +145,13 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
 
     /** One document moved (or filed again as it was), then a pass. Fails with a receipt whose search moved unreached. */
     def step(): Option[String] = {
-      if (random.nextInt(10) == 0) boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
-      shadow.primed(version)
+      if (random.nextInt(10) == 0) {
+        // the process before files a document after its last pass, then stops: no filing of it reaches the next one
+        if (random.nextBoolean()) { val moved = values.keys.toSeq.sorted.apply(random.nextInt(values.size)); values(moved) += 1 }
+        boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
+      }
+      shadow.primed(first)
+      first = false
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
       if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)
       shadow.filed(shadow.searchesReading(document).filter(query => memo.reads(Dependency.searchId(query))), version)

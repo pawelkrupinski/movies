@@ -66,15 +66,24 @@ class SearchFilingShadowSpec extends AnyFlatSpec with Matchers {
     (world.reached, world.missed.toSeq) shouldBe ((0, Nil))
   }
 
-  "the index" should "ask once at an apply's start each search a receipt came to name that it never saw asked, counted filed" in {
+  "the index" should "ask once at an apply's start each search a receipt came to name that it never saw asked, and file it" in {
     val world = new World
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb, imdb).foreach(world.shadow.held)
-    world.shadow.primed(version = 5)
+    world.shadow.primed(first = false)
     world.primed.toSeq shouldBe Seq(imdb)
-    // what its documents' filings were before the index knew them is unknown: filed before the apply priming it
-    (world.shadow.reached(imdb, at = 4), world.shadow.reached(imdb, at = 5), world.shadow.reached(lalka, at = 0)) shouldBe ((true, false, false))
+    // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
+    world.filed.toSeq shouldBe Seq(imdb)
     world.shadow.searchesReading("primed:i:lalka") shouldBe Set(imdb)
+  }
+
+  // prod, 2026-12-01/02: a restart's stored receipts read searches the worker before it filed after its last apply
+  it should "file at the stage's first apply every search a stored receipt names, asked already or not" in {
+    val world = new World
+    world.ask(lalka, "q:lalka")
+    Seq(lalka, imdb).foreach(world.shadow.held)
+    world.shadow.primed(first = true)
+    (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
   }
 
   it should "drop at an apply's end a search released or no longer read, unless something still reads it" in {
@@ -115,14 +124,15 @@ object SearchFilingShadowSpec {
   def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
   val family: Dependency = Dependency.Answer(Question.Family(VoterFamily.Imdb, "title|Lalka"))
 
-  /** A shadow over its own index, its counts and primes kept. */
+  /** A shadow over its own index, its counts, primes and filings of a search itself kept. */
   final class World {
     val reads  = new ObservationReads
     var reached = 0
     val missed = mutable.ArrayBuffer.empty[(String, CandidateQuery, Long)]
     val primed = mutable.ArrayBuffer.empty[CandidateQuery]
+    val filed  = mutable.ArrayBuffer.empty[CandidateQuery]
     val shadow: SearchFilingShadow = new SearchFilingShadow(reads, query => { primed += query; ask(query, s"primed:${Dependency.queryId(query)}") },
-      new SearchFilingShadow.Sink {
+      filed += _, new SearchFilingShadow.Sink {
         def reached(): Unit = World.this.reached += 1
         def missed(receipt: String, query: CandidateQuery, at: Long): Unit = World.this.missed += ((receipt, query, at))
       })
