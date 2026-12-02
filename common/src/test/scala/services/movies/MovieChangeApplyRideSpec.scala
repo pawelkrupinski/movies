@@ -1,6 +1,6 @@
 package services.movies
 
-import java.time.{Clock, Instant, ZoneId}
+import java.time.Instant
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -9,7 +9,7 @@ import scala.concurrent.duration.DurationInt
 import models.{FilmId, MovieRecord, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{ChangeStreamLiveness, ManualScheduler, MutableClock, ReadOutcome, SpecClock}
+import tools.{ChangeStreamLiveness, ManualScheduler, MutableClock, ReadOutcome, SpecClock, SpecTimeouts}
 
 /**
  * A film's pending re-read is created and ridden inside `ConcurrentHashMap.compute`, which may hold a bin lock: the
@@ -19,15 +19,8 @@ import tools.{ChangeStreamLiveness, ManualScheduler, MutableClock, ReadOutcome, 
  */
 class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
 
-  private final class CountingClock extends Clock {
-    val reads                                 = new AtomicInteger(0)
-    override def getZone: ZoneId              = SpecClock.Pinned.getZone
-    override def withZone(zone: ZoneId): Clock = this
-    override def instant(): Instant           = { reads.incrementAndGet(); SpecClock.Pinned.instant() }
-  }
-
   private final class Rig {
-    val livenessClock = new CountingClock
+    val livenessClock = new MutableClock(Instant.EPOCH)
     val liveness      = new ChangeStreamLiveness(livenessClock)
     val clock         = new MutableClock(Instant.EPOCH)
     val scheduler     = new ManualScheduler(clock)
@@ -51,9 +44,9 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
 
   "request" should "open the liveness record from the instant it read, never reading a clock inside the map's compute" in {
     val rig = new Rig
-    val before = rig.livenessClock.reads.get()
+    val before = rig.livenessClock.readCount
     rig.request("f", () => ()) shouldBe true
-    rig.livenessClock.reads.get() shouldBe before
+    rig.livenessClock.readCount shouldBe before
     rig.liveness.appliedThrough(rig.liveness.lastTicket) shouldBe false // the held re-read is open
     rig.apply.drainForClose()
   }
@@ -65,7 +58,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
     val pool    = Executors.newFixedThreadPool(2)
     try {
       val racers = (1 to 2).map(_ => pool.submit(() => { barrier.await(); rig.request("f", () => { acks.incrementAndGet(); () }) }))
-      val opened = racers.map(_.get(10, TimeUnit.SECONDS))
+      val opened = racers.map(_.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
       opened.count(identity) shouldBe 1
       rig.apply.held shouldBe 1
       rig.apply.drainForClose()
