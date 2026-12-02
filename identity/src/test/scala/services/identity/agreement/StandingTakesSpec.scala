@@ -31,7 +31,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
 
   "A cluster whose take waits and takes no film" should "be served its last settled take over the same listings, keyed as its cluster" in {
     val clock    = new _root_.tools.MutableClock(_root_.tools.SpecClock.Pinned.instant())
-    val standing = new StandingTakes(clock)
+    val standing = new StandingTakes
     val model    = took(None, muza, multikino)
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, clock, model, agreed)._1 shouldBe agreed
@@ -40,37 +40,37 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     got shouldBe theSameInstanceAs (agreed)
     pass.keys.get(agreed) shouldBe "7"
     standing.holdOf("7", agreed.members).map(_.waits) shouldBe Some(Set(record))
-    standing.held().listings shouldBe 2
+    standing.held(clock.millis()).listings shouldBe 2
     clock.advanceSeconds(3)
     val (settled, ended) = served(standing, clock, waiting, waiting)
     settled shouldBe theSameInstanceAs (waiting)
     ended.holdsEnded.toSeq shouldBe Seq(3.0)
-    standing.held().listings shouldBe 0
+    standing.held(clock.millis()).listings shouldBe 0
   }
 
   it should "stand for at most the bound, then be served as it stands" in {
     val clock    = new _root_.tools.MutableClock(_root_.tools.SpecClock.Pinned.instant())
-    val standing = new StandingTakes(clock)
+    val standing = new StandingTakes
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, clock, agreed, agreed)
     val waiting  = took(None, muza, multikino)
     served(standing, clock, waiting, waiting, Set(record))._1 shouldBe agreed
-    standing.due shouldBe false
+    standing.due(clock.millis()) shouldBe false
     clock.advance(AgreementStage.HoldAtMost)
-    standing.due shouldBe true
+    standing.due(clock.millis()) shouldBe true
     val (got, pass) = served(standing, clock, waiting, waiting, Set(record))
     got shouldBe theSameInstanceAs (waiting)
     pass.holdsBounded.toSeq shouldBe Seq(AgreementStage.HoldAtMost.toSeconds.toDouble)
-    standing.due shouldBe false
+    standing.due(clock.millis()) shouldBe false
   }
 
   "A cluster whose listings moved" should "be served its take as it stands, nothing held" in {
     val clock    = _root_.tools.SpecClock.Pinned
-    val standing = new StandingTakes(clock)
+    val standing = new StandingTakes
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, clock, agreed, agreed)
     val reshaped = took(None, muza)
     served(standing, clock, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-    standing.held().listings shouldBe 0
+    standing.held(clock.millis()).listings shouldBe 0
   }
 }

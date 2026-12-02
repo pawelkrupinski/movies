@@ -134,7 +134,7 @@ final class AgreementStage private[agreement] (
    *  a single answer read again (prod PL 2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass). */
   private[agreement] var loadedAt: Option[Long] = None
   /** Each cluster's last settled take, standing while the same listings' take waits ([[StandingTakes]]). */
-  private[agreement] val standingTakes = new StandingTakes(clock)
+  private[agreement] val standingTakes = new StandingTakes
 
   /** What each cluster waits on, as the last [[apply]] left it, and what a decision comes to meanwhile ([[StageWaits]]):
    *  read from any thread. */
@@ -158,7 +158,7 @@ final class AgreementStage private[agreement] (
    *  decision; `None` when the caller cannot tell, and every cluster's listings are read again. */
   def apply(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long,
             republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = synchronized {
-    val now  = clock.instant()   // the apply's one read of the time: its year, and when it began (AgreementPass.startedAt)
+    val now  = clock.instant()   // the apply's one read of the time: its year, its holds' bound, when it began (AgreementPass.startedAt)
     val year = java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC).getYear
     // the year an input no filing announces: its turning reaches the verdicts that read another year, through the index
     val turned = pipeline.yearTurned(year)
@@ -166,7 +166,7 @@ final class AgreementStage private[agreement] (
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread, standingTakes.due), version, resolution).getOrElse {
+    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread, standingTakes.due(now.toEpochMilli)), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
@@ -227,7 +227,7 @@ final class AgreementStage private[agreement] (
   private def servedAll(resolution: Resolution, took: Seq[ResolverDecision], pass: AgreementPass): Seq[ResolverDecision] = {
     clusterKeys.publish(pass.keys)
     pipeline.forgetGone(resolution, pass)
-    standingTakes.served(resolution, took, pass, waits.openWaits, clock.millis())
+    standingTakes.served(resolution, took, pass, waits.openWaits, pass.startedAt)
   }
 
   /** The apply ends: what it read of TMDB published, what it met unanswered handed to the queue, whether its budget left
@@ -263,6 +263,8 @@ final class AgreementStage private[agreement] (
 
   /** Tell `staging` the waits this apply started and ended ([[AgreementStage.waitEvents]]), against those it began with
    *  (`before`). */
+  // The staging screen's own reading of the time, after the apply decided: when its waits ended -- an inline ask's own
+  // seconds included -- which it reports and nothing decides on; the decisions read only the apply's one reading.
   private def tellWaits(tell: Seq[services.identity.staging.StagingEvent] => Unit, before: Set[String], pass: AgreementPass): Unit = {
     val told = AgreementStage.waitEvents(before, waits.waitingClusters, pass, clock.millis(), waits.questionsOf)
     if (told.nonEmpty) tell(told)
@@ -271,7 +273,7 @@ final class AgreementStage private[agreement] (
   /** What the apply came to, for [[metrics]]. */
   private[agreement] def report(decisions: Seq[ResolverDecision], pass: AgreementPass, started: tools.Stopwatch.Started): Unit =
     metrics.applied(AgreementStage.Applied.of(decisions, questions.wanted, pipeline.waitingClusters, () => pipeline.heldVerdicts(), decidedUnder, pass,
-      standingTakes.held(), started.seconds))
+      standingTakes.held(pass.startedAt), started.seconds))
 
 }
 

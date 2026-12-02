@@ -73,15 +73,24 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
     pages.foreach(key => reads.forget(Question.VenuePage(key)))
   }
 
-  override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = pool.fold(super.fetch(questions)) { threads =>
+  override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = pool.fold(super.fetch(questions))(fetchedOn(questions, _))
+
+  /** A round of `questions` asked side by side on `threads`, each read from the feed's position the round began at,
+   *  and counted to the batch's reads. */
+  private def fetchedOn(questions: AnswerSource.Questions, threads: java.util.concurrent.ExecutorService): AnswerSnapshot = {
     val at   = reads.position()
     val read = IdentityLookups.fetched(questions, inner, [Q, A] => (kind: String, asked: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
       round(kind, asked, threads)(announce)(ask))(askDetail(at), askQuery(at), askFilm(at))
-    // Counted on the fetching thread, which is the batch's: the round's own threads are no batch's.
+    servedFrom(questions, read)
+    read
+  }
+
+  /** What a round served, counted to the batch's reads ([[BatchReads]]) on the fetching thread, which is the batch's: the
+   *  round's own threads are no batch's. */
+  private def servedFrom(questions: AnswerSource.Questions, read: AnswerSnapshot): Unit = {
     read.searches.foreach { case (query, answer) => batchReads.read(Question.Candidate(query), answer, served = true) }
     read.records.foreach { case (id, answer) => batchReads.read(Question.FilmRecord(id), answer, served = true) }
     questions.pages.foreach(listing => read.page(listing).flatten.foreach(answer => batchReads.read(Question.VenuePage(listing.key), answer, served = true)))
-    read
   }
 
   /** One round's questions of one kind: announced to `inner`, then asked side by side on `threads` -- a question whose

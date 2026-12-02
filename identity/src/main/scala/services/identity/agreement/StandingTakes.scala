@@ -21,7 +21,7 @@ import services.identity.vocabulary.Question
  * Concurrency: [[served]] runs on the applying thread (the stage's apply is synchronized), the one writer. [[holdOf]],
  * [[due]] and [[held]] are read from any thread: both maps are concurrent, each entry replaced whole.
  */
-final class StandingTakes(clock: java.time.Clock) {
+final class StandingTakes {
   /** Each cluster's last take served with nothing open -- a film or an IMDb fallback -- by cluster key. */
   private val settledTakes = TrieMap.empty[String, ResolverDecision]
   /** The clusters whose last settled take stands while their take waits, since when and on what. */
@@ -31,16 +31,13 @@ final class StandingTakes(clock: java.time.Clock) {
   def holdOf(id: String, members: Seq[models.ListingKey]): Option[StandingTakes.Hold] =
     holds.get(id).filter(h => !h.expired && h.members == members)
 
-  /** Has a previous take stood its bound? Then the next apply reads again, though nothing moved, and serves the take as
-   *  it stands. */
-  def due: Boolean = {
-    val now = clock.millis()
+  /** Has a previous take stood its bound at `now` (epoch millis, the apply's one read of the time)? Then the next apply
+   *  reads again, though nothing moved, and serves the take as it stands. */
+  def due(now: Long): Boolean =
     holds.valuesIterator.exists(h => !h.expired && now - h.since >= AgreementStage.HoldAtMost.toMillis)
-  }
 
-  /** The previous takes standing now: how many listings they hold, and how long the oldest has stood. */
-  def held(): AgreementStage.Held = {
-    val now      = clock.millis()
+  /** The previous takes standing at `now` (epoch millis): how many listings they hold, and how long the oldest has stood. */
+  def held(now: Long): AgreementStage.Held = {
     val standing = holds.valuesIterator.filterNot(_.expired).toSeq
     AgreementStage.Held(standing.map(_.members.size).sum, standing.map(_.since).minOption.fold(0.0)(since => (now - since).max(0L) / 1000.0))
   }

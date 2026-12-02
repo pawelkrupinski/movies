@@ -30,6 +30,24 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     ResolverDecision(Seq(matched.key), Some(438631), 0.99, ResolverDecision.Basis.OwnMatch, Nil)())
   private def listingOf = Map(bare.key -> bare, matched.key -> matched).get
 
+  "an apply" should "read the time once: its year, its holds' bound, what it serves and tells the staging screen" in {
+    // CLAUDE.md, "Read once"; the owner's "fix whole call chains you touch": one unit of work, one reading of the clock
+    var reads = 0
+    val clock = new java.time.Clock {
+      def getZone: java.time.ZoneId = java.time.ZoneOffset.UTC
+      override def withZone(zone: java.time.ZoneId): java.time.Clock = this
+      def instant(): java.time.Instant = { reads += 1; _root_.tools.SpecClock.Pinned.instant() }
+    }
+    val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
+      .map(family => family -> (new HeldFamilyAnswers(family, Map.empty): FamilyAnswers)).toMap
+    val stage    = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
+      new InMemoryAgreementVerdicts, clock = clock, tmdb = Some(NoVenueDetails))
+    val listings = Seq(listing(KinoMuza, "Some Unknown Title"))
+    val model    = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
+    stage.apply(model, listings.map(l => l.key -> l).toMap.get, version = 1)
+    reads shouldBe 1
+  }
+
   "an unmatched cluster no families agree on" should "take, by the selected fill rule, the one guard-passing film billed widely as a current release" in {
     // US "SEVENTEEN World Tour 'NEW_'" ×391: IMDb alone holds the 2026 tour film, at venue after venue
     val tour    = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
