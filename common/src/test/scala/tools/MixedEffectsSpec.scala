@@ -49,6 +49,20 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     sites.find(_.line == marked("method argument")).map(_.method) shouldBe Some(s"$fixture.Guarding$$#guardedAt$$$$anonfun$$1")
   }
 
+  "a task handed to a SerialRunner" should "be charged to the method defining it, beside a thunk the built object evaluates" in {
+    sites.find(_.line == marked("task")).map(_.method) shouldBe Some(s"$fixture.Tasked$$#refresh$$$$anonfun$$1")
+    sites.find(_.line == marked("task beside thunk")).map(_.method) shouldBe Some(s"$fixture.TaskedAndDated$$#build$$$$anonfun$$2")
+    sites.filter(_.method.contains("TaskedAndDated")).map(_.line) shouldBe Seq(marked("task beside thunk"))
+  }
+
+  "handing a task to an executor" should "be no site: the task's body is, charged where its lambda is defined, once" in {
+    val on = (what: String) => sites.filter(_.line == marked(what)).map(_.method)
+    on("executed") shouldBe Seq(s"$fixture.Handed$$#executed$$$$anonfun$$1")
+    on("anonymous") shouldBe Seq(s"$fixture.Handed$$$$anon$$1#run")
+    on("async") shouldBe Seq(s"$fixture.Handed$$#asynchronous$$$$anonfun$$1")
+    sites.filter(_.method.contains("Handed$#plain")) shouldBe empty
+  }
+
   "an eager argument" should "stay charged to its caller" in {
     sites.find(_.line == marked("eager")).map(_.method) shouldBe Some(s"$fixture.Eager$$#at")
   }

@@ -11,7 +11,8 @@ package kinowo.build
  *  - an IO call of its own ([[IoCalls]]): the static entry points Coupling.Collaborators.EffectCalls lists (the system
  *    clock, the environment, files, processes, threads, randomness, the Mongo driver, an HTTP client), and a call on a
  *    handle of one the caller was given ([[HandleCalls]]: an injected `java.time.Clock`, a `Random`, an executor) -- but
- *    never logging or metrics ([[LogCalls]]: a method whose only effect is to log or count is not mixed); or
+ *    never logging or metrics ([[LogCalls]]: a method whose only effect is to log or count is not mixed) and never the
+ *    hand-over of a task to an executor ([[HandOvers]]: the task's lambda body is the effect, charged at that body); or
  *  - a call of a production method that reaches one: through its own calls, its lambdas' (`run$$anonfun$1`, read as
  *    the method's), a nested def's, and virtual dispatch -- a call on a trait reaches every implementation's method of
  *    that name (`movies.find(id)` on a `MovieRepository` reaches `MongoMovieRepository.find`'s driver calls).
@@ -42,8 +43,18 @@ object MixedEffects {
   val IoCalls: Seq[String] = Coupling.Collaborators.EffectCalls
     .filterNot(c => (LogCalls ++ Drivers).exists(l => c.startsWith(l) || l.startsWith(c))) ++ HandleCalls
 
+  /** The calls that hand a task (a lambda, a Runnable, a by-name body) to another thread or queue: an executor's `execute`,
+   *  `submit`, `invoke*` and `schedule*`, `CompletableFuture`'s `*Async` starters, a `scala.concurrent.Future { ... }`. They
+   *  run nothing themselves: the TASK's body is the effect, charged where the lambda is defined (its `$$anonfun$` is its
+   *  definer's code, as for any lambda), so the hand-over is no site -- a method that merely submits is not the one doing
+   *  the IO, and a task is never charged twice, here and at its body. (A `tools.SerialRunner` or `ExpiringSnapshot` holds
+   *  no IO call of its own, so a task handed to one is charged at its body by the same rule.) */
+  val HandOvers: Seq[String] = Seq("java.util.concurrent.Executor#execute", "java.util.concurrent.ExecutorService#submit",
+    "java.util.concurrent.ExecutorService#invoke", "java.util.concurrent.ScheduledExecutorService#schedule",
+    "java.util.concurrent.CompletableFuture#supplyAsync", "java.util.concurrent.CompletableFuture#runAsync", "scala.concurrent.Future$#apply")
+
   private def any(prefixes: Seq[String])(call: String): Boolean = prefixes.exists(p => call == p || call.startsWith(p))
-  def isIo(call: String): Boolean = !any(LogCalls)(call) && (any(IoCalls)(call) || isDriverIo(call))
+  def isIo(call: String): Boolean = !any(LogCalls)(call) && !any(HandOvers)(call) && (any(IoCalls)(call) || isDriverIo(call))
 
   /** A Mongo handle's own types (a collection, database, client, cursor or session), whose calls but the accessors
    *  run (or, the Scala driver's being lazy, describe) a database request. */

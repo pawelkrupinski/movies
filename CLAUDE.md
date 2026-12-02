@@ -480,7 +480,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    IO itself, a `clients` type, or an `adapter<TAB>scala<TAB><path>` row of `design-rules.tsv`) and a composition root;
    `quality.MixedMethods` joins those sites with each method's cyclomatic number: `mixed <path>:<Owner.method>` rows of
    `test/resources/scala-mixed-baseline.tsv` (`scripts/quality-report --update`; `--out DIR`'s `mixed-ranked.tsv` is
-   the work list). Logging and metrics never make a method mixed.
+   the work list). Logging and metrics never make a method mixed. Neither does handing a task to an executor (`execute`, `submit`, `schedule*`, `supplyAsync`, `Future { }`; a `SerialRunner` or `ExpiringSnapshot` holds no IO call): the task's body is the effect, charged once, at its lambda in the method defining it.
 Allowed: logging and metrics in the orchestrator after the decision; a composition root (`AppLoader`, `modules.*`, a
 tool's `main`, a page's `init`); streaming too large to hold, each chunk its own read -> decide -> write. A function
 mixing decisions with IO that you change is split, decision up and IO down -- gradually, on visit:

@@ -12,7 +12,6 @@ limit	mixed	0
 limit	clock-reads	1
 mixed	common/src/main/scala/services/ServiceTags.scala:ServiceTags.load	3
 mixed	common/src/main/scala/services/config/EnvConfigAdmin.scala:EnvConfigAdmin.set	3
-mixed	common/src/main/scala/services/movies/ChangeStreamReopen.scala:ChangeStreamReopen.failed	4
 mixed	common/src/main/scala/services/movies/ChangeStreamResumeToken.scala:ChangeStreamResumeToken.save	4
 mixed	common/src/main/scala/services/movies/InMemorySlotRows.scala:InMemorySlotRows.updateIfPresent	3
 mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	3
@@ -73,6 +72,7 @@ mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:Pop
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	5
 mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
+mixed	identity/src/main/scala/services/identity/TrackedLookups.scala:TrackedLookups.fetch	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.candidatesOf	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
@@ -124,6 +124,7 @@ mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:Id
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
+mixed	scrapers/src/main/scala/services/cinemas/common/AdaptiveTimeoutScraper.scala:AdaptiveTimeoutScraper.fetch	3
 mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
 mixed	scrapers/src/main/scala/services/cinemas/pl/KinoBulgarskaClient.scala:KinoBulgarskaClient.parseHtml	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
@@ -164,6 +165,7 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:Poster
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
+mixed	worker/src/main/scala/services/agreementasks/InlineFamilyAsks.scala:InlineFamilyAsks.apply	3
 mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.retire	5
@@ -255,7 +257,6 @@ mixed	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbNormali
 mixed	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbNormalizer.normalize	8
 mixed	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbNormalizer.titleSearchFiled	3
 mixed	worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala:TmdbNormalizer.tmdbFiled	9
-mixed	worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala:JvmVitalsSampler.start	3
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
 mixed	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.scala:RetiredVenueShowtimes.on	3
 mixed	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	4
@@ -358,9 +359,11 @@ mixed	worker/src/main/scala/services/venuepages/VenuePageReader.scala:VenuePageR
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
 mixed	worker/src/main/scala/tools/HeapPressure.scala:HeapPressure.heldAfterCollection	3
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
+clock-reads	common/src/main/scala/services/MonitoringHttpFetch.scala:MonitoringHttpFetch.getAsync	2
 clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	2
 clock-reads	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.request	2
 clock-reads	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.ride	2
+clock-reads	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.schedule	2
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
 clock-reads	common/src/main/scala/services/movies/ScreeningsSplit.scala:ScreeningsSplit.applyFilm	2
 clock-reads	common/src/main/scala/services/movies/ScreeningsSplit.scala:ScreeningsWrites.applyTo	2
@@ -372,6 +375,7 @@ clock-reads	common/src/main/scala/services/readmodel/ReadModelStamps.scala:ReadM
 clock-reads	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.coldRetryTick	2
 clock-reads	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.reopenDeadStreams	2
 clock-reads	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel.applyScreeningDelete	2
+clock-reads	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	3
 clock-reads	http/src/main/scala/tools/HttpRead.scala:HttpRead.pageAfterWarmup	2
 clock-reads	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.toNextAddress	2
 clock-reads	http/src/main/scala/tools/ProxyChain.scala:ProxyChain.proxyPrimary	2
@@ -511,6 +515,7 @@ clock-reads	worker/src/main/scala/services/enrichment/WikidataClient.scala:Wikid
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.current	2
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.drain	4
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.drainAndReschedule	3
+clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.scheduleWake	2
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.takeUp	3
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.tick	2
 clock-reads	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	2
@@ -544,12 +549,14 @@ clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:Caffe
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.putSlotsIfPresent	2
 clock-reads	worker/src/main/scala/services/movies/CorpusHydrate.scala:CorpusHydrate.bootHydrate	3
+clock-reads	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached.start	3
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	4
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.resetStaleProgress	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.apply	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.pruneOrphans	2
+clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.schedule	2
 clock-reads	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.admit	2
 clock-reads	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.run	2
 clock-reads	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.catchUpUndelivered	2
@@ -559,11 +566,14 @@ clock-reads	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPag
 clock-reads	worker/src/main/scala/services/sharecards/RescrapeFilmExpansion.scala:RescrapeFilmExpansion.expandDue	2
 clock-reads	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	2
 clock-reads	worker/src/main/scala/services/sharecards/RescrapeReplies.scala:RescrapeReplies.answered	2
-clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.afterPrune	2
+clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.afterPrune	3
+clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.afterRender	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.enqueueWithinBacklog	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onProjected	2
+clock-reads	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onTaskFinished	3
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardDrawing.scala:ShareCardDrawing.CardDrawing.drawn	2
 clock-reads	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:PruneShareCardsHandler.handle	2
+clock-reads	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.reduceIfDue	2
 clock-reads	worker/src/main/scala/services/tasks/ChunkScrapeCoordinator.scala:ChunkScrapeCoordinator.onTaskFinished	2
 clock-reads	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapePlanner.fetched	2
 clock-reads	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapePlanner.plan	2
@@ -576,9 +586,10 @@ clock-reads	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala:Retrigg
 clock-reads	worker/src/main/scala/services/tasks/ScrapeFreshnessPolicy.scala:ScrapeFreshnessPolicy.failed	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueAll	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSlice	3
-clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut	2
+clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut	3
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	3
 clock-reads	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.runHandler	3
+clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
 clock-reads	worker/src/main/scala/services/tmdb/CoalescedTmdbDocuments.scala:CoalescedTmdbDocuments.writes	2
 clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.failing	2
 clock-reads	worker/src/main/scala/services/tmdb/QuestionMemory.scala:QuestionMemory.mark	2

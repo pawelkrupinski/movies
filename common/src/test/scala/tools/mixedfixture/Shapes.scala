@@ -58,3 +58,26 @@ object Guarding {
   def guarded[T](body: => T): T = body
   def guardedAt(clock: Clock): Instant = guarded(clock.instant()) // site: method argument
 }
+
+/** A task handed to a SerialRunner runs where the runner drains it, but its body is its definer's code: a site. */
+object Tasked {
+  def refresh(runner: tools.SerialRunner, clock: Clock): Unit = runner.submit { clock.instant() } // site: task
+}
+
+/** A method building a thunk-taking object AND handing a task on: only the thunk is the built object's to evaluate. */
+object TaskedAndDated {
+  def build(runner: tools.SerialRunner, clock: Clock): Dated = {
+    runner.submit { clock.instant() } // site: task beside thunk
+    new Dated(clock.instant())
+  }
+}
+
+/** Executor-like hand-overs. */
+object Handed {
+  def executed(pool: java.util.concurrent.Executor, clock: Clock): Unit = pool.execute(() => clock.instant()) // site: executed
+  def anonymous(pool: java.util.concurrent.Executor, clock: Clock): Unit =
+    pool.execute(new Runnable { def run(): Unit = clock.instant() }) // site: anonymous
+  def plain(pool: java.util.concurrent.Executor, counts: Seq[Int]): Unit = pool.execute(() => counts.sum) // a pure task: nothing to charge
+  def asynchronous(clock: Clock): java.util.concurrent.CompletableFuture[Instant] =
+    java.util.concurrent.CompletableFuture.supplyAsync(() => clock.instant()) // site: async
+}
