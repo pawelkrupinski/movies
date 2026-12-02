@@ -1,19 +1,13 @@
 package integration
 
 import models.Country
-import org.bson.BsonDocument
-import org.mongodb.scala.{MongoClient, ObservableFuture}
-import services.identity.{AskedSearches, IdentityResolver, MirrorWorld, RefusingLookups, ResolveInputs, WhatIfAnswers, WhatIfResolve}
-import services.identity.agreement.{AgreementStageComposition, InMemoryAgreementKeys, InMemoryAgreementVerdicts, SearchFilingShadow}
+import org.mongodb.scala.MongoClient
+import services.identity.MirrorWorld
 import services.identity.measures.Resolution
-import services.identity.vocabulary.{CandidateQuery, ObservationReads, VoterFamily}
-import services.identity.vocabulary.toAnswer
+import services.identity.vocabulary.VoterFamily
 import services.titles.TitleNormalizer
-import services.tmdb.{FamilyAnswerStore, FiledAnswerFeed, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
+import services.tmdb.{FamilyAnswerStore, TmdbKind, TmdbStore}
 import tools.CommandLine
-
-import scala.concurrent.Await
-import scala.concurrent.duration.*
 
 /**
  * MEASUREMENT (docs/design/search-filing-ids.md, sections 3 and 5): what one TMDB search filed costs the agreement
@@ -51,53 +45,14 @@ object AgreementSearchFilingCost {
   }
 
   private def measure(client: MongoClient, country: Country, ticks: Int, clock: java.time.Clock, shadowed: Boolean): Unit = {
-    val db         = client.getDatabase(settings.MongoMirror.databaseFor(country.mongoDb))
-    val normalizer = TitleNormalizer.forCountry(country)
-    val world      = MirrorWorld.at(db, country, clock.instant(), normalizer)
-    val mirror     = new WhatIfAnswers.Memoised(world.documents, WhatIfResolve.Pause)
-    mirror.warm(TmdbKind.Family, Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
-      .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), 5.minutes)
-      .map(_.getString("_id").getValue))
-    // the mirror read, every write kept here
-    val docs       = new WhatIfAnswers.Layered(mirror, new InMemoryTmdbDocuments)
-    val feed       = new FiledAnswerFeed
-    val families   = new FamilyAnswerStore(docs, world.clock, feed)
-    val enrichers  = tools.ProdLookupInputs.enrichersOf(country, world.clock)
-    val modelReads = tools.ProdLookupInputs.lookups(docs, world.pages, enrichers, RefusingLookups, country, world.clock)
-    val started    = tools.Stopwatch.start()
-    val pins       = new services.identity.MongoPinStore(Some(db)).all()
-    val resolution = IdentityResolver.resolve(world.listings, new tools.MemoLookups(modelReads), normalizer, ResolveInputs.of(pins))
-    println(f"[$country] ${world.listings.size} listings, ${resolution.decisions.size} decisions resolved in ${started.seconds}%.0f s")
-
-    val verdicts = new InMemoryAgreementVerdicts
-    val prod     = tools.ProdMirror.open("mongodb://127.0.0.1:28017/?directConnection=true", country)
-    try verdicts.replace(Set.empty, prod.verdicts()) finally prod.close()
-    val (reachedCount, missedCount) = (new java.util.concurrent.atomic.AtomicInteger, new java.util.concurrent.atomic.AtomicInteger)
-    val reads  = new ObservationReads
-    val tracked = tools.ProdLookupInputs.lookups(docs, world.pages, enrichers, RefusingLookups, country, world.clock, reads)
-    val stored  = if (shadowed) new AskedSearches(tracked, reads) else modelReads
-    val shadow = new SearchFilingShadow(reads, query => { val _ = stored.candidates(query) }, new SearchFilingShadow.Sink {
-      def reached(): Unit = { val _ = reachedCount.incrementAndGet() }
-      def missed(receipt: String, query: CandidateQuery, at: Long): Unit = { val _ = missedCount.incrementAndGet() }
-    })
-    val tmdbStore = new TmdbStore(docs, world.clock)
-    val stage = AgreementStageComposition(AgreementStageComposition.Sources(
-      families = tools.UnmatchedClusters.familiesOf(country).map(family => family -> families.answers(family)).toMap,
-      venuePages = modelReads, tmdb = stored, tmdbOf = imdb => tmdbStore.foundFirst(imdb).toAnswer, stored = verdicts, clock = world.clock,
-      normalizer = normalizer, identities = modules.wiring.AgreementWiring.identities(country.code),
-      listedOn = modules.wiring.AgreementWiring.listedOn(country.code),
-      changes = if (shadowed) shadow.over(families.changes) else families.changes,
-      posters = new services.agreementasks.PosterAnswerStore(families, world.clock),
-      catalogue = new services.agreementasks.CatalogueAnswerStore(families, world.clock, tools.UnmatchedClusters.CataloguePages),
-      attempted = _ => false, givenUp = _ => true, attemptsMarked = Some(() => 0L), keys = new InMemoryAgreementKeys),
-      AgreementStageComposition.Effects())
-    families.readBy(stage.reads); if (shadowed) families.searchFiledBy(shadow.filing(FamilyAnswerStore.searchFilingsOf(_, _, stage.reads))); families.awaitedBy(question => stage.wanted.contains(question))
-    val byKey = world.listings.map(listing => listing.key -> listing).toMap
-
+    val db       = client.getDatabase(settings.MongoMirror.databaseFor(country.mongoDb))
+    val world    = MirrorWorld.at(db, country, clock.instant(), TitleNormalizer.forCountry(country))
+    val live     = new ShadowedAgreementStage(db, country, world, shadowed)
+    println(f"[$country] ${world.listings.size} listings, ${live.resolution.decisions.size} decisions resolved in ${live.resolvedSeconds}%.0f s")
     val settling = tools.Stopwatch.start()
-    var applies  = 0
-    while ({ stage.apply(resolution, byKey.get, families.version); applies += 1; stage.backlog && applies < 500 }) ()
-    println(f"[$country] settled in $applies applies, ${settling.seconds}%.0f s: ${verdicts.all().size} verdicts kept, ${reads.keys} documents in the search index")
+    val applies  = live.settled()
+    println(f"[$country] settled in $applies applies, ${settling.seconds}%.0f s: ${live.verdicts.all().size} verdicts kept, ${live.reads.keys} documents in the search index")
+    val (resolution, stage, families, feed, byKey) = (live.resolution, live.stage, live.families, live.feed, live.byKey)
 
     // a re-scrape's three decisions handed over as new objects each tick, round the unmatched ones
     val unmatched = resolution.decisions.indices.filter(i => resolution.decisions(i).film.isEmpty)
@@ -119,9 +74,9 @@ object AgreementSearchFilingCost {
       println(f"cost\t$country\t$kind\talloc ${median(measured.map(_._1)) / 1e6}%.1f MB\twall ${median(measured.map(_._2)) / 1e6}%.0f ms\t(medians of $ticks ticks)")
     tick(n => families.noteFiled(FamilyAnswerStore.questionId(VoterFamily.values.head, s"warm|$n")))   // warm-up
     report("quiet", tick(n => families.noteFiled(FamilyAnswerStore.questionId(VoterFamily.values.head, s"cost|$n"))))
-    val before = (reachedCount.get, missedCount.get)
+    val before = (live.reached.get, live.missed.get)
     report("search filed", tick(n => feed.publish(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.titleSearchId(country.language.toLanguageTag, s"search filing cost $n")))))
-    val after = (reachedCount.get, missedCount.get)
-    println(s"shadow\t$country\treached ${after._1 - before._1}\tmissed ${after._2 - before._2}\tindex ${reads.keys} documents")
+    val after = (live.reached.get, live.missed.get)
+    println(s"shadow\t$country\treached ${after._1 - before._1}\tmissed ${after._2 - before._2}\tindex ${live.reads.keys} documents")
   }
 }

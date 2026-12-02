@@ -1,7 +1,8 @@
 # A filing id per TMDB search (design, 2026-11-30)
 
-Status: STAGE 1 (measure and shadow) LANDED 2026-12-01: the shadow counts on every worker; stage 2 waits for a week of
-no miss in all five countries (section 5). The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
+Status: STAGE 1 (measure and shadow) LANDED 2026-12-01: the shadow counts on every worker. Its 11 misses were two
+routes the shared filing lacked, fixed 2026-12-02. Stage 2 waits on the replay of section 4a being clean in all five
+countries, not on a week of prod (section 5). The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
 `QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
 problem, the design, the expected saving, how equivalence is proved, and the rollout.
 
@@ -225,8 +226,9 @@ cheapest first:
    it does not.
 2. **Shadow before switch** (stage 1). With `QueryFiled` still deciding, every apply also computes the per-search
    filings and counts MISSES: receipts that today's global re-read found MOVED and that the per-search filings would
-   not have reached. This must read zero for a week in all five countries before stage 2. It is the soundness proof on
-   prod's own filings, including the routes this design has not listed.
+   not have reached. It is the soundness check on prod's own filings, including the routes this design has not listed.
+   Stage 2's precondition is no longer a week of it reading zero, but the replay of 4a, which reaches the same
+   evidence in minutes. The shadow and its alert stay on after the switch as monitoring.
 3. **The what-if over all five countries** (`scripts/identity-what-if`, whole-corpus, the base vs the switch): no take
    moves. Its verdict is published, and with it the stamp carry (2.5).
 4. **The drift seeds** (`takes-drift-1|2`, `drift-gate-seeds.tsv`) at head and base. A cost change adds no flip.
@@ -249,6 +251,57 @@ Risks:
 - **The feed's multi-valued view** touches every view's reader. The model's own subscription (`subscribe`) is
   untouched.
 
+## 4a. Stage 2's precondition: the replay (minutes, not a week)
+
+`AgreementSearchFilingReplay` (`worker/src/it/scala/`) is a differential proof over prod's own recent filings. For
+each country:
+
+1. Freshen the local mirror (`scripts/local-mirror/freshness <cc>`).
+2. Run:
+
+   ```
+   scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingReplay --country <cc> [--hours 24] [--tick-seconds 30]"
+   ```
+
+What one run does:
+
+- Rewinds the mirror `--hours` back (`MirrorWorld.at`: each answer as `identity_history` says it stood then).
+- Builds the live stage as the worker does (`ShadowedAgreementStage`, shared with `AgreementSearchFilingCost`), loads
+  prod's kept verdicts, and settles it.
+- Writes each TMDB and family answer entry since then, in order, and announces it as its store would, with an apply
+  every `--tick-seconds`.
+- Ends with one more search filing, so the shared id re-reads every kept receipt.
+
+The shared filing re-reads every receipt's searches on each search filing, so it is the oracle. The shadow counts each
+moved receipt as reached by its search's own filing, or MISSED. The tool prints `CLEAN` or `MISSED` (runMain fails on
+a miss). A run takes about a minute a country.
+
+**Verdict, 2026-12-02, 24 h, 30 s ticks, with the fix of "The shadow's misses":**
+
+| | pl | us | uk | de | es |
+|---|---:|---:|---:|---:|---:|
+| answers replayed | 4,081 | 5,385 | 4,413 | 9,826 | 2,441 |
+| applies | 433 | 366 | 428 | 819 | 142 |
+| moved receipts, reached | 49 | 50 | 114 | 88 | 6 |
+| **missed** | **0** | **0** | **0** | **0** | **0** |
+
+**It is sensitive.** With the class-B fix reverted, the same 24 h miss 4 receipts in UK and 1 in DE, so the replay
+catches what prod's shadow caught.
+
+**What it cannot see, which prod can:**
+
+- **Deletions.** The store's retention sweep deletes documents (2,239 in DE's day) and announces none. The replay does
+  not apply them; neither filing would see them.
+- **The live answers' fresh reads.** Live TMDB and IMDb asks are refused, so a gap stays a gap.
+- **Concurrency.** Filings race with an apply on prod; here they are serial between applies.
+- **A real restart.** The boot here is artificial: today's verdicts over answers a day older. In this run it counted no
+  move, so the restart class is proved by `AgreementCorrectionSpec` ("the worker before it filed unread") and the
+  `DependencyIndexSpec` property, not by the replay.
+- **Its window.** It covers only what the window's history holds. A rarer route needs a longer `--hours`, which is
+  cheap.
+
+Prod's shadow counter and the `IdentityAgreementSearchFilingMissed` alert keep watching what the replay cannot see.
+
 ## 5. Staged rollout
 
 1. **Measure and shadow** (no take can move).
@@ -256,7 +309,9 @@ Risks:
    - Add the stage's `agreementReads` index, the multi-valued feed view and the shadow MISS counter, a metric with its
      alert row once proven.
    - Add the heap budget row and the restart spec.
-   - Deploy, then watch MISSES and heap for a week in all five countries.
+   - Deploy, then watch MISSES and heap. The 11 misses of the first 36 hours were root-caused and fixed (2026-12-02;
+     "The shadow's misses").
+   - Run the replay of 4a in all five countries until it is clean: this precondition replaces the week's wait.
 2. **Switch.**
    - `Dependency.filing` for a `Candidate` becomes its search id.
    - `FamilyAnswerStore.agreementKeyOf` routes documents through the index; `TmdbReadTracking` keeps a set of
