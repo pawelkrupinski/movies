@@ -26,7 +26,7 @@ LOCK = re.compile(r"(?<![\w$])(?:ReentrantReadWriteLock|ReentrantLock|StampedLoc
 PATTERNS = {LOCK_KIND: LOCK, VOLATILE_KIND: VOLATILE, SLEEP_KIND: SLEEP, THREAD_KIND: THREAD}
 USE = re.compile(
     r"(?<![\w$])@?[Ss]ynchronized\b"                                          # synchronized { }, x.synchronized, synchronized(, @Synchronized
-    r"|\.(?:wait|notify|notifyAll)\s*\("                                      # a monitor's wait / notify, called on something
+    r"|\.(?:wait|notify|notifyAll)\s*\((?!\s*Until\b)"                      # a monitor's wait / notify, called on something (UiDevice.wait(Until.x) is no monitor)
     r"|(?<![\w.$])(?:wait|notify|notifyAll)\s*\(\s*(?:\d+L?)?\s*\)")          # ... or on this, bare: wait(), wait(100), notifyAll()
 
 

@@ -20,6 +20,9 @@ class NosyncMeasureTest(unittest.TestCase):
     def test_wait_and_notify_on_a_monitor_count(self) -> None:
         self.assertEqual(4, measure.uses("lock.wait()\nlock.notifyAll()\nnotify()\nwait(100L)"))
 
+    def test_a_ui_device_wait_until_is_no_monitor(self) -> None:
+        self.assertEqual(0, measure.uses("device.wait(Until.hasObject(By.res(X)), 5000)"))
+
     def test_other_waits_count_nothing(self) -> None:
         self.assertEqual(0, measure.uses("latch.await()\nprocess.waitFor()\ndef waitForIt() = 1\nAwait.result(f, d)"))
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicInteger
 import pl.kinowo.data.HiddenFilmsOp
 import pl.kinowo.data.SyncPrefs
 import pl.kinowo.model.Country
@@ -76,7 +77,7 @@ class StateSyncService(
     @Volatile private var loggedIn = false
     /** Bumped by every genuine logout, which forgets the hiddenFilms queue: a
      *  response from before it must not touch the next session's queue. */
-    @Volatile private var session = 0
+    private val session = AtomicInteger(0)
     private var syncJob: Job? = null
     /** The 400 ms wait before a local pick is sent — only ever the wait: the
      *  send runs outside it, so cancelling a debounce never abandons a push
@@ -86,10 +87,10 @@ class StateSyncService(
     private val languageSendMutex = Mutex()
     /** Counts the language pushes the server confirmed, so a reconcile can
      *  tell that one landed while its fetch was on the wire. */
-    @Volatile private var languagePushesConfirmed = 0
+    private val languagePushesConfirmed = AtomicInteger(0)
     /** Counts local picks, so a send can tell a pick made while it was on the
      *  wire from the one it sent — even when both are the same value. */
-    @Volatile private var languagePicks = 0
+    private val languagePicks = AtomicInteger(0)
     /** Serialises every read-modify-write of the persisted hiddenFilms queue. */
     private val queueMutex = Mutex()
     /** Serialises the flushes, so no queued edit is sent twice. Never held
@@ -124,7 +125,7 @@ class StateSyncService(
                     val wasLoggedIn = loggedIn
                     loggedIn = false
                     if (wasLoggedIn) {
-                        session++
+                        session.incrementAndGet()
                         queueMutex.withLock { prefs.clearHiddenFilmsSyncState() }
                         prefs.setPendingLanguagePush(null)
                     }
@@ -174,7 +175,7 @@ class StateSyncService(
         // Unsent local edits first: until the server has them, its set is
         // older than local and must not replace it.
         if (!sendPendingOps(country)) return
-        val startedIn = session
+        val startedIn = session.get()
         val localBeforeFetch = prefs.hiddenFilmsFor(country)
         // A network error leaves local state authoritative: prefs + flags untouched.
         runCatchingCancellable {
@@ -235,7 +236,7 @@ class StateSyncService(
      *  wire. Its answer is the signed-out account's: merged in, it would show
      *  that account's hides on a signed-out device, and the hides it queued
      *  would go to whoever signs in next. */
-    private fun endedDuringFetch(startedIn: Int): Boolean = session != startedIn || !loggedIn
+    private fun endedDuringFetch(startedIn: Int): Boolean = session.get() != startedIn || !loggedIn
 
     /** Whether the user edited [country]'s set while its fetch was on the wire
      *  (the local set moved, or an edit is still queued). The response then
@@ -266,12 +267,12 @@ class StateSyncService(
         if (!loggedIn) return
         if (prefs.pendingLanguagePush() != null) return sendPendingLanguage()
         // A network error leaves local state authoritative: prefs untouched.
-        val confirmedBeforeFetch = languagePushesConfirmed
+        val confirmedBeforeFetch = languagePushesConfirmed.get()
         runCatchingCancellable {
             val remoteLang = languageClient.fetch()
             if (prefs.pendingLanguagePush() != null) return sendPendingLanguage()
             // A pick sent while the fetch was on the wire is newer than its answer.
-            if (languagePushesConfirmed != confirmedBeforeFetch) return
+            if (languagePushesConfirmed.get() != confirmedBeforeFetch) return
             val localLang = prefs.selectedLanguageTag.first()
             if (remoteLang != null) {
                 adopt(remoteLang)
@@ -297,7 +298,7 @@ class StateSyncService(
         languageSendMutex.withLock {
             while (loggedIn) {
                 val pending = prefs.pendingLanguagePush() ?: return
-                val picksBeforeSend = languagePicks
+                val picksBeforeSend = languagePicks.get()
                 languageSendInFlight = true
                 runCatchingCancellable {
                     try { languageClient.push(pending) } finally { languageSendInFlight = false }
@@ -311,15 +312,15 @@ class StateSyncService(
                         prefs.setPendingLanguagePush(null)
                         val account = runCatchingCancellable { languageClient.fetch() }.getOrNull() ?: return
                         // A pick made during that fetch is newer: it stays, and is sent next.
-                        if (languagePicks == picksBeforeSend) adopt(account) else accountLanguage = account
+                        if (languagePicks.get() == picksBeforeSend) adopt(account) else accountLanguage = account
                     }
                     return
                 }
                 accountLanguage = pending
-                languagePushesConfirmed++
+                languagePushesConfirmed.incrementAndGet()
                 // A pick made meanwhile is newer than whatever else reached the
                 // account during this push, even when it is the value just sent.
-                if (languagePicks == picksBeforeSend && prefs.pendingLanguagePush() == pending) {
+                if (languagePicks.get() == picksBeforeSend && prefs.pendingLanguagePush() == pending) {
                     prefs.setPendingLanguagePush(null)
                     return
                 }
@@ -348,7 +349,7 @@ class StateSyncService(
             .drop(1)
             .collect { tag ->
                 if (tag == null) return@collect
-                languagePicks++
+                languagePicks.incrementAndGet()
                 // A push on the wire may already have reached the server, so
                 // a pick back to [accountLanguage] must be sent after it too.
                 languageDebounceJob?.cancel()
@@ -381,13 +382,13 @@ class StateSyncService(
      *  before fetching — unless it was refused for good. */
     private fun push(country: String, op: HiddenFilmsOp) {
         if (!loggedIn) return
-        val madeIn = session
+        val madeIn = session.get()
         // UNDISPATCHED, so the (fair) queue lock is requested in call order and
         // a hide and the unhide right after it are queued in that order.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             queueMutex.withLock {
                 // A logout while it waited forgot what the account was owed.
-                if (session != madeIn || !loggedIn) return@launch
+                if (session.get() != madeIn || !loggedIn) return@launch
                 prefs.setPendingHiddenFilmsOps(country, prefs.pendingHiddenFilmsOps(country) + op)
             }
             sendPendingOps(country)
@@ -405,7 +406,7 @@ class StateSyncService(
      *  never will, and the next fetch replaces it. Mirrors iOS
      *  `sendPendingChanges`. */
     private suspend fun sendPendingOps(country: String): Boolean = flushMutex.withLock {
-        val startedIn = session
+        val startedIn = session.get()
         var op = prefs.pendingHiddenFilmsOps(country).firstOrNull()
         while (op != null) {
             if (!loggedIn) return@withLock false
@@ -413,7 +414,7 @@ class StateSyncService(
             val result = runCatchingCancellable { send(current, country) }
                 .getOrElse { failure -> if (failure is HiddenFilmsWriteRefused) null else return@withLock false }
             // A logout while it was on the wire forgot the queue it came from.
-            if (session != startedIn) return@withLock false
+            if (session.get() != startedIn) return@withLock false
             val remaining = queueMutex.withLock {
                 prefs.pendingHiddenFilmsOps(country).drop(1).also { prefs.setPendingHiddenFilmsOps(country, it) }
             }
