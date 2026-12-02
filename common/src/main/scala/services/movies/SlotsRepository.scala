@@ -156,11 +156,13 @@ object SlotsRepository {
    * and an empty map equals an empty payload — so the unchecked form answers "already landed" for
    * a film it could not read, on the one path where that answer deletes data.
    */
-  def applyFilm(slots: SlotsRepository, filmId: String, payload: Map[String, SourceData]): WriteOutcome =
-    slots.findForFilmChecked(filmId).answered match {
-      case Some(current) if current == payload => WriteOutcome.Written
-      case read                                => slots.replaceFilm(filmId, payload, read)
-    }
+  def applyFilm(slots: SlotsRepository, filmId: String, payload: Map[String, SourceData]): WriteOutcome = {
+    val read = slots.findForFilmChecked(filmId).answered
+    if (landed(read, payload)) WriteOutcome.Written else slots.replaceFilm(filmId, payload, read)
+  }
+
+  /** Whether the rows read (None: unreadable) already equal `payload`: only a read that SAW the film can say so. */
+  def landed(read: Option[Map[String, SourceData]], payload: Map[String, SourceData]): Boolean = read.contains(payload)
 
   /** A record's slots in wire form, ready to store. Showtimes are dropped — they are
    *  authoritative in `screenings`, and storing them twice would let the two disagree. */

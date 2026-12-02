@@ -66,9 +66,20 @@ object ScreeningsSplit {
    */
   def applyFilm(screenings: ScreeningsRepository, filmId: String,
                 rows: Map[String, ListedShowtimes], stitch: ReStitched): WriteOutcome =
-    if (!stitch.complete) WriteOutcome.all(rows.map { case (slotKey, row) => screenings.upsertSlot(filmId, slotKey, row) })
-    else if (rows != stitch.stored) screenings.replaceFilm(filmId, rows, Some(stitch.stored))
-    else WriteOutcome.Written
+    filmApplication(rows, stitch) match {
+      case FilmApplication.UpsertEach => upsertEach(screenings, filmId, rows)
+      case FilmApplication.Replace    => screenings.replaceFilm(filmId, rows, Some(stitch.stored))
+      case FilmApplication.Landed     => WriteOutcome.Written
+    }
+
+  private def upsertEach(screenings: ScreeningsRepository, filmId: String, rows: Map[String, ListedShowtimes]): WriteOutcome =
+    WriteOutcome.all(rows.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row)))
+
+  /** How `rows` reach the store given the stitch read: pure. */
+  def filmApplication(rows: Map[String, ListedShowtimes], stitch: ReStitched): FilmApplication =
+    if (!stitch.complete) FilmApplication.UpsertEach
+    else if (rows != stitch.stored) FilmApplication.Replace
+    else FilmApplication.Landed
 
   /** [[reStitch]] plus whether the screenings read that fed it SAW the film. A
    *  `complete = false` means the stripped slots could not be refilled, so the result
@@ -192,6 +203,12 @@ final case class ScreeningsWrites(rows: Map[String, Option[ListedShowtimes]], re
       case (slotKey, Some(row)) => screenings.upsertSlot(filmId, slotKey, row)
       case (slotKey, None)      => screenings.deleteSlot(filmId, slotKey)
     } ++ restamps.toSeq.map { case (slotKey, key) => screenings.restampSlot(filmId, slotKey, key) }
+}
+
+/** How a film's screenings rows are applied: slot by slot (the read could not see the whole film), replaced whole, or
+ *  already there. */
+enum FilmApplication {
+  case UpsertEach, Replace, Landed
 }
 
 object ScreeningsWrites {

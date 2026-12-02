@@ -3,7 +3,7 @@ package services.movies
 import scala.concurrent.duration.*
 
 import models.{CacheKey, FilmId}
-import models.{MovieRecord, Source, SourceData}
+import models.{MovieRecord, Source, SourceData, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 
 /**
@@ -90,27 +90,50 @@ trait MovieRepository extends MovieRepositoryReader {
  */
 trait KeyAddressedMovieWrites { self: MovieRepository =>
   def upsert(title: String, year: Option[Int], e: MovieRecord)(using LatestTitleYear): WriteOutcome = {
-    val key = CacheKey(title, year, normalizer)
-    findByKeyChecked(key) match {
-      case tools.ReadOutcome.Answered(row)       => upsert(row.id, key, e)
-      case tools.ReadOutcome.Absent(_)  =>
-        scala.util.Try(Some(FilmId.legacy(key)).filterNot(holdsId).getOrElse(FilmId.fresh(key, holdsId))) match {
-          case scala.util.Success(id) => upsert(id, key, e)
-          case scala.util.Failure(_)  => WriteOutcome.Declined("id-unreadable")
-        }
-      case tools.ReadOutcome.Failed(_)  => WriteOutcome.Declined("key-unreadable")
+    val key   = CacheKey(title, year, normalizer)
+    val found = findByKeyChecked(key)
+    KeyedWriteTarget.of(found) match {
+      case KeyedWriteTarget.Existing(id) => upsert(id, key, e)
+      case KeyedWriteTarget.Create       => createdUnder(key, e)
+      case KeyedWriteTarget.Unreadable   => WriteOutcome.Declined("key-unreadable")
     }
   }
+
+  /** The row is new under `key`: its legacy id, or a fresh one when a document already owns that string. */
+  private def createdUnder(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome =
+    scala.util.Try(Some(FilmId.legacy(key)).filterNot(holdsId).getOrElse(FilmId.fresh(key, holdsId))) match {
+      case scala.util.Success(id) => upsert(id, key, e)
+      case scala.util.Failure(_)  => WriteOutcome.Declined("id-unreadable")
+    }
 
   def updateIfPresent(title: String, year: Option[Int], before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Boolean =
     findByKeyChecked(CacheKey(title, year, normalizer)).answered.exists(row => updateIfPresent(row.id, row.cacheKey(normalizer), before, after))
 
-  def delete(title: String, year: Option[Int])(using LatestTitleYear): WriteOutcome =
-    findByKeyChecked(CacheKey(title, year, normalizer)) match {
-      case tools.ReadOutcome.Answered(row)      => delete(row.id)
-      case tools.ReadOutcome.Absent(_) => WriteOutcome.Written                   // nothing under the key: already gone
-      case tools.ReadOutcome.Failed(_) => WriteOutcome.Declined("key-unreadable")
+  def delete(title: String, year: Option[Int])(using LatestTitleYear): WriteOutcome = {
+    val found = findByKeyChecked(CacheKey(title, year, normalizer))
+    KeyedWriteTarget.of(found) match {
+      case KeyedWriteTarget.Existing(id) => delete(id)
+      case KeyedWriteTarget.Create       => WriteOutcome.Written   // nothing under the key: already gone
+      case KeyedWriteTarget.Unreadable   => WriteOutcome.Declined("key-unreadable")
     }
+  }
+}
+
+/** Where a write addressed by the lookup key goes, from the read of the row under it: pure. */
+private[movies] enum KeyedWriteTarget {
+  /** The row already stored under the key keeps its id. */
+  case Existing(id: FilmId)
+  case Create
+  /** A failed read is not "absent": writing could make a second document. */
+  case Unreadable
+}
+
+private[movies] object KeyedWriteTarget {
+  def of(found: tools.ReadOutcome[StoredMovieRecord]): KeyedWriteTarget = found match {
+    case tools.ReadOutcome.Answered(row) => Existing(row.id)
+    case tools.ReadOutcome.Absent(_)     => Create
+    case tools.ReadOutcome.Failed(_)     => Unreadable
+  }
 }
 
 object MovieRepository {

@@ -35,12 +35,12 @@ class ReadModelStreams(
     // A checkpoint that could not be TAKEN opens nothing: the cold-retry tick's reopen does, from one.
     val checkpoint = reader.streamCheckpoint()
     model.reload()
-    checkpoint match {
-      case tools.ReadOutcome.Failed(cause) =>
+    ColdRetryTick.checkpointOf(checkpoint) match {
+      case ColdRetryTick.Checkpoint.Unavailable(cause) =>
         logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the watches open on the cold-retry cadence.")
-      case outcome =>
-        movieWatch     = reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, outcome.answered)
-        screeningWatch = reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, outcome.answered)
+      case ColdRetryTick.Checkpoint.Taken(position) =>
+        movieWatch     = reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, position)
+        screeningWatch = reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, position)
     }
   }
 
@@ -71,30 +71,33 @@ class ReadModelStreams(
    *  [[TickRun.Incomplete]] when the read it made could not complete, or the reopen's checkpoint
    *  could not be taken; a warm model with live streams, or a reopen held back by its backoff, is a
    *  completed no-op. */
-  private[readmodel] def coldRetryTick(): TickRun =
-    if (!streamsLive) reopenDeadStreams()
-    else {
-      reopenAttempts = 0
-      ticksUntilReopen = 0
-      if (!model.hydrated) model.coldReload()
-      else if (catchUpOwed) {
-        // The reopen's read failed (or it had no checkpoint to replay from — a standalone, `Absent`):
-        // what was written while the streams were down reached neither. Read again — anything
-        // written from the checkpoint on, the live streams carry.
-        logger.warn("WebReadModel: change streams are live again but the writes made while they were down are unread — reloading.")
-        val run = model.reloaded()
-        if (model.lastReloadComplete) catchUpOwed = false
-        run
-      } else TickRun.Completed
+  private[readmodel] def coldRetryTick(): TickRun = {
+    val decision = ColdRetryTick.decide(streamsLive, backoff, model.hydrated, catchUpOwed)
+    backoff = decision.backoff
+    decision.step match {
+      case ColdRetryTick.Step.Reopen             => reopenDeadStreams()
+      case ColdRetryTick.Step.Hold(coldReload)   => held(coldReload)
+      case ColdRetryTick.Step.ColdRead           => model.coldReload()
+      case ColdRetryTick.Step.CatchUp            => catchUp()
+      case ColdRetryTick.Step.Idle               => TickRun.Completed
     }
+  }
 
-  // The reopen backoff, in cold-retry ticks: a stream reopened into an outage that is still on
-  // dies again, and each reopen pays a full reload — so the waits double (1, 3, 7, … ticks) up
-  // to the backstop's interval, and reset once a tick finds both streams live. A checkpoint that
-  // could not be taken is no attempt: it reloads and opens nothing, so the next tick tries again.
-  // Only the tick's own thread touches them.
-  private var reopenAttempts   = 0
-  private var ticksUntilReopen = 0
+  /** A tick spent backing off: the corpus is read only for a model that never hydrated. */
+  private def held(coldReload: Boolean): TickRun = if (coldReload) model.coldReload() else TickRun.Completed
+
+  /** The reopen's read failed (or it had no checkpoint to replay from -- a standalone, `Absent`): what was written
+   *  while the streams were down reached neither. Read again -- anything written from the checkpoint on, the live
+   *  streams carry. */
+  private def catchUp(): TickRun = {
+    logger.warn("WebReadModel: change streams are live again but the writes made while they were down are unread — reloading.")
+    val run = model.reloaded()
+    catchUpOwed = !model.lastReloadComplete
+    run
+  }
+
+  // The reopen backoff ([[ColdRetryTick]]); only the tick's own thread touches it.
+  private var backoff = ColdRetryTick.Backoff.Fresh
   // A reopen that could not read the corpus whole, or opened its streams with no checkpoint to
   // replay from (a standalone answers `Absent`), left the writes made while the streams were down
   // unread. A FAILED checkpoint sets nothing: it opens no stream, and the next tick tries again.
@@ -113,15 +116,13 @@ class ReadModelStreams(
   /** Reopen each stream that is not live — the way [[open]] opens them: checkpoint, read the
    *  corpus whole, then watch from the checkpoint, so what was written while the stream was down
    *  is in the read or the replay. On the backoff above; a cold model reloads every tick anyway. */
-  private def reopenDeadStreams(): TickRun =
-    if (ticksUntilReopen > 0) {
-      ticksUntilReopen -= 1
-      if (!model.hydrated) model.coldReload() else TickRun.Completed
-    } else
-      reader.streamCheckpoint() match {
-        case tools.ReadOutcome.Failed(cause) => checkpointUnavailable(cause)
-        case outcome                         => reopenFrom(outcome.answered)
-      }
+  private def reopenDeadStreams(): TickRun = {
+    val checkpoint = reader.streamCheckpoint()
+    ColdRetryTick.checkpointOf(checkpoint) match {
+      case ColdRetryTick.Checkpoint.Unavailable(cause) => checkpointUnavailable(cause)
+      case ColdRetryTick.Checkpoint.Taken(position)    => reopenFrom(position)
+    }
+  }
 
   /** No checkpoint is not "watch from now": the cursor opens asynchronously, once Mongo answers
    *  again — after this reopen, after the catch-up read a later tick makes — and a write landing
@@ -131,7 +132,7 @@ class ReadModelStreams(
   private def checkpointUnavailable(cause: tools.ReadFailure): TickRun = {
     checkpointFailureLog.admit().foreach { held =>
       logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the streams stay down; " +
-        s"retrying every tick${if (held > 0) s" ($held more failed since the last line)" else ""}.")
+        s"retrying every tick${ColdRetryTick.heldSuffix(held)}.")
     }
     if (!model.hydrated) { model.coldReload(); () }
     TickRun.Incomplete
@@ -140,22 +141,23 @@ class ReadModelStreams(
   /** Read the corpus whole and reopen each dead stream from `checkpoint`, one attempt further along the backoff. */
   private def reopenFrom(checkpoint: Option[StreamCheckpoint]): TickRun = {
     checkpointFailureLog = freshCheckpointFailureLog()
-    reopenAttempts += 1
-    ticksUntilReopen = math.min((1L << math.min(reopenAttempts, 30)) - 1, MaxTicksBetweenReopens).toInt
+    backoff = backoff.reopened(MaxTicksBetweenReopens)
     logger.warn(s"WebReadModel: change stream(s) ended (movies live=${movieWatch.exists(_.live)}, " +
-      s"screenings live=${screeningWatch.exists(_.live)}) — reopening, attempt $reopenAttempts.")
+      s"screenings live=${screeningWatch.exists(_.live)}) — reopening, attempt ${backoff.attempts}.")
     val run = model.reloaded()
-    // Caught up only by a whole read AND a replay from before it; short of either, the next tick
-    // that finds the streams live reads again (`catchUpOwed`).
+    // Caught up only by a whole read AND a replay from before it; short of either, the next tick that finds the
+    // streams live reads again (`catchUpOwed`).
     catchUpOwed = !(model.lastReloadComplete && checkpoint.isDefined)
-    if (!movieWatch.exists(_.live))
-      movieWatch = reopened(movieWatch, MongoReadModelRepository.MoviesCollection)(
-        reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, checkpoint))
-    if (!screeningWatch.exists(_.live))
-      screeningWatch = reopened(screeningWatch, MongoReadModelRepository.ScreeningsCollection)(
-        reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, checkpoint))
+    movieWatch = reopenedIfDead(movieWatch, MongoReadModelRepository.MoviesCollection)(
+      reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, checkpoint))
+    screeningWatch = reopenedIfDead(screeningWatch, MongoReadModelRepository.ScreeningsCollection)(
+      reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, checkpoint))
     run
   }
+
+  /** `watch` as it is while live; a dead one closed and opened again, counted as a reopen. */
+  private def reopenedIfDead(watch: Option[StreamSubscription], collection: String)(subscribe: => Option[StreamSubscription]): Option[StreamSubscription] =
+    if (watch.exists(_.live)) watch else reopened(watch, collection)(subscribe)
 
   /** A dead `watch` on `collection` closed and opened again, counted as a reopen. */
   private def reopened(watch: Option[StreamSubscription], collection: String)(subscribe: => Option[StreamSubscription]): Option[StreamSubscription] = {

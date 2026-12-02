@@ -25,4 +25,11 @@ class StrandedJudgementSpec extends AnyFlatSpec with Matchers {
     SideFilms(Some(Set("a")), None).candidates shouldBe Set("a")
     SideFilms(Some(Set("a")), Some(Set("b"))).candidates shouldBe Set("a", "b")
   }
+
+  "the twin judgement" should "convict screenings rows without a slots twin, and nothing when either read failed" in {
+    StrandedJudgement.twinless(Some(Set("a", "b")), Some(Set("a"))) shouldBe StrandedJudgement.Twins.Gone(Set("b"))
+    StrandedJudgement.twinless(Some(Set("a")), Some(Set("a", "z"))) shouldBe StrandedJudgement.Twins.Intact
+    StrandedJudgement.twinless(None, Some(Set("a"))) shouldBe StrandedJudgement.Twins.Unreadable
+    StrandedJudgement.twinless(Some(Set("a")), None) shouldBe StrandedJudgement.Twins.Unreadable
+  }
 }
