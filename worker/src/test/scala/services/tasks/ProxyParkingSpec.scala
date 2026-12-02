@@ -162,6 +162,6 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     asked.get shouldBe 2
 
     release.countDown()
-    refresher.get(10, java.util.concurrent.TimeUnit.SECONDS) shouldBe false
+    refresher.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe false
   }
 }

@@ -19,7 +19,7 @@ class MongoEnvOverrideStoreSpec extends AnyFlatSpec with Matchers {
           def run(): Unit = { barrier.await(); (0 until perFlip).foreach(i => store.set(s"KINOWO_$t-$i", "on")) }
         })
       }
-      done.foreach(_.get(30, TimeUnit.SECONDS))
+      done.foreach(_.get(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
     } finally pool.shutdownNow()
 
     store.all().size shouldBe threads * perFlip
