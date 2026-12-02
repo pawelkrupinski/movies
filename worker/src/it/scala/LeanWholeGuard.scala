@@ -7,7 +7,6 @@ import models.ListingKey
 import tools._
 
 import java.nio.file.{Files, Path}
-import scala.collection.mutable
 import scala.util.Try
 
 /**
@@ -83,7 +82,7 @@ object LeanWholeGuard {
     val arguments = commandLine.parseOrExit(args)
     val read      = CorpusArgs.of(arguments, "LeanWholeGuard")
     import read.{configuration, target, root, out}
-    val storages  = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages  = new tools.Collected[ConvergenceStorage]
     var moved     = 0
     val failed    = try read.corpora.filterNot { c =>
       Try(moved += compare(configuration, target, root, c, out, storages)).fold({ e =>
@@ -95,7 +94,7 @@ object LeanWholeGuard {
 
   /** `c` resolved read lean and read whole, the differences written; how many takes differ. */
   private def compare(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus, dir: Path,
-                      storages: mutable.ListBuffer[ConvergenceStorage]): Int = {
+                      storages: tools.Collected[ConvergenceStorage]): Int = {
     val w       = wiring(target, c, storages, root, configuration.env)
     val lookups = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
       language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.detailEnrichers, c.gaps))

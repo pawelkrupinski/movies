@@ -557,9 +557,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "the gate's questions" should "be asked of the stage once a listing a pass, read ahead, and afresh outside a pass" in {
     val run     = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/bali-kino-geister-2e6e9eaa"))
     val (a, b)  = (run.listings(0), run.listings(1))
-    val asked   = scala.collection.mutable.ArrayBuffer.empty[services.identity.measures.Listing]
+    val asked   = new tools.Collected[services.identity.measures.Listing]
     val ask: services.identity.measures.Listing => Set[services.identity.vocabulary.Question] =
-      listing => synchronized { asked += listing; Set(services.identity.vocabulary.Question.VenuePage(listing.key)) }
+      listing => { asked += listing; Set(services.identity.vocabulary.Question.VenuePage(listing.key)) }
     val questions = new IdentityDrift.GateQuestions(atOnce = 4)
     val inPass = questions.ahead(ask, Seq(a, a))(Seq(a, a, b).map(questions.of(ask)))
     inPass shouldBe Seq(a, a, b).map(l => Set(services.identity.vocabulary.Question.VenuePage(l.key)))

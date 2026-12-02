@@ -8,7 +8,6 @@ import services.identity.agreement.{AgreementStage, AgreementVerdicts, InMemoryA
 import tools.{CommandLine, ConvergenceStorage, SpecClock, UnmatchedClusters}
 
 import java.nio.file.Files
-import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.Answer
 
@@ -34,7 +33,7 @@ object ModelTakeCorrectionCost {
     val answers  = commandLine.parseOrExit(args).requiredPath("answers")
     val configuration = settings.ProcessConfiguration.resolve()
     val harness       = new settings.HarnessConfiguration(configuration.env)
-    val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages = new tools.Collected[ConvergenceStorage]
     try {
       val loaded = new DecorationCorpora(configuration, storages).loaded
       val inputs = loaded.map { l =>

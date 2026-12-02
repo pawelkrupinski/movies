@@ -115,18 +115,19 @@ object WriteFailureTripwire {
    *  attached (a throwing cleanup can skip the runner's `done()`, and with it the detach)
    *  can never write into the next run's verdict. */
   private final class FindingSink(testOn: String => Option[String]) {
+    private val serial = new tools.concurrent.SerialRunner
     private val held = scala.collection.mutable.ArrayBuffer.empty[String]
     private var file: Option[Path] = None
     private var generation = ""
 
-    def writeTo(dir: Path): Unit = synchronized {
+    def writeTo(dir: Path): Unit = serial.run {
       generation = generationOf(dir)
       file = Some(dir.resolve(s"${ProcessHandle.current().pid()}-${System.nanoTime()}.txt"))
       held.foreach(append)
       held.clear()
     }
 
-    def record(event: ILoggingEvent): Unit = synchronized {
+    def record(event: ILoggingEvent): Unit = serial.run {
       val line = s"thread ${event.getThreadName}" + testOn(event.getThreadName).fold("")(t => s" (last test started there: $t)") +
         s": ${describe(event)}"
       if (file.isDefined) append(line) else held += line

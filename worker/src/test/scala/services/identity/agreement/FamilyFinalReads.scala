@@ -65,9 +65,10 @@ object FamilyFinalReads {
                            docs: scripts.IdentityDrift.FiledDocs = scripts.IdentityDrift.Noted) {
     private val answers = new scripts.IdentityDrift.Answers(reads, docs(reads.filed), new MutableClock(recordedAt), _ => None)
     private val stage   = answers.stage(lookups, new InMemoryAgreementVerdicts, budgets = false)
+    private val turns   = new tools.concurrent.SerialRunner // the stage is filed into and read one question at a time
     def digest(read: Dependency): Option[Long] = read match {
       case Dependency.Answer(Question.Family(family, asked)) =>
-        synchronized { answers.fileOne(family, asked); stage.pipeline.evidence.digestNow(read, _ => None) }
+        turns.run { answers.fileOne(family, asked); stage.pipeline.evidence.digestNow(read, _ => None) }
       case _ => None
     }
   }

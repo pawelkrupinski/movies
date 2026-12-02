@@ -33,9 +33,9 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
 
   /** The re-reads queued behind the answers, run when a case says so. */
   private final class Behind extends java.util.concurrent.Executor {
-    private val queued = scala.collection.mutable.Queue.empty[Runnable]
-    def execute(r: Runnable): Unit = synchronized(queued.enqueue(r))
-    def runAll(): Unit = Iterator.continually(synchronized(queued.removeHeadOption())).takeWhile(_.isDefined).flatten.foreach(_.run())
+    private val queued = new java.util.concurrent.ConcurrentLinkedQueue[Runnable]
+    def execute(r: Runnable): Unit = { queued.add(r); () }
+    def runAll(): Unit = Iterator.continually(queued.poll()).takeWhile(_ != null).foreach(_.run())
   }
 
   private def caching(underlying: ReviewSource, clock: tools.MutableClock, behind: Behind = new Behind) =

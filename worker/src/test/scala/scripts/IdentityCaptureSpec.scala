@@ -74,10 +74,10 @@ class IdentityCaptureSpec extends AnyFlatSpec with Matchers with ScratchDirector
     }
     val env = Map("KINOWO_IDENTITY_CORPUS_DIR" -> dir.toString, "KINOWO_FIXTURE_ROOT" -> dir.toString,
       "KINOWO_IDENTITY_FAMILY_SEED" -> dir.toString, "KINOWO_IDENTITY_UNMATCHED_CAPTURE" -> dir.toString)
-    val lines = Seq.newBuilder[String]
+    val lines = new tools.Collected[String]
     val ok = capture(parse(countries).toOption.get, env, Layout(dir, dir), effects, "cp", Nil, "abc", memoryGb = 64,
-      out = line => lines.synchronized { lines += line; () })
-    (ok, lines.synchronized(lines.result()).mkString("\n"))
+      out = line => { lines += line; () })
+    (ok, lines.toSeq.mkString("\n"))
   }
 
   private def captured(cc: String, more: String*) = Ran(0, s"[full-$cc] captured 10 listings in 5 clusters" +: more)

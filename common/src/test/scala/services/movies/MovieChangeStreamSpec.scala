@@ -209,16 +209,16 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // later event's position for good ([[AppliedPrefix]]) — and the next event is applied as usual.
   it should "skip a post-image it cannot decode, counting it, and keep applying the events after it" in {
     val source    = new HandFedSource
-    val counted   = mutable.Buffer.empty[String]
+    val counted   = new _root_.tools.Collected[String]
     val token     = new ChangeStreamResumeToken("movies", ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
-    val under     = stream(source, resumeToken = token, decodeFailures = collection => { counted.synchronized(counted += collection); () })
+    val under     = stream(source, resumeToken = token, decodeFailures = collection => { counted += collection; () })
     val delivered = new CountDownLatch(1)
     val handle    = under.watch(r => if (r.id.value == "good|2024") delivered.countDown(), _ => ())
     try {
       val before = source.requested.get()
       source.emit(rawEvent("insert", "bad|2024", new BsonDocument("_id", new BsonString("bad|2024"))
         .append("sourceData", new BsonString("not a document"))))
-      counted.synchronized(counted.toSeq) shouldBe Seq("movies")
+      counted.toSeq shouldBe Seq("movies")
       source.requested.get() shouldBe before + 1 // its unit of demand released — no apply will release it
       token.current.map(_.getString("_data").getValue) shouldBe Some("token-bad|2024") // …and it is past
 
@@ -542,15 +542,15 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val slots  = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
     val token  = new ChangeStreamResumeToken("movies", ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     val hour   = scala.concurrent.duration.Duration(1, "hour")
-    val quiet  = mutable.Buffer.empty[String]
+    val quiet  = new _root_.tools.Collected[String]
     val under  = stream(source, slots = Some(slots), resumeToken = token,
       debounce = Some(MovieChangeStream.Debounce(hour, hour)))
-    val handle = under.watch(r => quiet.synchronized(quiet += r.id.value), _ => ())
+    val handle = under.watch(r => { quiet += r.id.value; () }, _ => ())
     try {
       slots.upsertSlot("busy|2024", "Venue0␟busy", SourceData(title = Some("Busy")))   // holds busy's re-read
       source.emit(event("update", "busy|2024", StoredMovieDto.fromDomain("busy|2024", MovieRecord(), Instant.EPOCH))) // rides it
       source.emit(event("update", "quiet|2024", StoredMovieDto.fromDomain("quiet|2024", MovieRecord(), Instant.EPOCH))) // due at once
-      eventually(quiet.synchronized(quiet.toSeq) should contain("quiet|2024"))
+      eventually(quiet.toSeq should contain("quiet|2024"))
       under.awaitQueuedApplies() shouldBe true                      // quiet's apply has moved what it moves
       token.current shouldBe None                                   // NOT past busy's waiting event
       under.releaseHeld()

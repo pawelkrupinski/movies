@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import models.{ArchivedScrape, Country}
 
 import scala.collection.mutable
@@ -63,20 +65,21 @@ object IdentityQueryCoverage {
   final class RequestLog(inner: HttpFetch) extends HttpFetch {
     private val pending  = mutable.ArrayBuffer.empty[Request]
     private val finished = mutable.ArrayBuffer.empty[(String, Seq[Request])]
+    private val filing   = new SerialRunner
 
     private def note[A](method: String, url: String, body: Option[String])(call: => A): A = {
       val query   = LookupQuery.of(method, url, body)
       val outcome = scala.util.Try(call)
       val failed  = outcome.failed.toOption.exists(e => !CachedResponse.failureOf(e, method).definitive)
-      synchronized {
+      filing.run {
         pending += Request(query.key, clients.tools.RecordingHttpFetch.fixtureKey(url, body, foldYear = false), query.host, failed)
       }
       outcome.get
     }
 
     /** Close the running lookup: every request since the last cut is its. */
-    def cut(lookup: String): Unit = synchronized { finished += lookup -> pending.toSeq; pending.clear() }
-    def byLookup: Seq[(String, Seq[Request])] = synchronized(finished.toSeq)
+    def cut(lookup: String): Unit = filing.run { finished += lookup -> pending.toSeq; pending.clear() }
+    def byLookup: Seq[(String, Seq[Request])] = filing.run(finished.toSeq)
 
     override def get(url: String): String = note("GET", url, None)(inner.get(url))
     override def get(url: String, headers: Map[String, String]): String = note("GET", url, None)(inner.get(url, headers))

@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import java.nio.file.{Files, Path, StandardCopyOption}
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
@@ -26,6 +28,7 @@ object CiHttpCalls {
 
   private val tracked = new ConcurrentLinkedQueue[WorkerHttpMetrics]()
   private val flushing = new AtomicBoolean(false)
+  private val writes   = new SerialRunner // one writer of this process's file at a time
   private lazy val inCi: Boolean = settings.HarnessConfiguration.resolve().stepSummaryFile.isDefined
 
   /** Counts `metrics` toward this process's report. */
@@ -59,7 +62,7 @@ object CiHttpCalls {
   }
 
   /** Rewrites this process's file, in CI and when any tracked wiring asked anything. */
-  def write(): Unit = synchronized {
+  def write(): Unit = writes.run {
     val cells = totals()
     if (inCi && cells.nonEmpty) {
       Files.createDirectories(Directory)

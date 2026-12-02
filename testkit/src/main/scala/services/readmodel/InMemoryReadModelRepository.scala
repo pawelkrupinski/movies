@@ -28,7 +28,7 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   private val moviesStore     = mutable.LinkedHashMap.empty[String, ResolvedMovie]
   private val screeningsStore = mutable.LinkedHashMap.empty[String, CityScreening]
-  private val lock            = new AnyRef
+  private val serial          = new tools.concurrent.SerialRunner
 
   val movieUpserts     = mutable.ListBuffer.empty[ResolvedMovie]
   val movieDeletes     = mutable.ListBuffer.empty[String]
@@ -62,8 +62,8 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   def enabled: Boolean = true
 
-  def findAllMovies():     Seq[ResolvedMovie]  = { findAllMoviesCalls.incrementAndGet();     lock.synchronized(moviesStore.values.toSeq) }
-  def findAllScreenings(): Seq[CityScreening]  = { findAllScreeningsCalls.incrementAndGet(); lock.synchronized(screeningsStore.values.toSeq) }
+  def findAllMovies():     Seq[ResolvedMovie]  = { findAllMoviesCalls.incrementAndGet();     serial.run(moviesStore.values.toSeq) }
+  def findAllScreenings(): Seq[CityScreening]  = { findAllScreeningsCalls.incrementAndGet(); serial.run(screeningsStore.values.toSeq) }
 
   // Id-only projections mirror Mongo's server-side `{_id}` / `{_id, filmId}`
   // projection: they read ids WITHOUT decoding (or counting) a full reload, so the
@@ -74,18 +74,18 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   def findAllScreeningRefs(): Seq[ScreeningRef] = findAllScreeningRefsChecked().required
 
   override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] =
-    tools.ReadOutcome.Answered(lock.synchronized(moviesStore.keys.toSeq))
+    tools.ReadOutcome.Answered(serial.run(moviesStore.keys.toSeq))
   override def findAllScreeningRefsChecked(): tools.ReadOutcome[Seq[ScreeningRef]] =
-    tools.ReadOutcome.Answered(lock.synchronized(screeningsStore.values.map(s => ScreeningRef(s._id, s.filmId)).toSeq))
+    tools.ReadOutcome.Answered(serial.run(screeningsStore.values.map(s => ScreeningRef(s._id, s.filmId)).toSeq))
 
   // Two reads by id, like Mongo's — not the whole-collection reads the trait's default derives
   // it from, which would count as full reloads.
-  override def findCard(id: String): tools.ReadOutcome[StoredCard] = lock.synchronized {
+  override def findCard(id: String): tools.ReadOutcome[StoredCard] = serial.run {
     tools.ReadOutcome.Answered(StoredCard(moviesStore.get(id), screeningsStore.values.filter(_.filmId == id).toSeq))
   }
 
-  def countMovies():     tools.ReadOutcome[Long] = tools.ReadOutcome.Answered(lock.synchronized(moviesStore.size.toLong))
-  def countScreenings(): tools.ReadOutcome[Long] = tools.ReadOutcome.Answered(lock.synchronized(screeningsStore.size.toLong))
+  def countMovies():     tools.ReadOutcome[Long] = tools.ReadOutcome.Answered(serial.run(moviesStore.size.toLong))
+  def countScreenings(): tools.ReadOutcome[Long] = tools.ReadOutcome.Answered(serial.run(screeningsStore.size.toLong))
 
   // Each document as the read model's collections would hand it back: written through their codec to BSON and read
   // again (`tools.BsonRoundTrip`); the watchers get that, as the change stream decodes the stored document.
@@ -94,28 +94,28 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   def upsertMovie(written: ResolvedMovie): Unit = {
     val m = storedMovie(written)
-    lock.synchronized { moviesStore.put(m._id, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id, deleted = false) }
+    serial.run { moviesStore.put(m._id, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id, deleted = false) }
     movieWatcher.foreach { case (onUpsert, _) => onUpsert(m) }
   }
 
   def deleteMovie(id: String): Unit = {
-    lock.synchronized { moviesStore.remove(id); movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
+    serial.run { moviesStore.remove(id); movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
     movieWatcher.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def upsertScreening(written: CityScreening): Unit = {
     val s = storedScreening(written)
-    lock.synchronized { screeningsStore.put(s._id, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id, deleted = false) }
+    serial.run { screeningsStore.put(s._id, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id, deleted = false) }
     screeningWatcher.foreach { case (onUpsert, _) => onUpsert(s) }
   }
 
   def deleteScreening(id: String): Unit = {
-    lock.synchronized { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
+    serial.run { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
     screeningWatcher.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
-    tools.ReadOutcome.Answered(StreamCheckpoint(lock.synchronized(history.size.toLong)))
+    tools.ReadOutcome.Answered(StreamCheckpoint(serial.run(history.size.toLong)))
 
   def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
     movieWatchesOpened.incrementAndGet()
@@ -139,7 +139,7 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   private def replay[T](from: Option[StreamCheckpoint], movies: Boolean, store: mutable.Map[String, T],
                         onUpsert: T => Unit, onDelete: String => Unit): Unit =
     from.foreach { checkpoint =>
-      val since = lock.synchronized(history.drop(checkpoint.value.toInt).filter(_.movies == movies)
+      val since = serial.run(history.drop(checkpoint.value.toInt).filter(_.movies == movies)
         .map(change => (change, if (change.deleted) None else store.get(change.id))).toSeq)
       since.foreach { case (change, now) => if (change.deleted) onDelete(change.id) else now.foreach(onUpsert) }
     }

@@ -9,7 +9,6 @@ import services.identity.vocabulary.VoterFamily
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.file.{Files, Path}
-import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 import services.identity.vocabulary.Answer
@@ -54,7 +53,7 @@ object ModelTakeAnswersFill {
     val configuration = settings.ProcessConfiguration.resolve()
     val harness       = new settings.HarnessConfiguration(configuration.env)
     val cache    = harness.identityAgreementCache.getOrElse(sys.error("KINOWO_IDENTITY_AGREEMENT_CACHE")).value
-    val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages = new tools.Collected[ConvergenceStorage]
     Files.createDirectories(out)
     try new DecorationCorpora(configuration, storages).loaded.foreach(l => country(l, harness, cache, out, rounds, threads, askPosters, askFamilies, only, sample))
     finally storages.foreach(s => Try(s.close()))

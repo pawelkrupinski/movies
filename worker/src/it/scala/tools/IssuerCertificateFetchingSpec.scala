@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import com.sun.net.httpserver.{HttpServer, HttpsConfigurator, HttpsServer}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -67,7 +69,8 @@ class IssuerCertificateFetchingSpec extends AnyFlatSpec with Matchers with Befor
   private final case class Serving(process: Process, originPort: Int, rootTrustStore: String)
 
   private var started: Option[Serving] = None
-  private def serving: Serving = synchronized { started.getOrElse { val s = startServers(); started = Some(s); s } }
+  private val lifecycle = new SerialRunner // minting and stopping take turns: one JVM is started, whoever asks first
+  private def serving: Serving = lifecycle.run { started.getOrElse { val s = startServers(); started = Some(s); s } }
 
   private def startServers(): Serving = {
     val process = ChildJvm(harness).start(ServersMain)
@@ -88,7 +91,7 @@ class IssuerCertificateFetchingSpec extends AnyFlatSpec with Matchers with Befor
   }
 
   // Closing its stdin is the servers' JVM's signal to stop and delete what it minted.
-  override def afterAll(): Unit = try synchronized(started.foreach { serving =>
+  override def afterAll(): Unit = try lifecycle.run(started.foreach { serving =>
     serving.process.getOutputStream.close()
     if (!serving.process.waitFor(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)) serving.process.destroyForcibly()
   }) finally super.afterAll()

@@ -53,13 +53,11 @@ object ScriptedCinemaScraper {
   }
 
   private final class Script(plan: Seq[Either[Throwable, Seq[CinemaMovie]]], repeatLast: Boolean) {
-    private var played = 0
+    private val played = new java.util.concurrent.atomic.AtomicInteger(0)
     def next(): Seq[CinemaMovie] = {
-      val outcome = synchronized {
-        val i = if (repeatLast) math.min(played, plan.length - 1) else played
-        played += 1
-        plan.lift(i).getOrElse(throw new IllegalStateException("scripted scraper exhausted"))
-      }
+      val turn    = played.getAndIncrement()
+      val outcome = plan.lift(if (repeatLast) math.min(turn, plan.length - 1) else turn)
+        .getOrElse(throw new IllegalStateException("scripted scraper exhausted"))
       outcome.fold(t => throw t, identity)
     }
   }

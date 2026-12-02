@@ -7,10 +7,15 @@ import org.scalatest.matchers.should.Matchers
  *  second writer can move between a read and its write. */
 class GuardedWriteSpec extends AnyFlatSpec with Matchers {
 
-  private final class Row(var version: Int, var value: String) {
+  private final class Row(initialVersion: Int, initialValue: String) {
+    private val state = new java.util.concurrent.atomic.AtomicReference((initialVersion, initialValue))
+    def version: Int  = state.get._1
+    def value: String = state.get._2
+
     /** The guarded write: lands only over the version read. */
-    def writeOver(readVersion: Int, next: String): Boolean = synchronized {
-      if (version != readVersion) false else { version += 1; value = next; true }
+    def writeOver(readVersion: Int, next: String): Boolean = {
+      val current = state.get
+      current._1 == readVersion && state.compareAndSet(current, (current._1 + 1, next))
     }
   }
 

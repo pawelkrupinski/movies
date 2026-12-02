@@ -6,7 +6,6 @@ import models.ListingKey
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.file.Files
-import scala.collection.mutable
 
 /**
  * Every take of the recorded full corpora with the evidence [[SuspectTakes]] reads — what `scripts.SuspectTakesMeasure`
@@ -28,7 +27,7 @@ object SuspectTakesDump {
   def main(args: Array[String]): Unit = {
     val out  = commandLine.parseOrExit(args).requiredPath("out")
     val configuration = settings.ProcessConfiguration.resolve()
-    val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages = new tools.Collected[ConvergenceStorage]
     Files.createDirectories(out)
     try new DecorationCorpora(configuration, storages).loaded.foreach { l =>
       val started  = tools.Stopwatch.start()

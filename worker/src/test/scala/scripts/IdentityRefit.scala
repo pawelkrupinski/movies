@@ -357,10 +357,11 @@ object IdentityRefit {
     def propose(c: IdentityCalibration): Seq[Change] = proposals(c, units, relearn)
 
     private var controlled = Option.empty[Baseline]
+    private val controls  = new tools.concurrent.SerialRunner // resolved once, whichever caller asks first
 
     /** The captured decisions under `start`: what round 1 measures from. Resolved once per ground -- a full resolve of
      *  every capture -- however many searches and shards measure from it. */
-    def control(using ExecutionContext): Baseline = synchronized {
+    def control(using ExecutionContext): Baseline = controls.run {
       controlled.getOrElse {
         val base     = baseline(replays, start)
         val verdicts = base.takes.map(UnmatchedClusters.verdict(_, labels))

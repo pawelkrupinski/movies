@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import play.api.Logging
 
 import java.util.concurrent.ConcurrentHashMap
@@ -167,9 +169,9 @@ class EnrichmentCache(
    * serialising all of them would turn a parallel sweep back into a serial one.
    */
   def singleFlight[A](key: String)(work: => A): A =
-    locks.computeIfAbsent(key, _ => new Object).synchronized(work)
+    locks.computeIfAbsent(key, _ => new SerialRunner).run(work)
 
-  private val locks = new ConcurrentHashMap[String, Object]()
+  private val locks = new ConcurrentHashMap[String, SerialRunner]()
 
   /** Hits, live fills, and how many of those fills FAILED — a run that got
    *  rate-limited shows up here as a failure count out of all proportion to the

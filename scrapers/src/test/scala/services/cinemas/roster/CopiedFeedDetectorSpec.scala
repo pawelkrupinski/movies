@@ -169,11 +169,21 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
       def apply(i: Int): CinemaMovie      = films(i)
       def length: Int                     = films.length
     }
-    val landing = new Thread(() => w.detector.venueScraped(pickwick, watched))
-    w.detector.synchronized {                           // another venue's landing holds the detector
-      landing.start()
-      read.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    // Another venue's landing holds the detector's writer: a seed whose scrapes are read only once `release` opens.
+    val holding = new java.util.concurrent.CountDownLatch(1)
+    val release = new java.util.concurrent.CountDownLatch(1)
+    val held = new scala.collection.immutable.AbstractSeq[models.ArchivedScrape] {
+      def iterator: Iterator[models.ArchivedScrape] = { holding.countDown(); release.await(); Iterator.empty }
+      def apply(i: Int): models.ArchivedScrape      = throw new IndexOutOfBoundsException(i)
+      def length: Int                               = 0
     }
+    val seeded  = tools.DedicatedThreads.future(w.detector.seed(held))
+    val landing = new Thread(() => w.detector.venueScraped(pickwick, watched))
+    holding.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    landing.start()
+    try read.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    finally release.countDown()
+    scala.concurrent.Await.result(seeded, SpecTimeouts.Io)
     landing.join(SpecTimeouts.Io.toMillis)
     w.detector.copiedPairs shouldBe empty
   }

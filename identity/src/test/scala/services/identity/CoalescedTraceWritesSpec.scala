@@ -22,7 +22,8 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
   /** Writes into `held` as `identity_traces` does: drop the removed families' documents, then upsert by listing. */
   private final class Collection {
     val held = mutable.LinkedHashMap.empty[ListingKey, ListingTrace]
-    def write(removed: Set[String], added: Iterator[ListingTrace]): Unit = synchronized {
+    private val serial = new tools.concurrent.SerialRunner
+    def write(removed: Set[String], added: Iterator[ListingTrace]): Unit = serial.run {
       held.filterInPlace((_, t) => !removed(t.family)); added.foreach(t => held(t.listing) = t)
     }
   }

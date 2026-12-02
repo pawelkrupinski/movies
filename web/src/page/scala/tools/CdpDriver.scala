@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import play.api.libs.json.{JsValue, Json}
 import settings.CdpBrowserBinary
 
@@ -182,12 +184,13 @@ object Chrome {
 
   /** The last `size` lines a process wrote, for the failure that names why it died. */
   private[tools] final class OutputTail(size: Int) {
-    private val lines = new java.util.ArrayDeque[String]()
-    def add(line: String): Unit = lines.synchronized {
+    private val lines  = new java.util.ArrayDeque[String]()
+    private val writer = new SerialRunner
+    def add(line: String): Unit = writer.run {
       lines.addLast(line)
       if (lines.size > size) lines.removeFirst()
     }
-    def text: String = lines.synchronized(String.join("\n", lines))
+    def text: String = writer.run(String.join("\n", lines))
   }
 
   private[tools] def deleteProfile(profile: Path): Unit =
@@ -522,7 +525,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   // serializing; each call still waits on its OWN reply future independently,
   // so concurrent CDP round-trips (multiple in-flight sends, replies arriving
   // in any order) are unaffected.
-  private val sendLock = new Object
+  private val sendLock = new SerialRunner // the socket takes one send at a time: whoever finds it idle sends, the others queue
 
   /** Issue a CDP method call and return the `result` field of the reply.
    *  Blocks the caller until the reply arrives or 30s elapses. */
@@ -534,7 +537,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
     val message = Json.obj("id" -> id, "method" -> method, "params" -> parameters).toString
     val reply =
       try {
-        sendLock.synchronized { ws.sendText(message, true).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
+        sendLock.run { ws.sendText(message, true).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
         fut.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       } catch {
         case e: java.util.concurrent.ExecutionException if lostBecause.isDefined || ws.isOutputClosed =>

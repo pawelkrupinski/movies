@@ -204,8 +204,9 @@ object WhatIfResolve {
   final class Kept {
     val uri = "mongodb://127.0.0.1:28017/?directConnection=true"
     lazy val client: MongoClient = MongoClient(uri)
-    private val held = scala.collection.mutable.LinkedHashMap.empty[String, Loaded]
-    def loaded(key: String)(load: => Loaded): (Loaded, Boolean) = synchronized {
+    private val held  = scala.collection.mutable.LinkedHashMap.empty[String, Loaded]
+    private val turns = new tools.concurrent.SerialRunner // one corpus loaded at a time, the others wait for it
+    def loaded(key: String)(load: => Loaded): (Loaded, Boolean) = turns.run {
       held.get(key).map(_ -> true).getOrElse {
         if (held.size >= 2) held.remove(held.head._1)
         val fresh = load
@@ -213,7 +214,7 @@ object WhatIfResolve {
         fresh -> false
       }
     }
-    def close(): Unit = synchronized { held.clear(); client.close() }
+    def close(): Unit = turns.run { held.clear(); client.close() }
   }
   final case class Loaded(corpus: Corpus, context: CorpusContext, inputs: ResolveInputs)
 

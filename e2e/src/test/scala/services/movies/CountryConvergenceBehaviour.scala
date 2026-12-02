@@ -170,7 +170,7 @@ abstract class CountryConvergenceBehaviour(
     // A comparison job opened no store (it replays nothing, and holds no TMDB key to open the enrichment one with).
     if (harness.orderPassIn.isEmpty) {
       enrichmentCacheStore.close()
-      passStorages.synchronized(passStorages.foreach(p => Try(p.close())))
+      passStorages.toSeq.foreach(p => Try(p.close()))
       storage.close()
     }
     super.afterAll()
@@ -192,7 +192,7 @@ abstract class CountryConvergenceBehaviour(
 
   /** The per-pass databases, so `afterAll` can drop them. Each is isolated; none may
    *  outlive the run. */
-  private val passStorages = mutable.ListBuffer.empty[ConvergenceStorage]
+  private val passStorages = new tools.Collected[ConvergenceStorage]
 
   /**
    * This country's enrichment cache — the one thing in this suite that deliberately
@@ -671,8 +671,8 @@ abstract class CountryConvergenceBehaviour(
    *  asked of the new model: there is no staging, settle or reaper pass to run. Each venue is
    *  re-scraped — submitted in `rnd`'s order, landed side by side as production lands them
    *  (`landCutover`) — and a venue whose scrape throws is recorded in `failures`. */
-  private def rescrapeCutover(w: ArchiveReplayWiring, rnd: Random, failures: mutable.ListBuffer[String]): Unit = {
-    step("  landing")(w.landCutover(rnd.shuffle(w.cinemaScrapers.toList))(failure => failures.synchronized { failures += failure; () }))
+  private def rescrapeCutover(w: ArchiveReplayWiring, rnd: Random, failures: tools.Collected[String]): Unit = {
+    step("  landing")(w.landCutover(rnd.shuffle(w.cinemaScrapers.toList))(failure => { failures += failure; () }))
     w.projectIdentity()
     ()
   }
@@ -975,11 +975,11 @@ abstract class CountryConvergenceBehaviour(
         // On Mongo, the oplog says which collection and which fields each write touched —
         // the only way to see a write whose stored record reads back unchanged.
         val tickWrites          = storage.corpusWrites()
-        val failures     = mutable.ListBuffer.empty[String]
+        val failures     = new tools.Collected[String]
         step(s"tick $t")(rescrapeCutover(w, rnd, failures))
-        if (failures.nonEmpty)
+        if (!failures.isEmpty)
           churn += s"tick $t: ${failures.size} venue(s) FAILED to land their identical re-scrape, so the tick " +
-                   s"proves nothing about them:\n  ${failures.take(6).mkString("\n  ")}"
+                   s"proves nothing about them:\n  ${failures.toSeq.take(6).mkString("\n  ")}"
         val emissionsDelta = emissions.get - emissionsBeforeTick
         val keysNow  = keySet(w)
         val recordsAfterTick = recordSnapshot(w)
@@ -1110,7 +1110,7 @@ abstract class CountryConvergenceBehaviour(
     val scope = s"${country.code}p${seed - OrderSeed}"
     val passStorage = ConvergenceStorage.fromConfiguration(configuration, scope, TitleNormalizer.forCountry(country),
       MovieChangeStream.Debounce.forCountry(country))
-    passStorages.synchronized(passStorages += passStorage)
+    passStorages += passStorage
     val w = new ArchiveReplayWiring(country, archive, Some(enrichmentCache), passStorage, fixtureDirectory, fixtureRoot, missingFixtures, configuration.env, sharedLive,
         tmdbBodies = passBodies) {
       override lazy val backgroundBudget: tools.ExecutionBudget = new SameThreadExecutionBudget
@@ -1120,9 +1120,9 @@ abstract class CountryConvergenceBehaviour(
     // A cut-over pass lands and projects through the identity model (see `rescrapeCutover`); a replayed
     // corpus has nothing that may legitimately fail to land, so a venue that throws fails the pass.
     {
-      val failures = mutable.ListBuffer.empty[String]
+      val failures = new tools.Collected[String]
       PhaseTimer.timed(scope, "replayCutover")(rescrapeCutover(w, rnd, failures))
-      if (failures.nonEmpty) fail(s"$scope: ${failures.size} venue(s) failed to land: ${failures.take(5).mkString("; ")}")
+      if (!failures.isEmpty) fail(s"$scope: ${failures.size} venue(s) failed to land: ${failures.toSeq.take(5).mkString("; ")}")
     }
     // Compared at rest, as the boot is: the corpus production converges to, never one projection's interim state.
     if (PhaseTimer.timed(scope, "replaySettle")(settleToRest(w)) < 0)
@@ -1156,6 +1156,7 @@ abstract class CountryConvergenceBehaviour(
   private val OrderTest = "come out identical — films, screenings and rendered rows — whatever order it arrives in"
 
   /** The order replays, once started. */
+  private val orderStart = new tools.concurrent.SerialRunner
   @volatile private var orderReplays: Option[Alongside.Started[CorpusComparison]] = None
 
   /**
@@ -1180,7 +1181,7 @@ abstract class CountryConvergenceBehaviour(
 
   private def orderTestName: String = s"the ${country.displayName} corpus should $OrderTest"
 
-  private def startOrderReplays(): Alongside.Started[CorpusComparison] = synchronized {
+  private def startOrderReplays(): Alongside.Started[CorpusComparison] = orderStart.run {
     orderReplays.getOrElse {
       val started = harness.orderPassIn.fold(replayOrderPasses()) { in =>
         // The comparison job: the passes were replayed in rows of their own; fold their corpora in, in pass order.
@@ -1200,7 +1201,7 @@ abstract class CountryConvergenceBehaviour(
     Alongside.start(s"order-replays-${country.code}") {
       val orderStorage = ConvergenceStorage.fromConfiguration(configuration, s"convergence-$corpusKey-order",
         TitleNormalizer.forCountry(country), MovieChangeStream.Debounce.forCountry(country))
-      passStorages.synchronized(passStorages += orderStorage)
+      passStorages += orderStorage
       val archive = orderStorage.archive
       seedArchive(archive)
       // Concurrently: the passes are independent whole-corpus replays and running

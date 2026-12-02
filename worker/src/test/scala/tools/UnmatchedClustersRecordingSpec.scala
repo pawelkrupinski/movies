@@ -12,10 +12,9 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, P
 class UnmatchedClustersRecordingSpec extends AnyFlatSpec with Matchers {
   /** A live source that answers each question once, then fails it: a host timing out on a later round. */
   private final class AnswersOnce extends IdentityLookups {
-    private val asked = scala.collection.mutable.Set.empty[Any]
-    private def once[A](question: Any, answer: A): Answer[A] = synchronized {
+    private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet[Any]()
+    private def once[A](question: Any, answer: A): Answer[A] =
       if (asked.add(question)) Answer.Known(answer) else Answer.Unknown
-    }
     val overviewed: ProseWords = ProseWords.ofProse(Seq("A Digger in the Desert"))
     override def hasDetail(listing: Listing): Boolean                    = false
     override def detail(listing: Listing): Answer[Option[DetailFacts]]   = once(listing.key, None)

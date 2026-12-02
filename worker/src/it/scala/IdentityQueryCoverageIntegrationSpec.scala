@@ -9,7 +9,6 @@ import services.titles.TitleNormalizer
 import tools._
 
 import java.nio.file.Files
-import scala.collection.mutable
 import scala.concurrent.duration._
 import scala.util.Try
 
@@ -34,10 +33,10 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
 
   private val fixtureRoot = harness.fixtureRoot
   private val strict      = harness.identityGateStrict.value
-  private val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+  private val storages = new tools.Collected[ConvergenceStorage]
 
   override def afterAll(): Unit = {
-    storages.synchronized(storages.foreach(s => Try(s.close())))
+    storages.foreach(s => Try(s.close()))
     super.afterAll()
   }
 
@@ -81,7 +80,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
   private def coverageOf(corpus: Corpus, suffix: String = ""): (IdentityQueryCoverage.Coverage, IdentityLookupSweep.Summary) = {
     val storage = ConvergenceStorage.mongo(mongoTarget, s"idq-${corpus.label}$suffix", TitleNormalizer.forCountry(corpus.country),
       services.movies.MovieChangeStream.Debounce.forCountry(corpus.country))
-    storages.synchronized(storages += storage)
+    storages += storage
     val (fetch, missed)     = corpus.recording()
     val (coverage, summary) = IdentityQueryCoverage.measure(corpus.label, corpus.country, storage, corpus.rows, fetch, missed)
     println(s"[identity-gate] ${coverage.line}")
@@ -139,7 +138,7 @@ class IdentityQueryCoverageIntegrationSpec extends AnyFlatSpec with Matchers wit
     val country = corpus.country
     val storage = ConvergenceStorage.mongo(mongoTarget, s"idq-${corpus.label}-record", TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))
-    storages.synchronized(storages += storage)
+    storages += storage
     CorpusFixture.seedInto(storage.archive, corpus.rows)
     val cache = new EnrichmentCache(new FileEnrichmentCacheStore(FileEnrichmentCacheStore.beside(fixtureRoot, s"enrichment-${country.code}")), _root_.tools.Stopwatch.System,
       persistSuccesses = false,

@@ -12,7 +12,6 @@ import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.util.zip.GZIPOutputStream
-import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.Answer
 
@@ -69,7 +68,7 @@ object IdentityUnifiedDataset {
     val configuration = settings.ProcessConfiguration.resolve()
     val harness       = new settings.HarnessConfiguration(configuration.env)
     val labels    = tools.IdentityJudgements.labels()
-    val storages  = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages  = new tools.Collected[ConvergenceStorage]
     try {
       val rows    = new DecorationCorpora(configuration, storages).loaded.flatMap(l => country(l, harness, labels, threads))
       val written = write(out, rows)

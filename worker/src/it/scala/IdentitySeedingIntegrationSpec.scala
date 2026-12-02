@@ -38,7 +38,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   import IdentityShadow._
 
-  private val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+  private val storages = new tools.Collected[ConvergenceStorage]
 
   private val out = harness.identityShadowOutput.value
   private val seeded: Seq[(Corpus, java.nio.file.Path)] = for {
@@ -48,7 +48,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     file    = films.value.resolve(s"films-${corpus.country.code}.json") if Files.exists(file)
   } yield corpus -> file
 
-  private val summary = mutable.ListBuffer.empty[String]
+  private val summary = new tools.Collected[String]
 
   private def filmsFrom(file: java.nio.file.Path): Seq[IdSeeding.Film] =
     (Json.parse(Files.readString(file)) \ "films").as[Map[String, Seq[String]]].toSeq.map { case (id, keys) =>
@@ -127,9 +127,9 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       section("clusters that get a fresh id, overlapping no production film", freshUnseen) { case (k, _) => cluster(k) }
       Files.createDirectories(out)
       Files.writeString(out.resolve(s"seeding-${c.country.code}.txt"), lines.mkString("\n") + "\n")
-      summary.synchronized(summary += f"| ${c.country.code} | ${films.size} | ${clusters.size} | ${review.keeps.size} | ${review.unmatched.size} | " +
+      summary += f"| ${c.country.code} | ${films.size} | ${clusters.size} | ${review.keeps.size} | ${review.unmatched.size} | " +
         s"${review.mergedAway.size} | ${review.split.size} | ${freshSeen.size} (${count("another film")} / ${count("unmatched")} / ${count("same film")}) | ${freshUnseen.size} | " +
-        s"${pct(todayKeys.count(corpusKeys).toLong, todayKeys.size.toLong)} | $hidden |")
+        s"${pct(todayKeys.count(corpusKeys).toLong, todayKeys.size.toLong)} | $hidden |"
       println(lines.take(3).mkString("\n"))
 
       // The gate the doc sets for this phase (§10): every film maps to one cluster or is on this list.
@@ -140,7 +140,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   override protected def afterAll(): Unit = {
     if (summary.nonEmpty) {
       val table = ("| country | films | clusters | keep id | no cluster | merged away | split | fresh (film elsewhere: another film / unmatched / same film) | fresh (unseen) | keys in corpus | fold-hidden listings |" +:
-        "|---|---|---|---|---|---|---|---|---|---|---|" +: summary.sorted.toSeq).mkString("\n")
+        "|---|---|---|---|---|---|---|---|---|---|---|" +: summary.toSeq.sorted).mkString("\n")
       Files.writeString(out.resolve("seeding-summary.md"), table + "\n")
       println(table)
     }

@@ -1,5 +1,7 @@
 package controllers
 
+import java.util.concurrent.ConcurrentLinkedQueue
+
 import scala.concurrent.ExecutionContext
 
 /** An `ExecutionContext` that runs nothing until told to: submitted tasks queue up
@@ -8,20 +10,14 @@ import scala.concurrent.ExecutionContext
  *  window stale-while-revalidate exists to serve from — deterministically, with
  *  no thread and no sleep. */
 final class ManualExecutionContext extends ExecutionContext {
-  private val queued = scala.collection.mutable.Queue.empty[Runnable]
+  private val queued = new ConcurrentLinkedQueue[Runnable]
 
-  override def execute(runnable: Runnable): Unit = synchronized(queued.enqueue(runnable))
+  override def execute(runnable: Runnable): Unit = { queued.add(runnable); () }
   override def reportFailure(cause: Throwable): Unit = throw cause
 
   /** How many tasks are waiting to run. */
-  def pending: Int = synchronized(queued.size)
+  def pending: Int = queued.size
 
   /** Run every queued task, including any a task queues while running. */
-  def runAll(): Unit = {
-    var next = synchronized(if (queued.isEmpty) None else Some(queued.dequeue()))
-    while (next.isDefined) {
-      next.foreach(_.run())
-      next = synchronized(if (queued.isEmpty) None else Some(queued.dequeue()))
-    }
-  }
+  def runAll(): Unit = Iterator.continually(queued.poll()).takeWhile(_ != null).foreach(_.run())
 }

@@ -8,13 +8,12 @@ import models.ListingKey
 import tools.{ConvergenceStorage, IntegrationMongoTarget}
 
 import java.nio.file.{Files, Paths}
-import scala.collection.mutable
 import services.identity.vocabulary.TitleDecorations
 
 /** The recorded full corpora the decoration experiments resolve (`IdentityDecorationCandidates`,
  *  `IdentityDecorationTokens`): every country's listings with memoised lookups (the recording, its gaps asked live with
  *  the live-gaps key), the recorded film records' titles, and a resolve of them all under a decoration set. */
-final class DecorationCorpora(configuration: settings.ProcessConfiguration, storages: mutable.ListBuffer[ConvergenceStorage]) {
+final class DecorationCorpora(configuration: settings.ProcessConfiguration, storages: tools.Collected[ConvergenceStorage]) {
   import DecorationCorpora._
 
   private val harness = new settings.HarnessConfiguration(configuration.env)

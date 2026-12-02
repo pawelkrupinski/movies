@@ -30,7 +30,7 @@ object IdentityDecorationTokens {
 
   def main(args: Array[String]): Unit = {
     val out  = commandLine.parseOrExit(args).requiredPath("out")
-    val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages = new tools.Collected[ConvergenceStorage]
     Files.createDirectories(out)
     try {
       val corpora = new DecorationCorpora(settings.ProcessConfiguration.resolve(), storages)

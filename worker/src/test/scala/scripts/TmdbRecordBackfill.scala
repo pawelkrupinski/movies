@@ -101,29 +101,28 @@ object TmdbRecordBackfill {
 
   /** At most `limit` reads at once, halved — never below one — on a refusal, at most once per `quiet`. */
   final class Concurrency(initial: Int, clock: Clock, quiet: FiniteDuration) {
-    private var allowed  = initial
-    private var inFlight = 0
-    private var halvedAt = Option.empty[Long]
-    def acquire(): Unit = synchronized { while (inFlight >= allowed) wait(); inFlight += 1 }
-    def release(): Unit = synchronized { inFlight -= 1; notifyAll() }
-    def limit: Int = synchronized(allowed)
+    private val gate     = new tools.AdaptiveLimit(initial)
+    private val halvedAt = new java.util.concurrent.atomic.AtomicReference(Option.empty[Long])
+    def acquire(): Unit = gate.acquire()
+    def release(): Unit = gate.release()
+    def limit: Int = gate.current
     /** A read was refused: halve, unless it was halved within `quiet` (a burst of refusals is one signal) or allows one already. */
-    def refused(): Unit = synchronized {
-      val now = clock.millis()
-      if (allowed > 1 && halvedAt.forall(now - _ >= quiet.toMillis)) { allowed = math.max(1, allowed / 2); halvedAt = Some(now) }
+    def refused(): Unit = {
+      val now  = clock.millis()
+      val last = halvedAt.get
+      if (gate.current > 1 && last.forall(now - _ >= quiet.toMillis) && halvedAt.compareAndSet(last, Some(now))) { gate.halve(); () }
     }
   }
 
   /** Spaces the reads `1 / perSecond` apart, whichever worker makes them. */
   final class Pace(perSecond: Double, clock: Clock, sleep: Long => Unit) {
     private val interval = 1000.0 / perSecond
-    private var next     = Double.MinValue
+    private val next = new tools.concurrent.AtomicState(Double.MinValue)
     def await(): Unit = {
-      val wait = synchronized {
+      val wait = next.modify { slot =>
         val now = clock.millis().toDouble
-        val at  = math.max(now, next)
-        next = at + interval
-        at - now
+        val at  = math.max(now, slot)
+        (at + interval, at - now)
       }
       if (wait >= 1) sleep(wait.toLong)
     }

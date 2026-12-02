@@ -47,17 +47,15 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     // Landmark, 2026-09-29: three venues' whole `movies?ids=` batches came back 200 but unparseable,
     // so every film there was listed bare and "Nosferatu" (Eggers, 132 min) resolved as the 1922 film.
     // Each batch's first answer is the busy page; asked again, it names Jurassic Park.
-    val asked = scala.collection.mutable.Map.empty[String, Int]
+    val asked = new java.util.concurrent.ConcurrentHashMap[String, Int]
     val fetch = new tools.GetOnlyHttpFetch {
       private val recorded = new FakeHttpFetch("showcase")
-      def get(url: String): String = synchronized {
+      def get(url: String): String =
         if (!url.contains("/movies?ids=")) recorded.get(url)
         else {
-          asked(url) = asked.getOrElse(url, 0) + 1
-          if (asked(url) == 1) "<html><body>Service busy</body></html>"
+          if (asked.merge(url, 1, (n, one) => n + one) == 1) "<html><body>Service busy</body></html>"
           else """[{"id":"8488","direction":["Steven Spielberg"],"runtime":7620}]"""
         }
-      }
     }
     val jurassic = new GatsbyBoxOfficeClient(fetch, GatsbyBoxOfficeClient.ShowcaseBaseUrl, Bluewater, UkRoster("ShowcaseDeLuxBluewater"), today = Today)
       .fetch().find(_.movie.title == "Jurassic Park").value

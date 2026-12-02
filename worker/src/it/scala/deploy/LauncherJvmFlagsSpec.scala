@@ -42,8 +42,8 @@ class LauncherJvmFlagsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   private final case class Output(stdout: String, stderr: String)
 
   private def run(args: Seq[String]): Output = {
-    val (out, err) = (new StringBuilder, new StringBuilder)
-    def into(buffer: StringBuilder) = (l: String) => buffer.synchronized { buffer.append(l).append('\n'); () }
+    val (out, err) = (new StringBuffer, new StringBuffer) // each read by its own thread alone; a StringBuffer shows it to this one
+    def into(buffer: StringBuffer) = (l: String) => { buffer.append(l).append('\n'); () }
     val exit = Process(harness.javaHome.binary("java").toString +: args)
       .!(scala.sys.process.ProcessLogger(into(out), into(err)))
     withClue(s"java ${args.mkString(" ")}:\n$out$err") { exit.shouldBe(0) }

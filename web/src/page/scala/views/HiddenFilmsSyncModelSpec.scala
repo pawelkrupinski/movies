@@ -249,14 +249,15 @@ object HiddenFilmsSyncModelSpec {
   final class ModelAccountServer {
     private val buckets = mutable.Map.empty[String, Set[String]].withDefaultValue(Set.empty)
     private var language: Option[String] = None
+    private val account = new tools.concurrent.SerialRunner // the account's one writer: a request is served whole, in turn
     @volatile var signedIn = false
     @volatile var offline  = false
     @volatile var lagging  = false
 
-    def bucket(country: String): Set[String] = synchronized(buckets(country))
-    def update(country: String)(f: Set[String] => Set[String]): Unit = synchronized(buckets(country) = f(buckets(country)))
-    def accountLanguage: Option[String] = synchronized(language)
-    def setAccountLanguage(l: String): Unit = synchronized { language = Some(l) }
+    def bucket(country: String): Set[String] = account.run(buckets(country))
+    def update(country: String)(f: Set[String] => Set[String]): Unit = account.run(buckets(country) = f(buckets(country)))
+    def accountLanguage: Option[String] = account.run(language)
+    def setAccountLanguage(l: String): Unit = account.run { language = Some(l) }
 
     private def etag(country: String): String =
       "\"" + Integer.toHexString(buckets(country).toSeq.sorted.mkString("|").hashCode) + "\""
@@ -269,7 +270,7 @@ object HiddenFilmsSyncModelSpec {
       serve(exchange)
     }
 
-    private def serve(exchange: HttpExchange): Boolean = synchronized {
+    private def serve(exchange: HttpExchange): Boolean = account.run {
       val path   = exchange.getRequestURI.getPath
       val method = exchange.getRequestMethod
       val Bucket = "/api/me/([a-z]+)/hidden-films(?:/(.+))?".r

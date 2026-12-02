@@ -689,9 +689,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // kind). Prove it fires against a real event with a recording sink.
   it should "record change-stream event stats onto the injected sink" in {
     import java.util.concurrent.{CountDownLatch, TimeUnit}
-    val recorded = scala.collection.mutable.ListBuffer.empty[String]
+    val recorded = new _root_.tools.Collected[String]
     val sink = new ChangeStreamMetrics {
-      def recordEvent(op: String): Unit        = recorded.synchronized(recorded += op)
+      def recordEvent(op: String): Unit        = { recorded += op; () }
       def recordUpdateKind(kind: String): Unit = ()
       def recordCoalescedChange(): Unit        = ()
     }
@@ -721,10 +721,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       }
       // The warm-up's own events reached the sink too. Clearing keeps the assertion
       // below about THE WRITE UNDER TEST rather than about the warm-up that preceded it.
-      recorded.synchronized(recorded.clear())
+      recorded.clear()
       repo.upsert(title, year, MovieRecord(imdbId = Some("tt0000012"))) // own sentinel — no collision with other specs' imdbId queries
       seen.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      recorded.synchronized(recorded.toList) should not be empty // an event was counted for the write
+      recorded.toSeq should not be empty // an event was counted for the write
     } finally { handle.foreach(_.close()); repo.delete(warmTitle, year); repo.close() }
   }
 

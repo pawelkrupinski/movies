@@ -9,7 +9,6 @@ import services.identity.vocabulary.VoterFamily
 import tools._
 
 import java.nio.file.{Files, Path}
-import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 import services.identity.vocabulary.{Answer, Question}
@@ -69,7 +68,7 @@ object UnmatchedClustersCapture {
     val root          = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
     val target        = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpus into"))
     target.requireThrowaway()
-    val storages      = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages      = new tools.Collected[ConvergenceStorage]
     val done = try IdentityShadow.full(Set(country), corpusDir, root, harness.identityLiveGaps).headOption match {
       case None    => System.err.println(s"[UnmatchedClustersCapture] no cinema-scrapes-${country.code}.json.gz in $corpusDir"); false
       case Some(c) => Try(capture(configuration, target, root, c, out, cache, arguments.path("family-seed"), arguments.path("poster-cache"), storages))
@@ -80,7 +79,7 @@ object UnmatchedClustersCapture {
 
   private def capture(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus,
                       out: Path, agreementCache: Path, familySeed: Option[Path], posterCache: Option[Path],
-                      storages: mutable.ListBuffer[ConvergenceStorage]): Unit = {
+                      storages: tools.Collected[ConvergenceStorage]): Unit = {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)

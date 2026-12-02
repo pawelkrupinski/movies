@@ -118,14 +118,13 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
           else {
             // One answer per member, so "the decorator returned the delegate's answer" is
             // an identity, not a lookalike.
-            val answers = scala.collection.mutable.Map.empty[String, Any]
-            val (delegate, calls) = TraitDecorators.recording(t, m => answers.synchronized {
-              answers.getOrElseUpdate(TraitDecorators.signature(m), TraitDecorators.sampleAnswer(m.getReturnType))
-            })
+            val answers = new java.util.concurrent.ConcurrentHashMap[String, Any]
+            val (delegate, calls) = TraitDecorators.recording(t, m =>
+              answers.computeIfAbsent(TraitDecorators.signature(m), _ => TraitDecorators.sampleAnswer(m.getReturnType)))
             val args     = member.getParameterTypes.toSeq.map(TraitDecorators.sampleArgument)
             val answered = member.invoke(decorate(delegate), args.map(_.asInstanceOf[AnyRef])*)
             val reached  = calls.asScala.exists(c => c.method == signature && c.args == args)
-            val same = (answered, answers.get(signature)) match {
+            val same = (answered, Option(answers.get(signature))) match {
               case (a: Array[Byte], Some(e: Array[Byte])) => a.sameElements(e)
               case (null, None)                           => true // a Unit member
               case (a, Some(e))                           => a == e

@@ -30,9 +30,9 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
 
   import HardClusterPasses._
 
-  private val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+  private val storages = new tools.Collected[ConvergenceStorage]
 
-  def close(): Unit = storages.synchronized(storages.foreach(s => Try(s.close())))
+  def close(): Unit = storages.foreach(s => Try(s.close()))
 
   // Each country's file parsed on a thread of its own (pl/uk/us are ~4 MB gzipped): read in a row, the first boot thread
   // parsed all five while the pool's other seven waited on this lazy val.
@@ -67,7 +67,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
       : (ArchiveReplayWiring, ConvergenceStorage) = {
     val storage = ConvergenceStorage.mongo(target, s"hc-${country.code}-$label", TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))
-    storages.synchronized(storages += storage)
+    storages += storage
     val w = FetchReplayWiring(country, storage, CorpusFixture.read(HardClusters.corpusKey(country)), wrap(responses(country)),
       fixtureRoot, clock = movableClock.getOrElse(java.time.Clock.fixed(TestWiring.FixedInstant, java.time.ZoneOffset.UTC)),
       // The outage pass refuses on purpose; its retries need not sleep through it.
@@ -161,7 +161,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
   private def recordIdentityLookups(): Unit = countries.foreach { country =>
     val storage = ConvergenceStorage.mongo(target,
       s"hc-${country.code}-identity", TitleNormalizer.forCountry(country))
-    storages.synchronized(storages += storage)
+    storages += storage
     val w = FetchReplayWiring(country, storage, CorpusFixture.read(HardClusters.corpusKey(country)), responses(country))
     println(s"[${country.code}] identity resolver lookups: ${IdentityLookupSweep.over(w)}")
   }

@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import settings.FixtureRoot
 
 import java.nio.file.{Files, NoSuchFileException, Path, StandardCopyOption}
@@ -17,6 +19,7 @@ import scala.util.control.NonFatal
  * Recording runs only: a hermetic replay asks no site, and serving a shelf there would hide a gap in the tree.
  */
 final class ExpiredFixtureFallback(live: HttpFetch, shelf: Path, tree: Path) extends HttpFetch {
+  private val moves   = new SerialRunner // two chains failing the same request take turns moving its file back
   private val shelved = new clients.tools.FakeHttpFetch(shelf.getFileName.toString, strict = true, foldYear = false,
     root = FixtureRoot(shelf.toAbsolutePath.getParent))
   private val inTree  = new clients.tools.FakeHttpFetch(tree.getFileName.toString, strict = true, foldYear = false,
@@ -44,7 +47,7 @@ final class ExpiredFixtureFallback(live: HttpFetch, shelf: Path, tree: Path) ext
    *  read it: the shelf no longer holds it for the second. Which tree file a fallback moved back is told by the file
    *  itself, not remembered: a restored file keeps its expired mtime, and [[EnrichmentFreshness.prune]] left no other
    *  expired file in the tree (a fresh one is the fixtures leg's to answer, never this). */
-  private def kept(url: String, body: Option[String]): Option[Path] = synchronized {
+  private def kept(url: String, body: Option[String]): Option[Path] = moves.run {
     shelved.fileFor(url, body).flatMap { file =>
       val target = tree.resolve(shelf.toAbsolutePath.toRealPath().relativize(file.toAbsolutePath))
       Files.createDirectories(target.getParent)

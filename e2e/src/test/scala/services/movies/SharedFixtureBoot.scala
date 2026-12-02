@@ -16,11 +16,12 @@ import scala.concurrent.duration.*
  * value and no thread once its run is over (see [[StopsItsWirings]]). A failed make holds nothing and is not kept.
  */
 final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
+  private val serial = new tools.concurrent.SerialRunner // one at a time, in order: the first acquire makes the value while the others wait for it
   private var holders = 0
   private var current: Option[A] = None
   private var pendingStop: Option[Timer] = None
 
-  def acquire(): A = synchronized {
+  def acquire(): A = serial.run {
     pendingStop.foreach(_.cancel())
     pendingStop = None
     val value = current.getOrElse {
@@ -32,7 +33,7 @@ final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
     value
   }
 
-  def release(): Unit = synchronized {
+  def release(): Unit = serial.run {
     holders -= 1
     if (holders == 0 && current.isDefined) {
       val timer = new Timer("shared-fixture-linger", true)
@@ -42,7 +43,7 @@ final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
   }
 
   private def stopIfUnheld(timer: Timer): Unit = {
-    val stopping = synchronized {
+    val stopping = serial.run {
       if (holders == 0 && pendingStop.contains(timer)) {
         pendingStop = None
         val value = current
@@ -54,7 +55,7 @@ final class Shared[A](make: () => A, stop: A => Unit, linger: FiniteDuration) {
   }
 
   /** Whether a value is made and not yet stopped. */
-  def live: Boolean = synchronized(current.isDefined)
+  def live: Boolean = serial.run(current.isDefined)
 }
 
 /**

@@ -199,6 +199,7 @@ object WhatIfAnswers {
     // each document kept as its BSON bytes, read back afresh: the driver's codec alone, so a ref older than any store
     // helper of the checkout's compiles this file too
     private val codec  = new org.bson.codecs.BsonDocumentCodec
+    private val appends = new tools.concurrent.SerialRunner // one batch at a time into the logs, whole
     private val memory = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, Array[Byte]]()).toMap
     private def bytesOf(d: BsonDocument): Array[Byte] = {
       val buffer = new RawBsonDocument(d, codec).getByteBuffer
@@ -245,7 +246,7 @@ object WhatIfAnswers {
       }
       out.flush()
       val channel = logOf(kind)
-      channel.synchronized {
+      appends.run {
         val bytes = java.nio.ByteBuffer.wrap(batch.toByteArray)
         while (bytes.hasRemaining) channel.write(bytes)
       }
@@ -254,19 +255,12 @@ object WhatIfAnswers {
   }
 
   /** How many requests one host is asked at once: [[Start]], halved on every 429 or 503 it answers, never below 1. */
-  final class HostLimit(start: Int) {
-    private var limit    = start
-    private var inFlight = 0
-    def acquire(): Unit = synchronized { while (inFlight >= limit) wait(); inFlight += 1 }
-    def release(): Unit = synchronized { inFlight -= 1; notifyAll() }
-    def halve(): Int    = synchronized { limit = math.max(1, limit / 2); notifyAll(); limit }
-    def current: Int    = synchronized(limit)
-  }
+  /** How many requests one host is asked at once to start with; a 429 or 503 halves it, never below 1. */
   object HostLimit { val Start = 8 }
 
-  /** `inner`, each host behind its own [[HostLimit]], and every request counted by host for the throughput line. */
+  /** `inner`, each host behind its own [[tools.AdaptiveLimit]], and every request counted by host for the throughput line. */
   final class Throttled(inner: tools.HttpFetch, start: Int = HostLimit.Start) extends tools.ForwardingHttpFetch {
-    private val limits   = new ConcurrentHashMap[String, HostLimit]()
+    private val limits   = new ConcurrentHashMap[String, tools.AdaptiveLimit]()
     private val asked    = new ConcurrentHashMap[String, AtomicLong]()
     private val failed   = new ConcurrentHashMap[String, AtomicLong]()
     private val halvings = new AtomicLong
@@ -274,7 +268,7 @@ object WhatIfAnswers {
     private def hostOf(url: String) = scala.util.Try(java.net.URI.create(url).getHost).toOption.flatMap(Option(_)).getOrElse("?")
     protected def around[T](url: String)(call: tools.HttpFetch => T): T = {
       val host  = hostOf(url)
-      val limit = limits.computeIfAbsent(host, _ => new HostLimit(start))
+      val limit = limits.computeIfAbsent(host, _ => new tools.AdaptiveLimit(start))
       limit.acquire()
       try {
         asked.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet()

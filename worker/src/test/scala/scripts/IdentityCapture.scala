@@ -434,10 +434,10 @@ object IdentityCapture {
   def capture(options: Options, env: Map[String, String], layout: Layout, effects: Effects, classpath: String,
               jvmopts: Seq[String], code: String, memoryGb: Long, out: String => Unit): Boolean = {
     val started = tools.Stopwatch.start()
-    val phases  = Seq.newBuilder[Phase]
+    val phases  = new tools.Collected[Phase]
     def timed[A](name: String)(body: => A)(amount: A => Option[(Double, String)]): A = {
       val t0 = tools.Stopwatch.start(); val a = body
-      phases.synchronized { phases += Phase(name, t0.seconds, amount(a)) }; a
+      phases += Phase(name, t0.seconds, amount(a)); a
     }
     val cs = options.countries
     out(s"[identity-capture] countries ${cs.mkString(" ")}; work in ${layout.work}${if (options.dryRun) "; DRY RUN" else ""}")
@@ -523,7 +523,7 @@ object IdentityCapture {
     val countriesWall = countriesStarted.seconds
 
     if (!options.dryRun) {
-      out(report(phases.synchronized(phases.result()), started.seconds))
+      out(report(phases.toSeq, started.seconds))
       val summed = results.map(_._2).sum
       out("  %s of country time in %s, %d side by side: %.1fx".formatLocal(java.util.Locale.ROOT, duration(summed), duration(countriesWall),
         plan.parallel, summed / math.max(1e-9, countriesWall)))
@@ -557,7 +557,7 @@ object IdentityCapture {
         case _                                            => ReservedGb + heapGigabytes(options.heap)
       }
       val ok = Try(capture(options, env, layout, effects, java.lang.management.ManagementFactory.getRuntimeMXBean.getClassPath, jvmopts, decisionCode(repo), memoryGb,
-        line => synchronized(println(line))))
+        line => println(line)))
       ok.failed.foreach(e => System.err.println(s"[identity-capture] ${e.getMessage}"))
       sys.exit(if (ok.getOrElse(false)) 0 else 1)
   }

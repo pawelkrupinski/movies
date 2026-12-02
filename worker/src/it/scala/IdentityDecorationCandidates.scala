@@ -57,7 +57,7 @@ object IdentityDecorationCandidates {
     val minRemainders = arguments.requiredInt("min-remainders")
     val configuration = settings.ProcessConfiguration.resolve()
     val labels    = tools.IdentityJudgements.labels()
-    val storages  = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages  = new tools.Collected[ConvergenceStorage]
     Files.createDirectories(out)
     try {
       val corpora = new DecorationCorpora(configuration, storages)

@@ -125,11 +125,11 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     val ready         = Promise[Unit]()
     val restStarted   = new CountDownLatch(1)
     val restMayFinish = new CountDownLatch(1)
-    @volatile var order = List.empty[String]
+    val order = new tools.Collected[String]
     val t = new Thread(() => MongoFreshnessStore.hydrateInPhases(
-      loadScrape  = () => { synchronized { order = order :+ "scrape" }; true },
+      loadScrape  = () => { order += "scrape"; true },
       scrapeReady = ready,
-      loadRest    = () => { restStarted.countDown(); restMayFinish.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); synchronized { order = order :+ "rest" } },
+      loadRest    = () => { restStarted.countDown(); restMayFinish.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); order += "rest"; () },
       sleep       = _ => ()
     ))
     t.setDaemon(true); t.start()
@@ -137,7 +137,7 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     ready.future.isCompleted shouldBe true // scrape-ready fired though rest is still blocked
     restMayFinish.countDown()
     t.join(SpecTimeouts.Io.toMillis)
-    order shouldBe List("scrape", "rest")
+    order.toSeq shouldBe List("scrape", "rest")
   }
 
   // Boot-storm fix: a transient scrape-hydrate failure (a slow/throttled Mongo —

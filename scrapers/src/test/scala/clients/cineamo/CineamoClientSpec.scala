@@ -12,7 +12,6 @@ import tools.{GetOnlyHttpFetch, HttpFetch}
 
 import java.io.IOException
 import java.time.{LocalDate, LocalDateTime}
-import scala.collection.mutable.ListBuffer
 
 /** Replays two venues' real Cineamo programmes, every `/showings` page, recorded on
  *  2026-10-11 by [[WriteCineamo]] (see it for why each venue is there). */
@@ -23,10 +22,10 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
 
   /** Counts the pages asked for, and fails the ones `failing` names. */
   private class Counting(inner: HttpFetch, failing: Int => Boolean = _ => false) extends GetOnlyHttpFetch {
-    val pages = ListBuffer.empty[Int]
+    val pages = new tools.Collected[Int]
     def get(url: String): String = {
       val page = url.split("page=")(1).toInt
-      synchronized(pages += page)
+      pages += page
       if (failing(page)) throw new IOException(s"page $page refused")
       inner.get(url)
     }
@@ -46,7 +45,7 @@ class CineamoClientSpec extends AnyFlatSpec with Matchers {
   "CineamoClient" should "read every page of Babylon Mitte's programme, eight months of it" in {
     val fetch  = new Counting(new FakeHttpFetch("cineamo"))
     val movies = client("Babylon (Mitte)", fetch).fetch()
-    fetch.pages.toSet shouldBe (1 to 12).toSet
+    fetch.pages.toSeq.toSet shouldBe (1 to 12).toSet
     movies.flatMap(_.showtimes) should have size 114
     movies.flatMap(_.showtimes).count(_.dateTime.toLocalDate.isBefore(Today.plusDays(14))) shouldBe 52
     movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe LocalDate.of(2027, 6, 12)

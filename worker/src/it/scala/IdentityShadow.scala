@@ -9,7 +9,6 @@ import services.titles.TitleNormalizer
 import tools._
 
 import java.nio.file.{Files, Path}
-import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.Answer
 
@@ -169,10 +168,10 @@ object IdentityShadow {
 
   /** The corpus's wiring (`FetchReplayWiring`): a throwaway database seeded with the corpus,
    *  every answer from the corpus's fetch, retries that never sleep on a replayed refusal. */
-  def wiring(target: IntegrationMongoTarget, c: Corpus, storages: mutable.ListBuffer[ConvergenceStorage],
+  def wiring(target: IntegrationMongoTarget, c: Corpus, storages: tools.Collected[ConvergenceStorage],
              root: settings.FixtureRoot, environment: Env): ArchiveReplayWiring = {
     val storage = ConvergenceStorage.mongo(target, s"idshadow-${c.label}", c.normalizer)
-    storages.synchronized(storages += storage)
+    storages += storage
     FetchReplayWiring(c.country, storage, c.rows, c.fetch, root, fillTurns = Some(tools.Turns.Unpaced), environment = environment, retained = c.retained)
   }
 

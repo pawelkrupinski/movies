@@ -1,5 +1,8 @@
 package tools
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
+
 import scala.concurrent.Await
 import scala.util.control.NonFatal
 
@@ -24,7 +27,8 @@ import org.mongodb.scala.{MongoClient, MongoCollection, MongoDatabase, SingleObs
  */
 final class IsolatedMongoDatabase private (val client: MongoClient, val database: MongoDatabase) extends AutoCloseable {
 
-  private var dropped = false
+  private val dropped = new AtomicBoolean(false)
+  private val finished = new CountDownLatch(1) // a second caller waits for the first's drop, as the monitor made it
 
   /**
    * Drop this database and close its client. Safe to call twice.
@@ -34,14 +38,12 @@ final class IsolatedMongoDatabase private (val client: MongoClient, val database
    * finished first took another suite's database out from under it — the victim failed
    * only when run alongside the other, the least diagnosable way to fail.
    */
-  def drop(): Unit = synchronized {
-    if (!dropped) {
-      dropped = true
+  def drop(): Unit =
+    if (dropped.compareAndSet(false, true)) {
       try Await.result(database.drop().toFuture(), SpecTimeouts.Io)
       catch { case NonFatal(_) => () }   // a suite that failed early must still close its client
-      finally client.close()
-    }
-  }
+      finally { client.close(); finished.countDown() }
+    } else finished.await()
 
   override def close(): Unit = drop()
 

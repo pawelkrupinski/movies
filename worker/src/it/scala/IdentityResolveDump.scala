@@ -58,7 +58,7 @@ object IdentityResolveDump {
   private def run(arguments: CommandLine.Arguments): Boolean = {
     val read     = CorpusArgs.of(arguments, "IdentityResolveDump")
     import read.{configuration, target, root, out}
-    val storages = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages = new tools.Collected[ConvergenceStorage]
     val failed   = try read.corpora.filterNot { c =>
       Try(dump(configuration, target, root, c, out, storages, arguments.int("population").map(_ -> arguments.double("population-seconds").get))).fold({ e =>
         System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
@@ -68,7 +68,7 @@ object IdentityResolveDump {
 
   /** Every listing of `c` resolved and its decision written to `<out>/decisions-<cc>.jsonl` (and the rest, above). */
   private def dump(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus, dir: Path,
-                   storages: mutable.ListBuffer[ConvergenceStorage], population: Option[(Int, Double)]): Unit = {
+                   storages: tools.Collected[ConvergenceStorage], population: Option[(Int, Double)]): Unit = {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)

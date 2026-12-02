@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import scala.annotation.nowarn
 
 import services.identity._
@@ -44,7 +46,7 @@ final class MemoLookups(inner: IdentityLookups) extends IdentityLookups {
     val newQueries = qs.toSeq.distinct.filterNot(queries.containsKey)
     val newFilms   = ids.toSeq.distinct.filterNot(films.containsKey)
     val newPages   = pages.toSeq.filterNot(l => details.containsKey((l.venue, l.page.getOrElse(""))))
-    if (newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty) prefetching.synchronized {
+    if (newQueries.nonEmpty || newFilms.nonEmpty || newPages.nonEmpty) prefetching.run {
       inner.prefetch(newQueries, newFilms, newPages)
       val pool = java.util.concurrent.Executors.newFixedThreadPool(MemoLookups.PrefetchThreads)
       try {
@@ -54,7 +56,7 @@ final class MemoLookups(inner: IdentityLookups) extends IdentityLookups {
       } finally pool.shutdown()
     }
   }
-  private val prefetching = new Object
+  private val prefetching = new SerialRunner
   def sizes: (Int, Int, Int) = (details.size, queries.size, films.size)
   /** Whether `l`'s venue detail was asked through it and had no answer: its page unread. */
   def unreadDetail(l: Listing): Boolean = Option(details.get((l.venue, l.page.getOrElse("")))).exists(!answered(_))

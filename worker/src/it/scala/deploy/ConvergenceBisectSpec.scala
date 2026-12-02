@@ -65,9 +65,10 @@ class ConvergenceBisectSpec extends AnyFlatSpec with Matchers with tools.SuiteCo
   private final case class Mainline(repo: ScratchGitRepository, good: String, pipeline: Seq[String])
 
   private object Mainline {
-    private val built = scala.collection.mutable.Map.empty[Int, Mainline]
+    private val built  = scala.collection.mutable.Map.empty[Int, Mainline]
+    private val builds = new _root_.tools.concurrent.SerialRunner // one repository built at a time: a case asking for a built one waits only for its turn
 
-    def withBugAt(badAt: Int): Mainline = synchronized(built.getOrElseUpdate(badAt, build(badAt)))
+    def withBugAt(badAt: Int): Mainline = builds.run(built.getOrElseUpdate(badAt, build(badAt)))
 
     private def build(badAt: Int): Mainline = {
       val repo = new ScratchGitRepository(tempDirectory)

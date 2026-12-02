@@ -77,7 +77,7 @@ class InMemoryMovieRepository(
   // e.g. a rating stage's read-modify-write `updateIfPresent` interleaving with
   // a TMDB full-record `upsert` dropped the just-written `metacriticUrl`,
   // making the persisted row order-dependent even though the cache was correct.
-  private val lock = new AnyRef
+  private val serial = new tools.concurrent.SerialRunner
 
   // Stand-in for Mongo's change stream: any write (in-process or simulated
   // out-of-band) notifies the registered watchers, just like a real change
@@ -130,7 +130,7 @@ class InMemoryMovieRepository(
 
   /** The rows whose id passes `wanted`, stitched and re-derived — the filter runs BEFORE the
    *  read-side work, as a Mongo filter does, so a range read pays for its matches only. */
-  private def readRows(wanted: String => Boolean)(using LatestTitleYear): Seq[StoredMovieRecord] = lock.synchronized {
+  private def readRows(wanted: String => Boolean)(using LatestTitleYear): Seq[StoredMovieRecord] = serial.run {
     val allScreenings = screenings.map(_.findAll()).getOrElse(Map.empty)
     val allSlots      = slots.map(_.findAll()).getOrElse(Map.empty)
     store.iterator.filter { case (id, _) => wanted(id) }.map { case (id, s) =>
@@ -182,13 +182,13 @@ class InMemoryMovieRepository(
    *  checked reads a subclass may be failing on purpose. A spec's seed is an out-of-band
    *  write to the storage itself, and must land whatever the fake is telling the cache
    *  about its reads. */
-  override def upsert(t: String, y: Option[Int], e: MovieRecord)(using LatestTitleYear): WriteOutcome = lock.synchronized {
+  override def upsert(t: String, y: Option[Int], e: MovieRecord)(using LatestTitleYear): WriteOutcome = serial.run {
     upsert(FilmId(idOf(t, y)), CacheKey(t, y, normalizer), e)
   }
-  override def updateIfPresent(t: String, y: Option[Int], before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Boolean = lock.synchronized {
+  override def updateIfPresent(t: String, y: Option[Int], before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Boolean = serial.run {
     updateIfPresent(FilmId(idOf(t, y)), CacheKey(t, y, normalizer), before, after)
   }
-  override def delete(t: String, y: Option[Int])(using LatestTitleYear): WriteOutcome = lock.synchronized {
+  override def delete(t: String, y: Option[Int])(using LatestTitleYear): WriteOutcome = serial.run {
     delete(FilmId(idOf(t, y)))
   }
 
@@ -197,12 +197,14 @@ class InMemoryMovieRepository(
   /** Store a document the unique indexes would refuse today — the legacy data (written before
    *  they existed) and lost races the hydrate's reconcile exists for. Every other write is held
    *  to them, as Mongo holds it. */
-  def seedPreIndexDocument(film: FilmId, title: String, year: Option[Int], e: MovieRecord): WriteOutcome = lock.synchronized {
+  def seedPreIndexDocument(film: FilmId, title: String, year: Option[Int], e: MovieRecord): WriteOutcome = serial.run {
     enforceIdentity = false
     try upsert(film, CacheKey(title, year, normalizer), e) finally enforceIdentity = true
   }
 
-  def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = lock.synchronized {
+  def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = serial.run(upsertRow(film, key, e))
+
+  private def upsertRow(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = {
     val id = film.value
     val (t, y) = (key.cleanTitle, key.year)
     val storedKey = StoredMovieRecord.keyFor(key)
@@ -274,7 +276,7 @@ class InMemoryMovieRepository(
   private def sideRowsOf(id: String): (Option[Option[Map[String, SourceData]]], Option[Option[Map[String, ListedShowtimes]]]) =
     (slots.map(_.findForFilmChecked(id).answered), screenings.map(_.findListedForFilmChecked(id).answered))
 
-  def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = lock.synchronized {
+  def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = serial.run {
     val id = film.value
     val (t, y) = (key.cleanTitle, key.year)
     store.get(id) match {
@@ -317,7 +319,7 @@ class InMemoryMovieRepository(
     }
   }
 
-  def delete(film: FilmId): WriteOutcome = lock.synchronized {
+  def delete(film: FilmId): WriteOutcome = serial.run {
     val id = film.value
     updatedAtById.remove(id)
     readMemo.remove(id)
@@ -334,7 +336,7 @@ class InMemoryMovieRepository(
   /** The SAME sweep `MongoMovieRepository` runs — `StrandedSideRows.sweep` decides what is
    *  stranded and what a failed read forbids; this store only supplies its live ids. An
    *  in-memory scan cannot stop short, so it is always complete. */
-  override def deleteStrandedSideRows(): StrandedSideRows = lock.synchronized {
+  override def deleteStrandedSideRows(): StrandedSideRows = serial.run {
     StrandedSideRows.sweep(screenings, slots, liveIds = () => Some(store.keySet.toSet))
   }
 
@@ -366,7 +368,7 @@ class InMemoryMovieRepository(
    *  `upsert` cannot make one, because it moves the slots out and empties the embedded map
    *  by design. A running cache is deliberately NOT notified: the point of the state is a
    *  cache whose view disagrees with the store. */
-  def putEmbeddedOutOfBand(t: String, y: Option[Int], e: MovieRecord): Unit = lock.synchronized {
+  def putEmbeddedOutOfBand(t: String, y: Option[Int], e: MovieRecord): Unit = serial.run {
     val id = idOf(t, y)
     put(id, StoredMovieRecord(t, y, e, FilmId(id), Some(keyOf(t, y))))
   }

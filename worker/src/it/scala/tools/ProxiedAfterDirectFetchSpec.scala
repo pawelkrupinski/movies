@@ -1,5 +1,7 @@
 package tools
 
+import tools.concurrent.SerialRunner
+
 import com.sun.net.httpserver.{HttpServer, HttpsConfigurator, HttpsServer}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -86,7 +88,8 @@ class ProxiedAfterDirectFetchSpec extends AnyFlatSpec with Matchers with BeforeA
   /** The origin's certificate, minted ONCE for the suite (three keytool runs, a JVM each):
    *  no child changes it, and each child is still a fresh process. */
   private var minted: Option[(Path, Path, Path)] = None
-  private def stores: (Path, Path, Path) = synchronized {
+  private val lifecycle = new SerialRunner // minting and removing take turns
+  private def stores: (Path, Path, Path) = lifecycle.run {
     minted.getOrElse {
       val dir = tempDirectory("proxied-after-direct")
       val (keyStore, trustStore) = selfSignedStores(new Keytool(harness.javaHome), dir)
@@ -96,7 +99,7 @@ class ProxiedAfterDirectFetchSpec extends AnyFlatSpec with Matchers with BeforeA
   }
 
   override def afterAll(): Unit =
-    try synchronized(minted.foreach { case (dir, _, _) =>
+    try lifecycle.run(minted.foreach { case (dir, _, _) =>
       Using.resource(Files.list(dir))(_.forEach(Files.delete(_)))
       Files.delete(dir)
     }) finally super.afterAll()

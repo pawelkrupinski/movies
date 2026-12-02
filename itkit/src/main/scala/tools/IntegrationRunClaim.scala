@@ -1,9 +1,11 @@
 package tools
 
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
 import scala.concurrent.Await
+import scala.util.Try
+import scala.util.control.NonFatal
 
 import org.mongodb.scala.model.{Filters, ReplaceOptions}
 import org.mongodb.scala.{Document, MongoClient, ObservableFuture, SingleObservableFuture}
@@ -65,16 +67,20 @@ object IntegrationRunClaim {
       me.descendants().anyMatch(_.pid == pid)
   }
 
-  private val claimed = ConcurrentHashMap.newKeySet[String]()
+  // One claim per key, made by whichever thread files its future first; the others wait on that future, no lock held across the Mongo IO.
+  private val claims = new ConcurrentHashMap[String, CompletableFuture[Unit]]()
 
   /** Claim `target`'s prefix for this run, once per JVM; throw when another live run holds it. */
+  @scala.annotation.tailrec
   def claim(target: IntegrationMongoTarget): Unit = {
     val key = s"${target.uri.value}|${target.databasePrefix.value}"
-    if (RunScopedDatabaseName.isLoopbackOnly(target.uri.value) && !claimed.contains(key)) synchronized {
-      if (!claimed.contains(key)) {
-        claimOn(target.uri.value, target.databasePrefix.value, Self, live, sameRun)
-        claimed.add(key)
-      }
+    if (RunScopedDatabaseName.isLoopbackOnly(target.uri.value)) {
+      val mine     = new CompletableFuture[Unit]
+      val existing = claims.putIfAbsent(key, mine)
+      if (existing == null) {
+        try { claimOn(target.uri.value, target.databasePrefix.value, Self, live, sameRun); mine.complete(()); () }
+        catch { case NonFatal(e) => claims.remove(key, mine); mine.completeExceptionally(e); throw e }
+      } else if (!Try(existing.get()).isSuccess) claim(target) // the claimant failed and withdrew: this caller tries itself
     }
   }
 

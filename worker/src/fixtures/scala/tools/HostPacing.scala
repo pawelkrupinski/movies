@@ -16,26 +16,22 @@ import scala.util.{Failure, Success, Try}
  */
 final class HostPacing(budget: Int, retries: Int = 6, backOffMillis: Long = 5000L, sleep: Long => Unit = Thread.sleep) {
 
-  private final class Host {
-    var limit: Int    = math.max(1, budget)
-    var inFlight: Int = 0
-  }
-  private val hosts = new ConcurrentHashMap[String, Host]()
+  private val hosts = new ConcurrentHashMap[String, AdaptiveLimit]()
 
-  private def host(name: String): Host = hosts.computeIfAbsent(name, _ => new Host)
+  private def host(name: String): AdaptiveLimit = hosts.computeIfAbsent(name, _ => new AdaptiveLimit(budget))
 
   /** The host's limit now. */
-  def limitOf(name: String): Int = { val h = host(name); h.synchronized(h.limit) }
+  def limitOf(name: String): Int = host(name).current
 
   def apply[A](url: String)(read: => A): A = {
     val h = host(Option(java.net.URI.create(url).getHost).getOrElse(url))
     @scala.annotation.tailrec def attempt(n: Int): A = {
-      h.synchronized { while (h.inFlight >= h.limit) h.wait(); h.inFlight += 1 }
-      val result = try Try(read) finally h.synchronized { h.inFlight -= 1; h.notifyAll() }
+      h.acquire()
+      val result = try Try(read) finally h.release()
       result match {
         case Success(answer) => answer
         case Failure(e: HttpStatusException) if HostPacing.Throttled(e.code) && n < retries =>
-          h.synchronized { h.limit = math.max(1, h.limit / 2) }
+          h.halve()
           sleep(backOffMillis * (n + 1))
           attempt(n + 1)
         case Failure(e) if HostPacing.neverConnected(e) && n < retries =>

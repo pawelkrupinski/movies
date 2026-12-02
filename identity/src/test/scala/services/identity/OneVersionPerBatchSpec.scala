@@ -27,7 +27,8 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
   private final class FiledMidBatch(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
     val handed = mutable.LinkedHashMap.empty[Question, mutable.LinkedHashSet[Answer[?]]]
     private val announced = mutable.HashSet.empty[Question]
-    private def filed[A](question: Question)(answer: => Answer[A]): Answer[A] = synchronized {
+    private val serial    = new tools.concurrent.SerialRunner
+    private def filed[A](question: Question)(answer: => Answer[A]): Answer[A] = serial.run {
       val first = !handed.contains(question)
       val handedOut = if (first) Answer.Unknown else answer
       handed.getOrElseUpdate(question, mutable.LinkedHashSet.empty) += handedOut
@@ -38,7 +39,7 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = inner.detail(listing)
     /** The questions whose filing landed after their first read and that no batch was told of yet: the next batch's
      *  events. */
-    def filings(): AnswersChanged = synchronized {
+    def filings(): AnswersChanged = serial.run {
       val fresh = handed.keySet.toSet -- announced
       announced ++= fresh
       AnswersChanged(fresh.collect { case Question.Candidate(query) => query }, fresh.collect { case Question.FilmRecord(id) => id })

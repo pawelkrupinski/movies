@@ -71,7 +71,7 @@ object IdentityRuleAblation {
     Files.writeString(out.resolve("title-rules.tsv"), (TitleRules.all ++ ExtraTitleRules.all).map(r =>
       s"${r.id}\t${r.scope}\t${r.countries.fold("*")(_.map(_.code).toSeq.sorted.mkString(","))}").mkString("", "\n", "\n"))
     val corpora   = IdentityShadow.full(countries.toSet, corpusDir, root, None)
-    val storages  = mutable.ListBuffer.empty[ConvergenceStorage]
+    val storages  = new tools.Collected[ConvergenceStorage]
     val failed    = try corpora.filterNot { c =>
       Try(ablate(configuration, target, root, c, plan, out, storages)).fold({ e =>
         System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
@@ -85,7 +85,7 @@ object IdentityRuleAblation {
     }
 
   private def ablate(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus,
-                     plan: Seq[Config], out: Path, storages: mutable.ListBuffer[ConvergenceStorage]): Unit = {
+                     plan: Seq[Config], out: Path, storages: tools.Collected[ConvergenceStorage]): Unit = {
     val cc       = c.country.code
     val w        = wiring(target, c, storages, root, configuration.env)
     val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),

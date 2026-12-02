@@ -11,7 +11,6 @@ import services.identityprojection.ProjectionTick
 import services.titles.TitleNormalizer
 import tools._
 
-import scala.collection.mutable
 import scala.util.{Random, Try}
 import tools.SpecClock.given
 
@@ -32,9 +31,9 @@ import tools.SpecClock.given
 class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
 
   private val OrderSeed = 0x2026_09_26L
-  private val storages  = mutable.ListBuffer.empty[ConvergenceStorage]
+  private val storages  = new tools.Collected[ConvergenceStorage]
 
-  override def afterAll(): Unit = { storages.synchronized(storages.toList).foreach(s => Try(s.close())); super.afterAll() }
+  override def afterAll(): Unit = { storages.foreach(s => Try(s.close())); super.afterAll() }
 
   private val countries: Seq[Country] = Country.all.filter(c => CorpusFixture.exists(HardClusters.corpusKey(c)))
   private lazy val responses: Map[Country, RecordedResponses] =
@@ -43,7 +42,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   private def storage(country: Country, label: String): ConvergenceStorage = {
     val s = ConvergenceStorage.mongo(mongoTarget, s"cut-${country.code}-$label", TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))
-    storages.synchronized(storages += s)
+    storages += s
     s
   }
 

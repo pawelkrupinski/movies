@@ -299,11 +299,12 @@ object IdentityDrift {
   final class Scenario {
     private val arranged = scala.collection.mutable.LinkedHashMap.empty[String, String]
     private val draws    = scala.collection.mutable.TreeMap.empty[String, Boolean]
+    private val notes    = new tools.concurrent.SerialRunner // the draws come from several threads
     /** One part of the arrangement, as the digest of its values in the order drawn. */
-    def arrange(part: String, values: Iterable[String]): Unit = synchronized { arranged(part) = Scenario.hash(values) }
-    def drew(round: Int, id: String, filed: Boolean): Unit = synchronized { draws(s"$round:${Scenario.clean(id)}") = filed }
-    def arrangement: Seq[(String, String)] = synchronized(arranged.toSeq)
-    def fills: Seq[(String, Boolean)] = synchronized(draws.toSeq)
+    def arrange(part: String, values: Iterable[String]): Unit = notes.run { arranged(part) = Scenario.hash(values) }
+    def drew(round: Int, id: String, filed: Boolean): Unit = notes.run { draws(s"$round:${Scenario.clean(id)}") = filed }
+    def arrangement: Seq[(String, String)] = notes.run(arranged.toSeq)
+    def fills: Seq[(String, Boolean)] = notes.run(draws.toSeq)
     /** The scenario in one short line: the arrangement's digest and the fill draws'. */
     def digest: String = s"arrangement ${Scenario.hash(arrangement.map { case (p, h) => s"$p=$h" })}, ${fills.size} fill draw(s) " +
       Scenario.hash(fills.map { case (k, f) => s"$k=$f" })
