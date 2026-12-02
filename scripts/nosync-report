@@ -1,4 +1,7 @@
 #!/bin/sh
-# Purpose: The no-`synchronized` ratchet: per-file counts of monitor use in JVM source, frozen and only falling (entry; the measure is scripts/ci/nosync_report.py)
-# THE NO-SYNCHRONIZED REPORT's entry: scripts/ci/nosync_report.py (its header says what it measures and gates).
-exec python3 -B "$(cd "$(dirname "$0")" && pwd)/ci/nosync_report.py" "$@"
+# Purpose: The no-`synchronized` ratchet: per-file counts of monitor use in JVM source, frozen and only falling, and the one sleep rule's exception rows (entry; the measures are scripts/ci/nosync_report.py and scripts/design-rules/sleep_rule.py)
+# THE NO-SYNCHRONIZED REPORT's entry: scripts/ci/nosync_report.py (its header says what it measures and gates); a
+# --check also runs THE ONE SLEEP RULE, scripts/design-rules/sleep_rule.py (test/resources/sleep-exceptions.tsv).
+here="$(cd "$(dirname "$0")" && pwd)"
+python3 -B "$here/ci/nosync_report.py" "$@" || exit $?
+case " $* " in *" --check "*) exec python3 -B "$here/design-rules/sleep_rule.py" "$@" ;; esac
