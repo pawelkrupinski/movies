@@ -102,9 +102,9 @@ final class MovieChangeApply(
   private final class Pending(val openedAt: Long, val cursor: String, val demand: ChangeStreamDemand, val hold: CursorHold) {
     val acks            = new java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
     @volatile var dueAt = openedAt
-    // Open in the liveness record from now until the re-read is over — held by the debounce
-    // included — so a prune sweep's heal verdict waits for it ([[ChangeStreamLiveness.reread]]).
-    val ticket          = liveness.reread()
+    // Open in the liveness record from `open` — called by the opener AFTER the map's `compute` that created this entry
+    // — until the re-read is over, held by the debounce included, so a prune sweep's heal verdict waits for it.
+    val ticket          = new MovieChangeApply.RereadTicket(liveness)
     // The venues every event riding this re-read changed showtimes at — or None once one rode it
     // that was not a `screenings` row at a known venue, and only the whole film will do.
     @volatile var venues: Option[Set[models.Cinema]] = Some(Set.empty)
@@ -136,12 +136,16 @@ final class MovieChangeApply(
    *  landing, which opens a re-read due at once (and rides a held one without moving it). */
   private def ride(filmId: String, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
                    debounced: Boolean, venue: Option[models.Cinema], now: Long): Option[Pending] = {
-    var opened = Option.empty[Pending]
-    pending.compute(filmId, (_, existing) => {
-      val entry = Option(existing).getOrElse { val fresh = new Pending(now, cursor, demand, holdOf(cursor)); opened = Some(fresh); fresh }
-      entry.rideWith(ack, venue, debounce.filter(_ => debounced), now)
-      entry
+    // The map's `compute` only DECIDES and attaches the rider (atomic against `queue`'s remove and `barrier`: a rider
+    // always lands before the entry is taken, so its ack is drained); every effect — the liveness open — follows it.
+    val fresh = new Pending(now, cursor, demand, holdOf(cursor))
+    val entry = pending.compute(filmId, (_, existing) => {
+      val target = if (existing == null) fresh else existing
+      target.rideWith(ack, venue, debounce.filter(_ => debounced), now)
+      target
     })
+    val opened = Option.when(entry eq fresh)(fresh)
+    opened.foreach(_.ticket.open(java.time.Instant.ofEpochMilli(now)))
     opened
   }
 
@@ -191,7 +195,7 @@ final class MovieChangeApply(
   private def queue(filmId: String, entry: Pending): Unit = if (entry.handOff()) {
     applyOffLoop(entry.cursor, entry.demand) {
       pending.remove(filmId, entry)
-      applyChange(filmId, entry.venues, entry.hold, drain(entry), () => liveness.finished(entry.ticket))
+      applyChange(filmId, entry.venues, entry.hold, drain(entry), () => entry.ticket.finish())
     }
   }
 
@@ -366,6 +370,28 @@ final class MovieChangeApply(
 }
 
 object MovieChangeApply {
+  /** A film's re-read in [[ChangeStreamLiveness]]'s open record: opened by whoever created the pending entry, once the
+   *  map's `compute` has returned, and finished by the apply (or `close`'s drain) — which may be FIRST, the entry being
+   *  visible in the map before its opener gets here. One atomic state settles whichever comes second, with no lock:
+   *  `open` after `finish` closes its own ticket at once; `finish` after `open` closes it; a second `finish` does nothing. */
+  private[movies] final class RereadTicket(liveness: ChangeStreamLiveness) {
+    private val state = new java.util.concurrent.atomic.AtomicReference[RereadTicket.State](RereadTicket.Unopened)
+    def open(at: java.time.Instant): Unit = {
+      val id = liveness.reread(at)
+      if (!state.compareAndSet(RereadTicket.Unopened, RereadTicket.Open(id))) liveness.finished(id)
+    }
+    def finish(): Unit = state.getAndSet(RereadTicket.Finished) match {
+      case RereadTicket.Open(id) => liveness.finished(id)
+      case _                     => ()
+    }
+  }
+  private object RereadTicket {
+    sealed trait State
+    case object Unopened           extends State
+    final case class Open(id: Long) extends State
+    case object Finished           extends State
+  }
+
   /** Where the delays between a failed film's re-reads are waited out when no spec steps them by hand. */
   val RetryScheduler: () => java.util.concurrent.ScheduledExecutorService =
     () => tools.DaemonExecutors.scheduler("movie-change-reread-retry")
