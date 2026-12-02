@@ -93,9 +93,9 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
     }
     val found = families.flatMap { family =>
       queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).flatMap { text =>
-        noted(family, s"title|$text", held(family).titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
+        noted(family, FamilyKeys.Titled(family, text).question, held(family).titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
           .filter(hit => Broadcast.billsAProduction(hit.title)).map(family -> _.id)
-      }.distinct.flatMap { case (_, hit) => noted(family, s"record|$hit", held(family).record(hit)).flatten.map(_.film) }
+      }.distinct.flatMap { case (_, hit) => noted(family, FamilyKeys.Record(family, hit).question, held(family).record(hit)).flatten.map(_.film) }
     }
     if (unknown) Answer.Unknown else Answer.Known(found)
   }

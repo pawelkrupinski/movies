@@ -118,14 +118,14 @@ private[agreement] object AgreementSnapshot {
       snapshot.held(RecordAspect(Dependency.Aspect.Overview, tmdbId))(inner.overview(tmdbId))
   }
 
-  /** A family's answers held in `snapshot`, under the questions that name them (`title|…`, `director|…`, `record|…`,
-   *  `showing|…`, as [[AgreementEvidence.recording]] names them). */
+  /** A family's answers held in `snapshot`, under the questions that name them
+   *  ([[FamilyKeys.AnswerKey.question]]). */
   private final class Held(inner: FamilyAnswers, snapshot: AgreementSnapshot) extends FamilyAnswers {
     val family: VoterFamily = inner.family
-    def titled(text: String): Answer[Seq[SourceHit]]     = snapshot.familyAnswer(family, s"title|$text")(inner.titled(text))
-    def directedBy(name: String): Answer[Seq[SourceHit]] = snapshot.familyAnswer(family, s"director|$name")(inner.directedBy(name))
-    def record(id: String): Answer[Option[SourceRecord]] = snapshot.familyAnswer(family, s"record|$id")(inner.record(id))
-    override def showing(venue: String): Answer[Seq[Showing]] = snapshot.familyAnswer(family, s"showing|$venue")(inner.showing(venue))
+    def titled(text: String): Answer[Seq[SourceHit]]     = snapshot.familyAnswer(family, FamilyKeys.Titled(family, text).question)(inner.titled(text))
+    def directedBy(name: String): Answer[Seq[SourceHit]] = snapshot.familyAnswer(family, FamilyKeys.Directed(family, name).question)(inner.directedBy(name))
+    def record(id: String): Answer[Option[SourceRecord]] = snapshot.familyAnswer(family, FamilyKeys.Record(family, id).question)(inner.record(id))
+    override def showing(venue: String): Answer[Seq[Showing]] = snapshot.familyAnswer(family, FamilyKeys.Programme(family, venue).question)(inner.showing(venue))
     override def fresh(question: String): Boolean = snapshot.familyFresh(family, question)(inner.fresh(question))
   }
 }
