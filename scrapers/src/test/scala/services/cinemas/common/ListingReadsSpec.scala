@@ -105,7 +105,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     val pool = Executors.newCachedThreadPool()
     try {
       val inner = new StubCinemaScraper(Multikino, { ListingReads.pageFailed(down); Seq(film("Dune")) })
-      val wrapped = new RetryingCinemaScraper(new AdaptiveTimeoutScraper(inner, new HostScrapeStats, pool))
+      val wrapped = new RetryingCinemaScraper(new AdaptiveTimeoutScraper(inner, new HostScrapeStats, pool), sleep = _ => ())
       wrapped.fetchWithSource().complete shouldBe false
     } finally pool.shutdown()
   }

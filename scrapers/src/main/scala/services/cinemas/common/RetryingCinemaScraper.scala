@@ -33,6 +33,8 @@ import tools.RetryWithBackoff
  */
 class RetryingCinemaScraper(
   delegate:       CinemaScraper,
+  // The wait between attempts: the root's sleep (`tools.Sleep`), a spec's no-op.
+  sleep:          Long => Unit,
   maxAttempts:    Int            = 3,
   initialBackoff: FiniteDuration = 1.second
 ) extends DelegatingCinemaScraper(delegate) {
@@ -41,7 +43,8 @@ class RetryingCinemaScraper(
     RetryWithBackoff(
       label          = s"${cinema.displayName} fetch",
       maxAttempts    = maxAttempts,
-      initialBackoff = initialBackoff
+      initialBackoff = initialBackoff,
+      sleep          = sleep
     ) {
       // Each attempt reads in its own scope: a page that failed on an attempt that then threw
       // says nothing about the attempt that succeeded.

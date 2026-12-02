@@ -23,7 +23,9 @@ import tools.RetryWithBackoff
 private[services] final class UptimeSync(
   buckets: UptimeMonitor.BucketStore,
   notifyListeners: (String, UptimeMonitor.Bucket) => Unit,
-  clock: java.time.Clock
+  clock: java.time.Clock,
+  // The wait between the boot hydrate's attempts.
+  sleep: Long => Unit
 ) extends Logging {
   import UptimeMonitor._
   import UptimeSync._
@@ -52,7 +54,7 @@ private[services] final class UptimeSync(
    *  mid-hydrate merge additively. Only the FETCH retries — the merge runs once on
    *  the materialised documents, so a retry can't double-count via `addAndGet`. */
   def hydrate(c: MongoCollection[Document]): Unit = Try {
-    val documents = RetryWithBackoff("Uptime hydrate", maxAttempts = HydrateMaxAttempts, initialBackoff = HydrateRetryBackoff) {
+    val documents = RetryWithBackoff("Uptime hydrate", maxAttempts = HydrateMaxAttempts, initialBackoff = HydrateRetryBackoff, sleep = sleep) {
       Await.result(c.find(hydrateFilter(clock.millis())).batchSize(tools.MongoReplies.Default).toFuture(), HydrateTimeout)
     }
     val stored = documents.flatMap(storedBucket)

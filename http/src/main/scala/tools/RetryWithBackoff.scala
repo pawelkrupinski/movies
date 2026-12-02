@@ -59,7 +59,8 @@ object RetryWithBackoff extends Logging {
     label:          String,
     maxAttempts:    Int            = 3,
     initialBackoff: FiniteDuration = 1.second,
-    sleep:          Long => Unit   = Thread.sleep,
+    // The wait between attempts: the root's sleep (`tools.Sleep`), a spec's recorder. Required: no hidden Thread.sleep.
+    sleep:          Long => Unit,
     onAttempt:      AttemptOutcome => Unit = _ => (),
     // Which failures are worth another attempt. Default retries every NonFatal
     // (the original behaviour). A caller that knows some failures are permanent

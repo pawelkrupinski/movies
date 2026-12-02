@@ -162,7 +162,7 @@ trait ScrapeWiring { self: WorkerWiring =>
       .filter(c => scrapeCities(c.slug))
       .flatMap(c => cinemaScraperCatalog.byCity.getOrElse(c, Nil))
       .map { raw =>
-        val retried = new RetryingCinemaScraper(raw, maxAttempts = math.min(raw.maxFetchAttempts, scrapeAttemptCeiling))
+        val retried = new RetryingCinemaScraper(raw, tools.Sleep.inMillis(sleep), maxAttempts = math.min(raw.maxFetchAttempts, scrapeAttemptCeiling))
         // A chunked cinema is scraped via the task fan-out (ScrapeCinemaHandler
         // routes it to ChunkScrapePlanner) and its outcome is recorded at the
         // reduce step, so it skips the per-scrape AdaptiveTimeout — each chunk is

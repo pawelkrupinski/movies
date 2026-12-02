@@ -167,7 +167,7 @@ object MongoUserStateRepository {
   // alerts on.
   private def uniqueUserIdIndexOrReport(db: MongoDatabase, indexHealth: UserStateIndexHealth): Unit = {
     val outcome = tools.MongoIndex.ensure(db, UserStateRepository.Collection,
-      org.mongodb.scala.model.Indexes.ascending("userId"), new org.mongodb.scala.model.IndexOptions().unique(true), "userStates")
+      org.mongodb.scala.model.Indexes.ascending("userId"), new org.mongodb.scala.model.IndexOptions().unique(true), "userStates", tools.Sleep.BlockingMillis)
     outcome match {
       case tools.MongoIndex.Outcome.NotInPlace(reason) =>
         logger.error(s"userStates has NO unique userId index ($reason). Writes keyed on userId may pick either of two rows.")

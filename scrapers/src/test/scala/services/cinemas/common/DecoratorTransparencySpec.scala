@@ -68,7 +68,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
 
   /** How to build each decorator around a delegate, and the members that are its own. */
   private val decorators: Map[Class[?], (CinemaScraper => CinemaScraper, Set[String])] = Map(
-    classOf[RetryingCinemaScraper]  -> ((d: CinemaScraper) => new RetryingCinemaScraper(d), Set.empty[String]),
+    classOf[RetryingCinemaScraper]  -> ((d: CinemaScraper) => new RetryingCinemaScraper(d, sleep = _ => ()), Set.empty[String]),
     classOf[AdaptiveTimeoutScraper] -> ((d: CinemaScraper) => new AdaptiveTimeoutScraper(d, new HostScrapeStats(), executor), Set.empty[String]),
     classOf[UptimeRecordingScraper] -> ((d: CinemaScraper) => new UptimeRecordingScraper(d, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned), clock = _root_.tools.SpecClock.Pinned), Set.empty[String]),
     classOf[SourceFallbackScraper]  -> ((d: CinemaScraper) => new SourceFallbackScraper(d,

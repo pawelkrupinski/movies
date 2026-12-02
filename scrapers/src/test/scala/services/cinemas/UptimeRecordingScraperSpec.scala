@@ -81,7 +81,7 @@ class UptimeRecordingScraperSpec extends AnyFlatSpec with Matchers {
     val s = new UptimeRecordingScraper(
       new RetryingCinemaScraper(
         ScriptedCinemaScraper(List(Left(new RuntimeException("blip")), Right(OneMovie))),
-        initialBackoff = 1.millis
+        initialBackoff = 1.millis, sleep = _ => ()
       ),
       monitor
     , clock = _root_.tools.SpecClock.Pinned)

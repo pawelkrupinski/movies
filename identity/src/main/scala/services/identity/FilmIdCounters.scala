@@ -177,7 +177,7 @@ object MongoFilmIdCounterStore extends Logging {
    *  throws when it cannot be in place (a store without it would not refuse a counter held twice). */
   private[identity] def ensureCounterIndex(database: MongoDatabase): Unit =
     tools.MongoIndex.ensure(database, Collection, Indexes.ascending(KeyedFilmIdCounterStore.Counter),
-      IndexOptions().unique(true), Collection) match {
+      IndexOptions().unique(true), Collection, tools.Sleep.BlockingMillis) match {
       case tools.MongoIndex.Outcome.NotInPlace(reason) =>
         throw new IllegalStateException(s"identity_film_ids has no unique counter index: $reason")
       case _ => ()

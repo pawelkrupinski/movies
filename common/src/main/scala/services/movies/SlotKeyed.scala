@@ -284,7 +284,7 @@ object SlotKeyed {
   def ensureIndexes(database: org.mongodb.scala.MongoDatabase, collection: String, label: String): Unit =
     Seq("filmId", ListingKeyField).foreach(field =>
       tools.MongoIndex.ensure(database, collection, org.mongodb.scala.model.Indexes.ascending(field),
-        new org.mongodb.scala.model.IndexOptions(), label))
+        new org.mongodb.scala.model.IndexOptions(), label, tools.Sleep.BlockingMillis))
 
   /** [[SlotKeyedRows.rowWrittenAtChecked]] for a Mongo side collection: `_id` + `updatedAt`
    *  projected server-side. A row with no `updatedAt` (none is written without one) reads as

@@ -42,6 +42,10 @@ import scala.util.{Failure, Success, Try}
  */
 object KeysetScan {
 
+  /** The wait between a failed page's attempts: the process's one blocking sleep ([[Sleep]]). A scan is a Mongo
+   *  adapter's own read, retried inside it, and the stores calling it take no sleep of their own. */
+  private val pause: Long => Unit = Sleep.BlockingMillis
+
   def scan[A](
     label:          String,
     batchSize:      Int,
@@ -57,7 +61,8 @@ object KeysetScan {
       val batch = RetryWithBackoff(
         label          = label,
         maxAttempts    = maxAttempts,
-        initialBackoff = initialBackoff
+        initialBackoff = initialBackoff,
+        sleep          = pause
       )(fetchPage(afterId, batchSize))
       (batch, batch.lastOption.map(keyOf))
     })(using ExecutionContext.global)
@@ -108,7 +113,7 @@ object KeysetScan {
   )(onBatch: Seq[A] => Unit): ScanOutcome = {
     val pages = keys.grouped(batchSize).toVector
     def read(page: Seq[String]): Future[Seq[A]] = Future(blocking {
-      RetryWithBackoff(label = label, maxAttempts = maxAttempts, initialBackoff = initialBackoff)(fetchKeys(page))
+      RetryWithBackoff(label = label, maxAttempts = maxAttempts, initialBackoff = initialBackoff, sleep = pause)(fetchKeys(page))
     })(using ExecutionContext.global)
     val reading = scala.collection.mutable.Queue.from(pages.take(inFlight).map(read))
     var next     = inFlight

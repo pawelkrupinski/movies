@@ -13,7 +13,7 @@ class UptimeSyncSpec extends AnyFlatSpec with Matchers {
     val store = new UptimeMonitor.BucketStore()
     var notified = List.empty[String]
     val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC)
-    val sync = new UptimeSync(store, (service, _) => notified = service :: notified, clock)
+    val sync = new UptimeSync(store, (service, _) => notified = service :: notified, clock, _ => ())
 
     val timestamp = UptimeMonitor.bucketTimestamp(clock.millis())
     sync.applyExternalUpdate("TMDB", timestamp, successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503"))

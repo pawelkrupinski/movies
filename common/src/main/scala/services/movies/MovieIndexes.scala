@@ -75,7 +75,7 @@ object MovieIndexes extends Logging {
    *  there, never fatal: the film store works without the index — a unique one merely
    *  stops refusing duplicates, a plain one merely stops serving its range read. */
   private def ensureIndex(db: MongoDatabase, field: String, options: IndexOptions): Unit = {
-    tools.MongoIndex.ensure(db, MovieRepository.Collection, Indexes.ascending(field), options, "movies")
+    tools.MongoIndex.ensure(db, MovieRepository.Collection, Indexes.ascending(field), options, "movies", tools.Sleep.BlockingMillis)
     ()
   }
 }

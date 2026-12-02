@@ -27,7 +27,7 @@ class MongoIndexReconcileIntegrationSpec extends AnyFlatSpec with Matchers with 
       .filterNot(_._1 == "_id_").sortBy(_._1)
 
   private def ensure(db: MongoDatabase, options: IndexOptions): MongoIndex.Outcome =
-    MongoIndex.ensure(db, Collection, Indexes.ascending("a"), options, "reconcile-spec")
+    MongoIndex.ensure(db, Collection, Indexes.ascending("a"), options, "reconcile-spec", _ => ())
 
   "an index of the same spec under another name" should "be the wanted one, present" in withDatabase("index-same-spec") { db =>
     existing(db, Indexes.ascending("a"), IndexOptions().name("custom"))

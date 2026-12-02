@@ -69,7 +69,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
 
   private def createIndexes(database: MongoDatabase, c: MongoCollection[Document]): Unit = Try {
     tools.MongoIndex.ensure(database, collectionName, Indexes.ascending("dedupKey"),
-      new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue")
+      new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue", tools.Sleep.BlockingMillis)
     Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), 10.seconds)
     Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), 10.seconds)
   }.recover { case exception => logger.warn(s"Task queue index creation failed: ${exception.getMessage}") }

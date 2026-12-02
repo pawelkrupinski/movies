@@ -32,7 +32,7 @@ class FallbackEligibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "exclude a Filmweb-fed primary seen through a decorator (its listing source is forwarded, not its class)" in {
-    val decorated = new RetryingCinemaScraper(new FilmwebShowtimesClient(noHttp, cinemaId = 1, cinema = Multikino))
+    val decorated = new RetryingCinemaScraper(new FilmwebShowtimesClient(noHttp, cinemaId = 1, cinema = Multikino), sleep = _ => ())
     decorated.listingFeed shouldBe ListingFeed.Filmweb
     FallbackEligibility.eligible(decorated) shouldBe false
   }
@@ -49,7 +49,7 @@ class FallbackEligibilitySpec extends AnyFlatSpec with Matchers {
     val decorated: DelegatingCinemaScraper = new DelegatingCinemaScraper(chunked) { def fetch() = chunked.fetch() }
     chunked.chunkedScraper                                  shouldBe Some(chunked)
     decorated.chunkedScraper                                shouldBe Some(chunked)
-    new RetryingCinemaScraper(decorated).chunkedScraper     shouldBe Some(chunked)
+    new RetryingCinemaScraper(decorated, sleep = _ => ()).chunkedScraper     shouldBe Some(chunked)
     ScriptedCinemaScraper(List(Right(Seq.empty))).chunkedScraper shouldBe None
   }
 

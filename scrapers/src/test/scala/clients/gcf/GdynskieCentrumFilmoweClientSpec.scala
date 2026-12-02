@@ -96,7 +96,7 @@ class GdynskieCentrumFilmoweClientSpec extends AnyFlatSpec with Matchers with Op
     val scraper = new RetryingCinemaScraper(
       flakyClient,
       maxAttempts    = flakyClient.maxFetchAttempts,
-      initialBackoff = 1.millis
+      initialBackoff = 1.millis, sleep = _ => ()
     )
     scraper.fetch() should not be empty
   }

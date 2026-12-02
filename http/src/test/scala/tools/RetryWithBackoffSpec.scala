@@ -91,7 +91,7 @@ class RetryWithBackoffSpec extends AnyFlatSpec with Matchers {
 
   it should "refuse maxAttempts < 1 at runtime — that's a wiring bug, not a fallback" in {
     intercept[IllegalArgumentException] {
-      RetryWithBackoff("t", maxAttempts = 0)(())
+      RetryWithBackoff("t", maxAttempts = 0, sleep = _ => ())(())
     }
   }
 
