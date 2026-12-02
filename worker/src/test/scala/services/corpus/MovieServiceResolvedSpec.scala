@@ -35,4 +35,18 @@ class MovieServiceResolvedSpec extends AnyFlatSpec with Matchers {
     built.tmdbId shouldBe Some(2)
     (built.imdbRating, built.metascore, built.imdbId) shouldBe ((None, None, None))
   }
+
+  "answeredIds" should "apply nothing when TMDB did not answer, and fall back to the row's ids when it answered none" in {
+    val row = MovieRecord(imdbId = Some("tt9"), wikidataId = Some("Q9"))
+    MovieService.answeredIds(scala.util.Failure(new java.io.IOException("down")), row) shouldBe None
+    MovieService.answeredIds(scala.util.Success(TmdbClient.ExternalIds(None, None)), row) shouldBe Some(TmdbClient.ExternalIds(Some("tt9"), Some("Q9")))
+  }
+
+  "carriedSearches" should "keep what the slot measured for the same film and nothing for another" in {
+    val measured = Seq(TitleSearch("film", Some(1), 0))
+    val row = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Tmdb -> SourceData(titleSearches = measured)))
+    MovieService.carriedSearches(row, 1) shouldBe measured
+    MovieService.carriedSearches(row, 2) shouldBe Nil
+    MovieService.carriedSearches(MovieRecord(), 2) shouldBe Nil
+  }
 }

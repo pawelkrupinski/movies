@@ -145,12 +145,9 @@ class MovieService(
    *  a film with none, and never be asked for again. */
   private def fetched(tmdbId: Int, row: MovieRecord): Option[MovieService.Fetched] =
     tmdb.fullDetails(tmdbId).flatMap { details =>
-      Try(tmdb.externalIds(tmdbId)) match {
-        case Failure(e) if !TaskWorker.failedDefinitively(e) => None
-        case read =>
-          val ids     = read.getOrElse(TmdbClient.ExternalIds(row.imdbId, row.wikidataId))
-          val carried = if (MovieService.differentFilm(row, tmdbId)) Nil else row.data.getOrElse(Tmdb, SourceData()).titleSearches
-          Some(MovieService.Fetched(tmdbId, ids, details, tmdb.englishTitle(tmdbId), measureTitleSearches(tmdbId, row, carried)))
+      MovieService.answeredIds(Try(tmdb.externalIds(tmdbId)), row).map { ids =>
+        MovieService.Fetched(tmdbId, ids, details, tmdb.englishTitle(tmdbId),
+          measureTitleSearches(tmdbId, row, MovieService.carriedSearches(row, tmdbId)))
       }
     }
 }
@@ -161,6 +158,18 @@ object MovieService {
    *  details, its English release title, and the row's title searches as measured (the carried ones too). */
   final case class Fetched(tmdbId: Int, externalIds: TmdbClient.ExternalIds, details: TmdbClient.FullDetails,
                            englishTitle: Option[String], titleSearches: Seq[TitleSearch])
+
+  /** The cross-reference ids TMDB `read`: the row's own when TMDB answers that it has none, and none at all when it did not
+   *  answer (not [[TaskWorker.failedDefinitively]]), so nothing is applied and the next projection asks again. */
+  private[corpus] def answeredIds(read: Try[TmdbClient.ExternalIds], row: MovieRecord): Option[TmdbClient.ExternalIds] =
+    read match {
+      case Failure(e) if !TaskWorker.failedDefinitively(e) => None
+      case _ => Some(read.getOrElse(TmdbClient.ExternalIds(row.imdbId, row.wikidataId)))
+    }
+
+  /** The title searches `row`'s slot measured that stay while the film does: none for another film, which is measured afresh. */
+  private[corpus] def carriedSearches(row: MovieRecord, tmdbId: Int): Seq[TitleSearch] =
+    if (differentFilm(row, tmdbId)) Nil else row.data.getOrElse(Tmdb, SourceData()).titleSearches
 
   /** Whether `row` is another TMDB film than `tmdbId`: a row resolving for the first time is none. */
   private[corpus] def differentFilm(row: MovieRecord, tmdbId: Int): Boolean = row.tmdbId.exists(_ != tmdbId)
