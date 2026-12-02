@@ -11,11 +11,13 @@ package quality
  * sites on its lines (its lambdas and nested defs are its own, as MethodMeasures folds them). A `main` is a composition
  * root, never mixed.
  *
- * THE DOUBLE CLOCK READ (CLAUDE.md, "Read once"; docs/design/compute-then-commit.md): a production method holding two
- * or more sites whose path to IO ends in a wall-clock read ([[ClockReads]]: an injected `Clock`'s `instant` or `millis`,
- * a `now`, `System.currentTimeMillis`) reads the time twice in one unit of work -- a `clock-reads` row,
+ * THE DOUBLE CLOCK READ (CLAUDE.md, "Read once"; docs/design/compute-then-commit.md): a production method whose call chain
+ * makes two or more wall-clock reads (sites whose path to IO ends in one: [[ClockReads]], an injected `Clock`'s `instant` or
+ * `millis`, a `now`, `System.currentTimeMillis`) reads the time twice in one unit of work -- a `clock-reads` row,
  * `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, whatever its complexity. A monotonic read (`nanoTime`, a
  * stopwatch) measures a duration and is no such read; two reads on one line count once (a line's shortest path to IO is its site).
+ * The unit is the CALL CHAIN ([[clockReads]]): the reads a method makes itself and through every method it calls, a read
+ * reached twice counted once, one row at the chain's root.
  */
 object MixedMethods {
 
@@ -76,13 +78,53 @@ object MixedMethods {
     ClockReads.contains(io) || io.startsWith("java.time.") && io.endsWith("#now")
   }
 
-  /** Every method reading the wall clock on two lines or more, by key, with how many (a site on the lines of two is the
-   *  innermost one's); a `main` is a composition root, left out. */
-  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    sites.groupBy(s => (s.path, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(readsClock).flatMap { site =>
+  /** A node's own reads and its callees: the clock reads a method makes itself (a leaf per site line) or through a callee
+   *  with no site of its own (a by-name body a constructor keeps: a leaf per callee and clock call), and the methods whose
+   *  reads it reaches. */
+  private final case class Chain(leaves: Set[String], callees: Set[String])
+
+  /** The `owner#name` of a class file method without the lambda suffix (`run$$anonfun$1` is `run`'s own code). */
+  private def lambdaless(method: String): String = {
+    val at = method.indexOf("$$anonfun$")
+    (if (at < 0) method else method.substring(0, at)).stripSuffix("()")
+  }
+
+  /** Every CALL CHAIN reading the wall clock more than once, by the key of its root, with how many reads (CLAUDE.md,
+   *  "Read once"): a method's reads are the clock reads its own sites make (one a source line, a lambda's and a task
+   *  handed to an executor included) plus those of every method its sites call, transitively (virtual dispatch as the
+   *  site's shortest path resolves it, a by-name body evaluated in the chain); a read reached by two paths (a diamond) or a
+   *  cycle counts once. A chain of 2 or more reads is ONE row, at its root: the topmost method with no caller whose own
+   *  reads are 2 or more (a cycle's least key); a callee under it, and a caller with one read, is none. A `main` is a
+   *  composition root, left out. */
+  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] = {
+    val reads: Seq[(Site, String)] = sites.groupBy(s => (s.path, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(readsClock).flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
-        .minByOption(_.method.lines).filter(_.method.name != "main").map(_.key)
-    }.groupMapReduce(identity)(_ => 1)(_ + _).toSeq.filter(_._2 >= 2).sorted
+        .minByOption(_.method.lines).filter(_.method.name != "main").map(m => site -> m.key)
+    }
+    val holders: Map[String, Set[String]] = reads.groupBy(r => lambdaless(r._1.method)).map { case (method, rs) => method -> rs.map(_._2).toSet }
+    val chains: Map[String, Chain] = reads.groupBy(_._2).map { case (key, rs) =>
+      val steps = rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq }
+      val leaves = steps.collect { case (site, Seq(_)) => s"$key@${site.line}" } ++
+        steps.collect { case (_, Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) => s"$callee>${rest.last}" }
+      key -> Chain(leaves.toSet, steps.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }.flatten.toSet)
+    }
+    /** The methods a method's chain reaches (itself included) and the clock reads on them. */
+    def reached(root: String): (Set[String], Set[String]) = {
+      var seen = Set(root)
+      var frontier = Seq(root)
+      while (frontier.nonEmpty) {
+        frontier = frontier.flatMap(chains(_).callees).filterNot(seen).distinct
+        seen ++= frontier
+      }
+      seen -> seen.flatMap(chains(_).leaves)
+    }
+    val reach = chains.keys.map(k => k -> reached(k)).toMap
+    val callers = chains.toSeq.flatMap { case (k, c) => c.callees.map(_ -> k) }.groupMap(_._1)(_._2)
+    reach.collect { case (key, (nodes, leaves)) if leaves.size >= 2 &&
+      !callers.getOrElse(key, Nil).exists(c => !nodes(c) && reach(c)._2.size >= 2) &&
+      key == nodes.filter(n => reach(n)._1(key)).min => key -> leaves.size
+    }.toSeq.sorted
+  }
 
   /** The double clock reads' rows: the limit (one read a method), then a row a method reading more. */
   def clockReadRows(reads: Seq[(String, Int)]): Seq[String] = "limit\tclock-reads\t1" +: reads.map { case (k, n) => s"clock-reads\t$k\t$n" }

@@ -103,6 +103,64 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.clockReadRows(found) shouldBe Seq("limit\tclock-reads\t1", s"clock-reads\t$twice:Window.label\t2")
   }
 
+  /** The chain shapes: a source whose lines marked `// <name>` hold the clock reads (a call is one whose path starts at a callee). */
+  private val chainPath = "worker/src/main/scala/a/Chains.scala"
+  private val chainSource =
+    """package a
+      |
+      |final class Chains(clock: java.time.Clock) {
+      |  def caller(): Unit = {
+      |    clock.instant() // caller own
+      |    callee() // caller calls
+      |  }
+      |  def callee(): java.time.Instant = clock.instant() // callee own
+      |  def single(): Unit = clock.instant() // single own
+      |  def top(): Unit = {
+      |    clock.instant() // top own
+      |    left() // top left
+      |    right() // top right
+      |  }
+      |  def left(): Unit = shared() // left calls
+      |  def right(): Unit = shared() // right calls
+      |  def shared(): java.time.Instant = clock.instant() // shared own
+      |  def tasked(pool: java.util.concurrent.Executor): Unit = {
+      |    clock.instant() // tasked own
+      |    pool.execute(() => clock.instant()) // tasked task
+      |  }
+      |  def ping(): Unit = {
+      |    clock.instant() // ping own
+      |    pong() // ping calls
+      |  }
+      |  def pong(): Unit = {
+      |    clock.instant() // pong own
+      |    ping() // pong calls
+      |  }
+      |}
+      |""".stripMargin
+  private def chainLine(name: String): Int = chainSource.linesIterator.indexWhere(_.endsWith("// " + name)) + 1
+  private def read(name: String, method: String, reaches: String = "java.time.Clock#instant") = MixedMethods.Site(chainPath, chainLine(name), s"a.Chains#$method", reaches)
+  private def chains(sites: MixedMethods.Site*): Seq[(String, Int)] =
+    MixedMethods.clockReads(QualityReport.measure(Seq(QualityReport.SourceFile(chainPath, chainSource))), sites)
+  private def row(method: String, reads: Int) = s"$chainPath:Chains.$method" -> reads
+
+  "a clock read chain" should "be one row at the caller when a caller and its callee read once each, none for the callee or a single read" in {
+    chains(read("caller own", "caller"), read("caller calls", "caller", "a.Chains#callee -> java.time.Clock#instant"),
+      read("callee own", "callee"), read("single own", "single")) shouldBe Seq(row("caller", 2))
+  }
+
+  it should "count a read reached by two paths once (a diamond) and a cycle once, at its least key" in {
+    chains(read("top own", "top"), read("top left", "top", "a.Chains#left -> a.Chains#shared -> java.time.Clock#instant"),
+      read("top right", "top", "a.Chains#right -> a.Chains#shared -> java.time.Clock#instant"), read("left calls", "left", "a.Chains#shared -> java.time.Clock#instant"),
+      read("right calls", "right", "a.Chains#shared -> java.time.Clock#instant"), read("shared own", "shared")) shouldBe Seq(row("top", 2))
+    chains(read("ping own", "ping"), read("ping calls", "ping", "a.Chains#pong -> a.Chains#ping -> java.time.Clock#instant"),
+      read("pong own", "pong"), read("pong calls", "pong", "a.Chains#ping -> a.Chains#pong -> java.time.Clock#instant")) shouldBe Seq(row("ping", 2))
+  }
+
+  it should "count a read inside a task handed to an executor, at the method defining it" in {
+    chains(read("tasked own", "tasked"), read("tasked task", "tasked$$anonfun$1")) shouldBe Seq(row("tasked", 2))
+    chains(read("tasked task", "tasked$$anonfun$1")) shouldBe empty
+  }
+
   it should "leave out a composition root's main" in {
     MixedMethods.clockReads(measured, Seq(23, 24).map(site)) shouldBe empty
   }
