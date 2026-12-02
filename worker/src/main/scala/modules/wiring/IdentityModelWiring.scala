@@ -108,7 +108,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
     import services.identity.measures.Listing
     import services.identitymodel.IdentityModelService
     val pinStore = new MongoPinStore(mongoConnection.database)
-    var tracked  = Option.empty[TrackedLookups]
+    // The current model's lookups, written at each rebuild and read by the model's log and metrics: a published value.
+    val tracked  = new java.util.concurrent.atomic.AtomicReference(Option.empty[TrackedLookups])
     // A new listing's unread venue page is asked for, read into venue_pages by a ReadVenuePage task; the model's input
     // gate takes the listing in once it is read or its read was attempted.
     val pageWait = new services.identityvenuepages.VenuePageWait(detailEnrichers, venuePageIndex, taskQueue, freshnessStore, clock)
@@ -117,7 +118,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
         // the one builder of a resolve's inputs, the drift checks' and the identity slice's too
         val inputs = ResolveInputs.of(pinStore.all())
         val lookupsNow = new TrackedLookups(cutoverLookups(identityReads), identityReads, Some(identityPrefetchPool), new BatchReads)
-        tracked = Some(lookupsNow)
+        tracked.set(Some(lookupsNow))
         inputs.incremental(lookupsNow, titleNormalizer,
           store = mongoConnection.database.fold[IdentityModelStore](new InMemoryIdentityModelStore)(new MongoIdentityModelStore(_)),
           code = IdentityRules.codeVersion, traces = identityTraces, takeUpThreads = WorkerWiring.IdentityTakeUpThreads)
@@ -129,8 +130,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
       scheduler  = identityModelScheduler,
       metrics    = workerMetrics.identityModel.forCountry(country.code),
       batched    = onModelBatch,
-      reading    = () => tracked.fold("")(_.render),
-      batchReads = () => tracked.fold(BatchReads.Counts.None)(_.lastBatchReads),
+      reading    = () => tracked.get.fold("")(_.render),
+      batchReads = () => tracked.get.fold(BatchReads.Counts.None)(_.lastBatchReads),
       beforeDrain = () => venuePageIndex.settle(),
       pageWait   = pageWait,
       takenUp    = () => identityModelTakenUp(),
