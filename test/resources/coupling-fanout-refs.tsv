@@ -551,16 +551,13 @@ services.identity.agreement.Broadcast	services.identity.vocabulary.Answer
 services.identity.agreement.Broadcast	services.identity.vocabulary.ScreeningDays
 services.identity.agreement.Broadcast	services.titles.TitleContainment
 services.identity.agreement.Broadcast	services.titles.billing.BillingPieces
-services.identity.agreement.ClusterVerdicts	models.ListingKey
-services.identity.agreement.ClusterVerdicts	services.identity.IdentityLookups
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.Agreement
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementEvidence
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementPass
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementTakes
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.InlineAsker
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.VerdictIndex
-services.identity.agreement.ClusterVerdicts	services.identity.measures.Film
-services.identity.agreement.ClusterVerdicts	services.identity.measures.IdentityMeasures
+services.identity.agreement.ClusterVerdicts	services.identity.agreement.VerdictSource
 services.identity.agreement.ClusterVerdicts	services.identity.measures.Listing
 services.identity.agreement.ClusterVerdicts	services.identity.measures.ResolverDecision
 services.identity.agreement.ClusterVerdicts	services.identity.vocabulary.Answer

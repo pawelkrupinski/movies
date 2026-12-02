@@ -67,9 +67,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.sc
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.titledFilms	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.uncatalogued	3
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCorrections.scala:AgreementCorrections.corrected	5
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCorrections.scala:AgreementCorrections.keptCorrection	5
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCorrections.scala:AgreementCorrections.readAfresh	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.noted#2	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.recording	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread#2	7
@@ -80,11 +77,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:A
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStageComposition.scala:AgreementStageComposition.apply	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.fellWaiting	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.takeOfVerdict	9
-mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.familiesAsked	4
-mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.resolved	4
-mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.stands	7
-mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.verdictOf	5
-mixed	identity/src/main/scala/services/identity/agreement/ClusterVerdicts.scala:ClusterVerdicts.weighedVerdict	4
 mixed	identity/src/main/scala/services/identity/agreement/CorrectionReading.scala:CorrectionReading.correctionOf	3
 mixed	identity/src/main/scala/services/identity/agreement/CorrectionRecords.scala:CorrectionRecords.named	3
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.decided	5

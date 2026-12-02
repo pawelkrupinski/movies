@@ -57,7 +57,7 @@ import services.identity.vocabulary.{Question, VoterFamily}
  * only of a take a poster questions. The take is withdrawn ([[ResolverDecision.Basis.Withdrawn]]) or switched
  * ([[ResolverDecision.Basis.Corrected]]) as [[Correction.decide]] says, and decided again whenever an answer it read is
  * filed again or its listings move. A take met in a new shape — a listing joined it — has the families its correction
- * waits on asked inline, as a new cluster's are ([[newCorrection]]), and its venue posters hashed already read while
+ * waits on asked inline, as a new cluster's are ([[CorrectionRounds.Source.newShape]]), and its venue posters hashed already read while
  * another is not: so its first take is the corrected one, the order its listing and their answers arrive in moving none.
  *
  * A cluster waiting on its families' questions SETTLES once every question it waits on has been attempted ([[settles]],

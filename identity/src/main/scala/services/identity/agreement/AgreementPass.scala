@@ -13,6 +13,11 @@ private[agreement] final class AgreementPass(val version: Long, corrections: Int
   val asked        = mutable.Set.empty[Question]
   /** The posters the model takes' corrections wait on: handed to the queue a few at a time ([[wanted]]). */
   val correctionPosters = mutable.Set.empty[PosterQuestion]
+  /** A model take's correction waits on `wait`'s questions: its posters among the [[correctionPosters]], the rest [[asked]]. */
+  def waitedOn(wait: StageWaits.ClusterWait): Unit = wait.gaps.foreach {
+    case Question.Poster(poster) => correctionPosters += poster
+    case question                => asked += question
+  }
   val moved        = mutable.ArrayBuffer.empty[StoredVerdict]
   /** The clusters read, by id, and the model takes read against the evidence, by their correction's id. */
   val seen         = mutable.Set.empty[String]
@@ -30,8 +35,10 @@ private[agreement] final class AgreementPass(val version: Long, corrections: Int
   private var validateAt, validateUntil = 0
   /** A full validation of the clean verdicts this apply meets from the `from`th, `budget` of them. */
   def validateFrom(from: Int, budget: Int): Unit = { validateAt = from; validateUntil = from + budget }
-  /** Is the clean verdict met now one the apply's full validation reads again? Each asking counts one met. */
-  def validating(): Boolean = { val at = cleanHits; cleanHits += 1; at >= validateAt && at < validateUntil }
+  /** Is the next clean verdict met one the apply's full validation reads again? Asking counts none met: [[cleanMet]] does. */
+  def validatesNext: Boolean = cleanHits >= validateAt && cleanHits < validateUntil
+  /** One clean verdict met ([[validatesNext]]). */
+  def cleanMet(): Unit = cleanHits += 1
   /** How many clusters the resolver was asked about again — the apply's cost — and how many agreed films a poster vetoed. */
   var resolves     = 0
   var posterVetoed = 0
@@ -42,10 +49,14 @@ private[agreement] final class AgreementPass(val version: Long, corrections: Int
   private val backfillReads = new AgreementPass.Budget(backfills)
   /** May one more model take be read afresh ([[CorrectionsPerApply]])? Each asking spends one of the budget. */
   def fresh(): Boolean = freshReads.spend()
+  /** Would [[fresh]] grant one now? Asking spends none. */
+  def freshLeft: Boolean = freshReads.left
   /** The clusters whose verdict decided under other rules this apply decided again, by id. */
   val backfilled = mutable.Set.empty[String]
   /** May one more verdict decided under other rules be decided again ([[BackfillPerApply]])? Each asking spends one. */
   def backfill(): Boolean = backfillReads.spend()
+  /** Would [[backfill]] grant one now? Asking spends none. */
+  def backfillLeft: Boolean = backfillReads.left
   /** Did a take or a verdict go unread for want of budget: asked once the budget was spent? */
   def spent: Boolean = freshReads.overdrawn || backfillReads.overdrawn
   /** What the apply met unanswered: the corrections' posters only `postersAtOnce` at a time, the backfill of every
@@ -67,8 +78,10 @@ private[agreement] object AgreementPass {
   /** One apply's allowance of some costly read: each [[spend]] asks for one, granted while any is left; [[overdrawn]] once
    *  one was asked for past it — a read left for a later apply. */
   final class Budget(allowance: Int) {
-    private var left = allowance
-    def spend(): Boolean = { val granted = left > 0; left -= 1; granted }
-    def overdrawn: Boolean = left < 0
+    private var remaining = allowance
+    def spend(): Boolean = { val granted = left; remaining -= 1; granted }
+    /** Is any left: would [[spend]] grant one? */
+    def left: Boolean = remaining > 0
+    def overdrawn: Boolean = remaining < 0
   }
 }

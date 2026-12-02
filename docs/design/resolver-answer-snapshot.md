@@ -49,11 +49,15 @@ reads that one of the apply's snapshot and decides again. A decision is a functi
 exactly the answers reading them on first use read (an early stop reads no further), each read of its source once:
 no take can move, and the receipts and questions asked are the same sets. Converted: the catalogue take
 (`Catalogue.named`, `take`), the venues' programmes (`VenueListings`) and a relay's house productions
-(`AgreementCandidates.productionsOf`); six `mixed` rows fell. What is left, and why it is harder: (1) the decisions that
-change the stage's state while they read -- `ClusterVerdicts.stands` and `verdictOf` (the full validation's turn, the
-backfill budget, `VerdictIndex.check`), `AgreementCorrections` (the fresh-read budget), the inline asks -- whose rounds
-must not spend a budget or ask inline twice: each must first return its changes as a value (or key its spend by the
-cluster) before it can be decided again; (2) TMDB's and the venues' reads through `AgreementEvidence`'s noting lookups
+(`AgreementCandidates.productionsOf`); six `mixed` rows fell. Its second step (2026-12-02): the decisions that changed
+the stage's state while they read -- a cluster's verdict (`ClusterVerdicts.decided`: the full validation's turn, the
+backfill budget, the index's checks, the waits) and a model take's correction (`CorrectionRounds.decided`: the
+fresh-read budget) -- return what they change as a value (`ClusterVerdicts.Changes`, `CorrectionRounds.Outcome`),
+the budgets and the validation's turn read as values before deciding and spent by the orchestrator after; their keys
+(`VerdictKey`, `CorrectionKey`, read of `VerdictSource` and `CorrectionSource`) include the index's check of a kept receipt and the inline asks, each a reading
+made once however many rounds the decision takes, so no round checks a receipt, files a shadow's finding or asks inline
+twice. Eight `mixed` rows fell. What is left: (1) the families' verdicts and the fill are still read whole as keys of
+their own (`ResolveKeys.Families`, `Fill`; `CorrectionKeys.ReadAfresh`) -- they fall with (2) and (4); (2) TMDB's and the venues' reads through `AgreementEvidence`'s noting lookups
 (`CorrectionRecords`, `VenueText`, `FillTake`, `AgreementCandidates.candidatesOf`), which need keys read through the
 noting lookups so the receipts stay as they are; (3) the posters (`posterRead`, `posterDistances`, `PosterCorrection`);
 (4) the families' own resolves (`FamilyVerdicts`, `FamilyIdentification`, `FamilyLookups.candidates`), which run the

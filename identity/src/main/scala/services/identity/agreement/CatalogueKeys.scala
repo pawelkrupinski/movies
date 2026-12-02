@@ -5,7 +5,7 @@ import services.identity.vocabulary.{Answer, CatalogueAnswers, CatalogueHit, Cat
 /** The catalogue's answers as a decision reads them in rounds ([[HeldAnswers]]). */
 object CatalogueKeys {
   /** One catalogue answer ([[CatalogueAnswers]]). */
-  sealed trait CatalogueKey[A] extends HeldAnswers.Key[A] {
+  sealed trait CatalogueKey[A] extends HeldAnswers.SnapshotKey[A] {
     def readFrom(catalogue: CatalogueAnswers): A
     private[agreement] final def readFrom(answers: AgreementSnapshot): A = readFrom(answers.catalogue)
   }
@@ -33,5 +33,5 @@ object CatalogueKeys {
 
   /** What `decide` comes to over the catalogue's, families' and finds' answers in `answers` it reads, each read once. */
   private[agreement] def decidedOver[R](answers: AgreementSnapshot)(decide: Held => R): R =
-    HeldAnswers.decided[HeldAnswers.Key[?], R](_.readFrom(answers))(held => decide(new Held(held)))
+    HeldAnswers.decided[HeldAnswers.SnapshotKey[?], R](_.readFrom(answers))(held => decide(new Held(held)))
 }

@@ -6,7 +6,7 @@ import services.identity.vocabulary.{Answer, VoterFamily}
  *  one family's of them held. */
 object FamilyKeys {
   /** One family's answer ([[FamilyAnswers]]), or whether it is fresh. */
-  sealed trait FamilyKey[A] extends HeldAnswers.Key[A] {
+  sealed trait FamilyKey[A] extends HeldAnswers.SnapshotKey[A] {
     def family: VoterFamily
     def readFrom(answers: FamilyAnswers): A
     private[agreement] final def readFrom(answers: AgreementSnapshot): A = readFrom(answers.families(family))

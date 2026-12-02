@@ -1638,8 +1638,13 @@ services.identity.agreement.CatalogueTake	collaborator
 services.identity.agreement.ClusterKeys	collaborator
 services.identity.agreement.ClusterVerdicts	collaborator
 services.identity.agreement.Correction	collaborator
+services.identity.agreement.CorrectionFiling	data
+services.identity.agreement.CorrectionKey	data
+services.identity.agreement.CorrectionKeys	data
 services.identity.agreement.CorrectionReading	collaborator
 services.identity.agreement.CorrectionRecords	collaborator
+services.identity.agreement.CorrectionRounds	data
+services.identity.agreement.CorrectionSource	collaborator
 services.identity.agreement.DecisionCaches	collaborator
 services.identity.agreement.FamilyAnswers	collaborator
 services.identity.agreement.FamilyCorrection	collaborator
@@ -1656,12 +1661,15 @@ services.identity.agreement.InMemoryAgreementVerdicts	collaborator
 services.identity.agreement.InlineAsker	collaborator
 services.identity.agreement.MongoAgreementKeys	collaborator
 services.identity.agreement.MongoAgreementVerdicts	collaborator
+services.identity.agreement.Noted	data
 services.identity.agreement.PosterCorrection	collaborator
 services.identity.agreement.PosterVoteTake	collaborator
 services.identity.agreement.ProgrammeCorrection	collaborator
 services.identity.agreement.QuestionHandOver	collaborator
+services.identity.agreement.ReceiptKeys	data
 services.identity.agreement.RecordingAnswers	collaborator
 services.identity.agreement.RelayCorrection	collaborator
+services.identity.agreement.ResolveKeys	data
 services.identity.agreement.SameFilm	collaborator
 services.identity.agreement.SearchFilingShadow	collaborator
 services.identity.agreement.Showing	data
@@ -1682,6 +1690,8 @@ services.identity.agreement.UnifiedRules	collaborator
 services.identity.agreement.VenueListings	collaborator
 services.identity.agreement.VenueText	collaborator
 services.identity.agreement.VerdictIndex	collaborator
+services.identity.agreement.VerdictKey	data
+services.identity.agreement.VerdictSource	collaborator
 services.identity.measures.BannerHouses	collaborator
 services.identity.measures.BilledBeside	collaborator
 services.identity.measures.Candidate	data
@@ -1922,6 +1932,7 @@ services.movies.CorpusStreamApplies	collaborator
 services.movies.DecodeFailureMetrics	collaborator
 services.movies.EnrichmentRetrigger	collaborator
 services.movies.FieldUpdate	data
+services.movies.FilmApplication	data
 services.movies.FilmWriteFence	collaborator
 services.movies.InMemoryScrapeGuardLedger	collaborator
 services.movies.InMemoryScreeningsRepository	collaborator
@@ -1931,6 +1942,7 @@ services.movies.InMemorySlotsRepository	collaborator
 services.movies.InPlaceMovieUpdate	collaborator
 services.movies.JavaTimeCodecs	collaborator
 services.movies.KeyAddressedMovieWrites	collaborator
+services.movies.KeyedWriteTarget	data
 services.movies.ListedShowtimes	data
 services.movies.ListingIntakeMetrics	collaborator
 services.movies.MergeRetrigger	collaborator
@@ -2000,6 +2012,8 @@ services.movies.StrandedSideRows	collaborator
 services.movies.StreamingScreeningsCodec	collaborator
 services.movies.StreamingSlotCodec	collaborator
 services.movies.UnscreenedCleanup	collaborator
+services.movies.UpsertGate	data
+services.movies.UpsertLanding	data
 services.movies.VenuePageFacts	collaborator
 services.movies.VenueRoster	collaborator
 services.movies.VenueSlots	data
@@ -2014,6 +2028,7 @@ services.readmodel.CardHash	data
 services.readmodel.CardProjection	collaborator
 services.readmodel.CardStore	collaborator
 services.readmodel.CityScreeningFields	collaborator
+services.readmodel.ColdRetryTick	data
 services.readmodel.ContinuingSteps	collaborator
 services.readmodel.CorpusSweep	collaborator
 services.readmodel.DecodeFailureCollections	collaborator

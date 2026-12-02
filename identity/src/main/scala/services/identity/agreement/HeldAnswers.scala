@@ -15,7 +15,8 @@ import services.identity.vocabulary.Answer
  * stopped at: the answers a decision ends holding are exactly the ones it reads -- what reading them on first use read,
  * neither more (a decision that stops early reads no further) nor fewer. An answer is read of its source once, by the
  * orchestrator; a decision touches none. The keys: [[FamilyKeys]] (a family's answers), [[CatalogueKeys]] (the
- * catalogue's) and [[HeldAnswers.Found]] (TMDB's finds).
+ * catalogue's), [[HeldAnswers.Found]] (TMDB's finds), and a cluster's verdict's and a model take's correction's own
+ * ([[VerdictKey]], [[CorrectionKey]]).
  */
 final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any]) {
   /** `key`'s answer as held; one not held yet ends the round. */
@@ -24,11 +25,13 @@ final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any]) {
 
 object HeldAnswers {
 
-  /** A question a decision reads, by the answer it gives, and how the apply's answers give it ([[AgreementSnapshot]]). */
-  trait Key[A] { private[agreement] def readFrom(answers: AgreementSnapshot): A }
+  /** A question a decision reads, by the answer it gives: its orchestrator says how it is read. */
+  trait Key[A]
+  /** A question the apply's answers give ([[AgreementSnapshot]]). */
+  trait SnapshotKey[A] extends Key[A] { private[agreement] def readFrom(answers: AgreementSnapshot): A }
 
   /** The TMDB film TMDB finds by IMDb id `imdb`. */
-  final case class Found(imdb: String) extends Key[Answer[Option[Int]]] {
+  final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {
     private[agreement] def readFrom(answers: AgreementSnapshot): Answer[Option[Int]] = answers.tmdbOf(imdb)
   }
 
