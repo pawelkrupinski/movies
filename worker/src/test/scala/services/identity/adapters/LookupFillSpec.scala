@@ -60,7 +60,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val normalized = new TmdbNormalizer(store)
     new LookupFill(() => gaps(store), new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))),
       service, normalized), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
-      executor, sleeps += _, renewals,
+      executor, LookupFillSpec.recordedTurns(sleeps), renewals,
       // a memory of its own unless the test shares one: nothing remembered, every gap due
       new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", fillClock)), normalized.recordAbsent),
       fillClock, ticks)
@@ -250,7 +250,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     def at       = clock.millis()
     val pacer    = PacedHttpFetch.perProcess(new ConstantHttpFetch("{}"), _ => Some(interval.millis), clock = clock, hostWait = tools.HostWait.parked(ms => clock.advanceMillis(ms)))
     val rate     = IdentityLookupFillRate(6)   // one every 10 s
-    val budget   = new LookupFillBudget(rate.allowanceOver(10.minutes), rate.pace, _ => ())
+    val budget   = new LookupFillBudget(rate.allowanceOver(10.minutes), tools.Turns.Unpaced(rate.pace))
     val live     = new LookupFillLiveFetch(pacer, budget)
     val horizon  = 10.minutes.toMillis
     val events   = ((0L until horizon by interval).map(_ -> "pipeline") ++ (0L until horizon by rate.pace.toMillis).map(_ -> "shadow"))
@@ -390,5 +390,13 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val hosts  = Map(QuestionMemory.TmdbHost -> (3, 1, 0), "imdb" -> (0, 4, 0))
     LookupFillLedger.givenUp(Seq((a, None, giveUp), (b, None, giveUp - 1), (c, Some("imdb"), giveUp), (d, None, giveUp)), hosts) shouldBe
       Seq(1 -> giveUp)
+  }
+}
+
+object LookupFillSpec {
+  /** Turns that wait for nothing, each one taken recorded as its pace in millis -- what a round waited for, in order. */
+  def recordedTurns(taken: mutable.Buffer[Long]): FiniteDuration => tools.Turns = pace => new tools.Turns {
+    def await(): Unit = { taken += pace.toMillis; () }
+    def close(): Unit = ()
   }
 }

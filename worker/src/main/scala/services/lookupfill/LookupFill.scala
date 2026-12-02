@@ -15,11 +15,11 @@ import services.identity.vocabulary.{AnswersChanged, Question}
 import settings.IdentityLookupFillRate
 import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusException, RequestedHost}
 
-/** One fill round's live asks: at most `allowance`, one per `pace`, and none to a host after it
- *  overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
+/** One fill round's live asks: at most `allowance`, each but the first on its own turn of the round's pace (`turns`),
+ *  and none to a host after it overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
  *  construction (a round is one question walk on one thread); the counters are atomic for the metrics
  *  reader. */
-final class LookupFillBudget(allowance: Int, pace: FiniteDuration, sleep: Long => Unit) {
+final class LookupFillBudget(allowance: Int, turns: tools.Turns) {
   // The round asks on one thread and its readers (metrics) read from others: every field is a concurrent value, no lock.
   private val used       = new AtomicInteger()
   private val overloaded = ConcurrentHashMap.newKeySet[String]()
@@ -47,13 +47,13 @@ final class LookupFillBudget(allowance: Int, pace: FiniteDuration, sleep: Long =
   /** How each host's wanted reads came out this round: (answered, failed, deferred). */
   def hosts: Map[String, (Int, Int, Int)] = byHost.asScala.map { (host, c) => host -> (c.get(0), c.get(1), c.get(2)) }.toMap
 
-  /** A slot for one live ask of `url` at `host`, waiting its pace; false once the allowance is spent or
-   *  the host has overloaded this round. The slot is taken atomically, the pace waited out after it. */
+  /** A slot for one live ask of `url` at `host`, on its turn of the pace; false once the allowance is spent or
+   *  the host has overloaded this round. The slot is taken atomically, the turn waited for after it. */
   def acquire(host: String, url: String): Boolean = {
     wanted.computeIfAbsent(host, _ => ConcurrentHashMap.newKeySet[String]()).add(url)
     val before = if (overloaded.contains(host)) allowance else used.getAndUpdate(n => if (n >= allowance) n else n + 1)
     if (before >= allowance) { deferred.incrementAndGet(); count(host, 2); false }
-    else { asked.incrementAndGet(); if (before > 0) sleep(pace.toMillis); true }
+    else { asked.incrementAndGet(); if (before > 0) turns.await(); true }
   }
 
   /** `host` said stop (429, 5xx, a timeout, an open breaker): no more asks to it this round. The
@@ -174,7 +174,8 @@ final class LookupFill(
   window:      => settings.IdentityLookupFillInterval,
   metrics:     LookupFillMetrics,
   executor:    ExecutorService,
-  sleep:       Long => Unit,
+  // The round's turns at its pace, one ask each ([[tools.Turns.scheduled]] on the root's scheduler); closed as it ends.
+  turns:       FiniteDuration => tools.Turns,
   renewals:    () => Seq[Question],
   // What the fill keeps of its questions: which gaps are due, and what each round's asks came to.
   ledger:      LookupFillLedger,
@@ -200,28 +201,32 @@ final class LookupFill(
     val span   = lastRound.fold(window.value)(was => FiniteDuration(java.time.Duration.between(was, now).toMillis.max(0L),
       java.util.concurrent.TimeUnit.MILLISECONDS).min(window.value))
     lastRound  = Some(now)
-    val budget = new LookupFillBudget(at.allowanceOver(span), at.pace, sleep)
-    // Live within the budget, every answer normalized into the model's TMDB store — where the model's
-    // gaps are, by definition, not yet.
-    val LookupFillChain.Round(client, lookups, gaps) = chain.over(budget)
-    // Exactly the questions the identity model found unanswered, and the records it lacks — never
-    // a walk of every listing's questions: the model knows its gaps. A record a newly answered
-    // search names is the model's gap after its next drain, and the next round's question.
-    val asked = ledger.due(questions())
-    val outcomes = tools.HttpPath.within(tools.HttpPath.Fill)(
-      asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
-        asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id))))
-    ledger.remember(outcomes, budget)
-    renew(lookups, client, budget)
-    ledger.roundEnded(budget)
-    current = Some(if (budget.paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(rate.perMinute)))
-    val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
-      budget.backedOff, at)
-    metrics.round(r)
-    ticks.completed(LookupFill.Tick, window.value)
-    logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
-      s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
-    r
+    // Each ask but the first on a turn of the round's pace; the turns end with the round, however it ends.
+    val paced  = turns(at.pace)
+    val budget = new LookupFillBudget(at.allowanceOver(span), paced)
+    try {
+      // Live within the budget, every answer normalized into the model's TMDB store — where the model's
+      // gaps are, by definition, not yet.
+      val LookupFillChain.Round(client, lookups, gaps) = chain.over(budget)
+      // Exactly the questions the identity model found unanswered, and the records it lacks — never
+      // a walk of every listing's questions: the model knows its gaps. A record a newly answered
+      // search names is the model's gap after its next drain, and the next round's question.
+      val asked = ledger.due(questions())
+      val outcomes = tools.HttpPath.within(tools.HttpPath.Fill)(
+        asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
+          asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id))))
+      ledger.remember(outcomes, budget)
+      renew(lookups, client, budget)
+      ledger.roundEnded(budget)
+      current = Some(if (budget.paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(rate.perMinute)))
+      val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
+        budget.backedOff, at)
+      metrics.round(r)
+      ticks.completed(LookupFill.Tick, window.value)
+      logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
+        s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
+      r
+    } finally paced.close()
   }
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
@@ -234,7 +239,7 @@ final class LookupFill(
     })
 
   /** Start a round in the background unless one is running. A worker's shutdown interrupts a round
-   *  mid-sleep or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an
+   *  waiting its turn or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an
    *  uncaught exception Sentry reports as FATAL on every restart. */
   def start(): Unit =
     if (running.compareAndSet(false, true))

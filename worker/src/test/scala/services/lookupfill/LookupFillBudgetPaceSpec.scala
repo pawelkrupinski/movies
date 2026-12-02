@@ -5,13 +5,17 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.duration.*
 
-/** A round's pace is waited out BETWEEN its asks, never while holding what the budget's readers (the metrics, the
- *  round's counters) wait on. */
+/** A round's pace is waited out BETWEEN its asks, as a turn of its pace, never while holding what the budget's readers
+ *  (the metrics, the round's counters) wait on. */
 class LookupFillBudgetPaceSpec extends AnyFlatSpec with Matchers {
-  "acquire" should "wait its pace without holding the budget: a reader is answered meanwhile" in {
+  "acquire" should "wait its turn without holding the budget: a reader is answered meanwhile" in {
     val pacing  = new java.util.concurrent.CountDownLatch(1)
     val release = new java.util.concurrent.CountDownLatch(1)
-    val budget  = new LookupFillBudget(5, 1.second, _ => { pacing.countDown(); release.await() })
+    val turns   = new tools.Turns {
+      def await(): Unit = { pacing.countDown(); release.await() }
+      def close(): Unit = ()
+    }
+    val budget  = new LookupFillBudget(5, turns)
     budget.acquire("tmdb", "u1") shouldBe true            // the first ask waits for nothing
     val asking  = new Thread(() => { budget.acquire("tmdb", "u2"); () })
     asking.start(); pacing.await()
@@ -25,11 +29,11 @@ class LookupFillBudgetPaceSpec extends AnyFlatSpec with Matchers {
     seen shouldBe 3
   }
 
-  it should "still wait one pace before every ask but the first, and stop at the allowance" in {
-    val slept  = scala.collection.mutable.Buffer.empty[Long]
-    val budget = new LookupFillBudget(3, 2.seconds, slept += _)
+  it should "still take one turn before every ask but the first, and stop at the allowance" in {
+    val taken  = scala.collection.mutable.Buffer.empty[Long]
+    val budget = new LookupFillBudget(3, services.identity.adapters.LookupFillSpec.recordedTurns(taken)(2.seconds))
     (1 to 4).map(n => budget.acquire("tmdb", s"u$n")) shouldBe Seq(true, true, true, false)
-    slept.toSeq shouldBe Seq(2000L, 2000L)
+    taken.toSeq shouldBe Seq(2000L, 2000L)
     budget.deferred.get shouldBe 1
   }
 }

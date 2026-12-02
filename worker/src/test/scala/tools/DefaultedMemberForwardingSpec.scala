@@ -58,7 +58,7 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       classOf[SessionWarmingHttpFetch]     -> ((d: HttpFetch) => new SessionWarmingHttpFetch(d, "https://decorator.test/")),
       // A budget with room: every call reaches the fetch it decorates.
       classOf[services.lookupfill.LookupFillLiveFetch] -> ((d: HttpFetch) =>
-        new services.lookupfill.LookupFillLiveFetch(d, new services.lookupfill.LookupFillBudget(Int.MaxValue, 0.seconds, _ => ()))),
+        new services.lookupfill.LookupFillLiveFetch(d, new services.lookupfill.LookupFillBudget(Int.MaxValue, Turns.Unpaced(0.seconds)))),
       // Counts the changes sweep's requests against its per-minute allowance.
       classOf[services.lookupfill.TmdbChangesSweep.CountingFetch] -> ((d: HttpFetch) =>
         new services.lookupfill.TmdbChangesSweep.CountingFetch(d)),

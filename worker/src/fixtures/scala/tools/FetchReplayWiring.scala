@@ -16,7 +16,7 @@ object FetchReplayWiring {
   def apply(country: Country, storage: ConvergenceStorage, rows: Seq[ArchivedScrape], fetch: HttpFetch,
             fixtureRoot: settings.FixtureRoot = settings.FixtureRoot.RepositoryRelative,
             clock: Clock = Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC),
-            fillSleep: Long => Unit = Thread.sleep, environment: Env = Env.of(),
+            fillTurns: Option[scala.concurrent.duration.FiniteDuration => Turns] = None, environment: Env = Env.of(),
             venuePages: services.venuepages.VenuePageStore => services.venuepages.VenuePageStore = identity,
             /** The recording's capture of the listings prod's model kept for their facts alone ([[ProdRetained]]). */
             retained: Seq[services.identity.measures.Listing] = Nil): ArchiveReplayWiring = {
@@ -39,8 +39,10 @@ object FetchReplayWiring {
       override lazy val uptimeMonitor = new services.UptimeMonitor(None, clock = clock)
       // `venue_pages` through `venuePages`: a pass may run its own, one whose writes misbehave.
       override lazy val venuePageStore: services.venuepages.VenuePageStore = venuePages(newVenuePageStore)
-      // A replay never waits in real time: the identity lookup fill's pause between rounds.
-      override protected def lookupFillSleep: Long => Unit = fillSleep
+      // The identity lookup fill's turns between its asks: `fillTurns` when the caller names them (a replay that never
+      // waits in real time), else production's.
+      override protected def lookupFillTurns: scala.concurrent.duration.FiniteDuration => Turns =
+        fillTurns.getOrElse(super.lookupFillTurns)
       // A stub key: the answers are replayed, and a keyless client short-circuits
       // before it reaches the fetch at all.
       override def tmdbClientOver(http: HttpFetch): TmdbClient =

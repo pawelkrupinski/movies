@@ -229,7 +229,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       window      = identityLookupFillInterval,
       metrics     = workerMetrics.identityLookupFill.lookupsForCountry(country.code),
       executor    = lookupFillExecutor,
-      sleep       = lookupFillSleep,
+      turns       = lookupFillTurns,
       clock       = clock,
       ticks       = ticks)
 
@@ -247,10 +247,16 @@ trait IdentityModelWiring { self: WorkerWiring =>
       configuration.identityLookupFillInitialDelay(WorkerWiring.DefaultIdentityLookupFillInitialDelay).value, scheduledRunStore, clock, ticks,
       threadPools))
 
-  /** How the fill waits its pace between asks: real time, except in a replay harness. */
-  protected def lookupFillSleep: Long => Unit = Thread.sleep
+  /** The turns a fill round's asks take at its pace, each handed out by a tick of the fill's own scheduler; a replay
+   *  harness's asks reach no host, and take turns that never wait. */
+  protected def lookupFillTurns: scala.concurrent.duration.FiniteDuration => tools.Turns =
+    tools.Turns.scheduled(lookupFillPace)
 
-  /** One daemon thread for the fill's rounds, which sleep their pace between asks. */
+  /** The fill's pace: one daemon thread ticking each round's turns, shut by the root's stop. */
+  protected lazy val lookupFillPace: java.util.concurrent.ScheduledExecutorService =
+    threadPools.scheduler(s"identity-lookup-pace-${country.code}")
+
+  /** One daemon thread for the fill's rounds, which wait their turn between asks. */
   protected lazy val lookupFillExecutor: java.util.concurrent.ExecutorService =
     managedResources.executor("identity shadow lookups")(tools.DaemonExecutors.boundedEC(s"identity-shadow-lookups-${country.code}", 1))
 }
