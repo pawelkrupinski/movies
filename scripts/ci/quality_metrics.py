@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """THE CODE-QUALITY SERIES (the "Code quality" Grafana board, infra/nix/files/monitoring/grafana/dashboards/apps/
 code-quality.json; the owner, 2026-11-27): every ratchet baseline a revision COMMITS, read back -- nothing is
-re-measured -- as two OTLP gauges per repo, language, family and measure, pushed on the CI timings' metrics path
-(grafana_otlp.py: Grafana's token gate in front of Prometheus's OTLP receiver):
+re-measured -- as two OTLP gauges per repo, language, family and measure, pushed after each Main run on main by the CI
+timings poller (scripts/ci/timings_poller.py, straight into Prometheus's OTLP receiver), or by hand with --push on the
+CI timings' metrics path (grafana_otlp.py: Grafana's token gate in front of the receiver):
 
   kinowo_quality_rows{repo, language, family, measure}   the frozen rows: each a method, file, clone set, package or
                                                           module past its limit (the migration: the tools done / left)
@@ -294,6 +295,14 @@ def readings(movies: History, revs: Sequence[Tuple[str, int]], agentctl: Optiona
         if agentctl and other:
             found += samples(AGENTCTL, snapshot(AGENTCTL, shell_py_progress.Tree(agentctl.root, other)), stamp)
         yield found
+
+
+def revision_payload(repo_dir: str, rev: str, agentctl_dir: str, agentctl_rev: str) -> grafana_otlp.Json:
+    """The OTLP payload of one movies revision (agentctl at its last commit by then): what the CI timings poller
+    pushes after each Main run on main (scripts/ci/timings_poller.py)."""
+    movies = History(repo_dir)
+    found = next(iter(readings(movies, [(rev, movies.stamp(rev))], History(agentctl_dir), agentctl_rev)))
+    return payload(found)
 
 
 def options(argv: Optional[Sequence[str]]) -> argparse.Namespace:

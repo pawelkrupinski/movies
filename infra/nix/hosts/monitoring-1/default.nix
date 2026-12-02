@@ -33,6 +33,7 @@ in
     ../../modules/roles/mongodb-offbox-backup.nix
     ../../modules/roles/prometheus-block-export.nix
     ../../modules/roles/scheduled-dispatch.nix
+    ../../modules/roles/ci-timings-poller.nix
 
     # THE SHIPPER, IMPORTED PER HOST -- WHICH IS THE WRONG PLACE FOR IT, AND IS SAID OUT LOUD HERE
     # RATHER THAN LEFT TO BE DISCOVERED. It lives under modules/fleet/ because it is true of every
@@ -256,6 +257,10 @@ in
   # identity take-change lines, every 5 minutes, for rules/identity-regressions.rules. See
   # roles/identity-regressions.nix.
   fleet.identityRegressions.enable = true;
+
+  # EVERY COMPLETED GITHUB ACTIONS RUN'S TIMINGS, into this host's Prometheus for the "CI — build timings" board, from a
+  # timer here rather than a run of their own in Actions. See roles/ci-timings-poller.nix.
+  fleet.ciTimingsPoller.enable = true;
 
   # THE OFF-BOX COPY OF mongo-1's NIGHTLY DUMP: pulled read-only every morning, seven kept by count, on
   # this host's root disk. Why here and not k3s-worker-1: roles/mongodb-offbox-backup.nix's header.

@@ -46,6 +46,18 @@ class PostTest(unittest.TestCase):
 
         self.assertEqual("connection refused", grafana_otlp.post({}, "https://g", "t", refuse))
 
+    def test_a_receiver_post_goes_to_the_endpoint_itself_with_no_token(self) -> None:
+        sent: List[Any] = []
+
+        def open_(request: Any, timeout: float) -> Answer:
+            sent.append(request)
+            return Answer(200)
+
+        endpoint = "http://10.20.0.11:9090/api/v1/otlp/v1/metrics"
+        self.assertIsNone(grafana_otlp.post_receiver({"b": 2}, endpoint, open_))
+        self.assertEqual((endpoint, None, {"b": 2}),
+                         (sent[0].full_url, sent[0].get_header("Authorization"), json.loads(sent[0].data)))
+
 
 if __name__ == "__main__":
     unittest.main()

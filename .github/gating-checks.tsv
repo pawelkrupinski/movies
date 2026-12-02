@@ -3,7 +3,7 @@
 # lands as `unproven` (its note: owner and why) and REPORTS until its first green run: a gate run red only in unproven
 # jobs, and the aggregates that follow them, holds no push. `scripts/ci/gating_checks.py prove --workflow-file F
 # --run <run id> --number <#n>` records a green run; `lint` keeps every row and every job in step.
-# `aggregate`: a job that fails only because one it waits on did (a reusable call's wrapper, timings, a verdict).
+# `aggregate`: a job that fails only because one it waits on did (a reusable call's wrapper, a verdict).
 kind	workflow	name	proven	note
 workflow	main.yml	-	2722	THE GATE (the owner, 2026-10-27)
 workflow	identity-model-convergence.yml	-	2691	THE GATE (the owner, 2026-10-27)
@@ -116,7 +116,6 @@ job	identity-takes.yml	takes-drift-aa-pass0 (united-states)	unproven	born 2026-1
 job	identity-takes.yml	takes-drift-aa-pass1 (united-states)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-aa (united-states)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	verdict complete	aggregate
-job	identity-model-convergence.yml	timings	aggregate
 job	main.yml	commit rules	2855
 job	identity-model-convergence.yml	request-bisect	unproven	runs only after a red leg; owner: convergence; proven by its first green run
 job	identity-takes.yml	preflight	3
@@ -125,6 +124,5 @@ job	identity-takes.yml	leg (poland)	aggregate
 job	identity-takes.yml	leg (spain)	aggregate
 job	identity-takes.yml	leg (united-kingdom)	aggregate
 job	identity-takes.yml	leg (united-states)	aggregate
-job	identity-takes.yml	timings	aggregate
 job	main.yml	test (worker-identity-2)	2567
 job	main.yml	identity-slice old-ref compile	2781

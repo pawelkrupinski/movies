@@ -287,9 +287,9 @@ class CeilingTest(unittest.TestCase):
 
     def test_a_literal_ceiling_is_read_off_the_workflow_and_the_ones_it_calls(self):
         self.assertEqual(timings.ceiling_of("preflight", self.CEILINGS), 5)
-        # a called workflow's job (verify-scrape-recording.yml calls report-timings.yml; convergence dispatches it)
-        self.assertEqual(timings.ceiling_of("report (timings)",
-                                            timings.workflow_ceilings(".github/workflows/verify-scrape-recording.yml")), 8)
+        # a called workflow's job (main.yml calls ci.yml)
+        self.assertEqual(timings.ceiling_of("mobile-local-server",
+                                            timings.workflow_ceilings(".github/workflows/main.yml")), 40)
 
     def test_a_caller_row_is_not_its_callee(self):
         self.assertIsNone(timings.ceiling_of("leg (poland)", self.CEILINGS))
@@ -398,7 +398,7 @@ class SummaryTest(unittest.TestCase):
             summary.write_text("")
             env = {"GITHUB_STEP_SUMMARY": str(summary), "GITHUB_SERVER_URL": server}
             with unittest.mock.patch.dict(os.environ, env):
-                timings.handle(self.Github(), dict(RUN, workflow_id=1), type("Args", (), {"push": False})(), io.StringIO())
+                timings.handle(self.Github(), dict(RUN, workflow_id=1), None, io.StringIO())
             return summary.read_text()
 
     def test_github_gets_the_summary(self):
@@ -430,7 +430,7 @@ class Response:
 
 class PushTest(unittest.TestCase):
     def test_unset_secrets_skip(self):
-        self.assertIn("not pushed", timings.push({}, "", ""))
+        self.assertEqual(timings.push({}, "", ""), "Grafana secrets unset")
 
     def test_posts_with_the_token_to_the_gated_path(self):
         seen = []
@@ -439,16 +439,16 @@ class PushTest(unittest.TestCase):
             seen.append(request)
             return Response(200)
 
-        self.assertEqual(timings.push({"a": 1}, "https://grafana.example/", "tok", opener), "Pushed timings.")
+        self.assertIsNone(timings.push({"a": 1}, "https://grafana.example/", "tok", opener))
         self.assertEqual(seen[0].full_url, "https://grafana.example/ci/otlp/v1/metrics")
         self.assertEqual(seen[0].get_header("Authorization"), "Bearer tok")
         self.assertEqual(seen[0].get_method(), "POST")
 
-    def test_a_failure_is_a_warning_not_an_exception(self):
+    def test_a_failure_is_a_reason_not_an_exception(self):
         def opener(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 302, "Found", {}, None)
 
-        self.assertTrue(timings.push({}, "https://g", "t", opener).startswith("::warning::"))
+        self.assertEqual(timings.push({}, "https://g", "t", opener), "HTTP Error 302: Found")
 
     def test_the_default_opener_does_not_follow_a_redirect_to_the_sign_in(self):
         class Redirect(http.server.BaseHTTPRequestHandler):
@@ -466,7 +466,7 @@ class PushTest(unittest.TestCase):
             message = timings.push({}, "http://127.0.0.1:%d" % server.server_address[1], "t")
         finally:
             server.server_close()
-        self.assertEqual(message, "::warning::timings not pushed: HTTP Error 302: Found")
+        self.assertEqual(message, "HTTP Error 302: Found")
 
 
 class WorkflowNameTest(unittest.TestCase):

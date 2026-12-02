@@ -11,7 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
-from typing import Dict, List
+from typing import Any, Dict, List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -141,6 +141,27 @@ class QualityMetricsTest(unittest.TestCase):
         self.assertEqual("8" + stamp, total(family="ceilings", language="py", measure="locator-reader-modules"))
         self.assertEqual("12" + stamp, total(family="ceilings", language="py", measure="locator-reader-functions"))
         self.assertEqual("0" + stamp, rows(family="design", language="py", measure="state"))
+
+    def test_one_revisions_payload_is_what_main_prints_for_it_in_a_bare_clone(self) -> None:
+        agentctl = Scratch(os.path.join(self.dir.name, "agentctl"))
+        agentctl.commit({"quality/types-baseline.tsv": "mypy-errors\talpha\t20\n"}, "2026-11-19T00:00:00Z")
+        bare = os.path.join(self.dir.name, "movies.git")
+        scratch_git(self.dir.name, "clone", "-q", "--bare", self.movies.root, bare)
+        sha = scratch_git(self.movies.root, "rev-parse", "HEAD").strip()
+        document = qm.revision_payload(bare, sha, agentctl.root, "HEAD")
+        lines = printed("--repo-dir", self.movies.root, "--agentctl", agentctl.root)
+        self.assertEqual(qm.payload([sample for sample in self.samples_of(lines)]), document)
+
+    @staticmethod
+    def samples_of(lines: List[str]) -> List[Any]:
+        """The printed `name{labels} value stamp` lines read back as samples."""
+        found = []
+        for line in lines:
+            head, number, stamp = line.rsplit(" ", 2)
+            name, labels = head[:-1].split("{", 1)
+            pairs = tuple(tuple(pair.split("=", 1)) for pair in labels.split(","))
+            found.append(qm.Sample(name, tuple((k, v.strip('"')) for k, v in pairs), float(number), int(stamp)))
+        return found
 
     def test_a_backfill_reads_each_windows_last_commit(self) -> None:
         self.movies.commit({"test/resources/py-quality-baseline.tsv": "cognitive\tscripts/a.py:f\t14\n"},

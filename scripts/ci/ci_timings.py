@@ -3,11 +3,11 @@
 convergence suite prints -- printed to the run's log and summary, and pushed to Prometheus for the
 "CI — build timings" Grafana dashboard (convergence per country first, then every build).
 
-Report run timings (.github/workflows/report-timings.yml, .github/actions/report-timings,
-RunTimingsWiringSpec) runs it once a run has ended -- on `workflow_run: completed`, or dispatched with
-the run's id -- and, for the three workflows a GITHUB_TOKEN dispatch starts, as the run's own last job,
-`timings`, which reports the run's OTHER jobs while it is still in progress: so the conclusion is read
-off the jobs rather than the run.
+The CI timings poller (scripts/ci/timings_poller.py, a systemd timer on monitoring-1:
+infra/nix/modules/roles/ci-timings-poller.nix) runs `handle` for every run once it has completed, outside
+GitHub Actions (the owner, 2026-12-01: a reporting run per run cluttered the Actions list; never inside a
+run, 2026-11-07: that made the run wait for a runner; RunTimingsWiringSpec). By hand it reports one run.
+A run still in progress (a by-hand report) takes its conclusion off the jobs rather than the run.
 
 Sources:
 
@@ -24,9 +24,9 @@ Prometheus's out-of-order window (90d, prometheus.yaml) is what admits a sample 
 of a run hours long. (The 90 days of history from before this reporter were pushed once, 2026-10-14,
 by a backfill workflow and a `--history-days` mode since deleted.)
 
-Pushed through grafana.kinowo.net's token-gated OTLP path (roles/public-proxy.nix
-`tokenGatedRequests`) with the deploy marker's Grafana token. Pushing never fails the job: a
-dashboard is a reading aid, not a gate.
+The poller pushes straight into Prometheus's OTLP receiver on monitoring-1; by hand, `--push` goes through
+grafana.kinowo.net's token-gated OTLP path (roles/public-proxy.nix `tokenGatedRequests`) with the deploy
+marker's Grafana token. Pushing never fails anything: a dashboard is a reading aid, not a gate.
 
     # TYPE kinowo_ci_run_seconds gauge
     # TYPE kinowo_ci_job_seconds gauge
@@ -315,12 +315,12 @@ def merged(steps: Iterable[Tuple[str, float]]) -> List[Tuple[str, float]]:
     return sorted(totals.items())
 
 
-def push(payload: Dict[str, Any], url: Optional[str], token: Optional[str], opener: Callable[..., Any] = grafana_otlp.OPEN) -> str:
-    """POST the payload; a message on any failure, never an exception."""
+def push(payload: Dict[str, Any], url: Optional[str], token: Optional[str],
+         opener: Callable[..., Any] = grafana_otlp.OPEN) -> Optional[str]:
+    """POST the payload through Grafana's token gate: None when pushed, else why not; never an exception."""
     if not url or not token:
-        return "Grafana secrets unset -- timings not pushed."
-    failed = grafana_otlp.post(payload, url, token, opener)
-    return "::warning::timings not pushed: %s" % failed if failed else "Pushed timings."
+        return "Grafana secrets unset"
+    return grafana_otlp.post(payload, url, token, opener)
 
 
 # Every network call is bounded (scripts/tool-conventions.sh `bounded`): a hung API never holds the run's last job.
@@ -357,6 +357,11 @@ class GitHub:
         page = self.json("actions/runs?branch=%s&per_page=50" % urllib.parse.quote(branch), paginate=False)[0]
         return page["workflow_runs"]
 
+    def completed_runs(self, created_since: str) -> List[Record]:
+        """Every completed run created at or after `created_since` (ISO 8601, UTC), newest first (the CI timings poller)."""
+        query = "actions/runs?status=completed&per_page=100&created=%s" % urllib.parse.quote(">=" + created_since)
+        return [run for page in self.json(query) for run in page["workflow_runs"]]
+
     def jobs(self, run_id: Any) -> List[Record]:
         return [job for page in self.json("actions/runs/%s/jobs?per_page=100" % run_id) for job in page["jobs"]]
 
@@ -377,7 +382,19 @@ def named(github: GitHub, run: Record) -> Record:
     return dict(run, name=github.workflow_name(run["workflow_id"]))
 
 
-def handle(github: GitHub, run: Record, args: argparse.Namespace, out: TextIO = sys.stdout) -> None:
+# Pushes an OTLP payload: None when pushed, else why not (grafana_otlp.post's answer).
+Pusher = Callable[[Dict[str, Any]], Optional[str]]
+
+
+def pushed(pusher: Pusher, payload: Dict[str, Any], out: TextIO) -> Optional[str]:
+    """Push the payload and say so; why it was not pushed, or None."""
+    failed = pusher(payload)
+    print("::warning::timings not pushed: %s" % failed if failed else "Pushed timings.", file=out)
+    return failed
+
+
+def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = sys.stdout) -> Optional[str]:
+    """Report one run: printed, and pushed when a pusher is given. Why the push failed, or None."""
     run = named(github, run)
     jobs = collect(github.jobs(run["id"]), github.log, workflow_ceilings(run.get("path") or ""))
     record = run_metrics.metrics_record(run)
@@ -394,8 +411,13 @@ def handle(github: GitHub, run: Record, args: argparse.Namespace, out: TextIO = 
         print("::warning::runner wait not measured: %s" % error, file=out)
         ready = None
     payload = otlp_payload(run, jobs, ready)
-    if args.push and payload:
-        print(push(payload, ci_machine.environment().get("GRAFANA_URL"), ci_machine.environment().get("GRAFANA_ANNOTATION_TOKEN")), file=out)
+    return pushed(pusher, payload, out) if pusher and payload else None
+
+
+def grafana_pusher() -> Pusher:
+    """The by-hand push: Grafana's token-gated path, with GRAFANA_URL and GRAFANA_ANNOTATION_TOKEN."""
+    url, token = ci_machine.environment().get("GRAFANA_URL"), ci_machine.environment().get("GRAFANA_ANNOTATION_TOKEN")
+    return lambda payload: push(payload, url, token)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -410,7 +432,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     github = GitHub(args.repo)
     if not args.run_id:
         parser.error("--run-id is required")
-    handle(github, github.run(args.run_id), args)
+    handle(github, github.run(args.run_id), grafana_pusher() if args.push else None)
     return 0
 
 

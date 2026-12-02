@@ -3,6 +3,7 @@ check out this directory): a JSON OTLP payload POSTed to <GRAFANA_URL>/ci/otlp/v
 bounded, never following a redirect, never raising.
 
   post(payload, url, token)  None when pushed, else why not ("HTTP 302", the error)
+  post_receiver(payload, endpoint)  the same, straight to a Prometheus OTLP receiver on the private network (no token)
   NoRedirect / OPEN          the handler and the opener it builds
   point / gauge / document   the payload's shape: a gauge's data point at a stamp, a gauge of them, the document of
                              gauges one service (Prometheus's `job` label) pushes -- the one copy every reporter builds on"""
@@ -29,9 +30,20 @@ def OPEN(*args: Any, **kwargs: Any) -> Any:
 
 
 def post(payload: object, url: str, token: str, opener: Callable[..., Any] = OPEN) -> Optional[str]:
-    request = urllib.request.Request(
-        url.rstrip("/") + "/ci/otlp/v1/metrics", data=json.dumps(payload).encode(), method="POST",
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+    """Through Grafana's token gate in front of Prometheus's OTLP receiver."""
+    return sent(url.rstrip("/") + "/ci/otlp/v1/metrics", payload, {"Authorization": "Bearer " + token}, opener)
+
+
+def post_receiver(payload: object, endpoint: str, opener: Callable[..., Any] = OPEN) -> Optional[str]:
+    """Straight to a Prometheus OTLP receiver's `endpoint` (`http://<host>:9090/api/v1/otlp/v1/metrics`), no token:
+    the CI timings poller, on the private network beside it (infra/nix/modules/roles/ci-timings-poller.nix)."""
+    return sent(endpoint, payload, {}, opener)
+
+
+def sent(url: str, payload: object, headers: Mapping[str, str], opener: Callable[..., Any]) -> Optional[str]:
+    """POST the payload as JSON, bounded: None when answered 200, else why not."""
+    request = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", **headers})
     try:
         with opener(request, timeout=20) as response:
             status = response.status
