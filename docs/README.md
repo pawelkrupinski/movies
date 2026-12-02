@@ -38,6 +38,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 - [design/compute-then-commit.md](design/compute-then-commit.md) — the rule that effects live only in adapters and
   business logic is pure (read, decide, write), with three worked examples (a refresher, a batch plan, a claim) and
   how the `mixed` rows are measured in every language (Scala: `sbt effectSites` + `quality.MixedMethods`).
+- [design/ratchet-unification.md](design/ratchet-unification.md) — every ratchet and exception table inventoried, the
+  duplication between them, ONE ratchet core and ONE exception model (`exemptions.Table`), and the staged migration
+  (2026-12-02; stage 1 landed: design exemptions, sleep rule, shell keeps).
 - [design/resolver-answer-snapshot.md](design/resolver-answer-snapshot.md) — the identity resolver deciding over a
   frozen answer snapshot instead of lazy lookups: the problem with evidence (answers moving under a decision, Main
   #2712/#2716/#2717; 82 of 107 identity `mixed` rows; the prefetch machinery's bugs; repeats measured at 2.1%), question
