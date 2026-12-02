@@ -38,16 +38,17 @@ def measured(sources: Dict[str, str]) -> Measured:
     return {(KIND, path): float(n) for path, text in sorted(sources.items()) if (n := measure.count_of(KIND, path, text))}
 
 
+EXCEPTIONS = exemptions.Table(
+    TABLE, trailers={"Design": (KIND,)},
+    unlisted=(f"use(s) with no row in {TABLE} -- take the root's `sleep` (tools.Sleep), wait on an event, or add a dated"
+              " row saying why"))
+
+
 def problems(uses: Measured, ranges: List[str], root: str = ".") -> List[str]:
-    """Why the rows refuse the tree: a sleeping file with no row, one past or below its row, a stale row, a row that is
-    not a sleep's, a row's date or why, and a row added or loosened in `ranges` without `Design:`."""
-    limits = exemptions.limits(exemptions.text_of(root, TABLE))
-    out = [f"{kind} {key}: {exemptions.show(value)} use(s) with no row in {TABLE} -- take the root's `sleep` "
-           f"(tools.Sleep), wait on an event, or add a dated row saying why"
-           for (kind, key), value in sorted(uses.items()) if (kind, key) not in limits]
-    out += [f"{kind} {key}: not a {KIND} row" for kind, key in sorted(limits) if kind != KIND]
-    out += exemptions.limit_problems({k: v for k, v in limits.items() if k[0] == KIND}, uses)
-    return out + exemptions.problems(root, ranges, {"Design": (KIND,)}, TABLE)
+    """Why the rows refuse the tree (exemptions.refusals, the one exception check): a sleeping file with no row, one past
+    or below its row, a stale row, a row that is not a sleep's, a row's date or why, and a row added or loosened in
+    `ranges` without `Design:`."""
+    return exemptions.refusals(EXCEPTIONS, exemptions.text_of(root, TABLE), uses, ranges)
 
 
 def check(uses: Measured, ranges: List[str]) -> bool:

@@ -17,8 +17,9 @@ A NEW script past a limit, or a frozen one GROWING past its row, is refused: mig
 (scripts/shell-py-progress/migrate-tools.tsv: the same path, CLI and output, plus a black-box `<tool>_test.py`). Today's
 scripts past a limit are frozen in test/resources/shell-baseline.tsv, rows that ONLY fall: no trailer admits a rise.
 A fall (or a script migrated: its rows gone) is recorded in the push making it (THE FALL LOCK, baseline_ratchet.py).
-THE MIGRATION QUEUE is the frozen scripts less the deliberate keeps (test/resources/shell-keeps.tsv: `<path><TAB><added
-YYYY-MM-DD><TAB><why>`, the why 40+ characters; a keep of a script within every limit is stale, and refused).
+THE MIGRATION QUEUE is the frozen scripts less the deliberate keeps (test/resources/shell-keeps.tsv, a presence-only
+table of the one exception model, exemptions.py: `keep<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 40+
+characters; a keep of a script within every limit is stale, and refused).
 
   shell_gate.py check [--range A..B]...   exit 1 on a refusal, 2 on an error (run in the checkout's root)
   shell_gate.py update                    the baseline rewritten from the measure (falls and migrations recorded)
@@ -29,13 +30,13 @@ import argparse
 import os
 import re
 import sys
-from dataclasses import dataclass
 from typing import Dict, List, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib")]
 import baseline_ratchet  # noqa: E402
+import exemptions  # noqa: E402
 import rules_table  # noqa: E402
 import shell_measure  # noqa: E402
 import workflow_runs  # noqa: E402
@@ -46,11 +47,11 @@ import trailers  # noqa: E402
 
 BASELINE = "test/resources/shell-baseline.tsv"
 KEEPS = "test/resources/shell-keeps.tsv"
+KEEP = "keep"
 KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
 SHELL_SHEBANG = re.compile(r"^#!.*[/ ](ba|da|k|z)?sh( |$)")
 TEST_PLACE = re.compile(r"(^|/)test_[^/]*$|(^|/)tests?/")
 NOT_MEASURED = re.compile(r"(^|/)(fixtures|node_modules)/|^android/gradlew$")
-ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MIGRATE = ("migrate it to Python (scripts/shell-py-progress/migrate-tools.tsv: the same path, CLI and output, plus a"
            " black-box `<tool>_test.py`; a workflow's `run:` block moves to such a script) -- a shell script or run block"
            " past a limit is never admitted, and no trailer raises a row")
@@ -59,6 +60,7 @@ HEADER = """# THE SHELL BASELINE (scripts/design-rules/shell_gate.py update writ
 # migration queue (shell_gate.py queue). A row ONLY falls: a new row or a rise is refused whatever a trailer says
 # (migrate the script to Python instead), and a fall is recorded in the push making it."""
 Rows = Dict[Tuple[str, str], float]
+KEEPS_TABLE = exemptions.Table(KEEPS, only_kinds=(KEEP,), limited=False, reason=exemptions.long_reason(40))
 
 
 def held(part: str) -> bool:
@@ -83,13 +85,6 @@ SPEC = baseline_ratchet.Spec(
     title="SHELL", tool="shell gate", baseline=BASELINE, header=HEADER, hint=MIGRATE,
     update_command="scripts/design-rules/shell_gate.py update", held_rows="shell tools' rows past a limit, frozen",
     trailers={"Shell": KINDS}, held=held)
-
-
-@dataclass(frozen=True)
-class Keep:
-    path: str
-    added: str
-    why: str
 
 
 def candidate(path: str) -> bool:
@@ -140,29 +135,15 @@ def measure(sources: Dict[str, str], runs: Dict[str, str], table: rules_table.Ru
     return current
 
 
-def parse_keeps(text: str) -> Tuple[List[Keep], List[str]]:
-    keeps: List[Keep] = []
-    problems: List[str] = []
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        cells = line.split("\t")
-        if len(cells) != 3 or not ISO_DATE.match(cells[1]) or len(cells[2].strip()) < 40:
-            problems.append(f"{KEEPS}: not `<path><TAB><added YYYY-MM-DD><TAB><why, 40+ characters>`: {line!r}")
-            continue
-        keeps.append(Keep(*cells))
-    return keeps, problems
-
-
 def frozen_files(rows: Rows) -> Set[str]:
     """Each file with a row past a limit."""
     return {key.split(":", 1)[0] for kind, key in rows if kind in KINDS}
 
 
-def stale_keeps(keeps: Sequence[Keep], current: Rows) -> List[str]:
-    frozen = frozen_files(current)
-    return [f"{KEEPS}: {k.path} is within every shell limit now (or gone): strike its keep" for k in keeps
-            if k.path not in frozen]
+def keep_refusals(keeps_text: str, current: Rows) -> List[str]:
+    """The keeps' refusals (exemptions.refusals, the one exception check): a row's date, why (40+ characters) or kind, and
+    a keep of a script within every shell limit now (or gone), which is stale."""
+    return [f"{KEEPS}: {p}" for p in exemptions.refusals(KEEPS_TABLE, keeps_text, {(KEEP, f): 1.0 for f in frozen_files(current)})]
 
 
 def run_block(key: str) -> bool:
@@ -197,12 +178,11 @@ def check(current: Rows, baseline: Rows, keeps_text: str, ranges: Sequence[str])
     """Whether the measure passes: nothing past a row or a new row past a limit, no grown baseline, no unrecorded fall
     and no stale or malformed keep -- each refusal said."""
     renames = baseline_ratchet.Renames()
-    keeps, problems = parse_keeps(keeps_text)
     refused = [
         say("SHELL PAST A LIMIT -- migrate to Python:", baseline_ratchet.violations(SPEC, current, baseline, renames), MIGRATE),
         say(f"THE SHELL BASELINE GREW ({BASELINE} only falls; no trailer admits a rise):",
             range_growth(ranges, baseline, renames), MIGRATE),
-        say("THE SHELL KEEPS REFUSED:", problems + stale_keeps(keeps, current)),
+        say("THE SHELL KEEPS REFUSED:", keep_refusals(keeps_text, current)),
         baseline_ratchet.refused_falls(SPEC.title, BASELINE, SPEC.update_command,
                                        baseline_ratchet.falls(SPEC, current, baseline)),
     ]
@@ -213,14 +193,14 @@ def check(current: Rows, baseline: Rows, keeps_text: str, ranges: Sequence[str])
 
 def queue_lines(baseline: Rows, keeps_text: str) -> List[str]:
     """The migration queue: each frozen script with its rows, the most rows past a limit first; then the keeps."""
-    kept = {k.path: k for k in parse_keeps(keeps_text)[0]}
+    kept = {key: row for (kind, key), row in exemptions.parse(keeps_text).items() if kind == KEEP}
     rows: Dict[str, List[str]] = {}
     for (kind, key), value in sorted(baseline.items()):
         if kind in KINDS:
             rows.setdefault(key.split(":", 1)[0], []).append(f"{kind} {key.partition(':')[2] or key} {baseline_ratchet.show(value)}")
     order = sorted(rows, key=lambda p: (-len(rows[p]), p))
     out = [f"{p}\t{'; '.join(rows[p])}" for p in order if p not in kept]
-    return out + [f"KEEP {p}\t{kept[p].added}\t{kept[p].why}" for p in order if p in kept]
+    return out + [f"KEEP {p}\t{kept[p][0]}\t{kept[p][1]}" for p in order if p in kept]
 
 
 def main(argv: List[str]) -> int:

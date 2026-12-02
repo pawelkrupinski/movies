@@ -70,6 +70,7 @@ SPEC = baseline_ratchet.Spec(
     title="DESIGN RULES", tool="design rules", baseline=BASELINE, header=HEADER, hint=HINT,
     update_command="scripts/design-rules/design_check.py update", held_rows="rows past a general rule",
     trailers=TRAILERS, held=lambda _: True)
+EXEMPTIONS = exemptions.Table(exemptions.TABLE, trailers=TRAILERS)  # the one exception model
 Row = Tuple[str, str, float]
 
 
@@ -110,10 +111,8 @@ def exemption_problems(args: argparse.Namespace, measured: List[Row]) -> List[st
     """The exemption table's refusals: its rows' lint, rows added or loosened without the kind's trailer, and every
     exempted key of the asked languages measured off its limit."""
     asked = languages(args)
-    held = exemptions.limit_problems(exemptions.limits(exemptions.text_of(args.root)),
-                                     {(kind, key): value for kind, key, value in measured},
-                                     lambda key: extractors.language_of(key) in asked)
-    return exemptions.problems(args.root, args.range, TRAILERS) + held
+    return exemptions.refusals(EXEMPTIONS, exemptions.text_of(args.root), {(kind, key): value for kind, key, value in measured},
+                               args.range, lambda key: extractors.language_of(key) in asked)
 
 
 def write(rows: Iterable[Row], path: str) -> None:

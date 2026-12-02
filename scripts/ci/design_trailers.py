@@ -25,7 +25,8 @@ import tool_git  # noqa: E402
 import trailers  # noqa: E402
 
 DESIGN_TABLES = ("test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
-                 "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv")
+                 "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
+                 "test/resources/sleep-exceptions.tsv", "test/resources/synchronized-baseline.tsv")
 
 ROWS_SHOWN = 20  # a commit freezing a whole measure adds hundreds: the first ones, then a count
 

@@ -110,19 +110,20 @@ class ShellGateTest(unittest.TestCase):
         self.assertIn("0 shell tools frozen", self.assert_passes())
 
     def test_a_keep_needs_its_date_and_why_and_leaves_the_queue(self) -> None:
-        self.write({"test/resources/shell-keeps.tsv": "scripts/big\tlately\tshort\n"})
-        self.assert_refused("THE SHELL KEEPS REFUSED", "not `<path><TAB><added YYYY-MM-DD>")
+        self.write({"test/resources/shell-keeps.tsv": "keep\tscripts/big\tlately\tshort\n"})
+        self.assert_refused("THE SHELL KEEPS REFUSED", "keep scripts/big: its `added` column 'lately' is no YYYY-MM-DD date",
+                            "keep scripts/big: its why is under 40 characters")
         why = "git runs it before any Python venv exists, so it stays shell"
-        self.write({"test/resources/shell-keeps.tsv": f"scripts/big\t2026-11-28\t{why}\n"})
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{why}\n"})
         self.assert_passes()
         queue = self.gate("queue").stdout
         self.assertIn(f"KEEP scripts/big\t2026-11-28\t{why}", queue)
         self.assertNotIn("\nscripts/big\t", "\n" + queue)
 
     def test_a_keeps_why_takes_forty_characters(self) -> None:
-        self.write({"test/resources/shell-keeps.tsv": f"scripts/big\t2026-11-28\t{'w' * 39}\n"})
-        self.assert_refused("THE SHELL KEEPS REFUSED", "<why, 40+ characters>")
-        self.write({"test/resources/shell-keeps.tsv": f"scripts/big\t2026-11-28\t{'w' * 40}\n"})
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{'w' * 39}\n"})
+        self.assert_refused("THE SHELL KEEPS REFUSED", "its why is under 40 characters")
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{'w' * 40}\n"})
         self.assert_passes()
 
     def test_a_tool_named_as_a_self_test_is_held(self) -> None:
@@ -135,8 +136,8 @@ class ShellGateTest(unittest.TestCase):
 
     def test_a_keep_of_a_script_within_the_limits_is_stale(self) -> None:
         why = "git runs it before any Python venv exists, so it stays shell"
-        self.write({"test/resources/shell-keeps.tsv": f"scripts/small.sh\t2026-11-28\t{why}\n"})
-        self.assert_refused("scripts/small.sh is within every shell limit now (or gone): strike its keep")
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/small.sh\t2026-11-28\t{why}\n"})
+        self.assert_refused("keep scripts/small.sh: within its rule now (or gone): strike its row")
 
     def test_a_workflow_run_block_is_shell_held_to_its_own_line_limit(self) -> None:
         body = "".join(f"          echo line{i}\n" for i in range(16))

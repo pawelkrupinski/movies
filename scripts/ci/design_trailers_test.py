@@ -42,6 +42,16 @@ class DesignTrailersTest(ScratchRepositoryCase):
         self.assertNotIn("# new", out)
         self.assertNotIn("a.py", out)
 
+    def test_every_exception_table_a_design_trailer_admits_is_listed(self) -> None:
+        """The sleep exceptions and the no-synchronized baseline's `Design:` kinds take the trailer too (the one
+        exception model: every table's rows added under `Design:` reach the weekly list)."""
+        row = "sleep-use\ta/S.scala\t2026-12-02\tsleep adapter: the one blocking sleep the roots hand down\t1"
+        self.commit({"test/resources/sleep-exceptions.tsv": row + "\n", "test/resources/synchronized-baseline.tsv": "lock-use\ta/L.scala\t1\n"},
+                    f"tools: a sleep\n\nDesign: {REASON}\n{CO}")
+        out = self.report()
+        self.assertIn(f"  + sleep-exceptions.tsv: {row}\n", out)
+        self.assertIn("  + synchronized-baseline.tsv: lock-use\ta/L.scala\t1\n", out)
+
     def test_a_trailer_without_rows_is_listed_as_such(self) -> None:
         self.commit({"x.txt": "x\n"}, f"tools: an effect moved\n\nDesign: {REASON}\n{CO}")
         self.assertIn("  (no design row added)\n", self.report())

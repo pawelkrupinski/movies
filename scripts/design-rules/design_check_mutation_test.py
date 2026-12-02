@@ -50,7 +50,7 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "an exemption admits any rise": ("exemptions.py", "    if value > limit:", "    if False:"),
     "an exemption's fall goes unrecorded": ("exemptions.py", "    if value < limit:", "    if False:"),
     "a loosened limit needs no trailer": ("exemptions.py", "(after is None or after > before)", "False"),
-    "no reason lint": ("exemptions.py", 'out += [f"{kind} {key}: {p}" for p in coupling_reasons.reason_problems(name, why)]', "pass"),
+    "no reason lint": ("exemptions.py", 'out += [f"{kind} {key}: {p}" for p in reason(key, why)]', "pass"),
     "js state not read": ("../js-quality/facts.js", "if (name) written.add(name);", ";"),
     "js network not read": ("../js-quality/facts.js", "['network', ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'navigator.sendBeacon']],", ""),
     "js storage not read": ("../js-quality/facts.js", "['storage', ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie']],", ""),

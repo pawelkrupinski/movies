@@ -53,7 +53,7 @@ BY_PATTERN = (
                 "scripts/design-rules/exemptions.py")),
     ("shellgate", ("test/resources/shell-baseline.tsv", "test/resources/shell-keeps.tsv", ".github/workflows/*",
                    ".github/actions/*", "scripts/design-rules/shell_gate.py", "scripts/design-rules/shell_measure.py",
-                   "scripts/design-rules/workflow_runs.py",
+                   "scripts/design-rules/workflow_runs.py", "scripts/design-rules/exemptions.py",
                    "scripts/ci/baseline_ratchet.py", "test/resources/design-rules.tsv")),
     ("eslint", ("web/src/main/assets/js/*.js", "web/src/page/resources/*.js", "eslint.config.js", "eslint-rules/*.js",
                 "package.json", "package-lock.json", "page-tests-playwright/tests/*.ts",
