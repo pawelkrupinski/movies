@@ -138,7 +138,6 @@ mixed	web/src/main/scala/services/review/ReviewLabelsCli.scala:ReviewLabelsCli.r
 mixed	web/src/main/scala/services/review/ReviewQueueReport.scala:ReviewQueueReport.queued	3
 mixed	web/src/main/scala/services/review/TmdbPosterLookup.scala:TmdbPosterLookup.film	3
 mixed	web/src/main/scala/services/review/TmdbPosterLookup.scala:TmdbPosterLookup.read	3
-mixed	worker/src/main/scala/diagnostics/FilmwebDiff.scala:FilmwebDiff.compared	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.ask	7
 mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.ask#2	8
 mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.askFamily	4
@@ -351,7 +350,7 @@ clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSign
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
 clock-reads	worker/src/main/scala/diagnostics/ChainListEgress.scala:ChainListEgress.fetchFor	2
-clock-reads	worker/src/main/scala/diagnostics/FilmwebDiff.scala:FilmwebDiff.setUp	2
+clock-reads	worker/src/main/scala/diagnostics/FilmwebDiff.scala:FilmwebDiff.setUp	3
 clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 clock-reads	worker/src/main/scala/services/agreementasks/InlineFamilyAsks.scala:InlineFamilyAsks.apply	9
 clock-reads	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.withFilmDetails	4

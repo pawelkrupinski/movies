@@ -103,17 +103,24 @@ object TaskSettlement {
       case Success(Deferred(err, notBefore)) =>
         Settled.Release(err, Some(notBefore.fold(backoffUntil(task.attempts, now))(capped(_, now))), refundAttempt = true,
           Outcome.Deferred)
+      case Failure(exception) => failed(task, exception, maxAttempts, now)
+    }
+
+  /** A handler that threw `exception`: deferred when its host turned it back unsent, dropped when a retry would replay
+   *  it, else retried on the backoff. */
+  private def failed(task: Task, exception: Throwable, maxAttempts: TaskWorker.MaxAttempts, now: Instant): Settled =
+    exception match {
       // The task's host turned it back unsent -- its breaker open, or a pause (the 429 gate, a pace) past what the
       // caller waits for (`tools.HostWait`): deferred as `Deferred` is, to when the host takes requests again, its
       // attempt given back. Nothing was attempted, so nothing is owed a backoff.
-      case Failure(HostDownDeferrals.HostDown(open)) =>
+      case HostDownDeferrals.HostDown(open) =>
         Settled.Release(Some(open.getMessage), Some(capped(now.plusMillis(open.openForMs), now)), refundAttempt = true,
           Outcome.Deferred)
-      case Failure(exception) if TaskWorker.isDeterministic(exception) =>
+      case _ if TaskWorker.isDeterministic(exception) =>
         Settled.Complete(Outcome.Permanent, chained = false,
           Seq(s"Task ${task.taskType.name}/${task.dedupKey} failed permanently on attempt ${task.attempts} — " +
                s"dropping it without retry, a retry would replay it: ${exception.getMessage}"))
-      case Failure(exception) =>
+      case _ =>
         retry(task, Some(tools.FailureText.of(exception)), Outcome.Failed, maxAttempts, now,
           warnings = Seq(s"Task ${task.taskType.name}/${task.dedupKey} failed: ${exception.getMessage}"))
     }
