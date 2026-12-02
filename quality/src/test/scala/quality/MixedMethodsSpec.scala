@@ -58,6 +58,23 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.of(measured, Nil, threshold = 3) shouldBe empty
   }
 
+  "a task handed to an executor" should "make a mixed row only through the IO in its lambda, charged once; a pure task and its hand-over none" in {
+    val handed = "worker/src/main/scala/a/Handing.scala"
+    val text =
+      """package a
+        |
+        |final class Handing(pool: java.util.concurrent.Executor, stamps: Stamps) {
+        |  def pure(xs: Seq[Int]): Unit = if (xs.isEmpty) () else if (xs.size > 1) pool.execute(() => xs.sum) else pool.execute(() => xs.size)
+        |  def timed(xs: Seq[Int]): Unit = if (xs.isEmpty) () else if (xs.size > 1) pool.execute(() => stamps.now()) else ()
+        |}
+        |""".stripMargin
+    val measuredHanding = QualityReport.measure(Seq(QualityReport.SourceFile(handed, text)))
+    // the effect measure leaves the hand-over's own call (Executor#execute) out: the sites are the lambda's IO alone
+    val lambdaIo = MixedMethods.Site(handed, 5, "a.Handing#timed$$anonfun$1", "a.Stamps#now -> java.time.Clock#instant")
+    val found = MixedMethods.of(measuredHanding, Seq(lambdaIo), threshold = 3)
+    found.map(m => m.key -> m.site) shouldBe Seq(s"$handed:Handing.timed" -> lambdaIo)
+  }
+
   "the rows" should "hold the limit 0 and each mixed method at its cyclomatic complexity" in {
     MixedMethods.rows(mixed) shouldBe Seq("limit\tmixed\t0", s"mixed\t$path:MixedRefresher.each\t4", s"mixed\t$path:MixedRefresher.refresh\t3")
   }

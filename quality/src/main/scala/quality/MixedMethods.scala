@@ -17,7 +17,8 @@ package quality
  * `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, whatever its complexity. A monotonic read (`nanoTime`, a
  * stopwatch) measures a duration and is no such read; two reads on one line count once (a line's shortest path to IO is its site).
  * The unit is the CALL CHAIN ([[clockReads]]): the reads a method makes itself and through every method it calls, a read
- * reached twice counted once, one row at the chain's root.
+ * reached twice counted once, one row at the chain's root. A site records only the shortest path through its call (one
+ * implementation of a virtual call, not every override), so a chain's reads can be undercounted, never over.
  */
 object MixedMethods {
 
