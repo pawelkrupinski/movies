@@ -3,7 +3,9 @@ package services.config
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
+import java.util.concurrent.{CountDownLatch, CyclicBarrier, Executors, TimeUnit}
+
+import scala.util.{Success, Try}
 
 class MongoEnvOverrideStoreSpec extends AnyFlatSpec with Matchers {
 
@@ -30,5 +32,33 @@ class MongoEnvOverrideStoreSpec extends AnyFlatSpec with Matchers {
     store.set("KINOWO_A", "1"); store.set("KINOWO_B", "2")
     store.clear("KINOWO_A")
     store.all() shouldBe Map("KINOWO_B" -> "2")
+  }
+
+  "a refresh that read the collection before a flip" should "not overwrite the flip" in {
+    val readStarted = new CountDownLatch(1)
+    val flipDone    = new CountDownLatch(1)
+    val before      = Map("KINOWO_OLD" -> "1")
+    val documents = new OverrideDocuments {
+      private var reads = 0
+      def readAll(): Try[Map[String, String]] = {
+        reads += 1
+        // the boot's read answers at once; the second read is the refresh, taken before the flip is written
+        if (reads == 2) { readStarted.countDown(); flipDone.await(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
+        Success(before)
+      }
+      def put(key: String, value: String): Try[Unit] = Success(())
+      def remove(key: String): Try[Unit] = Success(())
+    }
+    val store = new MongoEnvOverrideStore(Seq(documents))
+    val pool  = Executors.newSingleThreadExecutor()
+    try {
+      val refreshed = pool.submit(new java.util.concurrent.Callable[Boolean] { def call(): Boolean = store.refresh() })
+      readStarted.await(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+      store.set("KINOWO_NEW", "on"); store.clear("KINOWO_OLD")
+      flipDone.countDown()
+      refreshed.get(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    } finally pool.shutdownNow()
+
+    store.all() shouldBe Map("KINOWO_NEW" -> "on")
   }
 }

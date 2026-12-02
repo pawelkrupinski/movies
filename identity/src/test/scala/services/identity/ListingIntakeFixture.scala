@@ -19,5 +19,5 @@ trait ListingIntakeFixture {
   /** The intake over `accepted` and `archive`, at most 3 rejections a venue, each listing it keeps handed to `published`. */
   protected def intakeOver(accepted: VersionedScrapeArchive, archive: ScrapeArchiveReader = new InMemoryScrapeArchiveRepository,
                            published: (Cinema, Seq[CinemaMovie]) => Unit = (_, _) => ()): IdentityListingIntake =
-    new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, clock, ListingIntakeMetrics.noop, published)
+    new IdentityListingIntake(accepted, archive, new services.identity.ScrapeLanding(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, ListingIntakeMetrics.noop), normalizer, clock, published)
 }

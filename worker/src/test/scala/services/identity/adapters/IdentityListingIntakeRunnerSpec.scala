@@ -27,8 +27,7 @@ class IdentityListingIntakeRunnerSpec extends AnyFlatSpec with Matchers {
   "a scrape that loses most of a venue's showtimes" should "be held back by the depth guard" in {
     val archive = new InMemoryScrapeArchiveRepository
     val ledger  = new InMemoryScrapeGuardLedger
-    val intake  = new IdentityListingIntake(new InMemoryScrapeArchiveRepository, archive, ledger, titleNormalizer, 3,
-      DepthGuardTime.clock, services.movies.ListingIntakeMetrics.noop)
+    val intake  = { val acc = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, archive, new services.identity.ScrapeLanding(acc, archive, ledger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, DepthGuardTime.clock) }
     val runner  = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned, archive)
     val board   = new Board(films(10))
     runner.run(board)
@@ -41,8 +40,7 @@ class IdentityListingIntakeRunnerSpec extends AnyFlatSpec with Matchers {
     "be held back by the depth guard (the control)" in {
     val archive = new InMemoryScrapeArchiveRepository
     val metrics = new services.movies.RecordingListingIntakeMetrics
-    val intake  = new IdentityListingIntake(new InMemoryScrapeArchiveRepository, archive, new InMemoryScrapeGuardLedger,
-      titleNormalizer, 3, DepthGuardTime.clock, metrics)
+    val intake  = { val acc = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, archive, new services.identity.ScrapeLanding(acc, archive, new InMemoryScrapeGuardLedger, titleNormalizer, 3, metrics), titleNormalizer, DepthGuardTime.clock) }
     archive.record(models.ScrapeAttempt(Multikino, None, DepthGuardTime.Now, listingComplete = true, films(10), error = None))
     intake.recordCinemaScrape(Multikino, films(1), listingIsComplete = true, sourceKey = None, viaFallback = false)
     intake.listingOf(Multikino).size shouldBe 10

@@ -44,8 +44,7 @@ class ListingReadBudgetIntegrationSpec extends AnyFlatSpec with Matchers with to
       // A quarter of the live venues hold an accepted listing, and so do five venues no longer live.
       val live = venues.take(40)
       (live.take(10) ++ venues.drop(55)).foreach(c => store(accepted, c, clock.instant(), 100))
-      val intake = new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, SingleCountryNormalizer.titleNormalizer,
-        3, clock, ListingIntakeMetrics.noop)
+      val intake = new IdentityListingIntake(accepted, archive, new services.identity.ScrapeLanding(accepted, archive, new InMemoryScrapeGuardLedger, SingleCountryNormalizer.titleNormalizer, 3, ListingIntakeMetrics.noop), SingleCountryNormalizer.titleNormalizer, clock)
 
       traffic.reset()
       val first = intake.projectedByVenue(live)

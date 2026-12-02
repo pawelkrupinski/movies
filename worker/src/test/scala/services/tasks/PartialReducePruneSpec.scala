@@ -55,8 +55,7 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
    *  `IdentityListingIntake.recordCinemaScrape`, which is where a withdrawal lives.
    *  `ChunkScrapeFlowSpec` stubs the publish out, which is exactly why it never saw this. */
   private def harness(scraper: FakeChunkedScraper): (IdentityListingIntake, ChunkScrapeHarness) = {
-    val intake = new IdentityListingIntake(new InMemoryScrapeArchiveRepository, new InMemoryScrapeArchiveRepository,
-      new InMemoryScrapeGuardLedger, titleNormalizer, 3, clock, ListingIntakeMetrics.noop)
+    val intake = { val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new InMemoryScrapeGuardLedger, titleNormalizer, 3, ListingIntakeMetrics.noop), titleNormalizer, clock) }
     val runner = new CinemaScrapeRunner(intake, tools.SpecClock.Pinned)
     (intake, new ChunkScrapeHarness(scraper, s => { runner.run(s); () }, clock, staleAfter = stale))
   }

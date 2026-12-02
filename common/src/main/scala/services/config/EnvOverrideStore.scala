@@ -56,45 +56,77 @@ class InMemoryEnvOverrideStore extends EnvOverrideStore {
  *  without waiting for the next refresh, and not at all on a failed one: the page
  *  showed a flip as applied that no other process ever read, and the next refresh
  *  quietly reverted it here too. */
-class MongoEnvOverrideStore(sharedDb: Option[MongoDatabase]) extends EnvOverrideStore with Logging {
-  import MongoEnvOverrideStore.*
-  private val coll: Option[MongoCollection[Document]] =
-    sharedDb.map(_.getCollection[Document]("env_overrides"))
+/** `backing`: the collection the overrides live in, or none (disabled: a store of this process alone). */
+class MongoEnvOverrideStore private[config] (backing: Seq[OverrideDocuments]) extends EnvOverrideStore with Logging {
+  def this(sharedDb: Option[MongoDatabase]) = this(sharedDb.toSeq.map(db => new MongoOverrideDocuments(db.getCollection[Document]("env_overrides"))))
 
-  // An immutable map swapped atomically: `set` / `clear` from concurrent request threads each apply to the latest
-  // map (a `cache = cache + ...` over a volatile read lost one of two racing flips).
-  private val cache = new java.util.concurrent.atomic.AtomicReference[Map[String, String]](Map.empty)
+  private val documents: Option[OverrideDocuments] = backing.headOption
+
+  import MongoEnvOverrideStore.State
+
+  // An immutable state swapped atomically: `set` / `clear` from concurrent request threads each apply to the latest
+  // state (a `cache = cache + ...` over a volatile read lost one of two racing flips), and every local flip is stamped
+  // with a sequence number so a refresh that read the collection BEFORE the flip does not wipe it out.
+  private val state = new java.util.concurrent.atomic.AtomicReference(State.empty)
   locally { refresh(); () }
 
-  def lookup(key: String): Option[String] = cache.get.get(key)
-  def all(): Map[String, String] = cache.get
+  def lookup(key: String): Option[String] = state.get.overrides.get(key)
+  def all(): Map[String, String] = state.get.overrides
 
-  def refresh(): Boolean = coll.forall { c =>
-    val read = Try(Await.result(c.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds))
+  def refresh(): Boolean = documents.forall { d =>
+    val startedAt = state.get.sequence
+    val read      = d.readAll()
     read.fold(
       e => logger.warn(s"EnvOverrideStore.refresh failed, the overrides kept as last read: ${e.getMessage}"),
-      docs => cache.set(docs.flatMap(decode).toMap))
+      stored => { state.updateAndGet(_.refreshedWith(stored, startedAt)); () })
     read.isSuccess
   }
 
   def set(key: String, value: String): Boolean =
-    stored(s"set($key)") { c =>
-      c.replaceOne(Filters.eq("_id", key), encode(key, value), ReplaceOptions().upsert(true)).toFuture()
-    } && { cache.updateAndGet(_ + (key -> value)); true }
+    stored(s"set($key)")(_.put(key, value)) && { state.updateAndGet(_.flipped(key, Some(value))); true }
 
   def clear(key: String): Boolean =
-    stored(s"clear($key)")(_.deleteOne(Filters.eq("_id", key)).toFuture()) && { cache.updateAndGet(_ - key); true }
+    stored(s"clear($key)")(_.remove(key)) && { state.updateAndGet(_.flipped(key, None)); true }
 
   /** Whether `write` reached the collection (trivially, with no collection to write to). */
-  private def stored(what: String)(write: MongoCollection[Document] => scala.concurrent.Future[?]): Boolean =
-    coll.forall { c =>
-      Try(Await.result(write(c), 10.seconds)).fold(
+  private def stored(what: String)(write: OverrideDocuments => Try[Unit]): Boolean =
+    documents.forall { d =>
+      write(d).fold(
         e => { logger.warn(s"EnvOverrideStore.$what failed, not applied: ${e.getMessage}"); false },
         _ => true)
     }
 }
 
+/** The collection the overrides live in: every one read, one written, one removed (each waiting up to 10s). */
+private[config] trait OverrideDocuments {
+  def readAll(): Try[Map[String, String]]
+  def put(key: String, value: String): Try[Unit]
+  def remove(key: String): Try[Unit]
+}
+
+private[config] final class MongoOverrideDocuments(coll: MongoCollection[Document]) extends OverrideDocuments {
+  import MongoEnvOverrideStore.{decode, encode}
+  def readAll(): Try[Map[String, String]] =
+    Try(Await.result(coll.find().batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)).map(_.flatMap(decode).toMap)
+  def put(key: String, value: String): Try[Unit] =
+    Try(Await.result(coll.replaceOne(Filters.eq("_id", key), encode(key, value), ReplaceOptions().upsert(true)).toFuture(), 10.seconds)).map(_ => ())
+  def remove(key: String): Try[Unit] =
+    Try(Await.result(coll.deleteOne(Filters.eq("_id", key)).toFuture(), 10.seconds)).map(_ => ())
+}
+
 object MongoEnvOverrideStore {
+  /** The cached overrides, how many local flips there have been, and the sequence number of each key's last one. A
+   *  refresh that began at sequence `s` keeps every flip numbered above `s`: the collection it read may not hold it. */
+  private[config] final case class State(overrides: Map[String, String], sequence: Long, flippedAt: Map[String, Long]) {
+    def flipped(key: String, value: Option[String]): State =
+      State(value.fold(overrides - key)(v => overrides + (key -> v)), sequence + 1, flippedAt + (key -> (sequence + 1)))
+    def refreshedWith(stored: Map[String, String], startedAt: Long): State = {
+      val kept = flippedAt.filter(_._2 > startedAt).keys
+      State(kept.foldLeft(stored)((m, k) => overrides.get(k).fold(m - k)(v => m + (k -> v))), sequence, flippedAt)
+    }
+  }
+  private[config] object State { val empty: State = State(Map.empty, 0L, Map.empty) }
+
   /** An override as stored: `{ _id: key, value }`. */
   private[config] def encode(key: String, value: String): Document = Document("_id" -> key, "value" -> value)
 

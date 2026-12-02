@@ -42,8 +42,7 @@ object IdentityListingsBench {
       MongoDatabaseName(database)), services.MongoRequirement.Required)
     val archive  = new MongoScrapeArchiveRepository(conn.database)
     val accepted = new MongoScrapeArchiveRepository(conn.database, IdentityListingIntake.Collection)
-    val intake   = new IdentityListingIntake(accepted, archive, new InMemoryScrapeGuardLedger, TitleNormalizer.forCountry(country),
-      maxRejections = 3, clock, services.movies.ListingIntakeMetrics.noop)
+    val intake   = new IdentityListingIntake(accepted, archive, new services.identity.ScrapeLanding(accepted, archive, new InMemoryScrapeGuardLedger, TitleNormalizer.forCountry(country), 3, services.movies.ListingIntakeMetrics.noop), TitleNormalizer.forCountry(country), clock)
     val live     = archive.contentStamps().keys.flatMap(Cinema.byDisplayName.get).toSeq
     val threads  = ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
     val memory   = ManagementFactory.getMemoryMXBean

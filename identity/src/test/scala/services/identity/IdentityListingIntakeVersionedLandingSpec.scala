@@ -55,7 +55,7 @@ class IdentityListingIntakeVersionedLandingSpec extends AnyFlatSpec with Matcher
 
   private def intake(accepted: InMemoryScrapeArchiveRepository, guards: ScrapeGuardLedger,
                      published: (Cinema, Seq[CinemaMovie]) => Unit = (_, _) => ()) =
-    new IdentityListingIntake(accepted, new InMemoryScrapeArchiveRepository, guards, normalizer, 3, clock, ListingIntakeMetrics.noop, published)
+    { val arch = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(accepted, arch, new services.identity.ScrapeLanding(accepted, arch, guards, normalizer, 3, ListingIntakeMetrics.noop), normalizer, clock, published) }
 
   "two thin scrapes of one venue, each read before either wrote" should "both count against the depth guard" in {
     val ledger   = new InMemoryScrapeGuardLedger

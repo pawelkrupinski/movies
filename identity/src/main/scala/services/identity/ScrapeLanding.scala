@@ -24,7 +24,7 @@ import tools.{GuardedWrite, Versioned, VersionedWrite}
  * the guard it would have filed. The other way round, a guard counted ahead of a listing never filed would accept a
  * degraded scrape one round early.
  */
-private[identity] final class ScrapeLanding(
+final class ScrapeLanding(
   accepted:      VersionedScrapeArchive,
   archive:       ScrapeArchiveReader,
   guards:        ScrapeGuardLedger,
@@ -88,7 +88,7 @@ private[identity] final class ScrapeLanding(
     }
 }
 
-private[identity] object ScrapeLanding {
+object ScrapeLanding {
   /** How many times a landing reads and decides again when a document moved under it, before leaving the scrape to the next. */
   val Attempts = 5
 

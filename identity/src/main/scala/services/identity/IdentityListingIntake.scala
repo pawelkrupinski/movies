@@ -5,7 +5,7 @@ import java.time.{Clock, LocalDateTime}
 import models.{Cinema, CinemaMovie, LeanListing, ListingKey, VenueClock}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{ListingIntake, ListingValuePool}
-import services.movies.{ScrapeGuardLedger, ListingIntakeMetrics, ScrapeSink}
+import services.movies.ScrapeSink
 import services.scrapes.{ScrapeArchiveReader, VersionedScrapeArchive}
 import services.titles.TitleNormalizer
 
@@ -18,21 +18,17 @@ import services.titles.TitleNormalizer
  * `accepted` keeps one listing per venue (`identity_listings`, the scrape archive's own rules and
  * shape). A venue with none yet — every venue, the first time a country is cut over — reads the
  * scrape archive's last listing (`archive`), which is what the old path last landed from.
- * `guards` is the landing's own ledger, so a country switched back and forth keeps one count.
+ * `landings` files each venue's scrape in its two documents (its guard ledger, one count however often a country is
+ * switched back and forth, and `accepted`), built where the intake is wired and handed in.
  */
 final class IdentityListingIntake(
   accepted:      VersionedScrapeArchive,
   archive:       ScrapeArchiveReader,
-  guards:        ScrapeGuardLedger,
+  landings:      ScrapeLanding,
   normalizer:    TitleNormalizer,
-  maxRejections: Int,
   clock:         Clock,
-  metrics:       ListingIntakeMetrics,
   published:     (Cinema, Seq[CinemaMovie]) => Unit = (_, _) => ()
 ) extends ScrapeSink with play.api.Logging {
-
-  // The venue's scrapes land in its two documents through [[ScrapeLanding]]: one venue's landing never waits for another's.
-  private val landings = new ScrapeLanding(accepted, archive, guards, normalizer, maxRejections, metrics)
 
   /** The listing `cinema` is taken to publish now. */
   def listingOf(cinema: Cinema): Seq[CinemaMovie] = landings.listingOf(cinema)

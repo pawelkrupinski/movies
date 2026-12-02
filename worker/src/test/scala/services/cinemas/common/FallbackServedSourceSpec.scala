@@ -35,8 +35,7 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
     DepthGuardTime.showtimes(1)))
 
   private def intakeOver(ledger: InMemoryScrapeGuardLedger) =
-    new IdentityListingIntake(new InMemoryScrapeArchiveRepository, new InMemoryScrapeArchiveRepository, ledger,
-      titleNormalizer, 3, DepthGuardTime.clock, ListingIntakeMetrics.noop)
+    { val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, ledger, titleNormalizer, 3, ListingIntakeMetrics.noop), titleNormalizer, DepthGuardTime.clock) }
 
   private def run(primary: CinemaScraper): Option[String] = {
     val ledger  = new InMemoryScrapeGuardLedger

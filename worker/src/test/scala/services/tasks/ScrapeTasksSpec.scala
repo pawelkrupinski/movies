@@ -36,9 +36,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
   // The production sink: the identity intake, which places nothing itself — so the venue's horizon
   // must come from the listing the runner fetched, not from what the sink wrote.
-  private def freshRunner() = new CinemaScrapeRunner(new services.identity.IdentityListingIntake(
-    new InMemoryScrapeArchiveRepository, new InMemoryScrapeArchiveRepository, new services.movies.InMemoryScrapeGuardLedger,
-    titleNormalizer, 3, specClock, services.movies.ListingIntakeMetrics.noop), specClock)
+  private def freshRunner() = new CinemaScrapeRunner({ val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, specClock) }, specClock)
 
   private def task(c: Cinema) =
     Task("id", TaskType.ScrapeCinema, ScrapeFreshnessPolicy.scrapeKey(c),
@@ -125,8 +123,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val nowLocal   = LocalDateTime.now(fixedClock.withZone(zone))
     val stocked = Seq(CinemaMovie(Movie("Coyote vs. Acme"), Multikino, posterUrl = None, filmUrl = None,
       synopsis = None, cast = Nil, director = Nil, showtimes = Seq(Showtime(nowLocal.plusDays(2), None))))
-    val intake = new services.identity.IdentityListingIntake(new InMemoryScrapeArchiveRepository, new InMemoryScrapeArchiveRepository,
-      new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, fixedClock, services.movies.ListingIntakeMetrics.noop)
+    val intake = { val acc = new InMemoryScrapeArchiveRepository; val arch = new InMemoryScrapeArchiveRepository; new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger, titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, fixedClock) }
     val runner = new CinemaScrapeRunner(intake, specClock)
     val freshness    = new InMemoryFreshnessStore
     val venueCadence = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))

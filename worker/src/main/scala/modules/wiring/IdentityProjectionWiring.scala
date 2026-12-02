@@ -32,8 +32,10 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
 
   // What each venue is taken to publish after every scrape reaches the identity model as its listings now.
   lazy val identityListingIntake: IdentityListingIntake =
-    new IdentityListingIntake(acceptedListings, scrapeArchive, scrapeGuardLedger, titleNormalizer,
-      ScrapeHealth.maxRejectionsFor(scrapeFreshness), clock, corpusMetrics,
+    new IdentityListingIntake(acceptedListings, scrapeArchive,
+      new services.identity.ScrapeLanding(acceptedListings, scrapeArchive, scrapeGuardLedger, titleNormalizer,
+        ScrapeHealth.maxRejectionsFor(scrapeFreshness), corpusMetrics),
+      titleNormalizer, clock,
       published = (cinema, films) =>
         identityModel.venueScraped(cinema.displayName, services.identity.ModelRead.corpus(Seq(cinema -> films), titleNormalizer)))
 
