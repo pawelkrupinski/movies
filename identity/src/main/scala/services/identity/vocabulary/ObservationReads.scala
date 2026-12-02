@@ -39,7 +39,7 @@ class ObservationReads {
    *  every key this thread reads meanwhile is that question's, and a change announced after `at` wakes it. */
   def asking[A](question: Question, at: Long)(body: => A): A = {
     forget(question)
-    keysOf.put(question, Asked(at, Set.empty))
+    keysOf.put(question, new Asked(at, Set.empty))
     val outer = asking.get
     asking.set(Some(question))
     try body finally asking.set(outer)
@@ -52,19 +52,27 @@ class ObservationReads {
     val question = asking.get
     if (question.isDefined) {
       val asked = keysOf.get(question.get)
-      if (asked == null || !asked.keys.contains(key)) filed(question.get, key)
+      if (asked == null || !asked.reads(key)) filed(question.get, key)
     }
   }
 
+  // No closure per filing: each holder's set swapped by compare-and-set, the maps' entries made by shared functions. A
+  // key's holder dropped once empty (forget) may have just been filed into: filed again into the one now in the map.
   private def filed(question: Question, key: String): Unit = {
-    val held = readers.compute(key, (named, was) => if (was == null) Readers(named, Set(question)) else was.and(question))
-    keysOf.compute(question, (_, asked) => if (asked == null) Asked(0L, Set(held.key)) else asked.copy(keys = asked.keys + held.key))
-    ()
+    var held = readers.computeIfAbsent(key, ObservationReads.NewReaders)
+    held.add(question)
+    while (readers.get(key) ne held) { held = readers.computeIfAbsent(key, ObservationReads.NewReaders); held.add(question) }
+    var asked = keysOf.get(question)
+    if (asked == null) { keysOf.putIfAbsent(question, new Asked(0L, Set.empty)); asked = keysOf.get(question) }
+    asked.add(held.key)
   }
 
   /** Drop what `question` read: it is being asked anew. */
   def forget(question: Question): Unit =
-    Option(keysOf.remove(question)).foreach(_.keys.foreach(key => readers.computeIfPresent(key, (_, held) => held.without(question))))
+    Option(keysOf.remove(question)).foreach(_.keys.foreach { key =>
+      val held = readers.get(key)
+      if (held != null) { held.remove(question); readers.computeIfPresent(key, ObservationReads.DropEmpty) }
+    })
 
   /** New content was filed (under the key the caller pairs it with), now: by the question this thread is asking, if it
    *  is asking one. */
@@ -118,14 +126,23 @@ class ObservationReads {
 object ObservationReads {
   /** The questions reading one key, under the one string of the key every question's [[Asked]] names: an immutable value,
    *  replaced whole. */
-  private final case class Readers(key: String, questions: Set[Question]) {
-    def and(question: Question): Readers = copy(questions = questions + question)
-    /** Without `question`; none (null, which drops the key from its map) once no question reads it. */
-    def without(question: Question): Readers = { val left = questions - question; if (left.isEmpty) null else copy(questions = left) }
+  private final class Readers(val key: String) {
+    private val held = new java.util.concurrent.atomic.AtomicReference[Set[Question]](Set.empty)
+    def questions: Set[Question] = held.get
+    def add(question: Question): Unit = { var was = held.get; while (!was(question) && !held.compareAndSet(was, was + question)) was = held.get }
+    def remove(question: Question): Unit = { var was = held.get; while (was(question) && !held.compareAndSet(was, was - question)) was = held.get }
   }
+  private val NewReaders: java.util.function.Function[String, Readers] = key => new Readers(key)
+  /** A key's holder dropped once no question reads it. */
+  private val DropEmpty: java.util.function.BiFunction[String, Readers, Readers] = (_, held) => if (held.questions.isEmpty) null else held
 
-  /** When a question began asking, and the keys it read. */
-  private final case class Asked(at: Long, keys: Set[String])
+  /** When a question began asking, and the keys it read: a set swapped by compare-and-set. */
+  private final class Asked(val at: Long, initial: Set[String]) {
+    private val held = new java.util.concurrent.atomic.AtomicReference[Set[String]](initial)
+    def keys: Set[String] = held.get
+    def reads(key: String): Boolean = held.get.contains(key)
+    def add(key: String): Unit = { var was = held.get; while (!was(key) && !held.compareAndSet(was, was + key)) was = held.get }
+  }
 
   /** A key's change: announced at `at` (the latest of several merged), its newest content filed by `newestFiler`'s own
    *  ask, when every announcement of it was `filed` by a question; a change anyone else announced wakes every reader.
