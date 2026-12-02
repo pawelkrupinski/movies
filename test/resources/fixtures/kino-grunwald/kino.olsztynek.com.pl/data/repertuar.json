@@ -1,0 +1,1667 @@
+{
+    "version": 1796162914045,
+    "updatedAt": "2026-12-01T22:08:34.045Z",
+    "cinema": {
+        "name": "Kino Grunwald",
+        "city": "Olsztynek",
+        "subtitle": "Twoje lokalne kino w sercu Olsztynka",
+        "address": "ul. Grunwaldzka 2, 11-015 Olsztynek",
+        "phone": "512 438 130",
+        "email": "",
+        "facebook": "https:\/\/www.facebook.com\/profile.php?id=100031806473561",
+        "reservationsEnabled": true,
+        "hallCapacity": 30,
+        "boxOfficeNote": "Kasa otwarta 30 min przed seansem (płatność kartą i gotówką). Prowadzimy bezpłatne rezerwacje imienne (odbiór biletów w kasie najpóźniej 20 minut przed seansem). Kino Grunwald zastrzega sobie prawo do zmiany repertuaru, odwołania seansu lub zmiany jego godziny.",
+        "scheduleNote": "Gramy od piątku do wtorku (środa i czwartek – kino nieczynne).",
+        "announcement": ""
+    },
+    "prices": [
+        {
+            "name": "Bilet normalny 2D",
+            "price": "20 zł",
+            "note": "Dorośli"
+        },
+        {
+            "name": "Bilet ulgowy 2D",
+            "price": "18 zł",
+            "note": "Uczniowie, studenci, seniorzy"
+        },
+        {
+            "name": "Bilet rodzinny 2D",
+            "price": "16 zł",
+            "note": "Grupa min. 3 osób z Kartą Dużej Rodziny"
+        },
+        {
+            "name": "Bilet normalny 3D",
+            "price": "25 zł",
+            "note": "Bilet 21 zł + okulary 4 zł"
+        },
+        {
+            "name": "Bilet ulgowy 3D",
+            "price": "23 zł",
+            "note": "Bilet 19 zł + okulary 4 zł"
+        },
+        {
+            "name": "Popcorn 150 g",
+            "price": "11 zł",
+            "note": "Karmelowy lub karmelowy z solą morską"
+        }
+    ],
+    "rules": {
+        "playDays": [
+            5,
+            6,
+            0,
+            1,
+            2
+        ],
+        "weekendDays": [
+            6,
+            0
+        ],
+        "weekendShiftMinutes": -60,
+        "weekdayLastHour": "19:00",
+        "weekendLastHour": "18:00",
+        "cleaningBreakMinutes": 15
+    },
+    "movies": [
+        {
+            "id": "m-hokus",
+            "title": "Hokus. Królestwo magii",
+            "distributor": "Disney",
+            "genre": "Animacja \/ Familijny \/ Fantasy",
+            "duration": 103,
+            "ageRating": "7+",
+            "version": "Dubbing PL",
+            "description": "Nieszablonowa nastolatka Billie odkrywa w sobie nadnaturalne zdolności i wraz z nadopiekuńczą mamą Alice wyrusza do ukrytej krainy czarownic Hokus, by odkryć rodzinne tajemnice mogące odmienić losy świata czarów.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/hokus.jpg",
+            "posterColor": "#2b2056",
+            "trailerUrl": "",
+            "status": "now_playing",
+            "premiereDate": "2026-12-04"
+        },
+        {
+            "id": "m-rocky",
+            "title": "Jestem Rocky",
+            "distributor": "Kino Świat",
+            "genre": "Biograficzny \/ Dramat",
+            "duration": 128,
+            "ageRating": "12+",
+            "version": "Napisy PL",
+            "description": "Prawdziwa historia młodego, nikomu nieznanego Sylvestra Stallone’a, który w latach 70. pisze scenariusz o skromnym bokserze i odmawia jego sprzedaży za fortunę, stawiając wszystko na jedną kartę, by samemu zagrać główną rolę.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/archiwum\/jestemrockie.jpeg",
+            "posterColor": "#63281d",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=sbZ2P-LFap8",
+            "status": "now_playing",
+            "premiereDate": "2026-12-04"
+        },
+        {
+            "id": "m-villas",
+            "title": "Violetta Villas. Matka, Diva, Legenda",
+            "distributor": "Kino Świat",
+            "genre": "Biograficzny \/ Dramat \/ Muzyczny",
+            "duration": 146,
+            "ageRating": "15+",
+            "version": "Polski",
+            "description": "Poruszająca opowieść o niezwykłej drodze Czesławy Gospodarek od skromnych początków na sceny Paryża i Las Vegas, cenie wielkiej sławy oraz trudnej relacji z synem Krzysztofem. W tytułowej roli Sandra Drzymalska.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/violettavillias.jpg",
+            "posterColor": "#5c1f4a",
+            "trailerUrl": "",
+            "status": "now_playing",
+            "premiereDate": "2026-12-11"
+        },
+        {
+            "id": "m-dune3",
+            "title": "Dune 3",
+            "distributor": "Warner Bros.",
+            "genre": "Sci-Fi \/ Thriller \/ Przygodowy",
+            "duration": 150,
+            "ageRating": "15+",
+            "version": "Napisy PL",
+            "description": "Prawie dwie dekady po wydarzeniach z drugiej części Paul Atryda sprawuje władzę jako potężny Imperator. Musi zmierzyć się z konsekwencjami świętej wojny, dawnymi wrogami i spiskiem, w którego centrum znajduje się Chani.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/archiwum\/dune3.jpeg",
+            "posterColor": "#7a4b1e",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=Lb5i9QmAenY",
+            "status": "now_playing",
+            "premiereDate": "2026-12-18"
+        },
+        {
+            "id": "m-avengers",
+            "title": "Avengers: Doomsday",
+            "distributor": "Disney",
+            "genre": "Akcja \/ Sci-Fi \/ Superbohaterski",
+            "duration": 165,
+            "ageRating": "12+",
+            "version": "Dubbing \/ Napisy PL",
+            "description": "Saga Multiversum wkracza w decydujący rozdział. Bohaterowie z trzech wszechświatów – Avengers, Fantastyczna Czwórka i X-Men – muszą zjednoczyć siły w starciu z potężnym Doctorem Doomem.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/avengers_doom.jpg",
+            "posterColor": "#153d34",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=5FzuCDfSTbw",
+            "status": "now_playing",
+            "premiereDate": "2026-12-18"
+        },
+        {
+            "id": "m-angry3",
+            "title": "Angry Birds 3",
+            "distributor": "Paramount Pictures",
+            "genre": "Animacja \/ Komedia \/ Familijny",
+            "duration": 96,
+            "ageRating": "7+",
+            "version": "Dubbing PL",
+            "description": "Red i jego zwariowana paczka wracają w nowej, pełnej humoru przygodzie! Tym razem Red mierzy się z najtrudniejszym wyzwaniem – ojcostwem, a ptaki znów muszą uratować swój świat.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/angrybird3.jpg",
+            "posterColor": "#8c1d18",
+            "trailerUrl": "",
+            "status": "now_playing",
+            "premiereDate": "2027-01-08"
+        },
+        {
+            "id": "m-jumanji",
+            "title": "Jumanji: Wielka ucieczka",
+            "distributor": "UIP",
+            "genre": "Przygodowy \/ Akcja \/ Komedia",
+            "duration": 121,
+            "ageRating": "12+",
+            "version": "Dubbing \/ Napisy PL",
+            "description": "Tym razem role się odwracają – niebezpieczna gra Jumanji wydostaje się do prawdziwego świata, zamieniając codzienność bohaterów w pełną chaosu dżunglę. Ekipa musi ponownie połączyć siły, aby ocalić świat. Premiera w Polsce: 25 grudnia 2026.",
+            "poster": ".\/assets\/jumanji-plakat.jpg",
+            "posterColor": "#1d4d2b",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=5ihAVpn73tc",
+            "status": "coming_soon",
+            "premiereDate": "2026-12-11"
+        },
+        {
+            "id": "m-asterix",
+            "title": "Asteriks i Obeliks: Królestwo Nubii",
+            "distributor": "Kino Świat",
+            "genre": "Animacja \/ Przygodowy \/ Familijny",
+            "duration": 86,
+            "ageRating": "b.o.",
+            "version": "Dubbing PL",
+            "description": "Kiedy eliksir młodości przypadkiem zamienia mieszkańców galijskiej wioski w bezbronne bobasy, Asteriks i Obeliks ruszają w szaloną podróż do dalekiej Nubii po nasiona baobabu potrzebne do przygotowania antidotum.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/Asterix.jpg",
+            "posterColor": "#1e5938",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=jYBk4WSeWns",
+            "status": "coming_soon",
+            "premiereDate": "2027-01-15"
+        },
+        {
+            "id": "m-kotprot",
+            "title": "Kot Prot",
+            "distributor": "Warner Bros.",
+            "genre": "Animacja \/ Przygodowy \/ Familijny",
+            "duration": 107,
+            "ageRating": "b.o.",
+            "version": "Dubbing PL",
+            "description": "Pełnometrażowa animacja na podstawie klasyki Dr. Seussa. Uwielbiający psoty i chaos Kot Prot podejmuje się trudnego zadania rozweselenia rodzeństwa Gabby i Sebastiana po przeprowadzce do nowego miasta.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/kot_prot.jpg",
+            "posterColor": "#1d3d6b",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=rBanEhDt2CY",
+            "status": "now_playing",
+            "premiereDate": "2026-11-27"
+        },
+        {
+            "id": "m-rewolucja",
+            "title": "Nasza Rewolucja",
+            "distributor": "Next Film",
+            "genre": "Biograficzny \/ Dramat",
+            "duration": 125,
+            "ageRating": "15+",
+            "version": "Polski",
+            "description": "Oparta na faktach historia burzliwego związku Jacka i Grażyny Kuroniów w latach 70. i 80. w Polsce – ich bezgranicznej miłości, walki o wolność i ceny za działalność opozycyjną. W rolach głównych Arkadiusz Jakubik i Magdalena Popławska.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/naszarewolucja.jpg",
+            "posterColor": "#4f2626",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=k7snCFqtSQ8",
+            "status": "now_playing",
+            "premiereDate": "2026-11-27"
+        },
+        {
+            "id": "m-igrzyska",
+            "title": "Igrzyska śmierci. Wschód słońca w dniu dożynek",
+            "distributor": "Forum Film",
+            "genre": "Sci-Fi \/ Akcja \/ Przygodowy",
+            "duration": 158,
+            "ageRating": "12+",
+            "version": "Napisy \/ Dubbing PL",
+            "description": "24 lata przed wydarzeniami z pierwszych „Igrzysk śmierci”. W dniu dożynek 50. Głodowych Igrzysk na arenę trafia dwukrotnie więcej trybutów, a wśród nich 16-letni Haymitch Abernathy, którego losy na zawsze zmienią Panem.",
+            "poster": "https:\/\/kino.olsztynek.com.pl\/images\/igrzyska_smierci2026.jpg",
+            "posterColor": "#755116",
+            "trailerUrl": "https:\/\/www.youtube.com\/watch?v=H0wr3Bgyv70",
+            "status": "now_playing",
+            "premiereDate": "2026-11-27"
+        },
+        {
+            "id": "m-narzeczony-2",
+            "title": "Narzeczony na niby 2",
+            "distributor": "Mówi Serwis",
+            "genre": "Komedia romantyczna",
+            "duration": 108,
+            "ageRating": "15+",
+            "version": "PL",
+            "description": "Kontynuacja przebojowej komedii romantycznej. Po 8 latach związku Karina i Szymon przechodzą poważny kryzys, a w powietrzu wisi rozwód. Tymczasem siostra Szymona, Olka, próbuje ratować swój dworek ze schroniskiem dla zwierząt, tonąc w drobnych maskaradach z pomocą niezastąpionej Kariny. Premiera: 15.01.2027.",
+            "poster": ".\/assets\/poster-narzeczony2.jpg",
+            "posterColor": "#7a2e4d",
+            "trailerUrl": "",
+            "status": "coming_soon",
+            "premiereDate": "2027-01-15"
+        },
+        {
+            "id": "m-dziki-wschod",
+            "title": "Dziki, dziki wschód",
+            "distributor": "Warner Bros.",
+            "genre": "Thriller \/ Dramat",
+            "duration": 110,
+            "ageRating": "15+",
+            "version": "PL",
+            "description": "Zima 1943 roku. Do odciętego od świata miasteczka Małe Zalesie przybywa tajemniczy urzędnik z Berlina. Jego obecność burzy spokój mieszkańców, a pogłoski o ukrytym złocie zacierają granicę między prawdą a kłamstwem. Reżyseria: Jan Holoubek. Premiera: 08.01.2027.",
+            "poster": ".\/assets\/poster-dziki-wschod.jpg",
+            "posterColor": "#2a333d",
+            "trailerUrl": "",
+            "status": "coming_soon",
+            "premiereDate": "2027-01-08"
+        },
+        {
+            "id": "m-przez-sciane",
+            "title": "Przez ścianę",
+            "distributor": "Kino Świat",
+            "genre": "Dramat historyczny",
+            "duration": 110,
+            "ageRating": "15+",
+            "version": "PL",
+            "description": "Oparta na faktach poruszająca historia miłosna rozgrywająca się na przełomie lat 40. i 50. w warszawskim więzieniu przy ul. Rakowieckiej. Dwoje nieznajomych nawiązuje kontakt przez ścianę kodem Morse'a i zakochuje się w sobie mimo murów. Zdobywca Złotych Lwów w Gdyni. Premiera: 01.01.2027.",
+            "poster": ".\/assets\/poster-przez-sciane-pl.jpg",
+            "posterColor": "#42332a",
+            "trailerUrl": "",
+            "status": "now_playing",
+            "premiereDate": "2027-01-01"
+        },
+        {
+            "id": "m-pucio-zima",
+            "title": "Pucio i zima",
+            "distributor": "Młode Horyzonty",
+            "genre": "Animacja \/ Familijny",
+            "duration": 45,
+            "ageRating": "b.o.",
+            "version": "PL",
+            "description": "Trzecia kinowa odsłona przygód uwielbianego przez najmłodszych Pucia. Pierwsze kroki na lodowisku, list do Mikołaja, dokarmianie ptaków i zimowe zabawy w ciepłym, spokojnym klimacie idealnym na pierwszą wizytę w kinie. Premiera: 15.01.2027.",
+            "poster": ".\/assets\/poster-pucio-zima.jpg",
+            "posterColor": "#26547c",
+            "trailerUrl": "",
+            "status": "coming_soon",
+            "premiereDate": "2027-01-15"
+        },
+        {
+            "id": "m-epoka-lodowcowa-6",
+            "title": "Epoka lodowcowa: Punkt wrzenia",
+            "distributor": "Disney",
+            "genre": "Animacja \/ Przygodowy",
+            "duration": 95,
+            "ageRating": "b.o.",
+            "version": "Dubbing PL",
+            "description": "Szósta główna odsłona kultowej serii animowanej! Nowa, pełna humoru i przygód wyprawa ulubionych prehistorycznych bohaterów – Mańka, Sida, Diego i Scrata. Premiera: 29.01.2027.",
+            "poster": ".\/assets\/poster-epoka6.png",
+            "posterColor": "#1f5b78",
+            "trailerUrl": "",
+            "status": "coming_soon",
+            "premiereDate": "2027-01-29"
+        },
+        {
+            "id": "m-gatto",
+            "title": "Gatto",
+            "distributor": "Disney",
+            "genre": "Animacja \/ Familijny",
+            "duration": 100,
+            "ageRating": "b.o.",
+            "version": "Dubbing PL",
+            "description": "Nowa animacja wytwórni Pixar osadzona w malowniczej Wenecji. Czarny kot dachowiec Nero, który wykorzystał już osiem ze swoich dziewięciu żyć, musi uciekać przed kocią mafią i odkrywa prawdziwy sens przyjaźni. Premiera: 05.03.2027.",
+            "poster": ".\/assets\/poster-gatto.jpg",
+            "posterColor": "#23395d",
+            "trailerUrl": "",
+            "status": "coming_soon",
+            "premiereDate": "2027-03-05"
+        },
+        {
+            "id": "m-1796162576531",
+            "title": "Warsztaty Świętego Mikołaja",
+            "distributor": "Vivarto",
+            "genre": "",
+            "duration": 105,
+            "ageRating": "b.o.",
+            "version": "Polski",
+            "status": "now_playing",
+            "poster": "data:image\/jpeg;base64,\/9j\/4AAQSkZJRgABAQAAAQABAAD\/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj\/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj\/wAARCAJcAaQDASIAAhEBAxEB\/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL\/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6\/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL\/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6\/9oADAMBAAIRAxEAPwDLX5d3T5hip5JLq9khR2ed1URxr1IHYCowtTQM8MqywuySKcqynBBr7h9z5RFcqVO1gRt46YNIFqwwLEsxyWOcnk0BOPai4WIQDjbuOOuKMZPrUwT2p6oTnGOO1FwSuQKuPmGMg9DS7D6VLtzThH0GaLjIduB1o281Ls4zTtgAGBSuDIipwC2SOgzSbATUuBShc89KATItgz0pdvtxUgHB7VPZi388fa\/N8jBz5RG7OOOtJuwXKoXFKFNSbSeaXaDTFcj2n1pSMnJPJ61IVH8OSPel2g4pBciwcd8UYqQLyeaNv6UXGR7fel21as7drmcQxhS7A4J7Y7\/pV9dBuDKkZkiDtv4JPBT7wqZVIx3Got7GMo2sCCQR0NBGSc8mtseH7gz+SZIxNvEewg9Su4dvSo5dFuIXtASuLhisZ57dzUqrB7MfJJdDIwKMVuf8I7diISSbEU7uue3UfpSy+HLyGR0l2qyAMecjBOO30J+lHtodx8kuxhbfakwK3V8PXTFxE8T7ZDEeo+Yckcj3pJNEuBdJaMIkdYPNLcgFc8Emj20O4ckuxh7emKCuO1bsnhy7jbaxXJCEbQTkP0xQPDl2WZVaNiFZu44BwaPbQ7h7OXYwQBkZHFBxk4HFbI0SRo1ZJYmzGJeM\/dJIB\/Q1FPpM0NkblmUoNucZyNwyM\/lTVWL6icJGXijAqQLk4AJNOlieJykqMjjswwau\/Qiz3IcCjjHTnNPxTlO0MMD5hjkdPpTFcW7kjlm3wwrCu0DYpJHHU8+tQ4qT6UYpJW0G2Rkeoo4xjH4+tSAZ6UlMVyPaKNg96mOGAwoGBjjvSYPQdPSgLkOzjrxSFPpVhV3NgkDJ7nAFOniEczorpIFPDJ0P0pXGVdlOCc9RU20cdDSkbsDAGBjIp3Fcr7KXZVqRVZh5SbRgZGc8jqaZsz2ouFyvtpwjJ6Zq2iRiN96sZD93BwB9fWmqvPBxSuwuQNCV2k4+YZGDmiDbHKrMu9QeVzjI7j8amC8gcc0PEyuVI5BxR0sO7vchbIZtgKqTkDPSirsVtJJGCpiA6fMQDRRdDuxmlWM2sapFahwsknVm7ACq88L2t1JC4HmRuUP1HFdV4AtUN+bx7iNWj+XyifnOcfN9KzvGNsbXxLqKFRh33g47EA5FYRq3quHkbyp2pKfmYi\/Kdw4IPFK0ZCb8qQegzz+VLs4GCffilVCQSAcDvXQc9xm3APHTrVuymtoYrgXFsZ3dNsbeYV8s+uO9V1ztKg4B6igr+tS1dWY07DdvNC8MDjjOeRmpFyCOT705UBYAEZJwCaYrhNh183cA7MSUC4AHqKh7HoKnlQq5VuCpxgHNPtZmtZ45lSKQoc7ZF3KfqKXTQd7lbaM\/yqRWXyjHsTO7duxyOOmfSlb5myQBnJ4GBRhQuCDvz1z\/AEoFcSGLzX27lXgnLHApoGe1SBCegpSh4xkcd6dybke0g4\/lT3RVClWJ45yOh9Kk2MQMkYFJt9c+1K4Drm3lt5FWZNrOocYIPB6dKYPldSnUEYPXmngBiAeAeMml+QyBtqhc\/dJJGKWuwXRHKxkcs+MkknA7mppFNw0kkUIRABuVMkL2z7U1gCxKqFBPAHQU9DIkb7WZVfggfxUeg0+5CgZH3LlWB6g4IqQvMpDb3BbJznk560\/gKMDDg\/ez1poUkknvQ1fcV7DmlmkdnViuACQGx2xn60x5JiQXkckZIyxyPenbMgetSQbY5Y3dQ4VslWGQRSslsirsY1xIdvzycDBy55pvmznP75+OfvGnlAWYqMDOQPamlaLK2wczGebKc5kkwSSRuPOetDySu+TK5JXbknqPT6VNJHGFGxyxIBPGMe1M28g4oVuwXY0XFwCMTyAjGDvPGOn5UqXEgOXklYdMbyKkaNHcCPKqR\/Ge\/eoyMgDgYH50WXYXM0QmSU8GRyAuz7x6elS7JZLZmNxu5y8eTnA7+lG0kYHenOzEFDgLnOMCnbsgUiquVYMjYIORVrVL+61S4FxeyeZKFCbsAcCo9nPHWgoFJGRj1osr3FzaWIFVQQSMjuM4oKgkkDA+tTBeRn9aka0mW3SdonEDsVV8cMR1Ap8yW4rtlQKOc5PpS7OAccHpU4QBSec+lKybfTpnrTFcr7PXIH0oKCrLZYAEnC8AelCpk4AGaBcwtvbRNZXEr3MccqY2wspJkz6HpVbZ0x1q1syR7U7YMAYB96S0HzXKgGGHA\/GntC6gM6kbhuX3H+c1b8tBgk9KBHGe+RRcLlLZn2pxjx3z9KvQxW5k\/fM4TB+4MnOOKh2jPHSkncT0IzHGIUKs3mZO4EcAexpNmBmp9gAHOT3HpRsFMVyDZ7UbTjpVkL2oKLgY696BohMDLJslUqfT2oa3cQiUKTFnaGA4BqxgFSeA3r\/9auu0W0S58JXFsQGZ1d1\/3lyQf0rKrU9mkzajS9o2r+ZwjJg460VYAOOKK1Mrmfq9ne2mnvNtkiOQoOcHPtW1rMj31jpdzMczmDy3J6naeM\/nXP8AiDxbFqjxWVnBLGhwXMxG7d6DHvWsgZ4o9\/3lXBrzKNb22I5l2PZr01Swll3IEiXgvnb6DrTVjdQWXIC9xVxUA6jPt60rICgULjHUjvXpXPH1M\/Z0z0pwQHccH29quwWUlxKI4VLyEE7QOTUXlsPlCnNO6ega7kCx808QHrzU4jygG0Bh1bPWtBLCQ6U16D8qyeXjHJ461EppWuVGLkZX2cEjYGHAzn1qw0EZgjVYisikln3Z3enHanrk4yKepJ7GhsaIEtRn5sAetKLZSMgf4VPuPTBzUqznaqnPlhtwTtSbdtBq3UgWFEHBB9iOtNMII7c+lX725jlea5ZYoUA3ELwFFcZf+Jp7u+\/s7w\/aSXd4xxhBnHbJ7Ae5rCriY0Y3mb0cPOtK0EdLcpHFYiWe5iQK+0IxwQPXNc\/e6\/o1sxU3bTydkt0LE1PbeBGuZln8Z62qyHn7LFIWx9SP6V32j6L4d02JE0yKPCEgSRquX\/4Eck8V41XN6rbVNHtUsmpJL2jPO7XUb26jd7Pw5rMsWPviAnj16VYsNUtriR7do5ILv\/nlcKUdfwPWvXIdVhsUIw7MecmU4A\/lWT4jh0PxdZ\/ZdVjeC6DEwXkX+sjI6YPceo9KinmdeLvPVFVcqote4jhwhzg\/XmpidwjVkUKnBIHJ+tQJa3ul6g+l6rteZV3w3C\/duI+zfUdxV3y69+lXjXgpo+erUJUZ8kiErvkcxIQvXA5wKla2aO3hnbYUkJwA2Tx6jtT0R1BKMV\/hOD69qFhx8zglc9jitG2ZpIr8HoAKXbx7VM0YViMggdwc0h6YxQmPlISOemKAvNSAc1JHGjBy8mwquQMZ3H09qHKw1G5XwCeRQUGOMAVektoFsIpkukedmIeDaQU\/GquB3zmkpX2G4WItnXvgZOKcjMkciLjbIADx6HPXtT+MHrmnhiY\/LJG3Oenf607k2KuykMeferWwYPrTSop3YrIrFCAKayFnO48nnJq7HC00ioi5ZuMCo54zHIyN1HFNO7sLl0uUyp9c1KJp3jSAysIVbcqE\/Kp9cVJDHvlVMqpY4yxwB9aVk8uV0O07TgkHI\/Ci6bsFmVwh56U5IGyRjBAyc1OpUZ+UNkYH+NPUDNO5DRCF+XaVBBOaEh\/CrS\/c24HXOcc07Zx0ouTexWEXU8cfrRs9qtbPal2YoFzFaNSrBlIBHIJpWiIJBwe\/BqzsHHFKUHpigXMVRHjtThETnAyB1I7VZ2DFLsxnr9KQ1IqCPnpUgtyFJYEL0zjPPpV9oAjwxzxNF3ZscsD3weKY0a+Ywj3bM\/Lnrj396lSuMo+VSNFz0q8YsHFDQkY5zwDxTuNGf5dd54atnjsbVcYIG459+a5izgjMy+ef3f3seuO1dxokiz8E4Uj5fYYrjxk7Rsenl9NczkzgdX0p7XU7mLciKHJXceoPIorc1DU7u2vJYJ4reVo2KhnTJxniinGpUsjOVOjzPU4Tx7odrY300ttEkTM6uuOmCM4rvvAthY6z4Zh+2wfMrHDZww46ZFch8QEhh00s0skkjyqNzHnrngfhis6PWdV0zT4reyl8gviRl2jpk8A\/TmvKxE1TmnHTQ9qlT\/ctT1V2d54n0bSdNts208puWI2xlg3Hqa5gIPwqtowknjEszSNI3yENyevqea6PxBaLbX6+WipG8SOAOBnGD+or08LUbgubqeLiIJybgrJE3ge387xDCN6x4VmyenFUvEFgbLXLyEfdEhZSO4PP9aq3FybHSryaOXypmAjVv7gY9aW2y8cfnPJMRGFDlvmPHBJ\/pVXft3r0G4L6un5jILWWeQRwxl3IOFA5OK0prwR6YNJhjLuAJZnHRCTkD61DbRzbwYQ4bsVz\/OsuDXdS0rxBqNja28crylSWkGTGQvU1OJqctvUvC001K\/YsrbHdgjH1q9pHmWt8jRbcufLOVB4PBow74aVt0h5ZvU1d0iHzL+H2O4\/hW053g7mFOnaSS7jvF1r\/AMTKN8bVkjByB6cVhiA7XwA2MHPpXYeL3RmtIdo8xEO4+mTxXPbQrcc49OlZ4ebdNF4inao0jyj4k648V7DpVqcysQNo\/iY\/0FWLOZ9FsEsLGNYmwTcTA\/NK45OTnp7flXD6ndG7+I91cvltkjMMDOMGu2mkVpC0g+bdzjPQ9OD16\/SvDxVR1ajufRYGEaVJWLaXlxNLuuZCHHbPQ+\/T8xmty21cxsIwCpDYUA9P0\/ziuNuJlidXJMix9DnP4euOP\/1VPca5GEDojh3wRITnJx1\/\/X61w3seg\/eOuudclhbDHJB5+br61saFqUFzcR4JI6kA4wc815NNfPLIUQHuDnuD\/n2rrdGmysCRIIUUAZOc56HJ6dQah3NI6LU9B+JNtI\/hIalp8TTXOlyCZQhGRGeHzntjsKy1jdreCZozGJ4xIAewPat\/SNT0+UHS9SuYkiu4mt5EDjJ3DGB+B61ydjdT+H5Z\/DF+RLFBPtjlccqMcEexGMivTy7EOnLkezPGzLCqouZdC6q5BViMAEjNNIOP1qfKnJxx7UHYSAueTxX0Nz5zlKpFN25zxkCtHUrI2VyYpCD8oYN2IIqg3t0ojJNXRXI4uzIxz1OKQrnGCDmnkZ7Va0+zF1OBI4jiz80h4A9vrTbSVxqN9CgV60mMZzXdabo+gmbZI080ueFZwoP5flVrUfBtrJCbjRZnWRBuCOdwOPSuV42Cdnob\/VpNXR56SzIATlV6e1IM9KsOuXYt97POfXPNN2gdq607nK0yPJHFBVgMntUxYmJUAXCknp1NOhiaaRUGNxOBk45ouTY6DwNawXNxcqxHnbcIW9O9W4fD8dlqlx9vY+Ux2qTwGDdaxLaGfT0eZJEim+7gnpU8nje9t4XS\/WAkD5AGD7vfFeViJz9o+R3TPXw1CLprnVmhbzQpGvJR5UVtAGOxpGwCPX1NQSeH1Zitte2crL1G5k\/mMfrUCaxBPGLm5aW5kZiVUOeSfQVt295ZIjNJGsKhA7FlOR6Aj8\/yqJYyrHRdClgKTuYF3plzacywnZ2dfmU\/iKqDb2rr\/wC2pILRZU8lLVlLyhsAqueG54xkj860J7yze1Rp7CC7tT8srogEsfvwP5VpDMn9uJz1Mr\/kkcIq7sALk+gq3Y2VxeOY7SF5GAyQvpXRWeipb6nBdWsgl098kPkHbx91vesaO5uNMvrj7DO0eSU3Ieq5rvjXVW6p72PLqUHSs6ncpBNpIK4PQ5FLsFTxoHDlmG7sDnLH2qWzi33cKFergEfjW\/NZPyOZK7supVaMYXgDIo2D0rb8SWvlamzKoCyqHGBWTj2qadTnipDqwdObg+g63EGyUTI7OVxHtOAD71Gse5sAc+nrTwMnOOtav2KKPU4ogCE8sOQT1NTKSiXTg6jVu6JfEsI8mxlz82woRj0rDVWxtBwCa6TWpXOnoJkHltLlTjkYH\/1\/0rBVWMbOEYovBOOBWWHl7mp1YqNqtiLyzk5NPSEkZAJGcVLahXuIwy5Ut09as6szabcSG2z5SjzkB+nr7cirnU5XYinDmXN0I7mwdBCIkdg6Bjx371Qsdd\/s7xIdOvH2LsUxn3PVc+tTad470+8YxTSmGQcAv91umcH8a4bxHML\/AMcwGJllgEkbHaTtO3nkj8a86piHOKie1h8NGnJzT6Hq+raYup3QuoJ41DqNwc4INFc6z4PU\/nRXUsPNLSRxPE029Y\/ieU3viGXVY40u8ySxcbxwG65OPU8flXpNh4ROp6dp9y18VWSMF0PHBA4z9K8d+x3FtPv2fu0G7I6HPfNe22Ov2S6faQQ3VurNbeZGHkChtijIGe\/FeTStN81ToexK\/s+Xuad1LYWlv\/Z6KhaJlct\/EOepPvU11dWOsTCQSH7HbW3Mq\/w9yfcCvO18SXluJ757ZbmK7hVSuAfJ69OuD65roPAmuaRp\/hiO4urhEfZJE8W7J4JBwOvQ\/rXTGumtNzldFST7aGl4g8NyN4bvbqC8tpYViMilerY5\/CqeneIdMGn2li1j52peWAzlSqr757muR1YX+nW8i2010lhIhUgkgEE9x2rsvDmkW9zpdrfLMolkQbywPQcVKnOpV97Sw+WEaDUFfUZceK7rQk33fkTWRIUIsmJlJ9sciq2mobyWXW0kjMV+xIj\/AI0weN34VZ1fTbC\/QwlxcRA43DjBzzVT4bWCXWp6hpoZ1tY5SVPXGB3rSpenNTbvFsyozc6cqVtTVOzJCnqBy3anCee0tLi\/t4jIsCEtzjtXWppml6faTXV4wkxuAEzYU49K8+8T3d\/ollFc2UsMlndBo3O4Mo7g81rUxUXB8pnSw0ozjzE+m6jcapbfbLv\/AFkx3AZ+6Owq9dwSWzFJl2vjOCQeCOKj0C50iDwfaahqJjVyW3KHwWbPI21T13UXl0q5v4YFidISY0+gOM\/lVYeonFR7CxdJqo5d2fPc8E9pquq6iyMvkyrGwbjIcn\/CukWbz7eJi2ZAmHXPOD0rB8UXjaxGs5MiNsCzJvO1iDkHH+NPSzkurS0liZmkVVO9jjtivHqx5ZuXc9vDybgom6zMsMgLKvmkHk8jAPb8aqQ3dok6xH95KWA+Rdw59e1U4tOOn65PDcKC08ayLz1BGODXoSw6BoUENreo0VzJwpGBz+NcVSolsj1KNJSV5PQda+Gr+SymuolgGyM7S544HepPCvh7V7iWKbUzEbfvGu7bg\/StHw3dXdwbvS7VQyzxsyhvp056Zrd0nw9qp8Uyaqb6JtGkXKW4B3of7vouDmuGpWmrpux3KFNO1jzDxBoVz4c8VXUMZWGBpBcQjJYBW7A9cda6LxldMtxpWoOwP2u3CM2MZdP\/AK1b\/wAZXt5xpciopNu3lSSY\/vchSfw5+tcp43huJvAlg8MTzXFtfhQsS7iVZWB4Ge4FdeFm2lJHl4mFk4s67SZje6fDOnO9MnH61etE33ESAZJYVD8HrK8Xw+i3tu8dxsdBG4ww3E44q5bSNZXDSmJmeLJKgZIx1r6ynVvCz3SPkp0bTVurNXxkiB7FgfnMRBHtnj+tYtzZ+XY2twCSJdwbPYiozq0uuE304xuO2NP7qdh\/OprjU0mQWEJ3R2+Cx29WIpUptQj5mlaF5z8il2IwOe57VZSeSGRLWwiNxPctgMVOzb6H0rC1PxBbacXARZZFIA54B75FZ0PjW6hv\/tKhG2KfKU\/dibHXjqfrXW6UpK6R50sQqbtY9RuPC+oSwXLw3drDcSxYRst8rY4JPqP6VpeHl1PTJ47a\/TCLnDBt2R0GT+FeJP4r1KW5mlmuJC8x3vJuI7jpj6V3HgXxBq90sj+W08SffkMgyAASc\/8AfQ\/KuOtgpxheTTNKeYJzsosk1bY+q3jRHKGViM\/WqmPSuoB0nWJZIAVtrs5KsqkKT7iq3ibThZvatFHtEke0gDqy9f0q4VkrQasy3DnTnFlC4sUTTbGcAhpt24k8deP0qlEPnTJC4PXFal\/qdtdWFvZWxy1scSf7LYHFUTH9wKytv9D056H0NaU5c0bvzFWjyTsvI57VNS2yXCzrIsqHIb2rk5b5FaS4uC\/lqpJLN1rs\/ifqNhGI4LaHzJol2SSD7n\/1zXlUCXOo3T+c\/wDosXIiAwCT0zXl1sRGlofRYbDTr7HVaN4khjuGl8lmZcLHuPHPoOldPcXsWoFLFbjfNu86fbxtHoxrzcxytz5Q2rg5Xgj3ro7XTC2lzG3naNJOJpBwx9t3WuOeJja7O6OXTd0joo7uW71bULGJ9oNoVjyemV4P6CtjTdZ8nSbK4ifLO6xBT3zxz+dcRokN5cavFdWkvnyAeWQRgsoGMcVo2kRk0i7tWikjkt5WBRhyM9OPb+lWpJ6dTlnRlDfY9UtEMrtHbnZbX8ZjYK2RG2PlcfjkH1FUdW0OfTEg89kZpDj5e2Kq6L4hn1ARahPGvmRw4ZIRgcDPTp\/+s16NZahp2seSsyoJFUSRlhjKn+IGro4iWHl5HBi8KsTFd1scJ4fgzqqlhkREk1PCI11qd2wojdnGT711Uejx2bXk4BdpGzvIxjn+VcT4zEAhu57eUfvInLqOqnb1H1r0IYiNaUrdjzZYR0IQv3I7nUxqxWdGBiXKJj0BIqfTLVJ71I5RlM\/MoPXj1qlpGjtZaYkbPGREitIE52lucfWpJtWt9FU3kqs0a4B244\/Ct4ztR07HPOjzYu0tmy3DYNNqTwQjIRzkeig9av8AihGspra5XGfKKkduM\/41leIvJvo5Z7aaVbe6h81Xhco2MZwCPcVmeHp\/EEnh+Ow1DTriTyFL21yylzIDkgH1rCdVucW9mjopUUoTS+K5fGvDXdOtpIkaOJc\/KfWtGxiL6RdBSeVLY9cGsTwfJb6lpTzXMyJc+a29Y1ChTnpt7U3\/AISiPTPF0GllkmsZlCGQDlS30470vaxVJJHR9VnKvNvY0NNhaW6jwDtByT2rQ8S2iLZrI7ZCoRIAedp\/yajtNQstLs7xb2EuynKupxtx3I9Km10pqWlW11CMjGxip7HpVTnKVVX0MqVOMaDa11PBLmOaeIyxRnaXPyjgAkcAH6Ve0S2dNSsXkiaIqRIy7Thl7E\/X+tdPpeixanYataQq\/lxT5BQZ2Y9fzqTwRenStQ1aTVZceRCqZk67c8A+vGK8x0bO56lKaU2muh6emhWM0aSoZlV1DAKwx+tFeQ3fj\/VZ5fMswYoTnaFTd3PNFa\/W3\/OZewo\/ylfXNMlj8L2l9GyNbyW6ROu75kcNx9QRXA2cMl1d7LdXLLlm77VAzkD8K9S8QaHpuj+EpIx5l1eh1VbmVj8g5+VVzgCuL8PaKzzi5ldtwBUBHwX78VzVoOPQ6pPmhddzvdOsRY+ELhyirJ5bFxkEng4NReG\/BGl3UlnfW2qs8bYeW2mi2nkcjIOevtWzY6k2j29jLdpE4bbFNG44II5H6Vz\/AIttN80etaM8iw+ewcQkh1Xdxgen6V1VbLli+iOOg04yfmdX43sLa28M3jK5ZjtAOSccj6V5lpn2mP7NFdXcltZzkH5nIQnPPFdv4Xtb\/wAX2kFtd6jbSxJKzT5IV1AIwMdDn29R6VH4q8NpcrNY2u2IWtw3lqOw9BQ37WSsaPlpUtF1NeE6dpujAwywlYVJcDkr7n61wHhy8u31r7TYOyz3FygHy5yCT\/SubuFvtOuXSQSxyA7GznBGO\/Y8Zrr\/AIe6rLpENxdQWAvJwq7Qx6epFTOpKdotbFUOVRk0emeMNMe5bTppCXh2spQ9nPf64Nef+JBJpOlQ6U1qYWBZpJcnMoJ+6R0GB3HpXpuna1Z+KNCtJEuo7W6LENCTnac9x9R196o6hYXfiTR59LmMC3QOPMyWU7TnPqM46UOClHzRMU\/a3voeW+CPDL69fRzXD+TpsR3yzO2DjnpXqs1hpzRz21snnyMjBUkcZZcY4FeP3V0mnooVm3NtR4uxxu\/+tVzw\/pV\/fwC8uLmWJgCISWO5ecjHcCow85XaihV+SMrvXU80vrA2erX1hcqySRM6bT2I7VZ8GyNLHLa8FlPCt6HPT3\/xq1490\/UdM1o3uoBmNyW\/eFgckYBzj6iuU0DUXttfiZAdrkc44z1B9+azrrudOHd3dHoPicrbahol9NHlGjaBgw7qcjj6GvQ9Mv8ARNbtrabUrSOe6gACu0W7p0P1rh9dgfUvDkg6zRN56MMYzjkfXtWP4avnMaGKQqrjkZ6V5dajzH0WCqQatLc9Dh1yxHiwzyILaGJdo7FyTyTXoVvc6XqcTTWSNgjLyAlQ3+NeW2dli4jluYoZIjggkZ\/PFek6PdI0ChQAqjoqbVFcOISjax2KPPujlPiqiJ4SWRQERLiPGBwMnFX\/AIO6pbst9AV3vImQD\/F1J+nANaPic6TdiDSNWy63+5Yol6swGevaqnw38CHRdae5hvneLYQsbKQxzyM\/Su7L6UnT513PJzKpHncH2NiLVrTRJZJVkzAJQI+PmYnoPr2\/CsTxbctai9uNNY7sFsNzjP3gfXqaZeRW41SwTUVUQx3JZ9\/AGAev5VFrFza3Gm3k1gzPb7GAZuc\/\/Wr6hJc0l5Hyz1hBruLoWsaNDoGmwQxJNqcqAMuT8p5ySOgrG1LVYLK01FYI\/wDS0cZk9yOB+WTVfwAuh2M0t5rW+S5EW6G2jByRk\/qcVzPxKuX\/ALWvLW1jMH2ibeUTqBjhR+Gf1rmw+IjFJz2RvVoVKspRhu9PxOUudXMt+0NqhubljkgHCg+pPYVeW1vTp32qe6gt8EnaiFuMcDJ9eawWP2KOS1sNpubgFNw9O\/0rcF6Lq9torgyCzhKtgLwxH9BXBis2xVV\/u3ZeR7GEyXCwX71c0hsNlfjbHd3p+ZclY1Abr0GeMkVpyXGs6crRwOZ7SIsQuBHIA2OuODxjirjaJqN\/q5uUAS0++zH+BFHc\/hVL+1pm8Q3CoMrcf6vYvB4xjFcSzHGQd+f7zvqZPgZxtKnb00N\/Q\/EsV9NCV8+OdVUMpcB1PrjvXp9zq13faGFtJVF5bbZY278ggj0x0rwzXRBq99BPpsb2txt8ohCWKyKMjGeRnpiu++F+tXVxqculamkaXfkn5+Asg9fSvbw2ZwxseSatJfifI5hklTLqiqUXeD080WNE8S2dvLqX9tQS3F9LMXVYh95jnI4967KwVp9MvbkwLExVcRqOnPY1z1noUuk6pcpfpEZpGEnmAbiqk5AzUmv6hq+g30lgEW+hkB8povmIGO+Pr39K0hPkhdvR7FVYqpVa7HH+K7PUPEF1jToFjtYfl+XALMOpJPvUPh3S4Lub7M6rBcCQglxwffjtXY+CLjTf7Ml\/tO4WN0fduD4yCcYIPeuT1sWttqFy+kz\/AGiFWYox9TziuLHqMoKUdz3MrclVlTntbQuzeAl\/tgTx3t0krjm2DLNHx6Ecj6EV1M\/htovCF1ZxH\/SlHmFSMGuD0LW7\/wC0Ry2khe6jba8J4wfQe1esnU5LzR4ZdasUiZGHDsMkHjt0zmvCrKpFpt6Hux5qcPc1PHfCq2+o3d3Bay3NvqltzuBwCc9CvUfWu28UKILrRL4NtnuEMcpDcOy9CffmuqD2Fqxexkclxjy3iBI9txAOPxrJ8S6adWhtIY9qXC7pEAOQrdsfjinTxTVRN7IzlS9vBxcbX6lPRJxp2owMgAgnUrlTwjd\/8+9W9H1vVdJu54prZLi0DHbsHG09x2rndYifToLfTtVkVr10yk6cYbH3q6HwBFqDSxDUVBhiOMq4w+P517VOpGrDnSPn8RRdCfI2djF4vt4oXW+zAm1cRv1w3A4xWN4\/itk0i4mjljgDwMI0K\/M56VjeK9Ja8udRePUEe+lcLsK4EajoMjNYL6ZqtppOqz6pcQXIlhPLEu42j+EkcfSumnB0\/eiclaManKn3Oh8J67bw+HQupyr5t8zZLD+6fX9ar+MJrGTRPLt5o3eVgAA+SRXBW1vPf39vaQOywbF2Ln1HJx60\/ULGPS5HgmjczF98UgJ2+X0Ix9e5pqrNQaWxl7OCrpNa9D1vTtAmudC0+DT5BLutjudlKopPbPeuOsPFep+FohFeNK1orbWDLnjvtOex4r0\/wBcI\/hayEZUbQR1461zvxP0OxufCc73CiN7VWaMRv1Ynv+JrNznJJdjX2KhKTW7Zy9jd+GLvM0MMcLv8zqzsoz3yOlYV7NYSeKYWsQhRWCgR9N3TAq14f8ILr+hIbWRYnXcpc9V9AR1J96y4tLl0fxDFpl3Jl4yMMo5UHnj1NU5tq1i6UWpu52OreLtLv\/D95EmIblkKbJBglvr3qf4eM0fg2BH+aR3dsZzxngfhXT2XhK0i0gafJDa3lrksfNUBiT3z2PuDUtrpNlo2lrp0CNHGCWTLBymeuDVwk3JNkJJQaOZ+HttJa3usXkkiqPPKFCPmPfNed\/EefzvFGpyxOEicqCq9MgDHSvWrqNFVkjdwzHJYYBP1rxq6hhn1+SPIZHndCXPGc\/8A16jEQ5Y6F026l\/QxrqCSJ0VJxgqCcORzRXqOm+CZ7a22XcRScsSwC5H4fgBRWKwzaucrq2drM5XV9Ynvmjgv38uxmCO4iXcU5Jzn16VveAtOtb+4gt7yYpFG\/mKAuCyg8A+lZ2t2Kad4TjF3Eq6kWUErIWA6nGOlReC7pI9aijD5ZrYk+xyKtQlKaUzuvFU2kereLfD815ZStpFvbyuqjy49wXP598V5trM3iTRtPey\/syeJZlCsxhZtgwM8jjrXp2n6q2wI0g+TjOccVet\/EIAwXIHtW06dRvTocq5IppdTxHwklwZriJ7e4h3YcMsTALjrXpPhzTp9Rhmab7UJGkbDSxEbwDgH8sV0z+JRuOHesDVPHtpZzTxz3vlyJH5ix7SxftjjofrSp0p03zEycHHlZrJolra701OK3nJwyb0zt96wrDRdL0iG63zSXDv5joPuiPOTwo\/mTXO3nj651WWO3sLd5L6VSIo1GSOuPr2\/Ous+Hfhu+mlm1PxM7m8XfbtASBsBwc8cHINOckveluKFrcsDzrRdBmbSNQ1cbgqFm3L1AGOnv\/Kuk8M+MpdKZort0nt5EOyRV5BJIVTXSaH4blfRJ7S3mMaJcyx\/MeJF5BBPauB8W6BqlpdzWNvZzsrAbfs6ggk46EdxjP4VjUul7ppJWqOxueE9Js9Z0oTywIl6GP3wCPp7Vp3Bh0p1XWbScwOwUTRKSqenTtXAaL4wn0aO8intG8wyHb8wABwOD9K2rDx7q13cRmCNLa1wN+0lieOcfU\/lWsa6pwshToqpV8yXxrocGsy2S2sTNp6K0ks8hAUZxjk4HavL\/H1vpkcVimjSxzPbgrLs4IyRg\/8A6q7rxjfXGtzNNPcSQwJHsUNIWx746Zrz6y8OwarEZFuXjnBIYjofwrGVSnVuurOt4eVLllbY0NHvm\/soQO46F23NwOOuO317\/hz51pGutZXU5dWa0aVijL1UE+npWv4itdRtHl04TjZgfMq43r6GsGOEIpTaQ3dT2riaTbR2QlKLUkepeFvFcDBQk6yRnqM8j8K9EsvEFkItwmHAycdq+Y5LeND5inYw7ivSoNSMOhRW1yY4rdUCuE+9Lgdz6V5+Kw7bXKexhMdaLUkanii\/\/wCEjv5NWfzFtrWMx2YVtp93+pP8qsfDr4t6jAy2usF7hYwULMdrj+6wOK4eTxHLcSfZo4gIn+UY7Csu82W2oQSooVd3lsfY9P6V2YT9y0nsefjEq65kfQn\/AAlBubmS6WyW+TY32tEQMGRhjdjrV7wsdAvLGaNnhS0RGURM+Mk9hk\/5xXk\/g3V7nS\/EFpNDKQCwibnjBwP8K9e8f+G4tQ0ltX0mMC4CBri3QAK4zksB69a78ViXRnyq2q0PLhh1JKbV7bnA36Q6VJFPcahFG6ABTGu84Unv06EVw2s6sNQ1G7vXk8yacDnPC\/StDU9ItZtCnuLO+dLmOQq1u0mMjAwQO9cfY3EEcgtdRDANIMO45HPQ150udO0mevhlSi7w6nY+DfDF1fxz6htAIXEQbrt9fxpsNvqjajcwvY3CRQuAsjRkBh6+mP8AGuu8O6j9nn2r8q9R6V1N9rccVkx2+Y55EadCfUispTmnypHqyw8Y2fMavhuxf\/hHVzECHTawPf1zXn89zpb+MX06OGMXcJLBQmCMHqCDXqPgvWYrzTQiwypOvzHKnBqOfTtOh1Zr9bS2FyespiUtz74zXFObhJ8w1zSfLFHA\/FPR47ZtP1G1gjt\/taFJSgwDKvzK316\/lSeGzBd2323CpfKDE+cAhyp2sPYjI\/Cu18dQR674M1G1JAlgiNxbvj7roMjH1wR+NeR+F9QgtJIp9RjaB5mQBT\/Gw54HQnj\/ADmojUcbVIdDGpR9pCVKa3O\/0jxJZiGZtdnMqqFRXwc8DgA+vWpdO1LwxYHU7+3mdZnhcrPOSpJK42Be\/QVD4i8QQanpBja+sUW0k3R\/uCqhyMDcgHJGe3evIdaklW8niNylyCQWkXoxr14ZleChA4cDkKqzc6rtbt1N65vdAgslaa+uZ5VU4hgixz1+83T8qwvDmrLe3N9GFaNCweNGbcQuPWsK7XKY5B71k2l1JYXyTx8FDgj1HpWVStKfxHrPL6OFlzQWrPUNPt7e51CPzzcxPkDzbc4bHbPY13uo6ALvSEgg1LUHYspPmuAuPoBXn3hXxDpwcTGVFPcMcFfzrrLj4gaZGpS3c3LqOfL6fnWFWcmHsU5e5udbcyW2mWJub+4VIYUyzsf89a86vNa1XVPECanbxi3tohstpXBAQH15wSeeuayNb1ObxRL5Vz8kKHKRBvlB9T61c0iHVbOwaCa7insZny0TqCCR3BPIrPD16VNtzjc6K+W4qtFckrHeX9tcXGgG8vZVW9ilDxyOQTIvOU\/UmtCN7TV7SO10bVYrO5UYmym2Rj3rm9Rjk1SyshazKptgGNqx5fsSG9fanaz4PnuQt14djlmukAZoww3KR3HTvmvboVYVI3p6pHx2Pw1bDPlqrU5XVLO80zVZEW5dxG23zlc8\/n71pWfiO6vbN9I1O5Kx3DhFm4+T5sZI9Kv3+g6vYeEZr7XLGWG4E8aoZNuVX5sk49c9TWDr+hxpHZXtrvNvNEsh\/wBlj1Gf1rZcyd47HE6fLyuJ6vB4StYP7LuLG7UXdm3ztt+WZcn8iKZ8VJ0fQURo4gPMHzADIB69u9eWaTrup6aVazuJTA3CxudwOemB2rU1XxHJrsEMUsb+bEu50QEgtzk\/QcfrWsXF6DjUbqJS3Rsab40n0PRLWztbbe5TKueg44yPwrrtIW41zwtfT30yXU13AwjjJ4DYOMenOB+FcjL4P1e7u7QyLDHaOivJMCPlHPGPXFVvEeqzeGtcjs9DuybRYkZo5cPhiSCD9ev41Mb9Sak7TbNfwhZ67ollNbSaPO0m\/eoR1KnjkZJ9q5\/xNNLN4siluofLmjZPk3AnOOnFdFaePbdrwWtx6ELcIPkcgZ78jPvXKXczal4lkuTDud8FEjydvAI6c9K0b93QqjLmk2dfqPxEMMS29jblpeFDS8Dp6d65yDx7dwzOmpqZZGGcjjB5yPYccUlj4WvLud1EH2dAcGSQjgZ4OPzqr4n8B6jY6XLfwSw3QSQrIYTuZemCV68gg1m3Ui+Yzld3NzTfGNlqoEJ3w3EjCMK3v3zV+TwzodxoV5c6KjxX1hy8gYkSgN8+4Hv15ryOykVNStFkOIYpEZ3A68+vtXr3gG+gaLWY2fKyeeDk8Hr\/AEodR1FaQ6cnFnpmj3yXOnQSCUA7QD35xRXzWPEWsrFGINSdYwuBwV7mio9rAtzOn8dsTpkZHUSjn8DXn0WoTabqcF3bFd8Um0g\/xL6V2fjW5juNMt1icMWkDAqewGf8\/WuPTTZL+\/htwDGHY5YrnB5IH9K6sQ1z6PUiKfs2jrLjx+PsZNpayfaCAAHICjPU+9UrPx1qpAjZLd2c7UZgRg9OeelciLe4jV3aJwx6ErwecZ\/nWlBo1zJGkpgP2d42w7HA+UkEHv8A45rONapJ3bONqfY0L\/WNSlv7gT3bDyiFbyn+XPOcYPI6U2y0y\/ulllS0ml5BaRVLc44zVW0sbq8vEghhcSynlQMcjrz+Ve1eHJ7fRtEhVykM\/lL5vzDdkDv61vzXW4o0py3RwemaHrGkGDVriAR+X8qKJNkm30UevX9a9F0b4gWlrp7rJbXKrCu4sTu3Z5zn+lcZrmpT64t7cxHMVsy+Wr\/xjnJ5rnTqgtktCkMmxJPMkiCnHDkn+fSpcY2Li5Qdoo9G0nx1YWtiTfStbTNO5MUilWXc5IOD26c1heNfGMWp2pt7QybY5AxlBK547fnXcDTdD+ImjxTajCY7tBiO4XCSqPf1H1rnPF\/w703w9oklxbXNxNMsTsm8jGQM9B19Ky57vlsdcVJSUnsc14c0XT9U8DavPqFw8Etpd+ZDIqhiwKgbSM8g0uhNYw2bmWJpHwFh28IvqT\/hWfbQCHw3CA7CSV2OAflIOM\/jwPzq9plkkcSITljzjPeuDEO10j1sJSTm5M1JrCx1S2eCUYDLjKnBFeYwrP4V8U3mmXL74nAkikb+JSf\/ANVez2VvZxWTFomafswbgfh3rl\/HXhVPEGmrJBF5F\/ApMErHGc\/wn2P6V59Ku6VRX2PTxGFVWm7bmM9jZ66dkwCyOmY5V6qR1HuMVjzeBhJkXVwnH3WRefzrd8DeG7y2aKXWpQrRHcI4mz9cn6eldf4v8XWvhrTITb2Fm11O\/lW0LIpz6szHnAHetcTf2v7p6M5KFNxpfvFsfPPiPRbrT5JIABMsZzlR8x9yK3ovB\/irVbXzbbSbpolXIQrg447Hr1r1bRr\/AEe4me+uLGKa7eHyjJEzRjce4UdvpWdr+t3lpf6YySSyCVyjp53zE7TjBzWypz5U5GDlFN8p5YNHudHnePUoXhuwOUdcY+lZ+rJvgYrnI5FfS+nWF54k0L7B4k013jmIVZmZS8R7AMOSP0r5+8RadJpuq3VnLG6CN2C7lK5XJwcGspNpnTCcZRtYsLqT3sUV0FSNjGo+QYHygDP14zXvHg\/xH9v0y2lRxuxhh\/Svm7QZgqyQN\/AxGfavQPhpftArwu3ymTjNTjpc9OM+osHG0pQtod94l+HgvZbjU9FngTe5klimbaE+XsfTPP418\/eINBvnkmmiHnIspQsjZAP+HFfQeqa9HYTQwzFniuRtaMHG4fWvN9UtpIGljgyttv3gOcsT16\/ia4pY+moWk\/eRSwc41Hyr3WZvgvV1lP2a+AF5AAsgPf0NaepR6pa6ml7on+lRsP31m0m0t7xk9D7VxmoRt\/aBvLRjHcjAZehyP5it\/StfgkkWG7by3PI3cZ+hrsw9dVo36lTunySfodjofi\/xteSmy0jQL23fzQFe+2iJI8c7jgHPXpXaQWl\/Z5Ooak13K4y7bQqhu+0dhWBaeI9M0vThM14owP45Mn9ayU8U3ms+KLDToLWRbaX97PNJldsXPJHbPvXLip2hKctEtzqwz9jJPmbbOj8Y63eab4cmuNMSFn3KjvLyqqeDx3ryucalrW7Vbhl8iBACCoVIjnnAx7eor2JJbe4hZBCjWy\/dVlBB98VraEbVEZGgi8sjBUoNpH0r5COeOKa5Ov4HoVI3fOzwe615fsIt4jHI7vuc7OMfXqTWRuJO4da9j8R\/Dvw5qBmn08y2Fy53BY3Bjz7KelY9n8INVlTcNSslQnjcGzj8BXs4TM8NONouz8zuoYmjBXloeXSqWHrms26sy5LJjPvXpvin4ba54fiaaVYLqADl7Z92PqDg1yJs9kLuwywUkCvTjWhL4Xc6HGniIc0HdHHxx5Y7gVAOCdpIrqNHsZJYlMYbZjgsMCo9EurmzsJo3tw0EoK7jyuT3+tdFanZBGikYAp4i2yOHKYyqyk5q1mWrKGO3UAEbjjcTWpAwViqsGXnBx1rID4z6YzU0cxBFcNj6aMUkdDbz4MTK21w2cj6V33hTUrWbcHne2u3PLZ+Vh6j0NeTRzndGytg5zx9K2tKczSIqud2cDHrXRQxE8PLmgebmOXUcdT5anTbyPWtaezurVrXV2+127spK52KcdOBXmkq32hWlxJIlrdaZA5S3gmUvwx+UnGORWvr1tf2lnZ3KuZ7e3zLKqkZIA+Xr1GfSsDxjqXn6NaARSIlwwY85CgDuR7mvqaFelWhe9mfmOJwtShWcN0nuZYkjk037N5KrK2ZlcfKFzzge3Ss6wVxcxu8ca29uRHKVOSwZuST7A4rpNO8P6hqtta3WnRQyIqhRulVSVzyCD+BqTWdFutL8OXT3ll5PmzrtBIJxg56cYreMbvU4ZqXtrna6r4vg063dbd4ZZigRYyQfvdDXJa\/pNrD4bjvkH+lXcCzTM45DDIwPQcZFcPodu9xqMe9HMYOTuBxx1Gewr0W0n\/tHWtTtNVSGaxRQIcZVSCo+XPfA4\/CtU43MlzSvozzXUJ0DskTxtGcKX9uv9K634UYfXVuMlWhjc4PUdgakbwdYvrsASZF01t7yEv8yHGQPfJqhYXWo6fq09xDECqxtH9w4kC\/dAA6HiudKMJNt6G1KlUu7JnpvinWUtdPmbeFfHGB1P070xb6Cy16fS0d0+1QJPjkcFArc9jwTXl8MuravqEB1P8AdxorLuY7doPUn1OOPxrtZb3TvtkV9K0Ul1EoVXDfMFHHr0HNaxqRm9HZDVCrbSD+4t+K9M0ST7A09lGkSgQrtG1N3UZx1Jx+lef2F48GjXb2TbZBdldh43KzAHHtg16Tdappd7D5V3JbsmQ3LfxDofr1rno9E8NRxTbdWILuJMSOCQdwbioqKLtytFRw9a93B\/cb6aD4alijMmn7iqhcqxX9M0Ukd5ooXH9rwjHuKKfJR7l\/V638j+4+cTrFzknzDknP61taLb6rqVm9zFOiQq23LE5JA7AVyBNdZ4VvHttKlaN9pEh4+orx61RxjdH3FDBxqz5SSRjGwEuqoD0wEPFMN2iKF\/tF2CncML+NWLrU1uU23drDN77cGqTJpjh82jIxzgo2MdK51WfU6lltiZbuNcFb+QkEH7vpn\/6\/509LuMkf6fKMYGQvYcZ\/XNQrZ6S7kk3MYPOMg9\/\/ANX5U5NM0x2wt5KnHG9e+P5ZqvrCW7Zf9nrsSLdqowL+fZkHp7H\/AD+NWEvoUALXl020D5QQMjrj8zVQ6RbvtMN+mD13DBBxkf1oOikOVS9gPpz6jIqvrCfUP7Oj\/KalvrkcBGy7vuCOVlx06dvxrdsfFTzWklvO9zLDJGykSTbsAjHGa5H+wp1GTc2+M92\/z2OauWml3aMn7yAc7cB++cfz4\/EU4V4c13Iwr5enBqMdTobzUEWw0+CPlIUJJzyST3\/KpbG9d8lW5z0\/Gsm7t5p5EeLZsbC9QOff9fyqWzS6tyyeWhIOMhwQeMitataEtmeJTwVeFvcf3HZ2WoSxBWLgY7Gny6ysrZfpn865D7VeSAsIzjAONwqu0l0wB8pmzyPmH14rlXLe51OFZK3K\/uOyi1EPPhX2gnB968v8dak2oeM3RmBjs1EMY9+p\/Wups5rqKZDLCQBzk46D3\/GvOHsdVfVbmeawugXmdtzRnH3vWt6Ljz3uefi41XFLlf3HUWN\/JCQsBCnO7oOMfX8KZrWpSTXtg8v30dmDYI7H14rNa2vFlOYZM4HBUniq148hltma1eERy4OQVwCMdDx1IrrqTi1ozz1Ca3iz1fStevYSJre5lRCmMIwZcj+vT8qyvjDq8Os22mTFVF9EhWRyMNIPXoK5qO8nFs8jRrsCkAFAS3XkY+uKwNTnu9RuA8kUigfKF2nC1yVpR5bnXQpylJaDfD2lPc3U9xLMsNvkAEjJY98V6r4e0TQ4po7hftkdtGDJIZZhljjkgADA\/OuKsRHaKhkjZtowFxwKlv8AXZl0++iVHZpYWRRjpnrXzVeviK8vZxdo3PVVCnRi521O2PiLTNXdkh06CKwB+WeQGWVwO4GePzqbUrLS7lmFteyeWR8vmRf4GvI\/Dus7fKiYsg4BBGMV38Opo6qzuWfgbuuPTn8MV93R4dy+dNJLm879T4XE55mFCo9bfIwdd0cRSlZAD\/ddaxJoo1jKXUSyLkckV6BcXsE8EgupYzCeueCfeuK17aHeOEkpkbTjtXg5vlDy6SlSfuP70e3k2cf2lFxqxtNfczp9B0HRLeyt7\/yHe6KCRfMO5VPXgH+ddPAVdZnRFQSnkqOW+p6msO2urSy0qISgBYowOc8cVY03xHFeTTC3aOEW8TOssp2gt0AAPvXyDpYrHVPZ3dvPZH0VSpRwdF15rb7zeuX1G0sUk0\/S7i9dzgCNCwUeuB1qrDr+v2cxS7je0fj91cR7SBntUF3rs2mOiC7vDNNFHNG63hdYweSWxxk8ce9N1vxDPqn2Sa7nE0nllA7Lnjrgn6193w\/gsPhksO4Jt7trVnyuZyr47CSzCHNFR6Xsu2nc0ta1Gx1BnTUtLEU6ghZbeVomBI4zg4Yd84rH0fxReeEdbgt5r6S+0e5cR\/veXhY9AT3HvWa2okoEkxtUZGfQ8muT1u7h1C9hsLV5JG8xXdsHCYOevrXq5rlGAeEmqkFHTR+Z4mWY\/GzxMYpuS6rc+lbu7iubdlPKyL\/MV4N4zsltJ76NSFYAkY967i88UQafpcf35pEQKqRqWLED26V5Nr15q2rvcyyWs\/mTHPCHgelfmOSYStGpKUtI+Z+sYa9GLaW6KdhcX1tpr2si\/uJuA2DtOOcj3reiQrEg7\/Wsi2GsmxjtZLC6KKwb\/VtxgduPpWmq6ltUf2fcDjuhH86+mrJye4ZPFUYPmi4tv1LKqc855pJnWOMHrUPlaiQWNnIB09KG07VpcL9mALdMuv8AjXN7N3PaliI20IFu2SdmY8YwK3DpOtJpQ1C2EaKRuwZAHVc8NiufuNA10yCSOK12kZG+Yc+lLq8+qm3hhunijVSGZUkznBrenh4t+8z5zOM0xmHgvqkL92z1DwyuiQ2Sf2pA+qXp++biQlVxz8oGOPrWjd+F\/DGqu09mtzpF2zBVkglLRKcgDMZ479sV5xpGosjZyTtI5J611NtfDO0n5wwkwGwd3bmuqdJQ0Wx+bf2vjJ1Oec9ex0VuW8ORPBqrQgytmGdXIWT3A7E9x2rjvEHiwzSGOXzwo7KwwfwNa3jK9t9R0WwtLy4CSpMZVyAflxg\/r\/KuEvrK1uJCWvcZP8K1tLG\/u1GT1R9lkuCliYvEzhpLb9Rz69GzNtmulyezD\/CoG1aLg\/abzIPHI4569PrUR0rTgf8Aj7mb0wv86VrLTEA2yXDcjPQY\/wD1Vh9Zv1PoFl8F9kVdTt883F5j6j\/PtTW1KA5\/f3nHcsKPJ04Afu5W9dzUgeyTOLVT9T3qlWbNPqEVq4jTqNrjBlu+evI\/D+ZpBeWzH5Tdk+gOf6f5zTZtREYPlwQr6HbVU6zdAkRyFOcjbxjnNWpyZLwkOxuW2nm5I\/e3MYI4MgAH+elYurn7FeNCLjzeAQwz3qsl5cMcGZyDx1qlrDk3jHnJUVUJS5tWZVMJGEeZEzXpz940Vl7jRWvMjHkKpPNb+gN\/xLpxn+PP6Vzx61u6B\/x4znjG6uSq7xOnBP8AfE8h5qLdzxSytiot3Ws1selOWpKHqRXqru9qcrYNNpBGoXFfjvT1bnjj+lVVfj3p6vxxWMjohULPmHHXtSrI5O0MeeeTUCnp0p3U9RUM3UkTLcSjOJGAOM89cHI\/Wnx3coACysMYxj2Oaq56ClqRpouLeTqiqszADOB6ZOT\/ACFOGoXKg7ZmGTu+hzn\/AD9apZzjilDVBomi4dRusAee+AeBTP7SuwB\/pEmB7+2P5VV3cdaYze9K3Ylyii2dRueQZWIPr9MVS1K9nkhCtIcNKhP\/AH0KRmz3qrfHMan\/AGl\/mKqF+ZHn42UPYy06GxFqNwgDLISCf5jFP\/te8zzNn1yOvGOfrWVGSBgEU4tnvUS5rmtOcORaGmdVuGj2NJngDPfjofr2prarcMCGIbPXj2xWbn3o6gdKSiU5xkrDryZ51KyYGe4FJaajLbDBVj64PWoypOMcUm0nPOK7sNjK2Hd6bPFzDKcJjtK0USz6hcXUg\/gjHRQOfxq7b6lPGuF2n6jPes9VxjgHFOzxUYivVxEuao7s6sBgMPgoKFKKSLmoazctb7d2ce3vmq+mX8dtfxzTQefGofKbiNxIwM+wPNUpjuBDdKroTH9059zRSfIc2ZYanjIulP4Waeo6g8NuWL72Y7Q2aeNVIsYE3ncW3cHOOOayJle4kDStuA5A7CpobWNeeldVDF+wmppbHNicE8TQeFp+7Bq3oas+pTToUQjkAZ7CpbWRoV+XHPXiqcKgKMcCrAPGM8VnjMbVxcuae3Y78lybC5ZTtTWvVs0xqt2qkJKVz128f5PFJ\/al5nPnvk+\/vms5TnoaX8a4GmfQJwL39pXWP9c4\/GmPqFyxy0zn6n2xVT8aQ\/WnGLYOcUWftk7MxaeT5uvPWmtdTn\/ltIQDkHNVzgdTR2q+VmfNEn8+TP32\/Oqd3mZTvJJqYEY5yDUbjJpW1uRUSlGw20vbm3QIGWRewYf1rYtddnyC0ILDoxasZVA9Kmyfp9K2daVrXPn58PYCpPnnT1L93eTXUvmzSl3xj0wPaoPMyT2qDdSFu+eaxavue1BRpRUIKyRYMh9\/WgS1X35PHpTS+KpA5lgye9RPLmo2eoS4z0zWsGRKYkz81WJ596dK\/PSot2TW9zjnLUnhb5hVfVmJuzn+6P5VPGRwBndmqupZ+1ZP90fypxepnXf7srg0U38KK1ucNyAjpW3oh\/4l82P739BWET0rX0YkWc3+9WNT4S8I7VUWZjyag3evH0qRzzULVlc9Cb1Fzz3pRTQRjqRRn0NVchMmBHA71Ip96gUk04HpzUyRrGViwG96duOPb0qFTTg3HQVizojIkU8\/hQWzTAeaUcDmpaNFLoPDEcjrS7v71R59\/wBKDnH\/ANaptcrnsKzYHoK7XwCnhPWJrTStYtZ4dQkYqLhZmCyE9BjoK4aQkgZ+lVxNJbXMU8J2yROHUjsQc1E4OSsjgxnNOFk7M9z8V\/DHRtOs7i4tvtUcVunmvIZN5IHUbcU\/wJ4Y8I+MdDur\/wDsERtFI0XEsgRyMHcBu4\/pW9qOrXXiL4aQarpMTTzyxbJYU5L5+Vh+dc54b8W2fg3WtH8I4\/0dFWC5m9Lh+T+RODXmxdZqSu730Pm54icocsnqch4w03RvCXiW1gl01rkzrk2jbihViRlWzncCPWuy8Y+HPCeg6KLq90uC0VwIhIHkLbyP4V3dRz1z0qLx5bPF4+hv9TjMllo9u19Cf7wz8qZ\/368p8deMLzxRLbpckiK33EJ23N3\/AKVdOnVq8i5vXU2p1ZVGkmeg\/DjQ\/B\/i3z7UWd2JbUDfMZmBkBPDY6D6VzXxN8ML4V1hEtt32O4DNFuOduDyM\/iKTwnrMvhHwJJqFsGF5qN06xtjoka4z\/3036V0nxJnn8TfDHRPEIjyUIFwuMFG+6x+mR\/KtkpwrLX3b2NKeJlTravTY47wPNoEt\/8AY\/EFq8v2iREikSRl2kkDHH1r0Lx1oHgvwpLbJfWE6Q3GQjrNISCMZ7+9eJ6fP5WpWUo\/gnjbH0YGvf8A4veHh4r1nRtOGsWNlIVLpDOTvfPB28Y6D1q68XGpH3mk9ysTVcaid9Dzfx94Yh0S3sdT0uZ7jSL5d0Tt1U\/3Se\/1q94V8J6afCreI\/ElxIliWKxxxnbnnGScE9ewp\/xe1NNNt7DwhawyrBpqJmSUY8w46j25rW+Fnj\/Qbfw3\/wAI\/wCKkjS3Qny3ki3xupOcMMHnn0puVSVFNb9+tgeJqexTQ7w5o3gTxDdpHpqyJdxKZBE0rYlwD1DdR9KxvhpZaIPCWvXfieFHtVnjhDEkEHB6Ec9cdK7yPwP4T16U6h4K1JLW\/hbzEa2fcqH3XsPavCrqPUbe7uNDEsz\/AOklTAjHa8oO0HHr\/jUU05pxjJ9N90TTkqqfvHrvhXwx4C8R3z2+lwTy+Wu+QrcSYUfiP0rBv9G0G6+IVroegW7C1t2Z7qd5S+4LyRzxgVu6m8Xws8BRWFqyHxBqYzK4\/g45P0GcCvG7S7ubVpXtriWKSVCkjI5BYHqCe4NFKE5KTU3bpc0w8JzblF6dD3DTdI8D+KNdmh0223Sr88vkzOigA4JAxj8qk1Xwz4H0jxBFpl1ERcyBTGk1y43Z6e3WvOPhBqUmneOLOKIHF2whb6ZzWp8epD\/wsLgkGO2j2kdRyTWXsantPZ87StoSlP23sVJ2sdX4t8MaHa+L9PN1F5MN6qRRWkWVV36ckcjqOat+KPhvpMHhi+u9Ngmiv4Yy4QzM68ckYPtXkOi6xfz+LdOvLuee9vElVY2lcsQx4Xr2BNeraX4+e48eS6LMjPYtM1qWx7Yz+dROniKco2ley1IrVatCSjzbGX4S0TR9K8Lxa94nWMwXURCpJ33HC4HXOOeK63T\/AIb+GruHzzYzRxPGJI8XLnIIz\/hXivxFsdQ0jxFc6ZqFzPPFb8W3mOSBEfu4+g4\/CvYfg74ouNds9RhuM7bO3QLn6H\/CnVp1oWqRno27+nQeJqVIpTUnqS+FfC\/ha8WS502xiuVBMTO0zSbD3+Vu9eMa7ZHTNZvLIsGEMhUEenaq9tql\/a\/a4bW8nhhmcmRI5Cobr1x1qDJJJPJNdmHoVKTbnO6Z6uBpThLnlK6YuSR70EE565pBmhiTjmuk9RsKXPSmdAOetHvQQ5Ck8U3J6+tKffNN9OCaDNyAnHTpSbjwaCO9NY9eKohyBmJOaY5yvOPwFOoYVUSJMryfQ1Fk1M\/PeovcVqmYMkj+8DUOpAfaO\/3RU0R5FQaj\/r\/wFOL1M67\/AHZV2milorW5wlZutamjN\/o849wf0rLPP\/160dI\/1U31FRU+E0w38VFpjwahfpUz1C+cVgj0Jjc8Uqnmmj2peh61ojJMlBp6n1qNSKcDioZtFkoI60uaYtOHPpxUM2jIdnpmndulMUZbA70uealq5akPJG0ADnufWm9utJnijJxwKEhtjW96rzAEcVOTgU+x0691S4MGn20txIBkhBnA9\/SiVkrs560ko3Z6j8DvF6WGl6hol1OkT5862ZzwN3DD8Ov4mvPPircW0Wvvb6fJ5jQNvlnDZ3ynnOfau78Lya94a0XyNH8KxvdT\/JNd+asrknjkA\/Korh9U8NeJPEii5tdMWXDNF+6ddzEdeOprjpRX1j2jenr+J87VcbyPXb3xfo\/iLwBbvdX0Ilitw9zCWAdnUfdx1OTXg+n2h1XV0haeC0+0OSZJW2omQTyau6j4V1vSYRJqWmy247b8An6DNbNl8OfEd\/bieytIriDbnfHOhXp35q6cIUuZqW\/4HRRjTpxWp33ip00LwdZp4fvrS5awhVDGGUjGSXfHuTU3wz8Qf294d1eLxTd2v2SbEccbOOOuTjPHavHW0K8j1VbCUQRzE43NKoTOM\/e6Vs3fw\/1y1shdzw2ywMnmK\/2hDuX1HPNZ+whyWctW9xSp07WbLNz4JdPFsNnZahYSWruZkk84YVFYZB969N+K9vb6jLput6Tf2zXWlMJmQvguq8kD3ryDRvBes6zBHJpltHOHBIVZk3AAkcrnI6UmteDda0KAzanZiFAQpy6kgnpwDmrlC8leeqKlCE2ryPWfEcnhPxjdaf4gvry3+zRWzLNA8myTd1AwD2Ncd4Q8O6R4l8JatFcXKWL299utLh+wZfun1BArAtPAevXkBuLayWWFV3F1lQgDGeeeKt6N4M1K6juYrmVIrSOF7lkjmRy7KvA2gmkqagrRn\/wBqMIqylsd38M7G1+H7apqOsatYukkYSNIZNxbB6\/\/AFqh+FEGk3\/iLU\/FWrTRJI1w\/wBmhcgbCeSxHryAPxrzvQvBer65o7alpduksKTGEruAYEAE8HtzU\/8Awr3xMYw\/9lPsPG7eoH55pOmnzNz1YOnTs\/e1Z3Hjfw1F4k8T3Go3XinTo4nYLEhOSiDoBzXN\/E\/Q9M8OHRrHS18wvbmWS6Jy0pJx9McVk6t4B1vSdBl1bULaOG3jcIV3gsc9+O1OsfDniPxHBbSW8TXYWPbF++XKqPbPApwTjZud4o0pcsLNS0R1Hwh0KOPU7fW9Tnt4bcfNCGkG4kHBOO3Stb4zaTZ6zfnXNP1OzxDAEkjL\/MxB4xjr1rhtK8Dand6rBZ3H2eBGlEbsZ0JQZweM9awtUsxYardWY3YhlaP5hzwcc0lTvVc1PUuMY1K3PGWp6d8MvDtlYMup6vc2i3S\/vIIzKG2\/LwTj35\/CqHhjW9YvvFU1pPeW6W0RYzXMG0AdcEN7muR0zwvq2o2pubayf7KOPNkIjT8yRSaj4f1LTdpurR1R1Lq4wyso6nI44odCMnJOau\/wG6VKcm5SV2erfE\/RLLxTaadLp+pWn9p26FH8xxmVcZ6juDXReA7XRfDUEwa9thJOio2HHOB\/9evnPAzwPbgVq6R4b1bVI2ks7GVoVGTK2FUfiaiWEtFRlPREVMJGMOSUjS8W6DFo1+5gv7W6hlkcosTZZFzkbqxFHOMVe1HQtR0kRtf2rxpJ92Tgq30I4qmAQc12x0ja9z1sI1yJJ3ACmsMZ5p4z6jpTTnk0I6pbDD2pfbrQRTgPrTZkxjd+KbyB0qbblTyRgZqMjn1pJ3IkM4NNPXnrT8fn7009cd6q5DGikY9jTj9KaSMU0yGQyDmoT14qdzxUTcVdzOQ+Ec1FqA\/0n8BUsRIIxUF4SZjkdhVQepjXfuFcDNFLz\/kUVtdnEVTWjo5\/dzcDqDzWea0tGXdHce2DU1fhNMN\/ERYfnsKhYZH0qZsZJNQPwKwR6MiM9eKUGjApygDirRkhR04qRRnA7etNAyMnAPpT0JoZohw4yAeKUAUBfel6dM1DNUIDzTyxY5JpqrS1JaF60HpSd6d29qCkRS8Ka9s+DGkWereB72FHQXL3P74L97AxtB9q8Tmxg59a7D4YW2tf6dfaBfy20kLKksaqGDqckEg+hFcmMSlTabsjzswg5QsnY6XX\/AvirQPE\/wDbfh5xPCjhhAHwdvdSOhFch4i8VrpXinRr+zsbqwuLKfzJ4puA4JGR7jBNesfDjxd4l1Dxfc6H4khjaJIWkWVYipIBGPbFec\/Hi1KSySMF8v7WRD9O+PauWhL97CE7NdH\/AFueNK7jJS3R6\/4\/0Wz8VeH0u4mXM1qRDL7kZX9axvgFpkuleFZE1FmSa\/lZ1gf+FV+U\/wAqrfA3VIdf+HtzpF\/MQ9i5TOcMsZ5U\/hyPwriPiP4uutM8SWcenu8cdrIkgQHnYp+UH69TWSp1FUlh09G7\/cKnDmg4vdE3xS8FFvF2lW2nDat9J9ncD+Bs5z\/3yc1U+NU0NvcaZpdlJ+7ghAwp6KvyqP0J\/GvW\/Ectrd6Lb+JoXAZ7QmNcZwWH3s+wzXzFqV2+oahcXUrFjK+eT0HatsIpzajJ\/B\/SOmhHns30O4+Any\/EW2BPWCT8TV79oJPL8YxmORv3kWXGffFZ3wLRm+JFiVzhY5CeParv7QMci+Mwzg7Gj+U10S\/3pegWSrm5+z7CbvQ\/FUB3MJFRcD3Rq5CLw54h8L2Fx4jnEli1ncLHHFMpzKGyPyrsP2bi4\/4SIKf+WUZ\/H5q4Q61rerRXXhlmlu\/tV6GV5GZmQg4wMngd6LS9rNLyFH45djP1HxJdz6PZafalrWCAvI4icjzZHYkuf0GK9g1fcP2erZg7B\/LjO7POd1eHatbR2epXVrBKZY4ZDGJCMbscE\/nmvctWt5j+zxAu0hlijcjvt3f\/AKqWISXLbuXXjGPLbueVaB4rudP0nVNPu4zfW17F5e2WQ4jP94e4ruv2coVfV9TlZiXiRAuT2O7P8q8hByK9S\/Z8Ep8V3LJnyxEN\/p3xRioqNOTRriKcVSdiOXwRrVnqniDXnBtIbGaWeNZkOJ1yTxjt05qv8P7EeN\/Gl1e6sUJAEhRRgFug\/QGrfifXta\/4TjxPodqslzFfTPAFdmIiQgcqO2BVfwpEvg\/4g2tj9oMsjohmyMAMedo\/A1hNy5JK+ttLdiIXcH3aNL4\/Xps9S03RrMmG0tofM2KcLuJ4P6Uad410a4+H17p15KIr1omRY2XPzkdVPoak+PNrcw+J9O1i3UtDJEEV9u4Bgeh\/Ous+F+kyX9s0mu6ZYMghBXdaoDuJ78elRNwVOF\/wZCUI0VJ9DgfhF4dtdamubm7IYIwijXryeSa1PjTqUmma\/pumWh8uytIVk8peFYknOR9BVPwdrtw\/jKeJvJjMVydkUUaxgqrEEYHcCtH456Jc3niTTdRsonlivIhDlRkBgeAfwP6U0\/8AaZOo9LafcaT96spT6o9C0vSLDUvDNxp0gEtvLF5iqeTGSM8elfPMsfkzyxE8xsVJ+hxXuHhCSXQNE1W\/1Z9kEUIVS3cgdB+leHlzLNJIersW\/M0svvyPW6OvLU4VZxWw0446U04J9Ke3emDmvTR68mNxz1709eDznGKMYxzSk8Y79sUpMkZg46dB2pmKeeT70hXnmknYzkRNQ3Q8CnEZ7c01jwetU2QyM9O9NI4p55Hemn2FNMhkTiojUzjngVEcdPetE9DJir1qK8\/1v4CpU68VFd5838BVU3dmFf4SAD2ooXpRW9zkKhNaeicrc+yis7afTmtfw8nNzngbBUVnaJrh\/wCIh7DjpUEgq3IvXFQOvr1rCLPQkiHHrSge1OCk9qcIycY6VdyLDQKkUEY4oCnFPAwB16UNlIFpcZxThyckYPTinKoJwePes2zVDNozgEk9aUqMipAvzEe1Lt9M1KkaJEIXmnquR1x9aeEzjn86VlATBpuRSRTm+6a6n4a+MofCMmotPDLMtyEChMdRn1+tcvOPlIwK6j4Zz6Xc69Y6PqejW119rn2\/aXdgyAjoB0NYVoqcGpLQ4MbblbktC5e\/FzX2uZmsks4Y2JCZiBYL6E5rg\/FWu6l4gukuNUuDMwICqBtVBkdAOBXtXxD+G1vb3DHSoljt5k+QAfcYdvp\/9euP+DngmPxF4nujrFtvsrBSJI26GQngfhyaxw1XDxvOMbOP3nlzcHScl1OQ8JeJtR8LXc8+mNGGmTY6yruUjPHFUdXv7jVtSuL69YPcTtvcgYH4D0rvPipZ2ej+XFYaTa2yPJJGHXJOBjHU9a6T4PafoPjKG\/j1DQLSF7JUw0TN8+QeTnvx+taKvBxeIjEftFCN2jzmPxnrS+GV0EXK\/YFUoPkG4KTnbu9K59cACu1+JYstL1NLOy0eC1XG\/eGJ3DdjnP0rtvA2jaJr3gO61mbRLQXkMhiWNS2w4xyeevNHtoQp+1UdGae1jTSdtzzbw5421rw3a\/Z9Ikt4lLlyzQKzEnGeeuOKseJPiDrPiTS3stVSzdWIPmrCA4wc8GtPw4LC0sNZ1vXdItm0\/JhtIjkF5Aei+3qa5DW9Ui1KVGt9OtbBF42QZOfqTVqMJzvy7dQXLKV7G\/onxI1zQdMisdKSxgjjG0uIAXfn+I967jQ\/GGvP4Nm1tdPtLydrkxYggVPJQLlmJHOST+lc\/ZeF9L8M+DbfxH4ptpb2e6P+j2KtsGD0LH9a1PBEOl+NtP1TT9LjfQdVVN4jtp2McydOQevofrWNSNOS5lHZ7mM3HdI8z03U5LDVVvxDBPIrM3lzpvQ5z1HfrXaP8XfEr232cJp4gxjyxbgqB6YJxXK2E48Oa3dWup6XbX0sbGFo5ycKc9RivSPjFpGi+GrXTrfS9Fi8++jY+bvbMZGOg79a0qckpJON7mspQclFo8v1jUZdW1KW9uI4Y5ZSCywpsUcY4FdD4f8AiFrXh\/TUstMSyRUziQwAv+J71yQrb8HSQ\/23Fb3GnRagtwfLEcjFdp\/vZFVUjHl1V0jpqRjyanS2fxW15LxZrmGwm5y\/7gKzf8CrlfEOry6z4hutVKmGWaTzAFb7nTGD+FepfE7wNpVh4SOpaHbiK4t5F+0IGLYBHI\/AkV44nNZUfZyXPTXkGGVOfvQR2dj8SPElvbJBLPBdxJjaLmEORjpzWhYfFfxBBemWZbWaEjHkBNqqfUEc5riNMuY7W8jaa2S5j3Lujc4DDPTNe6SeGfD8Hgy91m40O3+0QIziJXYKfQZ61lVVKElFw3Jr+ypuzjueHNeStqcl9G3lTtKZgU\/hJOeK7W3+JviGONUka1mVenmQgmuTivIrzXAbXTYYorh1VbYElU6dD1r2vSPA+h6ppkxn0+O0vGDLDskYgkDrg+hNOvOkpKNWOrLr1YRS54nl\/iHxZq3iJEivpUS3Q5EUS7Vz6kd6x4wBSTwPa3EtvMpSWJyjAjBBBxSJnIBrqjGMY2jsejh4wjH3FoSEcnjJoUc4pSjEde1IF2ngHkU7nS0JSNzT9ue\/tSiMHqcGk2hWIuvND9PQ4p20DGeTSNj86VyGiE+vamHBPFSsOnamMP5VSZjIjbvUbZz7VKaYRVpmTIiSOh61Cw+bjpU7\/pULVSM5Cp1qO7\/1vXsKljHpVbULqCG4KSkhsDpV0\/iOevJKF2MHTgZoqH7danneV9jmittTh9vDuY39p3J\/iX\/vmui8GyXN092zEGONBuwPU1xxLD+A1seGdbk0e7ctEZLaYBZU7ke3vVVYOUGlueVhcT7OtGUnodkU5PFQsnPArRgFpqMKyadMrg\/wscEfX9fyqGW3kjYhhjHrz715qlZ2Z9jGcaivF3KPl96Fj54q4Ijg8c09YMnnpmq9qNwKO2l2VeEGTnGBTfK9voaHUQKmVcc09al2epzQE6fSp5jVRI1HTAHoaeq4GTj60\/bjFP24HAFTzGsYkQUDIxmlZeDnB46VLgZ6dqUIO\/8A+qlzGigZ9wuRntmtP4bpn4gaHjtcA\/kDVS5jIDDg45yK6D4bQaZZa7a6xquqwWq2spKwFSXf5cZ4HTmicvdZ52Oj+7Z7RpGsP408MX8ERWLV7R2QK3GSCdp+h\/xrI8L38ujeLNO0BkjS9ulku9QKcjzCOFz9BWTF4y8OeHtcE9jeCZJgfMaJeOSeG+nX8aztA8U+HrjxsNevtTW0ECuPLdCWndhyR7ACvOhTlKT9x6nzkqM4w8jjfi\/qlxda9dWcqYjtrtwhxXWfsyyYvdfh9Y42\/wDQhUXxGvvCOsR3FzFfid5HLqIAQ4bHGcjpU3wc1fwx4Ss5p77WAb29RPMj8tsR4z8uce9dUXfDuCi0byjJ0bWPOviFfzX\/AIkmM4OYi0S57gMa9S+EV3FZ\/CXW7i5jkkhhnZyiHDNwvANcZ8TzoF7dJNpV4s105HzR\/wCr2knO7jOa7vwXe+FdB8GXGiXOu2sstyTI7clc8cdOnFE3fDqPL8vQdSLdNIr+KrbS\/FnwwGuaTbOiWoMX2U4\/ckHBxjvyD+NeHWqAzQGYHyjIoY9sZ5r2nwN4j8M6Q2t6A92U066JlW4k5QueGA46YAriviNqekXTWum+Ho1NnbAlpwuDK5OfyGTV4eThJwSdnqVQjUTcLHd\/tEFk0Hw\/HAn+ic\/MOgwowPyri\/gNn\/hZFkFz\/qZc\/TbXR6H4w0fxJ4QXQfF7rBPbJthuGB2uMYBz2NM0PUPC\/gCzu73TLwanrMyGKHbzsB9TjipUnGDo8ruJQkoOnbU4zx1aTan8TtdjslUkXbkksFVQuMknoAMV6p8ZPED6La+HriK1gnvpIGKSyDcsfC5IHc15F4Zj07VPEUs3iW6MMEu+WSQk\/M2c4OBmvUviBfeEfF1npiLrkcQskK9CpIIA6Ee1VWaUoxkm0vIcqcozin0PE5HkneWZxksxLELgZPP0FdJ8NAx8Y2TKhZUJLHGdowST+QNdB4n\/ALF0nwDBbaDPDcy3k5SSUcsFXk9QDySK0vBl14b0fw9cPbarFb6rPAQjyglkcjHOBgD\/ABonV5qduXfQ3nOUoWSLnwz1i41\/VvEGh6oshtNV86RGbohOePy\/lXlesafNpGr3Wn3APnW8pjPHXHf8eK67wb4v1CPW0\/tfW5xbR5wowEf6kdB36VrfFm48O6zdR63oupxNqChVkhCn97g8N07UotwqcttGKiqlGpZrRnl7OUdSQcggjIr6E0+\/l1L4L6rc3SbXMUgwfQGuSi1Dwh4l0WyW+EWl6lbSK77lwJcdtwHQ0vjjxlYp4VHh3QWWUS8zyr9wDOdq+v1rOTdWcVyWaCsqleaVrWPM9Funs9ShuYo\/MeE7wOvPavVNS8YX+i6zo1v5TOI7eOS4wP4nJJH5EVjeAz4atoUN\/OI5jtaYzg447LgVZ1HxTPF41mlGstJpLNvjFuONvZTkZGKmolVm\/c27hiKc6tTToL8X9GNh4kGoRDNtqK+cD6Njn\/GuIHXOa9b17WfD3iLwktheaskd8j+ZFJIGcr7E+4rycoFdlVgyg4DDv710UJuUFzKzPRy2UnDkktUO3HuRTQT69BSJ82adtHNa3PTaHYwgbcOfSmnuQTTlwB3z60EDnGT9am4WGHk5ppBp+OTigqeuO1NMzkiIimMPSpSME8U3HNUmYyRGV470wjrxmpyODUbDmnczaK7rzUDL6VaYc1FsJI44q1IynawyPr\/hWF4kBTURuHVAa33khtF33LhOMgdzXMapdNf3rzYwv3VX0ArainzXPIzCrF01Bb3KPPpRT9p7k0V03PGsO8sUGIDtV1rbA9aaIx3Wo5h8hWhJibdG8iN6rkVtWviK7hXZNKJV5GWXB5xnn8KzhGe2QKa0Z\/2vyqZKMtzWnOdJ3g7HZ2fiC0u5CnkqjZ9cEjHArU+3abgfvJYyTgZUkde+M\/WuQsdMtwiyyvvOM4HH\/wCupZr6MyBFjkwDgk8fpXFKlBytE9Snj60V7zOzQWcgLJdw7cd2APJ4H16mnLYiT\/VyREBdxO4dOv8ALmuNvdOF9bCW2nJbHKscA\/4Viy2lzavscyRlhnAfqKUKEZfaNXmtWO8bnorafKMHaMHpz7Z\/lULWswPMbAgdMe2f5VwgmvVO4XdxnGPv5qwupavGS63kjkncQx685q\/q76MqOcfzQOxNvKG5jfGCfu\/T\/GlMRGMow\/DiuPXW9Zj\/AOWxP1ANTL4k1nGMrwNoyg9Mf5+tJ4aT2aNo51BbxZ1OwY6dfakKkAcGsCLxRq0YXzI7d1GflMeOv0PpxTpPFN80e2S2gJPUgEfl6ccVH1eZvHO6PVM2JIxjGQfpVKSHOeM4qufFbEbW06EA9Src4\/LsP1pD4ojLDdpyAdDh8\/0+g\/OqVGa6EyzbDS3\/ACFeHB5FUrmPZNFkcZI\/Q1bPiS1dubDA9N34+nr+lVptSgvHiEdrtMZMjnd1AU5+mf0rWEZJ6o5cTjsPOm1F6kixjavHahox70n9tWRHFnJwOBuHP+TQus2K4\/0WRsdSWHOB\/U0csuxrHHYa1uYPLHTtS+XxR\/bdjuOLJyOgG\/0\/xNJ\/bFgMf6JKc4ydw\/HAo5Z9ivr2F\/m\/AcIlxkkdelIIxTRrNkrA\/ZJW5LYLADPZfp71K2t6eAFSzl56sWGaOWfYPr+F\/m\/AYY\/QZpBFzx1pf7Zsuf8ARJMf735f40ja5adPsjgeobn\/AD\/jS5Z9g+v4XrIUw0eRnt+dR\/27a5GbNwvru5\/zinf27asPmtHXns2f88Cj2c+wf2hhP5vwJBF2NOEI4z1qEa7ZD71q49cN\/n2oHiCzGc2jDP8At0uSfYpZjhF9r8CwsIp6w8dKr\/8ACSWStxZN\/wB9A8n\/AAo\/4SWyL4+ySY7cj6Af1pezn2LWZYNfa\/AuCDPUVIIAB7e1JDrFmcgWshXgAluT3z+P8q0INQs5Bn7M+M4+8KiUKnY1Wa4Jfa\/BlQQgHj064p32cEZxkZq2bu2ViogJ79f0\/l+tPW9hUMFtgSeAS3T3qeSdth\/2tg+\/4MpiEDHpUiRk8gGr32qJQSLcEHgc84\/xpDdHBxbR8nPU\/lR7Op2JecYVbP8AApbcEHBx7ilwxJwKbc6xNESVtYCcY5zgdzWJN4qvoG4gts55JQ8\/rWiw9R7GEs8w67m8Ec\/wnPfin+RIQCEY5HpXIt4v1TOEeJc9cRimP4q1hsA3WAOwUDNP6rU62M3ntLomdmLWYrkRPjHXFSfY5wh\/d4B55\/z9a4OXxFq0gAN5J68YFVX1XUZM77yc5OT85prCSe7MpZ7HpA9C+wzEDIAz2yM0hs22gmSMZOBlhyc15u93cs257iU855c9a0bK585AHJ3L703hnHqZf2y56KNjrbmawgYLJf2+SezZxWTPrumLwksjt\/sp0rD1OMFlcKOmCw71jsvNa06EHqzjq5rXTsrHVSeIISMxWxJGT8x\/KqFzrN3MCqFY0xtwg6DHrWLG+Dg9qskkr7Vp7KMdjmljatRWlIflnIaQkn1JyaPpUW7B7Ujz+v6VdmYOaJGAz\/8AXoqEu55Ctj6UU+Vi9ojQ2SDuD\/wGl2ydgh\/CpwHA5X9KUAg85x9Kx5jo5EQATZ\/1aH8DSt5+P9Wn4EirGTg4IFJuJON6\/nS5h+zRa0q01R3WSCAInXdI2Afz610k9pZEQteBDMxx8rY5+nU1DoOvWxlWLVgwTACvH0Hbkf4Vf1\/wpG7x3Ol3geOXB2zHkZ7g9x7da4qk\/ftLQ6oQtHTUy9VuX06L\/R9OZoj\/AB8BfxHWuevtWmu5Ed7ULtXaNmK720SHSrLZqF4JyR0I6fh1Ncnr89tdXaNY2\/loqBWONu8+uB0qqEot\/D8yasJLrYxjfMB\/qX\/IUhvD3if8qtBMDJU\/lTSm7op\/Kuq67HPZ9yJbwd43H\/Aaf9rjPUMP+AU5YRjuD9KeISPT60XiHLIiM8LD72D70hliJ\/1oqwsGf7v5U7yOPuip5kVyNlN2iA\/1i\/nUZKHo4\/Or4gOD8g\/Kk8gd1H5U+dC9kykiIf4x+NaGkWqXep29srFPO\/dll7Z4qMQIf4FrR8KRj\/hLtNjAwvmrnFa02nd9kc+Ii4JebMq6sxb3UsQYNsYrnpnFRm3z2ArR1KzSTULl2XlpCc5qo9pGBwG\/76NZ86NfZu17FcwHPb8KaYPfH4VZFoCMjePoxoFsMZ8xx+NPnQnTfYhEAP8AEKbJbAHpn8anNtznzHx\/vUpt\/SaQU1Il02U\/IOfuk\/jSGIjI2mrZjZRxMx\/AVA4cf8tPzUU1IhwaIBGefvCkMZHrUhEnJDj\/AL5qMtL1Dr\/3ziqFYTaCOaa6Kadul7lT+BpjNLnov500KxG0a+9CR\/OvPelMkpP3F\/On23mm6iBVcbhnmqJsuxvWcDOnA7d61rGBxjjFJZQ4iJPGBWvaIpiBI57VhKRSjYY9mGcMuSDVqCyXjIJ\/CrtvEvGD+FXFhDdMCsuYqxlvaLgdR+FRTWwYEKefWtxrXA6\/Q1Umh2jrTUgsc7e2jRIATnNclqsGCSR0ru70Erg9RXLaxCGVuK6KciJLQ5CUbSCKkXGM0lwpBIqJGO3HpW8ldGcXYnzj0FNLnGB09aiLYHPNJ5i545+lTYrmH5z1p8bMjBl4IqMFj0U0YY9WAosK5sxXCXERVwMkYNZVzE0bkH8DSxv5bBlLE\/pViaVJY8H73aoUeV6GjamtdzPYc5FORierYoYckU08HNabmNyUKmRksafwv3QFp0StIvyoT9BVmLTriQ\/LHt+tS5JblqLlsiln3NFag0iTHzzKD9KKj2sS\/Yz7E3mgHO8in+evZgP1rS+wRZJaGLJ7Ypn9nQHjyYuK5ueJ6Hs5FMOD0YU7IPr\/AN9Zq+unW6AkwxjPvxU0dpZiP5lQN6\/5NQ5roXGnLqdBpi6MAktpDC9wEHAJJB7nnp9araprGpW1yga2VY88fxBh6ZqTSvDYcpKzJH\/ENud2PXrxW1NqNjZbEjkEzqecYJz7n\/CuCTXPp7x0xi7dhfsOneJNLWW8sZrO6UbVZeM\/4j61yPiHQLXSordkmLvLn5WBBwO9dVqDXuoWxeynRV7ohwT9D\/SuXu7CZ5FF6kxYDA8yQ8D2zVYeTv8AFp2JqQTW2pz5tkJyhYH1DU4xNjPmP+OK1\/7Kjz9xsf79H9lxfw+aP+BCu32hz+xZkiNx0kb8qcVkOP3h\/KtT+zY8dZQfYikGmjnEkv6UvaIr2LM4RyL\/ABZ\/CnrFM3O4AVf\/ALMOOJ5AfdRQdNkA4ufzSk5FKmURHLk5ZiP92pVhf\/8AWtWRYTj7syn\/AICakjsbnn54uPUn\/Cpcy1Ahjtc9\/wANppfDWIfHNlkcLMuaspb3gz\/q+Pc\/4Vn6ZI1t4vgeT74lX863wt5cy8jhzFcsY+pZuYv9JlOBy56nHeo3hz8uBzWzq1pdWt5IsKrIjHfnoRk9MVQeO96vbg\/iK55NptHdTSdNNFL7MAcEY\/GozbkHBH61cIuNm4W2R65qAyyA827\/APfNNNiaiRGAY+YGozAvoama5I628n\/fBqE3oXgxuP8AgBq0pGTcQNsCOhFJ9jVuaDfIMZRs\/wC7QL+P8PpVe8jP3WNeyTrk1E9kNvB\/MVIb2L\/ZqM3kJ43CqTkQ4xITZMckEbfpTYtMuZ3IgiklI5IRd38q7Pw1oMV7CL2+JjtF5C5wZAP6V6J9k1W00eW80yzW10qNcggBd4PqTzWbrO9oo7qGWSqxUpvlT2ueLReENckjLx6bchQMklCBj6mtDT\/AetGWCWWKCFC2cvMufyBNdtc61c+dhbhwWXDq3T6msuW8Y4aRgisTnPXI\/u+lJVajPXhw5D7ci6PB2pQqFQQTMxxiOUGoHs5rMmO4haNhxhlxUsGtTCQRvM4LD5Ej7H1Oeprc0HxNFdvPa6hCkibgFDtuIOD\/AJ61m51Fq9Tnr5Eoq9NmXYqowSBn0q8YkIHIB7cVYezhY5hGyTdjaoyP\/rCmq6fdPBXrVQqKpqjxMThJ4WXLPqMZDjGOKqzocdqvGRV6cH0qtPgqSe9WcrOf1IEDOMntXN6ihKsa6rUUyOOBXOX8ZaNxzXTTZMlocVqCbXNZrZBzW7qMPyse9YpRmOFBP0FdaehztdAAU4JBP1p4YjgYA9uKlg0+5f8Ag2j\/AGjWlBovTzZOfRR\/jUSnFdSo05S6GPnNOALdAT9Bmuhi0yBMHywT\/tHNXI4kjPChR7CsXXS2RusNJ7s5yKxuZfuxPj1PFWY9JlbAZlB\/2ea32ICdsU2EozgEnGazdeVtDZYaKdmyhFoS8eYWb8cVci0yCEZWBQfUjJrQ85VXCkfhVW4uwq4LgfjWPPOR0+ypwWw3y1z0HFP3BR8o2\/jWdLfwr\/Hn6VF\/aaFuAzD2qlTkzN1YLY1MHtRWemosVysLkUU\/ZsftYdyddXjGMEip11pDwST9ayYdPBAJBpZbNFKYGMsBV8kCPaTRsrrEXYkGnf2whIy\/61kCyT0p1tZKzkkfxYFL2cB+0qbHU6J4juIrlVhiN0vTyiN3\/wCquv1G0sdQt45fIa2uGxuAUHHse341z2h6pZ2drDbRW628m0BnbG0n1JHNRa1p+tSTLJFcyXEGdyGP5QvpkD+defOCc9PdOuLly3eppX15ZeG1VRbzb5B98LgN+PT8qwL\/AMRfbjGHIRIxhFGTge57122ly3Nxoslt4igt5YlHDyMCP+BD1964HxHpukiaAaWqhsES7CSvXjGaVD2bk1Lfv0LqKSSaAaghHDD9akS9B4z+tYi6ehm289D3qyumDzAoDYIJ6muyUIdzKMpvobC3K5HtUy3CHvj8Ky10YMrHdIMY6MfSrOm6EZtv7ybkkfeNZNQS3N4xm3axdEw7nI+tSCSM9sn61U1DRHgUGOaUHIz8x9asrocjRbhLLkDOd1Q3C17mqpTvaxYR0Vgf61ZS5jAyQMd84rDbSrgOwFxKCAD1qpa2V5PbM7XMnBIxx2P0qowjLqRKUoX0Oj\/tW0LbVcPxnanNc5Z26ap4neUHEJfOMHOBS2lrG2myyncrAEB1659P5Vb8Ht\/xOkRl2tsClemDivoMPl9Ondq7PkMZmVaukpWWp1UFtcv525DOUYtu64XtmoLhCo2yrsz+tekXVhbxeBnvYJPs0m0Izx43TDuh9Oc15P8AEueSG7h\/s6TbDksozkgEA4yOtclfAU2pTjoz0MLmVWLjSkk0SSCIKFJXHeqzwxMfvKDXKpPqLLu81enof8abJdajECS6EfjXCsM+56csUjp2hj6A81C0GOhArAjvNSZgBtz16\/8A1qjk1G+Q\/vFyf97\/AOtVLDyM3iUdGsRU85\/76pjIQDn9TXPf2veFsFCT+FL\/AGtdZx5fP4VXsJEPExNlx22gfgK0NB0j+07s\/u0MaDc2VHPoK56+u9QsPJ+12rRiZdyFkxuFdFf6t9nittJ0SJ7jUZApKRjOX65P+eKzqU5KyXU7MHKlOTnUdox19fI9IsNEjXVbS2ucyQrAJXiThcZwqj8RzUfxA8ZGWOTR7ZmWOM7ZcLhRjpiuds9a160sxNq1oReKgUlOjAEn8Dz+dM8VCxvIk1fSWmkmlGbmzeFtyvjBZGA6d8GhU+SNludOHx0a2JjUr\/DHbtc5mWU5YLzGx3hW6seuTTJJN2WyrE8lh0HsKdFcW9ypBBYjPA+97ZqMxASb4duMdMfL796n1PrfacyTjqiWCZCSib1Y\/wAbnBPrzUNvE6ajKIokaInbtJwR7HNSRxHLGPoTw55wKr2qmW\/bCGVi5HynrQrWZlWu7ep2q3yDR5WliaGS0jAAdck84GD3HStX7Mktnb3O5ds6A\/Keh9DXGapcSWwjsVJLIyl1PbPGPeun8P3DXGixRS4ARii8+lciXs\/fWzZ5+Y4b29F26ak1xGFjOTv9Kqg7l4rSK4UeoqtPCD04NdKkfGONjIvIyxIxketYV9H8zDHtXTXC+Xt3dKw73BY46k81rBjSOM1WAqWC96pWSgIvAzitvVU++cewrlJp5YWKcgCupJyVkZNKErs3VYAds1IrxoMsfzrm4553OAT61JslZWJYnFT7HuaLEJbI2ptRgUcH8ua1dDt4tStGmBbIYjA9RXMfYD5UbMSMtit3w\/NLpcj+WA0bYLIe\/vWdSmrWia0qrc\/eWhFdwOfl3MuKxrh7m3J2SGu5uYItQiaeGMxvjpvzk\/TFcdqXcEYYcGnTaJrRe5nLPdz\/APLR8dOtaEumusYLMxJHOTRp6L9mZ8dGrob5QI1H+z\/SnUnyvQmlS5leRmx6QgjQlRkrmpIbFRGpIH3a1iP3Cf7gFNij\/cocfw1h7WXVnX7GKtZFG2s1MeenJorVgtS0YIorP2hoqXkUoIehxwahv4cLCwHWQfyrRtlz5WBwcCnapEFSDjjzM\/pSUmmDSsQWOnyXt1Fb24TzZOF3MFH5mn2FjMkrLNC6gMeqn19a2NDlkilWKPYA5+YlQTwOx7VUtvF99bwSK0RcI20MRxUqc5XUUa4anGrVlCbtZfeX7XTbJIVkupQxYZK5x+GOpNPuNRFrDHb2Vu0MMYzHnKj8qim8dmZoFeyhQgcsIhn9KRfG1o1tOlzZQO+flJTpXO6dR6y1PRWHpqOkkmS+RHrkCwyvL5qMG4PAPrjpis+90WawWJ3aN42bYGRs5Iq5F41s4vLUQQqpHOwYxUknjDRJVk+1WSTMn3DvZQPfApqFaD0WgTw0LX5lcoaFo0uq6ylrAyozI7BnzjitLWdCuNIu7dLgofNhLqyHIIziq2l+IF+120lsGiiVpWVFxx8o79cVs3+of2la6VPI+5vJkQj0+epqSmppdDipSUnp0dita2ocSKfb+VbHhzTw8SNj+I\/zNVrHG9gMdBXVeFLbfbRkDncf5muStUaR6UElqYus6aPKb5egParttpu2HO3I2niuo1bTj9mclf4TT\/sWyE59DXL7Z2NI1Ybo88ubQCViQAax9LtMWl0hADCRwM9smu11aBQxz2GTXM6fhpL3I6TkfoK7KNSTiyK0IuST6nmPiMX2iXMUKvEWkzIu1ieOmSKyrHUtUt7oXENysUnXIXNdF8Ryv9v2o44twP8Ax5q55UUn3r6yhiKk6ak3qz8\/xmGp0q8owWiZ2fh3xzrumTpKrQXDA5AIK4PTOOmeetO8Rag+pxxvLCY5VDbssGyT71zNh8sig+tdFqqBLeVhyQprnxWImvc7ndl+HhK9R7oihtyE9iBx+FRXsGIWzWxYJvt4w3UqPzqrq+AjcDlgK4YzfMevNLlKUMO2ViewFVL+L94ce1akfWU\/Sqt8R5nA7CtVMxlBNGYsX+kr7r\/Who8PxU2Qb5R6If505lHmAZxzVuo0Y+yTZ7ppBtdb8H217dxwSRAbWt5YwfLlGASM8YPX8a5GKBdPu7i6tlhhuZs\/vQNvloD69cmux023ij8J2dlcXEdz5YR22ryrnGAfXnvVKTSrO\/s5kdQyyKY5g7EEgnjBHSuZ1VpdmtKhJtuKvYyPC9zeSanLa3EizxshKkNuU9wQa3J7i30y8Z2UMp+XaSMf\/rqfQPD8WiFGto99uo2qobe49ye9ZXiNLuffJYpFHPyY\/POA2OvBFZuXNP3XodagoQ9+P3E3ibwba67ZnWPDwC3e354ieJR6H3FeZ7GkY7o2jnBwyOMFcHHSvcfBsF1ZIVu40iZhllRvlB9R7VV1DRdH8QXpttqJfNJLGsyHBU8EA+oyaqMnJuNztwmP+qW5\/g\/I8kt4IVyQWMp5+Y9Rj9Ko6FbuNRklWNSqOcNjHIzxmt\/U9B1bTNRuILyzlzC2DIi5Qj1GO1W9E04wvNLIqlZCCqdce9TKfImj6GviMPGlGsndf5nIRPKZZzcl2kk53M2ccnHNb\/he4C3qwnChmy4B\/DJo1zQ3guGuIFJibkjrjjpVHSo9mqQiM7yXAye\/v9KlyVSFiqShOleGqseiQmPzFXHynjJplysbs2xcAelXBGPKBCghjnIpoiwCCo3VnGZ8RUpWbsYl1AWQZH0rDvLXLE4HNdfOmX2kDpjisjUYCsTMF+Yc4FdEJHO42OJ1CzBDema5HWrIJudRXol4m1BkcE1zeq27PuXaCO1dlOdjOceZHI2AHmDjoK0MDypPxqrFF5N66nuOKtH\/AFco+v8AIVrI54roW58+VB6bx\/I1YhU7mz6CoJf9Tbj0kH9aux8M49gaxudsVqMguZraVxE3yk9DWdfRPeF5NihtxBxWjGMzt9amtIgIpMgffY1Dly6jUOZWZmWkAi08KRklua2NQXEI47Vnu2LYdOtX9RkUwJjris5ttmsUkrItSL+7QY\/hFWIYgYEx6f0qtNMuxSCPuf0qayukFvHkjOKxd+h0R5bq5v6ZZxm0UsOcmirWkSo9mCD3NFcTlK56ChGxykCYaMAYw39Km1pGRLbepCswK57jBpIwQ8ZHbn9KL8OUXOHXoA3UHtj\/AAruTd9Dy27LUvaPG73MbRoXIBJAHtVM6Qi27CWGcO7biTGeKu6OJ4iJGibyyvynoGIPOD3rYXUYifkuzHjIKlh+uc1i5OL0PNqZhUw9WUqZyjaXGJ1dRtZeQpBGfpVZtMtj5heT55Puntz611iyy3UrG2vWYoeVwhz+QzVldM1W4GIoGkB7tCRTliuX4nYv+18TpeN7+RwI0iOTYMgBT8zVHL4d3m5aFlZkwQOOc16TH4a1+QYGnw4P987c11Oh+GL9kMV5HpYYxnMf2UHJA4BYVhUzalSd+ZfedFLG1a1+aKVvI8Uv7aWysreTGMBkYehOBW5pqM2m2bAHCxHn\/gWa6p44piIL6ytUi+ZuuQPpxV3UNPhjs7YQpEibXUeWAB1HpVSxCla6Fl9eMp8iWrOYhnaF2PuK7bwBrVu0CrNhSHbr\/vGuPuYMAN69aq6NlLZSGI+d+n1NZ1aaqQPdjr7rPfL66sJ9LmYSoMIe9UdRubZYCEcHg4NcZ4MsLnV5LwJZW15aqVTM0xQhucgY69v8muh17TrjThbRzabbWyyBgJI5zISQOnNc7wUlBzvoclNU41fZ8xymt3KvMyoc5XFc1o3zNqRJ\/wCWwP8A46K3b6MfaMdDgc1i6CoD35H9\/r\/wEVdGygzuqayPN\/iKHj16N36PApX6ZIrCgkyRXrutaDZazYBb0N5kYzHIhwV\/+tXE3Pg6K2urVI76QiaRU5QZGa97CYum4KD0aPlswy+t7SVSKumZdid0yA9yBXW3a2dxDIhuwu4Eco1ZQ063024kiAllZGxvYjmta2017qFZEj2I+dhb+L6V3VKMH71Q86liKlNWgye1ns1McKXkTyDGAMjPFUNdTy8gkHcd3H1rC1q2kgDSIwG3urdK1daaRrayHzPI0cRbjk9M1hUw9KMeeB2YfF1KkuWbJ8jcECks3pVnUNMRLQzJ5rOBnHGKgCtDqaO0b+WVHO0+tdZNeo+mmOON2YjgBDURw6cUwqYuUZuK2PNEDDV5c8ARj+dXbe1mu72O3t1LTSOEQD1NF5aXEF2JZYXRHTbuYYyc9K9S+FWnaReXcOpo7nULNT5tqT8rccSZ7CsZXukdamlHmR0uoP8A2BptlHeWzbXjVbp0HzZ4yQPTiufv9PurfTri+0a8bUbaUBhEg2umOehxmu61PTBrImF05xMNzqPlO3ooHoP51w8\/hjXdCeUaRfBImOcYDhR9G4onQVrMihiJqfNF2Y7wl4oa+ZYJLW7EynkeUePqTXX21u1zdzRzQNsOJN7H5B7H3riNHl1rTb2UIIh57FniLHHsyk5wQPwNa0viDXIpI4JpLfZIxIVYyXC+gwcfiRXM6NOL91s9F4qtNXkkdDcXDQSrEGDYPyhR0z6VkrokqatLMrDgG4DbsZkzjbx+FdLo9mGWS8vF5MRKhugHr9etc94kST+0rK+s3eXT0BDGPlVfd1IpRp+zXNImpV+sSUIl7Utai1GwS6sJEGoWxMdzbn\/ZODnP+eayporZpFuFiKGVd2B0Fbtlotncx3F9aqsUs3MvOQxPUior3TiqKzYWGMBVBPLVw1LuV1sdTlTjRVPqjFeOERv5hAjAO7PTFcBPqVjLqBmtbRII4H3lgeZMdiOgr0XWLKaTR7pLSMyzPGQqDua86h8Ha6sXk\/YJA7nJJxjp6\/jWlDld3JnqZU6cYylN\/jY77RNSg1vTluIU8tv4kP19auT2o+VicCsjwH4V1XSmb7eEWFtx2hsnJxXbyQxRxopTJHXNTL3XoediadNVP3b0OdFqAexxWZqtrkfKDx14rsmgjWMMB8p4Ht7VmX8IC4PX+dVGo7nJOmrHndzbBgQyj1rFu7VdrggfWu6v7QBmYLx1rn762BzgcmuuFQ5JRseY61aiKYSKOnX6VRDZSYfX+QrrtesXKsQueMVx6gqsytwynBruhK6OecbSujUALQQ5HRwatZ\/fS\/7tQx\/6mEnpuFWCD50\/H8OBWTZ1qIW4\/ft9ahuLtrffCiZZiTk9qs2akzv\/AL1Vb5o47v5zyR\/WobuzWlC5nIrlf3jEValR3Vd7EjHFPimiJIIJxzTndWJIDH07U+ZnQsPBIiUSSA73CjtinxQybmG4hegohBkYhI3JHQAZzWhplpPe3Itd8VvnLM0n8IAqZPlV2FoQ1On8GjdoiFyS29h1orQ0HS59KsBbJdRSjcW3Yx1+tFefLEUb\/ESsbT7mAFw0Lf7JNVdVkjdEQhiSQy84Bq7Fkxw5GTtNUNUhMYjOckyKQT2FdMX7xlOLaNPS5fLtkizlIhuAHONxrQdpMkj5lbkHOMg+1Y1neRWm0SwB\/MIAbcQc1qDUbQkGS2fOMZ3mspLXY8mtl2Iqyc4RuhNG1QaTPcvFETdSYI3ICBj8c1rP4z10rhXSP\/dUVmNdaezbvIkB\/wB7\/wCvTftGnk8iQfiawqUKNSXNKN2Dw+NUVDkaSC98R69cjBvbkZ\/utgfpXpfgO+VbETSea0iwln3A5Jx615mZLJh8pYVZ0DU7uynbfqM6p\/Dhydo+lc+KwMK8OWC5bG+Eo4inze0g9UahtlluYmUSh\/M3Y3kDrz3rd1sCO0tVUHIVs+xzisiG409pRJLe7sjldh5JOa19WuLefTIWt33bFIYlSpBJz3qktYphl+HqwrqU4tepy93hQDjggYrE0yQm1wo\/5aP\/AOhGum1G3BUAZ+UCs\/w3p0ktgm2Is3nOOn+0a6YySjdn0Vm5I6Dwt4sTQbRLYWEreWxkc7ly5PUgd+1b7+Mo9diNtJZSIqrvWRivB9q5DxB4a1WTSZ5Et5I1jGd68GtPRPD93pNtDDcRNuUEFiOSOe9KdaLp3TMI0Yuqn2ILtg119R\/SsDQHGL4Hn96R+greuIWS7JYEY+X9Kw9KjMct8F6eaT+grGkvdaOud+ZMn3hNOG7JIXr+dYl66reae7kBVlUkk+1d54c8Lwa3YypJfGCVgRGuARn3rz7xbay6dfrZXY2zRTbGHuAf0rqoRtNM48RUjKMoeRDqVg0moiaKSKRCclGYjmlml1VpEPm2iwxAiOOJ9u0Ua153nbElZFCg\/IcHkVzF9cXscSlLyfpn75r6OUIVLOR8c9Ll5tKu7mZ0uzFHbNwcOM+\/41Zv5kj1i1ROUARfvZ6cVl6Vf3d\/YX9rO7TyRIrRk8tyenvUdtZ34li3Wsy7XHJQ4xms5LltGJtRSSbfmXpmkZ2zcsMnpuP+NVJzKoJW8x9GP+NW30+4E5yGZCSc4\/8ArVHLpUs2Vi3ZHbbn+ldhxWNjwhpl74njsdNjZpn+27GcHOxNoJJPpXvGjeH9P8Iac0GnI8hmYNLcMfmlIzhc9lz275rJ+Evh2Pwt4Xa+vldbm7yyoVx8uOv4ite6vhqN2kMZJIfCgdEz1z+FefUtKblE9Cm5KCiy8snlxO0YMryOC7E8yMe+e4A\/lVK7JudRjtYSPJGZLhs9f7qj+dS3EojusFiUU+Xx07kn8ADVS0DQ6ffXq72mmkIjT0A6cflQCE0mCKe\/klddxM3kDPQY5OPyAqH7NH\/wklyxTeIFWNsjhAQTVzQpEh0iL7SR5kat5jL2Y5LEH8aquhU30w2+ZdhuD2wcrn8KhmiudD4l1CTSdK+2Wtu1xsQfuVAPU479uabomp2M+jXE8lomzaSLcKCWwMlB6n\/61czqWrRaImnWmoXM1xLqCFmRckqMgHA+tR+Lr1tLGnjSvLjZHyvA+c4yxI984NcVaqoNI9HCYZ4mSpQ3Zc8Ia3p+oSy3dtDJbCZj+4df9X7Y7V0PieOGK1jlgEQYcsFFcrbaxFe2kcrWhs7xPlfYAVb3yKp3mrGR83UxCrkbnOBXBOtCzjY9CWDqe0V07o04rwhlBx+FbVpMzrubHNefP4i0yPIW6j467ctV6z8aaYBsNwn6j+dc6duh0PB1bXSO\/STch5Ax3xVOWYGJ8qGKmuetPEi3d6Ut5o2t1Tc59MnFbV3e2lraB5yNrH7w5rZNNHM4SjLla1IzcMq7doKZ6VWuH8wEkDA54rR8mOVFmU5jI6VUuI1RWyeG6VcUhO9jBv1HzY6Ec1z2oxxLGZNxAzyK2vF9le3WjyRaZMI5ywJwdpK9wDXibXGr6nIbG4unVYizIGJ+bBxyRzXZRpKetzirz5dLHS6rchVYqPw9q4TWXU3AZEC7vlOK3xFPbacILiYzSLnLE84rmbx910R2HSuyEUr2MJfCrmzH\/qIh\/tCrQ5mkJ4GBVY\/LawnGR5oFaKnz7SeFciZGEibepGMEe\/auaTOyK0GacubhxjBzVW5RbnUTa24JuEb7xxhu+B71dt7mythGZZXWZ0ySy4ViO3santbe2m1aymfItLho5Tt6g8ZGfzpQvKTHOoqcU4mfFc2lvEyyQy3EwIyxwAuB6VZFyt1AHjmks5CcDKKy\/wAq149Jj+2XL7VZRI4PpjPpWjYaKEjY+Ssi56DsM12Rce+p57q1b67HnWo3fiC15E8ksOcCWNQV\/lxTI7mWCCO4Yk3DMS5xgknqK9J0qwhtVlxuVmctkHp6Vy2q6Y95rZiyS0t0FJHuRU1p+77xvhV7RyS7HQ6XrKtYxPLIu9xuIz09qK2PEPgi00q5t4IfNUNArsGbODkj+lFeO8NTbuc7w0jnoRkW4xyUI4+gqDxGhSGEnoGQfrVqAEi2HQjI\/Sm+I0zDag\/89V\/nWyfvI9flujPmj+a1bZu+bAHvirDJKW+6BWpbPEgXdbRyMF+Ut2p9le\/aXkVbW3TY5UfLnoahyb2R008XKiuVQv8AMzUjkzn5asQwOy\/dyfZa3rYFkLFEHOMBBUWiXU1xbSGWT5gzDgAYwxHb6Vk27XNljqj05PxM+LTrlz8tux\/4BVtdHvTjFqAf9pRTdSmuA8I86QAyL\/Eema01RjyzuSeBk1Ek7XKWMxP2VFfeyK00a8aVVY20Zzk7mA710E2nkQTQ+YkmJcB16Ee1c5ZRgeJwvUG2BPv8xrtLNALZccgDdWM04u9ylVrVX+9aduyI4tLjmkAZc10fg7SLeGOFdi4Ejn9T\/jVSNAiq69TWhok5WCFgePMcfz\/wrBt7HNipSlBqJ1mvW0Umh3UYVRlB+hBqpqUEMzElRkKKp6zqWNIucN0Sobm6LwPsbEjIcf0quZvQ8ajRnHU5DXbFAJyF6EkH8K870jcY7lweszD+Ver2NzcS2x+0JB5kZ2sNwIOPrTLjR7F4nkOmR5b5x5Qxk\/hXXTjyJo9r2z0TR59o2pSadqEbZPlnGQPrXWeOvCkXjLS4NR0\/CararuxjAuFAPH19Pyq3H4b05okuVs9syjlcng\/TNb+lTLDtMXG3+GtY3hK5hiP3kNN0fOXiC4+z3bxuMMiqCp4IOOlYUWny6jpS3EcioVByG7j2\/KvT\/iz4WsZPFQu\/tMkCamMoqKCFkH3s\/wA65eTRbuw082UcTSksIlaMZDDIyf517TxlPkSg7SPHo5XWk\/aVY+67mXfNHEba1jSNWW3UsyqAT8w6mqOsrK1+xEjqCxAAJGAK37jwxfNqM13cyRQwiNUAJyeDnoKh1SwimlLwXcTOCSFI2k+1XSxVNKykPE5XiasnOFN2OSlSXeP3snLY+8a9d+Cng\/OrjVdUkLiIbkgLn5QQcEj+lcfo2k26yxTXjZdf3hRvuqfr3rrfC2pXj6zdTQXbQxbVDkKPmGff2zWeJxjk+SB0YfJXRouviNH0R6L4w1+SWUWVhHukPEZPBJx2H5VDCI\/DXh5by7kAuGQqgK\/ec+g6kn19q4\/UNYhk8URzRsyxxgiKTH3j7fl1qTR5rvXddF7eO91ZQKzJvOfm44x+VKlfl1POq2vodRNIwhU7hEiQruJ7yEAvn6DaPrmtmSSOGyskAIkKfc9zz+JwK5TVrpVmtbRk8xmZfNwcZy3Ofrz+laGo3gHjG285ji3ikYITj7qhc+\/U1rczsXVjVLOOCaZdplJdscAZOV\/Hp+NU9SYi8ijULsfaWYH0B5xWLa30l7ZW\/n\/umMyE5z67v6CpNZvhb2F5f4RzO620CdM59PyrGpKyNYLUmFxa654htL23uVngsoGiKgHKyE4wT9AOlcz4qu4r3VnVWOyAFFIORnv\/AJ9qtGdPDmhJBbxhZpAcDvuPU\/hXNeYBAXc5LcnPc15Uvfk5M+y4bwbu679Ea1vqL23klHAD849fqKd440iS\/sl1O3mL7Ttnj6YJ6MBXO2reZPJLtyidBniuv0PUkmRoLwAwSgqTnpxxXPVg6b5onuYzDaKpDpueci3KAqMc9eKsW1mkk8McpKxl1DMD0Gea273TmtLyeCVfu5APqOxqu1pJ5SlQTnNN12zL2KcdOp7PofhLSFjgLw2qW1wPIZA5VnUc9R7gVzvxD0m1sdZs7fRp91pIm6S38wsEOcZyen41h6D47vtF0xbKS3iufJYtA8q5Kk9ifSpvCetmWLWWvr23hvbhAyyTRbi5zyFPbjtToJRi4P7z5+hgsRQrSq1HdLZd7v8AQ7aO01TQLC1XV47dYpSEWWGQsoPYHjg1NOAycEFexrkvG\/jW5vNmmw3UF1aRsjvLFHtDMFwVHtnmrnhvVjcxJC7ckfKSf0rWbipWiYLC1o0vaVFqzJ8ba5c6LLB5VqZYnUlmwSc9lGO\/1ryLUrLV9OnhvDDIRcKGChc7cnkH8K981TG\/ZIAR7+tcrrzrHCxwcAc12UanJpY86rT53e55vqjnyASMEjkehrksl5pWPYYrpPEU331HAzxWDZQF4JHxnJ612J2jcxmm5KKOgC7rSDj\/AJbD+Rq7YWzXF3LChwzgAE8Ae9NSHbp8JPXzf6GrOlt5V5JIRnC4IB6g8f1rik9HY7ow1SM7U4JphK0WRbI21c\/xHGST74x+dbfhbSYltI5HzvI3L83Ss+8Ty5EQO2wyM231Unr+VdP4cn3SzQyWjxxRKPKlyNrccitOa8FY43F+0fMTGIZIXucn61ejfyUXkoDwQaiYhZiBgg+tM1EExhgemDiiG2pE97GpZqpcts5PX0NY2oaeZdduJIXSNoQbnLHH3E3YHvxVuzeURkIDkjov61u+Hza+R4mvr+CKaODTydsg3DJU+vfiprNSikn1NsHUVKUpLsUdZ1aLVL97i3JkhIARie2P\/rmiuQ8Ll30WA7WAx6UVwukr7noqULDrUYkt8+pH6VX8QygG0U\/xTIMfnToZ\/wB\/EpOMZP6Vm+Ipd15ph52+bz+RraCvJESdkbMBDDpyFqXQFxJdgjDLMw\/kf61WspNrdsc80\/w7OPtd6pYMDcsM+vC1FtGavdHXRIohJx1bP0rA0JtsEwHPzyf+hGt4yKLfCng1zmhti0Zj\/wA9H5\/4EaxWsWC+JMs343pC2P8Alov862xGA0ec5wDWRekC0hA\/56L\/ADFbTks45GNoNRK9kbLcqQR\/8VHHIOhgZfyYf4119qMWe3ORgjNc75YTULdj1KN\/MVvWX+oXJ\/Osaj2NYovCTCR\/Sk0qciB154kbp9ayb3VIrQxwqDJL0OOi\/U1zniTX\/s87WsBbehD7VGACR1J79amFKU3Y0VBzVjttYvVbTLmESLvZThd3Wrdvdb0XYQ2B2NeLLeSSFpt21icEE\/xVtaNqdzDcK6zsG5PB4I9cV0vC8q3N1l6kvdep03iLTVuXkkS4uLdiwciJ8An3FQ6D4\/ubO2aO+t2liiYoGVc5A\/lWpp1\/HqhMMgCzNhQegJ\/pUtn4T03SLeU30zTOXLs27Yik9h3NY+1UE1UODERVOShOOpsaBrtprD+bYCNJycvETjI9\/etqS3tRMSRsY88HFcJaeHILm9kvvDU6w3EQ2yb2JRu4B9+aS4v9as8fb7eJcnAczoFJ9iSKqFVT2OV0ouVoysQ\/Fe3J0RLiFtxtplkB7jtXKWmo7WG5ieA2PWszxh8QYbyzutJ2Ms7sE3E8Zz61iy3m3arkBto+72rtVFyj7yPdyycYwnBu9jpdW1Z3DRW6BFYcnrXGX0MhBeNtp6g1oC\/Ei43DPck1TuJkKMNwropwUFaxrX5ZR0ZlPrM0amOQkDGCKfod\/cnUUeCUqo5bk4PtWZqKrIxEZBJ\/Wtfw5ZZuYYhkuTuIHc4rqtFK589WnP3ubWKPQks5ILQ6jebdqx\/uk6szHv8AQVL4C1VI9OuV+0Ks5fOxhj5e2PxNXdWiFxoluJ1aMw8PG3Ab3+lU7Gyjg0N7y7iCl2ARguAN3p74H861Wx81J3lcmsL4\/wBrefcAyxxM075P3tpJAH44\/OsvTPEl1rt9b3nlMbgGWLA5BBP+f8irOsWj24VUi2K8A+RTnGRjaPU4xVzwxb2mn2251AkyIx\/Fn1\/z3qZSSWpcYXZoG0vbCzEuQcsHA642jJ7dKraRqkGtQxXElqIY4JGMbHo3bcB2q7q8smpJcW0ge3i2BeDyVP3gPTPc1z2szxWUMdnaFQSMEL0QelcNeupLkid+Dwc8VVjSgt9yhrGqNf6s7KhaNMhB7etZuo3AXIOOBU1ujfacksCOp9ay\/FTCG3maPgAjmppwTdj9Ggo4PDvl+yjR05i0YCsFGcH39a2bfbHOrKynI444ArnNHkU2aMCN5wcmrBllWUKvQnOB1pVIXujWjP20E+522uQJPp1pcxtvYAIzDvSWVgZ7SQE4KjP0NUvDcqTxyW0uCHHy5PIrsLOz2WqORgyPyPbtXgYuTo6HmVpvDfu79Tz6e1aSbymDb+V49hUKWxAyOfT2rtNVsRDcxzxY3AAk+9ZrWYLllXHPAzVwxSkkb06sZpSOf8naelbGmnYibSRjvmiWxDE5BqW3tv3eCcYrVVU7aixEYypu5uzaiLuNcqSwGM9q5XxLdyBNvAHQ1tRy7ICu0dfTrXLeImLbxu4HI5r16J8VV+KyPO9enDy4zjkgCrulxqunuCOlYmqvvv8Ab6NWtJFJJpczRStGy56Dg131F7qXc5qc7ScrXsa2pX8FpZxLKSPmDDAyD9Kg0bVre8vZoog4JUdR0x1rl\/KmkhgaWUvCylthP3evGPrWx4QhjS8Evlg5iUt71M6MIU29yYYmpOquiPT5NCiGgWcs6E30pLKPSPtVaBXtkK7SB0yRiun1TxVpqajAkNuszTBVjRTwgx\/SsbxD4js49XsrJbSMxXAb99u6EccD0zxmuGhzctmddVatsp2vmTSZxhB1NLqhaZWCqQi9Ap9uppl5qCxl4Y1xtAJA96zb2+LQyNuwWNenRpJxu+pxSbTLOg3Dp8jXKl87VAPJroo7+7TzYflKvw67eGHTn1615ZpOpyjxLJAsm0Sj5GGCFcdD\/OvVtEZNR81Nm2ZMIULDc2P4gPQ181mtJ4eo5rYzpJyfKiRZXEabU2jHRQAKK6+x0LFsodMkUV888ZqdfsEec22maJJcQiO4vzuIUblRev4msPxLp9kiwPDLIXimUAMQc84NX9GspLbWIEubaYFW+ZXU5AweaoeMLSCzlgWOaCRxOrFUPzKM9x2619JSnL26hzH0FejQp05d7aalS2kIdUPQ1JozFbq5yuCJ3J\/Sq0J+Zc9RU2lsPOvCpz+\/b+QrtexxLVo6S3uTsYHpmszTL22tdOzc7sNI+1R1PzGrEXyEbiAp5z+VVnsbXVrmSDS5d0sWdoIOGHUj65\/nU04KTs9jSHs1Ne0ehpoItWt0S1mMcsbBgsgwGx6GtgFo5AJFw2MHNYOlWktpAr72EhcKA3yg5zwM9+1XZ2nt2MV1jzgwbIbgjOB9OlYVabg7dDqqRoSXPSl8jYmYyajZqCB8rf0p\/iXV\/wCxdBadRmVvlQ+hx1rJjuP+Jva89A\/9Kr+PHhu7CzhkfkyZ2D+NQMn+VZQinUimRDW9jEvdVlXTrW0ikLXlwN8xHBycYBPasmWN4Swky8gOWBPJ9vyqvoF01\/q9\/qjqix2qA47bjwAPWmi6M1wH8zfg5wo5HpXpqPI+VI6qNVVFzX0LMbhNgB5K5ORn6GrltdsIy2TweoGDjOKqNMLpvLjTdOVyFUYIH9aktFuJMrDDPIibtxVM4+tU1fodMMRTg9ZI6LTr0xScs4fG4c11lnfJeXen3d6wmVD5XkscggjqR615xaXamUebvUHJG4YJHANdXoZR7hVAVdpBweprzcVT91tblZhThXw0qkHdpbo9XlmgsdM82ONIIAC7BeBXm2qyXev3moJNHp\/kBBHby7yRnIPGB9a7q1aLV\/DdxYSH96oaJhnpnoa8ou7yz0TXV0Syt5PLjO+RpnZD5ncqe4Nc1BczvfU+Thp\/w+5534v0eW18QRoyqHV1VlHTPB\/Ec9al1GRRIenWu0vY7nxBNue2gOxt6yrxtIGApPeuM1jTpra9MN26RuTltvO3PrXtUa6qWjLdHp05RpUpTT1l+hltdFC2Dz6VXku2KnGasXNl5MrIxyRjkdD7j2qPylEAwo3YrsTjY86pjJdGRWIeSfe3CJ0z3rsPC2nSyyPegsiwglCe7VQstHlnuoreIjzJWCge5rr20O70u\/ZLgNHa28eQd3Djua5K2Ii3yRdmdGIpSw9B+0W5Bd61dXly9tIhRIog+4Nkk5xgVvaluls7XTAQZotuFXp75\/A1wumOLzxKlzNuEM0gVFHcA969IhtXbxCrpEG3ZL7ztHGOa6oSuj5mKe5j6pq4lhu55z5ckH7uIHjIHQ59K3vDSOumW\/AeeQD5iOlcF4zuWh106baSCUO+GY8gbjyF\/nXpWhfKsahf9VGMLnGTjpmvOzKryU1ZnXho89XlItfsCdHumSZjOi7gRx05I\/KvNdnzFjzjnJr2KVjNazI8axM6nKFg3Ue1eOLuAIJ5Bxz2xXn4CbfMpH3mUuMISSVixYsWmDAB8Y4zzVHxYA9lcDaFJGQBQ10beYMThCcH2rO1K5F1IVXIi\/iPtXsU4vmub4zFRdOUO+geD5Z7y9t7O1UFnOCxHCjuTXreq+Drew0eO7hvpiysN6gAZz3BrzvQC2n6fFJFbtHDKw2ED5iP7x+tej6nNPbeD7bUp5C8a3CxTRsOCjDAP1zUYifvWR4mFxlWMow5\/dVkM0qO3Lp5zsABy56g+oNdrb2vnWKkEE5OMdvT9K5BLKMtDLanMDgEEDOBXeeHJFaIbvurgH3JH\/1q8DGxUo3NcxqWSnFnPz2\/M6uMhGKkDrg9KykhZWYMp4OOldtJaxpc3Dbc70\/9BrB167tdMtUdnBmf7iivOoxc3yRRGGxTk+SK3My4sCkRllKomOrHFZyizR9r30fz\/dEI3H8fSuc1bWZ72WR3cNtGAG6D6CsYXExJwW+QdAOnr\/SvcpZfyr3nqenySUbTl9x6CkmnvGPMe5y3K8KO2fX+VZepeGYb63b7FqaRSPkBZhjcfTI965I6y7RBQqDZwJAOd3StSDWxcabJI5HyjOBzk+3ofeunlrU9UzzqmBoTeh5v4h8Oavo2pr\/aNq6Iz5Eg5QjPrWnaKW0m4555r0vw\/wCIVvbOS01MJKjP5f75QR+VVtQ8L6barLPE7RWnMksQOTj\/AGfaul43VRqKzR5n9lzpt8jumeUWtvPLaW2yJ3UI2Sqk+taHhtDG6qwIJiUEHtzXQa9r6aan\/EslEUSKFjijG1T+H9a5+LV\/EGqCSQWzTxRDzHYW\/CKOSSQOgFd0ZOpDscWJw0cHNc0ry8jrLC0gubp5LnJERLLg4z\/nFP8AFdqY9Vt5nhxJ5ShARt2oOQAOcVW0yQybipUs6nGOQfpUviq+Vo9NaV99ykRicJ6KeM1wOM1PR6HVTlGSvIzpr1\/tE8rxFjIQSN5wMcccVWuJ4ZlA8tySeQJCP6ULfW7KAUOfeq8l5Hk4UYzxxiuqFWpHRMUqVKWthi2WnwzLcC3k81WDBvOJ5\/Ku88NXE3nx3tky\/aWwjI3O5cjivPZ7pSflzXc\/DG4imgv4ioEsYEiORyOxxXNj4OrSbkc0sPDnTp6M+hLa0uZ7K1k8uFN0Skjzf8KKx\/CmqR3OiQHzVJTMZ+oorw\/qdJ62MuSsj58sfHphiIFhK0agJj7YenPTit3R9TstduNj+HxM5Ak5nJPHvtrDXUb6K5dRIoG1flGABwK0INS1EEFbkrk9Q2K9SdKm1zQhZ+rPQp5FXekqzt6G9PFZxQyCTRre3lXaVGGJwfxrCuY4EunNrB5IJ3OApAJPetSe\/vWsrHdckMVZidx5+bvUQuL5icXJYf7zf41hR5kndnfh8lndTdS9roz7m4CJirnhELa6pEqJFv3hyWziTIJzx0xnH4VRii\/tPUnWYsse7Ejr2GccZrQuYNQtrkWWkWk14sLKfO8ognB5GRxjtXbS5XLlbscGLrOgrpXO91NbGO3SCTyjbsxZk9M5Oc+ua4LXrpXvFSLcFjjUAt949+fzqhdXmvJeJHqkMsBk2ogeMqDjpgnrW\/rt54hmWR\/7Akuk2qql7TeF7deuPetalBWVmeZDNbT1i\/uMZZpBf2z4JHzjOPYVvy6dZarDatco++LBWRWwRxzVHSdYN5o88EthBbeXcGCXZJ8sb4zuOe2RjPet1rV9MjgWSSKRXwwaNsg8V51bmg7bNHs0MRCr70WebaklnY6dfWNqhht45SA5OWlPf+Vc7p0F5LeRtbvJEGXc7EABR711Pi66+x38l1CNoiyXiK7vOBb346\/zrmLS\/utR1ESXP7mAsSIY12rz\/OvWw6tTc+pxY3EynUVFKy\/M7bR7xJYhHqhtSFwFn8shvY8HFdx4S8P6TqcdzJbahLPIxxI2\/kZFZNvpFnr\/AIfjtvO+ygMrFowMsB2rY8KW9rpeuTW9ksYJ5lPTHsa5p1E0aU6Eou1tDN1zQ9LtmjtdN1FzNE\/+plAZG9uec\/So9Mv7WOc2d1biC8gf5wBk59eMZHviu31LwtZX+p2d7OSFtzuVYm2hjn+L1rjPFunQL4nvdUR9iho48ADluBjn25rCUotcsjTncE3F6Lc0Lq8uLEyX1g6+bGpYg\/dkUdQaqz69p2veS97p+yQIPvoH5PoajmuFeKcdV8tv5VR0a28wBCOY2C\/Udj+VefCKUX5HiUcVKnH3dbd+xDr2uwWLtBbQnCHbnGNg9QPavN9bMn2l2mfe7\/PvzncCOtdF4nlRvEV5bJzIJCoX+p\/OsC4Czq1oxAmXPlP13H+7+Pb3r1cLSVNJrqepWquaIrU\/a7ZIHx5iD90T1P8Asn9cVFZReZcxIw4BJP0FWtOKR27LJbqzMuA7A7kPtV3aUT7RNbPDMwxhlwWH97B9a6ZStdIvA0VUrwi9v8jofBWE1Wa9kTfFaxlz9ScCp\/HmoS\/YCskgNxdMIgRxwBzW54MRNJ8KXFzPGGlvFdkUr0Cjg\/nXFeIylzrEEcxZoraLLBT1J\/8A1CvKo2qYiU2tF\/X5l57iOepyIzre3byYUiKq2QNwbBU1NMl5KpaW5nJ5LEOenb+tQ7BFeFYX42nk5GeKs7iyuI2YEYzg8\/X6V2OclseHFLqQaXEP7at41bzPmHzMcknrXrulMBG7lWPzBV2jJzXlGhRhdctpC4LHcSM9BnH9K9Q0qSQ25dDjD9q4czd4I7MuX75l6eYcggrwVIYEGvH7yfZeTqM4DsAD9a9PuZiszGQnJGMHmvJNRlxfzrz\/AKxv51GWK7kfUYWpyXR1mmXthDopS5sIZdxy5cZPXrntVzxRo+mazZW95psSwhGBmSFeJE9MDvXGaXcCYNF5oEijCq\/Rx6fWtLRdRu9KumS0+ZW+\/bScMP8Adz1r13eLvE8qs5Ob5j0rRtX0S\/tLW3eBNsYAO3CtHj0rX+Lk+mQ\/C2cW7IS0sKr6k7h\/ga8r1K80YSm7u47rT5gMsy5TcfpXmnizxbc6pLHbQzTDToZPMRHbJZum4+9VRoSqzUlsefiq0KCi29bnt\/hu8a40myicspK5Bz6D\/wCtXoPhmbNlIu4Eljk+h7V5h8O5YtQ0JJHI3W+cH68ivQLBlWDzYztRyPOjbjb9Pavm8xfJUdM+lxLjWpLl6mhq2sx2BkuZWGyONhu7HivFvEHi6G+mXyJjK+flReSPyq34w8StY3F1bti4sZM7QH+76jrzVTQvD0f2e1Dotvf3iGaKINg7B2r08vw0aUOeS32ONV\/q3u07X63Ma8vtQiQzHTZfLP8AEwwKk0zWY7lfLfEfO0sT0BOTz+H8q9m0O2iufD6RXUPmtGm358Hd9a841+ygl0y\/ibTbYuhDCa1\/h57j6d67oVYy0aMauIr\/ABX0OXmlVZHcZCscYPOMUsV68DuibSJBg8YGKpW9rcHeIg8qKuOOoFRRSMLpIz8752hSvNdLimdVLFRmk0zRsLk290rxZUbuRXeXmshLWwDKD5oIYv8A3QetcPqYFna2auAZXkdg2OT0GM\/nVrxFdF9Qs0JykdumOc8nk1yVaSqyWnc66NaNg1zSFbxTb6hCwSylQSL\/ALDdCP6\/jXe6Qnl2Mdm0qEzlZSjtnAz867h6jkdq47UWkm8LW72iebcRTAbQvQNnOT6VueG9TvihYQ2sLRqFffcxR7x06MQTVwc5JW6Hj4qEKdWUX11+85BjJoPiOezt5C9tG7BOM\/KeR+IBqzZJb3du6XQdi5YBh1HJ5zRfRRzX63qyLIX3FiD3qnZti0lznhmPH1rauk1ZbnJiI+6owfQvXPhsC2LWr+YdowCcHNZF5phhtS2JUbZnn1rqYZzLbQspILYJHpxVi3umcMJBvZsjnnHP\/wBevPWJnD4jzqeKltJHnMkUixgrIecdq6jwdJLZ6g5LZWSFhhRznGR\/Kunl0rTrt132SdcHHFaP2KDT48QQrGGHy4XnB96VXMoOPLbc6ITafMh3hvWYNP0tIridYZmYyMjMVOT7UV5j4snu49amEbMAQD0BopxwsprmUtzneY1L7GlC\/mXDMCPuLnn2q\/bXCqQHdenrWy2jWTQeU0GnLjjib5h\/wLrXO6p4VuWu4ls7+2isyQZJGnBdfbpzVUpwqaPQ+k\/tuEOzfqb8kqGxsV81ThW7jj5qWN1BJ8zj2+pq3pmlWdnAIoTZsO7SEyu3uSQf0rO8S+F11KHdp97bW07N+8zv2ke3HFc9NxcuV7FrPoUo2SV\/UTR5ZoIr5JYLaRmmDQ+YRkjvzmt\/y\/NYslvCCe\/nMP8A2ajw14e0XS7ONYZLW4nYAvNJC0jOfbI4H0pfE2kabe6bMkWo29ldsMJMICuPUEAf\/qqJT56tknbvY+frezleSnrfa\/8AwCVY5jD5LJaMhcPtknzhh0Iy3FXg92zEn7GMnP8Arx\/jXN+FtI8N+H7ffcala3V6fvyyRkgeyg9B71pavrfhS9tJbe41S2RypCSRwneh7EECicJufJFNrvYFhqfLzKTv\/XkaUdugWRfK0IeY+91aRBlvU81pRw3QiVU\/4R+ONRgDzF6V5H4duvCvh55Zrm7OoXpPyym1Zgo9g3f3reu\/HujywMnkzzKezIB\/XinWoVVK0U2u5Kw0VG\/O0+xlfEW4bTrjy9QjhuDMhYPbOHTr04\/CudtIEGnpNAyfvE3nnnaGwOO3QVDeX9hdW95axrcF2O9HmIOwc8Ade4\/KrfhuOJrSSWUqCMeYzcAKo7\/zx617FGHLT5WTOrJzV3ex6L4Gj821A3kjPT0rQl8Os2uS3FtdXds7H5igGD+dcZp2tNpRZ7VQ6eX5g54Oa37XxZdXpH2qRIld0RAPU5\/oK5nRkr2PRWMjJpNnpFnbSx2XltLO5UZ8yU8n8uK8y1Wd7oyI8ojUXJlVtrEOO3StRvFuofYrmOV4ykMhUsBg7eOv5n8q5Xxhq6aX5TxQh4ZjvQg7dueo\/Oub2MpPRal1JqpHlezJ21rTlZ4P7QjedgVVAjZJPQdK2NBuc6osZUqhRUye7dR\/WvO47nSp7+C7ltrqGRxgusin5vXGK6ifxHpltFbmO4nE0beZGTHwCPXBqpYVJctndnkLCx57LYt+KfB93\/btzeTWTyJPIWV1I4HaubbR7dNTjS48yJY+ZFYYOB6V1viP4l3Vzb2qWMdvIEXGZGKE\/mBWXYa3BqaJFr2lB0zhbi1ky6D37kVajUpw11PQpRlKycRba9tyskUkSOy4+Y9WUHj8fWtBo7LWgFk2osagDZwV9\/cVnal4WlhK3OjXqXSbiyRSKVkC\/ToR9KxmSeElgJEGSCDwUI6j\/PasbJ6xkayU15NHp\/iWKOz8MWbTgRlx5MWG+8uQScf8B\/WvIpS13qd7eQszDfsXYeqgcj9K6XUJH1jRLdNQvJw9qpELB8Ag9RnpXPWulPZ28McMgCsSzOrdv\/r0sLFUoNX1ODG06vtLzGKBFdFJFcHple2RVjYY5jEo45bk84A\/+vUrW0axGQTMS+eFOe3HJqRFeGc+ftUDcD8uRjHr+VauaZzRTew3Q54rjX4I0blYsHK45\/Ou\/szbpavFcAN824Kw615RPBPaTLd2simbepQD0yfzra\/4S+5bCT6fl87cq2Af8KnEYb20VymuHqyozcrHeXNzbxLhNo9COcV5vc6NdzPJIVVVZiQWbrzT7jxJcxuuy2RQ4yNziq8+t6kXKyy2sCk4GWBI\/KlhsLKht1O\/+0K20Y2K0ug3HB3HPUECppbHUPsw\/fiQpyofBP0B61mXd9dzTso1ImLJB2jFZ9y0oRWW+uXbJ6cACvRjGUrXZz+0rSfM7ljUlk1NPnldnj4Mbt90isaLw7cTSkEBFHUk1csBdXV8IrVWllc7QDyWNeweCvBk8+myS6s8MbOwCrGoLLg9z\/SnXxawkdfuOunSpYxqVaD9UM+GOlS6fpUvnZET4Chh1x3rpdT1Fba2kRWRW5QA85FbB0MbFRLl1AHACgYrIuPhxZXJaR7yYyMckl6+UqT+s1nUq3XyPc9tRp2SWiPNbvSLK71yznmfdG8oLRjoe+P0r1q6udJL2t2LbfqFtGRGRwQp6iuF8QaNZaNfxW8dzLI1upbJUsFOM4GOn1q\/M66zoavaTQ2+opgxtMMqHB6MPQ\/1r2oNyUbvQ4sTyT5pwieqaRFbz2HmW8bQI6nKSAjBNcnoPhu7htL+LW54ppGuC0DL2jOeP5VgaDZeNrezdL66021s9vS3cylz6gdFz\/kVbufE7aTZ+ZqT7iq5GOrH6VvKLg7Q1OOjap7024+pl+OPBMVnZy32iTtbyxAsYz91v8K8603VZ76MGSJHkHBAxn\/61dPq\/jW71hHt3ZLe2lTeVXklR2z+IrnhoFxpqW8shAhlb5AyZIDHj3rop3jC1Tc55rmqL2Wxe8SWaXFtZNEpDRKMqOcN6VjeIWv7fVkF9DsVVVUIHBXHFegXllJb6PH5lwVMNxsIA3bsjOevUAYrN1nVLa7tWtri3Min5dzdR9KVFtq9tDsq4lQcYLTuVtJuFfwtqMYfBCq4O7HfpWFb6j5sq2ty42NwkjclSff0ps0ghBsrZX2SHGQ3LD0qCfw\/qNtE800D\/ZiMl8glR7gHIrSiowu292deNnFtLqi4g8tnDZVwcFaitZB9lk\/4FSSzf6NC7yl7hMxsNp5Xs2fWqcFynlTogIGW4JyaurG6ueRUrQlNNaO2vqbVjKY\/KbdxgcVsROqsrMwxgfzFcwSTpzEHnZxS211JHbxFySmAck8juc1wVKHPqcOKpOL56aPT7G3b7L9oLZXI+6eg967PxBpiTWGlTRmI74FB2Z4IrwvTNW1Myi1tXDRP1yeAPWvbNKuxP4ZhYOHa2+U8+1eRjsN7O\/I9eg8rlUrJurpY8w8SeHZ59SLxRqRsAPHfmiu9nbzJCwGQfSiuWOYVopI6ZYODZ5rL4gka5lGpXifOASrJmRT7t\/k1BHr2mxFonu8rnJwhz\/8AWrSu7nw1eaXHbX1jIL1Fx9stpAjn6jOD\/nFeUa1DDa6ncwwL5kSN8rN1I98V9VRoRrOzVjyoWUdGemLrMCXKz2d\/JFjsYiwI9KvW+t6ckjn7Yw3ckmMg\/qcV5to00wtlWOZowRnAbgDNWGt7aa5lE25yCOS3PQUSw0btNnYqVop33PRZda06dVezu7mMpwGjjJwfWuD1S4kE0rLPIWMrHk4zk9cdqyriSWwlIsZGhXuFPWrd2Xa3y7MSQGPHXjrmtKNH2Wz0NMLKN3Zu\/UU39yAoaUkEcZwa1vDoin1KIXUMUylCxVl71hXBJtojxzxgVteHZM38XUMI2BB7U8RJqnJrc6W+ZC+MLexS9jWOyWFCgO6FypyfrkfyrCEMITCTyLk\/xIG\/kRW74uy0+fRV4rB4+zBgy5DcjvRhpN0o8wnRp1F7yLunQwrIu8I5c8HkZ\/wrev8Aw\/LPA8FuyxCUYb5zgj3xWFGxFtbuBnaw5DdOfSvQbDdI6MpfIX+A8\/X3rKvPlfMjqwWUUK6k5X08znY9C1C2hWCW4gIVAqsoYkc5x7itS80Cee0izcrCsciyghc8r071s6pG2VP7084+f+lThy9htRZmc\/KQR0\/H0rmliptJo9SGUYaEU1G9zO0zTIpmvFmuJ3W4zuUkDqMHHFaHhjQNN1DU10zUoGurWGBmQTOWZSGUDkY9TTNLUgM48wEZGU5H41r+Bwx8SzFg2fszfe6\/eWuLHYicaU5RlayNMRgqEKcuWOxS8beFNDsZYDZ6fFEoTJ259axbDT7BkkzEgIXjKbsV1\/xDZBcWysz7jGcKOh56msHS0cWzujOMj+Fh\/KscDXqSwsZTk2zXDUKSoKTir+hV0+GN7gIYg4XoBgEVdukEd6oCFAT0JHP+AqhbziC4csiyKTznn8c1beZby9Ty4srk\/KOC3vXVJycr9Dv9klK6WlhPG3lJLp8aXH2OcqTHg7c\/j0rKtNfmt2itfEMRuLPd80qD5iP896Z8Q54IZ7CGdCoMGdshyetcql08cW20uQ8P\/PGY5H4E8itKVHmgv6\/E+bxVVKq4s7nUEsLtEOku9xZPy8akF4\/X8fwrgL1LmC8eKPcirIQAc8DHen2mp2v2oeXLJp16rf6xGOAfqK0vEn2y5sRdXEySuDtLxgAPxwTj8a6aNN05cr2fczrV4TpL+6ZAurhV2JO3D9QRjA6Ul1f3xiQSXjOCuMZ+7k\/\/AFhWA+oTgFQkY98dqb9suWwBsUH0FegsN5HlSxNDp13\/AOAbMc2J1E08vlAZ3A8qev8AOqrSSPICd4B5y2eeKoeZPICJJDz6CphbyOgy8h+prRULGLxNLZR0NCPyPszCRJjcMRtORgCq7RENu3ccZqNbM8bmf25q3p9nCL6Br152tQ48xUYhivfBo9i4q9yo42D0a1JLiaGQwrbxCNQg3HPJPc0QiN5WAfGRg8Zr0ZPDXgfWpCNB\/tNJxj900mVUfVuf1r0bS\/BPhZIvsE2iCP5FK3YY7yfXOf06VwzrU4e7qehCrUknNxR5j4V8IJeQ217ay\/ZzH0L5yx7\/AEr1fRrMWFsIWuDNkZLMB+VaemeHbSC6i06SR0RgfJaMfLgdM+9atx4bgtYWYXh46kr0rxK8KtZt9DqljaaXI9L9kZYkijwFxnv7CkkmVTyo4rZbQIFshcrfo8e3dkKOfxzXMa5qejWmkC5inknldiiJwDuHrg1nHDVVuiaVanWkowu2ziPiLHA00UokkiMjAvgjBx7d\/wAa4m61E2F959qytFOSxVjnOPX0NXdctDravcXF1na3MQJ3H8ewrmJ9BSOSMQHndysnQ+2a9rD0PcXMwx83h6nskrtdToL3xhq11p8sXmC2gjVTtTqdxwBn35P4Vz0kxN1JC8zzFoyTk52nJwP61esdDudQeUX1zB5DzLJjeM7hwMn0xVqfSNP064JaZ7qQtkgP8v510qMYI86KqYiVo63OS+1Q2FxaXK7zGqbJIxwevIr1nRvGfhvUQjFJVljUEAxk4wO3auS1iwstfjtwljDbTrhTLEpzIAuOff3pf+EYtdPsY5Z+TnDeWpUn\/gXUdO3qazqypySvudccHicM23axq+JNehv2CW8Pl2yMSoJ+Yk9SfeuVvLhSee3NWfKtGkWOOEjJwAct\/M1vT+AmltfMQxmbbnysY59M1cWoKxw1FKo2zjLWP+0ZCiPIstuDJHtOOB1p0uv309uttdyBVGQWAwT25rvvh14Rhla8GoWZjuJkMUW8hduepBzwazR8Nr9DK2sP9jTcdiMvmMQO\/HHPXrTly3u3p0KjOcoq+5xM1wGCop4zV3w1bWN5bz\/andGaUqChGQD7d6zNQ0+a01yayXfMYSRlV\/I4\/GtXRdE1SysZtQuLK4hjA+RpIjg570V2vZ72OaSm3eB01to1hNbDyb6RRgAbo\/THv70XPhF543S01C2csDgNlevI\/nUUIaGFABtyM5xjPSkFzsKsGYMCozn8P6V4\/PVT91gsVK3vIu+H\/Cd3bMpmu7WFuATu3Z9q3bu1t7eEW8N\/MkC\/eSI4Dn3+tcpJqUgXG9icnHP1\/wAKiuZ5myVJywJ657Gpca1SXNJlLG+zVoqx1L6wqsULEheBlu1FcLeu\/mKdx5XPX3NFT9RgzF4yZ6q8HgK105rfY7wg+Z5hjyy+vzcHH8qiS08A6lPbTS6VLePPhY5ZHwCOnY1yllpM2qR3KpJHtjjLuGfaMdwKb4Qhs7PTo7W41FZbyG4zb28SMWZD1U46V7VTDUqV5Rk7rzZyYepWqLbfyOsmi8HqDDF4agVUO3IkK\/5FZc9h4TIAj0VU56\/aG3fkam1PRPsVvHcPJES\/MkJceZGT0yPSs5Y1bggEZyfl7+9dWHdGrBSg7mVapiIS5ZMwPEHhrSJlee2ums1RSSud6n8eMVxczt5e1WzGcc9q9Lv4VmhkR1Vt4w3GQf8AGuA1KFIhMiJja5AI6AUqklGXKj08sjKUZTkyCVGFuuYl9dwNa2gSI+oR7WYkIQVNYhEghUEtsznB6D0rW0BNl\/CdpBKHJ9a5sR\/Dkemo2QniiWM38iEEuoUdeOgrOdcWQBxz6jn86seIFLarcvno4X9BVZpUa1CgMG9AeKdJWhFIUdkWowrWYYGMlSOTwRXcwMyxQspIOBjH0rzhVIjDfw5xivSrEK0dvsVnAUEjv0FYYrQ9\/KNOe5NNJI8\/+kMwIP5VoGWNrTDXjHnnC849Kq6qoEwbyymR3xz+FStZBbIMWB\/i+VeenSuCTTSvoetLlcYt6ENoZPPKWjFc5re8Alh4gn8w5c27ZJOejLWLo6I85Ei7uOP89q3PB+E8TyqAAPs744x\/EtcuP1oVF5GGN\/hyRN8RYybuzk4xsI\/WuatLh4ldUiRsKSSRyBXXfEDHlW5LY+U49+RXJ6YPMWYbA2Vxy2Kyy6SlhI3HhHfDq\/QjtFWW5XzCoBOfT8Kmuowl6yQtuy3GKbp2VuG7KOCQu4VZvcrfI+WI3ddmOh9O9dvNaVjtfx2XY5fx\/od7qd\/ZFHc+XDg5UnBzWDH4N1EkFZWz\/u17HGsc7rIx+UqMMVwD+Na0WnxzRqNo9mXFbRx04RUUj5XFYSFSrKUt2eJReEbnpKjyH2rRi0d7HR7yIqfLfBUE52nmvXH0qSMhkLMo\/u9fy\/wrK8Tafv0W4ZUV3UA56MB361UcfKUkmc88LTUXY+fXtiXYY7017VkTIGcc1tX8BjuHxwCaz7mRlQr1FfQqV0fNzhytoyxcJv2qcN6GtO0dSBuOK5q6VoroO3TOTW1GcRqyglTzVnOpXdjZVUJwGwferK2xxwQazbbbdR5RsMOMVLH9qjOA2RQVFnUeE7uLTdUElwV8ojktnAwfSvbdO1vRb1UkS6QuidFOCK+chFLJ99zj61678HbCJzM0oU4JBLH1FeVj6Cs6vU9fBYhpcnRHYaPrsd\/Nc3lu2Le3BjjduA57kfyq9qeoMmjTElzJ5W7np06g0zUfC8xjRdPmjSGM5SDYFX6cVzviuPXIrU29rpk07ONrvGchR7dOa82nUirX0O6SjU1RUg8XTQ6D5LOZHQkDggH69RXI3F7GbC+d0KfIqrk\/ekznIHtzVDUbW+s9PcXFpcIeXZtnC\/U1zVkkmSWldueATnFdHKp6pnVhMNKVWMtktTTmm8mJdjlWx2qjJdNAhd2ZifU0suGZRUc8Jn+RQSfSumCsrHsVn7STl1WxsWASe0he6DsJl3BlOQv1A5\/Gr+meG5NS1SZY5NsMWCzN2BGcfWsXSdJ1yNcWPnPGq52KMlR7V3vgnTkt7FE1rUpNNkuyXjZ4yyv2OW9eOlLd7nzfLXwznVk1d9Edb4Qg0rTpYVtraKYq2xppCDg+5+oA\/Gui8beH7fxb4eWKzRLW+jPmxMFBDEdj7HkU638GrbRwyWV4pgC5VFXIPTgHNamk2aRNi2v5PMTgo4HHsayqJbo4JVnN8zldnz\/p3ha6trtZL+5SAQv8yGE7yQfrXe6j+70ee4hIOIiQR64ro\/iDohvLU3cKrHexcygHAlT+8PcV5wDf2+lXNtHMpikU4DjO3NZ3cuptTqKTehFpN6YvKVX+fG4Y6\/WuzvdQ\/tDQYmlYGQOFOa8gsNXe1vltLo7TnGT3r06PTzf+GZVt7kwGRsNICMrkdvTrU11y2bNaC5rpHEfDfxnpGjeJPEE+pPHFJcyhY5HU8IpOcHB74rqNb1YahJe3NhC\/lzRkgA43AjjA965+X4Y2DSbyZnc9W3dT61uXS2+njyYWJjtotiIP9hcY965sZWpzlHk1Z35fQnScvaI87m1DZcbAS0IYIiAcgtjP5YpboKzDZ90yde2MmvRfCiaVoerohuSzizDyiSHI3YydpxkYBrmviVeafL4igGlmBhNEjyeV\/ExPAwO\/NdPInrE8fMaHK+eOxzojXzRz8vJ\/U11ngPRodY1GZ70M1nbxh3UHG49lzWvD4KE+iffW3vAmS8h4BOeMfjVe2mfw1prQW97DK8snzmIYAIAGDnrXnTxHtouFJ+9sc+GwzlVSnsdBdWOjCQKdIsyAMDIPT86K4248RGSTM7rvxjsKK5Fl2J\/mf3s9Bxpp\/CjnpPENhEHsbnS7pHdh5gllKng9wMcVp6GtvofiffbQhreY+Yvy5Kg8YrnrvxXqupzWx1JLa8lgG1JJoAzD3PHNXfFUk0U9nKk7uWALHIwPbjgCvfxEW5qLe9\/MzyqnC973tbSx18epaRqPjC6hktp3YSbnuJgQo7Z2jp1rR8T2tjaXyx6bGBCyKwfknnPT2rB0291F59NW4uZJLW4gckEDllOMEjk9utdFqNu91JCIlYosSKTjgECuBTlQrQ5W+XqViMJfmp7yTavY5bUJpoWUW24TYyGHIx6Vw2skyz3UkgUyFyWPTn6V7NaWCxldzFmIxyBxXjfiuMprmof3RcOMeterDEqtNpFYXBfV1e+vUznINlGCfmB6Ec1q6VlbqAFSCFPPrVEktZDbOhXuCPm+lW9HlSW7iUIVcKwJB4NOs7wZu4+6UtX5ur4k8+d0zVLav2ZSD827JGKt6xIq6nexlFLGTIb04FROCtmqjOPzH\/1q1hpFGVPYlUj+zyuEPOeuCP8AGu70YBreH7p+UfKxxnj1rhoXjaxbLLxxhhyD7V2FmCNPtjxyo\/lXPiFdWPdynVyRuatGAVIVEYn+9uJ\/wq2iytYFPJRD0JLYH196xN+XBly3r64rUWSwFpgmSQZztJ5+ledOLSSPVqRcUluGkIGdlxG5B7nafwrX8IqY\/EwU7QfIf5VOccr3rmY90twPKG0k8Adq3vA4I8SYcYZYJOv1WsMbH9zO\/YjFxfs5Nv8Aq5qfESQRrZjYGZgwDHt0rmtLUC3c4HI6FM10fxIUmOxcdAWH8q4+1uJ40ZImbBBOB29658uXNhIpF4KnzYdWHrJJDcsyEqQe1WoZnuL5Glm2MTwx5AqraL5twocjk5JJ61NdxBLxkiIbngCvQ0vbqeryx+F72O80hR9nO9xL2JXgHj0q79mUZNs7wv8A7PT8ulUPC1sy6aQchs9CPataSGXgqxHuO9edO6kfK4i3tGhiTXMK\/wCkxeYv9+E5\/MdR+tPlaC5hkRgrgghgTkj605PNUfMQfTNK1pFd4MibJB0dThh+IoUtTmku58\/+KrRrS9lRlIKMQc1zbfvGBxwK9Q+LmmtZ3UUzv5iyx5JwAeD3xXmcpDrhFxX1uEqc9NM+fxlNRm7HO6su6QnvVrRpw9uUbPycfhS3tqTuLEDNdd4I8NW+r+EdTmiwNQjctCM\/eAGSPyrpqVlSipSPOhRdSpZHOJlHzEdp9qvQTyZ5Oaz1HPvVmJiMYrW5Gxqo8jkKe9e7fCa0itvDrSSIJPMbnjNeHWcEswQocdOa9z8Bae9roRSWWTc7blGSuB68V5Oa1OWk9T1sDTvdnZNtQF7eWWL\/AGfvL+RpBdXAGSgnXr8nDfkf8azPI2\/fRpB6pIxP5E1YjtogAyqvP95ea+aVV9T03TijlPixqoPhGaCOOWGWaVEO5cZXOT+grw6a6lgwByR6ivX\/AIvZNvp8C92Z8AV5BqA2vyMc17OBd4anp0aThQ511IWvjjBjUueM1t6EbYThtRnEEONxZFy2e2BXLXO5RletOhuS2E3hTjqRXoOF0clWpKacOZq56lpOvQLZQRG5ii8uTHkrGUeYE45kB4x9Kkivml8P65p8oRktXWeJkbzAp7gH8q8xW6jjABb5vRe1aFp4nTTtKvdPWJj9twGcr8qAf15qY0rO6PPWFWGkqnOe1+BPEdxHaW9m8mY54DOoc5IYHDY+uc1raxezRBdRs5ceUN0gzy4GO34V5V4O1RUvYLiee2KwW5t4IoXyxLEZZq7JtV8jRJlz5xkBAB\/hz6n2qJpJ6mXLzylKK0uehaPrEGpadGRyJhnb0xxz65rz6+03ydTuIHlAhUEgYOfpTfCmpJplkY5JjIwbcqs2PyqS41NZ9fUXcUZimjLMxPfsD7V52JbgpOB04amlNNnInTNFuNQEvkzSSI+CzSDHvxit3TppfD155Mafa9NuByhOSqk+3PHrS3z6dcJeWrMtu7EkrjHPqD2zio\/DsUsljFdSvGkUe4Iznnb+PbrUqbSUr3Xmd8sNTktFZ+R0jmyhukeM3CZPyhW4P1rm9Nk+0a2VhRCGkb7x9etTi9VLwXd5J5Vt9xMg46HH+Ncrpl+1vqX2iFS7rKVyD\/CTnNcajJybXY6IJRVj0HW4r559RltHiYTW3kx4QB1OD3\/z1rxCxi1Dw9q8N1dWjefDLlVlHDf4\/WvSdb1uUQMFkYEHDGLgg+1c7qGrS3QEc43BXWVSfmI6cj+tdmHxFVxamlZnLXpQWjL3iLxre3cTW2m2ssUoTL7yML9D361e8N6RBbeExdagGluLs+ad5ztPTiuI+1ywxBiCZJSXJPQDOMf59K0NP8R3MdkttIGaLsXbp6AemamthGqajQVtde5wUadKFXnZe\/sGzlLOZJRk560VYh1GJowcgfU4orL2lddWdX1bDPWyOm1Dw1ateNfWcKRygfPH\/CwHOR6Ec1U8X6F\/bHhgLpMcQuo3EgAOCcdV+tdNMrL8yk5B5xWTaI+nai8EbERS4dMdCD\/gQR9CK3pzldPsW0pRcVpcj+Htx5nhKOO6t\/LmglZSrA5VveukV4zlXAwRwa4xJ7iz1C\/ukiaS0juS9wEI+dWUBjgd1PNdJv4VlffEw3Iw7g8g0qq95yOejLSzepO8JRxjB7g4rxDxgD\/a2ojPW4Y\/d5\/OvcnlZ4QMkEe9eH+KLhH1LU1ywcztx2PPWt8L8WhsjGltPLto5cjnnj3rR0SIiSBsDkNjA5qCVJP7NVfLAUclg3B98Vc0YbZ4kDDkE7cYIOK6qsnyMia90zPEEGL64lHUlT+aiqJl3wKhQAjvW74iWMO+4ZdlXbhc\/rWO8YFrEdjLyef4TWtGd6auc8Y6kYhbyPN5xuxXeaWFe1tgQQoVcnr2rjx\/yDyCSOehTOfoa7Pw\/u+zwFN\/CDlOv5VliXeJ7OWaOfoX9UVBPujzg9eD1pwsmFqHbap+9kntj0p+rKx2MfNbnA39Pwq3FI8mnFFjnL\/dIJwB\/wDWrgcrRR6rqNQjYo6Sokuec8DgqcGt7weu3xPN7Qv+PK1h6XHudioJIOMo+Mf\/AFq1\/BIYeJXEgIY27kgnJ6r1rlx38KfoTitYS9DX+IHzWsGTgDcf5VyWkR7\/ADf3ZfKEZDYro\/iJKivZoU3MVYgk8DkVg6WifZ2LbclejKc1z5d7uEiaYP3cOrkVgD9qcDjB5O3cBzU2oAx3ysWJ5znZjv6VUWSSCcvFlXzgY\/lU0cjz36PNN5bA8MRwprv5Xe56ji783Sx6H4auovsuMkliCGIxnitzzgSNoXHua5fSrbz7ZmWYtIMDco4P4elaKSvDxPgDpnqK5JHyWIgnUkzUniEi5BCn0Jqm6ywEEH5fZsirMMW9QUcD2zUF3byoWbaTGe6DJH4VnymCdnZs4D4tt5um2smMFdy9PpXjrs8YY4zXsPxLCJpUSht25z\/KvLmRSNvGcZr6XLW\/Yo8jMIp1NDnLmKefLtkJ2Fdx8H4JU1CZrpmS1CEKM4yx7\/kDWBc7fKAAx7+ldD4YnaJpdhAxtcYHQEc1vjW3SaRw4aKVVM5jXrdLPXL22hbckcpCN6r1H86qJHcKd8OHHdD\/AErX8cSRv4svGhREQlcBBgZwM8VDYKGI4I9666d3BNnLUS52kafh3Uh5oi8pwxP3GHf2r3vwzq76jpMaGykDQAI38JxjtnrXhlvEVkV0GWBGGHavY\/A2t3F3pbQ3BLyQjIb+LHHevMzOHNTuevgXZWZ0QIkOUlMLZwFlXb\/OnTi4VSWRnUf3ef0pftUcsJWT5kbhkbkUgwBiGUqOgANfNOKZ6vvLc8g+IuqzvrfllpFjijXarDB5HPFcPcSecvPJrvvi9YS\/bYb3LEMmxjj0rzNbkxORIu4eq19Bg4p004ndOvaEYvaxahjDDBHOKX7CC2cYqA3anlRJn0xirMFyzD5gFFdeqIg6c3Zj4NODDIHNTmwQjDqM+9T2tyExnpU3miRsrUObPRp4ejbYm0jSYRl14NdmbGWW1ijhOK5nTZNkoA5BNepeEIYLqzmM1sZeQQR1H0715uJlJTTIx1OFPDtRWjOOTw\/NcuzTykRoMMxBJ+g56mqOp2otElexiYmOMq+6Qnrxn0zXfauYVvYYIcxpgnDcHceOfwzWFrVlKulXqFEOYjhkPHHtWDqylq9jx6VKMEtNWcbY6FcXUCzGXOVwoLEkj0rpvDEU2oTpDO4WFH2BMcLj+tUNGn8u1hTI+VB0rQt7+1tbgp5iQNu3jLAfNwc1tWbatYIM2fEENreiXTM7YYiAUU4IPrXGf8I3dabP5qSb4NwAbPr6iuuu9VuNVliiu7W38qJSVusjc3oo74rH1V5YpIY13G3OT1yN3\/6qwk2loVTb50mYeq7RCGaSEzZK7Vn2so7HHpXWxfD6zi02ORrqV7mWPruAAyOuK5v+zotX1mPTFtLcMhDPKhyVjA5J7D6dc16q0ludnlRKpCLHvxyQBxXHjMQ6CjCL13JfNOVzybVPA2px2rTIYmEQ4iU5YqOn9a4IvHFcHzvMBz8xP38n09K+gdY1BdNhmuLmdVt1T5U24IP175rxfxv4gttZvLSS1gaILDhnKjLd+nfFell9arVVparuuhx4mMYrm2KsAn8sGK3u2RuQRDkH8cUU\/Tdb1aG0VLa6URDoA3A\/Wiuxqd9l95jzx7nuP2mMn5gBgYIzWXqbItu8ikZiBkBz2HUZqxeHyWOdmGGcVzvi\/UUi05YbdXmaV1VhGOQmeTXm0k21Y9CclCLZs+F4ydJ82YDzZ2aR1I65\/wDrVb0bSVs45l+2vNb5PkQuo\/cqeq56nn9KwtD1W2h1J7bEjwOcxsy4wDzj8DkfjXW2+6Xe0EfQZK\/4VrUUo69zCDi9t0MaD5iVHA64rwDxCjf2rey\/wmdwD+Jr6IlGImkXllXOPWvnvWRIN5mjeNmkLFXQqcn3rTBvVnTC1mV5JLR7UYDq4z8oPGf8KtaDPI99FC2CgDYJHPTpVB7XbAkgIwec561raHHturXheQ5z35FddWygwcboq+J5pEvFhU4RkBI\/E1RvNotIwCM+xx+Y9a1vFtsfNjnHXbtPHuaxHuZJoBGwBwMbsc4p4d3pxsYclmWILmIWLoxdW6YB4auo01illbshIbaOlcZ5LeUZP4d22u40pQ9va5Q4CjIUZ\/SlXskerli5XJsszSySzj7QzDBx9K05HhFniS9d1B\/h7+1UNVVRPlEZQeuRjJqU6eVtNzEf3uASTXG7NI9OfLLl1sVrRXkuNsBKZzjntXSfD1SdbuGPJWEjPX+IVkaTah3bem444zXQ+AoymsXwHTyxj\/vquPMpf7PO3YnFu1OSGfEVSby0bqBGR+tc9Z3E6wSJG4CKuee3Paun+ICBrmAZG7y+B+JrC0uHEMu6SJBj+Jcms8vt9Ujc0wkl9XVyCxAa4BYMwBz0zRexhtQKxqyhjwGGKfYCL7Q2XBwem7aev+eKsz2UslyJLW0eVepABYHmuu9pHf7aMZ6u2h1vhhJbW2ZQF8sEZA9cV0cbRyL84HPtXN6KZo4GMtu0PTCHPpWnHeAYDLjPQjkVxSvc+WxPvVJNF+S2KAMpGB6d6fFcbDtJ57A9appelCAyEjtg0+W4hliOYuO4YimtTlafU86+L94kt3bwRhconzEdSSa823DZgda6T4gC5XWJmEbzxMflaPnA9xXGSXYT5ZElj\/3kIr6jCRjGkkmeHi5vnYl83y4HWtLw1OAF3HGQVJ\/Wueuby3KnEgzTbDUvJcCEMW3Z9q6KsOeNjhhU5Z3L2qDzr+aUnILn+dWNPOCB3qJ1DIAafaHZICK2UeWKRlzXlc6\/SVXcocZXvXp\/g1YYGICYSQbSR6d68k0ybLDcSR6V6B4a1Aoq7iflIrhxMHJHr4aSsdjIr2rusvyFTgE96aLpc\/vFx7itJ7qF4kMjHfja3oR2J\/Diqc1rEVb7OwUHop5X\/wCtXzFWChJo9qnU5o+8jnfGduL\/AEVypDmI7wO+O9eE6zb\/AGa4Kpnb15r3rURJEHWdGRCMZHzKfxrxvxfAtvPMoII3EKw5r0cvk4y5TqlaeHcP5TAjkAAJq7C6noTWHHLkkZII9elXYGJxzXsSiefQrm5A+cAir0URPQZrEhYHo+D9a0Ld51+4R7VhJM9yhVUlsdFo9sZLpRgscdBXq+iwSWdjGqPs3jJ9a858EW93LL57qEgxgvj73sK7xL6WNMKcgdB0rysS7yMsxrKSVOJXvJbJ\/EAkub9GnVAv2c4wT2OadqclvHaTMwZIlU7sHtXN+LtGh1ZJbuFWh1JRuV1OAxHqK5iPxFqmqW0ekXFm63RYI8oUjI9\/8amNFyjdM89S1WpVe9n0\/U5LCKP7SwbbGFznntWmnhfU7\/dcXc8MLnnymJz9OnFR+DLZTqF1cyYLp8oJ9T1rtTchMZIJPGDW85tWjExaSOMjnvNDuBb3SN5DHoxzj3B9Ku31+Psr+aNhTEig55H\/AOqr3iO1F9pzRwIfMzkAnGPpVmwhQafBFeRxPKiBSeo6etZNKSu0Pns7o53w5qv9neIHu4oWktLhCkjE84bHI+hA\/Cu4OoPBdxieVmgdQUK\/dZexzWcdDs2VpJo2tkxztOC30FZXiLxBcpAtlbwIlsi7ECnkDtXNUcatRKmr9wUnHWTsZfxT1iK7nggt5yVhXcwByNx7VxFuEaYQuA21vlHTI+v41rX2lXckZnmt2ER5OR2qx4d0qC4kjklBbZjb716VNww9KyOWcZVZm3a+H9PhhAKsxb5vm6jNFS3V1L5zCNCFHA7UVyWrPW5dqaPQ7sRybAUCTR8HNUZIV2DMSDngnt7fSrFzIX1l9+TmHPA4zmoJ1V2ySV2is0n0N011MzxIbfTY9OvGUJE1x5Upx03A4P5gV1+nXYu7VZ7U5bbhvr0IrmNUsotU06WynOVlHynPRh0IrO+H2sSRyy2V6GWeJ\/JlHqV6H8hXQo+0p26oym+Sd1szumkCuC\/RvXse\/wCFWZobO5QJOsbqwwQwBH6isS4bMZZVPB9antpWeMcZ+nNctnHY1euxh6n4Y0m43xSWkYXP8GVP14rDbwhBayK1lNKNmdqyYYfn1rsbsSMpYdf51mO8hBUtjHTiqVSdrXLjscP4j0K9azuJiIWSJQSQTnr\/APXrh0lie0IAYOrZI25H517kqhs5xtYcgjioZbKEW1zbxhYWni8veqjjjA\/KumjiFCPLJEy5k7o8gRlOmyJ+7OTnk4I\/xrsNFhV4LbuRGCQG2muI8QaVBpVy8Kaq9w6MUYGMoFIGfU+tU4r3UHVEN1OqqAAccgV6E6PtY3iycNmkaHMpR1Z6hqyW6OhJwxP8TZP\/ANap5dZ0m0sAks1rE5OMeZuOfoM15akb4867uZyh6l8kGqd5drLcrsZnhXkcYqIYJSsmyq2fckEox18z2Dw\/qdtqKP8AY\/JkHzcyfLjAGT9BkVl6R4+t9H1K6kNlLcbl2KUIVTg9R7Vw2nI00iCJinBxhuoPX869G8N+HbI2UdzeIssp5CuflP5VjiMLSjGSq6p9DKWa4jFx5VZX3NK81DUdevo5n09YrTYq8PksOuQfxrSstNtoWKCNmB7M1S2yKoCphVXgDHQVbEbsMjk+o7V51lFKEFZI6I16nKo8zsWYbCwChUso1LDkhRV2xM9sdpzJAvQk\/MvsfWsyMSgZdjj+EirkV06n5gGI7rUag5OW7NAlZAJIsOD6d6xNVkisba4uZm2qgyD0x7GrEs4XMtq4SXqyH7r1zvi2dNZ0K4gjBS6UBtnfjnHuKqFJOS7Eudkc5B4pupSTDKSc\/dbn8qWbXL6VcljzXBi9+z3BUHYw6huCDWrb6lvUBmOR717aowjsjyZVZS3ZpySSSuWlzk1RvCiq25c8d6WXUdidQeO9c9qmpg55xWsYmE52VirqNrbTgsYwrDoQKXSLvTdOZ\/OdsMMH90DWTNflicEmr+h6Ul9me9ZhGD8sY6t9fQVu43Vmc9LESpS5oLU6Oa00y\/0GF9LjaG+ZzmQuxUL7jOKp22i35wEkgkPpgit\/TjCkSx+Uqqo4x0FbNla2Vzuxcvbzf3GAII9jWCqOjG12\/U1dJVHzNHIQxahbPtkhjz6hq7zwnpl9NdRG+glEEmNojPb1J7Af1rZ0rQLEiOaUmcg9zxXQ3LrBskVgi4xgVwYnHSkuWJ34aEaT2vctWc8PlrCyIE6bfpVzyoDnZkHsM8VycN\/E2Gjkx7N0NasOpQ8ZfmvHkpHppxfUmvEKkguMHoDXiXj3TmbW7kZaMZ4QDAx9K9v\/ALTt5EzkH1BFZGqHTNRUrdWsb7Rjc4GQPr2rpwtX2UuY1U1yuL6nzhqNo0Hzo\/1HpUen3REhDx7l7+1dH4u\/sw61cQ6bIv2ZTtwOQDjnHtWVbRw2kqtvBB4OBX0MaqlHVHjNxVZOm7I07WC2uY9yrk1oW1v5ZAGSo6j2qHTbZWs5r63kjaBDggOASfTH4GtvRbX7eFeN1Cnt1JrjrVVBNvY+jwtajZXaud1ol8n2OJIyE2qPlHSrN1c7BljjPeoL60t9Pn0+whR2mmhY78Z3FeufSqkilMcE\/jXk05KautmceKlCc3KCsSvflTjCMO2az59VAkwI1jY8Hb3p4IJ+eDj1HWl+zW8vOAWPBzXVFLqcHM4u9zk\/DeoiwS5WRZFLP94LXSwa1DLGdhJOOcLx+IqSTS0wTGoHbiojpgDArgP7cGtGovUXtJN6jHvn3ALECPQHH6VF9sbeMxkYOdqtUrrLGMPGr\/73B\/Oq7JDID8pjf3pKKY2y1JraMghAd5AOd3Wq9vCJJRO5Vn\/hUfw\/\/XrMvLOViCpJHr1qq63CfduHX2P+NOFBQ+Eh1E3qdFezStbSxt8zMpUcetJoFgsFv7gflxXPQ3NzDPFIxdgjZxnINatv4jiUXCvBIrYJUgZBNc+Kp1HHlga0Jw5rskMUufkuH2+4Borlv9IYkgvyc0V2qGm5zuWux6+XXzWcZOR19qbLyM988VBas7Ql8\/Koxg8H8qcrEkKOeT1rgsdY5Qu3A4HUe1YWtW\/2TU49UiIj8zbDcMPX+Bz754rVJY8KSBnjioL21a+028s5DkyxMBn17frWlN8srimlKNjWsrlZoQ5HzMMMB2PcVLYOsU+PuqT09a5jwTLd3lhDJLBIGwI5MrjDjgH6Gur+xXSTNmGQEsB07kcU6tFqWxMKia3L0qL8wDfL6nsazp7dR35+lRFr5d6iB92MkEc49R7f41SuH1OSJj9mkG0nJ2noBn8Ky9lJl+0iupI8iqrKVzjpntUE90iHc\/H9KypV1GRiTFJ0IOB6df6VharJd2yL9phlVm4AKnJ7Grjh29yXXitmeZeKbprnxBeyqeGkPPqM1BY3hRtpZgGIzj\/69F3bTNeTeZG+VY87eMZp1np1zPJmCGZlVtpYKep7V9DGK5Uj5qc2ptvubGo3IvNPWJWAdOi56\/5xWMCIJAJUwT+RrpLHRLxsD7FJ90EHbzz0\/PBo1bSZ5bFVS2ZnYExbBncQMnH4Uo2j7pU71PfZh2+oTxy7IDgHqcV1Wj+I9QjeNWkMkK8bGGAa5e203Uo5jEdPn3jgjYcgjr\/StmC0vBsAtLltwBXZGeRjd\/LmlVpxa95BQqyT0Z6Lo2upeK28eU6nkA5yK6G2vkRg4lBH1ry62stQhVpzazRRjAZmB454rTtJbk\/d3H8K8irQV9D2qVd21PVPtKyRqYVUg\/eU02UMMtGcHuua4mw+2RuP3jgehHSt1JLrA3c+prllSsdCq3J7smQNsJRjx9ahOgHUdKnupr7yHhZVOIySN2QuD+FI4eXGQQ\/bjrUiSapBZ3FssMnkysN42ZyR059a1oqz1RnWba0Zzup\/DK9vp1SW5SSSRoEil2EbzKMjJ7Y75rKsfhZfXErCx1XcpiM0YMRbeBIEPHbBYH6V341PV33Kyyq4KAnYAQUGV6c5A5oWfWre4aW2WYFlKlPLAwu4MdvHHIBrvjXS0sefKlJ9UeXz+C9QXwzNq\/2yFo4JHjkRUb+FlUkHuPmBrRh+Ed1cyMzahE0ZaCNXKEAvKhcD2AUcn1Iru9+qS2yrbF9jsW2CMAtkgnPHIJUflVGR9bto7lkmnSOUq0uVGOBtU+2MYHpV\/WV2IeGk9mjg3+HDQafp981yPIu5BFkxkBWMhjxnoTlc49Kg8R6C3hDULSx1GcK8rOAVX5QqtjcD\/EDnNdc11qgsobSOci3hOVjMYIHzbs9OTnmsbXLO\/wBZa3bVXa5+z5EQdfuAtuIHHTPOKqOIh1B4aa2sX77wv\/Z95dW8t5gWjIkjCM8s7YUKAec9avQeErkaU9\/NcKLeLzBIQh3RlCcbh1AbBwfY1zV4+rz6g8i3T\/aJj8wEagO27cCVxgnIHNWBH4x2TxtfXu2YOkoManeGbcwJxzzzV81ORPLWiz0fStDuYNT\/ALMa63SiNpUPl8MoAIxz6HvXE+J9Ylk1traOXdb2jNG20kB3zgmkCeLZZjNJd3LTFTGWEKhsbQCDx12gfhVOXw5rtxfTXF1HI0zZZ2ZcBsdfoa4qsKd+ZbnVB1PtD4784DByo6c9quQ6kf8AloxX+RqtBot8xQfZ5Ud8bRtyGyMjH4VHe6DqMcbM0Uka9zj5fbiudwTOlTaLsevR\/a5IOZAgGSG71DqlxPcKRZu8MZHIBzmuZufDWqxXodI5FuCSo2g8kdR71ci\/t2FD5tjI6gAl1GBgjg\/z\/KuunSpJaLU5pV5t+8Y9zoSiTeDWbqdmUQgc\/SurvBqgUqdLuQ2QpyB1JA\/mRWFdaZrk0hX7DKrnopU5649PWutS8zmnGPQz4tQc+DtQsprdfLjZFjlxgh92ev0zV\/wldXlmkfkTgE\/wkZqhLoWrpbNbNDKTK5lWPafmK9cVc0jT75Co+zTK6lQRt5yen54qXTjKLj3YRqyjJO57J4ahvryUT3c0Z+95ZYYbHpVSbUI45Wiu4midTg57Vzvh+6vIljL\/AGhS4ynBwRjPH4c1uatL\/asEcjI51GIAMcctGehP+NebUw7i9tD06ddS2ZI0sbpuicMp7VXcKRk8H61Bbafcld3kSDvlRz1xV59PvUjBFrJIp6EDDdcdPrUJNFNp9SCJijZy2PrVpVEi5Jyarw2dxIzhIJdyHDAr0+tTpBcghDE+4v5YAH8Xp9afvMWi3YSxFl5OcdjzWfPCuewPqKvNBeb9ghk3bd+AOccc8fUVBJbXjHH2WYtjPC9B61cYslziupnNGV5Ugj2qu6QscTJk+ueas3MbRPtl3Rt1wwxmqcu7o3PvV2YaMk+zW3HlnHsaUxKvVFI+lVCM\/dY00SyRnIJqrNhexaZbfP3WH0xRVb7V6qM\/SinysV0dsiiScxhtrH5mzRCHYkE8jiq9rKu5JGbG59mQecGp1mBmbdj7wBGegH\/6643E35i6oDQqXXknAHoKpO58w7Txg4Pv61I1yGVASOV69P8APWsuaYQznLb1B6r3osPmFlM9vdnUkv5F08QbZ4Mf6s7hgjA6ZAPfGK7Sy1GG8tpJG1iR54mABWMZPdT09yfzrlbZmMrqkLFHYnBQ8g8VUaEaayXKo625BQowI2\/\/AKv5V0qcmrSRzypwbumdsl\/byT7m1N1baqK+3JwCTjp04BqoL0yST79ZkTeXULtHzqRjJ47niuZjlDxMqvlkYMO2RUsAJQj5SenPXHtWfO0Hs13NDURCFlmh1uTzlQlQIxyT1U8ey\/lWDdpezt5rawpZVK7nXOwE5bGR65NX45DBdK68tG2cHnmp5fEF1JKJDFa7gR\/Bwe348VtGdzOVO2yucjL5vmN9r1qQfMArJENpBBycY\/DFVHghW4eUa\/eIrhi5ijAGUJ8vHHfj\/Irc1DU71zEojtwsEglHy9eCPy5\/zioJdbvH83dFboZSc7V7lg38x+tbxrW2Zyzw\/NuimtgrXcksniW8ZE8qOKQIMlRk8ccAEnH1pkWk23lQGPW7lZI5xcBGjwUZvvsD\/eH5Zq5JrlzK2x4LZQXaTCgjk7ff\/ZH61oJ4kvt0ZEFqzI\/mAlOQck\/1put5iWHtsjmJ9OvdKMt9b6\/cybcMUVSSW3YbkjIG0IfwrdsXluLbfa+IUKKuF2xkcAY4GOwJ4q0NbvGZ2URIp3DaoOBk54\/z0qBtYu7Ka7urK3tPOuJPNki8vAJxg7PQ0Otz6NjjhnHVIj3TM0Ik1xZQGDdDgEE4J49zx71qadcMiKo1VSDkkGI5P6VT\/t\/+2ImZ7e3BYKGULgjaSR+PJzWmniCdZGby4DlSuWTsST+fJrCU1ezZ0xpu2i\/IuW9youQZtUwgXIkSPd36dPc1PHfxi4RP7UlMJQkuI8ndjgdO\/rVG21K6ntZ9ggQEszMAcru69O1TN4guw7JLb26lgeQOufQg9OKi8d2Plle1vyL091BNCUGrSMOu1o\/cZ7e5qvPdT75BHqpVDIT8y\/eJHJwB65qtL4gnmyZIYN211yARgN1qWPX7kBi0cTBv7wzjgD+lHPG+jBU521Qxru4l3n+2Qcnn5SScDHp6Usep3knJ1pgxyx3Kc5PXnFVhNs2lba1ZlAG4qcn6015lZNyWlqGA6bOc\/nR7Rdx+yfY0ba62QAHV5I3jJCGJQRgDIPT1OKGvRIrQXepy5l+Vm2DDj7wLHH94mqA1qeERkxwgoNoOD\/d2\/wAqlh8QXInaX7PASQwI2HuQf6VSmrbmfs2nsWEYwXUjNq8wjVlCnZk7DyccdvQ0ouYJkw+sumWyR5XK\/Ln09eKrR61ciIwvGHhaN0BOcjcSTjPfn+VPXWZlhjFutvhMZ+Xk8EYP+FLnSK9lJ7EN3FYTKBNq7MRtYOYsc9fT+8cVFDeS+Un\/ABNphl1Ljb0JBJPTqD\/OoZtSuC8XmW8P7t1dWVepX1H4YqdtSnlB3iLaUaPCjHBxz9Rik6qRSoy7GhBfo7K8utzgEK5Oz+LaM847EY\/AVo\/bPObZHq0jxujF2ZD1bqOlVNM1SZkjUxQrsCqDt4OABz+VXV1Ro2IlNpkrtwoByPf396ynWi9LlqjJO9ip5d0DEsWrL5Y2hcR9AOmOOwA\/KmNDfsjI+qLJG+NysvJAJxzj3Jq0L55bh5FsmuN4UZEJUf8Aj2Kkd72ePEen20PBHzPz+lY872NvZeX5GS0zNPE0upnzY36bfmQkYYjI9O9PnhidGjTXJvK2bD+6\/hCcDGOmSR+NXr6XUJ4kSY2qFdpzHGQ3HTnIzWRdzX6RvC8nm27Iy\/KMMCTknNbxqJdTCVG5UvAVIeHVrje8iNICi\/xAFjjHOCB+WabvSS7QSeILpUyxMpjHHzD275Jq7BqbJscKJSihR5pJPC7enuCc1XuNRMyNHJb26lnVtwXOSK2jV63M3R6WMa5WN5o5ZPEUnmxhtjMoyCzYPbqVzz1ziqWmwL9nuJDrVxFc7xhUh3CQIoEZzt9yK65dZmMzy\/ZLRS7M2Vj4G7k\/yFLJrdw77jFbYyTtVMDkAdPwq1WtqmT7BPRoxLfSYkk\/0bX7zbFuSP8AdAcKu1cDHGRx7VqR2QiKSQ6nJNcOPIYyIPljAyO3TPFNhvGie2KpFutyCrY685wfWtePWpZJCxWJSf4QMDldtTKq5LVlRoqDukVntrt8MNRToeAP9oEjgevNPiOoLKTPqiqFRijICfmznB47kk\/nWtHq0xwRHEVypOBwcKRyPxpLy+a7tzE6Rhd28lRznAH4DgVCstTRpvSxSRZWLyNrZy77mIjO4\/L\/ADzxT\/sCzsHj8QSDy3EgPlDcG4OcY\/X2qrJA8QD7Tsbv0pIopJ32xxs57lF5qlJ7WIcFa9yOJGiRGk168hnCBcCJRgEjgHHTgVGweCOZ49evPNKjAXaNxxgj7vHAFaS6fdFCrW9w0foYyaqz6eNvyJjqMMDg1fM0RZPqctd27XUvmXNxcSyYC5LjgDtwKrGzjXqsrj\/roa357TaxDo0ZBxnqDVOWOSMnADD161N2Wm7FCOzs3HMTZ\/66N\/jSnTLYc+Tke7t\/jVhmjPXKN9KQSMg7kGlcOYptp9pk\/wCjgfi3+NFXfOI4zj6g0UXC5GLuNo1aE4wMAgepqxFKrCR2cBlxwPbk\/wBK59\/3Uvlg\/I5Lrj17ikSYoSu7n+YrHlNzporgG3U7s44+uf8A9Qqi12q3QJGRkEr6+1UkuSvycn5cj9Kb60JC3PfPBr6Rr8UUltcMriMo8b5ADY4X0H19q5L4mXeny2M+mWbGW+jPmNhtyxsP4QfQ46e9cDarqVn+8sxcQsw2lkbBI\/A1Nb212WDPC5Zgc5PU\/wCTXVKteCilqcdPC8tTnctCt4V1C2W78m8Xenl\/Kep\/2ePrxXWxxaHHNGt3c3TbiGJhXp9f0rhNR0e7tdQV4oGAJ81SO4\/iX69DWh9kupBv+ztkMDx0OehqXor2N5avex2V8dJn8lreKYcYkbJOOeoH0\/nVZYtFe2VX+0x3QwHVjhR8x3c454xWUlpcjAMLhc4HuKgksLoPjyn3rkA9jUKTvqhcit8RX1kxLesbYERYGA3B6d612ttLRo0eSxZWUEk9RwM5555JH4Vkz2V20f8AqHBFV\/7Ou5YmUwNuUZHFVF21sTKKl1N5LXSX2oZtNzlvn6Y9O\/euf0x4TqkIlClFkBbJyuB1z7VGdPunXJt23Y54pYrO83cwyK3TOMilKV+g4QS3ZrXVnaTzTyW17ZwxqfuEkDp1X2600aPGCwOqWhZSASTw3uOKqixuQFKwuSBhuMCrK2U5UfuHwRxWbl5GkY26la50BPO+1Wmp2Sy5+dQ5w49enXrTLf7PM0ixTpOVYqGQ8N9KuCwuEcYhf1+lY+paRfW1x9tsbVzk5liH8fuPeldT92xoly63udRpenajYXBm+xFgBt2lhhgeOeelSalYX11Oz\/YljboUQgY75xmsmyNzcW4kiibcBgq2DVpFveA8L+xAA\/Opk7K1mCi73TRFbW4a9SK6LRoJAsjf3RnmvSfE1l4K\/siNdHuokvEZQCr5LjOGzn25rgI4LgggwkqRgg9qd9gucfLGzLjoetTCs4JpxuKpR9o4yU7WOl\/sTR2tm2amrOAf4hz7f59Pes\/+y9O5zf5IDAKWHPpWStvdREExME6dajm35OyKSQ9xGu6jn\/uleyfWZFqsUdvcSwxzecgAw\/Hzcdq0ZtIvTcNILwRo3zgfPj+X+cVlPY6rcH93ZeTH\/emPI\/AUDQ7sj99NdSDOcIdgH5GqjbqglG9rSLMsWoRTMA0zFejLkgjOM47jiqF3K32valrcb+NxWNlAyK0LXS5bdgYLduRgnPzD6VeFncnLKjuO+etMFpu0dVa6LpV6sEU+Vi+XcSChzsPf61LB4R8PN5a3F48ZZWZmScDGCuF\/HmuPNjcSdY345\/8A1iiO2uUfZJFIV7P3H+Irb2i\/kOV0pdKjO+i8IeGEmljV2kVVJV2uC3pjj8T+VUtUsbTTdSlgsIwIFxsI7jAznFY1pbTYH7og8fMOatmO47o2PWuerNSVlGxdKDg7ubZ3GlwWr2FtHOtvJIE8xgSMjOSCT61U1LR7WdlNm8cLkdDICGPQAfkTXFyQ3e\/dGrK3qOlTRRzOfmhZWxgg9DWirKUeVxM1QlGXPGZtP4fmZH86W3RV6nzASvHauSltwsn71sID1xWhPDdgFo4jIg6xk4K+4Pf8ajKTkYeJmQ9iORUOMXsjoi5K\/NK5jTQ2DKGdZvNA+8rYH\/6qpZ03zds5mjJbkjpt9a2rvT5nT9zHkehFZlzpE8iYktzz3qlfsGncrxfZEjRpRIH5DBTwD602f7A0RKCYSAcN\/jUUmkanbkeTEZYu6MefwNPOnTg8wOM+gp\/IWi6j9Jh82\/jR18xSG4UZOcEA4rZWwU2UaG1mEq27gnyjkyZyvT2\/nWJ9gu0P+pYr7VYisZXGCkg+pxVJ26ESXM7qR0VnHE0qA2MqRlxuPlnIUKOn1NUIGJukjaPLhwADxk56GqA0q6HKK\/0zilS3ulYK8T\/UDmplK\/QUUlfU9H8Vx6jDpVwl3Ak8DBHEi7VS3b0TuR2qD4SyxprN55rJGDEPvEDJzXCvb3jAqyyY9zULWt0OsTN71sq1pqaRzSoL2bpt7n0gl1aDbmeEHHzZkHX868lKme4nYAhfNcBklUZ+c9q4cW9xjIhYn3pxhucHELD26g\/jW1TE+0toY0MMqN\/eNzWVJkMRdiiHnewPzeuRXOXlv824gg\/3h3p8jTW5HnI6Z6Ux5FcDJHPcVzuVzsVraGdIHJwyo4P4Gq\/GSFYof7pq9cRehDA\/gapyow6\/N2560guQmTBwRn8aKjZZAcBSaKBXMfcG64+Xn6c1BPL\/AKs8c8Z9CamljMcxHcZH1BqtKAylO2cfSs1Y6i2XKuHHIH8q0njzCHH3cVjJIdgL5z0NaNg3mxyQlvu4K+60NgNkkIQ4Y8+9Jb3jbAAW3BumfaozHhztOecGkQbSSpwe4pphYvyyNdwtEM+YjeZGfftWfYXpRxGxIR3IC55U91\/DqKvRFxKpB+bOM\/0+lNa5j0vV01GS3jmilBjdGHCyYwr1dNp+6yJ6LmL9td8KjMWY8qQasNJ5jlGOcjBycZ9Kt2Hiq2uhHMdPiDIxDIQOPY8deK1h4jtjkjTYMHII44z36e9KUYp7kKcv5TmXjl8ny5HyeqtnqP8AGqJaSKXG8\/n1rqdVvY9TaIxwx2wXghex9f6Vj3UGWZSMMvXIrJys9GbxV1dozPLmbLIW2kkDBxk8HH6j86Z9hvDMuyST7wwnB59K0VjVY0+dVZJHOGOCMqoBH5GpLd0S4hZ7hG2MMyEk\/wAQPQckCrUkxONtkJHa6g0f\/HvcEDrlGqR45YGVJkdA3IyMc1tX2q28NpJ9k1GK4lOAsYWVCM9SCTisF5pp1KzTSSA\/dZ2yVpVEo7MKTlLVoWVmY4yVYcdaawkjIDk5IBHPY9KQksmXA3DAb\/GpbkoWh+bGIUByeAQKy6G63MZre4trl7myBZjy8Q7+4960tPvYb6EsjYdeoJxn\/PpVaTU7WNwsTNcXA6JCNxz9egrVt9Wu4rb7RHo9qZI8F4wwDSAfh1rRR5\/idiZvk2Vyg97DatlptzNxsXlj9KtW82o3AKpb+TFnPmT\/AHv++a0NE1zTNcixa20dtdxnLhgN54A6\/h0rXQArtcA+hx0rColFtFxk2r7GRbeH5b5\/Nle71Fk52qpKL+ArT\/snUYABbadcIO6i3YA\/pwa63wRrNno32g3MskJLKcLGW3YznOCPWteXxvpUDjOoaiQFZSVtieSMZPzde9ddKjTlFNys\/kcFfE1YTahC6+Z55PZ3kcPmy2t1FGeCZI2XB981QdHXklsHkc13Pivxdpt74bnsbS8nnkkdWUTxFTwQTls9K86kuT0O4Ajp6VNWmoS913Lo1p1ItzViTzMHAZgc+tSxxTXCSTW022SJckE\/eH071N4d2PfqZWhCBTu83b+meM11xSykhLIbdZSpUsnlKoz9D61pCnzK9yKtbldkji7e5+0S+TITFcgZ2nv7iroy3yS8E9\/WqGq2iKfIllQyx4aOaJs4P1p2naurFbbU1Ec2cLKPuv8A4Vk00bqzVzZtI3QokRwx4weQ3pWgbWTcUlmSGQc7JH5P5ZpmlEI77ifLVeq9efxHH41JOtj5sMSsruxyZA3APYfT8eankvqyXOzsV7iOa1YLJkBunOQ30Pemq5ddpY7T2z0+h7Vord23k7Dd2sAkIwjqSEB6E5zk0zUINPigJgvonKn5SqnLn39B6UnTa1TJjVTdmjLkW4hAAkaU54bvj\/GoYt87lUYh+SfTj+VSNMeQCD6g9DSQyqZyWwp2MNx+lTF3NnZIgdpYXw5Ye5pRK3976gmnrMH+S4GR2YCkiZrG5WYRebEM4HaqTE9tEOTZIuY2w3dc\/wBKjkTdwDz2rRj1+EvzYqQM8cZH6e1RXmrwXewNbiPbn5xjnOOvHtVuyWjM1KV9YmXLFIuc5I9D0zUtpompajZ3N5YwSPDbD96wYfLgZP14qzFNG4wjZ9jXYeDNQsbC0u47mZ4nlb5EUEq+Vxz6c1VGKlK0noRiKkoQcorU43Q9E1nVgjWtpK0DPs81sqqn3NaU\/hvVE1IafNamUZC+aCTGMgH734132u+IdP08yre3jEldxt4MHzOcAhhwOM\/pWfaeLdKawNxBcyW1rDlWsZmBllHHK9QRjp9K63QpLRyPP+t1nqo6HCalol7p0skTq8gjxuJyyj6N361lkDcUkLxNjjd90\/jXo2u+ILHUfCt5\/Z96kMQwEtpcCRiMfw\/rmuAS4WePbIwJ6dK5a0FB2i9DqoVZVI3mrFSSMqwB+8emD1+lIyNGm4BvzqVrDc4khlx6dx+VK7tFGwuFx\/txjg\/hWSZpoQJMGIBYhvRhmmyRg\/dIBNJJYRXHzxTSBv8AZOKZHa+SNsrkoPTg\/jVXEyvLIYzh9wPvSCcMuG6e9Wp7YMNysSvsMis+W2KZK8j1HNNMRYAUjhjj86KoeZKvGc\/SimIzrgh5N46HjmqF3GUm3Y+V+o96vzDG4ds0t5ErWfI\/hPNZnZcygecHNSwzNC6SDjb1+lMA3Rqx64o\/woA3IDBKXeTI3plW64I6VQdTknA+lQWbFZ0QE7TnitCQDafoDTegXuhIXJxn6VakSO5heKcZSQbW+vY1XRQG+vFTr90+2KV7ahuc7BK9hqBSc7SpEc3v\/deuotskkYznr71ieJYUP2KYj53cwMfVcZqfw1cSy2yeY5YruTJ6kDpW01zx5jJe63E6BGCMOp\/qKsyMs0PynbIMYbHU+hqvGMoSeuM\/jU1sf3pTjaRnFc9tTaLKzxEoSRhwMkVA8G5WZVzjhgKvzkoTj+Fto+lKo2H5eN3BFSzRGQ9v1GcDt7VHNeW9rHi6lUEDGM5JrG1XVLuTVVtFk8qJm2koMNj610dho1nazhxH5shGS8p3GtFCyuyXLWxnw3tzeMVsrY7iMLJN8gYeuO9W4tBW6USXt3LcyKM+UPkjz6e9dBdKGt93eMblPpVZ2Mc8ZXjdjIpX7D1e5Vs444rbFtGqKOCqLt\/P3qRThwynB9emakuAI7yNkABlJDe+O9Ssi\/KcDkZNSWtDmtf0yUXP9q6MDFfR4Mka8CUfT1rZ8N+Jo9YtuMJdJxJF3\/Cpc\/MccFehFcV4yjGk6vp9\/YZinuD+8x0PGc4rWKVRcr36GU\/c95bHpkVwCqsQSO+f5U6aMSglG+b27\/Ws7TpWltEdvvMATj3FXrfIjXk965ralXMyWLb8pGMVUaNVkAbfjP3t\/A\/CuhnjVlwR2NZiqrZBA4GauMiJRsQKoU8DHt2p+SB\/SmNGsRYpkBjyM8UqffA7GtFIzaBiD1xUEyLIhR8Mp7GrKqCWHpTdo21aZLQljczWgEblpbcdM\/eWtBJRjdGdyntVBlCrxmmxkow2nGRTaFzWNGR1dcMMj0Paq26WA5iO+I9UbrTlOVB70rj5C3eocUUpEkVwk4OxyrqPuf4VPHJvwGYEjpz1\/wDr1k3cSmEyDKyKMhlo0W4e4ti0mMhscCp5bFXubEoGdw3YNPt5njYrn5DxtJ4NQgkLnPRsc06RcLuBOaEieYssltKxCjYw9eKpyLtkKnAPbnrT4D5sbFwMg01Dvcq\/IHTNUkJyI\/lBG5Sv6VZhupIeHPmIe9Qfx7CTtxUIJC07CuarGG4T5SAfSsu7syoPy7l+vSl3FDlTzWjbMZY\/n9KLEXMLdJABvKug745\/SoJNQtlKq8yxFyAC3AJ+tb9xbxumStc9qWm2s5AljDYPGaaS6kSbNGOaSA\/dPHcVcW8SUAOQrD261jWbMJPJLEoBxk81LPGAchm6+tKwXNN4iDmPGPQ1WkDqTk7O2GPBqnbzyBwM5HvWru3qgYAhqQmzPO6HgMRnsKrvKRyOSeo6EfUVqi2jfzDypUZyprKt8TvcLIq\/uzgEdapCIXKls7gPainsoB4oqhXP\/9k=",
+            "trailerUrl": "",
+            "posterColor": "#24334d",
+            "premiereDate": "2026-12-04",
+            "description": ""
+        }
+    ],
+    "screenings": [
+        {
+            "id": "s-kot-1",
+            "movieId": "m-kotprot",
+            "date": "2026-11-27",
+            "time": "15:00",
+            "runId": "run-kotprot",
+            "note": ""
+        },
+        {
+            "id": "s-kot-2",
+            "movieId": "m-kotprot",
+            "date": "2026-11-28",
+            "time": "14:00",
+            "runId": "run-kotprot",
+            "note": ""
+        },
+        {
+            "id": "s-kot-3",
+            "movieId": "m-kotprot",
+            "date": "2026-11-29",
+            "time": "14:00",
+            "runId": "run-kotprot",
+            "note": ""
+        },
+        {
+            "id": "s-kot-4",
+            "movieId": "m-kotprot",
+            "date": "2026-11-30",
+            "time": "15:00",
+            "runId": "run-kotprot",
+            "note": ""
+        },
+        {
+            "id": "s-kot-5",
+            "movieId": "m-kotprot",
+            "date": "2026-12-01",
+            "time": "15:00",
+            "runId": "run-kotprot",
+            "note": ""
+        },
+        {
+            "id": "s-rew-1",
+            "movieId": "m-rewolucja",
+            "date": "2026-11-27",
+            "time": "17:00",
+            "runId": "run-rewolucja",
+            "note": ""
+        },
+        {
+            "id": "s-rew-2",
+            "movieId": "m-rewolucja",
+            "date": "2026-11-28",
+            "time": "16:00",
+            "runId": "run-rewolucja",
+            "note": ""
+        },
+        {
+            "id": "s-rew-3",
+            "movieId": "m-rewolucja",
+            "date": "2026-11-29",
+            "time": "16:00",
+            "runId": "run-rewolucja",
+            "note": ""
+        },
+        {
+            "id": "s-rew-4",
+            "movieId": "m-rewolucja",
+            "date": "2026-11-30",
+            "time": "17:00",
+            "runId": "run-rewolucja",
+            "note": ""
+        },
+        {
+            "id": "s-rew-5",
+            "movieId": "m-rewolucja",
+            "date": "2026-12-01",
+            "time": "17:00",
+            "runId": "run-rewolucja",
+            "note": ""
+        },
+        {
+            "id": "s-igr-1",
+            "movieId": "m-igrzyska",
+            "date": "2026-11-27",
+            "time": "19:00",
+            "runId": "run-igrzyska",
+            "note": "napisy"
+        },
+        {
+            "id": "s-igr-2",
+            "movieId": "m-igrzyska",
+            "date": "2026-11-28",
+            "time": "18:00",
+            "runId": "run-igrzyska",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-igr-3",
+            "movieId": "m-igrzyska",
+            "date": "2026-11-29",
+            "time": "18:00",
+            "runId": "run-igrzyska",
+            "note": "napisy"
+        },
+        {
+            "id": "s-igr-4",
+            "movieId": "m-igrzyska",
+            "date": "2026-11-30",
+            "time": "19:00",
+            "runId": "run-igrzyska",
+            "note": "napisy"
+        },
+        {
+            "id": "s-igr-5",
+            "movieId": "m-igrzyska",
+            "date": "2026-12-01",
+            "time": "19:00",
+            "runId": "run-igrzyska",
+            "note": "napisy"
+        },
+        {
+            "id": "s-hok-11",
+            "movieId": "m-hokus",
+            "date": "2026-12-11",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-12",
+            "movieId": "m-hokus",
+            "date": "2026-12-11",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-13",
+            "movieId": "m-hokus",
+            "date": "2026-12-12",
+            "time": "14:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-14",
+            "movieId": "m-hokus",
+            "date": "2026-12-12",
+            "time": "16:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-15",
+            "movieId": "m-hokus",
+            "date": "2026-12-13",
+            "time": "14:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-16",
+            "movieId": "m-hokus",
+            "date": "2026-12-13",
+            "time": "16:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-17",
+            "movieId": "m-hokus",
+            "date": "2026-12-14",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-18",
+            "movieId": "m-hokus",
+            "date": "2026-12-14",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-19",
+            "movieId": "m-hokus",
+            "date": "2026-12-15",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-20",
+            "movieId": "m-hokus",
+            "date": "2026-12-15",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-vil-1",
+            "movieId": "m-villas",
+            "date": "2026-12-11",
+            "time": "19:00",
+            "runId": "run-villas",
+            "note": ""
+        },
+        {
+            "id": "s-vil-2",
+            "movieId": "m-villas",
+            "date": "2026-12-12",
+            "time": "18:00",
+            "runId": "run-villas",
+            "note": ""
+        },
+        {
+            "id": "s-vil-3",
+            "movieId": "m-villas",
+            "date": "2026-12-13",
+            "time": "18:00",
+            "runId": "run-villas",
+            "note": ""
+        },
+        {
+            "id": "s-vil-4",
+            "movieId": "m-villas",
+            "date": "2026-12-14",
+            "time": "19:00",
+            "runId": "run-villas",
+            "note": ""
+        },
+        {
+            "id": "s-vil-5",
+            "movieId": "m-villas",
+            "date": "2026-12-15",
+            "time": "19:00",
+            "runId": "run-villas",
+            "note": ""
+        },
+        {
+            "id": "s-dun-1",
+            "movieId": "m-dune3",
+            "date": "2026-12-18",
+            "time": "19:30",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-2",
+            "movieId": "m-dune3",
+            "date": "2026-12-19",
+            "time": "16:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-3",
+            "movieId": "m-dune3",
+            "date": "2026-12-20",
+            "time": "16:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-4",
+            "movieId": "m-dune3",
+            "date": "2026-12-21",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-5",
+            "movieId": "m-dune3",
+            "date": "2026-12-22",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-6",
+            "movieId": "m-dune3",
+            "date": "2026-12-27",
+            "time": "16:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-7",
+            "movieId": "m-dune3",
+            "date": "2026-12-28",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-8",
+            "movieId": "m-dune3",
+            "date": "2026-12-29",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-9",
+            "movieId": "m-dune3",
+            "date": "2027-01-02",
+            "time": "16:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-10",
+            "movieId": "m-dune3",
+            "date": "2027-01-03",
+            "time": "16:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-11",
+            "movieId": "m-dune3",
+            "date": "2027-01-04",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-dun-12",
+            "movieId": "m-dune3",
+            "date": "2027-01-05",
+            "time": "18:45",
+            "runId": "run-dune3",
+            "note": ""
+        },
+        {
+            "id": "s-avg-1",
+            "movieId": "m-avengers",
+            "date": "2026-12-18",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-2",
+            "movieId": "m-avengers",
+            "date": "2026-12-18",
+            "time": "16:45",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-3",
+            "movieId": "m-avengers",
+            "date": "2026-12-19",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-4",
+            "movieId": "m-avengers",
+            "date": "2026-12-19",
+            "time": "19:05",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-5",
+            "movieId": "m-avengers",
+            "date": "2026-12-20",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-6",
+            "movieId": "m-avengers",
+            "date": "2026-12-20",
+            "time": "19:05",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-7",
+            "movieId": "m-avengers",
+            "date": "2026-12-21",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-8",
+            "movieId": "m-avengers",
+            "date": "2026-12-22",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-9",
+            "movieId": "m-avengers",
+            "date": "2026-12-27",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-10",
+            "movieId": "m-avengers",
+            "date": "2026-12-27",
+            "time": "19:05",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-11",
+            "movieId": "m-avengers",
+            "date": "2026-12-28",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-12",
+            "movieId": "m-avengers",
+            "date": "2026-12-29",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-13",
+            "movieId": "m-avengers",
+            "date": "2027-01-02",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-14",
+            "movieId": "m-avengers",
+            "date": "2027-01-02",
+            "time": "19:05",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-15",
+            "movieId": "m-avengers",
+            "date": "2027-01-03",
+            "time": "14:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-16",
+            "movieId": "m-avengers",
+            "date": "2027-01-03",
+            "time": "19:05",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-17",
+            "movieId": "m-avengers",
+            "date": "2027-01-04",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-avg-18",
+            "movieId": "m-avengers",
+            "date": "2027-01-05",
+            "time": "16:00",
+            "runId": "run-avengers",
+            "note": ""
+        },
+        {
+            "id": "s-ang-1",
+            "movieId": "m-angry3",
+            "date": "2027-01-08",
+            "time": "15:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-2",
+            "movieId": "m-angry3",
+            "date": "2027-01-08",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-3",
+            "movieId": "m-angry3",
+            "date": "2027-01-09",
+            "time": "14:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-4",
+            "movieId": "m-angry3",
+            "date": "2027-01-09",
+            "time": "16:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-5",
+            "movieId": "m-angry3",
+            "date": "2027-01-10",
+            "time": "14:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-6",
+            "movieId": "m-angry3",
+            "date": "2027-01-10",
+            "time": "16:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-7",
+            "movieId": "m-angry3",
+            "date": "2027-01-11",
+            "time": "15:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-8",
+            "movieId": "m-angry3",
+            "date": "2027-01-11",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-9",
+            "movieId": "m-angry3",
+            "date": "2027-01-12",
+            "time": "15:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-10",
+            "movieId": "m-angry3",
+            "date": "2027-01-12",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-11",
+            "movieId": "m-angry3",
+            "date": "2027-01-15",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-12",
+            "movieId": "m-angry3",
+            "date": "2027-01-16",
+            "time": "16:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-13",
+            "movieId": "m-angry3",
+            "date": "2027-01-17",
+            "time": "16:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-14",
+            "movieId": "m-angry3",
+            "date": "2027-01-18",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ang-15",
+            "movieId": "m-angry3",
+            "date": "2027-01-19",
+            "time": "17:00",
+            "runId": "run-angry3",
+            "note": ""
+        },
+        {
+            "id": "s-ast-1",
+            "movieId": "m-asterix",
+            "date": "2027-01-15",
+            "time": "15:00",
+            "runId": "run-asterix",
+            "note": ""
+        },
+        {
+            "id": "s-ast-2",
+            "movieId": "m-asterix",
+            "date": "2027-01-16",
+            "time": "14:00",
+            "runId": "run-asterix",
+            "note": ""
+        },
+        {
+            "id": "s-ast-3",
+            "movieId": "m-asterix",
+            "date": "2027-01-17",
+            "time": "14:00",
+            "runId": "run-asterix",
+            "note": ""
+        },
+        {
+            "id": "s-ast-4",
+            "movieId": "m-asterix",
+            "date": "2027-01-18",
+            "time": "15:00",
+            "runId": "run-asterix",
+            "note": ""
+        },
+        {
+            "id": "s-ast-5",
+            "movieId": "m-asterix",
+            "date": "2027-01-19",
+            "time": "15:00",
+            "runId": "run-asterix",
+            "note": ""
+        },
+        {
+            "id": "s-1795954079663-0-0-ien-s1-0",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-29",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-0-1-whk-s1-1",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-30",
+            "time": "16:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-0-2-myw-s1-2",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-31",
+            "time": "16:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-0-3-5ui-s1-3",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-01",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-0-4-fyh-s1-4",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-02",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-1-0-wzr-s1-5",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-05",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-1-1-2r5-s1-6",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-06",
+            "time": "14:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-1-2-cl5-s1-7",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-07",
+            "time": "14:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-1-3-yi5-s1-8",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-08",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954079663-1-4-ssj-s1-9",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-09",
+            "time": "15:00",
+            "runId": "run-1795954079663-ujzi",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-0-0-60d-s2-0",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-29",
+            "time": "17:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-0-1-rvz-s2-1",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-30",
+            "time": "18:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-0-2-yhv-s2-2",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-01-31",
+            "time": "18:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-0-3-ym6-s2-3",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-01",
+            "time": "17:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-0-4-myi-s2-4",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-02",
+            "time": "17:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-1-2-68j-s2-7",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-07",
+            "time": "16:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-1-3-wno-s2-8",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-08",
+            "time": "17:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954271239-1-4-21j-s2-9",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-09",
+            "time": "17:00",
+            "runId": "run-1795954271239-13q5",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954404663-1-1-bfd-s2-6",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-06",
+            "time": "16:00",
+            "runId": "run-1795954404663-4zag",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795954471877-1-0-h71-s2-5",
+            "movieId": "m-epoka-lodowcowa-6",
+            "date": "2027-02-05",
+            "time": "17:00",
+            "runId": "run-1795954471877-lo6p",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1795958671496-0-0-2ta",
+            "movieId": "m-przez-sciane",
+            "date": "2027-01-08",
+            "time": "19:00",
+            "runId": "run-1795958671496-ta3q",
+            "note": ""
+        },
+        {
+            "id": "s-1795958671496-0-1-f83",
+            "movieId": "m-przez-sciane",
+            "date": "2027-01-09",
+            "time": "18:00",
+            "runId": "run-1795958671496-ta3q",
+            "note": ""
+        },
+        {
+            "id": "s-1795958671496-0-2-fay",
+            "movieId": "m-przez-sciane",
+            "date": "2027-01-10",
+            "time": "18:00",
+            "runId": "run-1795958671496-ta3q",
+            "note": ""
+        },
+        {
+            "id": "s-1795958671496-0-3-xfv",
+            "movieId": "m-przez-sciane",
+            "date": "2027-01-11",
+            "time": "19:00",
+            "runId": "run-1795958671496-ta3q",
+            "note": ""
+        },
+        {
+            "id": "s-1795958671496-0-4-ajf",
+            "movieId": "m-przez-sciane",
+            "date": "2027-01-12",
+            "time": "19:00",
+            "runId": "run-1795958671496-ta3q",
+            "note": ""
+        },
+        {
+            "id": "s-1795983822656-0-0-4nt",
+            "movieId": "m-jumanji",
+            "date": "2027-01-22",
+            "time": "17:00",
+            "runId": "run-1795983822656-33b9",
+            "note": ""
+        },
+        {
+            "id": "s-1795983822656-0-1-ahz",
+            "movieId": "m-jumanji",
+            "date": "2027-01-23",
+            "time": "16:00",
+            "runId": "run-1795983822656-33b9",
+            "note": ""
+        },
+        {
+            "id": "s-1795983822656-0-2-gfu",
+            "movieId": "m-jumanji",
+            "date": "2027-01-24",
+            "time": "16:00",
+            "runId": "run-1795983822656-33b9",
+            "note": ""
+        },
+        {
+            "id": "s-1795983822656-0-3-ymn",
+            "movieId": "m-jumanji",
+            "date": "2027-01-25",
+            "time": "17:00",
+            "runId": "run-1795983822656-33b9",
+            "note": ""
+        },
+        {
+            "id": "s-1795983822656-0-4-ux7",
+            "movieId": "m-jumanji",
+            "date": "2027-01-26",
+            "time": "17:00",
+            "runId": "run-1795983822656-33b9",
+            "note": ""
+        },
+        {
+            "id": "s-1796111761051-0-0-ae1-s1-0",
+            "movieId": "m-gatto",
+            "date": "2027-03-05",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-0-6va-s2-0",
+            "movieId": "m-gatto",
+            "date": "2027-03-05",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-1-sfh-s1-1",
+            "movieId": "m-gatto",
+            "date": "2027-03-06",
+            "time": "14:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-1-h67-s2-1",
+            "movieId": "m-gatto",
+            "date": "2027-03-06",
+            "time": "16:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-2-c9g-s1-2",
+            "movieId": "m-gatto",
+            "date": "2027-03-07",
+            "time": "14:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-2-fe2-s2-2",
+            "movieId": "m-gatto",
+            "date": "2027-03-07",
+            "time": "16:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-3-fpi-s1-3",
+            "movieId": "m-gatto",
+            "date": "2027-03-08",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-3-lw9-s2-3",
+            "movieId": "m-gatto",
+            "date": "2027-03-08",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-4-zng-s1-4",
+            "movieId": "m-gatto",
+            "date": "2027-03-09",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-0-4-e3b-s2-4",
+            "movieId": "m-gatto",
+            "date": "2027-03-09",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-0-v85-s1-5",
+            "movieId": "m-gatto",
+            "date": "2027-03-12",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-0-mup-s2-5",
+            "movieId": "m-gatto",
+            "date": "2027-03-12",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-1-kpb-s1-6",
+            "movieId": "m-gatto",
+            "date": "2027-03-13",
+            "time": "14:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-1-cfp-s2-6",
+            "movieId": "m-gatto",
+            "date": "2027-03-13",
+            "time": "16:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-2-ljv-s1-7",
+            "movieId": "m-gatto",
+            "date": "2027-03-14",
+            "time": "14:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-2-hng-s2-7",
+            "movieId": "m-gatto",
+            "date": "2027-03-14",
+            "time": "16:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-3-zgj-s1-8",
+            "movieId": "m-gatto",
+            "date": "2027-03-15",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-3-az7-s2-8",
+            "movieId": "m-gatto",
+            "date": "2027-03-15",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-4-3jy-s1-9",
+            "movieId": "m-gatto",
+            "date": "2027-03-16",
+            "time": "15:00",
+            "runId": "run-1796111761051-9004",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796111761051-1-4-2lz-s2-9",
+            "movieId": "m-gatto",
+            "date": "2027-03-16",
+            "time": "17:00",
+            "runId": "run-1796111761051-i4ts",
+            "note": "dubbing"
+        },
+        {
+            "id": "s-1796112312921-0-0-s13-t1-0",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-15",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-0-1-7u8-t1-1",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-16",
+            "time": "18:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-0-2-sn8-t1-2",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-17",
+            "time": "18:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-0-3-46r-t1-3",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-18",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-0-4-44k-t1-4",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-19",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-1-0-ep9-t1-5",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-22",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-1-1-0h0-t1-6",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-23",
+            "time": "18:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-1-2-s27-t1-7",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-24",
+            "time": "18:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-1-3-prf-t1-8",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-25",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112312921-1-4-bs1-t1-9",
+            "movieId": "m-narzeczony-2",
+            "date": "2027-01-26",
+            "time": "19:00",
+            "runId": "run-1796112312921-rpre",
+            "note": ""
+        },
+        {
+            "id": "s-1796112768369-0-0-lzj",
+            "movieId": "m-jumanji",
+            "date": "2027-01-22",
+            "time": "15:00",
+            "runId": "run-1796112768369-qmp4",
+            "note": "napisy"
+        },
+        {
+            "id": "s-1796112768370-0-1-t2h",
+            "movieId": "m-jumanji",
+            "date": "2027-01-23",
+            "time": "14:00",
+            "runId": "run-1796112768369-qmp4",
+            "note": "napisy"
+        },
+        {
+            "id": "s-1796112768370-0-2-fb0",
+            "movieId": "m-jumanji",
+            "date": "2027-01-24",
+            "time": "14:00",
+            "runId": "run-1796112768369-qmp4",
+            "note": "napisy"
+        },
+        {
+            "id": "s-1796112768370-0-3-gr9",
+            "movieId": "m-jumanji",
+            "date": "2027-01-25",
+            "time": "15:00",
+            "runId": "run-1796112768369-qmp4",
+            "note": "napisy"
+        },
+        {
+            "id": "s-1796112768370-0-4-bdn",
+            "movieId": "m-jumanji",
+            "date": "2027-01-26",
+            "time": "15:00",
+            "runId": "run-1796112768369-qmp4",
+            "note": "napisy"
+        },
+        {
+            "id": "scr-1796113487954-zwzw",
+            "movieId": "m-villas",
+            "date": "2026-12-04",
+            "time": "12:00",
+            "note": "PL"
+        },
+        {
+            "id": "s-hok-1",
+            "movieId": "m-hokus",
+            "date": "2026-12-04",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-2",
+            "movieId": "m-hokus",
+            "date": "2026-12-04",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-roc-1",
+            "movieId": "m-rocky",
+            "date": "2026-12-04",
+            "time": "19:00",
+            "runId": "run-rocky",
+            "note": ""
+        },
+        {
+            "id": "s-hok-3",
+            "movieId": "m-hokus",
+            "date": "2026-12-05",
+            "time": "14:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-4",
+            "movieId": "m-hokus",
+            "date": "2026-12-05",
+            "time": "16:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-roc-2",
+            "movieId": "m-rocky",
+            "date": "2026-12-05",
+            "time": "18:00",
+            "runId": "run-rocky",
+            "note": ""
+        },
+        {
+            "id": "s-hok-5",
+            "movieId": "m-hokus",
+            "date": "2026-12-06",
+            "time": "14:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-6",
+            "movieId": "m-hokus",
+            "date": "2026-12-06",
+            "time": "16:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-roc-3",
+            "movieId": "m-rocky",
+            "date": "2026-12-06",
+            "time": "18:00",
+            "runId": "run-rocky",
+            "note": ""
+        },
+        {
+            "id": "s-hok-7",
+            "movieId": "m-hokus",
+            "date": "2026-12-07",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-8",
+            "movieId": "m-hokus",
+            "date": "2026-12-07",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-roc-4",
+            "movieId": "m-rocky",
+            "date": "2026-12-07",
+            "time": "19:00",
+            "runId": "run-rocky",
+            "note": ""
+        },
+        {
+            "id": "s-hok-9",
+            "movieId": "m-hokus",
+            "date": "2026-12-08",
+            "time": "15:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-hok-10",
+            "movieId": "m-hokus",
+            "date": "2026-12-08",
+            "time": "17:00",
+            "runId": "run-hokus",
+            "note": ""
+        },
+        {
+            "id": "s-roc-5",
+            "movieId": "m-rocky",
+            "date": "2026-12-08",
+            "time": "19:00",
+            "runId": "run-rocky",
+            "note": ""
+        },
+        {
+            "id": "s-1796162793277-0-1-1iz-t1-1",
+            "movieId": "m-1796162576531",
+            "date": "2027-01-30",
+            "time": "14:00",
+            "runId": "run-1796162793277-jf5s",
+            "note": ""
+        },
+        {
+            "id": "s-1796162793277-0-2-hv5-t1-2",
+            "movieId": "m-1796162576531",
+            "date": "2027-01-31",
+            "time": "14:00",
+            "runId": "run-1796162793277-jf5s",
+            "note": ""
+        }
+    ],
+    "draftWeeks": [
+        "2027-01-15",
+        "2027-01-22",
+        "2027-03-05",
+        "2027-03-12"
+    ],
+    "distributorOrders": {
+        "2026-12-04__m-hokus": true,
+        "2026-12-04__m-rocky": true,
+        "2026-12-11__m-hokus": true,
+        "2026-12-11__m-villas": true,
+        "2026-12-18__m-avengers": true,
+        "2026-12-18__m-dune3": true,
+        "2026-12-25__m-avengers": true,
+        "2026-12-25__m-dune3": true,
+        "2027-01-01__m-avengers": true,
+        "2027-01-01__m-dune3": true,
+        "2027-01-08__m-angry3": true,
+        "2027-01-08__m-przez-sciane": true,
+        "2027-01-15__m-asterix": true,
+        "2027-01-15__m-angry3": true,
+        "2027-01-15__m-narzeczony-2": true
+    }
+}

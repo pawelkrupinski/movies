@@ -1,34 +1,22 @@
 package services.cinemas.pl
 
-import java.nio.charset.Charset
-import java.time.LocalDate
+import java.time.{DayOfWeek, LocalDate, LocalDateTime, LocalTime}
+import java.time.temporal.TemporalAdjusters
 
-import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 import models.*
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
-import services.cinemas.common.{ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import play.api.libs.json.*
+import services.cinemas.common.{ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
- * Kino Grunwald (Olsztynek). Its home page (`kino.olsztynek.com.pl`) is a
- * single very old page built with "WYSIWYG Web Builder 8": absolute-positioned
- * `<div id="wb_Text…">`s with inline styles, no semantic classes. The page
- * declares (and ships as) ISO-8859-2 with no charset in the HTTP headers, so
- * it's read via [[HttpFetch.getBytes]] and decoded explicitly — decoding as
- * UTF-8 turns every Polish diacritic into mojibake.
- *
- * Each film is one `div[id^=wb_Text]`: its first line(s) (before any date
- * appears) are the shouted ALL-CAPS title (run through
- * [[ScraperParse.sentenceCase]]), its remaining `<br/>`-separated lines are
- * `D.MM <dzień tygodnia> - HH:MM[ i HH:MM]` per-day showtimes (no year — the
- * page always lists the current/upcoming run). NOT every film on the page
- * carries a schedule (a just-listed title with no dates yet) — those parse
- * to zero showtimes and are dropped, same as an empty scrape of a normal
- * client.
+ * Kino Grunwald (Olsztynek). Since 2026-11-28 its site (`kino.olsztynek.com.pl`) is a small
+ * JS app whose whole programme is one JSON file, `data/repertuar.json`: `movies` (`id`,
+ * `title`, `poster`, …) and `screenings` (`movieId`, `date` `yyyy-MM-dd`, `time` `HH:mm`).
+ * The feed also carries weeks the cinema has planned but not published: a screening marked
+ * `draft: true`, or one whose cinema week is listed in `draftWeeks`. The site's own
+ * `getPublishedScreenings` hides both, and so does this client.
  */
 class KinoGrunwaldClient(http: HttpFetch, override val cinema: Cinema = KinoGrunwald,
                       today: => LocalDate
@@ -37,54 +25,38 @@ class KinoGrunwaldClient(http: HttpFetch, override val cinema: Cinema = KinoGrun
   protected def siteUrl: String = KinoGrunwaldClient.PageUrl
 
   def fetch(): Seq[CinemaMovie] =
-    KinoGrunwaldClient.parse(new String(HttpRead.pageBytes(http, KinoGrunwaldClient.PageUrl), KinoGrunwaldClient.PageCharset), cinema, today)
+    HttpRead.jsonObject(http, KinoGrunwaldClient.FeedUrl)(feed => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed, cinema, today))).required
 }
 
 object KinoGrunwaldClient {
 
   val PageUrl: String = "https://kino.olsztynek.com.pl"
+  val FeedUrl: String = s"$PageUrl/data/repertuar.json"
 
-  // The page ships no charset; it is raw ISO-8859-2 (Polish Latin-2).
-  val PageCharset: Charset = Charset.forName("ISO-8859-2")
+  private final case class Film(title: String, poster: Option[String])
 
-  // "2.10 piątek - 16:00 i 19:00" — day.month, a weekday name (ignored beyond
-  // matching), one or two HH:MM times joined by " i ".
-  private val DateLine = raw"""^(\d{1,2})\.(\d{1,2})\s+\p{L}+\s*-\s*(${ScrapeClock.ClockText})(?:\s+i\s+(${ScrapeClock.ClockText}))?$$""".r
-  private val PremierowoSuffix = """(?i)\s*-\s*premierowo\s*$""".r
-
-  def parse(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val document = Jsoup.parse(html, PageUrl)
-    val slots = document.select("div[id^=wb_Text]").asScala.toSeq.flatMap(parseFilmDiv(_, today))
-
+  def parse(feed: JsObject, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+    val films = (feed \ "movies").asOpt[Seq[JsObject]].getOrElse(Nil).flatMap { movie =>
+      for (id <- (movie \ "id").asOpt[String]; title <- (movie \ "title").asOpt[String].map(_.trim).filter(_.nonEmpty))
+        yield id -> Film(title, (movie \ "poster").asOpt[String].filter(_.nonEmpty))
+    }.toMap
+    val draftWeeks = (feed \ "draftWeeks").asOpt[Seq[String]].getOrElse(Nil).flatMap(day => Try(LocalDate.parse(day)).toOption).toSet
+    val slots = (feed \ "screenings").asOpt[Seq[JsObject]].getOrElse(Nil)
+      .filterNot(screening => (screening \ "draft").asOpt[Boolean].contains(true))
+      .flatMap(screening => slotOf(screening, films))
+      .filter(slot => !slot.dateTime.toLocalDate.isBefore(today) && !draftWeeks.contains(cinemaWeekFriday(slot.dateTime.toLocalDate)))
     SlotsToMovies.basic(slots, cinema)
   }
 
-  private def parseFilmDiv(div: Element, today: LocalDate): Seq[ScrapedSlot] = {
-    val lines = linesOf(div)
-    val (titleLines, rest) = lines.span(l => DateLine.findFirstMatchIn(l).isEmpty)
-    if (rest.isEmpty) return Seq.empty
+  private def slotOf(screening: JsObject, films: Map[String, Film]): Option[ScrapedSlot] =
+    for {
+      film <- (screening \ "movieId").asOpt[String].flatMap(films.get)
+      date <- (screening \ "date").asOpt[String].flatMap(day => Try(LocalDate.parse(day)).toOption)
+      time <- (screening \ "time").asOpt[String].flatMap(clock => Try(LocalTime.parse(clock)).toOption)
+    } yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster)
 
-    val rawTitle = PremierowoSuffix.replaceAllIn(titleLines.mkString(" ").trim, "")
-    if (rawTitle.isEmpty) return Seq.empty
-    val title = ScraperParse.sentenceCase(rawTitle)
-
-    rest.flatMap(l => DateLine.findFirstMatchIn(l)).flatMap { m =>
-      val monthDay = Try(java.time.MonthDay.of(m.group(2).toInt, m.group(1).toInt)).toOption
-      val date     = monthDay.flatMap(ScrapeDates.upcomingDate(_, today))
-      val times    = Seq(Option(m.group(3)), Option(m.group(4))).flatten.flatMap(ScrapeClock.parseHHmm)
-      for { d <- date.toSeq; t <- times } yield ScrapedSlot(title, d.atTime(t))
-    }
-  }
-
-  /** The `<br/>`-separated plain-text lines of a `wb_Text` div. NOT
-    * [[ScraperParse.linesOf]]/`blockText` — this page's builder nests
-    * `<br/>` tags INSIDE `<strong>` spans (`<strong><br/>2.10 …</strong>`),
-    * so the block-boundary sentinel trick those helpers use ends up wrapped
-    * by the SAME bold-marker pass, producing one bold-fenced blob with the
-    * sentinel newlines invisible to a later split. Splitting the raw HTML on
-    * `<br>` first, then stripping tags per fragment, sidesteps that. */
-  private def linesOf(div: Element): Seq[String] =
-    div.html.split("(?i)<br\\s*/?>").toSeq
-      .map(fragment => Jsoup.parseBodyFragment(fragment).body.text.trim)
-      .filter(_.nonEmpty)
+  /** The Friday that opens the cinema week holding `day`: the venue plays Friday to Tuesday and
+    * files a Wednesday or Thursday under the coming Friday (the site's `getCinemaWeekFriday`). */
+  private[pl] def cinemaWeekFriday(day: LocalDate): LocalDate =
+    day.plusDays(2).`with`(TemporalAdjusters.previousOrSame(DayOfWeek.FRIDAY))
 }
