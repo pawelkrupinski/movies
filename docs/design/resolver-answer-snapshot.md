@@ -42,7 +42,22 @@ between the round's batched store read and a question's ask wakes it (`TrackedLo
 two concurrent maps, no monitor. Still to build: the keys returned by the stores and filed at commit (the `asking`
 thread-local goes), `TrackedLookups.round` off its lock (it needs each round's holding as a view of its own through
 `StoredFirstLookups` and `StoredTmdbLookups`), the snapshot carrying the record aspects and venue pages' presence for
-`LookupLedger` and `ReplayLookups`, and drift slices stored as snapshots. Stage 5 is design. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+`LookupLedger` and `ReplayLookups`, and drift slices stored as snapshots. Stage 5 is design. Stage 4b began (2026-12-02): a
+decision's rounds, one unit at a time. A decision reads a `HeldAnswers` value (`identity/.../agreement/HeldAnswers.scala`)
+and a read of an answer not held ends the round (`HeldAnswers.Unheld`); its thin orchestrator (`HeldAnswers.decided`)
+reads that one of the apply's snapshot and decides again. A decision is a function of what it reads, so it ends holding
+exactly the answers reading them on first use read (an early stop reads no further), each read of its source once:
+no take can move, and the receipts and questions asked are the same sets. Converted: the catalogue take
+(`Catalogue.named`, `take`), the venues' programmes (`VenueListings`) and a relay's house productions
+(`AgreementCandidates.productionsOf`); six `mixed` rows fell. What is left, and why it is harder: (1) the decisions that
+change the stage's state while they read -- `ClusterVerdicts.stands` and `verdictOf` (the full validation's turn, the
+backfill budget, `VerdictIndex.check`), `AgreementCorrections` (the fresh-read budget), the inline asks -- whose rounds
+must not spend a budget or ask inline twice: each must first return its changes as a value (or key its spend by the
+cluster) before it can be decided again; (2) TMDB's and the venues' reads through `AgreementEvidence`'s noting lookups
+(`CorrectionRecords`, `VenueText`, `FillTake`, `AgreementCandidates.candidatesOf`), which need keys read through the
+noting lookups so the receipts stay as they are; (3) the posters (`posterRead`, `posterDistances`, `PosterCorrection`);
+(4) the families' own resolves (`FamilyVerdicts`, `FamilyIdentification`, `FamilyLookups.candidates`), which run the
+resolver over a family's answers and need its candidate rounds over a `HeldAnswers`-backed snapshot. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence
