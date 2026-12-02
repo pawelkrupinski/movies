@@ -36,7 +36,7 @@ val mobileVersionCode: Int = mobileVersion.split(".")
 
 android {
     namespace = "pl.kinowo"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     // Pinned so the release `ndk { debugSymbolLevel }` extraction below actually
     // runs: AGP won't auto-download an NDK, and if the installed one doesn't
     // match the version AGP wants it silently skips symbol extraction (the AAB

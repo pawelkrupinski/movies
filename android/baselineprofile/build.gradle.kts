@@ -16,7 +16,7 @@ plugins {
 
 android {
     namespace = "pl.kinowo.baselineprofile"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         // Baseline Profile generation needs API 28+ (33+ without root).
