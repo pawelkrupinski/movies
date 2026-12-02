@@ -36,7 +36,6 @@ sync-use	testkit/src/main/scala/services/identity/InMemoryIdentityTraceStore.sca
 sync-use	testkit/src/main/scala/services/movies/InMemoryMovieRepository.scala	10
 sync-use	testkit/src/main/scala/services/movies/RecordingListingIntakeMetrics.scala	2
 sync-use	testkit/src/main/scala/services/readmodel/InMemoryReadModelRepository.scala	13
-sync-use	testkit/src/main/scala/tools/ManualScheduler.scala	3
 sync-use	testkit/src/main/scala/tools/WriteFailureTripwire.scala	2
 sync-use	web/src/page/scala/tools/CdpDriver.scala	3
 sync-use	web/src/page/scala/views/HiddenFilmsSyncModelSpec.scala	5
@@ -72,7 +71,6 @@ sync-use	worker/src/test/scala/services/identity/agreement/FamilyFinalReads.scal
 sync-use	worker/src/test/scala/services/sharecards/InMemoryFacebookRescrapeStore.scala	9
 sync-use	worker/src/test/scala/tools/DefaultedMemberForwardingSpec.scala	1
 sync-use	worker/src/test/scala/tools/UnmatchedClustersRecordingSpec.scala	1
-lock-use	base/src/main/scala/tools/Exclusive.scala	1
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	common/src/main/scala/tools/StripedLocks.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
@@ -189,7 +187,6 @@ volatile-use	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	1
 volatile-use	worker/src/test/scala/tools/CountryScope.scala	1
 volatile-use	worker/src/test/scala/tools/MemoLookupsSpec.scala	1
 sleep-use	base/src/main/scala/tools/Sleep.scala	1
-sleep-use	common/src/main/scala/services/movies/MovieChangeApply.scala	1
 sleep-use	testkit/src/main/scala/tools/Eventually.scala	2
 sleep-use	testkit/src/main/scala/tools/ExecutorProbes.scala	1
 sleep-use	worker/src/main/scala/diagnostics/FilmwebDiff.scala	1
@@ -198,7 +195,6 @@ thread-new	common/src/main/scala/services/UptimeMonitor.scala	1
 thread-new	common/src/main/scala/tools/DaemonExecutors.scala	1
 thread-new	common/src/main/scala/tools/OffThreadInit.scala	1
 thread-new	common/src/main/scala/tools/TempDirectories.scala	1
-thread-new	common/src/test/scala/services/MongoConnectionSpec.scala	1
 thread-new	common/src/test/scala/services/movies/FilmWriteFenceSpec.scala	2
 thread-new	common/src/test/scala/services/titles/TitleReaderSpec.scala	1
 thread-new	common/src/test/scala/tools/AppliedPrefixSpec.scala	1

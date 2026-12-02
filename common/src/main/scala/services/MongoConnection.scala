@@ -69,12 +69,9 @@ class MongoConnection(
     // database another country owns. Reads never wait on it: until it passes, `database`
     // is `None`, exactly the degraded state an unreachable Mongo already means.
     onConnected: MongoDatabase => Unit = _ => (),
-    // Starts the background reconnect (named, runnable). A daemon thread in production;
-    // the seam lets a test decide when that thread runs relative to construction.
-    startReconnect: (String, Runnable) => Unit = MongoConnection.startDaemon,
-    // The background reconnect's back-off between probes: blocking, on the reconnect's own daemon thread; the seam
-    // lets a test run the retry loop without waiting it out.
-    reconnectWait: FiniteDuration => Unit = tools.Sleep.Blocking) extends DatabaseBinding with Logging {
+    // The pools the background reconnect's scheduler comes from: asked for only when a connection starts degraded, and shut by
+    // `close()`. A spec hands in a stepped scheduler to decide when the retry runs and what spacing it asks for.
+    threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) extends DatabaseBinding with Logging {
 
   private val dbName = settings.databaseName
 
@@ -102,6 +99,11 @@ class MongoConnection(
   // `var` because a `required` connection that found Mongo UNREACHABLE starts
   // degraded and swaps a live client in from the background retry (see
   // `retryInBackground`). `@volatile` so readers on request threads see it.
+  // Declared before `state`: the boot's reconnect starts from the constructor body below it.
+  /** The scheduler the background reconnect runs on, while there is one: shut by `close()`. */
+  private val reconnecter = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.ScheduledExecutorService](null)
+
+  private val attempting = new java.util.concurrent.atomic.AtomicReference[Thread](null)
   private val state = new java.util.concurrent.atomic.AtomicReference(Conn(closed = false, init()))
 
   // A connection that found Mongo unreachable at boot is the degraded one (a required one's every other
@@ -131,6 +133,11 @@ class MongoConnection(
   def close(): Unit = {
     val built = state.updateAndGet(conn => conn.copy(closed = true)).result._1
     if (sharedClient.isEmpty) built.foreach(_.close())
+    Option(reconnecter.getAndSet(null)).foreach { scheduler =>
+      scheduler.shutdownNow()
+      // Not from the attempt's own thread (the owner closing mid-probe, `onConnected`): it would wait for itself.
+      if (attempting.get ne Thread.currentThread) scheduler.awaitTermination(MongoConnection.ReconnectStopWait.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
   }
 
   /** One connect attempt: build (or borrow) the client and PROBE it. Shared by the
@@ -160,19 +167,29 @@ class MongoConnection(
    *  machine is the same stampede that kept the cluster down, so back off to a
    *  minute and stay there. Only reached for a required or wanted connection that was
    *  unreachable — an optional one that failed stays disabled, as before. */
-  private def retryInBackground(connectionString: String): Unit =
-    startReconnect(s"mongo-reconnect-$dbName", () => reconnectFrom(connectionString, waitSeconds = 5L))
+  private def retryInBackground(connectionString: String): Unit = {
+    val scheduler = threadPools.scheduler(s"mongo-reconnect-$dbName")
+    reconnecter.set(scheduler)
+    scheduleAttempt(scheduler, connectionString, MongoConnection.FirstReconnectWait)
+  }
 
-  /** The reconnect loop: wait, try, and go on -- the wait doubled, up to a minute -- until a database is published,
-   *  the connection is closed, or the database is refused for good. */
-  @scala.annotation.tailrec
-  private def reconnectFrom(connectionString: String, waitSeconds: Long): Unit =
+  /** One attempt, `waitSeconds` from now (the wait doubled each time, up to a minute), until a database is published, the connection
+   *  is closed, or the database is refused for good. A scheduler `close()` shut refuses the schedule: the loop ends. */
+  private def scheduleAttempt(scheduler: java.util.concurrent.ScheduledExecutorService, connectionString: String, waitSeconds: Long): Unit =
+    try {
+      scheduler.schedule((() => attempt(scheduler, connectionString, waitSeconds)): Runnable, waitSeconds, java.util.concurrent.TimeUnit.SECONDS)
+      ()
+    } catch { case _: java.util.concurrent.RejectedExecutionException => () }
+
+  private def attempt(scheduler: java.util.concurrent.ScheduledExecutorService, connectionString: String, waitSeconds: Long): Unit =
     if (!closed && initResult._2.isEmpty) {
-      reconnectWait(waitSeconds.seconds)
-      if (!closed) reconnectAttempt(connectionString, waitSeconds) match {
-        case Some(next) => reconnectFrom(connectionString, next)
-        case None       => ()
-      }
+      attempting.set(Thread.currentThread)
+      val next = try reconnectAttempt(connectionString, waitSeconds) catch {
+        case scala.util.control.NonFatal(e) =>
+          logger.error(s"MongoConnection to $dbName: the reconnect attempt failed unexpectedly (${e.getMessage}) — retrying.")
+          Some(MongoConnection.LongestReconnectWait)
+      } finally attempting.set(null)
+      next.foreach(scheduleAttempt(scheduler, connectionString, _))
     }
 
   /** One reconnect attempt after waiting `waitSeconds`: the next wait when Mongo is still unreachable, or `None`
@@ -192,7 +209,7 @@ class MongoConnection(
           "staying degraded, nothing will be read from or written to it.")
         None
       case Failure(exception) =>
-        val next = math.min(waitSeconds * 2, 60L)
+        val next = math.min(waitSeconds * 2, MongoConnection.LongestReconnectWait)
         logger.warn(s"MongoConnection to $dbName still unreachable (${exception.getMessage}) — " +
           s"retrying in ${next}s.")
         Some(next)
@@ -259,8 +276,12 @@ object MongoConnection {
       " (local URI — for prod, launch under `scripts/with-prod-mongo.sh`, which opens the ssh tunnel to mongo-1)"
     else ""
 
-  /** The production reconnect starter: a daemon thread, so it never holds shutdown open. */
-  def startDaemon(name: String, body: Runnable): Unit = tools.OffThreadInit.start(name)(body.run())
+  /** The reconnect's first wait, and the longest it backs off to, in seconds. */
+  val FirstReconnectWait: Long   = 5L
+  val LongestReconnectWait: Long = 60L
+
+  /** How long `close()` waits for an attempt in flight to end once its scheduler is shut. */
+  private val ReconnectStopWait = 2.seconds
 
   /** Is this init failure worth waiting out? Pure classifier, and the other half of
    *  the boot-failure decision alongside [[MongoRequirement.of]].

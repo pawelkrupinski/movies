@@ -2,8 +2,10 @@ package tools
 
 import java.util.concurrent.locks.ReentrantLock
 
-/** WHY A LOCK: what a key guards is a read-modify-write that includes a store write (the IO), which a concurrent map's `compute`
- *  may not hold and no queue serialises without a writer per key; a fixed array keeps the locks bounded however many keys come.
+/** THE ONE LOCK HELPER (tools.Exclusive is gone; a single-key section is a [[StripedSerial]] or a [[SerialRunner]]).
+ *  WHY A LOCK: its one caller (TmdbStore) reads and writes a BATCH of documents, several keys in one section; a single-writer
+ *  queue per key cannot hold two keys at once, and the store offers no compare-and-set across documents. A fixed array keeps the
+ *  locks bounded however many keys come.
  *
  *  A lock per key, striped over [[StripedLocks.Stripes]] locks: work on one key is serial, work on different keys
  *  proceeds side by side (bar a stripe they happen to share). Several keys are locked in one order,

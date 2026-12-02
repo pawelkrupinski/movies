@@ -257,7 +257,7 @@ services.identity.IdentityListingIntake	services.movies.ListingIntakeMetrics
 services.identity.IdentityListingIntake	services.movies.ScrapeGuardLedger
 services.identity.IdentityListingIntake	services.scrapes.ScrapeArchiveRepository
 services.identity.IdentityListingIntake	services.titles.TitleNormalizer
-services.identity.IdentityListingIntake	tools.StripedLocks
+services.identity.IdentityListingIntake	tools.StripedSerial
 services.identity.IdentityResolver	services.identity.CandidateGeneration
 services.identity.IdentityResolver	services.identity.CorpusContext
 services.identity.IdentityResolver	services.identity.Families
@@ -878,7 +878,7 @@ services.movies.CaffeineMovieCache	services.movies.ResidentWrites
 services.movies.CaffeineMovieCache	services.titles.TitleNormalizer
 services.movies.CaffeineMovieCache	tools.ReadOutcome
 services.movies.CaffeineMovieCache	tools.Sleep
-services.movies.CaffeineMovieCache	tools.StripedLocks
+services.movies.CaffeineMovieCache	tools.StripedSerial
 services.movies.CorpusHydrate	models.MovieRecord
 services.movies.CorpusHydrate	models.MovieRecordMerge
 services.movies.CorpusHydrate	models.ShowtimesDigest

@@ -51,7 +51,7 @@ trait MetricsWiring { self: WorkerWiring =>
   // Only over the venues read through an upstream known to copy feeds; None where there are none.
   lazy val copiedFeedDetector: Option[services.cinemas.roster.CopiedFeedDetector] =
     Some(services.cinemas.roster.CopiedFeedDetector.watchedVenues(countryScrapers)).filter(_.nonEmpty)
-      .map(new services.cinemas.roster.CopiedFeedDetector(workerMetrics.copiedFeedPairsGauge, country, _))
+      .map(watched => managedResources.stopping(new services.cinemas.roster.CopiedFeedDetector(workerMetrics.copiedFeedPairsGauge, country, watched, threadPools)))
   // Per-site backlog of resolved films whose rating has NEVER run — the never-run
   // latency the first-attempt histogram can't show (see RatingRunCensus).
   lazy val ratingRunCensus: RatingRunCensus = managedResources.stopping(

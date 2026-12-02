@@ -190,6 +190,32 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     w.gauge shouldBe Some(1.0)
   }
 
+  // Its scheduler comes from the root's thread pools and stop() shuts it: a worker stopped before the delay never seeds
+  // against a closed Mongo connection, and no thread outlives it.
+  it should "run on a managed scheduler after its delay, and a stop before the delay cancels the seed and shuts the scheduler" in {
+    import scala.concurrent.duration.*
+    val archive = new InMemoryScrapeArchiveRepository
+    val at      = Instant.parse("2026-09-30T10:00:00Z")
+    archive.record(ScrapeAttempt(parkRidge, None, at, listingComplete = true, feed(parkRidge, "parkridge")))
+    archive.record(ScrapeAttempt(pickwick, None, at, listingComplete = true, feed(pickwick, "parkridge")))
+    def detectorOn(scheduler: tools.ManualScheduler) =
+      new CopiedFeedDetector(CopiedFeedDetector.gauge(new PrometheusRegistry()), Country.Poland, watched, tools.SpecThreadPools.scheduling(scheduler))
+
+    val seeded    = new tools.ManualScheduler(new tools.MutableClock(Instant.EPOCH))
+    val seededOne = detectorOn(seeded)
+    seededOne.start(archive, 60.seconds)
+    seeded.advance(java.time.Duration.ofSeconds(59)); seededOne.copiedPairs shouldBe empty
+    seeded.advance(java.time.Duration.ofSeconds(1));  seededOne.copiedPairs should have size 1
+    seededOne.stop(); seeded.isShutdown shouldBe true
+
+    val cancelled    = new tools.ManualScheduler(new tools.MutableClock(Instant.EPOCH))
+    val cancelledOne = detectorOn(cancelled)
+    cancelledOne.start(archive, 60.seconds)
+    cancelledOne.stop()
+    cancelled.isShutdown shouldBe true
+    cancelled.advance(java.time.Duration.ofSeconds(120)); cancelledOne.copiedPairs shouldBe empty
+  }
+
   it should "not let a venue's archived listing undo a scrape that landed since boot" in {
     val archive = Seq(ArchivedScrape(pickwick, None, Some(SuccessfulScrape(Instant.EPOCH, listingComplete = true, feed(pickwick, "parkridge"))), None),
                       ArchivedScrape(parkRidge, None, Some(SuccessfulScrape(Instant.EPOCH, listingComplete = true, feed(parkRidge, "parkridge"))), None))

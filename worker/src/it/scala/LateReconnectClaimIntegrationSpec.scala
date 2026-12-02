@@ -106,13 +106,16 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
       val shared   = org.mongodb.scala.MongoClient(mongoTarget.uri.value)
       val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
       val probed   = new java.util.concurrent.CountDownLatch(1)
-      // The reconnect loop's own end: it returns once it has seen the close, after its publish step.
+      // The reconnect attempt's own end: it returns once it has seen the close, after its publish step.
       val finished = new java.util.concurrent.CountDownLatch(1)
       @volatile var connection: MongoConnection = null
       try {
         connection = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Required,
           sharedClient = Some(shared),
-          startReconnect = (name, body) => MongoConnection.startDaemon(name, () => try body.run() finally finished.countDown()),
+          threadPools = tools.SpecThreadPools.scheduling(new java.util.concurrent.ScheduledThreadPoolExecutor(1) {
+            override def schedule(command: Runnable, delay: Long, unit: java.util.concurrent.TimeUnit): java.util.concurrent.ScheduledFuture[?] =
+              super.schedule((() => try command.run() finally finished.countDown()): Runnable, delay, unit)
+          }),
           onConnected = _ =>
             if (attempts.incrementAndGet() == 1) throw new com.mongodb.MongoTimeoutException("unreachable at boot")
             else { connection.close(); probed.countDown() })   // the owner closes it mid-probe

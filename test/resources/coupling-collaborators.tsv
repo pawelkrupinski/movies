@@ -2577,7 +2577,6 @@ tools.DueBoundary	data
 tools.EditDistance	collaborator
 tools.EgressProviderException	data
 tools.Env	collaborator
-tools.Exclusive	collaborator
 tools.ExecutionBudget	collaborator
 tools.ExpiringSnapshot	collaborator
 tools.ExternalService	data
@@ -2717,6 +2716,7 @@ tools.StoreReader	collaborator
 tools.StoreRetention	collaborator
 tools.StoreWriter	collaborator
 tools.StripedLocks	collaborator
+tools.StripedSerial	collaborator
 tools.SynopsisMarkdown	data
 tools.SynopsisSimilarity	collaborator
 tools.TempDirectories	collaborator

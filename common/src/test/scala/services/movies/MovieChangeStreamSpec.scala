@@ -119,7 +119,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     fence:               FilmWriteFence              = new FilmWriteFence(),
     debounce:            Option[MovieChangeStream.Debounce] = None,
     readVenues:          Option[(String, Set[models.Cinema]) => Option[VenueSlots]] = None,
-    debounceScheduler:   Option[java.util.concurrent.ScheduledExecutorService] = None
+    debounceScheduler:   Option[java.util.concurrent.ScheduledExecutorService] = None,
+    retryScheduler:      Option[java.util.concurrent.ScheduledExecutorService] = None
   ) = new MovieChangeStream(
     source              = source,
     screenings          = screenings,
@@ -142,7 +143,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, MovieCodecs.registry, decodeFailures, new _root_.tools.Stopwatch(() => 0L)),
     debounce            = debounce,
     readVenues          = readVenues,
-    debounceScheduler   = debounceScheduler.fold(() => tools.DaemonExecutors.scheduler("movie-change-debounce"))(timer => () => timer))
+    debounceScheduler   = debounceScheduler.fold(() => tools.DaemonExecutors.scheduler("movie-change-debounce"))(timer => () => timer),
+    retryScheduler      = retryScheduler.fold(() => tools.DaemonExecutors.scheduler("movie-change-reread-retry"))(timer => () => timer))
 
   "MovieChangeStream" should "open one cursor for two listeners and fan each re-read upsert out to both" in {
     val source = new HandFedSource
@@ -871,7 +873,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     }
     val acks      = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
-    // Its first apply and two retries (20 ms, then 40 ms later) have each failed every read they made.
+    // Nine failed reads: the first apply, then the retries at 100 ms, 200 ms, and 20 ms doubling.
     val brokenReads = new CountDownLatch(3 * MovieChangeApply.RereadAttempts)
     val under = stream(source, slots = Some(slots),
       rereadChecked = Some(id =>
@@ -888,6 +890,58 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       under.awaitQueuedApplies() shouldBe true // the second retry's apply has finished
       acks.asScala.toSeq should not contain "broken"
     } finally { handle.close(); under.close() }
+  }
+
+  // T9: the apply thread used to SLEEP between a failed film's quick re-reads (100 ms, 200 ms), holding up every event behind it.
+  // Now it makes ONE read and the retries are scheduled: here on a manual scheduler, so the spacing is stepped, never slept.
+  it should "not park the apply thread between a failed film's re-reads, and space the retries 100 ms, 200 ms, then the retry delay doubling" in {
+    val clock     = new _root_.tools.MutableClock(Instant.EPOCH)
+    val scheduler = new _root_.tools.ManualScheduler(clock)
+    val source    = new HandFedSource
+    val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
+    val brokenReads = new AtomicInteger(0)
+    val under = stream(source, rereadRetryMillis = 1000L, retryScheduler = Some(scheduler), rereadChecked = Some(id =>
+      if (id == "broken|2024") { brokenReads.incrementAndGet(); (None, false) } else (Some(recordOf(id)), true)))
+    val handle = under.watch(r => delivered.put(r.id.value), _ => ())
+    try {
+      source.emit(event("insert", "broken|2024", StoredMovieDto.fromDomain("broken|2024", MovieRecord(), Instant.EPOCH)))
+      source.emit(event("insert", "later|2024", StoredMovieDto.fromDomain("later|2024", MovieRecord(), Instant.EPOCH)))
+      delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "later|2024"
+      withClue("the apply thread read the failing film once and moved on to the next event: ")(brokenReads.get shouldBe 1)
+      scheduler.pendingDueMillis shouldBe Seq(100L)
+      def step(by: Long, reads: Int, next: Long): Unit = {
+        scheduler.advance(java.time.Duration.ofMillis(by)); under.awaitQueuedApplies() shouldBe true
+        brokenReads.get shouldBe reads
+        scheduler.pendingDueMillis shouldBe Seq(next)
+      }
+      step(100L, 2, 300L)       // second read; the next is 200 ms later
+      step(200L, 3, 1300L)      // third read; then the retry delay, 1 s
+      step(1000L, 4, 3300L)     // doubled to 2 s
+    } finally { handle.close(); under.close() }
+  }
+
+  // P4: a retry the timer hands to the apply pool AFTER the pool was shut is dropped, never run; counted into the backlog at the
+  // hand-off it stayed in the gauge for good. It is counted by the task, once it runs.
+  it should "leave the apply backlog at zero when a re-read retry reaches the apply pool after it was shut" in {
+    val due = new java.util.concurrent.atomic.AtomicReference[Runnable]
+    val recording = new java.util.concurrent.ScheduledThreadPoolExecutor(1) {
+      override def schedule(command: Runnable, delay: Long, unit: TimeUnit): java.util.concurrent.ScheduledFuture[?] = {
+        due.set(command); super.schedule(command, 1L, TimeUnit.DAYS)     // held back: the spec decides when it fires
+      }
+    }
+    val source    = new HandFedSource
+    val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
+    val under = stream(source, retryScheduler = Some(recording), rereadChecked = Some(id =>
+      if (id == "broken|2024") (None, false) else (Some(recordOf(id)), true)))
+    val handle = under.watch(r => delivered.put(r.id.value), _ => ())
+    source.emit(event("insert", "broken|2024", StoredMovieDto.fromDomain("broken|2024", MovieRecord(), Instant.EPOCH)))
+    source.emit(event("insert", "later|2024", StoredMovieDto.fromDomain("later|2024", MovieRecord(), Instant.EPOCH)))
+    delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "later|2024"
+    under.awaitQueuedApplies() shouldBe true
+    Option(due.get) should not be empty
+    handle.close(); under.close()
+    due.get.run()                      // the timer's task, after the apply pool is shut: dropped
+    under.applyBacklog shouldBe 0
   }
 
   // A clean shutdown persists the final position. Taken while an apply is still running, it

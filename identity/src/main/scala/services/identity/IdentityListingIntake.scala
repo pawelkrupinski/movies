@@ -7,7 +7,7 @@ import scala.util.{Failure, Success, Try}
 import models.{Cinema, CinemaMovie, LeanListing, ScrapeAttempt, VenueClock, ListingKey}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{ListingIntake, ListingValuePool}
-import tools.StripedLocks
+import tools.StripedSerial
 import services.movies.{ScrapeGuardLedger, ScrapeGuardState, ListingIntakeMetrics, ScrapeSink}
 import services.scrapes.{ScrapeArchiveReader, ScrapeArchiveRepository}
 import services.titles.TitleNormalizer
@@ -169,14 +169,10 @@ final class IdentityListingIntake(
 
   // A venue's guard state and accepted listing are its own, so one venue's scrape waits only for
   // another of the SAME venue — never for the whole country's: a US scrape walk lands 4,462 venues.
-  // Why a lock, held across the landing's reads and writes: the guard ledger and the accepted archive are two
-  // Mongo documents read, decided over and written back, and neither store has a version a conditional write
-  // could check -- no compare-and-set spans them. The way out is optimistic: a version on each, written only if
-  // unmoved, the landing retried on a conflict (concurrency review L9).
-  private val venueLocks = new StripedLocks()
+  private val venueWrites = new StripedSerial()
 
   override def recordCinemaScrape(cinema: Cinema, movies: Seq[CinemaMovie], listingIsComplete: Boolean, sourceKey: Option[String],
-                                  viaFallback: Boolean): Unit = venueLocks.locking(Seq(cinema.displayName)) {
+                                  viaFallback: Boolean): Unit = venueWrites.run(cinema.displayName) {
     knownListing(cinema) match {
       case Failure(exception) =>
         // Nothing decided, written or published: the venue's next scrape judges against what it holds.

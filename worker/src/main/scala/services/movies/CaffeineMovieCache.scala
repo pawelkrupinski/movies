@@ -98,16 +98,16 @@ class CaffeineMovieCache(
   // different `(title, year)` key. Serialising the redirect-then-put step
   // per normalised title eliminates that race; films with different
   // normalised titles still scrape in parallel.
-  // WHY A LOCK: the section is a read of the resident row, a repository write and the put-back as one step (the writes are the IO),
-  // which no concurrent map's `compute` may hold and no queue serialises without a writer per title. A fixed set of locks, so the memory of the title serialisation is bounded however many titles the corpus holds (a lock per
-  // title in a map grew with it, never shrinking).
-  private val titleLocks = new tools.StripedLocks()
+  // A single-writer chain per title stripe (tools.StripedSerial): the section is a read of the resident row, a repository write and the
+  // put-back as one step, which no concurrent map's `compute` may hold; no lock is held across the write, and a fixed set of
+  // stripes bounds the memory however many titles the corpus holds.
+  private val titleWrites = new tools.StripedSerial()
 
-  /** The lock that serialises every read-modify-write on rows whose
+  /** Runs `body` after every earlier read-modify-write on rows whose
    *  normalised cleanTitle matches `cleanTitle`. Reentrant, so a body that itself calls `rekey` or
-   *  `recordCinemaScrape` for the same title doesn't self-deadlock. */
+   *  `recordCinemaScrape` for the same title doesn't wait on itself. */
   private[services] def withTitleLock[A](cleanTitle: String)(body: => A): A =
-    titleLocks.locking(Seq(normalizer.sanitize(cleanTitle)))(body)
+    titleWrites.run(normalizer.sanitize(cleanTitle))(body)
 
   def onChanged(listener: FilmId => Unit): Unit = resident.onChanged(listener)
 

@@ -27,7 +27,7 @@ import models.FilmId
  * after it: the film still reaches the cache, just fresh. (A write that changes nothing in
  * Mongo rings nothing — but then the cache already holds what Mongo does.)
  *
- * The check and the apply happen under one lock, and so does a write's start: a write can
+ * The check and the apply run in one serial step of the stripe, and so does a write's start: a write can
  * begin either before the check (and the read is refused) or after the apply (and the write
  * overwrites it) — never in between. Striped rather than per film, so it costs a fixed array
  * however many films a long-lived worker writes — but each stripe remembers WHICH films its
@@ -39,11 +39,11 @@ import models.FilmId
  * writes to 1 of 1,024 stripes inside one read).
  */
 final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
-  // Guarded by the stripe's own `exclusive`. `started` numbers the stripe's writes (the n-th write
+  // Guarded by the stripe's own single-writer `serial`. `started` numbers the stripe's writes (the n-th write
   // to start is write n); `recent` holds the film of write n at `n % RememberedWrites`, and
   // `inFlight` the films of the writes started and not yet finished (a handful at most).
   private final class Stripe {
-    val exclusive = new tools.Exclusive
+    val serial   = new tools.SerialRunner
     var started  = 0L
     val recent   = new Array[String](FilmWriteFence.RememberedWrites)
     val inFlight = scala.collection.mutable.ArrayBuffer.empty[String]
@@ -62,25 +62,25 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   /** Run a local write of `id` — the resident row's change AND the store write behind it. */
   def writing[A](id: FilmId)(write: => A): A = {
     val stripe = stripeOf(id.value)
-    stripe.exclusive {
+    stripe.serial.run {
       stripe.started += 1
       stripe.recent((stripe.started % FilmWriteFence.RememberedWrites).toInt) = id.value
       stripe.inFlight += id.value
     }
-    try write finally stripe.exclusive { stripe.inFlight -= id.value; () }
+    try write finally stripe.serial.run { stripe.inFlight -= id.value; () }
   }
 
   /** Taken BEFORE re-reading `id`: what [[ifUndisturbed]] later compares against.
    *  [[FilmWriteFence.InFlight]] when a local write of it is under way right now. */
   def mark(id: String): Long = {
     val stripe = stripeOf(id)
-    stripe.exclusive(stripe.markOf(id))
+    stripe.serial.run(stripe.markOf(id))
   }
 
   /** [[mark]] for EVERY film at once — taken before a whole-corpus read (the cache's backstop
    *  `findAll`), whose films are not known until it returns. `marks.of(id)` is that film's mark. */
   def markAll(): FilmWriteFence.Marks = {
-    val taken = table.map(stripe => stripe.exclusive((stripe.started, stripe.inFlight.toSet)))
+    val taken = table.map(stripe => stripe.serial.run((stripe.started, stripe.inFlight.toSet)))
     new FilmWriteFence.Marks(id => {
       val (started, inFlight) = taken(Math.floorMod(id.hashCode, stripes))
       if (inFlight.contains(id)) FilmWriteFence.InFlight else started
@@ -94,7 +94,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
     if (mark == FilmWriteFence.Unfenced) { apply; true }
     else {
       val stripe = stripeOf(id)
-      stripe.exclusive {
+      stripe.serial.run {
         val undisturbed = stripe.undisturbed(id, mark)
         if (undisturbed) apply
         undisturbed

@@ -2,7 +2,7 @@ package services
 
 import settings.{MongoConnectionSettings, MongoTuning}
 
-import tools.SpecTimeouts
+import tools.{ManualScheduler, MutableClock, SpecThreadPools}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -91,33 +91,34 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     connection.close()
   }
 
-  // The reconnect thread reads the connection's state the moment it starts. Started from
-  // inside the constructor's field initialiser, it could read that state before it was
-  // assigned, die on an NPE, and leave the connection degraded forever — the
-  // LateReconnectClaimIntegrationSpec CI flake. Holding construction until the thread has
-  // either died or parked in its backoff makes the thread win that race every time.
-  it should "keep its background reconnect alive however soon the reconnect thread runs" in {
-    val died   = new java.util.concurrent.atomic.AtomicReference[Throwable]()
-    val thread = new java.util.concurrent.atomic.AtomicReference[Thread]()
+  // The background reconnect runs on a managed scheduler, stepped here: the first attempt is five seconds out, a failed one asks
+  // for the next at double the wait up to a minute, and close() shuts the scheduler so nothing probes after it (it used to be a
+  // raw thread sleeping up to a minute past the close).
+  it should "retry on a scheduler at doubling waits, and stop it on close" in {
+    val clock     = new MutableClock(java.time.Instant.EPOCH)
+    val scheduler = new ManualScheduler(clock)
     val connection = new MongoConnection(
       MongoConnectionSettings(
         uri                    = Some(settings.MongoUri("mongodb://127.0.0.1:1/?connectTimeoutMS=150&socketTimeoutMS=150")),
         database               = settings.MongoDatabaseName("kinowo"),
         tuning                 = MongoTuning.Default.copy(probeTimeout = settings.MongoProbeTimeout(3.seconds)),
         serverSelectionTimeout = Some(settings.MongoServerSelectionTimeout(200.millis))), services.MongoRequirement.Required,
-      startReconnect         = (name, reconnect) => {
-        val t = new Thread(reconnect, name)
-        t.setDaemon(true)
-        t.setUncaughtExceptionHandler((_, e) => died.set(e))
-        thread.set(t)
-        t.start()
-        t.join(SpecTimeouts.quiet(1.second).toMillis) // a window: the thread must still be running after it
-      })
+      threadPools = SpecThreadPools.scheduling(scheduler))
     try {
-      withClue("the reconnect thread must not die before its first attempt: ") { Option(died.get) shouldBe None }
-      thread.get.isAlive shouldBe true
+      connection.database shouldBe None
+      scheduler.isShutdown shouldBe false
+      scheduler.pendingDueMillis shouldBe Seq(5000L)                        // the first attempt, five seconds out
+      scheduler.advance(java.time.Duration.ofSeconds(5))                    // attempt 1 fails, asks for 10 s more
+      scheduler.pendingDueMillis shouldBe Seq(15000L)
+      scheduler.advance(java.time.Duration.ofSeconds(10))                   // attempt 2 fails, asks for 20 s
+      scheduler.pendingDueMillis shouldBe Seq(35000L)
+      scheduler.advance(java.time.Duration.ofSeconds(20))                   // attempt 3 fails, asks for 40 s
+      scheduler.pendingDueMillis shouldBe Seq(75000L)
+      scheduler.advance(java.time.Duration.ofSeconds(40))                   // attempt 4 fails: 80 s capped to a minute
+      scheduler.pendingDueMillis shouldBe Seq(135000L)
       connection.database shouldBe None
     } finally connection.close()
+    scheduler.isShutdown shouldBe true
   }
 
   "MongoConnection with required = services.MongoRequirement.Optional" should "disable (database None) when MONGODB_URI is absent" in {

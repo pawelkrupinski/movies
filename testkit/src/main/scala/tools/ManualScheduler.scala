@@ -3,7 +3,7 @@ package tools
 import java.time.Duration
 import java.util.concurrent.{AbstractExecutorService, Callable, Delayed, RejectedExecutionException, ScheduledExecutorService, ScheduledFuture, TimeUnit}
 
-import scala.collection.mutable
+import scala.jdk.CollectionConverters.*
 
 /** A [[ScheduledExecutorService]] whose delayed tasks run only when the spec moves `clock` past
  *  them with [[advance]], on the spec's own thread — so a timer boundary is stepped across, never
@@ -31,8 +31,9 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
     def get(timeout: Long, unit: TimeUnit): Unit = ()
   }
 
-  private val tasks    = mutable.ArrayBuffer.empty[Task]
-  private var sequence = 0L
+  // Concurrent structures, no monitor: a task is claimed by `remove` (true for one caller only).
+  private val tasks    = new java.util.concurrent.CopyOnWriteArrayList[Task]
+  private val sequence = new java.util.concurrent.atomic.AtomicLong(0L)
   @volatile private var stopped = false
 
   /** Move the clock by `by`, running every task that falls due on the way, in due order. */
@@ -55,19 +56,22 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
       if (task.fire()) rearm(task)
     }
 
-  private def nextDue(until: Long): Option[Task] = synchronized {
-    val due = tasks.filter(t => !t.isDone && t.dueMillis <= until).minByOption(t => (t.dueMillis, t.sequence))
-    due.foreach(tasks -= _)
-    due
-  }
+  /** When each task still waiting is due, in epoch millis of the stepped clock, soonest first. */
+  def pendingDueMillis: Seq[Long] = tasks.asScala.filterNot(_.isDone).map(_.dueMillis).sorted.toSeq
 
-  private def rearm(task: Task): Unit = synchronized { if (!stopped) tasks += task }
+  @scala.annotation.tailrec
+  private def nextDue(until: Long): Option[Task] =
+    tasks.asScala.filter(t => !t.isDone && t.dueMillis <= until).minByOption(t => (t.dueMillis, t.sequence)) match {
+      case Some(due) => if (tasks.remove(due)) Some(due) else nextDue(until)
+      case None      => None
+    }
 
-  private def add(delayMillis: Long, period: Option[Long], command: Runnable): ScheduledFuture[?] = synchronized {
+  private def rearm(task: Task): Unit = if (!stopped) tasks.add(task)
+
+  private def add(delayMillis: Long, period: Option[Long], command: Runnable): ScheduledFuture[?] = {
     if (stopped) throw new RejectedExecutionException("shut down")
-    sequence += 1
-    val task = new Task(clock.millis() + delayMillis, sequence, period, command)
-    tasks += task
+    val task = new Task(clock.millis() + delayMillis, sequence.incrementAndGet(), period, command)
+    tasks.add(task)
     task
   }
 
@@ -82,7 +86,8 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
     throw new UnsupportedOperationException("ManualScheduler runs Runnables only")
   override def execute(command: Runnable): Unit = { schedule(command, 0L, TimeUnit.MILLISECONDS); () }
   override def shutdown(): Unit = stopped = true
-  override def shutdownNow(): java.util.List[Runnable] = { stopped = true; java.util.List.of() }
+  /** As a real scheduler's: what was still waiting is discarded, never run. */
+  override def shutdownNow(): java.util.List[Runnable] = { stopped = true; tasks.clear(); java.util.List.of() }
   override def isShutdown: Boolean   = stopped
   override def isTerminated: Boolean = stopped
   override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true

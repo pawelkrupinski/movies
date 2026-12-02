@@ -43,7 +43,9 @@ final class MovieChangeApply(
   // re-reads every change whole.
   readVenues:          Option[(String, Set[models.Cinema]) => Option[VenueSlots]],
   // Waits out each film's debounce (built only when `debounce` is set).
-  debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService
+  debounceScheduler:   () => java.util.concurrent.ScheduledExecutorService,
+  // Waits out the delays between a failed film's re-reads (see `rereadLater`); a spec steps it by hand.
+  retryScheduler:      () => java.util.concurrent.ScheduledExecutorService = MovieChangeApply.RetryScheduler
 ) extends Logging {
 
   // Applies change-stream events OFF the Mongo driver's Netty I/O event loops. The
@@ -285,20 +287,17 @@ final class MovieChangeApply(
    *  CURRENT state), its waiting events are applied and acknowledged. */
   private def applyReread(filmId: String, hold: CursorHold)(acks: Seq[() => Unit]): Unit =
     if (rereadAndDispatch(filmId)) acks.foreach(_())
-    else if (hold.fail(filmId, acks)) rereadLater(filmId, hold, rereadRetryMillis)
+    else if (hold.fail(filmId, acks)) rereadLater(filmId, hold, 1)
 
-  /** Re-read `filmId` (a few quick attempts) and fan it out, with the fence mark the
-   *  successful read was taken under; false when every read failed. */
+  /** Re-read `filmId` once and fan it out, with the fence mark the read was taken under; false when it failed.
+   *  The apply thread never waits between attempts: the quick retries are scheduled ([[rereadLater]]), so the
+   *  events behind a failing film are applied meanwhile. */
   private def rereadAndDispatch(filmId: String): Boolean = {
-    def markedRead() = { val mark = fence.mark(filmId); val read = reread(filmId); (read.answered, !read.isFailed, mark) }
-    var attempt = 1
-    var (film, read, mark) = markedRead()
-    while (!read && attempt < MovieChangeApply.RereadAttempts) {
-      Thread.sleep(MovieChangeApply.RereadBackoffMillis * attempt)
-      attempt += 1
-      val next = markedRead(); film = next._1; read = next._2; mark = next._3
-    }
+    val mark = fence.mark(filmId)
+    val outcome = reread(filmId)
+    val read = !outcome.isFailed
     if (read) {
+      val film = outcome.answered
       film.foreach(f => fanout.dispatchUpsert(MovieChangeApply.Delivery(f, mark)))
       holds.foreach(_.applied(filmId))
     }
@@ -306,29 +305,29 @@ final class MovieChangeApply(
   }
 
   // Schedules the late re-reads; the re-read itself still runs on `changeApply`, in order.
-  private val rereadRetry = tools.DaemonExecutors.scheduler("movie-change-reread-retry")
+  private val rereadRetry = retryScheduler()
 
-  /** Read a film whose re-read failed again after `delayMillis`, doubling the delay while it
-   *  keeps failing — ONE such chain per failing film and cursor, however many of its events
+  /** Read a film whose re-read has failed `failures` times again after [[MovieChangeApply.rereadDelay]]: the quick
+   *  retries at 100 ms then 200 ms (what the apply thread used to sleep through), then `rereadRetryMillis`, doubling
+   *  while it keeps failing — ONE such chain per failing film and cursor, however many of its events
    *  fail meanwhile. It stops once any apply has read the film (it is no longer failing). It
    *  defers to any re-read pending for the film: that read serves, and this chain looks again
    *  after the next delay. Its success acknowledges the events waiting on the film (through the
    *  [[CursorHold]]); it owes no demand, since no cursor delivered it. */
-  private def rereadLater(filmId: String, hold: CursorHold, delayMillis: Long): Unit = {
-    val next = math.min(delayMillis * 2, MovieChangeApply.RereadRetryMaxMillis)
+  private def rereadLater(filmId: String, hold: CursorHold, failures: Int): Unit = {
     scala.util.Try(rereadRetry.schedule((() =>
-      if (pending.containsKey(filmId)) rereadLater(filmId, hold, next)
-      else {
+      if (pending.containsKey(filmId)) rereadLater(filmId, hold, failures + 1)
+      else changeApply.execute { () =>
+        // Counted once it runs, not when queued: a task the shut apply pool drops (`dropRejectedAfterShutdown`) never runs,
+        // and one counted at the hand-off would stay in the gauge for good.
         backlog.incrementAndGet()
-        changeApply.execute { () =>
-          try {
-            if (hold.isFailing(filmId) && !rereadAndDispatch(filmId)) {
-              logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
-              rereadLater(filmId, hold, next)
-            }
-          } finally backlog.decrementAndGet()
-        }
-      }): Runnable, delayMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+        try {
+          if (hold.isFailing(filmId) && !rereadAndDispatch(filmId)) {
+            logger.warn(s"MovieRepository change stream (${hold.cursor}): re-reading $filmId still fails — trying again later.")
+            rereadLater(filmId, hold, failures + 1)
+          }
+        } finally backlog.decrementAndGet()
+      }): Runnable, MovieChangeApply.rereadDelay(failures, rereadRetryMillis), java.util.concurrent.TimeUnit.MILLISECONDS))
       // Rejected only once `close()` has shut the scheduler: the repository is being discarded.
       .failed.foreach(exception => logger.debug(s"re-read retry of $filmId not scheduled: ${exception.getMessage}"))
   }
@@ -351,6 +350,18 @@ final class MovieChangeApply(
 }
 
 object MovieChangeApply {
+  /** Where the delays between a failed film's re-reads are waited out when no spec steps them by hand. */
+  val RetryScheduler: () => java.util.concurrent.ScheduledExecutorService =
+    () => tools.DaemonExecutors.scheduler("movie-change-reread-retry")
+
+  /** How long after its `failures`-th failed read a film is read again: [[RereadBackoffMillis]] times the failures while they
+   *  are fewer than [[RereadAttempts]] (the quick retries), then `retryMillis` doubling per further failure, up to
+   *  [[RereadRetryMaxMillis]]. */
+  private[movies] def rereadDelay(failures: Int, retryMillis: Long): Long =
+    if (failures < RereadAttempts) RereadBackoffMillis * failures
+    else if (failures - RereadAttempts >= 20) RereadRetryMaxMillis
+    else math.min(retryMillis << (failures - RereadAttempts), RereadRetryMaxMillis)
+
   /** Where each film's debounce is waited out when no spec steps it by hand: a daemon scheduler of its own. */
   val DebounceScheduler: () => java.util.concurrent.ScheduledExecutorService =
     () => tools.DaemonExecutors.scheduler("movie-change-debounce")
@@ -368,7 +379,7 @@ object MovieChangeApply {
   /** The most venues one apply reads alone; a burst across more re-reads the film whole. */
   private[movies] val MaxVenuesApplied = 16
 
-  /** How many times an apply re-reads a film whose read failed before holding its cursor. */
+  /** How many failed reads of a film come before the retries slow to `rereadRetryMillis`. */
   private[movies] val RereadAttempts      = 3
   private[movies] val RereadBackoffMillis = 100L
   /** When a film whose re-read failed is first read again, and the most its delay doubles to. */

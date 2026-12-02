@@ -34,7 +34,8 @@ import services.scrapes.ScrapeArchiveRepository
  * for a condition that changes only when a venue is scraped. What the census saw and this cannot:
  * a screen listed twice through sources with no booking links at all.
  */
-final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cinema]) extends Logging {
+final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cinema],
+                               threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged) extends tools.Stoppable with Logging {
   import CopiedFeedDetector._
 
   private val countryCode = country.code
@@ -74,11 +75,22 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
     else logger.warn(s"copied feed ($countryCode): the scrape archive could not be read whole — the gauge stays " +
       "unpublished until the next boot's seed; landings are still checked.")
 
-  /** Seed after `delay` on a thread of its own: past a boot's heavy stretch, which it would only slow. */
+  /** Seed after `delay` on a scheduler of its own, built through `threadPools` (so the root shuts it): past a boot's heavy
+   *  stretch, which it would only slow. A [[stop]] before `delay` cancels the seed, so it never reads a closed archive. */
   def start(archive: ScrapeArchiveRepository, delay: scala.concurrent.duration.FiniteDuration): Unit = {
-    val scheduler = tools.DaemonExecutors.scheduler(s"copied-feed-seed-$countryCode")
-    scheduler.schedule((() => try tools.ScheduledTick.logged(s"copied feed ($countryCode) seed", logger)(seedFrom(archive)) finally scheduler.shutdown()): Runnable, delay.toSeconds,
+    val scheduler = threadPools.scheduler(s"copied-feed-seed-$countryCode")
+    seeding.set(scheduler)
+    scheduler.schedule((() => tools.ScheduledTick.logged(s"copied feed ($countryCode) seed", logger)(seedFrom(archive))): Runnable, delay.toSeconds,
       java.util.concurrent.TimeUnit.SECONDS)
+    ()
+  }
+
+  private val seeding = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.ScheduledExecutorService](null)
+
+  /** Cancel a seed not yet run, interrupt one running, and wait for it to end. */
+  override def stop(): Unit = Option(seeding.getAndSet(null)).foreach { scheduler =>
+    scheduler.shutdownNow()
+    scheduler.awaitTermination(StopWaitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
     ()
   }
 
@@ -122,6 +134,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
 }
 
 object CopiedFeedDetector {
+  private val StopWaitMillis = 5000L
   val Name = "kinowo_worker_copied_feed_pairs"
 
   /** The scraper clients whose upstream has filed one venue's feed under another's name — each

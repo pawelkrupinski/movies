@@ -685,4 +685,37 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val genres = slots.flatMap(_.genres)
     withClue("genres read back from the store: ")(genres.forall(_ eq genres.head) shouldBe true)
   }
+
+  // REGRESSION (behaviour preserved by the lock-free rewrite of the per-title serialisation: a single-writer chain per title
+  // stripe, no lock held across the repository write): two writers of ONE title never overlap in the repository.
+  it should "run two writes of one title one after the other, the second never starting its repository write inside the first's" in {
+    import java.util.concurrent.{CountDownLatch, Executors, TimeUnit, atomic}
+    final class GatedRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
+      val inside, release = new CountDownLatch(1)
+      val running, peak   = new atomic.AtomicInteger(0)
+      override def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
+        peak.accumulateAndGet(running.incrementAndGet(), Math.max(_, _))
+        inside.countDown()
+        release.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+        try super.updateIfPresent(film, key, before, after) finally running.decrementAndGet()
+      }
+    }
+    val repository = new GatedRepository
+    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val key        = cache.keyOf("Serial", Some(2024))
+    cache.put(key, mkEnrichment("tt-serial", rating = Some(5.0)))
+    val pool   = Executors.newFixedThreadPool(2)
+    val queued = new CountDownLatch(1)
+    try {
+      val first  = pool.submit[Boolean](() => cache.putIfPresent(key, _.copy(imdbRating = Some(6.0))))
+      repository.inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      val second = pool.submit[Boolean](() => { queued.countDown(); cache.putIfPresent(key, _.copy(imdbRating = Some(7.0))) })
+      queued.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      repository.release.countDown()
+      first.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      second.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      repository.peak.get shouldBe 1
+      cache.get(key).flatMap(_.imdbRating) shouldBe Some(7.0)
+    } finally pool.shutdownNow()
+  }
 }

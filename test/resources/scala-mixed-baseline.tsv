@@ -20,7 +20,6 @@ mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovi
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.applyReread	3
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.drainForClose	3
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.request	3
-mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.rereadAndDispatch	4
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.rereadLater	4
 mixed	common/src/main/scala/services/movies/MovieChangeApply.scala:MovieChangeApply.ride	3
 mixed	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.ensureWatching	5
