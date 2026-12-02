@@ -953,7 +953,9 @@ jobs:
             # A SUITE STOPPED AT ITS CEILING IS NOT A TEST FAILURE, and said so: the leg names the ceiling and the runner's
             # load at that moment (/proc/loadavg is the host's, so other jobs' CPU shows in it), so a row starved by CPU
             # contention reads "timed out under load" -- an infra verdict, rerun it -- rather than a red like any other.
-            - name: Say whether the suite ran out of time, and under what load
+            # It names the host's cores too (cpu-sampler.sh host): at a load below the cores, a CPU-bound suite that ran
+            # out of time ran on slow cores, as #1599's germany row did (a green row's work on 3.7x the CPU, load 1.9).
+            - name: Say whether the suite ran out of time, and under what load on which cores
               if: always() && !startsWith(matrix.phase, 'takes') && steps.suite.outcome != 'success' && steps.suite.outcome != 'skipped'
               shell: bash
               env:
@@ -966,11 +968,19 @@ jobs:
                   [ "$elapsed" -ge $(( LIMIT_MINUTES * 60 - 60 )) ] || exit 0
                   read -r load1 load5 load15 _ < /proc/loadavg
                   cores=$(nproc)
-                  echo "::error title=${LEG} timed out under load::${LEG} reached its ${LIMIT_MINUTES}-minute suite ceiling after $(( elapsed / 60 )) min; runner load ${load1} / ${load5} / ${load15} (1/5/15 min) on ${cores} cores -- an infra verdict, not a test failure: rerun it when the runner is not contended"
-                  echo "### ${LEG} timed out under load (load ${load1} / ${load5} / ${load15} on ${cores} cores, ceiling ${LIMIT_MINUTES} min)" >> "$GITHUB_STEP_SUMMARY"
+                  host=$(scripts/ci/cpu-sampler.sh host 2>/dev/null) || host="[cpu] host: unread"
+                  host=${host#"[cpu] host: "}
+                  # The 15-minute load under the cores: nothing else wanted the CPU, so the suite's own cores were slow.
+                  if awk -v l="$load15" -v c="$cores" 'BEGIN { exit !(l < c) }'; then
+                      why="timed out on slow cores"; hint="the load was under the cores, so the host's cores were slow (compare its [cpu] host line and steal with a green row's): rerun it on another runner"
+                  else
+                      why="timed out under load"; hint="rerun it when the runner is not contended"
+                  fi
+                  echo "::error title=${LEG} ${why}::${LEG} reached its ${LIMIT_MINUTES}-minute suite ceiling after $(( elapsed / 60 )) min; runner load ${load1} / ${load5} / ${load15} (1/5/15 min) on ${host} -- an infra verdict, not a test failure: ${hint}"
+                  echo "### ${LEG} ${why} (load ${load1} / ${load5} / ${load15} on ${host}, ceiling ${LIMIT_MINUTES} min)" >> "$GITHUB_STEP_SUMMARY"
                   # The leg's commit status says it too (leg-verdict.sh): the one channel that outlives a job log the runner
                   # stopped shipping, as the germany rows' did in run #2301.
-                  echo "timed out under load: ${LIMIT_MINUTES}-min suite ceiling, load ${load1} / ${load5} / ${load15} on ${cores} cores" > "$RUNNER_TEMP/leg-verdict-why"
+                  echo "${why}: ${LIMIT_MINUTES}-min suite ceiling, load ${load1} / ${load5} / ${load15} on ${host}" > "$RUNNER_TEMP/leg-verdict-why"
 
             # WHAT THIS JOB ASKED THE OUTSIDE WORLD: the live calls of a recording's suite, or of a hermetic leg's
             # pre-suite fill, per external service and outcome -- the worker's own `kinowo_worker_http_total`, dumped by

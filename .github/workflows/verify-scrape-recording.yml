@@ -20,8 +20,9 @@
 #   - ONLY WHAT WAS CAPTURED: a country whose capture did not complete is the capture's red, so it runs no leg
 #     here (scripts/ci/recorded-countries.sh, `countries`).
 #   - BOUNDED: the identity lane's own ceilings (row 55, suite 30 minutes), sized from green hermetic rows, not
-#     the recorder's cold-recording ones. A suite stopped at its ceiling says "timed out under load" with the
-#     runner's load, so contention reads as infra, not as a test failure.
+#     the recorder's cold-recording ones. A suite stopped at its ceiling says "timed out under load" (or "on
+#     slow cores") with the runner's load and cores, so contention or a slow host reads as infra, not as a test
+#     failure.
 #
 # GATING: this workflow, not the recorder, is what the pre-push red gate reads for the nightly data
 # (scripts/lib/pre_push_hook/pre_push_gate.py's GATING_WORKFLOWS). A red here clears with a later green run on main -- tonight's,
