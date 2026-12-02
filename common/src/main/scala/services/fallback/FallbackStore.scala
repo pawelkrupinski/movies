@@ -67,7 +67,7 @@ class MongoFallbackStore(
   // /metrics scrape waited 10 s for its 500. Paced on a MONOTONIC clock, not the wiring's: the
   // harnesses pin theirs, and a pinned clock would never let the retry come due.
   // One reader hydrates at a time, the rest wait for the hydrate under way: no lock is held across the read.
-  private val hydration = new tools.ExpiringSnapshot[Unit]
+  private val hydration = new tools.concurrent.ExpiringSnapshot[Unit]
   @volatile private var hydrated = coll.isEmpty
   @volatile private var nextHydrateAt = 0L
   private val attempts = new java.util.concurrent.atomic.AtomicInteger(0)

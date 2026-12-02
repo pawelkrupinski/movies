@@ -151,7 +151,7 @@ private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator
   import CoalescedTraceWrites.Waiting
 
   // What waits is one immutable value, changed by compare-and-set: a hand-over never waits on the write under way.
-  private val held = new tools.AtomicState(Waiting.Empty)
+  private val held = new tools.concurrent.AtomicState(Waiting.Empty)
   // Whether a drain of what waits is queued or running on the writer: a hand-over queues one only when none is, so the
   // writer's queue holds at most a drain and the flushes' markers.
   private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)

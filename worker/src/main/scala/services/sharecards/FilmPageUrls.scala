@@ -32,7 +32,7 @@ class FilmPageUrls(reader: ReadModelReader, country: Country, clock: Clock) exte
   // film) shares one read for [[FilmPageUrls.SlugsFor]]. A film the read lacks re-reads.
   private val slugsOf = FilmSlugs.forCountry(country)
   // One caller re-reads at a time, with no lock held across the read; the others are answered from the last read.
-  private val slugs = new tools.ExpiringSnapshot[(FilmSlugs, java.time.Instant)]
+  private val slugs = new tools.concurrent.ExpiringSnapshot[(FilmSlugs, java.time.Instant)]
   private def slugFor(filmId: String): Option[String] = {
     val now = clock.instant()
     slugs.get(!FilmPageUrls.serves(_, filmId, now))(Some(slugsOf(reader.findAllMoviesChecked().required) -> now))

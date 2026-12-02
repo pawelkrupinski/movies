@@ -44,7 +44,7 @@ final class PremiereRatingWatch(
   private val sources = RatingSources.forCountry(country)
 
   // The set as last built and when: one caller rebuilds it once stale, the others answered from it meanwhile.
-  private val held = new tools.ExpiringSnapshot[(Instant, Set[String])]
+  private val held = new tools.concurrent.ExpiringSnapshot[(Instant, Set[String])]
   // Release dates by film, `None` for a film with none; dropped whole once a day so a corrected date is taken up.
   // Read and replaced by the one rebuild running.
   @volatile private var dated: (LocalDate, Map[Int, Option[LocalDate]]) = (LocalDate.MIN, Map.empty)

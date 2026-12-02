@@ -47,7 +47,7 @@ object MixedEffects {
    *  `submit`, `invoke*` and `schedule*`, `CompletableFuture`'s `*Async` starters, a `scala.concurrent.Future { ... }`. They
    *  run nothing themselves: the TASK's body is the effect, charged where the lambda is defined (its `$$anonfun$` is its
    *  definer's code, as for any lambda), so the hand-over is no site -- a method that merely submits is not the one doing
-   *  the IO, and a task is never charged twice, here and at its body. (A `tools.SerialRunner` or `ExpiringSnapshot` holds
+   *  the IO, and a task is never charged twice, here and at its body. (A `tools.concurrent.SerialRunner` or `ExpiringSnapshot` holds
    *  no IO call of its own, so a task handed to one is charged at its body by the same rule.) */
   val HandOvers: Seq[String] = Seq("java.util.concurrent.Executor#execute", "java.util.concurrent.ExecutorService#submit",
     "java.util.concurrent.ExecutorService#invoke", "java.util.concurrent.ScheduledExecutorService#schedule",

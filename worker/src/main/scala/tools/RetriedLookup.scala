@@ -6,6 +6,7 @@ import scala.concurrent.duration.FiniteDuration
 import scala.util.control.NonFatal
 
 import play.api.Logging
+import tools.concurrent.ExpiringSnapshot
 
 /** A lookup read once and kept for the process's life, like a lazy val — except that a read that FAILS is not kept:
  *  `fallback` stands in, the failure is logged, and the read is tried again on the first ask `retryAfter` later. For a

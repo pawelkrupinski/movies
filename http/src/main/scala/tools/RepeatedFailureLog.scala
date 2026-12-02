@@ -3,6 +3,7 @@ package tools
 import java.time.Duration
 
 import play.api.Logger
+import tools.concurrent.SerialRunner
 
 /**
  * Logs a failure once, not on every ask that hits it again.

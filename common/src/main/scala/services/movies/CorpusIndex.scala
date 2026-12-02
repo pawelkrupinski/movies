@@ -18,7 +18,7 @@ private[movies] final class CorpusIndex {
   private val idByKey = new ConcurrentHashMap[CacheKey, FilmId]
   private val keyById = new ConcurrentHashMap[FilmId, CacheKey]
   // The two maps change together, one writer at a time; reads need no serialisation.
-  private val writing = new tools.SerialRunner
+  private val writing = new tools.concurrent.SerialRunner
 
   /** Index film `id` under `key`, replacing whatever that key named before. */
   def put(key: CacheKey, id: FilmId): Unit = writing.run {

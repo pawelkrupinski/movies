@@ -161,7 +161,7 @@ object ScrapeArchiveRepository {
 class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
 
   // Immutable rows changed by compare-and-set: each write is one atomic step, reads take the current value.
-  private val byCinema = new tools.AtomicState(Map.empty[String, Versioned[ArchivedScrape]])
+  private val byCinema = new tools.concurrent.AtomicState(Map.empty[String, Versioned[ArchivedScrape]])
 
   private def stored(row: ArchivedScrape): ArchivedScrape =
     StoredScrapeDto.toDomain(row.cinema, tools.BsonRoundTrip.throughCodec(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(StoredScrapeDto.of(row)))

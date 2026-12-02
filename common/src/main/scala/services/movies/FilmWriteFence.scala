@@ -43,7 +43,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   // to start is write n); `recent` holds the film of write n at `n % RememberedWrites`, and
   // `inFlight` the films of the writes started and not yet finished (a handful at most).
   private final class Stripe {
-    val serial   = new tools.SerialRunner
+    val serial   = new tools.concurrent.SerialRunner
     var started  = 0L
     val recent   = new Array[String](FilmWriteFence.RememberedWrites)
     val inFlight = scala.collection.mutable.ArrayBuffer.empty[String]

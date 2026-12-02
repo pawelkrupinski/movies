@@ -38,7 +38,7 @@ class ChangeStreamResumeToken(
   private val position = new AtomicReference(Held(0L, None))
   // Saves and clears run one at a time on this writer, in the order they were asked: a clear queued behind
   // a save can never be overtaken by it, and no lock is held across the store's write.
-  private val writes   = new tools.SerialRunner
+  private val writes   = new tools.concurrent.SerialRunner
   // When the last throttled save went out — none yet, so the first is never throttled.
   private var lastSave: Option[tools.Stopwatch.Started] = None
   // The last save sent: a fire-and-forget one may still be on its way when a clear comes.

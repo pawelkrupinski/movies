@@ -50,7 +50,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
   }
 
   // Insertion-ordered immutable rows, changed only by `rows.modify` (compare-and-set): no lock, a mutation is atomic.
-  private val rows = new tools.AtomicState(VectorMap.empty[String, Row])
+  private val rows = new tools.concurrent.AtomicState(VectorMap.empty[String, Row])
   private val waitingListeners = new CopyOnWriteArrayList[Option[Instant] => Unit]()
 
   override def enqueue(

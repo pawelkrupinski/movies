@@ -61,12 +61,12 @@ object Guarding {
 
 /** A task handed to a SerialRunner runs where the runner drains it, but its body is its definer's code: a site. */
 object Tasked {
-  def refresh(runner: tools.SerialRunner, clock: Clock): Unit = runner.submit { clock.instant() } // site: task
+  def refresh(runner: tools.concurrent.SerialRunner, clock: Clock): Unit = runner.submit { clock.instant() } // site: task
 }
 
 /** A method building a thunk-taking object AND handing a task on: only the thunk is the built object's to evaluate. */
 object TaskedAndDated {
-  def build(runner: tools.SerialRunner, clock: Clock): Dated = {
+  def build(runner: tools.concurrent.SerialRunner, clock: Clock): Dated = {
     runner.submit { clock.instant() } // site: task beside thunk
     new Dated(clock.instant())
   }

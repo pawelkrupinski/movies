@@ -20,7 +20,7 @@ final case class AlertBurst(max: Int, window: FiniteDuration)
  */
 final class BurstLimitedNotifier(deliver: String => Unit, burst: AlertBurst, clock: Clock, kind: String) {
   // The window, one immutable value moved by compare-and-set: the pure `admit` decides, and the pages go out after.
-  private val window = new tools.AtomicState(BurstLimit.Window.Fresh)
+  private val window = new tools.concurrent.AtomicState(BurstLimit.Window.Fresh)
 
   def send(message: String): Unit = {
     val now = clock.instant()

@@ -15,7 +15,7 @@ import services.identity.*
 import services.identity.measures.*
 import services.identity.measures.Film
 import services.identity.vocabulary.{BsonFields, CandidateQuery, Hit, PopularityBucket}
-import tools.StripedLocks
+import tools.concurrent.StripedLocks
 
 /** The kinds of document the normalized TMDB store keeps, each its own collection. */
 enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) {

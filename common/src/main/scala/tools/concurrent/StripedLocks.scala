@@ -1,4 +1,4 @@
-package tools
+package tools.concurrent
 
 import java.util.concurrent.locks.ReentrantLock
 

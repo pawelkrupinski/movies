@@ -68,7 +68,7 @@ trait AgreementVerdicts {
 /** The verdicts as [[MongoAgreementVerdicts]] would hold them: each written through [[AgreementVerdicts.encode]] to BSON and
  *  read back. */
 final class InMemoryAgreementVerdicts extends AgreementVerdicts {
-  private val kept = new tools.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredVerdict])
+  private val kept = new tools.concurrent.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredVerdict])
   private val stored = tools.BsonRoundTrip.via(AgreementVerdicts.encode, AgreementVerdicts.decode)
   def all(): Seq[StoredVerdict] = kept.get.values.toSeq
   def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = {

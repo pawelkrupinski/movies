@@ -1,6 +1,7 @@
 package tools
 
 import org.bson.BsonDocument
+import tools.concurrent.SerialRunner
 
 /**
  * One change-stream cursor's delivered-but-not-yet-applied events, in the order the cursor

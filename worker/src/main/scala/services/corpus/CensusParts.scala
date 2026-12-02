@@ -18,7 +18,7 @@ private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) =>
                                               cities: Seq[City], clock: Clock) extends Logging {
 
   // Both changed together, only inside `draining` (a short, IO-free section: the drain derives and sums).
-  private val draining = new tools.SerialRunner
+  private val draining = new tools.concurrent.SerialRunner
   private val parts  = scala.collection.mutable.HashMap.empty[K, FilmCensus]
   private val static = new Array[Long](CensusSubsets.StaticNames.size)
   // The films the cache changed since the last drain, each as it now holds it (`None`: gone).

@@ -164,7 +164,7 @@ final class RefreshingSnapshot[A](
   private var lastSaved: Option[Instant] = None
 
   // The one writer of the stored file: saves take turns on it, in the order asked, and no lock is held across the write.
-  private val saves = new tools.SerialRunner
+  private val saves = new tools.concurrent.SerialRunner
 
   private def saveIfNewest(snapshot: DebugSnapshot[A]): Unit = saves.run {
     if (lastSaved.forall(saved => snapshot.takenAt.exists(_.isAfter(saved)))) {

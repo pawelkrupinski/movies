@@ -73,7 +73,7 @@ trait ScrapeGuardLedger {
 
 /** The states as `MongoScrapeGuardLedger` would hold them: each written as its document to BSON and read back. */
 final class InMemoryScrapeGuardLedger extends ScrapeGuardLedger {
-  private val byCinema = new tools.AtomicState(Map.empty[String, Versioned[ScrapeGuardState]])
+  private val byCinema = new tools.concurrent.AtomicState(Map.empty[String, Versioned[ScrapeGuardState]])
 
   def read(cinema: Cinema): Option[Versioned[ScrapeGuardState]] =
     Some(byCinema.get.getOrElse(cinema.displayName, Versioned(ScrapeGuardState.Fresh, 0L)))

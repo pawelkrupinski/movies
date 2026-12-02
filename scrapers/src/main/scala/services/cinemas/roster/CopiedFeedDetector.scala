@@ -48,7 +48,7 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   private val copying     = mutable.HashMap.empty[Cinema, Set[Cinema]]
   @volatile private var seeded = false
   // The one writer of the three maps above (and the gauge): landings and the seed take turns, none holds a lock.
-  private val landings = new tools.SerialRunner
+  private val landings = new tools.concurrent.SerialRunner
 
   /** A venue's scrape landed with `films`: its listings now. */
   def venueScraped(cinema: Cinema, films: Seq[CinemaMovie]): Unit = if (watched(cinema)) {

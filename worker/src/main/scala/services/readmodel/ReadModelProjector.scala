@@ -43,7 +43,7 @@ import services.movies.{MovieChangeFeed, MovieRepositoryReader}
  * neither side depends on it.
  *
  * The change-stream callback and the sweeper's passes are serialised by one writer (its [[ProjectionMemo]]'s, a
- * [[tools.SerialRunner]]: each runs its work there and waits for it, no monitor held), so the in-memory
+ * [[tools.concurrent.SerialRunner]]: each runs its work there and waits for it, no monitor held), so the in-memory
  * last-projection state needs no further synchronisation. A change passes three stages: this class
  * decides which of a row's cards stand and which go; its [[CardProjection]] projects the row's cards and plans their
  * screenings rows; its [[ShareCardGate]] holds a brand-new card back for its share card; its [[CardStore]] writes what

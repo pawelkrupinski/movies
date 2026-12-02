@@ -58,7 +58,7 @@ private[readmodel] final class ProjectionMemo {
   @volatile var seeded = false
   // The memo's one writer: every reader and writer of it runs its work here, one task at a time, no monitor held --
   // a caller waits only for its own task, whichever thread runs it.
-  private val serial = new tools.SerialRunner
+  private val serial = new tools.concurrent.SerialRunner
 
   /** Run `body` on this memo's one writer and wait for it -- reentrant on the writer's own thread. */
   def exclusively[A](body: => A): A = serial.run(body)

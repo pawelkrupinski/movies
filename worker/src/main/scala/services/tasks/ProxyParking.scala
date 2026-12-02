@@ -30,7 +30,7 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
 
   // The last verdict and when it was taken: a park asks the probe at most once per `interval`, however many venues
   // fail inside it -- ONE caller probes (no lock held across the probe's IO), the rest are answered from the last verdict.
-  private val verdict = new tools.ExpiringSnapshot[(Boolean, Instant)]
+  private val verdict = new tools.concurrent.ExpiringSnapshot[(Boolean, Instant)]
 
   /** Park `key` on the proxy being down — if the probe says it is. False (and nothing parked) when it passes: the
    *  venue's failure is then its own. */

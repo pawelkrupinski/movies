@@ -45,7 +45,7 @@ trait IdentityModelStore {
 
 /** The families as [[MongoIdentityModelStore]] would hold them: each written through its codec to BSON and read back. */
 final class InMemoryIdentityModelStore extends IdentityModelStore {
-  private val kept = new tools.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredFamily])
+  private val kept = new tools.concurrent.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredFamily])
   @volatile private var rules: Option[String] = None
   @volatile private var titles: Option[String] = None
   private val stored = tools.BsonRoundTrip.via(MongoIdentityModelStore.encode, MongoIdentityModelStore.decode)

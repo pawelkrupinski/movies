@@ -49,7 +49,7 @@ class ReviewAnswerController(cc: ControllerComponents,
   }
 
   // Exports take turns on one writer: no lock is held across the file write.
-  private val exporting = new tools.SerialRunner
+  private val exporting = new tools.concurrent.SerialRunner
 
   /** The labels file brought up to every answer given: what the export did. */
   private def exported(): Try[LabelsExport.Summary] = exporting.run {

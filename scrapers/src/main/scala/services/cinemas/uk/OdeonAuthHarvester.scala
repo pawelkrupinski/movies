@@ -54,7 +54,7 @@ class OdeonAuthHarvester(
   import OdeonAuthHarvester._
 
   // The harvested (token, exp epoch millis): one caller harvests at a time, the rest are answered from it -- no lock is held across the paid fetch.
-  private val cached = new tools.ExpiringSnapshot[(String, Long)]
+  private val cached = new tools.concurrent.ExpiringSnapshot[(String, Long)]
   // Until when a failed harvest is not tried again (epoch millis): every harvest is a paid Zyte call.
   private val failedUntil = new java.util.concurrent.atomic.AtomicLong(Long.MinValue)
   // The token ocapi last refused: the page may still carry it, and serving it again would only be refused again.

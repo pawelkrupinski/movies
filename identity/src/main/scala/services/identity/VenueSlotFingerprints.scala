@@ -26,7 +26,7 @@ trait VenueSlotFingerprints {
 
 /** The fingerprints as [[MongoVenueSlotFingerprints]] would hold them: each written as its document to BSON and read back. */
 final class InMemoryVenueSlotFingerprints extends VenueSlotFingerprints {
-  private val kept   = new tools.AtomicState(Set.empty[Long])
+  private val kept   = new tools.concurrent.AtomicState(Set.empty[Long])
   private val stored = tools.BsonRoundTrip.via(MongoVenueSlotFingerprints.encode, MongoVenueSlotFingerprints.decode)
   def all(): Set[Long] = kept.get
   def update(added: Set[Long], removed: Set[Long]): Unit = {

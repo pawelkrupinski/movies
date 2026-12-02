@@ -40,7 +40,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     else if (!pending.isEmpty) rereadPending()
   }
 
-  private val settling = new tools.SerialRunner
+  private val settling = new tools.concurrent.SerialRunner
 
   /** The whole store scanned again ([[settle]] while the last scan was not complete): every answer it moved announced. */
   private def rescan(): Unit = {

@@ -29,7 +29,7 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
 
   // The bursts and the backoff, one immutable value changed by compare-and-set; each change numbered, so of two
   // schedules racing to be the pending run, the later-numbered stands and the other is cancelled -- never a monitor.
-  private val state   = new tools.AtomicState(State(Map.empty, RetryAfter, 0L))
+  private val state   = new tools.concurrent.AtomicState(State(Map.empty, RetryAfter, 0L))
   private val pending = new java.util.concurrent.atomic.AtomicReference(Pending(0L, None))
 
   /** Run within `debounce` of now, with whatever else asks in the meantime. */

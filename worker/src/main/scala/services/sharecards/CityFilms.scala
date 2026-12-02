@@ -18,7 +18,7 @@ final class CityFilms(reader: ReadModelReader, cities: Set[String]) extends Logg
 
   private final case class Films(byCity: Map[String, Vector[String]], readAt: Instant)
   // The last read: one render re-reads it once it is an hour old, the others drawing from it meanwhile.
-  private val films = new tools.ExpiringSnapshot[Films]
+  private val films = new tools.concurrent.ExpiringSnapshot[Films]
 
   /** The city's films, the most widely shown first, the read judged old by `now`. Throws when no read has ever succeeded. */
   def of(citySlug: String, now: Instant): Vector[String] = {

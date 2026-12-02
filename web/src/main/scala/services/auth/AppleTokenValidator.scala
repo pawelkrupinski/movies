@@ -6,7 +6,7 @@ class AppleTokenValidator(http: HttpFetch, appleBundleId: settings.AppleBundleId
   private val bundleId = appleBundleId.value
 
   // The keys and when they were loaded, ONE value: one request refreshes at a time and the rest read the last keys.
-  private val keys = new tools.ExpiringSnapshot[(Map[String, java.security.PublicKey], Long)]
+  private val keys = new tools.concurrent.ExpiringSnapshot[(Map[String, java.security.PublicKey], Long)]
   private val keysCacheTtl = 3600_000L // 1 hour
 
   def validate(identityToken: String, fullName: Option[String]): OauthProfile = {

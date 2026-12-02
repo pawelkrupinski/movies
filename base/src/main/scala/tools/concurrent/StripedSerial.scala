@@ -1,4 +1,4 @@
-package tools
+package tools.concurrent
 
 /** A single-writer queue per key, striped over [[StripedSerial.Stripes]] [[SerialRunner]]s: work on one key runs one task
  *  at a time in submission order, work on different keys proceeds side by side (bar a stripe they happen to share).

@@ -1,4 +1,4 @@
-package tools
+package tools.concurrent
 
 import java.util.concurrent.{CompletableFuture, ConcurrentLinkedQueue, ExecutionException}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}

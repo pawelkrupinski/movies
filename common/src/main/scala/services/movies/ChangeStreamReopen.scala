@@ -48,7 +48,7 @@ final class ChangeStreamReopen(
 
   // The one writer of this cursor's lifecycle: open, stop and reopen transitions run one at a time, in order, and a
   // caller waits only for its own transition -- no lock is held across the resume position's IO or the cursor's open.
-  private val transitions = new tools.SerialRunner
+  private val transitions = new tools.concurrent.SerialRunner
 
   /** `transition` (an open, stop or close of the cursor this driver reopens) on the cursor's lifecycle writer; reentrant. */
   def serially[A](transition: => A): A = transitions.run(transition)
@@ -101,7 +101,7 @@ object ChangeStreamReopen {
    *  stream that builds its [[ChangeStreamReopen]] itself ([[services.tasks.TaskInsertStream]]). */
   final class DaemonSchedule(name: String) extends Schedule {
     // The thread is created and ended by one writer, so a schedule after a close never starts one.
-    private val lifecycle = new tools.SerialRunner
+    private val lifecycle = new tools.concurrent.SerialRunner
     private var scheduler: Option[java.util.concurrent.ScheduledExecutorService] = None
     private var closed = false
 
