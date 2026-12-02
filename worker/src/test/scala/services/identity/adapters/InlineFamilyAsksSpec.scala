@@ -64,9 +64,17 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
   it should "time each ask's wait for the pool apart from the ask itself, by family" in {
     val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
     val clock   = new _root_.tools.MutableClock(java.time.Instant.parse("2026-11-05T12:00:00Z"))
-    val pool    = Executors.newFixedThreadPool(1)
-    val busy    = new CountDownLatch(1)
-    pool.submit(new Runnable { def run(): Unit = { busy.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); () } })   // the pool's one thread taken
+    // A pool that holds each submitted task until the spec runs it: the wait for the pool is exactly the clock the spec moves
+    // between the submit and the run, whatever the machine's load (no worker thread to race, no queue to spin on).
+    val submitted = new java.util.concurrent.LinkedBlockingQueue[Runnable]
+    val pool = new java.util.concurrent.AbstractExecutorService {
+      def execute(task: Runnable): Unit = { submitted.add(task); () }
+      def shutdown(): Unit = ()
+      def shutdownNow(): java.util.List[Runnable] = java.util.List.of()
+      def isShutdown: Boolean = false
+      def isTerminated: Boolean = false
+      def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
+    }
     val timed   = new java.util.concurrent.ConcurrentLinkedQueue[(String, Double, Double)]
     val metrics = new AgreementQuestionMetrics {
       def enqueued(family: String, added: Boolean): Unit = ()
@@ -77,12 +85,11 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
     val asker = new Thread(() => asks(store, Map(VoterFamily.RottenTomatoes -> slow), pool, stopwatch = _root_.tools.SpecStopwatch.of(clock),
       metrics = metrics)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")), SpecTimeouts.Io))
     asker.start()
-    while (pool.asInstanceOf[java.util.concurrent.ThreadPoolExecutor].getQueue.isEmpty) Thread.onSpinWait()
+    val task = submitted.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)                // the ask, submitted and waiting
     clock.advanceSeconds(2)                                                                      // 2 s waiting for the pool
-    busy.countDown()
+    task.run()
     asker.join(SpecTimeouts.Io.toMillis)
     timed.toArray.toSeq shouldBe Seq(("rt", 2.0, 3.0))
-    pool.shutdown()
   }
 
   it should "remember a failed ask, as the queue's asker does, and not ask it inline again inside its wait" in {
