@@ -112,6 +112,53 @@ class NosyncReportTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("lock-use a/L.scala", said)
 
+    SLEEP_ROW = ("sleep-use\tbase/Sleep.scala\t2026-12-02\tthe sleep adapter: the process's one blocking sleep, which the"
+                 " composition roots hand down\t1\n")
+
+    def sleeping(self, uses: Dict[str, int]) -> baseline_ratchet.Rows:
+        return rows({"a/A.scala": 2}) | {("sleep-use", path): float(n) for path, n in uses.items()}
+
+    def write_sleep_rows(self, text: str) -> None:
+        with open(report.SLEEP_EXCEPTIONS, "w") as f:
+            f.write(text)
+
+    def test_a_sleep_with_its_exception_row_passes(self) -> None:
+        with checkout({"a/A.scala": 2}):
+            self.write_sleep_rows(self.SLEEP_ROW)
+            ok, said = run(lambda: report.check(self.sleeping({"base/Sleep.scala": 1}), []))
+        self.assertTrue(ok, said)
+
+    def test_a_new_sleep_with_no_row_is_refused_in_any_tree(self) -> None:
+        with checkout({"a/A.scala": 2}):
+            self.write_sleep_rows(self.SLEEP_ROW)
+            ok, said = run(lambda: report.check(self.sleeping({"base/Sleep.scala": 1, "x/src/test/scala/S.scala": 1}), []))
+        self.assertFalse(ok)
+        self.assertIn("x/src/test/scala/S.scala: 1 use(s) with no row", said)
+
+    def test_a_sleep_past_its_row_is_refused_and_a_fall_must_lower_it(self) -> None:
+        for uses, expected in ((2, "past its exemption's limit"), (0, "strike its exemption")):
+            with checkout({"a/A.scala": 2}):
+                self.write_sleep_rows(self.SLEEP_ROW)
+                ok, said = run(lambda: report.check(self.sleeping({"base/Sleep.scala": uses} if uses else {}), []))
+            self.assertFalse(ok)
+            self.assertIn(expected, said)
+
+    def test_a_row_with_a_generic_why_or_no_date_is_refused(self) -> None:
+        with checkout({"a/A.scala": 2}):
+            self.write_sleep_rows("sleep-use\tbase/Sleep.scala\tyesterday\tsleep: it is needed\t1\n")
+            ok, said = run(lambda: report.check(self.sleeping({"base/Sleep.scala": 1}), []))
+        self.assertFalse(ok)
+        self.assertIn("no YYYY-MM-DD date", said)
+        self.assertIn("`needed` is generic", said)
+
+    def test_a_row_added_in_the_range_needs_a_design_trailer(self) -> None:
+        for trailer, expected in (("", False), ("\nDesign: the adapter is the one sleep the roots hand down", True)):
+            with checkout({"a/A.scala": 2}) as root:
+                self.write_sleep_rows(self.SLEEP_ROW)
+                cli_harness.commit_all(root, "sleep\n\nwhy" + ("\n" if trailer else "") + trailer + "\nCo-Authored-By: x <x@x>")
+                ok, said = run(lambda: report.check(self.sleeping({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
+            self.assertEqual(expected, ok, said)
+
     def test_the_module_totals_group_by_top_directory(self) -> None:
         self.assertEqual({"worker": 3, "web": 1}, report.totals([("sync-use", "worker/a", 2), ("sync-use", "worker/b", 1), ("sync-use", "web/c", 1)]))
 

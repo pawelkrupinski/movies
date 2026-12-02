@@ -3,14 +3,13 @@
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
-#   volatile-use, sleep-use (Thread.sleep in src/main), thread-new (new Thread()   likewise, one row per file
+#   volatile-use, thread-new (new Thread()   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use rise is refused whatever the commit says (no trailer admits one); a
 # rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block.
 limit	sync-use	0
 limit	lock-use	0
 limit	volatile-use	0
-limit	sleep-use	0
 limit	thread-new	0
 sync-use	common/src/test/scala/services/movies/MovieChangeStreamSpec.scala	4
 sync-use	common/src/test/scala/services/movies/SlotKeyedRowsForFilmsSpec.scala	1
@@ -180,9 +179,6 @@ volatile-use	worker/src/test/scala/services/tasks/FailingReadChunkScrapeStore.sc
 volatile-use	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	1
 volatile-use	worker/src/test/scala/tools/CountryScope.scala	1
 volatile-use	worker/src/test/scala/tools/MemoLookupsSpec.scala	1
-sleep-use	base/src/main/scala/tools/Sleep.scala	1
-sleep-use	testkit/src/main/scala/tools/Eventually.scala	2
-sleep-use	testkit/src/main/scala/tools/ExecutorProbes.scala	1
 thread-new	base/src/test/scala/tools/StopwatchSpec.scala	1
 thread-new	common/src/main/scala/services/UptimeMonitor.scala	1
 thread-new	common/src/main/scala/tools/DaemonExecutors.scala	1

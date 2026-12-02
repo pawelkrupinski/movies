@@ -6,6 +6,13 @@ the pre-push `nosync` check holds each file to test/resources/synchronized-basel
 is a use to migrate. A row ONLY FALLS: a new use, a file rising, or a file with no row using one fails the push, and no
 trailer admits it. A fall must be recorded in the push making it (the fall lock).
 
+THE ONE SLEEP RULE (the owner, 2026-12-02): `sleep-use` is held not by the baseline but by EXCEPTION ROWS,
+test/resources/sleep-exceptions.tsv -- `sleep-use<TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why it sleeps><TAB><uses>`,
+the design exemptions' format and lint (scripts/design-rules/exemptions.py: a dated, SPECIFIC why, the uses as its limit).
+Production waits on the one adapter, tools.Sleep (its own row), handed down by the roots; every other file that sleeps,
+in any tree, names why. A file sleeping with no row, or past its row, fails; a row added or loosened needs `Design: <why>`;
+a fall lowers the row (or strikes it) in the push making it.
+
   scripts/nosync-report --check [--range A..B]...   the tree against the baseline (exit 1)
   scripts/nosync-report --update                    the baseline rewritten from the measure (refused when it would rise)
   scripts/nosync-report [--out DIR]                 the worst files, and per module totals, as markdown; DIR keeps
@@ -20,7 +27,9 @@ import sys
 from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "design-rules"))
 import baseline_ratchet  # noqa: E402
+import exemptions  # noqa: E402
 import nosync_measure as measure  # noqa: E402
 import ratchet_report_cli  # noqa: E402
 from seams import tool_files  # noqa: E402
@@ -28,13 +37,15 @@ import tool_git  # noqa: E402
 import trailers  # noqa: E402
 
 BASELINE = "test/resources/synchronized-baseline.tsv"
+SLEEP_EXCEPTIONS = "test/resources/sleep-exceptions.tsv"
+FROZEN_KINDS = tuple(kind for kind in measure.DESIGN_KINDS if kind != measure.SLEEP_KIND)  # the baseline's `Design:` kinds
 UPDATE = "scripts/nosync-report --update"
 HEADER = """# THE NO-synchronized BASELINE (scripts/nosync-report --update writes it; scripts/ci/nosync_report.py holds every push to it).
 # The owner, 2026-12-01: never `synchronized`; use java.util.concurrent structures (ConcurrentHashMap, queues, Atomic*
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
-#   volatile-use, sleep-use (Thread.sleep in src/main), thread-new (new Thread()   likewise, one row per file
+#   volatile-use, thread-new (new Thread()   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use rise is refused whatever the commit says (no trailer admits one); a
 # rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block."""
@@ -43,9 +54,9 @@ HINT = ("Use an atomic contract (AtomicReference updateAndGet / compareAndSet ov
         " fits>` (CLAUDE.md, \"No `synchronized`\").")
 SPEC = baseline_ratchet.Spec(
     title="NO-SYNCHRONIZED", tool="nosync", baseline=BASELINE, header=HEADER, hint=HINT, update_command=UPDATE,
-    held_rows="files still using a monitor", trailers={"Synchronized": (measure.KIND,), "Design": measure.DESIGN_KINDS},  # "Synchronized" is never read: nothing admits a rise
+    held_rows="files still using a monitor", trailers={"Synchronized": (measure.KIND,), "Design": FROZEN_KINDS},  # "Synchronized" is never read: nothing admits a rise
     held=lambda part: True)
-DESIGN_SPEC = dataclasses.replace(SPEC, trailers={"Design": measure.DESIGN_KINDS})  # the kinds a trailer may admit
+DESIGN_SPEC = dataclasses.replace(SPEC, trailers={"Design": FROZEN_KINDS})  # the kinds a trailer may admit
 LIMIT: Dict[str, float] = {kind: 0.0 for kind in measure.KINDS}
 
 
@@ -72,9 +83,28 @@ def refused_rises(spec: baseline_ratchet.Spec, current: baseline_ratchet.Rows, r
     return out
 
 
+def sleep_problems(current: baseline_ratchet.Rows, ranges: List[str], root: str = ".") -> List[str]:
+    """THE ONE SLEEP RULE's verdict: each sleeping file against its exception row (none, past it, below it, stale), each
+    row's date and why, and a row added or loosened in `ranges` without `Design:`."""
+    measured = {(kind, key): value for (kind, key), value in current.items() if kind == measure.SLEEP_KIND}
+    text = exemptions.text_of(root, SLEEP_EXCEPTIONS)
+    limits = exemptions.limits(text)
+    out = [f"{kind} {key}: {baseline_ratchet.show(value)} use(s) with no row in {SLEEP_EXCEPTIONS} -- take the root's "
+           f"`sleep` (tools.Sleep), wait on an event, or add a dated row saying why"
+           for (kind, key), value in sorted(measured.items()) if (kind, key) not in limits]
+    out += [f"{kind} {key}: not a {measure.SLEEP_KIND} row" for kind, key in sorted(limits) if kind != measure.SLEEP_KIND]
+    out += exemptions.limit_problems({k: v for k, v in limits.items() if k[0] == measure.SLEEP_KIND}, measured)
+    return out + exemptions.problems(root, ranges, {"Design": (measure.SLEEP_KIND,)}, SLEEP_EXCEPTIONS)
+
+
 def check(current: baseline_ratchet.Rows, ranges: List[str]) -> bool:
-    """The engine's verdict (a use past its row, a file with no row, an unrecorded fall) and the baseline's own rise."""
-    ok = baseline_ratchet.check(SPEC, current, [])  # no ranges: the trailer rule is applied below, per kind
+    """The engine's verdict (a use past its row, a file with no row, an unrecorded fall), the baseline's own rise, and
+    the sleep rule's."""
+    sleeps = sleep_problems(current, ranges)
+    if sleeps:
+        print(f"THE SLEEP RULE ({SLEEP_EXCEPTIONS}) refuses:")
+        print("\n".join(f"  - {s}" for s in sleeps))
+    ok = baseline_ratchet.check(SPEC, current, []) and not sleeps  # no ranges: the trailer rule is applied below, per kind
     baseline = baseline_ratchet.baseline_rows(SPEC) or {}
     ok = not baseline_ratchet.ranges_refused(DESIGN_SPEC, ranges, baseline, baseline_ratchet.Renames()) and ok  # every kind but sync-use: `Design:`
     risen = refused_rises(SPEC, current, ranges)

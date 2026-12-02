@@ -1,0 +1,55 @@
+# THE SLEEP EXCEPTIONS (scripts/nosync-report; scripts/ci/nosync_report.py, THE ONE SLEEP RULE): every JVM source that
+# sleeps -- `Thread.sleep` called or passed, `TimeUnit.X.sleep(…)` -- in any tree (main, test, it, page, fixtures, testkit,
+# Android, the build), each with the date it was admitted, a SPECIFIC why (`<role>: <why it sleeps>`, 40+ characters,
+# no generic `needed` / `TODO`: scripts/ci/coupling_reasons.py) and its uses as its limit. Production code takes the
+# root's `sleep` (tools.Sleep, the one adapter, its own row) or waits on an event; a new sleep with no row, or past its
+# row, fails the push. A row added or loosened needs `Design: <why>` in the commit's final trailer block; a fall lowers
+# the limit (or strikes the row) in the push making it. Replaces NoUnwiredThreadsAndWaitsSpec's and NoSleepInTestsSpec's
+# sleep rules (2026-12-02).
+#
+#   sleep-use<TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><uses>
+sleep-use	android/app/emulator-tasks.gradle.kts	2026-12-02	emulator build tasks: poll adb for the app's pid on a deadline and debounce a burst of file saves before a rebuild, in a Gradle script with no scheduler to wait on	3
+sleep-use	android/app/src/androidTest/java/pl/kinowo/CountrySwitchRewiresApiTest.kt	2026-12-02	instrumented test: polls the running app's API client for the switch to rewire it, up to 50 tries, on a real device whose main looper exposes no settled signal	1
+sleep-use	android/app/src/androidTest/java/pl/kinowo/LanguageSwitchKeepsRetainedViewModelTest.kt	2026-12-02	instrumented test: polls the retained view model's label for the language switch to land, up to 50 tries, on a real device with no settled signal to wait on	1
+sleep-use	android/app/src/sharedTest/java/pl/kinowo/data/FreshUserPreferences.kt	2026-12-02	DataStore reset helper: polls a blocked DataStore write between idle-syncs of the main looper until its deadline, as DataStore offers no completion hook	1
+sleep-use	android/app/src/test/java/pl/kinowo/ComposeIdling.kt	2026-12-02	Compose test helper: idles the rule between short pauses for a given span, the animation clock's real time being what the callers assert across	1
+sleep-use	android/app/src/test/java/pl/kinowo/KinowoViewModelHarness.kt	2026-12-02	view model harness: idles the Robolectric main looper between short pauses until the awaited state or its deadline, the coroutine dispatcher running off it	1
+sleep-use	android/app/src/test/java/pl/kinowo/SharedHttpClientTest.kt	2026-12-02	shared client test: idles the Robolectric looper between short pauses until the load job completes or its deadline passes	1
+sleep-use	base/src/main/scala/tools/Sleep.scala	2026-12-02	the sleep adapter: Sleep.Blocking is the process's one blocking sleep, which the composition roots hand down as every injected `sleep` parameter	1
+sleep-use	common/src/test/scala/services/movies/MovieChangeStreamSpec.scala	2026-12-02	change stream spec: widens a real race window on purpose; the assertion then waits on a happens-before (latch, close, future), never on the sleep's length	2
+sleep-use	e2e/src/test/scala/services/movies/CorpusComparisonSpec.scala	2026-12-02	corpus comparison spec: a fake's slow work, so concurrent callers overlap; the assertion is on what overlapped, waiting on futures, never on time	1
+sleep-use	http/src/test/scala/tools/RealHttpFetchSpec.scala	2026-12-02	HTTP fetch spec: its local server dribbles a body over real time, the slow but finishing upstream the exchange deadline must not cut off	1
+sleep-use	identity/src/test/scala/services/identity/CoalescedTraceWritesSpec.scala	2026-12-02	trace writes spec: a seeded 0-1 ms jitter that reorders two writers' interleaving per seed; the property holds for every order	1
+sleep-use	identity/src/test/scala/services/identity/IdentityDraftBench.scala	2026-12-02	heap bench program: settles the garbage collector between System.gc calls before it reads retained heap, a measurement an operator runs and watches	1
+sleep-use	project/Warmup.scala	2026-12-02	build warmup task: gives a just-started server's listener a beat past its listening log line before the first request, in sbt's build code	1
+sleep-use	scrapers/src/test/scala/tools/ParallelDetailFetchSpec.scala	2026-12-02	detail fan-out spec: a fake's slow fetch, so concurrent fetches overlap; the assertion is on peak in-flight, waiting on futures, never on time	4
+sleep-use	testkit/src/main/scala/tools/Eventually.scala	2026-12-02	polling primitive: sleeps between probes of a condition, never instead of one, and fails at its deadline	2
+sleep-use	testkit/src/main/scala/tools/ExecutorProbes.scala	2026-12-02	executor probes: a probe task's slow work, so concurrent tasks overlap; the assertion is on peak concurrency, waiting on latches, not time	1
+sleep-use	testkit/src/test/scala/tools/EventuallySpec.scala	2026-12-02	polling primitive spec: stalls one probe past Eventually's deadline to prove the deadline still gets its own last try	1
+sleep-use	web/src/it/scala/UserStateAcrossPodsIntegrationSpec.scala	2026-12-02	cross-pod integration spec: holds a real Mongo transaction open for a set time from another thread, the outage being simulated	1
+sleep-use	web/src/page/scala/tools/CdpDriver.scala	2026-12-02	the browser polling primitive: waitFor / pollUntil and Chrome's port-file wait sleep between probes of the page, never instead of one	2
+sleep-use	web/src/page/scala/tools/CdpNavigateBySpec.scala	2026-12-02	navigation spec: its local server sends a page's headers at once and its body later, the half-built document being simulated; assertions wait on the page	1
+sleep-use	web/src/page/scala/tools/CdpWaitForSpec.scala	2026-12-02	waitFor spec: SIGSTOPs Chrome's renderer for a set time, the freeze being simulated; the assertion is waitFor's own verdict	1
+sleep-use	web/src/page/scala/tools/MobileScreenshots.scala	2026-12-02	screenshot program: lets resize listeners and flex reflow settle after a device-metrics override before each capture, run by an operator	1
+sleep-use	web/src/page/scala/tools/OgCardGenerator.scala	2026-12-02	share card program: retries a failed render after a pause and lets layout and paint settle before each capture, run by an operator watching it	3
+sleep-use	web/src/page/scala/views/HiddenFilmsSyncModelSpec.scala	2026-12-02	hidden films sync spec: a fake server answers one DELETE late, widening the sync race on purpose; every assertion waits on the page's quiet	1
+sleep-use	web/src/page/scala/views/PageJsBehaviourSpec.scala	2026-12-02	page behaviour spec: sleep backlog; asserts something does NOT happen in real Chrome by waiting a window out, the page exposing no settled signal	1
+sleep-use	worker/src/fixtures/scala/tools/FixpointPass.scala	2026-12-02	fixpoint pass harness: waits for real change streams on another thread, fed by Mongo, to go quiet between passes, bounded	1
+sleep-use	worker/src/fixtures/scala/tools/HostPacing.scala	2026-12-02	recording host pacer: backs off a live host between a recording run's retries, the default of a sleep parameter its specs replace	1
+sleep-use	worker/src/it/scala/BootCorpusReadOnceIntegrationSpec.scala	2026-12-02	boot corpus integration spec: widens a real race window on purpose; the assertion then waits on a happens-before, never on the sleep	1
+sleep-use	worker/src/it/scala/LiveUpstream.scala	2026-12-02	live upstream probe: the default pause between a live-network probe's attempts within its budget, a parameter its own spec replaces	1
+sleep-use	worker/src/it/scala/MovieRepositoryIntegrationSpec.scala	2026-12-02	Mongo repository integration spec: sleep backlog; the repository stamps rows with the system clock, so rows need real milliseconds between them	7
+sleep-use	worker/src/it/scala/RetryWithBackoff.scala	2026-12-02	integration retry helper: the default pause between a live-network probe's budgeted attempts, a parameter its own spec replaces	1
+sleep-use	worker/src/test/scala/diagnostics/FilmwebDiffParallelFetchSpec.scala	2026-12-02	parallel fetch spec: a fake scraper's slow work, so concurrent fetches overlap; the assertion is on peak in-flight, not on time	1
+sleep-use	worker/src/test/scala/modules/WorkerWiringSpec.scala	2026-12-02	wiring spec: a fake's slow work, so concurrent callers overlap; the assertion is on what overlapped, waiting on futures, never on time	1
+sleep-use	worker/src/test/scala/modules/wiring/ScrapeWiringFallbackSpec.scala	2026-12-02	fallback wiring spec: a fetch that hangs far past the client's own timeout, so the spec proves the timeout fires without waiting it out	1
+sleep-use	worker/src/test/scala/scripts/IdentityListingsBench.scala	2026-12-02	listings bench program: settles the garbage collector between System.gc calls before reading the heap, a measurement an operator runs	1
+sleep-use	worker/src/test/scala/scripts/TmdbRecordBackfill.scala	2026-12-02	TMDB backfill program: the pause between a live read's retries handed to its reader, which its spec replaces with a recorder	1
+sleep-use	worker/src/test/scala/services/identity/WhatIfResolve.scala	2026-12-02	what-if resolver program: the pause between two tries of a mirror read that timed out, run against the live local mirror	1
+sleep-use	worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala	2026-12-02	projection spec: a fake's slow work, so concurrent callers overlap; the assertion is on one coalesced call, waiting on futures, not time	1
+sleep-use	worker/src/test/scala/services/identity/adapters/TmdbDocumentsSpec.scala	2026-12-02	TMDB documents spec: a fake store's slow write, so concurrent writers overlap; the assertion is on what coalesced, waiting on futures	1
+sleep-use	worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	2026-12-02	TMDB store spec: a fake's slow read, so concurrent askers overlap; the assertion is on the one coalesced call, waiting on futures	1
+sleep-use	worker/src/test/scala/services/resolution/ResolutionCacheSpec.scala	2026-12-02	resolution cache spec: a fake's slow resolve, so concurrent callers overlap; the assertion is on one shared call, waiting on futures	1
+sleep-use	worker/src/test/scala/tools/IdentityLookupSweepSpec.scala	2026-12-02	lookup sweep spec: a fake's slow answer, so concurrent sweeps overlap; the assertion is on what overlapped, waiting on futures, not time	1
+sleep-use	worker/src/test/scala/tools/PosterDecodeSpec.scala	2026-12-02	poster decode spec: a fake's slow decode, so concurrent decodes overlap; the assertion is on peak in-flight, waiting on futures	1
+sleep-use	worker/src/test/scala/tools/SharedLiveAnswersSpec.scala	2026-12-02	shared answers spec: a fake's slow answer, so concurrent askers overlap; the assertion is on the one shared call, waiting on futures	1

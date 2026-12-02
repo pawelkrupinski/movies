@@ -21,9 +21,8 @@ import ScalaSourceScan.{MainRoots, code, definesMain, read, scalaFiles}
  *  1. [[Rule.PoolBuilt]]: no `DaemonExecutors.<builder>(…)` outside a composition root (the `modules` trees: the
  *     roots and their wiring traits) or a program's `main`. Take a `threadPools: ThreadPools` (or the executor
  *     itself) and let the wiring build it: `NoUnmanagedWiringExecutorSpec` then holds it to `managedResources`.
- *  2. [[Rule.ThreadSleep]] / [[Rule.TimeUnitSleep]]: no `Thread.sleep` (called or passed) and no `TimeUnit.X.sleep(…)`
- *     outside a root or a program. Take `sleep: FiniteDuration => Unit` (and a `stopwatch: Stopwatch` to bound the
- *     wait), passed down as the root's `sleep` ([[Sleep.Blocking]]).
+ *  2. A wait is THE ONE SLEEP RULE's (scripts/nosync-report, test/resources/sleep-exceptions.tsv, since 2026-12-02): every
+ *     `Thread.sleep` in any tree needs a dated exception row; production takes the root's `sleep` ([[Sleep.Blocking]]).
  *
  * `System.nanoTime` is the process time `NoWallClockInTestsSpec` rule 5 already refuses outside its `MainTimeSources`.
  * Where a site is rightly not the wiring's, add it to [[Allowlist]] with WHY; an entry naming a site that no longer
@@ -85,7 +84,7 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
     Allowlist.keys.map(_._1).filterNot(f => Files.exists(Paths.get(f))) shouldBe empty
   }
 
-  "The lint" should "flag what builds a pool or sleeps, and nothing that only uses one" in {
+  "The lint" should "flag what builds a pool, and nothing that only uses one" in {
     val src =
       """private val scheduler = DaemonExecutors.scheduler("x")
         |val ec = tools.DaemonExecutors.virtualThreadEC("y")
@@ -99,17 +98,13 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
         |// Thread.sleep(1) in a comment
         |val pool = DaemonExecutors.boundedPool("p", 2, 8, WhenFull.RunOnCaller)
         |""".stripMargin
-    offenses(src).map { case (line, rule, _) => line -> rule } shouldBe Seq(
-      1 -> Rule.PoolBuilt, 2 -> Rule.PoolBuilt, 5 -> Rule.ThreadSleep, 6 -> Rule.ThreadSleep,
-      7 -> Rule.TimeUnitSleep, 8 -> Rule.TimeUnitSleep, 11 -> Rule.PoolBuilt)
+    offenses(src).map { case (line, rule, _) => line -> rule } shouldBe Seq(1 -> Rule.PoolBuilt, 2 -> Rule.PoolBuilt, 11 -> Rule.PoolBuilt)
   }
 
   // the mutation proof: each rule catches a shape no other rule does, so dropping any one lets that shape through
   "every rule" should "be the only one catching its planted shape" in {
     val planted = Map(
-      Rule.PoolBuilt     -> """private val scheduler = DaemonExecutors.scheduler("detail-reaper")""",
-      Rule.ThreadSleep   -> """Thread.sleep(waitSeconds * 1000L)""",
-      Rule.TimeUnitSleep -> """TimeUnit.SECONDS.sleep(5)""")
+      Rule.PoolBuilt     -> """private val scheduler = DaemonExecutors.scheduler("detail-reaper")""")
     planted.keySet shouldBe Rule.values.toSet
     planted.foreach { case (rule, shape) =>
       withClue(s"$rule: ")(offenses(shape).map(_._2) shouldBe Seq(rule))
@@ -121,27 +116,21 @@ class NoUnwiredThreadsAndWaitsSpec extends AnyFlatSpec with Matchers {
     Seq(
       """  private val reaper: ScheduledExecutorService = DaemonExecutors.scheduler("task-reaper")""",
       """  scheduler: ScheduledExecutorService = DaemonExecutors.scheduler("scrape-reaper"),""",
-      """  executionContext: ExecutionContext = DaemonExecutors.virtualThreadEC("bulk-refresh")""",
-      """      Thread.sleep(driftSettle.value.toMillis)""",
-      """      while (!liveness.appliedThrough(handedOff) && System.nanoTime() < deadline) Thread.sleep(50)""")
+      """  executionContext: ExecutionContext = DaemonExecutors.virtualThreadEC("bulk-refresh")""")
       .foreach(line => withClue(line)(offenses(line) should not be empty))
   }
 }
 
 object NoUnwiredThreadsAndWaitsSpec {
 
-  enum Rule { case PoolBuilt, ThreadSleep, TimeUnitSleep }
+  enum Rule { case PoolBuilt }
 
   /** The `DaemonExecutors` members that build a pool — not `cancelUnrun`, which only handles a dropped task. */
   private val PoolBuilder =
     """\bDaemonExecutors\s*\.\s*(?:virtualThreadEC|boundedEC|scheduler|boundedPool|singleThreadExecutor|directExecutor|virtualThreadExecutor)\b""".r
-  private val ThreadSleepRead   = """\bThread\s*\.\s*sleep\b""".r
-  private val TimeUnitSleepRead = """\bTimeUnit\s*\.\s*[A-Z]+\s*\.\s*sleep\s*\(""".r
 
   private def patternOf(rule: Rule) = rule match {
-    case Rule.PoolBuilt     => PoolBuilder
-    case Rule.ThreadSleep   => ThreadSleepRead
-    case Rule.TimeUnitSleep => TimeUnitSleepRead
+    case Rule.PoolBuilt => PoolBuilder
   }
 
   /** Each (1-based line, rule, trimmed line) of `source` that `rules` refuse; comments ignored. */

@@ -14,7 +14,7 @@ import scala.util.Using
  * (MovieRecordCitiesSpec, now an allocation bound, 14fd40aca), a fixed 0.3 s sleep before a check (agent-procs-test,
  * now a wait-until, 7ee4b8714), script tests under one 600 s bound (now per-case bounds with a stall report, b028e15e1).
  * On a machine ten times slower each passes on a laptop and fails on the runner — or, a sleep too short, passes having
- * tested nothing. NoSleepInTestsSpec and NoLiteralWaitBoundSpec hold the Scala specs' waits; this holds the rest:
+ * tested nothing. the sleep rule (scripts/nosync-report, sleep-exceptions.tsv: every JVM source's sleeps), NoSleepInTestsSpec and NoLiteralWaitBoundSpec hold the Scala specs' waits; this holds the rest:
  *
  *  1. Scala specs assert no wall-clock duration from above (`elapsed should be < 2.seconds`). Bound the WORK instead:
  *     `tools.costs.AllocationMeter` / `CpuMeter` against a budget; a call that must not block is

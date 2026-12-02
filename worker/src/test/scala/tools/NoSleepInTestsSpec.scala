@@ -19,8 +19,9 @@ import java.nio.file.{Files, Path, Paths}
  *
  * Rules, each naming file:line:
  *
- *  1. No `Thread.sleep(…)` / `TimeUnit.X.sleep(…)` in test sources, nor an `Await.ready`/`result`
- *     bounded by a sub-second literal (a timed window, not a timeout), outside the allowlist.
+ *  1. No `Await.ready`/`result` bounded by a sub-second literal (a timed window, not a timeout), outside the allowlist.
+ *     A `Thread.sleep` / `TimeUnit.X.sleep(…)` is THE ONE SLEEP RULE's (scripts/nosync-report,
+ *     test/resources/sleep-exceptions.tsv, since 2026-12-02): every tree, programs too, each sleeping file a dated row.
  *  2. No test-side `extends Clock` except testkit's [[MutableClock]] — five specs had each grown a
  *     private copy of it.
  *
@@ -40,74 +41,17 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
 
   import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, isProgram, scalaFiles, topLevelParts}
 
-  // Why a file may still sleep. A "TODO(sleep-backlog)" entry is debt this lint only lets shrink:
-  // migrate the file and its entry must go (the stale-entry test fails until it does).
-  private val Overlap =
-    "the sleep is the WORK of a fake (a slow fetch, write or render) so concurrent callers overlap; the " +
-      "assertion is on what overlapped (peak in-flight, one coalesced call), and it waits on futures, not on time"
-  private val RaceWindow =
-    "widens a real race window on purpose; the assertion then waits on a happens-before (latch, close, future), " +
-      "never on the sleep having been long enough"
-  private val RealMongo =
-    "TODO(sleep-backlog): the Mongo repository stamps with the system clock (no Clock seam on that path), so rows " +
-      "need real milliseconds between them; give the Mongo path a Clock and step it instead"
-  private val Browser =
-    "TODO(sleep-backlog): asserts that something does NOT happen in a real Chrome (no PUT past the debounce, no " +
-      "reload after a session check or past midnight) by waiting a window out; the page exposes no settled signal " +
-      "for those paths to wait on instead"
-
   private val SelfTest = "its self-test feeds the matcher these shapes as string literals"
 
+  /** Why a file may still open a sub-second Await window (its sleeps are the sleep rule's: sleep-exceptions.tsv). */
   private val Allowlist: Map[String, String] = Map(
-    "worker/src/test/scala/tools/NoSleepInTestsSpec.scala" -> SelfTest,
-    "worker/src/test/scala/tools/NoUnwiredThreadsAndWaitsSpec.scala" -> SelfTest,
-    "testkit/src/main/scala/tools/Eventually.scala" ->
-      "THE polling primitive: it sleeps between probes of a condition, never instead of one",
-    "testkit/src/test/scala/tools/EventuallySpec.scala" ->
-      "stalls one probe past Eventually's deadline to prove the deadline still gets its own try",
-    "testkit/src/main/scala/tools/ExecutorProbes.scala"                      -> Overlap,
-    "scrapers/src/test/scala/tools/ParallelDetailFetchSpec.scala"              -> Overlap,
-    "worker/src/test/scala/diagnostics/FilmwebDiffParallelFetchSpec.scala"         -> Overlap,
-    "worker/src/test/scala/tools/SharedLiveAnswersSpec.scala"                -> Overlap,
-    "worker/src/test/scala/tools/IdentityLookupSweepSpec.scala"              -> Overlap,
-    "worker/src/test/scala/modules/WorkerWiringSpec.scala"                   -> Overlap,
-    "worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala" -> Overlap,
-    "worker/src/test/scala/services/identity/adapters/TmdbDocumentsSpec.scala" -> Overlap,
-    "worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala"   -> Overlap,
-    "worker/src/test/scala/services/resolution/ResolutionCacheSpec.scala"    -> Overlap,
-    "worker/src/test/scala/tools/PosterDecodeSpec.scala"                     -> Overlap,
-    "e2e/src/test/scala/services/movies/CorpusComparisonSpec.scala"          -> Overlap,
-    "common/src/test/scala/services/movies/MovieChangeStreamSpec.scala"      -> RaceWindow,
-    "worker/src/it/scala/BootCorpusReadOnceIntegrationSpec.scala"            -> RaceWindow,
-    "identity/src/test/scala/services/identity/CoalescedTraceWritesSpec.scala" ->
-      "a seeded 0-1 ms jitter that reorders two writers' interleaving per seed; the property holds for every order",
-    "worker/src/test/scala/modules/wiring/ScrapeWiringFallbackSpec.scala" ->
-      "a fetch that hangs far past the client's own timeout, so the spec proves the timeout fires (it never waits it out)",
-    "http/src/test/scala/tools/RealHttpFetchSpec.scala" ->
-      "its local server dribbles a body over real time — the slow-but-finishing upstream the exchange deadline must not cut off",
-    "worker/src/fixtures/scala/tools/FixpointPass.scala" ->
-      "waits for real change streams (another thread, fed by Mongo) to go quiet between fixpoint passes; bounded",
-    "web/src/it/scala/UserStateAcrossPodsIntegrationSpec.scala" ->
-      "holds a real Mongo transaction open for a set time from another thread — the outage being simulated",
-    "worker/src/it/scala/MovieRepositoryIntegrationSpec.scala"               -> RealMongo,
-    "web/src/page/scala/tools/CdpDriver.scala" ->
-      "THE browser polling primitive (waitFor / pollUntil) and Chrome's port-file wait: sleeps between probes, never instead of one",
-    "web/src/page/scala/tools/CdpNavigateBySpec.scala" -> (
-      "its local server sends a page's headers at once and its body 1.5 s later — the half-built document being simulated; " +
-        "every assertion waits on the page, never on the sleep"),
-    "web/src/page/scala/tools/CdpWaitForSpec.scala" ->
-      "SIGSTOPs Chrome's renderer for a set time — the freeze being simulated; the assertion is waitFor's verdict",
-    "web/src/page/scala/views/HiddenFilmsSyncModelSpec.scala" -> (
-      "a fake server that answers one DELETE late, widening the sync race on purpose, and a quiesce that needs the page " +
-        "idle across consecutive polls (quiet is a span, not an instant); every assertion waits on that quiet"),
-    "web/src/page/scala/views/PageJsBehaviourSpec.scala"                     -> Browser)
+    "worker/src/test/scala/tools/NoSleepInTestsSpec.scala" -> SelfTest)
 
   /** Files whose own `extends Clock` is allowed, and why. */
   private val ClockAllowlist: Map[String, String] = Map(
     "testkit/src/main/scala/tools/MutableClock.scala"     -> "the one shared hand-moved clock",
     "worker/src/test/scala/tools/NoSleepInTestsSpec.scala" -> SelfTest)
 
-  private val Sleep       = """\bThread\.sleep\(|\bTimeUnit\.\w+\.sleep\(|\b(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS)\.sleep\(""".r
   private val AwaitCall   = """\bAwait\.(?:ready|result)\(""".r
   private val SubSecond   =
     """^\s*(?:\d[\d_]*\s*\.?\s*(?:nanos?|nanoseconds?|micros?|microseconds?|millis?|milliseconds?)\b|Duration\(\s*\d+\s*,\s*(?:"(?:ms|millis|milliseconds|nanos)"|(?:\w+\.)?(?:MILLISECONDS|NANOSECONDS|MICROSECONDS)))""".r
@@ -116,11 +60,10 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
   /** The 1-based lines of `src` (comment-free) holding a sleep or a sub-second Await window. */
   private[tools] def sleepLines(src: String): Seq[Int] = {
     def lineOf(at: Int) = src.substring(0, at).count(_ == '\n') + 1
-    val sleeps  = Sleep.findAllMatchIn(src).map(m => lineOf(m.start))
     val windows = AwaitCall.findAllMatchIn(src).collect {
       case m if topLevelParts(argumentsAt(src, m.end - 1)).lastOption.exists(SubSecond.findFirstIn(_).isDefined) => lineOf(m.start)
     }
-    (sleeps ++ windows).toSeq.distinct.sorted
+    windows.toSeq.distinct.sorted
   }
 
   private def clockLines(src: String): Seq[Int] =
@@ -132,10 +75,8 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
   private def offenders(lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
     ScalaSourceScan.offenders(sources, lines, allow)
 
-  "the sleep matcher" should "catch every sleeping shape and pass the waits that are not timing" in {
-    sleepLines("Thread.sleep(100)") shouldBe Seq(1)
-    sleepLines("java.util.concurrent.TimeUnit.MILLISECONDS.sleep(5)") shouldBe Seq(1)
-    sleepLines("MILLISECONDS.sleep(5)") shouldBe Seq(1)
+  "the window matcher" should "catch every sub-second Await window and pass the waits that are not timing" in {
+    sleepLines("Thread.sleep(100)") shouldBe empty                     // the sleep rule's (sleep-exceptions.tsv)
     sleepLines("Await.ready(f, 50.millis)") shouldBe Seq(1)
     sleepLines("Await.result(\n  f,\n  Duration(200, MILLISECONDS))") shouldBe Seq(1)
     sleepLines("Await.result(f, 5.seconds)") shouldBe empty            // a timeout, not a window
@@ -144,7 +85,7 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
     sleepLines("latch.await(5, TimeUnit.SECONDS)") shouldBe empty
   }
 
-  "test sources" should "not sleep or open sub-second Await windows outside the allowlist" in {
+  "test sources" should "not open sub-second Await windows outside the allowlist" in {
     sources.size should be > 100
     val found = offenders(sleepLines, Allowlist)
     withClue("These test lines wait out time. Step a tools.MutableClock / tools.ManualScheduler the code reads, " +
@@ -154,12 +95,12 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  it should "keep every allowlist entry pointing at a file that still sleeps" in {
+  it should "keep every allowlist entry pointing at a file that still opens a window" in {
     val stale = Allowlist.keys.toSeq.sorted.filterNot { file =>
       val path = Paths.get(file)
       Files.exists(path) && sleepLines(codeOf(path)).nonEmpty
     }
-    withClue("Allowlisted but no longer sleeping — drop the entry (the backlog only shrinks):\n" + stale.mkString("\n") + "\n") {
+    withClue("Allowlisted but no longer opening a window — drop the entry (the backlog only shrinks):\n" + stale.mkString("\n") + "\n") {
       stale shouldBe empty
     }
   }

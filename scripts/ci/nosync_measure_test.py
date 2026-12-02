@@ -60,8 +60,12 @@ class NosyncMeasureTest(unittest.TestCase):
         found = {kind: measure.count_of(kind, "x/src/main/A.scala", text) for kind in measure.DESIGN_KINDS}
         self.assertEqual({"lock-use": 0, "volatile-use": 2, "sleep-use": 1, "thread-new": 2}, found)
 
-    def test_a_sleep_in_test_code_counts_nothing_and_a_thread_factory_is_no_thread(self) -> None:
-        self.assertEqual(0, measure.count_of("sleep-use", "x/src/test/A.scala", "Thread.sleep(10)"))
+    def test_a_sleep_counts_in_every_tree_called_passed_or_through_time_unit(self) -> None:
+        text = "Thread.sleep(10)\nsleep: Long => Unit = Thread.sleep,\nTimeUnit.SECONDS.sleep(1)\nMILLISECONDS.sleep(5)\nsleep(5)\n"
+        self.assertEqual(4, measure.count_of("sleep-use", "x/src/test/A.scala", text))
+        self.assertEqual(4, measure.count_of("sleep-use", "x/src/main/A.scala", text))
+
+    def test_a_thread_factory_is_no_thread(self) -> None:
         self.assertEqual(0, measure.count_of("thread-new", "x/src/main/A.scala", "Executors.newThread(r); Thread.currentThread(); MyThread(r)"))
 
     def test_every_jvm_suffix_is_held(self) -> None:

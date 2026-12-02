@@ -3,8 +3,13 @@ takes a monitor -- `synchronized` (a Scala block or `.synchronized`, a Kotlin `s
 modifier or block) and `wait` / `notify` / `notifyAll` called on one. Comments and string / character literals are blanked
 first, so a word in prose or a message counts nothing. Four more kinds, each admitted only by
 `Design: <why>`: `lock-use` (locks constructed: for when no atomic structure makes sense), `volatile-use`
-(`@volatile` as hand-rolled coordination), `sleep-use` (`Thread.sleep` in src/main) and `thread-new` (`new Thread(`). The owner's rule (2026-12-01): never `synchronized`; use
-java.util.concurrent structures, a queue drained by one writer, or at the very least a ReentrantLock."""
+(`@volatile` as hand-rolled coordination), `sleep-use` and `thread-new` (`new Thread(`). The owner's rule (2026-12-01): never `synchronized`; use
+java.util.concurrent structures, a queue drained by one writer, or at the very least a ReentrantLock.
+
+`sleep-use` is THE ONE SLEEP RULE for every JVM source (main, test, it, page, fixtures, testkit, Android, the build):
+`Thread.sleep` called or passed (`sleep: Long => Unit = Thread.sleep` hides one), `TimeUnit.X.sleep(…)` and a bare
+`MILLISECONDS.sleep(…)`. It is held by exception rows (test/resources/sleep-exceptions.tsv, nosync_report.py), not a
+frozen count: production waits on the one adapter, tools.Sleep, which the roots hand down."""
 from __future__ import annotations
 
 import re
@@ -20,7 +25,8 @@ THREAD_KIND = "thread-new"
 DESIGN_KINDS = (LOCK_KIND, VOLATILE_KIND, SLEEP_KIND, THREAD_KIND)  # what a `Design: <why>` trailer may add; sync-use nothing
 KINDS = (KIND,) + DESIGN_KINDS
 VOLATILE = re.compile(r"(?<![\w$])@?[Vv]olatile\b")                                    # @volatile, @Volatile, Java's modifier: hand-rolled coordination
-SLEEP = re.compile(r"(?<![\w$])Thread\s*\.\s*sleep\s*\(")                              # a hand-rolled wait loop; counted in src/main only
+SLEEP = re.compile(r"(?<![\w$])Thread\s*\.\s*sleep\b"                                    # Thread.sleep, called or passed
+                   r"|(?<![\w$])(?:TimeUnit\s*\.\s*)?(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES)\s*\.\s*sleep\s*\(")
 THREAD = re.compile(r"(?<![\w$.])(?:new\s+)?Thread\s*\(")                              # a hand-managed thread (an executor owns them)
 LOCK = re.compile(r"(?<![\w$])(?:ReentrantReadWriteLock|ReentrantLock|StampedLock)\s*\(")  # a lock CONSTRUCTED: one row per lock, not per .lock() call
 PATTERNS = {LOCK_KIND: LOCK, VOLATILE_KIND: VOLATILE, SLEEP_KIND: SLEEP, THREAD_KIND: THREAD}
@@ -105,9 +111,7 @@ def uses(text: str) -> int:
 
 
 def count_of(kind: str, path: str, text: str) -> int:
-    """How many `kind` uses the file holds (comments and literals blanked; sleeps counted in production source only)."""
-    if kind == SLEEP_KIND and "/src/main/" not in path:
-        return 0
+    """How many `kind` uses the file holds (comments and literals blanked)."""
     return len((USE if kind == KIND else PATTERNS[kind]).findall(blanked(text)))
 
 
