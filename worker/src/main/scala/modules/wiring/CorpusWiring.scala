@@ -71,7 +71,8 @@ trait CorpusWiring { self: WorkerWiring =>
       normalizer = titleNormalizer, clock = clock,
       listingIntakeMetrics = corpusMetrics,
       stringPool = workerMetrics.stringPool,
-      mirror = movieCacheMirror))
+      mirror = movieCacheMirror,
+      threadPools = threadPools))
 
   /** How [[movieCache]] is kept in step with `movies`: the boot hydrate's retry budget, the
    *  backstop rehydrate's cadence, and the change-stream mirror ([[CorpusMirror]]). */

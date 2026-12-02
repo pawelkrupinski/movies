@@ -16,7 +16,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
   // by the pipeline's client (`identityLookupFetch`) and the fill; read by the model. Where the model
   // runs, in the country's database — documents, store and family answers as one layer.
   protected lazy val identityTmdbLayer: services.tmdb.IdentityTmdbLayer =
-    new services.tmdb.IdentityTmdbLayer(mongoConnection.database, clock, identityHistory, configuration.commit.value)
+    new services.tmdb.IdentityTmdbLayer(mongoConnection.database, clock, identityHistory, configuration.commit.value,
+      threadPools = threadPools)
   /** The identity system's history (`identity_history`, a month of it): every answer, venue page and listing the model
    *  read as it moved, every read that failed, and every take the projection moved with what decided it — what
    *  `scripts/identity-replay` resolves a past moment from and `scripts/identity-why` explains a take change by. */
