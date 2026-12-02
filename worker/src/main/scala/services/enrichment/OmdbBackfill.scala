@@ -42,21 +42,24 @@ class OmdbBackfill(
   search:     OmdbSearch,
   // Durable per-film backoff so a film OMDb can't resolve isn't re-probed on every daily sweep.
   backoff:    OmdbBackoff,
-  // What each film's ask reads the latest title year off: once, at its start (CLAUDE.md, "Read once").
+  // What a sweep, or a single film's ask, reads the time off: once, at its start (CLAUDE.md, "Read once").
   clock:      java.time.Clock,
   cadenceRecorder: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, cadenceRecorder) {
 
   override protected def sourceName: String = "OMDb"
 
-  protected def refreshOne(key: CacheKey): Option[String] =
-    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock)
+  protected def refreshOne(key: CacheKey): Option[String] = refreshOneAt(key, clock.instant())
+
+  /** One film's ask at `now`: the instant its backoff, its miss and its title-year cap all read (a sweep reads it once for every film). */
+  private def refreshOneAt(key: CacheKey, now: java.time.Instant): Option[String] =
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     cache.get(key).flatMap { e =>
       if (e.imdbId.isDefined || e.tmdbId.isEmpty) None // already identified, or the resolver's to identify
-      else if (backoff.holds(key.cleanTitle, key.year)) None               // recently probed + missed → still backing off (no HTTP)
+      else if (backoff.holds(key.cleanTitle, key.year, now)) None               // recently probed + missed → still backing off (no HTTP)
       else search.imdbIdOf(key, e, inSweep = backoff.sweeping) match {
         // A miss backs off: the next sweep skips the film until the (doubling) window elapses.
-        case None => backoff.missed(key.cleanTitle, key.year); None
+        case None => backoff.missed(key.cleanTitle, key.year, now); None
         case Some(imdbId) =>
           // `orElse` against the LIVE row: a canonical writer that won the race keeps its id.
           cache.putIfPresent(key, _.withImdbIdIfMissing(imdbId))
@@ -66,6 +69,7 @@ class OmdbBackfill(
     }
 
   private[services] def refreshAll(): BulkRefreshResult = {
+    val now      = clock.instant() // the sweep's one read of the time (CLAUDE.md, "Read once")
     val snapshot = cache.entries
     val changed = new AtomicInteger(0)
     val failed  = new AtomicInteger(0)
@@ -78,7 +82,7 @@ class OmdbBackfill(
       logger.info(s"OMDb backfill: starting tick over ${snapshot.size} cached row(s).")
       walkEach("OMDb-backfill", snapshot) { case (key, e) =>
         if (spent.get.isDefined) { deferred.incrementAndGet(); () }
-        else try refreshOne(key).foreach { v => recordCadenceChange(key, e.tmdbId, Some(v)); changed.incrementAndGet() }
+        else try refreshOneAt(key, now).foreach { v => recordCadenceChange(key, e.tmdbId, Some(v)); changed.incrementAndGet() }
         catch {
           case budget: OMDbClient.BudgetSpentException =>
             spent.compareAndSet(None, Some(budget))

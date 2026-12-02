@@ -1,6 +1,6 @@
 package services.enrichment
 
-import java.time.Clock
+import java.time.Instant
 
 import scala.concurrent.duration.*
 
@@ -13,7 +13,7 @@ import scala.concurrent.duration.*
  * sweep, drained the worker's shared-CPU credit to the floor (see OmdbAttemptStore.all). Outside a sweep each ask reads
  * the store directly.
  */
-final class OmdbBackoff(attempts: OmdbAttemptStore, clock: Clock) {
+final class OmdbBackoff(attempts: OmdbAttemptStore) {
 
   @volatile private var sweep: Option[Map[String, OmdbAttempt]] = None
 
@@ -26,14 +26,14 @@ final class OmdbBackoff(attempts: OmdbAttemptStore, clock: Clock) {
     try run finally sweep = None
   }
 
-  /** Whether the film of `title` and `year` (a row's key) missed recently and is still backing off. */
-  def holds(title: String, year: Option[Int]): Boolean =
-    attemptFor(title, year).exists(a => clock.instant().isBefore(a.at.plusMillis(OmdbBackoff.window(a.level).toMillis)))
+  /** Whether the film of `title` and `year` (a row's key) missed recently and is still backing off at `now`. */
+  def holds(title: String, year: Option[Int], now: Instant): Boolean =
+    attemptFor(title, year).exists(a => now.isBefore(a.at.plusMillis(OmdbBackoff.window(a.level).toMillis)))
 
-  /** The film of `title` and `year` missed: its window doubles, from now. */
-  def missed(title: String, year: Option[Int]): Unit = {
+  /** The film of `title` and `year` missed: its window doubles, from `now`. */
+  def missed(title: String, year: Option[Int], now: Instant): Unit = {
     val nextLevel = math.min(attemptFor(title, year).map(_.level).getOrElse(0) + 1, OmdbBackoff.MaxLevel)
-    attempts.record(filmKey(title, year), nextLevel, clock.instant())
+    attempts.record(filmKey(title, year), nextLevel, now)
   }
 
   private def attemptFor(title: String, year: Option[Int]): Option[OmdbAttempt] = sweep match {

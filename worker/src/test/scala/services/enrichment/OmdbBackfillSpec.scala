@@ -188,6 +188,26 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     attempts.getCalls shouldBe 0 // never a per-row blocking read (the drain)
   }
 
+  it should "read the clock once for the whole sweep, and record every miss at that one instant" in {
+    val repository = new InMemoryMovieRepository(Seq(
+      ("A", None, MovieRecord(tmdbId = Some(1))),
+      ("B", None, MovieRecord(tmdbId = Some(2))),
+      ("C", None, MovieRecord(tmdbId = Some(3)))
+    ), normalizer = titleNormalizer)
+    val cache    = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val attempts = new InMemoryOmdbAttemptStore
+    val sweepClock = new tools.MutableClock(Instant.parse("2026-12-02T10:00:00Z")).movingEachReadBy(java.time.Duration.ofMinutes(7))
+    val noMatch = new OMDbClient(
+      http = new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""),
+      apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
+    )
+    ImdbSourcesOf.backfill(cache, noMatch, attempts, clock = sweepClock).refreshAll()
+
+    sweepClock.readCount shouldBe 1
+    attempts.all().values.map(_.at).toSet shouldBe Set(Instant.parse("2026-12-02T10:00:00Z")) // all three, one instant
+    attempts.all().size shouldBe 3
+  }
+
   /** Counts reads so a per-row `get` regression in the sweep is caught. */
   private class CountingOmdbAttemptStore extends OmdbAttemptStore {
     var getCalls = 0

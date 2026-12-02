@@ -12,5 +12,5 @@ object ImdbSourcesOf {
     new ImdbRatings(cache, imdb, new ImdbRowUpdates(models.Country.Poland.language), cadenceRecorder)
 
   def backfill(cache: MovieCache, omdb: OMDbClient, attempts: OmdbAttemptStore = OmdbAttemptStore.noop, clock: Clock): OmdbBackfill =
-    new OmdbBackfill(cache, new OmdbSearch(omdb, cache.normalizer), new OmdbBackoff(attempts, clock), clock)
+    new OmdbBackfill(cache, new OmdbSearch(omdb, cache.normalizer), new OmdbBackoff(attempts), clock)
 }

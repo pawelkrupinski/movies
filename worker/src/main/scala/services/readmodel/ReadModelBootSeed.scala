@@ -49,7 +49,8 @@ final class ReadModelBootSeed private[readmodel] (
    *  a time on the writer, so the change stream's applies interleave; a change at a row not learned yet meanwhile is
    *  re-read whole, as it would be anyway. */
   private[readmodel] def learnFromCorpus(): Unit = {
-    given LatestTitleYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")
+    val latestYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")
+    given LatestTitleYear = latestYear
     val read = projection.scan(withShowtimes = true) { row =>
       if (row.readyToProject)
         scala.util.Try(Lesson.of(projection.partition(row))).foreach(lesson =>

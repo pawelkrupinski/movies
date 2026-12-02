@@ -44,7 +44,8 @@ class SiteRatings[A](
   // ── Per row ────────────────────────────────────────────────────────────────
 
   protected def refreshOne(key: CacheKey): Option[String] =
-    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock)
+    val latestYear = services.evidence.LatestTitleYear.of(clock)
+    given services.evidence.LatestTitleYear = latestYear
     cache.get(key).flatMap { row =>
       columns.url(row) match {
         case Some(url) => scoreFrom(key, row, url)
@@ -146,7 +147,8 @@ class SiteRatings[A](
     val resolvable = rows.count { case (_, row) => row.tmdbId.isDefined }
     logger.info(s"${site.walkLabel}: starting tick over ${rows.size} cached row(s) ($resolvable re-resolving their URL first).")
     val counts = new SiteRatings.WalkCounts
-    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock) // the walk's one read
+    val latestYear = services.evidence.LatestTitleYear.of(clock) // the walk's one read
+    given services.evidence.LatestTitleYear = latestYear
     walkEach(site.walkLabel.replace(' ', '-'), rows) { case (key, row) =>
       if (row.tmdbId.isDefined) rediscover(key, row, counts)
       rescore(key, row, counts)

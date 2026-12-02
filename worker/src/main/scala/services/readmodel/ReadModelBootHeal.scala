@@ -35,7 +35,8 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
    *  card did not is still short, and the change stream only revisits it on its next
    *  scrape change. */
   def healMissingCards(study: Option[Seq[BootRow]]): Unit = Try {
-    given LatestTitleYear = LatestTitleYear.of(projection.clock) // the heal's one read (CLAUDE.md, "Read once")
+    val latestYear = LatestTitleYear.of(projection.clock) // the heal's one read (CLAUDE.md, "Read once")
+    given LatestTitleYear = latestYear
     val cardIds = reader.findAllMovieIdsChecked().answered
     val refs    = reader.findAllScreeningRefsChecked().answered
     val (missing, complete) = findMissingAtBoot(study, cardIds, refs)

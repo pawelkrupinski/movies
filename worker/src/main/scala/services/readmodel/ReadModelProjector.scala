@@ -117,7 +117,8 @@ class ReadModelProjector private[readmodel] (
   /** Apply one source-row change from the change stream. */
   def onMovieUpsert(stored: StoredMovieRecord): Unit =
     exclusively {
-      given LatestTitleYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
+      val latestYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
+      given LatestTitleYear = latestYear
       sweep.noteApplied(stored.id.value)
       projectRow(stored, ProjectTrigger.Stream)
       // A second way out of a first-publish hold besides the task scheduled for its end: that
@@ -244,7 +245,8 @@ class ReadModelProjector private[readmodel] (
    *  current state — what the renderer calls once a card is written, which is also what
    *  publishes a card the first-publish gate was holding. */
   def refreshShareCard(filmId: String): Unit = exclusively {
-    given LatestTitleYear = LatestTitleYear.of(clock)
+    val latestYear = LatestTitleYear.of(clock)
+    given LatestTitleYear = latestYear
     val row = shareCardGate.heldRow(filmId).getOrElse(filmId.takeWhile(_ != '~'))
     // A card held for its share card and published by the render landing is in flight like a
     // stream event: a sweep between the two found it absent (see [[SweepVerdict]]).

@@ -134,8 +134,6 @@ mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.coun
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.directorWalk	3
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.record	4
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3
-mixed	worker/src/main/scala/services/enrichment/OmdbBackfill.scala:OmdbBackfill.refreshAll	5
-mixed	worker/src/main/scala/services/enrichment/OmdbBackfill.scala:OmdbBackfill.refreshOne	6
 mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.attemptFor	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
 mixed	worker/src/main/scala/services/enrichment/RatingSiteLadder.scala:RatingSiteLadder.across	3
@@ -309,13 +307,10 @@ clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSign
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
 clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
-clock-reads	worker/src/main/scala/services/enrichment/CacheRefresher.scala:CacheRefresher.recheck	2
 clock-reads	worker/src/main/scala/services/enrichment/ImdbIdLadder.scala:ImdbIdLadder.lookupId	2
-clock-reads	worker/src/main/scala/services/enrichment/OmdbBackfill.scala:OmdbBackfill.refreshAll	4
 clock-reads	worker/src/main/scala/services/enrichment/OmdbSearch.scala:OmdbSearch.imdbIdOf	2
 clock-reads	worker/src/main/scala/services/enrichment/ResolveImdbIdHandler.scala:ResolveImdbIdHandler.handle	2
 clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.auditOneSync	2
-clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.recheck	2
 clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.storeWhole	2
 clock-reads	worker/src/main/scala/services/identitymodel/IdentityModelService.scala:IdentityModelService.wakeAfter	2
 clock-reads	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	2
@@ -330,9 +325,7 @@ clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:Caffe
 clock-reads	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached.bootHydrate	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	2
-clock-reads	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.apply	2
-clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.healMissingCards	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.pruneOrphans	2
 clock-reads	worker/src/main/scala/services/readmodel/ReadModelSweeper.scala:ReadModelSweeper.schedule	2
 clock-reads	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.catchUpUndelivered	2

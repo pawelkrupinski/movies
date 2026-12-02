@@ -210,7 +210,8 @@ private[readmodel] final class CorpusSweep(
   private def sliceWalk(rowIds: Vector[FilmId]): ReadModelDerivationPass.SliceWalk = new ReadModelDerivationPass.SliceWalk {
     def rows: Int = rowIds.size
     def reproject(slice: Int, scope: DerivationScope): (Int, Boolean) =
-      given LatestTitleYear = LatestTitleYear.of(projection.clock) // the slice's one read (CLAUDE.md, "Read once")
+      val latestYear = LatestTitleYear.of(projection.clock) // the slice's one read (CLAUDE.md, "Read once")
+      given LatestTitleYear = latestYear
       if (scope == DerivationScope.Cards)
         reprojectSlice(rowIds, slice, "derivation pass (cards)",
                        projection.read(_, withShowtimes = false), row => projection.projectCards(projection.partition(row)))

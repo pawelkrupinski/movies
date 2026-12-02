@@ -56,7 +56,7 @@ trait RatingsWiring { self: WorkerWiring =>
   lazy val omdbAttemptStore: OmdbAttemptStore = new MongoOmdbAttemptStore(mongoConnection.database)
   lazy val omdbBackfill: Option[OmdbBackfill] =
     configuration.omdbApiKey.map(_ => new OmdbBackfill(movieCache, new OmdbSearch(omdbClient, movieCache.normalizer),
-      new OmdbBackoff(omdbAttemptStore, clock), clock))
+      new OmdbBackoff(omdbAttemptStore), clock))
 
   // OMDb identifier backfill runs as a coarse worker TASK (TaskType.RefreshAllOmdb,
   // handled by the BulkRefreshHandler in OperatorWiring). This reaper is just the
