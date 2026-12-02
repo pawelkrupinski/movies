@@ -23,8 +23,9 @@ final class HostDownDeferrals(clock: Clock) extends Logging {
 
   /** The deferral `failure` calls for, when it is a host down; `label` names the task in what is logged. */
   def deferral(failure: Exception, label: String): Option[HandlerOutcome] = hostDown(failure).map { open =>
-    val notBefore = clock.instant().plusMillis(open.openForMs)
-    say(open.host, notBefore, s"$label deferred: ${open.getMessage}")
+    val now       = clock.instant()
+    val notBefore = now.plusMillis(open.openForMs)
+    say(open.host, now, notBefore, s"$label deferred: ${open.getMessage}")
     HandlerOutcome.Deferred(Some(open.getMessage), Some(notBefore))
   }
 
@@ -34,8 +35,7 @@ final class HostDownDeferrals(clock: Clock) extends Logging {
     case other                      => AllBackendsFailedException.hostDown(other)
   }
 
-  private def say(host: String, notBefore: Instant, line: String): Unit = {
-    val now  = clock.instant()
+  private def say(host: String, now: Instant, notBefore: Instant, line: String): Unit = {
     val said = saidUntil.get(host)
     if (said == null || !now.isBefore(said)) { saidUntil.put(host, notBefore); logger.info(line) }
     else logger.debug(line)

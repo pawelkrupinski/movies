@@ -23,13 +23,13 @@ class ScrapeFreshnessPolicySpec extends AnyFlatSpec with Matchers {
     // The default constructor param — every existing caller/test that builds this
     // class without a venueCadence keeps behaving exactly as before.
     val policy = new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock)
-    noException should be thrownBy policy.succeeded(venueKey, Some(10.minutes))
+    noException should be thrownBy policy.succeeded(venueKey, clock.instant(), Some(10.minutes))
   }
 
   it should "shorten the venue's own cadence when a thin runway is reported" in {
     val store  = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
     val policy = new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock, venueCadence = Some(store))
-    policy.succeeded(venueKey, Some(7.hours))
+    policy.succeeded(venueKey, clock.instant(), Some(7.hours))
     store.periodFor(venueKey) shouldBe 3.5.hours
   }
 
@@ -40,7 +40,7 @@ class ScrapeFreshnessPolicySpec extends AnyFlatSpec with Matchers {
     val store  = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
     val policy = new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock, venueCadence = Some(store))
     store.record(venueKey, remainingHorizon = 7.hours)
-    policy.succeeded(venueKey)
+    policy.succeeded(venueKey, clock.instant())
     store.periodFor(venueKey) shouldBe 3.5.hours
   }
 
@@ -48,7 +48,7 @@ class ScrapeFreshnessPolicySpec extends AnyFlatSpec with Matchers {
     val store  = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
     val policy = new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = clock, venueCadence = Some(store))
     store.record(venueKey, remainingHorizon = 7.hours)
-    policy.skipped(venueKey)
+    policy.skipped(venueKey, clock.instant())
     store.periodFor(venueKey) shouldBe 3.5.hours
   }
 }

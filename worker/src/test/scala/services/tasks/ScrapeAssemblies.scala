@@ -67,9 +67,9 @@ object ScrapeCinemaHandlers {
     costs:         ScrapeCostStore = ScrapeCostStore.Discarding
   ): ScrapeCinemaHandler = {
     val outcome = scrapeFreshness.getOrElse(new ScrapeFreshnessPolicy(freshness, clock = clock))
-    val pages   = new GonePageScrapePolicy(scrapeArchive, clock)
+    val pages   = new GonePageScrapePolicy(scrapeArchive)
     new ScrapeCinemaHandler(scrapersByKey, new DueScrapes(scrapersByKey.values.toSeq, freshness, dueWindow),
-      new PlainCinemaScrape(runner, outcome, pages, costs, clock, tools.SpecStopwatch.Frozen), chunkPlanner, pages, outcome, clock)
+      new PlainCinemaScrape(runner, outcome, pages, costs, tools.SpecStopwatch.Frozen), chunkPlanner, pages, outcome, clock)
   }
 }
 
@@ -86,12 +86,12 @@ object ChunkScrapePlanners {
     clock:           Clock,
     chunkSpread:     ScrapeChunkSpread = ScrapeChunkSpread(Duration.Zero),
     costs:           ScrapeCostStore = ScrapeCostStore.Discarding,
-    runStarted:      ChunkRun => Unit = _ => (),
+    runStarted:      (ChunkRun, java.time.Instant) => Unit = (_, _) => (),
     scrapeArchive:   ScrapeArchiveReader = ScrapeArchiveRepository.empty
   ): ChunkScrapePlanner =
     new ChunkScrapePlanner(chunkScrapers, store, new ChunkFanOut(queue, staleAfter.value, chunkSpread, costs),
       new ChunkedListingPublisher(publishScrape, scrapeFreshness),
-      new FailedChunkPlan(publishScrape, scrapeFreshness, new GonePageScrapePolicy(scrapeArchive, clock)), staleAfter, clock, runStarted)
+      new FailedChunkPlan(publishScrape, scrapeFreshness, new GonePageScrapePolicy(scrapeArchive)), staleAfter, clock, runStarted)
 }
 
 /** The chunked scrape's handlers and reaper assembled from their parts as the worker's wiring assembles them. */
@@ -103,8 +103,8 @@ object ChunkScrapeParts {
     new ScrapeChunkHandler(chunkScrapers, store, new ChunkSlices(pageMemo, memoMetrics), new HostDownDeferrals(clock), clock)
 
   def reduceHandler(chunkScrapers: Map[String, ChunkedCinemaScraper], store: ChunkScrapeStore,
-                    publishScrape: CinemaScraper => Unit, scrapeFreshness: ScrapeFreshnessPolicy): ScrapeChunkReduceHandler =
-    new ScrapeChunkReduceHandler(chunkScrapers, store, new ChunkedListingPublisher(publishScrape, scrapeFreshness))
+                    publishScrape: CinemaScraper => Unit, scrapeFreshness: ScrapeFreshnessPolicy, clock: Clock): ScrapeChunkReduceHandler =
+    new ScrapeChunkReduceHandler(chunkScrapers, store, new ChunkedListingPublisher(publishScrape, scrapeFreshness), clock)
 
   def reaper(store: ChunkScrapeStore, coordinator: ChunkScrapeCoordinator,
              staleAfter: ChunkScrapePlanner.RunTimeout = ChunkScrapePlanner.RunTimeout(ChunkScrapePlanner.DefaultRunTimeout),

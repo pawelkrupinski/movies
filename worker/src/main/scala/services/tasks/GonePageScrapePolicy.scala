@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.{Clock, Instant}
+import java.time.Instant
 
 import scala.concurrent.duration.*
 
@@ -16,22 +16,22 @@ import services.scrapes.{GoneUpstream, ScrapeArchiveReader}
  * @param archive the same archive the scrape runner writes: it is what says whether a venue is merely
  *                failing or has 404'd for over a day. The no-op archive says nothing is ever gone.
  */
-final class GonePageScrapePolicy(archive: ScrapeArchiveReader, clock: Clock) extends Logging {
+final class GonePageScrapePolicy(archive: ScrapeArchiveReader) extends Logging {
   import GonePageScrapePolicy.BrokenFor
 
   /** Whether the scrape of `scraper`'s venue is skipped this time: its page — the page its scraper reads
    *  NOW, not one it was read from before a re-sourcing — has 404'd for over a day, so it is re-probed once
    *  a day, not once a window. Nothing about the roster can bring it back (both aggregators keep dead venues
    *  in the sitemaps we harvest from), so every attempt in between is a request that cannot succeed. */
-  def skipsScrape(scraper: CinemaScraper): Boolean = {
-    val skip = archive.find(scraper.cinema).exists(row => GoneUpstream.skipScrape(row, scraper.sourceKey, clock.instant()))
+  def skipsScrape(scraper: CinemaScraper, now: Instant): Boolean = {
+    val skip = archive.find(scraper.cinema).exists(row => GoneUpstream.skipScrape(row, scraper.sourceKey, now))
     if (skip) logger.info(s"Skipping ${scraper.cinema.displayName}: its page has been 404ing for over " +
       s"${GoneUpstream.MinimumAge.toHours}h; next probe in ${GoneUpstream.RecheckInterval.toHours}h.")
     skip
   }
 
   /** The venue's page has ALREADY stood gone for [[GoneUpstream.MinimumAge]] ([[GoneUpstream.isGone]]). */
-  def knownGone(cinema: Cinema): Boolean = archive.find(cinema).exists(GoneUpstream.isGone(_, clock.instant()))
+  def knownGone(cinema: Cinema, now: Instant): Boolean = archive.find(cinema).exists(GoneUpstream.isGone(_, now))
 
   /** A plain scrape of `cinema` started at `startedAt` failed after `elapsedMillis`: a WARN when the failure is
    *  transient or the venue was read within [[BrokenFor]] before it started, an ERROR with its stack (a Sentry
@@ -47,13 +47,13 @@ final class GonePageScrapePolicy(archive: ScrapeArchiveReader, clock: Clock) ext
    *  2026-10 were seasonal), and the closure sweep leaves such a venue alone until its season opens. And a
    *  page the quarantine already holds gone is its daily re-probe answering as expected: 50 Filmstarts and
    *  16 SensaCine pages warned once a probe for weeks (2026-10-29..11-12). Both say so at INFO. */
-  def reportPlanFailure(cinema: Cinema, failure: Exception): Unit = {
+  def reportPlanFailure(cinema: Cinema, failure: Exception, now: Instant): Unit = {
     // Read off the text the archive records the failure as: a message may be null, that text never is.
     val said = tools.FailureText.of(failure)
     val gone = GoneUpstream.saysPageIsGone(said)
-    if (gone && cinema.opening.offSeasonAt(clock.instant()))
+    if (gone && cinema.opening.offSeasonAt(now))
       logger.info(s"chunked plan for ${cinema.displayName} found its page gone off-season: $said")
-    else if (gone && knownGone(cinema))
+    else if (gone && knownGone(cinema, now))
       logger.info(s"chunked plan for ${cinema.displayName} found its quarantined page still gone: $said")
     else logger.warn(s"chunked plan for ${cinema.displayName} failed: $said")
   }

@@ -24,9 +24,9 @@ final class ChunkRunDeadlines(
   private val armed = ConcurrentHashMap.newKeySet[String]()
 
   /** Arm `run`'s deadline in this process, unless it already has one here. */
-  def arm(run: ChunkRun): Unit =
+  def arm(run: ChunkRun, now: Instant): Unit =
     if (armed.add(run.runId)) {
-      val delay = math.max(0L, deadlineOf(run).toEpochMilli - clock.millis() + 1)
+      val delay = math.max(0L, deadlineOf(run).toEpochMilli - now.toEpochMilli + 1)
       try {
         scheduler.schedule((() => ScheduledTick.logged(s"ChunkScrapeReaper deadline ${run.cinema}", logger) {
           armed.remove(run.runId)
@@ -55,11 +55,11 @@ final class ChunkRunDeadlines(
    *  one once past its deadline — and otherwise the deadline, armed. */
   private def reduceIfDue(run: ChunkRun, now: Instant): Enqueued = {
     val stored = store.storedKeys(run.cinema, run.runId)
-    if (run.expectedKeys.toSet.subsetOf(stored)) coordinator.maybeReduce(run.cinema, run.runId)
+    if (run.expectedKeys.toSet.subsetOf(stored)) coordinator.maybeReduce(run.cinema, run.runId, now)
     else if (run.isStale(now, staleAfter.value)) {
       logger.warn(s"${run.cinema} run ${run.runId} abandoned (${stored.size}/${run.expectedKeys.size} chunks) — partial reduce")
       coordinator.reducePartial(run, now)
-    } else { arm(run); Enqueued.Zero }
+    } else { arm(run, now); Enqueued.Zero }
   }
 
   private def deadlineOf(run: ChunkRun): Instant = run.createdAt.plusMillis(staleAfter.value.toMillis)

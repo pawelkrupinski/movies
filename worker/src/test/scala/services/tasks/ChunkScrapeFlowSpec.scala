@@ -120,7 +120,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)), "b" -> Seq(film("Y", 25)))))
     val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }
     h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName,runId, "a"), 1)) shouldBe Done
-    h.coord.maybeReduce(cinemaName, runId) shouldBe Enqueued.Zero // only 1 of 2 chunks
+    h.coord.maybeReduce(cinemaName, runId, now) shouldBe Enqueued.Zero // only 1 of 2 chunks
     h.queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
   }
 
@@ -323,7 +323,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   // reduce whose publish fails does.
   it should "leave a chunked cinema due when its empty plan's publish fails" in {
     val h = new Harness(new FakeChunkedScraper(Map.empty), publishFails = true)
-    noException should be thrownBy h.planner.planLogged(cinemaName)
+    noException should be thrownBy h.planner.planLogged(cinemaName, now)
     h.freshness.lastFetchedAt(ScrapeFreshnessPolicy.scrapeKey(cinema)) shouldBe None
   }
 

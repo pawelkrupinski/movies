@@ -25,7 +25,8 @@ class ScrapeChunkReduceHandler(
   chunkScrapers: Map[String, ChunkedCinemaScraper],
   store:         ChunkScrapeStore,
   // Shares the plain/planner path's rule (and failure streak) — see the class doc.
-  publisher:     ChunkedListingPublisher
+  publisher:     ChunkedListingPublisher,
+  clock:         java.time.Clock
 ) extends TaskHandler with Logging {
   import HandlerOutcome._
 
@@ -36,11 +37,11 @@ class ScrapeChunkReduceHandler(
     val runId  = task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")
     store.activeRun(cinema).filter(_.runId == runId) match {
       case None => Skipped // superseded/already reduced
-      case Some(run) => chunkScrapers.get(cinema).fold[HandlerOutcome] { store.completeRun(cinema, runId); Done }(reduce(run, _))
+      case Some(run) => chunkScrapers.get(cinema).fold[HandlerOutcome] { store.completeRun(cinema, runId); Done }(reduce(run, _, clock.instant()))
     }
   }
 
-  private def reduce(run: ChunkRun, scraper: ChunkedCinemaScraper): HandlerOutcome = {
+  private def reduce(run: ChunkRun, scraper: ChunkedCinemaScraper, now: java.time.Instant): HandlerOutcome = {
     // Work out whether this is the WHOLE listing BEFORE publishing, and tell the
     // cache. A partial reduce omits every film that only screens on a missing date,
     // and the cache's prune would read that omission as "stopped screening" — which
@@ -48,7 +49,7 @@ class ScrapeChunkReduceHandler(
     // be computed after the publish and only logged.
     val reduced = ReducedRun.of(store, run, scraper)
     try {
-      publisher.publishReduced(scraper, reduced.movies, reduced.whole)
+      publisher.publishReduced(scraper, reduced.movies, reduced.whole, now)
       store.completeRun(run.cinema, run.runId)
       if (!reduced.whole)
         logger.warn(s"${run.cinema} run ${run.runId} reduced PARTIAL: ${reduced.storedChunks}/${reduced.expectedChunks} chunks " +

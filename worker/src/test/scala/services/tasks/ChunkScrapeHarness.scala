@@ -96,7 +96,7 @@ class ChunkScrapeHarness private (
 
   val planner = ChunkScrapePlanners(map, store, queue, publish, policy, runTimeout, clock)
   val chunkH  = ChunkScrapeParts.chunkHandler(map, store, clock)
-  val reduceH = ChunkScrapeParts.reduceHandler(map, store, publish, policy)
+  val reduceH = ChunkScrapeParts.reduceHandler(map, store, publish, policy, clock)
   val coord   = new ChunkScrapeCoordinator(store, queue, _root_.tools.SpecClock.Pinned)
   def reaper(c: Clock) = ChunkScrapeParts.reaper(store, coord, staleAfter = runTimeout, clock = c, scheduler = tools.DaemonExecutors.scheduler("chunk-scrape-reaper"))
 

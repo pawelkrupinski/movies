@@ -13,9 +13,9 @@ final class ChunkedListingPublisher(publishScrape: CinemaScraper => Unit, scrape
 
   /** Publish `scraper`'s reduced listing `movies`, the WHOLE listing when `whole`, and stamp it with the
    *  runway it leaves. A publish failure is raised, and nothing is stamped. */
-  def publishReduced(scraper: ChunkedCinemaScraper, movies: Seq[models.CinemaMovie], whole: Boolean): Unit = {
+  def publishReduced(scraper: ChunkedCinemaScraper, movies: Seq[models.CinemaMovie], whole: Boolean, now: java.time.Instant): Unit = {
     publishScrape(PreScrapedCinemaScraper.of(scraper, () => movies, structure = ListingStructure.wholeWhen(whole)))
-    scrapeFreshness.scraped(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema), scraper.cinema, movies)
+    scrapeFreshness.scraped(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema), scraper.cinema, movies, now)
   }
 
   /** Publish `scraper`'s empty `plan`, read whole when `complete`: a venue that advertised no days in the
@@ -27,7 +27,7 @@ final class ChunkedListingPublisher(publishScrape: CinemaScraper => Unit, scrape
    *  it white — empty is visible, just not overdue.) Whether the page SAID it has nothing on travels with it
    *  to the archive (`emptyListing`). As for [[publishReduced]], a publish failure is raised and nothing is
    *  stamped: the venue stays due for the next tick. */
-  def publishEmpty(scraper: ChunkedCinemaScraper, plan: ChunkPlan, complete: Boolean): Unit = {
+  def publishEmpty(scraper: ChunkedCinemaScraper, plan: ChunkPlan, complete: Boolean, now: java.time.Instant): Unit = {
     publishScrape(PreScrapedCinemaScraper.of(scraper, () => Seq.empty, ListingStructure.wholeWhen(complete), plan.emptyListing))
     // Deliberately NOT fed to VenueScrapeCadence: that mechanism is for a venue
     // with SOME showtimes about to run dry, not one advertising nothing at all.
@@ -35,6 +35,6 @@ final class ChunkedListingPublisher(publishScrape: CinemaScraper => Unit, scrape
     // programmes) can sit here for weeks; the MinInterval floor would hammer its
     // site every 30 minutes for as long as that lasts, for no benefit — the country
     // default already re-checks it often enough to notice when it reopens.
-    scrapeFreshness.succeeded(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema))
+    scrapeFreshness.succeeded(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema), now)
   }
 }

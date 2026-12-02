@@ -96,7 +96,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     rig.probe.up.set(true)
     val failing = new ScrapeFreshnessPolicy(rig.fresh, clock = clock, proxyParking = Some(rig.parking))
     val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
-    (1 to 3).foreach(_ => failing.failed(key, Some(scala.util.Try(proxyDown()).failed.get)))
+    (1 to 3).foreach(_ => failing.failed(key, clock.instant(), Some(scala.util.Try(proxyDown()).failed.get)))
 
     failing.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
     failing.releaseRecoveredProxy() shouldBe 0

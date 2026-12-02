@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.duration.FiniteDuration
@@ -73,23 +73,24 @@ class ScrapeFreshnessPolicy(
    *  (a GoneUpstream skip, a call site that hasn't been taught to measure it)
    *  leaves whatever cadence this venue already had untouched, never resets it
    *  back to the country default. */
-  def succeeded(key: String, remainingHorizon: Option[FiniteDuration] = None): Unit = {
+  def succeeded(key: String, now: Instant, remainingHorizon: Option[FiniteDuration] = None): Unit = {
     consecutiveFailures.remove(key)
     proxyParking.foreach(_.released(key))
-    freshness.markFresh(key, FreshnessKind.CinemaScrape, clock.instant())
+    freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
     for (store <- venueCadence; horizon <- remainingHorizon) store.record(key, horizon)
   }
 
   /** `cinema`'s scrape listed `listed`: [[succeeded]], with the showtime runway that listing leaves. */
-  def scraped(key: String, cinema: models.Cinema, listed: Seq[models.CinemaMovie]): Unit =
-    succeeded(key, Some(VenueScrapeCadence.remainingHorizonOf(listed, new models.VenueClock(clock).nowAt(cinema, clock.getZone))))
+  def scraped(key: String, cinema: models.Cinema, listed: Seq[models.CinemaMovie], now: Instant): Unit =
+    succeeded(key, now, Some(VenueScrapeCadence.remainingHorizonOf(listed,
+      java.time.LocalDateTime.ofInstant(now, models.VenueClock.zoneOf(cinema, clock.getZone)))))
 
   /** The scrape was deliberately SKIPPED rather than run — the venue's page is
    *  gone (see [[services.scrapes.GoneUpstream]]). Stamps exactly like a success,
    *  because the scheduling consequence is identical: this cinema is not due again
    *  until its next window. Named apart so a call site that ran no scrape at all
    *  does not have to claim one succeeded. */
-  def skipped(key: String): Unit = succeeded(key)
+  def skipped(key: String, now: Instant): Unit = succeeded(key, now)
 
   /** The scrape threw. Leave the cinema stale so the reaper retries next tick,
    *  until the streak passes `immediateRetries` — then stamp anyway so it stops
@@ -99,7 +100,7 @@ class ScrapeFreshnessPolicy(
    *  moment the proxy is back instead of a whole freshness window later. The stamp
    *  stays either way: should the probe never pass, the venue still comes round on
    *  its normal window, as before. */
-  def failed(key: String, error: Option[Throwable] = None): Unit = {
+  def failed(key: String, now: Instant, error: Option[Throwable] = None): Unit = {
     val streak = consecutiveFailures.merge(key, 1, (a, b) => a + b)
     if (streak > immediateRetries) {
       val onProxy = error.exists(tools.AllBackendsFailedException.legFailed(_, tools.ProxyChain.ProxyLeg)) &&
@@ -110,7 +111,7 @@ class ScrapeFreshnessPolicy(
       else
         logger.warn(s"$key failed $streak consecutive scrapes; parking it on the normal " +
           "freshness window so it stops consuming the reaper's per-tick budget.")
-      freshness.markFresh(key, FreshnessKind.CinemaScrape, clock.instant())
+      freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
     }
   }
 

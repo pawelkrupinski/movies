@@ -58,7 +58,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     private val map     = Map(cinema -> scraper)
     val planner = ChunkScrapePlanners(map, rig.store, rig.queue, publish, policy, timeout, rig.clock, runStarted = armedBy.arm)
     private val chunkH  = ChunkScrapeParts.chunkHandler(map, rig.store, rig.clock)
-    private val reduceH = ChunkScrapeParts.reduceHandler(map, rig.store, publish, policy)
+    private val reduceH = ChunkScrapeParts.reduceHandler(map, rig.store, publish, policy, rig.clock)
 
     /** Run every claimable task once; `announce` = whether a finished chunk reaches the
      *  coordinator (the TaskFinished event). A failing task backs off for an hour. */

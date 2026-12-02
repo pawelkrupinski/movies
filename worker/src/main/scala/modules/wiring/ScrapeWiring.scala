@@ -384,12 +384,12 @@ trait ScrapeWiring { self: WorkerWiring =>
 
   /** What the scrape archive says about each venue's page — the same archive the runner writes: it is what
    *  says whether a venue is merely failing or has 404'd for over a day. */
-  lazy val gonePageScrapePolicy: GonePageScrapePolicy = new GonePageScrapePolicy(scrapeArchive, clock)
+  lazy val gonePageScrapePolicy: GonePageScrapePolicy = new GonePageScrapePolicy(scrapeArchive)
   /** The venues due a scrape: what the reaper enqueues from and the handler re-checks a task by. */
   lazy val dueScrapes: DueScrapes = new DueScrapes(cinemaScrapers, freshnessStore, scrapeDueWindow, chunkRunInFlight)
   lazy val scrapeCinemaHandler = new ScrapeCinemaHandler(
     cinemaScrapers.map(s => ScrapeCinemaHandler.scraperKey(s.cinema) -> s).toMap, dueScrapes,
-    new PlainCinemaScrape(cinemaScrapeRunner, scrapeFreshnessPolicy, gonePageScrapePolicy, scrapeCostStore, clock, stopwatch),
+    new PlainCinemaScrape(cinemaScrapeRunner, scrapeFreshnessPolicy, gonePageScrapePolicy, scrapeCostStore, stopwatch),
     Some(chunkScrapePlanner), gonePageScrapePolicy, scrapeFreshnessPolicy, clock)
 
   // Post-boot enqueue ramp window: after a restart, ramp the per-tick scrape cap up

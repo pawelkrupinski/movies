@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.*
 
@@ -32,7 +32,7 @@ class ChunkScrapePlanner(
   clock:         Clock,
   // Told of each run this planner starts, so its abandonment deadline is armed then
   // ([[ChunkRunDeadlines.arm]]) rather than found by polling every run.
-  runStarted:    ChunkRun => Unit = _ => ()
+  runStarted:    (ChunkRun, Instant) => Unit = (_, _) => ()
 ) extends Logging {
 
   /** The chunked scraper for `cinema`, when it is scraped in chunks. */
@@ -41,8 +41,8 @@ class ChunkScrapePlanner(
   /** [[plan]], for the `ScrapeCinema` handler: a plan records a failed fetch itself; what still escapes (a
    *  store write that failed) is logged and leaves the venue due for the next tick, so the queue never
    *  reschedules. A shutdown's interrupt is no fault: kept set for the task loop to stop on. */
-  def planLogged(cinema: String): Unit =
-    try { val _ = plan(cinema) }
+  def planLogged(cinema: String, now: Instant): Unit =
+    try { val _ = planAt(cinema, now) }
     catch {
       case _: InterruptedException =>
         Thread.currentThread().interrupt()
@@ -52,20 +52,23 @@ class ChunkScrapePlanner(
 
   /** Returns the number of `ScrapeChunk` tasks enqueued (0 when a run was already
    *  active, or when the plan was published directly as empty/failed). */
-  def plan(cinema: String): Int = chunkScrapers.get(cinema) match {
+  def plan(cinema: String): Int = planAt(cinema, clock.instant())
+
+  /** [[plan]] at `now`, the instant the planning task began: its staleness check, the run it starts and what it stamps. */
+  def planAt(cinema: String, now: Instant): Int = chunkScrapers.get(cinema) match {
     // Bail BEFORE planChunks() when a run is already active. The store's `startRun` is
     // the real mutex, but reaching it costs a nav fetch of the venue's programme
     // page purely to discover keys we are about to throw away — and a duplicate
     // ScrapeCinema is the COMMON case, not a rare race, because a chunked venue
     // stays due for its whole run (see [[ScrapeInFlight]]). Prod 2026-07-29: ~90-110
     // such no-ops an hour on the UK worker, each paying that fetch.
-    case Some(scraper) if !running(cinema) =>
-      planned(scraper).fold(e => { failedPlan.publish(scraper, e); 0 }, (plan, complete) => fetched(scraper, cinema, plan, complete))
+    case Some(scraper) if !running(cinema, now) =>
+      planned(scraper).fold(e => { failedPlan.publish(scraper, e, now); 0 }, (plan, complete) => fetched(scraper, cinema, plan, complete, now))
     case _ => 0
   }
 
   /** A fresh run of `cinema` is under way. */
-  private def running(cinema: String): Boolean = store.activeRun(cinema).exists(!_.isStale(clock.instant(), staleAfter.value))
+  private def running(cinema: String, now: Instant): Boolean = store.activeRun(cinema).exists(!_.isStale(now, staleAfter.value))
 
   /** The scraper's chunk plan with whether every page its walk read answered, or what its fetch threw. */
   private def planned(scraper: ChunkedCinemaScraper): Either[Exception, (ChunkPlan, Boolean)] =
@@ -73,20 +76,19 @@ class ChunkScrapePlanner(
     catch { case e: Exception => Left(e) }
 
   /** A fetched plan: published as an empty repertoire when it has no keys, else a run started over them. */
-  private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean): Int =
-    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, complete); 0 }
-    else startRun(scraper, cinema, plan.keys, planComplete = complete)
+  private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean, now: Instant): Int =
+    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, complete, now); 0 }
+    else startRun(scraper, cinema, plan.keys, planComplete = complete, now)
 
   /** Start a run over the plan's `keys` and enqueue a chunk task for each — 0 when a run is already active. */
-  private def startRun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean): Int = {
-    val now = clock.instant()
+  private def startRun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean, now: Instant): Int = {
     store.startRun(cinema, keys, now, staleAfter.value) match {
       case None => 0
       case Some(runId) =>
         if (!planComplete) store.markPlanIncomplete(cinema, runId, now)
         // Armed before the fan-out: a fan-out that throws part way leaves its run to the deadline's partial reduce, as
         // a chunk task the queue could not take does, not started with no timer until the hourly sweep.
-        runStarted(ChunkRun(cinema, runId, keys, now))
+        runStarted(ChunkRun(cinema, runId, keys, now), now)
         fanOut.enqueue(scraper, cinema, runId, keys, now)
     }
   }

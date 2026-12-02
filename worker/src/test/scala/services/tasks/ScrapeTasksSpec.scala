@@ -53,6 +53,14 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     scraper.calls shouldBe 0
   }
 
+  it should "read the clock once for a plain scrape: its due check, its stamp and its failure line judge one instant" in {
+    val clock   = new tools.MutableClock(specClock.instant()).movingEachReadBy(java.time.Duration.ofDays(1))
+    val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
+    val h = ScrapeCinemaHandlers(Map(ScrapeCinemaHandler.scraperKey(Multikino) -> scraper), freshRunner(), new InMemoryFreshnessStore, clock = clock)
+    h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
+    clock.readCount shouldBe 1
+  }
+
   it should "scrape and mark fresh when stale" in {
     val scraper = new StubCinemaScraper(Multikino, movieAt(Multikino))
     val fresh   = new InMemoryFreshnessStore

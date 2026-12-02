@@ -16,7 +16,7 @@ class ChunkScrapeCoordinator(store: ChunkScrapeStore, queue: TaskProducer, clock
   def onTaskFinished: PartialFunction[DomainEvent, Unit] = {
     case TaskFinished(TaskType.ScrapeChunk, _, payload) =>
       maybeReduce(payload.getOrElse(ChunkScrapeKeys.CinemaKey, ""),
-                  payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
+                  payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""), clock.instant())
       ()
   }
 
@@ -24,12 +24,12 @@ class ChunkScrapeCoordinator(store: ChunkScrapeStore, queue: TaskProducer, clock
    *  expected key has stored. Returns what the enqueue came to: [[Enqueued.Zero]] when
    *  the run is not ready, or its reduce is already queued. Package-private so the
    *  backstop reaper and tests can drive it. */
-  private[tasks] def maybeReduce(cinema: String, runId: String): Enqueued =
+  private[tasks] def maybeReduce(cinema: String, runId: String, now: java.time.Instant): Enqueued =
     store.activeRun(cinema).filter(_.runId == runId)
       .filter(run => run.expectedKeys.toSet.subsetOf(store.storedKeys(cinema, runId)))
       .fold(Enqueued.Zero)(_ => queue.enqueued(TaskType.ScrapeChunkReduce,
         ChunkScrapeKeys.reduceDedup(cinema, runId),
-        ChunkScrapeKeys.reducePayload(cinema, runId), submittedAt = clock.instant()))
+        ChunkScrapeKeys.reducePayload(cinema, runId), submittedAt = now))
 
   /** Enqueue `run`'s PARTIAL reduce over whatever chunks have landed: an abandoned run (a chunk that keeps
    *  failing, a lease that never came back) degrades to a partial listing instead of losing the cinema. */

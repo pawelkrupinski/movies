@@ -45,7 +45,7 @@ trait ChunkScrapeWiring { self: WorkerWiring =>
   lazy val chunkedListingPublisher  = new ChunkedListingPublisher(publishScrape, scrapeFreshnessPolicy)
   lazy val scrapeChunkHandler       = new ScrapeChunkHandler(chunkScrapers, chunkScrapeStore,
     new ChunkSlices(chunkPageMemo, taskPipelineMetrics), new HostDownDeferrals(clock), clock)
-  lazy val scrapeChunkReduceHandler = new ScrapeChunkReduceHandler(chunkScrapers, chunkScrapeStore, chunkedListingPublisher)
+  lazy val scrapeChunkReduceHandler = new ScrapeChunkReduceHandler(chunkScrapers, chunkScrapeStore, chunkedListingPublisher, clock)
   lazy val chunkScrapeCoordinator   = new ChunkScrapeCoordinator(chunkScrapeStore, taskQueue, clock)
   private lazy val chunkScrapeScheduler = threadPools.scheduler("chunk-scrape-reaper")
   /** Each chunked run's abandonment deadline, armed by the planner as it starts the run. */
