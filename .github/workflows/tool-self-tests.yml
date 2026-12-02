@@ -19,7 +19,8 @@ name: Tool self-tests
 # tree a full landing check passed (scripts/ci/landing_check_for_tree.py: keyed on the tree and the run's conclusion,
 # never a branch name) had them run there by the same hook; anything that landed some other way runs them here.
 #
-# AND UNDER macOS's /bin/bash 3.2, BSD tools and /usr/bin/python3 3.9 (`macos-script-tests`), the floor the tools
+# AND UNDER bash 3.2 (`floor-script-tests`, on our runners, every push; macOS's own below, nightly and on a dispatch only
+# since 2026-12-02, hosted macOS capacity) and macOS's /bin/bash 3.2, BSD tools and /usr/bin/python3 3.9 (`macos-script-tests`), the floor the tools
 # promise and ubuntu has none of: on every push touching the tools, the push's floor scope (run-script-tests --changed
 # <before> --floor: the bash files it touched parsed by 3.2, their self-tests under it, the rest natively on macOS) and
 # the floor lint; nightly (and a dispatch), every self-test under 3.2. Until 2026-11-22 only Order independence's swift leg ran them --
@@ -151,9 +152,60 @@ jobs:
                   token: ${{ github.token }}
                   job-status: ${{ job.status }}
 
+    # THE FLOOR ON OUR OWN RUNNERS (the owner, 2026-12-02: runs #750, #771 and #775 failed because GitHub never assigned a
+    # hosted macOS runner, no step ran). What a push needs from macOS is bash 3.2, and scripts/floor-bash builds the very
+    # GNU bash 3.2.57 /bin/bash is (sha256-pinned), so a push's floor scope and the Python floor lint run here; the macOS
+    # job below keeps the BSD userland and /usr/bin/python3 3.9, nightly and on a dispatch, off the per-push path.
+    floor-script-tests:
+        name: script self-tests (floor bash 3.2)
+        needs: [ plan ]
+        if: ${{ needs.plan.outputs.run == 'true' }}
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  # the push's `before`, for --changed
+                  fetch-depth: 0
+            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - name: Script self-tests under the floor bash 3.2.57, Python at the floor
+              env:
+                  RUN_SCRIPT_TESTS_LOG_DIR: ${{ runner.temp }}/script-test-logs
+                  BASE: ${{ needs.plan.outputs.macos-base }}
+              run: |
+                  floor="$(scripts/floor-bash --install)"
+                  "$floor" --version | head -1
+                  if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2> /dev/null; then
+                      scripts/run-script-tests --changed "$BASE" --floor "$floor"
+                  else
+                      scripts/run-script-tests --bash "$floor"
+                  fi
+                  python3 scripts/ci/python_floor_lint.py
+            - name: Keep the self-tests' whole logs
+              if: failure()
+              uses: actions/upload-artifact@v6
+              with:
+                  name: script-test-logs-floor
+                  path: ${{ runner.temp }}/script-test-logs/
+                  if-no-files-found: ignore
+                  overwrite: true
+                  retention-days: 14
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+
     macos-script-tests:
         name: script self-tests (macOS bash 3.2)
         needs: [ plan ]
+        # OFF THE PER-PUSH PATH: the nightly and a dispatch only; a push's floor is floor-script-tests above.
+        if: ${{ github.event_name != 'push' }}
         # github.com's hosted macOS only (SelfHostedRunnersSpec)
         runs-on: macos-latest
         timeout-minutes: 90
@@ -222,7 +274,7 @@ jobs:
     # see .github/actions/report-scheduled-run (ScheduledRunReportSpec).
     report:
         name: report (scheduled run)
-        needs: [plan, script-tests, macos-script-tests]
+        needs: [plan, script-tests, floor-script-tests, macos-script-tests]
         if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5

@@ -31,7 +31,9 @@ class ScriptSelfTestsRunInCiSpec extends AnyFlatSpec with Matchers {
    *  and a push's floor scope since its `before`. */
   private val FloorRun = """scripts/run-script-tests --bash "$(scripts/floor-bash)""""
   private val PushFloorRun = """scripts/run-script-tests --changed "$BASE" --floor "$(scripts/floor-bash)""""
-  private lazy val macos = RepoFile.block(RepoFile.block(RepoFile.read(".github/workflows/tool-self-tests.yml"), "jobs"), "macos-script-tests")
+  private lazy val jobs = RepoFile.block(RepoFile.read(".github/workflows/tool-self-tests.yml"), "jobs")
+  private lazy val macos = RepoFile.block(jobs, "macos-script-tests")
+  private lazy val floor = RepoFile.block(jobs, "floor-script-tests")
 
   private def files(root: String): Seq[Path] = {
     val stream = Files.walk(Paths.get(root))
@@ -82,7 +84,20 @@ class ScriptSelfTestsRunInCiSpec extends AnyFlatSpec with Matchers {
     RepoFile.read(".github/workflows/order-independence.yml") should not include "run-script-tests"
   }
 
-  it should "run every one of them nightly, on its own schedule, the push running only its floor scope" in {
+  it should "stay off the per-push path: GitHub's hosted macOS pool never assigned a runner (runs #750, #771, #775)" in {
+    macos should include("if: ${{ github.event_name != 'push' }}")
+  }
+
+  "tool-self-tests.yml's floor job" should "run a push's floor scope under the real bash 3.2.57 on our own runner, not a hosted macOS one" in {
+    floor should not include "runs-on: macos"
+    floor should include("floor=\"$(scripts/floor-bash --install)\"")
+    floor should include("""scripts/run-script-tests --changed "$BASE" --floor "$floor"""")
+    floor should include("scripts/run-script-tests --bash \"$floor\"")
+    floor should include("python3 scripts/ci/python_floor_lint.py")
+    floor should include("needs.plan.outputs.run == 'true'")
+  }
+
+  "tool-self-tests.yml" should "run every one of them nightly, on its own schedule, the push running only its floor scope" in {
     val on = RepoFile.block(RepoFile.read(".github/workflows/tool-self-tests.yml"), "on")
     on should include("schedule:")
     on should include("scheduled-tool-self-tests")
