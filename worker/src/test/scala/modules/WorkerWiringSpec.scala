@@ -665,6 +665,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new Probe(Country.Spain, new SharedExecutionBudget(4)) {
       override protected def realHttpLeaf: HttpFetch = leaf
       override protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService = tools.DaemonExecutors.directExecutor()
+      // The timeouts pause the host (the 429 gate); the enrich chain would turn the next call back until the pause ends.
+      // This spec is the breakers' and asks again at once: its callers park, and parking costs no time.
+      override protected def hostWaitFor(phase: String): tools.HostWait = tools.HostWait.parked(_ => ())
     }
     val question = Question.Family(VoterFamily.Imdb, "title|Lalka")
     // one read, asked again on the spot (RetryingHttpFetch): its tries are the host's failures in a row (a timeout is
