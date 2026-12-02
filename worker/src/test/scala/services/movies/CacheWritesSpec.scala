@@ -19,13 +19,6 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     CacheWrites.heldByAnother(None, one) shouldBe None
   }
 
-  "restoresCache" should "take the cache back after a failed or held write only" in {
-    CacheWrites.restoresCache(WriteOutcome.Written) shouldBe false
-    CacheWrites.restoresCache(WriteOutcome.Declined("x")) shouldBe false
-    CacheWrites.restoresCache(WriteOutcome.IdentityHeld) shouldBe true
-    CacheWrites.restoresCache(WriteOutcome.Failed("movies", "upsert", new RuntimeException("down"))) shouldBe true
-  }
-
   "patchable" should "need the storage split and an unchanged TMDB id" in {
     val same = row(); val moved = same.copy(tmdbId = Some(9))
     CacheWrites.patchable(hasScreenings = true, hasSlots = true, same, same) shouldBe true

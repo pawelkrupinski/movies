@@ -19,7 +19,7 @@ import tools.Stoppable
  *
  * EVENT-DRIVEN (2026-10-04; it was a daily walk of the whole cache). The cache hands
  * this class every film it holds as it changes ([[MovieCache.onResident]]) — the identity
- * projection's write, another writer's `put`, a change-stream apply, a rehydrate's load —
+ * projection's write, another writer's `putIfPresent`, a change-stream apply, a rehydrate's load —
  * and, on subscribing, every film it already holds. A film held with no live cinema slot
  * is nominated there and judged on this class's own thread moments later: the write that
  * leaves a film with no cinema is the event.

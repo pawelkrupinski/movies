@@ -81,22 +81,29 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   private def moviesDocuments: Long =
     await(db.getCollection(MovieRepository.Collection).countDocuments().toFuture())
 
-  "a new film whose movies write Mongo refuses" should "be counted, leave the cache, and land on the next identical write" in {
+  private def refuseWrites(): Unit = {
+    await(db.runCommand(Document("collMod" -> MovieRepository.Collection,
+      "validator" -> Filters.exists("__no_movies_write_may_satisfy_this__").toBsonDocument)).toFuture()); ()
+  }
+
+  "an update of a film whose movies write Mongo refuses" should "be counted, rolled back in the cache, and land on the next identical update" in {
+    acceptWrites()
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val key   = cache.keyOf(title, Some(2026))
+    ProjectedRows.write(cache, key, landed) shouldBe WriteOutcome.Written
+    moviesDocuments shouldBe 1L
+    refuseWrites()
 
-    cache.put(key, landed)
+    cache.putIfPresent(key, _.copy(imdbRating = Some(7.5))) shouldBe false
 
-    moviesDocuments shouldBe 0L
-    Recording.failures shouldBe Vector((MovieRepository.Collection, "upsert", "MongoWriteException"))
-    withClue("the row Mongo refused must not stay resident — the next write would diff it as a no-op: ")(
-      cache.get(key) shouldBe None)
+    Recording.failures.map(f => f._1 -> f._3) shouldBe Vector(MovieRepository.Collection -> "MongoWriteException")
+    withClue("the update Mongo refused must not stay resident -- the next one would diff as a no-op: ")(
+      cache.get(key).flatMap(_.imdbRating) shouldBe None)
 
     acceptWrites()
-    cache.put(key, landed)
+    cache.putIfPresent(key, _.copy(imdbRating = Some(7.5))) shouldBe true
 
-    withClue("the identical write must be retried: ")(moviesDocuments shouldBe 1L)
-    repository.findAll().map(_.title) shouldBe Seq(title)
+    withClue("the identical update must be retried: ")(repository.findAll().flatMap(_.record.imdbRating) shouldBe Seq(7.5))
     Recording.failures should have size 1
   }
 

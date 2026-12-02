@@ -17,8 +17,7 @@ import tools.Stoppable
  * effects — callers that want to *trigger* a lookup on miss go through
  * `MovieService` (which owns the worker pool + dedup).
  *
- * What this class OWNS is the way into the resident corpus: the write funnels (`put`'s
- * key gate, `putIfPresent`, the identity projection's writes), the per-title locks and the
+ * What this class OWNS is the way into the resident corpus: the write funnels (`putIfPresent`, the identity projection's writes), the per-title locks and the
  * cache-or-store reads. The Caffeine map, its [[CorpusIndex]] and the store / evict funnels
  * are its [[ResidentCorpus]]'s; hydration and the change-stream mirror are its
  * [[CorpusMirror]]'s, which reaches the corpus only through those funnels.
@@ -53,33 +52,9 @@ class CaffeineMovieCache(
   // The resident corpus — the Caffeine map, its index and the funnels that are the only ways into it ([[ResidentCorpus]]).
   private val resident = new ResidentCorpus(repository, normalizer, clock, stringPool)
   private val writes   = new ResidentWrites(repository, resident, listingIntakeMetrics)
-  import resident.{changed, evict, touch}
+  import resident.{evict, touch}
   private val corpusIndex   = resident.index
   private val residentShape = resident.shape
-
-  // Writes deferred this process's lifetime because the store could not say whether a document
-  // holds their key. Read by the specs: a non-zero value means scrapes are landing against an
-  // unreadable corpus, which is the state that used to silently prune boards.
-  private[services] val skippedUnreadable = new java.util.concurrent.atomic.AtomicLong(0)
-
-  /** The permanent id behind `key`: the one the index holds, else the stored row's, else
-   *  a fresh one for a row this cache is about to create. Ids are never re-derived from
-   *  a key — see [[FilmId]]. */
-  private def idFor(key: CacheKey)(using LatestTitleYear): Option[FilmId] =
-    corpusIndex.idOf(key).orElse(repository.findByKeyChecked(key).fold(
-      answered = row => Some(row.id),
-      absent   = Some(FilmId.fresh(key, corpusIndex.holdsId)),
-      // The store could not say whether a document holds this key. Minting an id
-      // here would write a SECOND document for the key once the store recovers
-      // (a failed read is not "absent") — the caller defers instead.
-      failed   = None))
-
-  private def deferUnreadableWrite(key: CacheKey): WriteOutcome = {
-    logger.warn(s"Deferring write of '${key.cleanTitle}' (${key.year.getOrElse("—")}): the store could not say " +
-      "whether a document already holds the key, and writing would risk a second one.")
-    skippedUnreadable.incrementAndGet()
-    WriteOutcome.Declined("key-unreadable")
-  }
 
   private[services] def idOf(key: CacheKey): Option[FilmId] = corpusIndex.idOf(key)
 
@@ -132,17 +107,6 @@ class CaffeineMovieCache(
     CacheKey(title, year, normalizer)
 
   private[services] def get(key: CacheKey): Option[MovieRecord] = resident.held(key)
-
-  /** Persist a row at `key`, under the film id the key already has (the index's, else the stored
-   *  document's, else a fresh one). Deferred when the store cannot say whether a document holds
-   *  the key, and refused when another film does (`persist`). Which listings are one film is the
-   *  identity projection's to decide ([[writeProjected]]); this write folds nothing. */
-  private[services] def put(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome =
-    idFor(key).fold(deferUnreadableWrite(key)) { id =>
-      val outcome = writes.persist(key, e, id)
-      if (outcome == WriteOutcome.Written) changed(id)
-      outcome
-    }
 
   private[services] def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome = writes.writeProjected(id, key, e)
 

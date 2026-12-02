@@ -1,5 +1,7 @@
 package services.corpus
 
+import services.movies.ProjectedRows
+
 import models.CacheKey
 
 import services.metrics.worker.CorpusMetricsFixtures
@@ -88,7 +90,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
 
     def step(): String = rng.nextInt(12) match {
       case 0 =>
-        next += 1; cache.put(cache.keyOf(s"Film $next", Some(2026)), film(rng, next)); s"put Film $next"
+        next += 1; ProjectedRows.write(cache, cache.keyOf(s"Film $next", Some(2026)), film(rng, next)); s"put Film $next"
       case 1 => anyKey.fold("—") { key =>
           val record = cache.get(key).get
           record.data.keys.filter(Source.cinemaOf(_).isDefined).toSeq.sortBy(_.toString).headOption.fold("—") { source =>
@@ -191,7 +193,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
         services.movies.UnreadableRepositories.failed
     }
     val cache  = cacheOver(unreadable)
-    cache.put(cache.keyOf("Written Since Boot", Some(2026)), ready(Helios, 2, tomorrow))
+    ProjectedRows.write(cache, cache.keyOf("Written Since Boot", Some(2026)), ready(Helios, 2, tomorrow))
     cache.hydrated shouldBe false
     val census = censusOver(cache, registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
     census.seed()

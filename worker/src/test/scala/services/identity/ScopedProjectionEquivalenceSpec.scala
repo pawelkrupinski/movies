@@ -1,5 +1,7 @@
 package services.identity
 
+import services.movies.ProjectedRows
+
 import models.CacheKey
 
 import tools.SpecPool
@@ -301,7 +303,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
                   SourceData(title = Some(title), rawTitle = Some(title), releaseYear = row.movie.releaseYear, director = row.director,
                     filmUrl = row.filmUrl, showtimes = row.showtimes)))
                 val key = CacheKey(s"$title stray $t", row.movie.releaseYear, normalizer)
-                scoped.cache.put(key, stray); whole.cache.put(key, stray)
+                ProjectedRows.write(scoped.cache, key, stray); ProjectedRows.write(whole.cache, key, stray)
             }
           case 7 if rng.nextInt(3) == 0 => scoped = scoped.restarted; whole = whole.restarted
           case 10 if declines && rng.nextInt(3) == 0 =>

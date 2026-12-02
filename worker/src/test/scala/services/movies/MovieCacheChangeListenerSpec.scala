@@ -2,7 +2,7 @@ package services.movies
 
 import models.{CacheKey, FilmId}
 
-import models.{CinemaShowing, Helios, MovieRecord, Multikino, Showtime, SourceData}
+import models.{CinemaShowing, Helios, MovieRecord, Multikino, Showtime, SourceData, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -129,15 +129,17 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     heard.toSeq shouldBe Seq(filmKey -> Some(Some(70)), filmKey -> Some(Some(61)), filmKey -> Some(Some(62)), filmKey -> None)
   }
 
-  it should "hear a write the store refused put back as it was" in {
+  it should "hear an update the store refused put back as it was" in {
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
       slots = Some(new UnwritableSlotsRepository), normalizer = normalizer)
     val cache = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned)
+    // resident as the change stream delivers a film, then updated in a slot the store refuses
+    cache.mirroring.applyUpsert(StoredMovieRecord("Listener", Some(2026), film, id, Some("listener|2026")), FilmWriteFence.Unfenced)
     val heard = scala.collection.mutable.ListBuffer.empty[Option[MovieRecord]]
-    cache.onResident((_, film) => heard += film.map(_.record))
-    cache.put(filmKey, film).failed shouldBe true
-    cache.get(filmKey) shouldBe None                                  // rolled back
-    heard.toSeq.map(_.isDefined) shouldBe Seq(true, false)            // held, then gone again
+    cache.onResident((_, held) => heard += held.map(_.record))
+    cache.putIfPresent(filmKey, row => row.copy(data = row.data + slot(models.KinoApollo, 1))) shouldBe false
+    cache.get(filmKey) shouldBe Some(film)                            // rolled back to the row as it was
+    heard.toSeq.map(_.map(_.data.size)) shouldBe Seq(Some(2), Some(3), Some(2))   // held, updated, put back
   }
 
   // A listener runs inside the write's own lock: one that throws must not fail a write already made.

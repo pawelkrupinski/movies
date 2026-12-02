@@ -108,7 +108,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val husk = mkRecord("tt9", Map(Helios -> huskSlot))
     val (repository, _) = splitRepository(Seq(("Husk", Some(2025), husk)))
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    cache.put(cache.keyOf("Husk", Some(2025)), husk)
+    ProjectedRows.write(cache, cache.keyOf("Husk", Some(2025)), husk)
 
     new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 1
     cache.get(cache.keyOf("Husk", Some(2025))) shouldBe empty
@@ -121,7 +121,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val showing = mkRecord("tt10", Map(Helios -> untitledButShowing))
     val (repository, _) = splitRepository(Seq(("Showing", Some(2025), showing)))
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    cache.put(cache.keyOf("Showing", Some(2025)), showing)
+    ProjectedRows.write(cache, cache.keyOf("Showing", Some(2025)), showing)
 
     new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened() shouldBe 0
     cache.get(cache.keyOf("Showing", Some(2025))) should not be empty

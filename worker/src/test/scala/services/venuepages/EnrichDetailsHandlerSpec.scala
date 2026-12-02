@@ -1,5 +1,7 @@
 package services.venuepages
 
+import services.movies.ProjectedRows
+
 import services.tasks.{DueWindow, EnqueueResult, HandlerOutcome, InMemoryTaskQueue, Task}
 import services.tasktypes.TaskType
 
@@ -108,7 +110,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val cache     = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     // Seed the base "Dune" row directly (bypassing repo title-re-derivation) with only
     // the decorated KinoApollo slot, as the fold would leave it.
-    cache.put(cache.keyOf("Dune", None), MovieRecord(data = Map(decorated -> SourceData(
+    ProjectedRows.write(cache, cache.keyOf("Dune", None), MovieRecord(data = Map(decorated -> SourceData(
       title = Some("Kino Konesera: Dune"),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book")))))))
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
@@ -134,7 +136,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     def slot(t: String) = SourceData(title = Some(t),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    cache.put(cache.keyOf("Ojczyzna", None),
+    ProjectedRows.write(cache, cache.keyOf("Ojczyzna", None),
       MovieRecord(data = Map(a -> slot("Pora dla seniora: Ojczyzna"), b -> slot("Za drzwiami: Ojczyzna"), c -> slot("Ojczyzna przedpremierowo"))))
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(director = Seq("Jan Komasa"))))
     val h = EnrichDetailsHandlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned), noBus, dueWindow, clock = specClock, enrichmentLanguage = polish)
@@ -161,7 +163,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
       runtimeMinutes = Some(runtime), showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 11, 0), Some("https://book"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val key   = cache.keyOf("Rozważna i romantyczna", Some(2026))
-    cache.put(key, MovieRecord(data = Map(
+    ProjectedRows.write(cache, key, MovieRecord(data = Map(
       parents -> slot("Rozważna i romantyczna | Kino dla rodzica", "http://ref", 112),
       tea     -> slot("Rozważna i romantyczna | Kino przy herbatce", "http://tea", 131))))
     val fresh    = new InMemoryFreshnessStore
@@ -642,8 +644,8 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val showing = titleNormalizer.slotKey(KinoApollo, "Lalka")
     val bare    = models.CacheKey.stored("Lalka", "lalka|")
     val second  = models.CacheKey.stored("Lalka", "lalka~1164|")
-    cache.put(bare, MovieRecord(data = Map(titleNormalizer.slotKey(CinemaCityKinepolis, "Lalka") -> SourceData(title = Some("Lalka")))))
-    cache.put(second, MovieRecord(data = Map(showing -> SourceData(title = Some("Lalka"), filmUrl = Some("http://ref"),
+    ProjectedRows.write(cache, bare, MovieRecord(data = Map(titleNormalizer.slotKey(CinemaCityKinepolis, "Lalka") -> SourceData(title = Some("Lalka")))))
+    ProjectedRows.write(cache, second, MovieRecord(data = Map(showing -> SourceData(title = Some("Lalka"), filmUrl = Some("http://ref"),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book")))))))
     val page = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(runtimeMinutes = Some(170))))
     val task = Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.pageDedupKey("kino-apollo", "http://ref"),

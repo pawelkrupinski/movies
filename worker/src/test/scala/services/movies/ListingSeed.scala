@@ -1,6 +1,5 @@
 package services.movies
 
-import tools.SpecClock.given
 import models.{Cinema, CinemaMovie, CinemaShowing, KinoApollo, Movie, MovieRecord, Showtime}
 
 import java.time.LocalDateTime
@@ -15,7 +14,7 @@ object ListingSeed {
     movies.foreach { cm =>
       val key   = cache.keyOf(cm.movie.title, cm.movie.releaseYear)
       val prior = cache.get(key).getOrElse(MovieRecord())
-      cache.put(key, prior.copy(data = prior.data +
+      ProjectedRows.write(cache, key, prior.copy(data = prior.data +
         (cache.normalizer.slotKey(cinema, cm.movie.title) -> slots.build(cm, cm.movie.title, None))))
     }
   }

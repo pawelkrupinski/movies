@@ -1,5 +1,7 @@
 package services.venuepages
 
+import services.movies.ProjectedRows
+
 import models.CacheKey
 
 import services.tasks.{ClaimedEnqueueReaper, DueWindow, Enqueued, FailingEnqueueTaskQueue, HandlerOutcome, InMemoryTaskQueue, TaskProducer, TaskState}
@@ -181,7 +183,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
   it should "ask one page per venue and film by default, and every page a venue slot names per page" in {
     def cacheWithTwoPages = {
       val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-      cache.put(cache.keyOf("Dune", None), MovieRecord(data = Map(
+      ProjectedRows.write(cache, cache.keyOf("Dune", None), MovieRecord(data = Map(
         CinemaShowing(KinoApollo, "dune")         -> SourceData(title = Some("Dune"), filmUrl = Some("http://ref/dune")),
         CinemaShowing(KinoApollo, "dunesingalong") -> SourceData(title = Some("Dune sing-along"), filmUrl = Some("http://ref/dune-sing-along")))))
       cache

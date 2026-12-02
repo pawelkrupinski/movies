@@ -13,7 +13,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
 
   /** Apply one out-of-band upsert from the change stream to the in-memory cache.
    *  Mirrors a single row of `rehydrate` — a direct `positive.put`, bypassing
-   *  the identity-gate `put` (Mongo is already the source of truth here, no
+   *  the write path (Mongo is already the source of truth here, no
    *  re-folding needed).
    *
    *  …unless this cache has written the film since the stream re-read it (`mark`, see

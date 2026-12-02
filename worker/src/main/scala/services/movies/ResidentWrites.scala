@@ -10,39 +10,6 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
                                            listingIntakeMetrics: ListingIntakeMetrics) extends Logging {
   import resident.{announce, changed, evict, store, touch}
 
-  /** Persist a row at `key` under `id`: refused when another film holds the key, rolled back when the write failed or was held. */
-  def persist(key: CacheKey, e: MovieRecord, id: FilmId): WriteOutcome = CacheWrites.heldByAnother(resident.index.idOf(key), id) match {
-    case Some(holder) =>
-      // A DIFFERENT film already answers to this key: two films sharing a title and a
-      // year. Writing would put a second document under one key and drop the holder out
-      // of the cache — the property spec's first find. The row stays where it is instead.
-      logger.warn(s"Refusing to write '${key.cleanTitle}' (${key.year.getOrElse("—")}) as $id: another film " +
-        s"($holder) holds that key. The row keeps its current key.")
-      WriteOutcome.Declined("key-held-by-another-film")
-    case None => repository.writeFence.writing(id) {
-      val clean  = ResidentRecords.withoutZeroRatings(e)
-      val prior  = resident.held(key)
-      val cached = resident.shape.replacing(prior, clean)
-      store(key, cached, id)
-      // `clean` may carry stripped slots (folds/canonicalize read from the stripped cache);
-      // `upsert` re-stitches those from the film's screenings so a full write never deletes them.
-      val outcome = repository.upsert(id, key, clean)
-      // A write that FAILED -- or that `movies` DECLINED because another document holds the key or tmdbId, which writes nothing
-      // just the same -- leaves the cache as it was before it. Kept, the unwritten row made every later identical scrape diff
-      // as a no-op (`putIfPresent`'s write guard compares against it), so the write was never retried: on 2026-09-24 a codec bug
-      // failed 34 upserts over ~6h and two new films never reached the site until a restart. Rolled back, the next scrape finds
-      // the row as Mongo has it -- absent for a new film, so it `put`s again -- and retries (a held identity is usually a merge's
-      // losers, gone by then). Only if the entry is still the one written here: a concurrent writer or an eviction may have
-      // replaced it since. A failure itself is logged and counted by the repository.
-      if (CacheWrites.restoresCache(outcome)) {
-        prior.fold(resident.unstore(key, cached))(resident.restore(key, cached, _, id))
-        announce(key)
-      }
-      touch()
-      outcome
-    }
-  }
-
   /** Write the identity projection's row at `key` under `id`, the film's earlier key evicted when it moved. */
   def writeProjected(id: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
     CacheWrites.heldByAnother(resident.index.idOf(key), id).fold(

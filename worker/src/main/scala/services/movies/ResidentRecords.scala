@@ -55,7 +55,7 @@ private[movies] object ResidentRecords {
   // votes yet, IMDb GraphQL for a brand-new entry. Zero isn't a real rating;
   // persisting it would render a misleading "0/10" badge. Squash to None at
   // the single write boundary so neither Caffeine nor Mongo holds the
-  // phantom score. Applied to every write (`persist` and `putIfPresent`, which
+  // phantom score. Applied to every write (`writeProjected` and `putIfPresent`, which
   // `putSlotsIfPresent` defers to for a row carrying one), so any future caller
   // automatically inherits the rule.
   def withoutZeroRatings(e: MovieRecord): MovieRecord = e.copy(

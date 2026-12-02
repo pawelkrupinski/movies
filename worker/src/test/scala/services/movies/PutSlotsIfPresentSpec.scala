@@ -30,7 +30,7 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
 
   "putSlotsIfPresent" should "leave the store and the cache exactly where putIfPresent of the same slot does" in {
     val (slotWise, recordWise) = (new Side, new Side)
-    Seq(slotWise, recordWise).foreach(_.cache.put(filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
+    Seq(slotWise, recordWise).foreach(w => ProjectedRows.write(w.cache, filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
       (KinoMuza: Source) -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(1)))))))
     val writes: Seq[(Source, SourceData)] = Seq(
       normalizer.slotKey(Multikino, "Slot Film") -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(2))),
@@ -52,7 +52,7 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
   it should "write several slots at once, each from what it held, exactly as putIfPresent of the same update does" in {
     val (slotWise, recordWise) = (new Side, new Side)
     val multikino = normalizer.slotKey(Multikino, "Slot Film")
-    Seq(slotWise, recordWise).foreach(_.cache.put(filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
+    Seq(slotWise, recordWise).foreach(w => ProjectedRows.write(w.cache, filmKey, MovieRecord(imdbRating = Some(7.5), data = Map[Source, SourceData](
       (KinoMuza: Source) -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(1))),
       multikino -> SourceData(title = Some("Slot Film"), showtimes = Seq(at(2))),
       (Helios: Source) -> SourceData(title = Some("Slot Film"), synopsis = Some("untouched"), showtimes = Seq(at(3)))))))

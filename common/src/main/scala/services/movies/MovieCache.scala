@@ -84,7 +84,6 @@ trait MovieCache extends MovieCacheReader {
   def hydrated: Boolean
 
   // ── Internal write surface (services.* only) ─────────────────────────────
-  private[services] def put(key: CacheKey, e: MovieRecord)(using LatestTitleYear): WriteOutcome
   /** The identity projection's write (docs/design/identity-resolver.md §8, phase 5): film `id` AS
    *  the resolver made it, stored under `key`. No identity gate — no tmdbId or imdbId fold — because
    *  the projection, not the write, decides identity; the store's unique `key` and `tmdbId` indexes
