@@ -142,6 +142,15 @@ class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
     sourceUrls("Nowe Kino Warszawa") shouldBe "http://bilety.mck-gostynin.pl"
   }
 
+  it should "reach Kino Grażyna over plain HTTP, whose TLS certificate expired 2026-12-01" in {
+    // The same shape once more: the venue's Let's Encrypt leaf (YE2) for
+    // bilety.kinostrzelin.pl was not renewed and expired on 2026-12-01 08:38 UTC; the
+    // venue went onto the Filmweb fallback 13 minutes later. Plain HTTP serves the
+    // MSI month page (12 December titles) with no redirect, so the catalog reads it
+    // there. Pinned because the scheme IS the fix.
+    sourceUrls("Kino Grażyna") shouldBe "http://bilety.kinostrzelin.pl"
+  }
+
   it should "omit a venue whose scraper has no stable public page (Multikino is slug-only)" in {
     // MultikinoClient stores only the 4-digit id, which maps to no public URL.
     sourceUrls.get("Multikino Stary Browar") shouldBe None

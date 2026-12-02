@@ -84,7 +84,7 @@ object DolnoslaskieVenues {
       bilety24("https://www.bilety24.pl/kino/organizator/kino-odra-1601", KinoOdraBrzegDolny),   // Brzeg Dolny
       bilety24("https://www.bilety24.pl/kino/organizator/centrum-sztuki-w-olawie-1498", KinoOdraOlawa),   // Oława
       msi(GoKinoOlawa, "https://olawa.gokino.pl"),   // Oława
-      msi(KinoGrazyna, "https://bilety.kinostrzelin.pl"),   // Strzelin
+      msi(KinoGrazyna, "http://bilety.kinostrzelin.pl"),   // Strzelin
       bilety24("https://www.bilety24.pl/kino/organizator/kino-polonia-1090", KinoPoloniaTrzebnica),   // Trzebnica
       bilety24("https://www.bilety24.pl/kino/organizator/miejski-osrodek-kultury-i-sztuki-w-olesnicy-1193", KinoMOKiSOlesnica),   // Oleśnica
     )
