@@ -183,7 +183,6 @@ volatile-use	worker/src/test/scala/tools/MemoLookupsSpec.scala	1
 sleep-use	base/src/main/scala/tools/Sleep.scala	1
 sleep-use	testkit/src/main/scala/tools/Eventually.scala	2
 sleep-use	testkit/src/main/scala/tools/ExecutorProbes.scala	1
-sleep-use	worker/src/main/scala/diagnostics/FilmwebDiff.scala	1
 thread-new	base/src/test/scala/tools/StopwatchSpec.scala	1
 thread-new	common/src/main/scala/services/UptimeMonitor.scala	1
 thread-new	common/src/main/scala/tools/DaemonExecutors.scala	1

@@ -10,20 +10,30 @@ import scala.concurrent.duration.*
 /** A scheduler's tick hands out each turn: a waiter waits for the tick, never for time it sleeps through. */
 class TurnsSpec extends AnyFlatSpec with Matchers {
 
+  /** `body` started on a thread of its own: that thread, and a latch it counts down once `body` returned. */
+  private def started(body: => Unit): (Thread, java.util.concurrent.CountDownLatch) = {
+    val thread = new java.util.concurrent.CompletableFuture[Thread]
+    val done   = new java.util.concurrent.CountDownLatch(1)
+    DedicatedThreads.execute { () => thread.complete(Thread.currentThread()); body; done.countDown() }
+    (thread.get(SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS), done)
+  }
+
+  /** Until `thread` waits (on its turn) or has ended. */
   private def parkedOnTurn(thread: Thread): Unit =
     while (thread.isAlive && thread.getState != Thread.State.WAITING) Thread.onSpinWait()
+
+  private def returned(done: java.util.concurrent.CountDownLatch): Boolean =
+    done.await(SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
 
   "Scheduled turns" should "hand a waiting caller its turn on the pace's tick, and none before" in {
     val scheduler = new ManualScheduler(new MutableClock(Instant.EPOCH))
     val turns     = Turns.scheduled(scheduler)(10.seconds)
-    val passed    = new java.util.concurrent.CountDownLatch(1)
-    val waiter    = new Thread(() => { turns.await(); passed.countDown() })
-    waiter.start(); parkedOnTurn(waiter)
+    val (waiter, passed) = started(turns.await())
+    parkedOnTurn(waiter)
     scheduler.advance(java.time.Duration.ofMillis(9999))
     passed.getCount shouldBe 1                        // a millisecond short of the pace: still waiting
     scheduler.advance(java.time.Duration.ofMillis(1))
-    waiter.join()                                     // the tick handed it its turn
-    passed.getCount shouldBe 0
+    returned(passed) shouldBe true                    // the tick handed it its turn
   }
 
   it should "hold at most one turn for a caller not yet waiting, so a run that fell behind is not let through in a burst" in {
@@ -31,11 +41,11 @@ class TurnsSpec extends AnyFlatSpec with Matchers {
     val turns     = Turns.scheduled(scheduler)(1.second)
     scheduler.advance(java.time.Duration.ofSeconds(5))   // five ticks, nobody waiting
     turns.await()                                         // the one turn held
-    val second = new Thread(() => turns.await())
-    second.start(); parkedOnTurn(second)
-    second.getState shouldBe Thread.State.WAITING         // the other four were never banked
+    val (second, passed) = started(turns.await())
+    parkedOnTurn(second)
+    passed.getCount shouldBe 1                            // the other four were never banked
     scheduler.advance(java.time.Duration.ofSeconds(1))
-    second.join()
+    returned(passed) shouldBe true
   }
 
   it should "stop ticking once closed" in {
