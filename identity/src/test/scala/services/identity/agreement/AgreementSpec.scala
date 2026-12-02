@@ -21,7 +21,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
   private val klondike1932 = film("Klondike", 1932, "Phil Rosen", 68)
 
   private def picks(listings: Seq[Listing], families: Seq[FamilyAnswers]): Seq[FamilyVerdict] =
-    families.flatMap(answers => new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, answers, NoVenueDetails).answered)
+    families.flatMap(answers => new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, FamilyResolveKeys.Source(answers, NoVenueDetails)).answered)
 
   "Three families each identifying the listing" should "agree on the film, by cross-id or by its facts" in {
     val bare = Seq(listing(KinoMuza, "Klondike", year = Some(2022)))
@@ -485,6 +485,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       .map(f => FamilyTook(FamilyPick(f, "1", season))), modelVote = Some(season)) shouldBe None
   }
 
+  /** `ask` of a family's lookups over `answers` (no venue page), each answer it reads read of them once, in rounds. */
+  private def asking(answers: FamilyAnswers, titles: Seq[String])(ask: FamilyLookups => Unit): Unit =
+    FamilyResolveKeys.resolved(FamilyResolveKeys.Source(answers, NoVenueDetails))(held => ask(new FamilyLookups(held, titles)))
+
   "A family's questions" should "fetch a hit's record only if its search ranked it first or its title shares a word, and at most six" in {
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
     val hits  = Seq(SourceHit("a", "Something Else", None, None), SourceHit("b", "Klondike Gold", None, None),
@@ -496,24 +500,26 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       def directedBy(name: String) = Answer.Known(Nil)
       def record(id: String)       = { asked += id; Answer.Known(None) }
     }
-    val lookups = new FamilyLookups(family, NoVenueDetails, Seq("Klondike"))
-    val numbered = lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Klondike")).answered.get
-    numbered.foreach(hit => lookups.film(hit.tmdbId))
+    asking(family, Seq("Klondike")) { lookups =>
+      val numbered = lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Klondike")).answered.get
+      numbered.foreach(hit => lookups.film(hit.tmdbId))
+    }
     asked.toSeq shouldBe Seq("a", "b", "d", "k1", "k2")   // first (any title), a shared word, no title to judge; then the cap of 6
   }
 
   it should "search no director on a family whose director searches never decided a take, nor a non-Latin title on an English-only one" in {
     val searched = scala.collection.mutable.ArrayBuffer.empty[String]
-    def counting(of: VoterFamily) = new FamilyLookups(new FamilyAnswers {
+    def counting(of: VoterFamily) = new FamilyAnswers {
       val family: VoterFamily = of
       def titled(text: String)     = { searched += s"${of.label} title $text"; Answer.Known(Nil) }
       def directedBy(name: String) = { searched += s"${of.label} director $name"; Answer.Known(Nil) }
       def record(id: String)       = Answer.Known(None)
-    }, NoVenueDetails)
+    }
     Seq(VoterFamily.RottenTomatoes, VoterFamily.Metacritic, VoterFamily.Filmweb, VoterFamily.Imdb).foreach { family =>
-      val lookups = counting(family)
-      lookups.candidates(services.identity.vocabulary.CandidateQuery.Director("Andrzej Wajda"))
-      lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Сталкер"))
+      asking(counting(family), Nil) { lookups =>
+        lookups.candidates(services.identity.vocabulary.CandidateQuery.Director("Andrzej Wajda"))
+        lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Сталкер"))
+      }
     }
     searched.toSeq shouldBe Seq("filmweb title Сталкер", "imdb director Andrzej Wajda", "imdb title Сталкер")
   }
@@ -529,7 +535,7 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       def directedBy(name: String) = { asked += s"director|$name"; held.directedBy(name) }
       def record(id: String)       = held.record(id)
     }
-    val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, counted, NoVenueDetails)
+    val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(counted, NoVenueDetails))
     verdict.answered.map(_.pick) shouldBe Some(None)
     asked.groupBy(identity).collect { case (question, times) if times.size > 1 => question } shouldBe empty
   }
@@ -542,16 +548,16 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val film444 = film("444", 2026, "Aleksandr Petrov", 90)
     val bare = listing(KinoMuza, "Der Film 444 und ein Treffen mit dem Protagonisten und dem Autor").copy(originalTitle = Some("444"))
     val fed  = bare.copy(catalogueIds = Seq(services.identity.vocabulary.CatalogueId("cineamo", "1669788m")))
-    def chosen(of: Listing) = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(Seq(of), new HeldFamilyAnswers(VoterFamily.Imdb,
+    def chosen(of: Listing) = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(Seq(of), FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb,
       Map("tt33394780" -> SourceRecord(film444, Map("imdb" -> "tt33394780")))),
-      NoVenueDetails).answered.map(verdict => verdict.pick.map(_.record.film).orElse(verdict.leaning.map(_.film)))
+      NoVenueDetails)).answered.map(verdict => verdict.pick.map(_.record.film).orElse(verdict.leaning.map(_.film)))
     chosen(bare) shouldBe Some(Some(film444))
     chosen(fed) shouldBe chosen(bare)
   }
 
   "A family whose questions are not answered yet" should "pick nothing yet — a gap, not a verdict" in {
     val bare = Seq(listing(KinoMuza, "Klondike"))
-    new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoVenueDetails) shouldBe Answer.Unknown
+    new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoVenueDetails)) shouldBe Answer.Unknown
   }
 
   "Two records of one film in two languages" should "be the same film by director, year and a shared title word" in {

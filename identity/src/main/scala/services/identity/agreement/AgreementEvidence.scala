@@ -206,7 +206,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def staleOf(read: Dependency): Option[Question] = staleOf(read, answers)
 
   /** The families' verdicts the last applies resolved, each handed back while all it read reads alike ([[FamilyVerdicts]]). */
-  val familyVerdicts = new FamilyVerdicts(venues, normalizer, calibrations)
+  val familyVerdicts = FamilyVerdicts.over(venues, normalizer, calibrations)
   /** The apply ends: the families' verdicts it did not read again dropped ([[FamilyVerdicts.applied]]). */
   def applied(): Unit = familyVerdicts.applied()
 
@@ -289,16 +289,7 @@ private[agreement] object AgreementEvidence {
     new RecordingAnswers(answers, {
       case event @ ReadEvent.FamilyAnswered(question, answer) =>
         alsoOnRead(event)
-        noted(answers, question, Dependency.digest(answer), answer == Answer.Unknown, asked, reads)
+        FamilyVerdicts.noted(answers, question, Dependency.digest(answer), answer == Answer.Unknown, asked, reads)
       case event => alsoOnRead(event)
     })
-
-  /** A family's answer to `question` read, as its digest and whether it was a gap: in the receipt `reads` — answered or
-   *  not, so an answer filed where none was reads the verdict again as one that moved does — and among the questions
-   *  `asked` when a gap, or read and stale (asked again). */
-  private[agreement] def noted(answers: FamilyAnswers, question: String, digest: Long, unknown: Boolean, asked: mutable.Set[Question],
-                               reads: mutable.Map[Dependency, Long]): Unit = {
-    reads(Dependency.Answer(Question.Family(answers.family, question))) = digest
-    if (unknown || !answers.fresh(question)) asked += Question.Family(answers.family, question)
-  }
 }

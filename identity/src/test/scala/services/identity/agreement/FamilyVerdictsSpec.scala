@@ -31,12 +31,12 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     override def fresh(question: String): Boolean        = now.fresh(question)
   }
 
-  private def verdicts = new FamilyVerdicts(NoVenueDetails, normalizer, Map(VoterFamily.Imdb -> IdentityCalibration.resolver))
+  private def verdicts = FamilyVerdicts.over(NoVenueDetails, normalizer, Map(VoterFamily.Imdb -> IdentityCalibration.resolver))
 
   /** The verdict, its receipt and its gaps, resolved afresh. */
   private def afresh(listings: Seq[Listing], answers: FamilyAnswers) = {
     val (asked, reads) = (mutable.Set.empty[Question], mutable.Map.empty[services.identity.vocabulary.Dependency, Long])
-    (new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, AgreementEvidence.recording(answers, asked, reads), NoVenueDetails), asked.toSet, reads.toMap)
+    (new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(listings, FamilyResolveKeys.Source(AgreementEvidence.recording(answers, asked, reads), NoVenueDetails)), asked.toSet, reads.toMap)
   }
   private def through(kept: FamilyVerdicts, listings: Seq[Listing], answers: FamilyAnswers) = {
     val (asked, reads) = (mutable.Set.empty[Question], mutable.Map.empty[services.identity.vocabulary.Dependency, Long])
@@ -122,5 +122,20 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     (0 to FamilyVerdicts.KeptApplies).foreach(_ => kept.applied())
     through(kept, bare, held) shouldBe afresh(bare, held)
     (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+  }
+
+  "A family's resolve" should "be decided over the answers it holds, each of its candidate rounds read whole, each answer once" in {
+    val read   = mutable.ArrayBuffer.empty[HeldAnswers.Key[?]]
+    val rounds = mutable.ArrayBuffer.empty[Seq[HeldAnswers.Key[?]]]
+    val identification = new FamilyIdentification(normalizer, IdentityCalibration.resolver)
+    val (verdict, holding) = HeldAnswers.holding[FamilyResolveKeys.ResolveKey[?], Answer[FamilyVerdict]] { key => read += key; key.readFrom(FamilyResolveKeys.Source(held, NoVenueDetails)) } { now =>
+      try identification.decided(bare, new FamilyResolveKeys.Held(held.family, now))
+      catch { case unheld: HeldAnswers.Unheld => rounds += unheld.keys; throw unheld }
+    }
+    verdict shouldBe identification.verdict(bare, FamilyResolveKeys.Source(held, NoVenueDetails))
+    verdict.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
+    rounds.map(_.map(_.getClass.getSimpleName).distinct).toSeq shouldBe Seq(Seq("HasPage"), Seq("Titled"), Seq("Record"))
+    read.toSeq shouldBe rounds.flatten.toSeq
+    holding.keySet shouldBe read.toSet
   }
 }

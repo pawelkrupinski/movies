@@ -89,7 +89,7 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
     reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
     // the decision itself reads no source: over answers not read yet, it ends the round at the first it meets
     val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[FamilyKeys.FamilyKey[?], Answer[Option[SourceRecord]]](
-      key => throw HeldAnswers.Unheld(key))(held => VenueListings.listed(listings, new FamilyKeys.Held(VoterFamily.Filmweb, held)))
-    unread.key shouldBe FamilyKeys.Programme(VoterFamily.Filmweb, KinoMuza.displayName)
+      key => throw HeldAnswers.Unheld(Seq(key)))(held => VenueListings.listed(listings, new FamilyKeys.Held(VoterFamily.Filmweb, held)))
+    unread.keys shouldBe Seq(FamilyKeys.Programme(VoterFamily.Filmweb, KinoMuza.displayName))
   }
 }

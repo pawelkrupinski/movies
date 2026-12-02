@@ -56,12 +56,22 @@ fresh-read budget) -- return what they change as a value (`ClusterVerdicts.Chang
 the budgets and the validation's turn read as values before deciding and spent by the orchestrator after; their keys
 (`VerdictKey`, `CorrectionKey`, read of `VerdictSource` and `CorrectionSource`) include the index's check of a kept receipt and the inline asks, each a reading
 made once however many rounds the decision takes, so no round checks a receipt, files a shadow's finding or asks inline
-twice. Eight `mixed` rows fell. What is left: (1) the families' verdicts and the fill are still read whole as keys of
-their own (`ResolveKeys.Families`, `Fill`; `CorrectionKeys.ReadAfresh`) -- they fall with (2) and (4); (2) TMDB's and the venues' reads through `AgreementEvidence`'s noting lookups
-(`CorrectionRecords`, `VenueText`, `FillTake`, `AgreementCandidates.candidatesOf`), which need keys read through the
-noting lookups so the receipts stay as they are; (3) the posters (`posterRead`, `posterDistances`, `PosterCorrection`);
-(4) the families' own resolves (`FamilyVerdicts`, `FamilyIdentification`, `FamilyLookups.candidates`), which run the
-resolver over a family's answers and need its candidate rounds over a `HeldAnswers`-backed snapshot. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+twice. Eight `mixed` rows fell. Its third step (2026-12-02): a family's own resolve (`FamilyIdentification.decided`) is
+decided over its held answers (`FamilyResolveKeys.resolved`): `FamilyLookups` reads a `FamilyResolveKeys.Held` -- the
+family's searches (`Titled`, `Directed`) and records, and the venues' pages and their presence (`HasPage`, `Page`) -- and holds each of the
+resolver's candidate rounds whole before it is asked (`HeldAnswers.hold`: a round not held is read in one, so a resolve
+takes four rounds, not one a question). What it ends holding is its receipt: `FamilyVerdicts` keeps a verdict by those
+keys (`Read`, the key read again to check it), and notes them as reading them afresh did (`FamilyVerdicts.noted`); the
+recording wrappers and the question strings' parse there are gone. Two `mixed` rows fell (`FamilyIdentification.verdict`, `FamilyLookups.candidates`).
+What is left: (1) the cluster's families and fill are still read as whole keys of their own (`ResolveKeys.Families`,
+`Fill`; `CorrectionKeys.ReadAfresh`): the families' verdicts through `FamilyVerdicts`' cache (its `verdict`, the kept
+verdict's check, stays the orchestrator's read), the fill through (2); (2) TMDB's and the venues' reads through
+`AgreementEvidence`'s noting lookups (`CorrectionRecords`, `VenueText`, `FillTake.filledOf` via `tmdbNodesOf`,
+`AgreementCandidates.candidatesOf`): the same shape as the families' resolves -- a held TMDB lookups over keys of a
+search, a record's aspect and a page, its rounds held whole -- read by the orchestrator through the noting lookups while
+the receipt is set, so the receipts stay as they are; (3) the posters (`posterRead`, `posterDistances`,
+`PosterCorrection`); (4) the family corrections over the families' verdicts (`FamilyCorrection.decided`,
+`familiesAgainst`, `pickedFilm`), which fall once their verdicts are keys of the correction's rounds. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence

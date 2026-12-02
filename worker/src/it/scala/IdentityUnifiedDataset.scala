@@ -1,6 +1,6 @@
 package integration
 
-import services.identity.agreement.{FamilyAnswers, FamilyIdentification, UnifiedEvidence}
+import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyResolveKeys, UnifiedEvidence}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
@@ -168,7 +168,7 @@ object IdentityUnifiedDataset {
         val nodes    = model.members.flatMap(nodeOf.get).distinctBy(_.keys)
         if (nodes.isEmpty) count("no-nodes")
         val verdicts = answers.flatMap { case (family, familyAnswers) =>
-          new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, familyAnswers, venues).answered
+          new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(familyAnswers, venues)).answered
         }
         if (verdicts.nonEmpty) count("with-families")
         val distances = posterDistances(listings, nodes, verdicts)

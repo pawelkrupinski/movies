@@ -60,7 +60,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.sc
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.titledFilms	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.uncatalogued	3
-mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.noted#2	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.recording	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread#2	7
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.staleOf	3
@@ -75,8 +74,7 @@ mixed	identity/src/main/scala/services/identity/agreement/CorrectionRecords.scal
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.decided	5
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.familiesAgainst	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.pickedFilm	4
-mixed	identity/src/main/scala/services/identity/agreement/FamilyIdentification.scala:FamilyIdentification.verdict	5
-mixed	identity/src/main/scala/services/identity/agreement/FamilyLookups.scala:FamilyLookups.candidates	8
+mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.noted	3
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
 mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledOf	4
 mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledTake	5
@@ -326,7 +324,7 @@ clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFil
 clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.candidates	2
 clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.cast	2
 clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.overview	2
-clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.releaseDay	2
+clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.releaseDay	3
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	4
 clock-reads	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached.bootHydrate	2

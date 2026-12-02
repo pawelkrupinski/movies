@@ -1652,6 +1652,7 @@ services.identity.agreement.FamilyIdentification	collaborator
 services.identity.agreement.FamilyKeys	data
 services.identity.agreement.FamilyLookups	collaborator
 services.identity.agreement.FamilyPick	data
+services.identity.agreement.FamilyResolveKeys	collaborator
 services.identity.agreement.FamilyVerdict	data
 services.identity.agreement.FamilyVerdicts	collaborator
 services.identity.agreement.FillTake	collaborator
