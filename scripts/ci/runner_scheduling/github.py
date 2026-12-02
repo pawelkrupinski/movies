@@ -13,6 +13,9 @@ from .model import Config
 # every run status but completed: a run holding its workflow's concurrency slot may be listed `pending` while its jobs
 # are queued (Landing check build cache #936, 2026-11-28: read as queued and in progress only, it got no runner for 2 h)
 OPEN_RUN_STATUSES = ("queued", "in_progress", "pending", "waiting", "requested")
+# the status-filtered listings come from an index that LAGS (2026-12-02: over an hour, every check (rest) waited ~80 min
+# for a runner); the unfiltered newest page is current, so its runs not completed are read too
+OPEN_RUN_LISTINGS = tuple(f"status={s}&" for s in OPEN_RUN_STATUSES) + ("",)
 TOKEN_SECONDS = 45 * 60  # an installation token lives an hour: minted again after this
 
 
@@ -76,9 +79,10 @@ class GitHub:
         run read once."""
         jobs: List[Dict[str, Any]] = []
         seen: Set[int] = set()
-        for status in OPEN_RUN_STATUSES:
-            runs = self.request("GET", f"/repos/{self.cfg.repo}/actions/runs?status={status}&per_page=100") or {}
-            for run in [r for r in runs.get("workflow_runs", []) if r["id"] not in seen]:
+        for listing in OPEN_RUN_LISTINGS:
+            runs = self.request("GET", f"/repos/{self.cfg.repo}/actions/runs?{listing}per_page=100") or {}
+            for run in [r for r in runs.get("workflow_runs", [])
+                        if r["id"] not in seen and r.get("status") != "completed"]:
                 seen.add(run["id"])
                 page = self.request("GET", f"/repos/{self.cfg.repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
                 jobs += [j for j in (page or {}).get("jobs", []) if j.get("status") == "queued"]

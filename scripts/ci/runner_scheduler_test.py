@@ -1186,6 +1186,31 @@ class PendingRunTest(unittest.TestCase):
         self.assertEqual(len(github.queued_jobs()), 1)
 
 
+class LaggingStatusIndexTest(unittest.TestCase):
+    """GitHub's status-filtered run index LAGS (2026-12-02: over an hour; precommit-check run 46941158168, queued at
+    18:31, was in no `status=` listing at 18:34 while the unfiltered newest page named it): every check (rest) of the
+    afternoon waited ~80 min for a runner, and agentctl re-queued movies-ratchet-unify 4 times. The unfiltered newest
+    page is current: an open run there is read too."""
+
+    def test_a_run_only_the_unfiltered_listing_names_gets_its_queued_job_read(self):
+        waiting = check_job(46941158168, "2026-12-02T18:31:18Z")
+        github = ListedJobs([waiting])
+        github.request = lambda method, path, body=None: (
+            {"jobs": github.jobs} if "/jobs" in path else
+            {"workflow_runs": []} if "status=" in path else
+            {"workflow_runs": [{"id": 46941158168, "status": "queued"}, {"id": 7, "status": "completed"}]})
+        self.assertEqual(github.queued_jobs(), [waiting])
+
+    def test_a_completed_run_of_the_unfiltered_listing_is_not_read(self):
+        paths = []
+        github = ListedJobs([])
+        github.request = lambda method, path, body=None: (
+            paths.append(path) or ({"jobs": []} if "/jobs" in path else
+                                   {"workflow_runs": [] if "status=" in path else [{"id": 7, "status": "completed"}]}))
+        github.queued_jobs()
+        self.assertFalse([p for p in paths if "/jobs" in p], paths)
+
+
 class NoWarmCheckRunnerTest(unittest.TestCase):
     """THE WARM CHECK RUNNER retired (the owner, 2026-11-21): while a precommit-check plan ran, a pinned check runner was
     registered ahead for its run's later checks. None of them runs on ci-runner since the identity shards went to
