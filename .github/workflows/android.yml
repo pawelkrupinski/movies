@@ -174,11 +174,14 @@ jobs:
                       android/**
                       .github/workflows/android.yml
 
-            # The same SDK set-up `build` uses, so the licence checked is the one it will see.
+            # The same SDK set-up `build` uses, so the licence checked is the one it will see -- but no
+            # package: the check needs only sdkmanager, which the action installs first. Android #526
+            # (run 46803645184) lost its preflight to a damaged platform-tools download on ci-runner.
+            # (PreflightWiringSpec)
             - name: Set up Android SDK
               uses: android-actions/setup-android@v3
               with:
-                  packages: platform-tools
+                  packages: ''
 
             - name: Signing secrets present, SDK licence accepted
               env:

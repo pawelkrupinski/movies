@@ -90,6 +90,16 @@ class PreflightWiringSpec extends AnyFlatSpec with Matchers {
       preflight should include("android-actions/setup-android")
     }
 
+    // Android #526 (run 46803645184): preflight's `packages: platform-tools` downloaded adb on ci-runner, the
+    // transfer arrived damaged ("Error on ZipFile unknown archive") and the licence check never ran. The check
+    // needs only sdkmanager, which the action installs before any package: a preflight downloads nothing more.
+    if (androidLicence) it should "install no SDK package in its preflight: the licence check needs only sdkmanager" in {
+      val packages = preflight.linesIterator.map(_.trim)
+        .dropWhile(!_.contains("android-actions/setup-android")).drop(1)
+        .takeWhile(line => !line.startsWith("- ")).collectFirst { case s"packages: $value" => value.trim }
+      packages shouldBe Some("''")
+    }
+
     it should "make every job reading an asserted secret wait for the preflight" in {
       val guardedSecrets = asserted(preflight)
       def waitsForPreflight(job: String, seen: Set[String] = Set.empty): Boolean =
