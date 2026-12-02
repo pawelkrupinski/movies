@@ -9218,6 +9218,8 @@ services.cinemas.pl.KinoGramClient
 services.cinemas.pl.KinoGramClient$
 services.cinemas.pl.KinoGrunwaldClient
 services.cinemas.pl.KinoGrunwaldClient$
+services.cinemas.pl.KinoGrunwaldClient$Film
+services.cinemas.pl.KinoGrunwaldClient$Film$
 services.cinemas.pl.KinoGwiazdaKetrzynClient
 services.cinemas.pl.KinoGwiazdaKetrzynClient$
 services.cinemas.pl.KinoGwiazdaKetrzynClient$$anon$1
