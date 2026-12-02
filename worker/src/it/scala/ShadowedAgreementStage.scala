@@ -13,7 +13,6 @@ import services.tmdb.{FamilyAnswerStore, FiledAnswerFeed, InMemoryTmdbDocuments,
 
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.Await
-import scala.concurrent.duration.*
 
 /**
  * The live agreement stage as the worker builds it, over a country's LOCAL prod mirror world (`MirrorWorld`, read-only):
@@ -26,7 +25,7 @@ final class ShadowedAgreementStage(db: MongoDatabase, country: Country, world: M
   val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
   private val mirror = new WhatIfAnswers.Memoised(world.documents, WhatIfResolve.Pause)
   mirror.warm(TmdbKind.Family, Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
-    .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), 5.minutes)
+    .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), tools.SpecTimeouts.Run)
     .map(_.getString("_id").getValue))
   /** The world's documents, every write kept in memory over them. */
   val docs: TmdbDocuments          = new WhatIfAnswers.Layered(mirror, new InMemoryTmdbDocuments)
