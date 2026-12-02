@@ -19,7 +19,6 @@ sync-use	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala	5
 sync-use	e2e/src/test/scala/services/movies/SharedFixtureBoot.scala	4
 sync-use	identity/src/main/scala/services/identity/TrackedLookups.scala	1
 sync-use	identity/src/main/scala/services/identity/agreement/AgreementStage.scala	1
-sync-use	identity/src/main/scala/services/identity/vocabulary/ObservationReads.scala	9
 sync-use	identity/src/test/scala/services/identity/CoalescedTraceWritesSpec.scala	1
 sync-use	identity/src/test/scala/services/identity/OneVersionPerBatchSpec.scala	2
 sync-use	itkit/src/main/scala/tools/IntegrationRunClaim.scala	1

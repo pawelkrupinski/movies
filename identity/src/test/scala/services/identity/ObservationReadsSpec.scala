@@ -68,4 +68,26 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     bytes should be < 10000L
     reads.keys shouldBe 1
   }
+
+  "questions asked side by side" should "each be filed under every key it read, and each forgotten whole, with no monitor around them" in {
+    // the threads a fetch's round asks on file at once: every one starts its asks together (a barrier, no sleep)
+    val reads     = new ObservationReads
+    val questions = (1 to 8).map(i => CandidateQuery.Title(s"Film $i"))
+    val keys      = (1 to 50).map(i => s"tmdb_films:$i")
+    val threads   = java.util.concurrent.Executors.newFixedThreadPool(questions.size)
+    def together(each: CandidateQuery => Unit): Unit = {
+      val start = new java.util.concurrent.CyclicBarrier(questions.size)
+      val done  = questions.map(query => threads.submit((() => { start.await(); each(query) }): java.util.concurrent.Callable[Unit]))
+      done.foreach(_.get())
+    }
+    try {
+      together(query => reads.asking(Question.Candidate(query))(keys.foreach(reads.read)))
+      keys.foreach(key => reads.changedBy(Seq(key)).queries shouldBe questions.toSet)
+      reads.keys shouldBe keys.size
+      reads.keyObjects shouldBe keys.size
+      together(query => reads.forget(Question.Candidate(query)))
+      reads.keys shouldBe 0
+      questions.foreach(query => reads.tracks(Question.Candidate(query)) shouldBe false)
+    } finally threads.shutdownNow()
+  }
 }

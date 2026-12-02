@@ -38,6 +38,12 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
   private def askQuery(query: CandidateQuery) = reads.asking(Question.Candidate(query))(inner.candidates(query))
   private def askFilm(id: Int)                = reads.asking(Question.FilmRecord(id))(inner.film(id))
   private def askDetail(listing: Listing)     = reads.asking(Question.VenuePage(listing.key))(inner.detail(listing))
+  // A fetch's asks, each read from the feed's position `at` its round began at: what the round's batched store read
+  // (`inner`'s prefetch) holds was read after it, so a change announced since wakes the question though its ask came
+  // later -- read from its own ask's position, a filing between the batched read and the ask was never read and woke none
+  private def askQuery(at: Long)(query: CandidateQuery) = reads.asking(Question.Candidate(query), at)(inner.candidates(query))
+  private def askFilm(at: Long)(id: Int)                = reads.asking(Question.FilmRecord(id), at)(inner.film(id))
+  private def askDetail(at: Long)(listing: Listing)     = reads.asking(Question.VenuePage(listing.key), at)(inner.detail(listing))
 
   // Every other question (the hasDetail check, the cast and overview the agreement stage reads, the release day, how the
   // source numbers its films) is forwarded untracked: no read of the model's is tracked by it.
@@ -68,8 +74,9 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
   }
 
   override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = pool.fold(super.fetch(questions)) { threads =>
+    val at   = reads.position()
     val read = IdentityLookups.fetched(questions, inner, [Q, A] => (kind: String, asked: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
-      round(kind, asked, threads)(announce)(ask))(askDetail, askQuery, askFilm)
+      round(kind, asked, threads)(announce)(ask))(askDetail(at), askQuery(at), askFilm(at))
     // Counted on the fetching thread, which is the batch's: the round's own threads are no batch's.
     read.searches.foreach { case (query, answer) => batchReads.read(Question.Candidate(query), answer, served = true) }
     read.records.foreach { case (id, answer) => batchReads.read(Question.FilmRecord(id), answer, served = true) }

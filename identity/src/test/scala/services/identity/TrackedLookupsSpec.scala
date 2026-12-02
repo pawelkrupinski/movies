@@ -48,6 +48,22 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     queries.foreach(q => reads.changedBy(Seq("q:" + q.sortKey)).queries shouldBe Set(q))
   }
 
+  it should "wake a question its round read in a batch before another question's ask filed what it read" in {
+    // docs/design/resolver-answer-snapshot.md, stage 5: a question is read from the change feed's position its fetch
+    // began at. Read from its own ask's, a filing between the round's batched store read and the ask (another region's
+    // live ask, on another thread) was never read and woke no one: the question held the older content for good
+    val reads = new ObservationReads
+    val other = services.identity.vocabulary.Question.Candidate(CandidateQuery.Title("Another"))
+    var filed = Option.empty[ObservationReads.Change]
+    val store = new Store(reads) {
+      override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
+        if (queries.nonEmpty) filed = Some(reads.asking(other)(reads.changed()))   // the batched read, then the filing
+    }
+    val asked = queries.take(1)
+    searched(new TrackedLookups(store, reads, Some(pool())), asked)
+    reads.changedBy(Map("q:" + asked.head.sortKey -> filed.get)).queries shouldBe asked.toSet
+  }
+
   "a released question" should "leave nothing behind in the reads index" in {
     val reads   = new ObservationReads
     val lookups = new TrackedLookups(new Store(reads), reads, Some(pool()))
