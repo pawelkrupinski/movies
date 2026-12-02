@@ -22,13 +22,12 @@ import services.tmdb.PendingListingStore
  * them ([[resume]]); a listing held [[ModelInputGate.MaxHold]] is taken in regardless, and counted.
  *
  * One gate for the worker's model ([[IdentityModelService]]) and the drift replay's (`IdentityDrift.Worker`): the replay
- * differs only in the readiness it is handed (its own answers' attempts) and its clock, never in what is held or when.
+ * differs only in the readiness it is handed (its own answers' attempts) and the instant it is handed, never in what is held or when.
  * Read and moved on the model's thread.
  */
 final class ModelInputGate(
   readiness: ListingReadiness,
   store:     PendingListingStore,
-  clock:     java.time.Clock,
   metrics:   IdentityModelMetrics = IdentityModelMetrics.Silent,
   maxHold:   java.time.Duration = ModelInputGate.MaxHold
 ) extends Logging {
@@ -58,8 +57,7 @@ final class ModelInputGate(
    *  taken in only once its own questions were attempted; until then the model keeps the version it holds and the
    *  questions are asked. A listing billed as the model holds it, or no longer billed, is held no more. Then every held
    *  listing whose answers came is promoted. Returns the scraped listings the model takes in, and the promoted ones. */
-  def admit(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])]): (Seq[Listing], Seq[Listing]) = {
-    val now      = clock.millis()
+  def admit(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])], now: Long): (Seq[Listing], Seq[Listing]) = {
     val billed   = scraped.iterator.flatMap(_._2.iterator.map(_.key)).toSet
     val gone     = scraped.flatMap { case (venue, listings) =>
       val keys = listings.iterator.map(_.key).toSet
@@ -68,10 +66,10 @@ final class ModelInputGate(
     val released = mutable.ArrayBuffer.empty[ListingKey] ++= gone
     gone.foreach(pending.remove)
     val taken = scraped.flatMap { case (venue, listings) => listings.filter(takenIn(engine, venue, _, billed, now, written, released)) }
-    val promoted = promote(billed)
+    val promoted = promote(billed, now)
     released ++= promoted.map(_.key)
     persist(written.toSeq, released.toSeq)
-    report()
+    report(now)
     (taken, promoted)
   }
 
@@ -108,7 +106,7 @@ final class ModelInputGate(
    *  again, its questions asked again, the model reading its last ready version (none, for a new one) -- and a row whose
    *  listing is billed no more released. Idempotent: whether a version is ready is never stored, so a take-up after one
    *  that stopped mid-way reads the same. An unread store holds nothing back: no read is a reason to keep a version out. */
-  def resume(present: Seq[Listing]): Seq[Listing] = {
+  def resume(present: Seq[Listing], now: Long): Seq[Listing] = {
     pending.clear(); releasedStandIns.clear(); unwritten.clear()
     val rows = scala.util.Try(store.read()).fold(
       failed => { logger.warn(s"identity model: the held listings could not be read -- none held: $failed"); Nil }, identity)
@@ -119,13 +117,13 @@ final class ModelInputGate(
         val billed   = present.iterator.map(_.key).toSet
         val released = mutable.ArrayBuffer.empty[ListingKey] ++= rows.iterator.map(_.key).filterNot(billed)
         val bootPromoted = mutable.ArrayBuffer.empty[Double]
-        val resumed = present.flatMap(listing => byKey.get(listing.key).fold(Option(listing))(resumedOf(listing, _, released, bootPromoted)))
+        val resumed = present.flatMap(listing => byKey.get(listing.key).fold(Option(listing))(resumedOf(listing, _, released, bootPromoted, now)))
         persist(Nil, released.toSeq)
         if (bootPromoted.nonEmpty) metrics.promoted(bootPromoted.toSeq, atBoot = true)
-        logResumed(released.size)
+        logResumed(released.size, now)
         resumed
       }
-    report()
+    report(now)
     taken
   }
 
@@ -133,10 +131,10 @@ final class ModelInputGate(
    *  the bound (its row `released`, how long it waited counted), else held again with its questions asked, the model
    *  reading its last ready version. */
   private def resumedOf(listing: Listing, row: PendingListingStore.Pending, released: mutable.ArrayBuffer[ListingKey],
-                        bootPromoted: mutable.ArrayBuffer[Double]): Option[Listing] = {
-    val overdue = clock.millis() - row.since >= maxHold.toMillis
+                        bootPromoted: mutable.ArrayBuffer[Double], now: Long): Option[Listing] = {
+    val overdue = now - row.since >= maxHold.toMillis
     val waits   = if (overdue) Set.empty[Question] else readiness.awaiting(listing)
-    val held    = (clock.millis() - row.since).max(0L) / 1000.0
+    val held    = (now - row.since).max(0L) / 1000.0
     if (overdue) metrics.bounded(Seq(held))
     if (waits.isEmpty) { released += listing.key; if (!overdue) bootPromoted += held; Some(listing) }
     else {
@@ -147,10 +145,10 @@ final class ModelInputGate(
   }
 
   /** The take-up's line: the listings held again on their questions, the oldest twenty named, and how many released. */
-  private def logResumed(released: Int): Unit =
+  private def logResumed(released: Int, now: Long): Unit =
     logger.info(s"identity model: ${pending.size} listing(s) held on their questions resumed, $released released" +
       pending.values.asScala.toSeq.sortBy(_.since).take(20).map(h => s"; ${ModelInputGate.described(h.newest.key)} " +
-        s"held ${(clock.millis() - h.since) / 60000} min on ${h.waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}" +
+        s"held ${(now - h.since) / 60000} min on ${h.waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}" +
         (if (h.ready.isEmpty) " (no version taken in)" else "")).mkString)
 
   /** The version the model holds of `listing` under ANOTHER key at its venue -- the same clean title, a key the scrape no
@@ -164,9 +162,9 @@ final class ModelInputGate(
   /** The held listings, but those `skip` names, whose questions were all attempted: taken in now -- how long each waited
    *  told to the metrics. One still waiting has its failed questions asked again once their backoff ended
    *  ([[ListingReadiness.retry]]). */
-  private def promote(skip: ListingKey => Boolean): Seq[Listing] = {
+  private def promote(skip: ListingKey => Boolean, now: Long): Seq[Listing] = {
     val taken = pending.values.asScala.toSeq.filterNot(h => skip(h.newest.key)).sortBy(h => ListingKey.serialised(h.newest.key))
-      .flatMap(promoted)
+      .flatMap(promoted(_, now))
     val (bounded, inTime) = taken.partition(_.late)
     if (inTime.nonEmpty) metrics.promoted(inTime.map(_.heldSeconds), atBoot = false)
     if (bounded.nonEmpty) { metrics.bounded(bounded.map(_.heldSeconds)); logger.warn(s"identity model: ${bounded.size} held listing(s) taken in past the ${maxHold.toMinutes} min bound") }
@@ -174,10 +172,10 @@ final class ModelInputGate(
   }
   /** `held` taken in when its questions were all attempted or it is [[overdue]] -- its stand-in released -- else
    *  [[stillHeld]]. */
-  private def promoted(held: Held): Option[ModelInputGate.Promoted] = {
-    val late  = overdue(held)
+  private def promoted(held: Held, now: Long): Option[ModelInputGate.Promoted] = {
+    val late  = overdue(held, now)
     val waits = if (late) Set.empty[Question] else readiness.awaiting(held.newest)
-    val heldSeconds = (clock.millis() - held.since) / 1000.0
+    val heldSeconds = (now - held.since) / 1000.0
     if (waits.nonEmpty) { stillHeld(held, waits); None }
     else {
       pending.remove(held.newest.key); releasedStandIns ++= held.standIn
@@ -198,12 +196,11 @@ final class ModelInputGate(
     val led = waits -- held.waits
     if (led.nonEmpty) readiness.ask(held.newest, led)
   }
-  /** Held past [[maxHold]], by the injected clock: taken in whatever it still waits on. */
-  private def overdue(held: Held): Boolean = clock.millis() - held.since >= maxHold.toMillis
+  /** Held past [[maxHold]] at `now`: taken in whatever it still waits on. */
+  private def overdue(held: Held, now: Long): Boolean = now - held.since >= maxHold.toMillis
 
-  /** How many listings the gate holds and how long the oldest has waited, by the injected clock. */
-  def report(): Unit = {
-    val now    = clock.millis()
+  /** How many listings the gate holds and how long the oldest has waited at `now`. */
+  private def report(now: Long): Unit = {
     val oldest = pending.values.asScala.iterator.map(_.since).minOption
     metrics.held(pending.size, oldest.fold(0.0)(since => (now - since).max(0L) / 1000.0))
   }
@@ -225,7 +222,7 @@ final class ModelInputGate(
 }
 
 object ModelInputGate {
-  /** What a gate is set up with besides its clock and gauges: whether a listing's questions are answered (`readiness`),
+  /** What a gate is set up with besides its gauges: whether a listing's questions are answered (`readiness`),
    *  where the held listings are persisted (`store`), and the backstop (`maxHold`). Always ready, in memory, by default. */
   final case class Settings(readiness: ListingReadiness = ListingReadiness.Always,
                             store: PendingListingStore = new PendingListingStore.InMemory(),
@@ -235,9 +232,9 @@ object ModelInputGate {
     def inMemory: Settings = Settings()
   }
 
-  /** The gate `settings` set up, on `clock`, reporting to `metrics`. */
-  def of(settings: Settings, clock: java.time.Clock, metrics: IdentityModelMetrics): ModelInputGate =
-    new ModelInputGate(settings.readiness, settings.store, clock, metrics, settings.maxHold)
+  /** The gate `settings` set up, reporting to `metrics`. */
+  def of(settings: Settings, metrics: IdentityModelMetrics): ModelInputGate =
+    new ModelInputGate(settings.readiness, settings.store, metrics, settings.maxHold)
 
   /** A listing's key as a log line names it: its venue and raw title, never the serialised key, whose NUL separators
    *  turned the drift replay's log binary to grep (the drift check read no verdict, run 42230476293). */

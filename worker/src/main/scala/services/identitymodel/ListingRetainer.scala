@@ -17,7 +17,7 @@ import services.tmdb.RetainedListingStore
  * whole on every drain ([[retaining]]) and take-up ([[resumed]]) of [[IdentityModelService]], on the model's thread.
  */
 final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () => Seq[Listing], normalizer: TitleNormalizer,
-                            clock: java.time.Clock, retentionWindow: java.time.Duration, metrics: IdentityModelMetrics)
+                            retentionWindow: java.time.Duration, metrics: IdentityModelMetrics)
     extends Logging {
 
   /** Reports the listings billed, kept and departed now ([[IdentityModelMetrics.retention]]). */
@@ -43,8 +43,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
    *  the listings kept are recomputed WHOLE from the departed and the billed ones, whatever order they came in -- one a
    *  related arrival bills again is kept again -- and the model moves by the difference from what it held as kept. */
   def retaining(engine: IncrementalResolver, seen: Seq[Listing],
-                        leaving: Iterable[models.ListingKey]): (Seq[Listing], Seq[models.ListingKey]) = {
-    val now      = clock.millis()
+                        leaving: Iterable[models.ListingKey], now: Long): (Seq[Listing], Seq[models.ListingKey]) = {
     val seenKeys = seen.iterator.map(_.key).toSet
     val back     = seenKeys.filter(departed.containsKey)
     back.foreach(departed.remove)
@@ -107,17 +106,16 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
    *  persisted before departures were dated ([[ListingRetention.Unknown]]) is dated to this take-up and written back so
    *  (the store's migration: nothing it held is lost). Nothing billed read, or the store unread, resumes none and writes
    *  nothing: no read is a reason to forget an input. */
-  def resumed(present: Seq[Listing]): Seq[Listing] = {
+  def resumed(present: Seq[Listing], now: Long): Seq[Listing] = {
     retained.clear(); departed.clear()
     if (present.isEmpty) Nil
     else scala.util.Try(retainedStore.read()).fold(
       failed => { logger.warn(s"identity model: the departed listings could not be read -- none resumed: $failed"); Nil },
-      read => resumedFrom(read, present))
+      read => resumedFrom(read, present, now))
   }
 
   /** [[resumed]] of what the store `read` (none: never written). */
-  private def resumedFrom(read: Option[Seq[ListingRetention.Departed]], present: Seq[Listing]): Seq[Listing] = {
-    val now       = clock.millis()
+  private def resumedFrom(read: Option[Seq[ListingRetention.Departed]], present: Seq[Listing], now: Long): Seq[Listing] = {
     val stored    = read.getOrElse(heldBefore().map(ListingRetention.Departed(_, ListingRetention.Unknown)))
     val resumed   = ListingRetainer.resumption(written = read.isDefined, stored, present, now, retentionWindow)
     if (resumed.twins.nonEmpty) deleteTwins(resumed.twins, atBoot = true)
@@ -176,6 +174,6 @@ object ListingRetainer {
   }
 
   /** The kept listings `settings` set up, reading titles with `normalizer`, on `clock`, reporting to `metrics`. */
-  def of(settings: Settings, normalizer: TitleNormalizer, clock: java.time.Clock, metrics: IdentityModelMetrics): ListingRetainer =
-    new ListingRetainer(settings.store, settings.heldBefore, normalizer, clock, settings.window, metrics)
+  def of(settings: Settings, normalizer: TitleNormalizer, metrics: IdentityModelMetrics): ListingRetainer =
+    new ListingRetainer(settings.store, settings.heldBefore, normalizer, settings.window, metrics)
 }

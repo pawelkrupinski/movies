@@ -563,7 +563,7 @@ object IdentityDrift {
     /** The live stage's questions of a listing: the stage a deploy put in place, read at each ask. */
     private def stageQuestions(listing: Listing): Set[Question] = stage.questionsOf(listing)
     val inputGate = new ModelInputGate(gating(new AgreementReadiness(gateQuestions.of(stageQuestions), attempted, gateAsked ++= _)),
-      new PendingListingStore.InMemory(), clock)
+      new PendingListingStore.InMemory())
     /** The gate's asks answered, then every held listing they made ready promoted -- again while the answers led to more
      *  asks, as each filing wakes the worker's drain within seconds: what the next step's batch takes in. */
     private def promoted(): Seq[Listing] = {
@@ -571,7 +571,7 @@ object IdentityDrift {
       var rounds = 0
       while ({
         if (gateAsked.nonEmpty) { val asked = gateAsked.toSet; gateAsked.clear(); answers.fileNow(asked, releaseFamily) }
-        taken ++= gateQuestions.ahead(stageQuestions, inputGate.heldVersions)(inputGate.admit(model, Nil))._2
+        taken ++= gateQuestions.ahead(stageQuestions, inputGate.heldVersions)(inputGate.admit(model, Nil, clock.millis()))._2
         rounds += 1
         gateAsked.nonEmpty && rounds < GateAskRounds
       }) ()
@@ -583,7 +583,7 @@ object IdentityDrift {
       val scraped = venues.toSeq.distinct.sorted.map(v => v -> billed.getOrElse(v, Nil).sorted)
       // the versions the model does not hold, whose readiness the pass reads, and the held ones it reads again
       gateQuestions.ahead(stageQuestions, scraped.flatMap(_._2).filterNot(l => model.held(l.key).contains(l)) ++ inputGate.heldVersions)(
-        inputGate.admit(model, scraped)) match {
+        inputGate.admit(model, scraped, clock.millis())) match {
         case (taken, promoted) => taken ++ promoted
       }
     }
@@ -746,7 +746,7 @@ object IdentityDrift {
       model = newModel()
       stage = newStage()
       // the take-up resumes the gate's held listings from its store: the model reads their last ready versions
-      model.restore(inputGate.resume(held.values.toSeq.sorted).sorted)
+      model.restore(inputGate.resume(held.values.toSeq.sorted, clock.millis()).sorted)
       fresh = true
     }
     /** Every answer filed, and the stage asked until it settles. */

@@ -273,6 +273,21 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
 
   // The retention window is the worker's config (settings.IdentityRetentionWindow), counted from the departure against
+  // Read once (CLAUDE.md): a drain and a take-up judge the gate, the departures and the history by ONE instant.
+  it should "read the clock once a drain, and once a take-up" in {
+    val world = new World
+    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-11-06T10:00:00Z")).movingEachReadBy(java.time.Duration.ofDays(1))
+    world.clock = clock
+    val service = world.service()
+    val beforeTakeUp = clock.readCount
+    service.takeUp()
+    clock.readCount - beforeTakeUp shouldBe 1
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
+    val beforeDrain = clock.readCount
+    service.drain()
+    clock.readCount - beforeDrain shouldBe 1
+  }
+
   // the model's clock: a departed listing a billed one relates to stays an input inside it and goes past it, at a drain
   // and at a take-up alike (docs/design/identity-listing-retention.md).
   it should "keep a departed listing for the configured retention window from its departure, and no longer" in {
