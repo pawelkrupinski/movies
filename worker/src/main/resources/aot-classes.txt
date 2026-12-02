@@ -8661,7 +8661,14 @@ services.cinemas.CinemaScraperCatalog$Filed$
 services.cinemas.PolishScraperCatalog
 services.cinemas.UkScraperCatalog
 services.cinemas.common.AdaptiveTimeoutScraper
+services.cinemas.common.AdaptiveTimeoutScraper$
 services.cinemas.common.AdaptiveTimeoutScraper$$anon$1
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome$
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome$Failed
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome$Failed$
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome$Finished
+services.cinemas.common.AdaptiveTimeoutScraper$Outcome$Finished$
 services.cinemas.common.AgeRating
 services.cinemas.common.AgeRating$
 services.cinemas.common.AggregatorUrls
