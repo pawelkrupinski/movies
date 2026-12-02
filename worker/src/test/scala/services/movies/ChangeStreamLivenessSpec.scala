@@ -62,7 +62,7 @@ class ChangeStreamLivenessSpec extends AnyFlatSpec with Matchers {
 
   "appliedThrough" should "hold for a re-read opened up to the mark until it is over, held by a debounce or not" in {
     val liveness = new ChangeStreamLiveness(tools.SpecClock.Pinned)
-    val held     = liveness.reread()
+    val held     = liveness.reread(tools.SpecClock.Pinned.instant())
     val mark     = liveness.lastTicket
     liveness.appliedThrough(mark) shouldBe false
     liveness.pendingApplies(ChangeStreamLiveness.Slots) shouldBe 0          // a hold is not apply lag

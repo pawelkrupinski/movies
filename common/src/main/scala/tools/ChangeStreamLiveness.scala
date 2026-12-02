@@ -128,11 +128,8 @@ final class ChangeStreamLiveness(
   // is deliberate delay, not apply LAG, and the lag gauge and its alerts start at the hand-off.
   private val opened = new ConcurrentSkipListMap[Long, Instant]()
 
-  /** A re-read was opened for a delivered event. Returns the ticket to give back to [[finished]]
+  /** A re-read was opened for a delivered event at `at`, an instant its caller already read (once per unit of work). Returns the ticket to give back to [[finished]]
    *  once it has been applied, or given up on. */
-  def reread(): Long = reread(clock.instant())
-
-  /** [[reread]] opened at `at`, an instant its caller already read (read once per unit of work). */
   def reread(at: Instant): Long = {
     val ticket = tickets.incrementAndGet()
     opened.put(ticket, at)
