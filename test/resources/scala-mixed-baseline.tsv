@@ -124,7 +124,6 @@ mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:Id
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
-mixed	scrapers/src/main/scala/services/cinemas/common/AdaptiveTimeoutScraper.scala:AdaptiveTimeoutScraper.fetch	3
 mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
 mixed	scrapers/src/main/scala/services/cinemas/pl/KinoBulgarskaClient.scala:KinoBulgarskaClient.parseHtml	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
@@ -165,7 +164,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:Poster
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
-mixed	worker/src/main/scala/services/agreementasks/InlineFamilyAsks.scala:InlineFamilyAsks.apply	3
 mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.retire	5
@@ -361,13 +359,11 @@ clock-reads	identity/src/main/scala/services/identity/PopulationMonotonicity.sca
 clock-reads	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.apply	5
 clock-reads	scrapers/src/main/scala/services/cinemas/CinemaEgress.scala:CinemaEgress.diagnostic	2
 clock-reads	scrapers/src/main/scala/services/cinemas/pl/FilmwebProgrammes.scala:FilmwebProgrammes.of	2
-clock-reads	web/src/main/scala/controllers/CadenceController.scala:CadenceController.cadence	2
 clock-reads	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	2
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
-clock-reads	web/src/main/scala/controllers/UserStateController.scala:UserStateController.put	2
 clock-reads	worker/src/main/scala/diagnostics/ChainListEgress.scala:ChainListEgress.fetchFor	2
 clock-reads	worker/src/main/scala/diagnostics/FilmwebDiff.scala:FilmwebDiff.setUp	2
 clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
