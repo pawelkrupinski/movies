@@ -603,11 +603,12 @@ groups:
       # IdentityAgreementCostRegression does. A new worker is watched once it has a week of its own: before, the median is
       # its young self's, and the rule is a comparison with that.
       #
-      # BACKTESTED on prod (2026-12-04, the raw counter 10-04..12-04, 15-minute steps, a fire = held 30 min): the 30-minute
-      # form at 2x fired 3 times in the 23 quiet days to 12-04 (PL's afternoon peaks, 2x a 36 MB/s median, GC under 1%)
-      # and 9-32 times a worker over October's low, deploy-heavy baselines; the 6-hour form fires 0 times in those 23 days
-      # and still catches the one real step in the history, 11-02..11-03 (US 30 -> 85 MB/s, UK 15 -> 40: the identity
-      # model's kept listings, 9cbba4bd1a/5313dbeba3), from 11-02 12:38Z. 1.75x fired 4 times in the 23 days: 2x stays.
+      # BACKTESTED on prod (2026-12-04, the raw counter 10-04..12-04, 15-minute steps, a fire = held 30 min). Over the 23
+      # days to 12-04, at today's level: the 30-minute form at 2x fired 3 times (PL's afternoon peaks, 2x a 36 MB/s median,
+      # GC under 1%), the 6-hour form never (1.75x: 4 times, so 2x stays). Both caught the one real step in the history,
+      # 11-02 (US 30 -> 85 MB/s, UK 15 -> 40, with image 4577d7c: c4c17de..4577d7c, the model keeping leaving listings by
+      # its title relation, 5313dbeba3 / d79aebc01d), the 6-hour form from 11-02 12:38Z. Before it, over October's 10-30 MB/s
+      # baselines and their deploy storms, either form fired 9-30 times a worker: a low base doubles easily.
       # The 20 MB/s floor sits under every worker but ES (pl 34, de 30, uk 27, us 86 MB/s on 12-04).
       - alert: WorkerAllocationRateRegression
         expr: |
