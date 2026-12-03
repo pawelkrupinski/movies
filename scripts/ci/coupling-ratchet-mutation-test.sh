@@ -28,14 +28,10 @@ mutants=(
   'a package without its rank passes @@ out.append(f"package {a} has no rank in its layer @@ pass  # (f"package {a} has no rank in its layer'
   'a re-ranked package is no loosening @@ if old[2][pkg] != new[2][pkg]: @@ if False:'
   'a layer violation passes @@ for key, refs in sorted(of_kind(current, "layer-violation").items()): @@ for key, refs in []:'
-  'Ce is not compared @@         if ce > allowed:
-            was @@         if False:
-            was'
-  'a new package has no limit @@ base_ce.get(key, limits(baseline)["new-package-ce"]) @@ base_ce.get(key, 10**9)'
-  'a frozen row is not compared @@ if value > base[key]:
-                out.append(f"{noun} @@ if False:
-                out.append(f"{noun}'
-  'a class or package newly past a limit passes @@ elif not moved(key, value, base, cur) and (kind, key) not in renamed: @@ elif False:'
+  'Ce is not compared @@ for key, ce, was in baseline_ratchet.past_rows(of_kind(baseline, "ce"), of_kind(current, "ce"), allowed, lambda *_: False): @@ for key, ce, was in []:'
+  'a new package has no limit @@ allowed = limits(baseline)["new-package-ce"] @@ allowed = 10**9'
+  'a frozen row is not compared @@ for key, value, was in baseline_ratchet.past_rows(base, cur, baseline_ratchet.ANY_NEW, credited): @@ for key, value, was in [r for r in baseline_ratchet.past_rows(base, cur, baseline_ratchet.ANY_NEW, credited) if r[2] is None]:'
+  'a class or package newly past a limit passes @@ baseline_ratchet.past_rows(base, cur, baseline_ratchet.ANY_NEW, credited) @@ baseline_ratchet.past_rows(base, cur, float("inf"), credited)'
   'any frozen row counts as moved @@ return any(v >= value for v in gone) and len(arrived) <= len(gone) @@ return True'
   'one frozen row moves to two classes @@ return any(v >= value for v in gone) and len(arrived) <= len(gone) @@ return any(v >= value for v in gone)'
   'the baseline limits are not read @@ out.update({key: value for (kind, key), value in rows.items() if kind == "limit"}) @@ pass'
@@ -97,7 +93,7 @@ mutants=(
   'any Coupling trailer claims a split @@ m = SPLIT_TRAILER.match(value) @@ m = re.match(r"(\S+)()", "services.readmodel.ReadModelSweeper") if value else None'
   'a rename is never credited @@ credited[key] = old @@ pass'
   'a renamed row is new in the baseline @@  or (kind, key) in renamed @@ '
-  'a renamed row past the limit still fails @@ elif not moved(key, value, base, cur) and (kind, key) not in renamed: @@ elif not moved(key, value, base, cur):'
+  'a renamed row past the limit still fails @@ return (kind, key) in renamed or moved(key, value, base, cur) @@ return moved(key, value, base, cur)'
   'a rename may raise its row @@ if new[key] > gone[old]: @@ if False:'
   'one name gone to two is a rename @@ if len(found) > 1: @@ if False:'
   'a split posing as a rename is credited @@         if others:

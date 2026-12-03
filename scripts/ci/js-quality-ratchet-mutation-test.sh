@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 mutants=(
   'the gate is gone: no violation fails @@ say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint), @@ False,'
   'a frozen row rising passes @@ if value > base[key]: @@ if False:'
-  'a new key past the limit passes @@ elif value > limit and not moved_from @@ elif False and not moved_from'
+  'a new key past the limit passes @@ elif value > limit and not credited @@ elif False and not credited'
   'the measure'"'"'s limit is not compared @@ if limit_of(current, kind) > limit: @@ if False:'
   'tests and scripts are gated too @@ held=lambda p: p.startswith(production) or p + "/" in production) @@ held=lambda p: True)'
   'a directory key is not production @@ or p + "/" in production @@ or False'

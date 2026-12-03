@@ -19,7 +19,7 @@ trap 'rm -rf "$work"' EXIT
 # <name> @@ <exact text in the tool> @@ <what replaces it>
 mutants=(
   'baseline_ratchet.py: a frozen row rising passes @@ if value > base[key]: @@ if False:'
-  'baseline_ratchet.py: a new key past the limit passes @@ elif value > limit and not moved_from( @@ elif False and not moved_from('
+  'baseline_ratchet.py: a new key past the limit passes @@ elif value > limit and not credited( @@ elif False and not credited('
   'baseline_ratchet.py: the measure'"'"'s limit is not compared @@ if limit_of(current, kind) > limit: @@ if False:'
   'baseline_ratchet.py: a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
   'baseline_ratchet.py: a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'

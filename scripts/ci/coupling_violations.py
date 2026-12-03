@@ -78,7 +78,9 @@ def frozen_kind_rows(kind: str, noun: str, what: str, current: Rows, baseline: R
     out: List[str] = []
     limit = limits(baseline)[kind]
     base, cur = of_kind(baseline, kind), of_kind(current, kind)
-    credited = lambda key, value: moved(key, value, base, cur) or (kind, key) in renamed  # noqa: E731
+    def credited(key: str, value: int) -> bool:
+        return (kind, key) in renamed or moved(key, value, base, cur)
+
     for key, value, was in baseline_ratchet.past_rows(base, cur, baseline_ratchet.ANY_NEW, credited):  # a row exists only past the limit
         out.append(f"{noun} {key}: {what} {value} past its frozen row {was} -- a frozen row only falls" if was is not None
                    else f"{noun} {key}: {what} {value} past the limit {limit} -- cut it below the limit; " + admits(kind))
