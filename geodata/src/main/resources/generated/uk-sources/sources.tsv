@@ -217,11 +217,11 @@ OmniplexDungannon	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/du
 OmniplexOmagh	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/omagh	omniplex-omagh
 RitzMultiplexCookstown	flicks	ritz-multiplex-cookstown	
 AberystwythArtsCentre	flicks	aberystwyth-arts-centre	
-CommodoreCinemaAberystwyth	flicks	commodore-aberystwyth	
+CommodoreCinemaAberystwyth	cinesync	https://www.commodorecinema.com	commodore-aberystwyth
 CrossHandsHallCinema	flicks	public-hall-cinema-cross-hands	
 Libanus1877	flicks	libanus-1877-borth	
 OdeonCinemaLlanelli	odeon	760	odeon-cinema-llanelli
-PalaceCinemaHaverfordwest	flicks	palace-haverfordwest	
+PalaceCinemaHaverfordwest	cinesync	https://www.haverfordwestcinema.co.uk	palace-haverfordwest
 PublicHallBrynamman	savoy	https://brynammancinema.org/BrynammanCinema.dll/	public-hall-brynamman
 TheatrGwaunFishguard	savoyBoxOffice	https://theatrgwaun.savoysystems.co.uk/TheatrGwaun.dll/	theatr-gwaun-fishguard
 TheatrMwldanCardigan	ticketsolve	mwldan	theatr-mwldan-cardigan
@@ -345,7 +345,7 @@ Jw3Hampstead	spektrix	jw3	jw3-hampstead
 KilnKilburn	spektrix	tricycle	kiln-kilburn
 LeatherheadTheatreCinemaLeatherhead	flicks	leatherhead-theatre-cinema-leatherhead	
 LexiKensalRise	savoy	https://thelexicinema.co.uk/TheLexiCinema.dll/	lexi-kensal-rise
-LumiereRomford	flicks	lumiere-romford	
+LumiereRomford	cinesync	https://www.lumiereromford.com	lumiere-romford
 NovaCinemaWoking	novaCinema		nova-cinema-ambassadors-woking
 OdeonCinemaActon	odeon	995	odeon-cinema-acton
 OdeonCinemaBeckenham	odeon	695	odeon-cinema-beckenham
@@ -434,7 +434,7 @@ OmniplexAntrim	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/antri
 OmniplexCarrickfergus	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/carrickfergus	omniplex-carrickfergus
 OmniplexLarne	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/larne	omniplex-larne
 ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc-cinema-at-the-royalty-great-yarmouth
-CentralCinemaFakenham	flicks	central-fakenham	
+CentralCinemaFakenham	cinesync	https://www.fakenhamcinema.co.uk	central-fakenham
 CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
 EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
@@ -638,7 +638,7 @@ ArcCinemaBeeston	admitOnePanels	https://beeston.arccinema.co.uk/	arc-cinema-bees
 BroadwayCinemaNottingham	spektrix	broadwaynottingham	broadway-nottingham
 OdeonCinemaMansfield	odeon	842	odeon-cinema-mansfield
 OdeonCinemaNewark	odeon	757	odeon-cinema-newark
-ReelCinemaScalaIlkeston	flicks	scala-ilkeston	
+ReelCinemaScalaIlkeston	cinesync	https://www.scalailkeston.co.uk	scala-ilkeston
 SavoyCinemaNottingham	savoy	https://savoyonline.co.uk/SavoyNottingham.dll/	savoy-nottingham
 SavoyWorksop	savoy	https://savoyworksop.co.uk/SavoyWorksop.dll/	savoy-worksop
 ShowcaseDeLuxNottingham	showcase	X06JN	showcase-cinema-nottingham
@@ -788,7 +788,7 @@ PhoenixPicturehouseOxford	picturehouse	014	phoenix-picturehouse-oxford
 RegalPicturehouseHenley	picturehouse	011	regal-picturehouse-henley
 TheLightBanbury	glitterfish	https://banbury.thelight.co.uk	the-light-cinemas-banbury
 TheLivingRoomCinemaChippingNorton	admitOnePanels	https://thelivingroomcinemachippy.co.uk/whatson	the-living-room-cinema-chipping-norton
-TheOxfordCinemaCafe	flicks	cinema-oxford	
+TheOxfordCinemaCafe	cinesync	https://www.oxfordcinema.co.uk	cinema-oxford
 UltimatePicturePalaceOxford	flicks	ultimate-picture-palace-oxford	
 VueCinemasBicester	vue	10087	vue-cinemas-bicester
 VueCinemasOxford	vue	10008	vue-cinemas-oxford

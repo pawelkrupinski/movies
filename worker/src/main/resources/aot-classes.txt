@@ -9790,6 +9790,9 @@ services.cinemas.uk.BfiSouthbankClient$Card
 services.cinemas.uk.BfiSouthbankClient$Card$
 services.cinemas.uk.BfiSouthbankClient$Slot
 services.cinemas.uk.BfiSouthbankClient$Slot$
+services.cinemas.uk.CinesyncClient
+services.cinemas.uk.CinesyncParser
+services.cinemas.uk.CinesyncParser$
 services.cinemas.uk.CineworldClient
 services.cinemas.uk.CineworldClient$
 services.cinemas.uk.CineworldParser
@@ -9824,6 +9827,7 @@ services.cinemas.uk.OmniplexClient
 services.cinemas.uk.OmniplexParser
 services.cinemas.uk.OmniplexParser$
 services.cinemas.uk.OriginSiteClient
+services.cinemas.uk.OriginSiteReads
 services.cinemas.uk.PicturehouseClient
 services.cinemas.uk.PicturehouseClient$
 services.cinemas.uk.PicturehouseParser
@@ -9886,6 +9890,8 @@ services.cinemas.uk.UkFeed$AdmitOneSchedule$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$Chain
+services.cinemas.uk.UkFeed$Cinesync
+services.cinemas.uk.UkFeed$Cinesync$
 services.cinemas.uk.UkFeed$Cineworld
 services.cinemas.uk.UkFeed$Cineworld$
 services.cinemas.uk.UkFeed$Everyman

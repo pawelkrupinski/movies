@@ -38,6 +38,7 @@ PRIMARY_ARGS = {
     "admitOneAllFilms": ("url",),
     "reelJacro": ("origin",),
     "omniplex": ("origin",),
+    "cinesync": ("origin",),
     "glitterfish": ("origin",),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),

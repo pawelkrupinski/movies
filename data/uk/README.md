@@ -27,7 +27,8 @@ venue's whole programme), `["admitOneAdvance", "<site /whatson URL>"]` (a Reel A
 advance-bookings page and the event page of each film that page cuts short), `["admitOneAllFilms", "<site /whatson/all URL>"]` (an Admit One site whose home page shows only the next days: its `/whatson/all` page is a card per film with every day) and `["reelJacro", "<venue origin>"]` (a Reel
 Jacro site: its what's-on window, its coming-soon page and the film page of each film that may run past the window),
 `["omniplex", "<venue page URL>"]` (an Omniplex venue's page on omniplexcinemas.co.uk: one request for its calendar, one more
-for each other day it has screenings on) and the rest name
+for each other day it has screenings on), `["cinesync", "<venue origin>"]` (a CINEsync site: its sitemap and the JSON-LD of each film page,
+which lists every screening of the film) and the rest name
 its own-site client — and rerunning `generate_roster.py`, which refuses a duplicate
 object, display name or slug, an unknown source, and a venue on no page.
 

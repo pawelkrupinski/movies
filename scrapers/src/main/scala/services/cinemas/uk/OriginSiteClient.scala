@@ -12,23 +12,27 @@ import tools.{HttpFetch, HttpRead}
  * sessions are cut from. A failure throws: the scrape fails and the venue keeps its last listing.
  */
 abstract class OriginSiteClient(
-  protected val http:  HttpFetch,
+  source:              HttpFetch,
   origin:              String,
   override val cinema: Cinema,
   now:                 () => Instant
-) extends CinemaScraper {
-
-  protected val base: String = origin.stripSuffix("/")
-
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base)
-
-  override def sourceUrl: Option[String] = Some(base + "/")
+) extends OriginSiteReads(source, origin) {
 
   /** The scrape's one reading of the clock: the day its sessions are cut from. */
   final def fetch(): Seq[CinemaMovie] = films(LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
 
   /** The venue's films with their showtimes from `today` on. */
   protected def films(today: LocalDate): Seq[CinemaMovie]
+}
+
+/** What every venue read off its own site shares: the origin as the base URL, its host and the pages read from it. */
+trait OriginSiteReads(protected val http: HttpFetch, origin: String) extends CinemaScraper {
+
+  protected val base: String = origin.stripSuffix("/")
+
+  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base)
+
+  override def sourceUrl: Option[String] = Some(base + "/")
 
   /** A page of the site, by its path from the venue's base URL. */
   protected final def page(path: String): String = HttpRead.page(http, base + path)
