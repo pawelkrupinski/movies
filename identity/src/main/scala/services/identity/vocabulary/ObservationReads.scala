@@ -13,8 +13,9 @@ package services.identity.vocabulary
  * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is when it is read
  * from: a change after it wakes the question, though the question's own ask came later.
  */
-class ObservationReads {
+class ObservationReads private[identity] (keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]) {
   import ObservationReads.{Asked, Change, Readers}
+  def this() = this(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]())
   private val asking  = new ThreadLocal[Option[Question]] { override def initialValue() = None }
   // Each key's readers under ONE string of it: the stores build a key afresh on every read (`TmdbStore.keyOf`, a venue
   // page's), and a question's set held the copy its own read made -- one string per (question, key) pair, the same
@@ -23,7 +24,6 @@ class ObservationReads {
   // asks on file side by side, no monitor around them. A key's readers are filed before its question's keys, and a
   // question's keys dropped before its readers: in a race the index wakes a question once too often, never too rarely.
   private val readers = new java.util.concurrent.ConcurrentHashMap[String, Readers]()
-  private val keysOf  = new java.util.concurrent.ConcurrentHashMap[Question, Asked]()
   // One clock for when each question's fetch began and when each change was announced: a change wakes only the questions
   // fetched before it, which read the document as it was.
   private val ticks = new java.util.concurrent.atomic.AtomicLong()
@@ -137,7 +137,7 @@ object ObservationReads {
   private val DropEmpty: java.util.function.BiFunction[String, Readers, Readers] = (_, held) => if (held.questions.isEmpty) null else held
 
   /** When a question began asking, and the keys it read: a set swapped by compare-and-set. */
-  private final class Asked(val at: Long, initial: Set[String]) {
+  private[identity] final class Asked(val at: Long, initial: Set[String]) {
     private val held = new java.util.concurrent.atomic.AtomicReference[Set[String]](initial)
     def keys: Set[String] = held.get
     def reads(key: String): Boolean = held.get.contains(key)
