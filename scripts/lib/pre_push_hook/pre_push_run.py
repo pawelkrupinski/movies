@@ -17,14 +17,15 @@ from pre_push_hook.plan import pre_push_modes as modes
 from pre_push_hook import pre_push_push as pushed
 from pre_push_hook import pre_push_reuse as reuse
 from pre_push_hook import pre_push_tree as where
-from pre_push_hook.plan.pre_push_repo import Repo, Say, Terminal
+from pre_push_hook.plan.pre_push_repo import Recorded, Repo, Say, Terminal
 from seams.tool_files import Files, LocalDisk
 
 GIT_VARIABLES = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX")
 # THE JOB'S SPLIT IS THIS RUN'S ALONE: the checks read them from the run's state, never exported to what they run
 SPLIT_VARIABLES = ("PREPUSH_ONLY", "PREPUSH_ELSEWHERE", "PREPUSH_HEAVY_ROWS", "PREPUSH_HEAVY_MONGODB_URI",
-                   "PREPUSH_HEAVY_MONGODB_DB", "PREPUSH_IDENTITY_SHARD", "PREPUSH_IDENTITY_PLAN")
+                   "PREPUSH_HEAVY_MONGODB_DB", "PREPUSH_IDENTITY_SHARD", "PREPUSH_IDENTITY_PLAN",
+                   "PREPUSH_RATCHETS_ONLY")
 
 
 class Ended(Exception):
@@ -59,6 +60,8 @@ class Run:
         self.gate_state = "not-main"
         self.tree: Optional[str] = None
         self.keep_tmp = False
+        self.red_gate: Optional[Recorded] = None  # a dry run's refusal, held to be said last
+        self.failed_checks: List[str] = []
 
     # ── the selection, asked of pre_push_modes in this process ──
     def ask(self, mode: str, paths: Sequence[str]) -> Optional[List[str]]:
@@ -133,10 +136,37 @@ class Run:
                 self.say.log(f"--{mode}: the red gate is not judged (it is when {when} pushed)", True)
                 return mode
         self.say.flush()
+        if p.dry_range:
+            return self.judge_for_dry_run()
         landing, state = gating.Gate.of(self.repo, self.say).judge(p.ranges)
         if not landing:
             raise Ended(1)
         return state
+
+    def judge_for_dry_run(self) -> str:
+        """A `--range` dry run judges the gate as a push does but never stops at it: every check still runs, and a
+        refusal is said last (`report_gate`), so a red main hides no ratchet's failure (2026-12-03: three lanes saw their
+        sbt ratchets fail only in the landing queue). A green or readable gate speaks at once, as before."""
+        held = Recorded()
+        landing, state = gating.Gate.of(self.repo, held).judge(self.push.ranges)
+        if landing:
+            held.replay(self.say)
+            return state
+        self.red_gate = held
+        return state or "refused"
+
+    def report_gate(self, code: int) -> int:
+        """The dry run's last word when the red gate refused: its lines, then one line naming it beside any failed
+        checks; the exit is nonzero for either (a stall's 75 kept)."""
+        if self.red_gate is None:
+            return code
+        self.say.flush()
+        self.red_gate.replay(self.say)
+        also = f"; checks failed:{''.join(' ' + c for c in self.failed_checks)}" if self.failed_checks else \
+            ("; the checks that ran are clear" if code == 0 else "")
+        self.say.warn(f"dry run: the RED GATE REFUSES this push{also}. Fix the failing checks above, then the gate "
+                      "(Fixes-Red: trailers, or wait for main to be green); only a real push is held by the gate.")
+        return code or 1
 
     # ── the paths and the checks they select ──
     def read_changed(self) -> None:
@@ -317,6 +347,7 @@ class Run:
         return int(machine.monotonic() - self.started)
 
     def verdict(self, loop: running.Loop, key: Optional[str]) -> int:
+        self.failed_checks = list(loop.failed)
         if loop.failed:
             if self.baseline_note:
                 self.say.warn(self.baseline_note)
@@ -401,8 +432,8 @@ def main(hook: str, args: List[str], env: MutableMapping[str, str], stdin: IO[st
         signal.signal(signum, ended_by)
     run = Run(hook, args, repo, say, stdin)
     try:
-        return run.go()
+        return run.report_gate(run.go())
     except Ended as ended:
-        return ended.code
+        return run.report_gate(ended.code)
     finally:
         run.finish(at_start)

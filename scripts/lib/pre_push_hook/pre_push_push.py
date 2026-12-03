@@ -37,12 +37,13 @@ class Push:
     tag_only: bool = False
     other: bool = False
     pushed: str = ""  # git's stdin as it came, for agentctl prepush-check
+    dry_range: bool = False  # `--range A..B`: a dry run that judges the red gate but never stops at it
 
 
 def dry_run(args: Sequence[str]) -> Push:
     mode = args[0]
     return Push([args[1]], True, mode != "--range", mode in ("--fast-only", "--verify-only"),
-                mode == "--verify-only")
+                mode == "--verify-only", dry_range=mode == "--range")
 
 
 def base_for(repo: Repo, say: Say, local: str, remote: str) -> str:

@@ -82,6 +82,8 @@ check "sbt not on PATH: the sbt check BLOCKS the push" "1 1" "$(tool_push src/X.
 check "...saying how to put it there (sdkman's sbt and java, or its init line)" "1 1" \
   "$(grep -c 'sdkman/candidates/sbt/current/bin' "$gate/err") $(grep -c 'sdkman-init.sh' "$gate/err")"
 check "...and never that it skipped" "0" "$(grep -c 'sbt SKIPPED\|sbt not installed\|— SKIPPED' "$gate/err")"
+check "PREPUSH_RATCHETS_ONLY (the fast precheck): a push selecting no ratchet report runs no sbt, so a missing one blocks nothing" "0" \
+  "$(tool_push src/X.scala sbt PATH="$nosbt" PREPUSH_RATCHETS_ONLY=1)"
 check "PREPUSH_SKIP=sbt still skips it, said out loud" "0 1" \
   "$(tool_push src/X.scala "" PATH="$nosbt") $(grep -c 'sbt SKIPPED (PREPUSH_SKIP)' "$gate/err")"
 mkdir -p "$gate/nojava"; printf '#!/bin/sh\necho "Unable to locate a Java Runtime." >&2\nexit 1\n' > "$gate/nojava/java"
@@ -175,5 +177,29 @@ check "gh missing on a GitHub push: the red gate BLOCKS, with the fix" "1 1" \
   "$(gate_push env PATH="$(path_without gh)") $(grep -c 'brew install gh' "$gate/err")"
 check "...GitHub unreachable: the gate unread, a production push is refused" "1 1" \
   "$(gate_push env GH_FAILS=1) $(grep -c 'red-build gate UNREAD' "$gate/err")"
+
+# ── A DRY RUN ON A RED MAIN STILL RUNS EVERY CHECK, the red gate said last (2026-12-03: three lanes saw their sbt ratchets
+# fail only in the landing queue, 1-2 h later, because `--range` stopped at the gate's refusal before any check ran) ──
+printf '\033[36m▸\033[0m pre-push: a dry run on a red main\n'
+scratch_git "$grepo" reset -q --hard "$fixture_base"
+redhead="$(commit_paths "a production change and a snapshot input, no Fixes-Red" -- web/src/main/scala/A.scala test/resources/fixtures/08-06-2026/A.json)"
+red_run() { # <hook args...> -- <env>... -> exit code, then how often the snapshot check ran; stderr in $gate/err
+  local args=() ; while [ "$1" != -- ]; do args+=("$1"); shift; done; shift; rm -f "$gate/ran"
+  (cd "$grepo" && env GH_MAIN="[$green]" GH_IMC="[$red]" GH_REC="[$green]" PREPUSH_SKIP="${pathchecks/ snapshot / }" \
+    STUB_SNAPSHOT_RAN="$gate/ran" "$@" bash "$REPO_ROOT/scripts/hooks/pre-push" "${args[@]}" >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ')"; }
+last_line_of() { tail -n 1 "$gate/err" | grep -c "$1"; }
+line_of() { grep -n "$1" "$gate/err" | head -n 1 | cut -d: -f1; }
+check "--range on a red main with a failing check: the check ran, both are said, exit 1" "1 1 1 1" \
+  "$(red_run --range "$fixture_base..$redhead" -- STUB_SNAPSHOT_EXIT=1) $(grep -c 'snapshot FAILED' "$gate/err") $(grep -c 'RED GATE REFUSES this push; checks failed: snapshot' "$gate/err")"
+check "...the red gate last, after the check's failure" "1 1" \
+  "$(last_line_of 'RED GATE REFUSES') $([ "$(line_of 'snapshot FAILED')" -lt "$(line_of 'RED GATE REFUSES')" ] && echo 1 || echo 0)"
+check "--range on a red main with clean checks: they ran, only the red gate is left, exit 1" "1 1 1 0 1" \
+  "$(red_run --range "$fixture_base..$redhead" --) $(grep -c 'checks that ran are clear' "$gate/err") $(grep -c 'FAILED' "$gate/err") $(last_line_of 'RED GATE REFUSES')"
+check "a real push to main on a red main is refused as ever: the gate stops it before any check" "1 0 0" \
+  "$(cd "$grepo" && rm -f "$gate/ran"; printf 'refs/heads/main %s refs/heads/main %s\n' "$redhead" "$fixture_base" \
+      | env GH_MAIN="[$green]" GH_IMC="[$red]" GH_REC="[$green]" PREPUSH_SKIP="${pathchecks/ snapshot / }" STUB_SNAPSHOT_RAN="$gate/ran" \
+        STUB_SNAPSHOT_EXIT=1 bash "$REPO_ROOT/scripts/hooks/pre-push" origin url >/dev/null 2>"$gate/err"; echo $?) $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ') $(grep -c 'snapshot FAILED' "$gate/err")"
+check "--range on a GREEN main: no red-gate line, a failing check fails as before" "1 0" \
+  "$(red_run --range "$fixture_base..$redhead" -- STUB_SNAPSHOT_EXIT=1 GH_IMC="[$green]" | cut -d' ' -f1) $(grep -c 'RED GATE' "$gate/err")"
 
 spec_summary

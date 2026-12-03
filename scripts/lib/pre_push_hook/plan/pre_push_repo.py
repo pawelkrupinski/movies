@@ -4,7 +4,7 @@ reads -- its git, its commands, where they run and with what environment -- and 
 `Terminal` writing them to the hook's two streams."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import IO, List, MutableMapping, Optional, Protocol, Sequence, Tuple
 
 from processes import machine
@@ -36,6 +36,36 @@ class Say(Protocol):
     def raw(self, text: str, to_err: bool = True) -> None: ...
 
     def flush(self) -> None: ...
+
+
+@dataclass
+class Recorded:
+    """The hook's lines held back, in order, to be said later (`replay`): a dry run's red gate speaks last."""
+    lines: List[Tuple[str, str, bool]] = field(default_factory=list)
+
+    def log(self, text: str, to_err: bool = False) -> None:
+        self.lines.append(("log", text, to_err))
+
+    def warn(self, text: str) -> None:
+        self.lines.append(("warn", text, True))
+
+    def alarm(self, text: str) -> None:
+        self.lines.append(("alarm", text, True))
+
+    def raw(self, text: str, to_err: bool = True) -> None:
+        self.lines.append(("raw", text, to_err))
+
+    def flush(self) -> None:
+        pass
+
+    def replay(self, say: Say) -> None:
+        for kind, text, to_err in self.lines:
+            if kind == "log":
+                say.log(text, to_err)
+            elif kind == "raw":
+                say.raw(text, to_err)
+            else:
+                getattr(say, kind)(text)
 
 
 @dataclass

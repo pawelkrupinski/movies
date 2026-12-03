@@ -203,7 +203,23 @@ def quality_ratchet(c: Check) -> bool:
                                 out=STDERR) == 0 for tool in ("naming_lint.py", "design_check.py"))
 
 
+def ratchets_only(c: Check) -> int:
+    """PREPUSH_RATCHETS_ONLY (the fast precheck, scripts/land_precheck.py): the coupling and quality reports and their
+    ratchets alone -- no test compiles, lint specs or basic set -- over the classes the kept server has; nothing
+    selected (no production Scala changed), nothing run."""
+    reports, coupling, quality = report_lines(c)
+    if not reports:
+        return 0
+    if not need_jvm(c, "sbt") or not ran_sbt(c, reports):
+        return 1
+    return 0 if (not coupling or coupling_ratchet(c)) and (not quality or quality_ratchet(c)) else 1
+
+
 def sbt(c: Check) -> int:
+    return ratchets_only(c) if c.text("PREPUSH_RATCHETS_ONLY") else whole_sbt(c)
+
+
+def whole_sbt(c: Check) -> int:
     if unregistered(c) or unselected_reads(c) or not need_jvm(c, "sbt"):
         return 1
     fresh = fetch_gitops(c)

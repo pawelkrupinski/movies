@@ -325,6 +325,13 @@
 # the red gate: every check, judged as a push to main whatever main's state -- what `agentctl land` runs on the
 # `waiting` branch while main is red (the gate is judged again when that branch is pushed). `--range A..B` runs the
 # hook for the commits in A..B (diffed from their merge-base) instead of reading git's stdin.
+# A `--range` DRY RUN NEVER STOPS AT THE RED GATE (2026-12-03: three lanes' sbt ratchet failures -- coupling, quality, mixed --
+# surfaced only as a landing check's `check (rest): sbt` rejection 1-2 h later, because the dry run on a red main refused at the
+# gate before running any check): it judges the gate as a push does, runs EVERY selected check, and says a refusal LAST, as its
+# own line (`dry run: the RED GATE REFUSES this push; checks failed: ...` or `; the checks that ran are clear`), exit nonzero for
+# the refusal or any failed check. A REAL push keeps the gate first and final: refused, no check run, no bypass but PREPUSH_SKIP=redgate.
+# `PREPUSH_RATCHETS_ONLY=1` (with PREPUSH_ONLY=sbt, --checks-only: scripts/land-precheck's `ratchets` step) runs the `sbt` check's
+# coupling / quality / mixed reports and ratchets alone, no test compiles, lint specs or basic set; nothing selected, nothing run.
 set -uo pipefail
 # THE HOOK IS PYTHON'S (scripts/pre_push.py over scripts/lib/pre_push_hook/): which checks, compiles, lint specs and
 # tests a list of paths selects (every plan mode), and the run itself -- what is pushed, the range rules, the red gate and

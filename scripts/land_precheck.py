@@ -6,17 +6,24 @@ conflict or old-ref ones, and a rejected change waited a median 233 min instead 
 
   scripts/land-precheck [--base <ref>] [--head <ref>]
 
-Three steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
+Four steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
   rebase  the change replayed onto <base> (default origin/main) with `git replay`, touching no ref and no file; a
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
           driftguards (Fixes-Red / Drift-Slice / Drift-Harness-Refactor / Identity-Design), newchecks, judgements,
           the shellcheck and actionlint checks (the old refs compile after landing, on Main, since 2026-11-21);
           the stranded-trailer rule runs too. Not the red gate: a red main makes a change WAIT, not fail.
+  ratchets the sbt ratchets that need no test run, when the paths select them (production Scala): the coupling report,
+          the effect sites and the quality report over the classes the kept server holds, and their ratchets
+          (scripts/ci/coupling_ratchet.py, quality_ratchet.py, the mixed, naming and design rules) -- the hook's `sbt`
+          check with PREPUSH_RATCHETS_ONLY=1, no test configs compiled, no spec run (~2 s coupling + ~7 s quality warm,
+          plus the incremental compile of the production code the change touched: minutes cold, so past
+          PRECHECK_RATCHET_SECONDS it is UNCHECKED and the landing check decides, as for the lints). 2026-12-03: three
+          lanes met their ratchet failures only as a landing check's `check (rest): sbt` rejection 1-2 h after queueing
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
-A rebase or rules FAIL ends the precheck there: the lints are SKIPped (`refused already`), so a refusal the cheap
+A rebase or rules FAIL ends the precheck there: the ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt.
 NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
 remotely, so here they were the same tests a second time (148 s here beside 125 s in the check, 80 runs of 153 in
@@ -25,7 +32,7 @@ Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHEC
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import os
@@ -197,6 +204,26 @@ class Precheck:
         self.report("rules", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
                     "" if code == 0 else text)
 
+    def ratchets(self, base_sha: str, head_sha: str) -> None:
+        """The coupling and quality ratchets alone, when the pushed paths select them, in the checkout's kept server."""
+        since = machine.monotonic()
+        names = self.git.out("diff", "--name-only", "--no-renames", f"{base_sha}...{head_sha}") or ""
+        selected = [self.runner.capture(tool_process.Command(["scripts/hooks/pre-push", mode], self.env, input=names,
+                                                             stderr_through=True)).stdout.strip()
+                    for mode in ("--coupling-plan", "--quality-plan")]
+        if not any(selected):
+            return self.report("ratchets", "SKIP", since)
+        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": "sbt", "PREPUSH_RATCHETS_ONLY": "1",
+               "KINOWO_GOV_CLASS": self.env.get("KINOWO_GOV_CLASS", "check")}
+        code, text = self.logged("ratchets", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
+                                 self.bound("PRECHECK_RATCHET_SECONDS", "180"))
+        if code == 0:
+            self.report("ratchets", "PASS", since)
+        elif code in BOUND_ENDED or sbt_never_ran(text):
+            self.report("ratchets", "UNCHECKED", since, text)
+        else:
+            self.report("ratchets", "FAIL", since, failure_lines(text))
+
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
         manifests infra/bin/fetch-gitops put in THIS checkout, as the hook does: an inherited PREPUSH_GITOPS=1 over a
@@ -258,8 +285,10 @@ class Precheck:
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
+            print(f"precheck ratchets SKIP (0 s): refused already by{self.failed}")
             print(f"precheck lints SKIP (0 s): refused already by{self.failed}")
             return self.finish()
+        self.ratchets(base_sha, head_sha)
         self.lints(base_sha, head_sha)
         return self.finish()
 

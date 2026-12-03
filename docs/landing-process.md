@@ -192,11 +192,12 @@ green, 1 not landed, 2 landed but the watch could not tell, 3 landed and main's 
 
 `agentctl land` starts `scripts/land-precheck` DETACHED right after `QUEUED` (review 2026-11-06, P1; the owner: landing
 must not take longer, so it never runs before the queue). It answers "will the landing check reject this for a reason
-visible now?" in ~20-60 s on a warm checkout:
+visible now?" in ~20-60 s on a warm checkout (a production Scala change adds the ratchets step below):
 
 - **rebase**: the change replayed onto origin/main by `git replay`, touching no ref or file; a conflict names its files;
 - **rules**: the hook's own `allowlists driftguards newchecks judgements shellcheck actionlint` checks
   (`PREPUSH_ONLY`, `--checks-only`, so not the red gate), the stranded-trailer rule with them;
+- **ratchets** (2026-12-03): when the paths select the coupling or quality reports (production Scala), the hook's `sbt` check with `PREPUSH_RATCHETS_ONLY=1` -- the coupling report, effect sites and quality report over the kept server's classes and their ratchets, no test compile, no spec. Cost: ~2 s coupling + ~7 s quality warm, plus the incremental compile of the production code the change touched (minutes cold: past `PRECHECK_RATCHET_SECONDS`, 180, it is UNCHECKED and the landing check decides); a change selecting none skips it in a second;
 - **lints**: the specs the LINT REGISTRY (`scripts/hooks/lint-registry.tsv`) selects for the pushed paths, in one
   `scripts/sbt-warm` call, its JVM admitted by the governor as a landing check's (`KINOWO_GOV_CLASS=check`).
 
@@ -441,7 +442,7 @@ its 14 code reds in five days were there. The laptop's own push never selects th
 **Check-only mode.** `scripts/hooks/pre-push --range A..B` runs the whole hook — gate and checks — over the commits in
 `A..B`, judged as a push to main, pushing nothing. A `<remote>/main..HEAD` base reads that remote's runs, so the push
 that follows reuses the pass. Use it before a manual push that may run long: `scripts/hooks/pre-push --range
-origin/main..HEAD`. `--plan`, `--compile-plan`, `--coupling-plan`, `--quality-plan`, `--identity-change`, `--unit-plan` and `--lint-plan` read paths on stdin and print the plan only.
+origin/main..HEAD`. **A `--range` dry run on a red main still runs every selected check** (2026-12-03: it used to stop at the red gate's refusal, so three lanes' sbt ratchet failures were met only as a landing-check rejection 1-2 h after queueing): the gate is judged as a push judges it, the checks all run, and a refusal is said LAST as its own line (`dry run: the RED GATE REFUSES this push; checks failed: <names>` or `; the checks that ran are clear`); the exit is nonzero for the refusal or a failed check. A real push is unchanged: the gate refuses first, no check runs. `--plan`, `--compile-plan`, `--coupling-plan`, `--quality-plan`, `--identity-change`, `--unit-plan` and `--lint-plan` read paths on stdin and print the plan only.
 
 ## Stage 4: the watch after landing
 

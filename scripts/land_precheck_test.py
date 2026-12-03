@@ -21,9 +21,12 @@ HOOK = r'''#!/usr/bin/env bash
 case "$1" in
     --lint-plan) grep -q '\.scala$' && printf 'worker:tools.ALintSpec\ncommon:tools.BLintSpec\n'
                  [ "${PREPUSH_GITOPS:-}" = 1 ] && printf 'worker:deploy.AGitopsSpec\n'; exit 0 ;;
+    --coupling-plan|--quality-plan) grep -q '\.scala$' && echo selected; exit 0 ;;
 esac
-echo "hook $* only=$PREPUSH_ONLY reuse=${PREPUSH_NO_REUSE:-}" >> "$STUB_LOG"
-[ -z "${HOOK_FAIL:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
+echo "hook $* only=$PREPUSH_ONLY reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
+[ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
+[ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
+[ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
 # The stub sbt-warm: records its command and its governor class, fails on $SBT_FAIL with $SBT_OUT
 SBT_WARM = r'''#!/usr/bin/env bash
@@ -41,7 +44,7 @@ FETCH_GITOPS = r'''#!/usr/bin/env bash
 echo "fetch-gitops dest=${KINOWO_GITOPS_DEST:-}" >> "$STUB_LOG"
 [ -z "${GITOPS_FAIL:-}" ] || { echo "could not reach github.com" >&2; exit 1; }
 '''
-STEP = r"^precheck (rebase|rules|lints) PASS \([0-9]+ s\)$"
+STEP = r"^precheck (rebase|rules|ratchets|lints) PASS \([0-9]+ s\)$"
 
 
 class LandPrecheckTest(cli_harness.ToolCase):
@@ -87,16 +90,43 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def test_a_clean_change_passes_every_step_named_and_timed(self) -> None:
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(3, self.count(STEP))
+        self.assertEqual(4, self.count(STEP))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK PASS \([0-9]+ s\)$")
 
     def test_the_hook_runs_once_alone_on_the_rule_checks_never_reusing_a_pass(self) -> None:
         self.precheck()
         hooks = self.log_lines("hook")
-        self.assertEqual(1, len(hooks), self.logged())
+        self.assertEqual(2, len(hooks), self.logged())
         self.assertRegex(hooks[0], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=allowlists driftguards newchecks "
-                                   r"judgements shellcheck actionlint reuse=1")
+                                   r"judgements shellcheck actionlint reuse=1 ratchets=")
         self.assertNotRegex(self.logged(), "trailers|redgate")
+
+    def test_the_sbt_ratchets_run_alone_as_a_landing_checks_jvm_when_production_scala_changed(self) -> None:
+        self.precheck()
+        self.assertRegex(self.log_lines("hook")[1], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=sbt reuse=1 "
+                                                    r"ratchets=1 class=check")
+        self.assertEqual(1, self.count(r"^precheck ratchets PASS"))
+
+    def test_a_failing_ratchet_is_exit_1_with_its_own_line_and_the_lints_still_run(self) -> None:
+        done = self.precheck(RATCHET_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck ratchets FAIL"))
+        self.assertEqual(1, self.count(r"^    coupling: a package cycle edge$"))
+        self.assertEqual(1, self.count(r"^precheck lints PASS"))
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: ratchets \([0-9]+ s\)$")
+
+    def test_a_ratchet_run_past_its_bound_is_unchecked(self) -> None:
+        done = self.precheck(RATCHET_SLOW="1", PRECHECK_RATCHET_SECONDS="1")
+        self.assertEqual(2, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck ratchets UNCHECKED"))
+
+    def test_a_change_selecting_no_ratchet_skips_it_and_starts_no_second_hook(self) -> None:
+        self.git(self.checkout, "reset", "-q", "--hard", "HEAD~1")
+        self.write("repo/notes.md", "two\n")
+        self.commit_tree(self.checkout, "notes only")
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck ratchets SKIP \([0-9]+ s\)$"), done.output)
+        self.assertEqual(1, len(self.log_lines("hook")))
 
     def test_the_selected_lints_run_in_one_sbt_warm_call_admitted_as_a_landing_checks_jvm(self) -> None:
         self.precheck()
@@ -129,6 +159,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.precheck(HOOK_FAIL="1")
         self.assertEqual([], self.log_lines("sbt-warm"))
         self.assertEqual(1, self.count(r"^precheck lints SKIP \(0 s\): refused already by rules$"))
+        self.assertEqual(1, self.count(r"^precheck ratchets SKIP \(0 s\): refused already by rules$"))
         self.assertEqual([], self.log_lines("fetch-gitops"))
 
     def test_a_failing_lint_is_exit_1(self) -> None:
@@ -287,7 +318,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:
