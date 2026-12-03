@@ -185,4 +185,26 @@ object PerformanceBudgets {
    *  alone). On the DE mirror probe that took the quiet tick from ~105 to ~92 MB. The ceiling sits past a laptop's
    *  spread. */
   val AgreementReceiptFilingCheck = ceiling("100 checks of a 40-read receipt against a filing it does not read", limit = kb(200))
+
+  // ── The agreement stage's decisions decided in rounds, a first apply over 100 clusters each (`RoundAllocationBudgetsSpec`) ──
+  // Measured 2026-12-03 on 641b65f555 (one apply on the applying thread, a laptop; 20 clusters cost a fifth, so it is linear,
+  // ~1.3 MB a cluster on a fresh stage). Each is a CEILING at 1.5x its figure: the spec proves every row by doing the same
+  // work twice, which lands at 2x and must fail it, while a laptop's 3-5% off CI's figure stays green. Born from the
+  // 2026-12-03 incident: a refactor made each search and record a round of its own and an apply allocated 105 MB for 26.
+  // A figure that falls is lowered here with it (the ceiling follows `measured`), so a gain is held too.
+
+  /** 100 clusters of one billing the four families agree on: each verdict, and the families' resolves under it, in rounds
+   *  over the answers, TMDB's find and the question memory. Measured 130.5 MB. */
+  val AgreementClusterVerdictRounds = ceiling("agreement: 100 cluster verdicts and their families' resolves decided in rounds", limit = mb(196))
+  /** 33 clusters of three venues' billing of one title only IMDb holds, the selected fill rule taking it, read through TMDB's
+   *  records and the venues' pages. Measured 40.8 MB. */
+  val AgreementFillRounds           = ceiling("agreement: 33 fills over TMDB's records and the venues' pages decided in rounds", limit = mb(61))
+  /** 100 unmatched clusters whose venue poster matches one of two TMDB candidates. Measured 116.9 MB. */
+  val AgreementPosterRounds         = ceiling("agreement: 100 clusters' venue posters decided in rounds", limit = mb(176))
+  /** 100 model takes the venue posters and two families contradict, each correction read afresh. Measured 138.0 MB. */
+  val AgreementCorrectionRounds     = ceiling("agreement: 100 model takes' corrections decided in rounds", limit = mb(207))
+  /** 100 unmatched clusters naming their film by a catalogue id, mapped through Wikidata. Measured 125.0 MB. */
+  val AgreementCatalogueRounds      = ceiling("agreement: 100 clusters' catalogue ids decided in rounds", limit = mb(188))
+  /** An apply past the first meeting 100 clusters of a new shape, each asked inline and read again. Measured 127.0 MB. */
+  val AgreementInlineAskRounds      = ceiling("agreement: 100 clusters of a new shape asked inline and read again", limit = mb(191))
 }
