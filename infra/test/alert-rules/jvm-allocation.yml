@@ -1,9 +1,9 @@
 # UNIT TESTS FOR WorkerAllocationRateRegression (nix/files/monitoring/rules/jvm-heap.rules, group jvm-allocation): the worker
-# JVM's 30-minute allocation rate against the median of its own last seven days.
+# JVM's 6-hour allocation rate against the median of its own last seven days.
 #
 # Series are shaped like the workers': `jvm_memory_pool_allocated_bytes_total` per pool, labelled by instance, job, country.
 # A week of history at a 10-minute interval is 1008 samples; the rate is 5 MB/s a pool pair (3e9 bytes a 10-minute step over
-# two pools), the step to 2.5x of it for four hours, and the restart cases carry the counter's reset and the scrape gap.
+# two pools), the step to 2.5x of it for twelve hours, and the restart cases carry the counter's reset and the scrape gap.
 rule_files:
   - ../../nix/files/monitoring/rules/jvm-heap.rules
 
@@ -15,27 +15,27 @@ tests:
   - interval: 10m
     input_series:
       - series: 'jvm_memory_pool_allocated_bytes_total{instance="kinowo-worker-de",job="kinowo-worker",country="de",pool="PS Eden Space"}'
-        values: '0+24000000000x1008 30240000000000+60000000000x24 30240000000000+24000000000x24'
+        values: '0+24000000000x1008 24192000000000+60000000000x72 28512000000000+24000000000x48'
       - series: 'jvm_memory_pool_allocated_bytes_total{instance="kinowo-worker-de",job="kinowo-worker",country="de",pool="PS Old Gen"}'
-        values: '0+6000000000x1008 30240000000000+20000000000x24 30240000000000+6000000000x24'
+        values: '0+6000000000x1008 6048000000000+20000000000x72 7488000000000+6000000000x48'
       - series: 'process_start_time_seconds{instance="kinowo-worker-de",job="kinowo-worker",country="de"}'
         values: '0x1100'
     alert_rule_test:
       - eval_time: 167h
         alertname: WorkerAllocationRateRegression
         exp_alerts: []
-      # the rate has doubled for less than the hold
-      - eval_time: 168h30m
+      # four hours in: the 6-hour rate is not yet twice the week's (two thirds of its window must be the new rate)
+      - eval_time: 171h30m
         alertname: WorkerAllocationRateRegression
         exp_alerts: []
-      - eval_time: 172h
+      - eval_time: 176h
         alertname: WorkerAllocationRateRegression
         exp_alerts:
           - exp_labels: { domain: platform, severity: warning, country: de }
             exp_annotations:
               summary: "de: the worker allocates 127.2MiB/s, over twice its 7-day median"
-              description: "The worker JVM's 30-minute allocation rate has stayed above twice the median of its last week: something started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation (IdentityAgreementAllocationRegression), which says whether it is that stage. A planned corpus or country addition raises it too."
-      - eval_time: 176h
+              description: "The worker JVM's 6-hour allocation rate has stayed above twice the median of its last week: something started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation (IdentityAgreementAllocationRegression), which says whether it is that stage. A planned corpus or country addition raises it too."
+      - eval_time: 186h
         alertname: WorkerAllocationRateRegression
         exp_alerts: []
 
@@ -72,11 +72,29 @@ tests:
       - eval_time: 170h
         alertname: WorkerAllocationRateRegression
         exp_alerts: []
-      # past the hour and the hold, firing across the gap and the reset
-      - eval_time: 173h
+      # past the hour and the hold, firing across the gap and the reset (the 6-hour window from 170h holds only the new rate)
+      - eval_time: 176h
         alertname: WorkerAllocationRateRegression
         exp_alerts:
           - exp_labels: { domain: platform, severity: warning, country: de }
             exp_annotations:
               summary: "de: the worker allocates 127.2MiB/s, over twice its 7-day median"
-              description: "The worker JVM's 30-minute allocation rate has stayed above twice the median of its last week: something started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation (IdentityAgreementAllocationRegression), which says whether it is that stage. A planned corpus or country addition raises it too."
+              description: "The worker JVM's 6-hour allocation rate has stayed above twice the median of its last week: something started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation (IdentityAgreementAllocationRegression), which says whether it is that stage. A planned corpus or country addition raises it too."
+
+  # PL's day (2026-11-19..12-01 on prod): a steady week with two hours a day at 2.5x its rate, the afternoon's scrapes. A
+  # 30-minute rate is over twice the week's median for each afternoon and fired on three of them; the 6-hour rate holds the
+  # day's shape (two hours at 2.5x lift it to 1.5x): quiet through the peak and after it.
+  - interval: 10m
+    input_series:
+      - series: 'jvm_memory_pool_allocated_bytes_total{instance="kinowo-worker-pl",job="kinowo-worker",country="pl",pool="PS Eden Space"}'
+        values: '0+30000000000x83 2520000000000+75000000000x11 3420000000000+30000000000x47 4860000000000+30000000000x83 7380000000000+75000000000x11 8280000000000+30000000000x47 9720000000000+30000000000x83 12240000000000+75000000000x11 13140000000000+30000000000x47 14580000000000+30000000000x83 17100000000000+75000000000x11 18000000000000+30000000000x47 19440000000000+30000000000x83 21960000000000+75000000000x11 22860000000000+30000000000x47 24300000000000+30000000000x83 26820000000000+75000000000x11 27720000000000+30000000000x47 29160000000000+30000000000x83 31680000000000+75000000000x11 32580000000000+30000000000x47 34020000000000+30000000000x83 36540000000000+75000000000x11 37440000000000+30000000000x47'
+      - series: 'process_start_time_seconds{instance="kinowo-worker-pl",job="kinowo-worker",country="pl"}'
+        values: '0x1160'
+    alert_rule_test:
+      # the eighth day's peak (182h-184h), an hour and forty minutes in
+      - eval_time: 183h40m
+        alertname: WorkerAllocationRateRegression
+        exp_alerts: []
+      - eval_time: 185h
+        alertname: WorkerAllocationRateRegression
+        exp_alerts: []

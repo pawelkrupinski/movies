@@ -591,27 +591,37 @@ groups:
             rate(jvm_memory_pool_allocated_bytes_total[30m])
               and on (instance) last_over_time(process_start_time_seconds{job="kinowo-worker"}[15m])
           )
+      # The same over six hours: what the alert judges. A 30-minute rate swings 2x with the time of day (PL's afternoon
+      # scrapes, 2026-11-19..12-01) and with the boots of a deploy day; six hours hold the day's shape still enough.
+      - record: kinowo:worker_jvm_allocation_rate_bytes:6h
+        expr: >-
+          sum by (country) (
+            rate(jvm_memory_pool_allocated_bytes_total[6h])
+              and on (instance) last_over_time(process_start_time_seconds{job="kinowo-worker"}[15m])
+          )
 
   - name: jvm-allocation
     rules:
-      # TWICE ITS WEEK, FOR HALF AN HOUR. The 30-minute rate above twice the median of the last seven days of that rate, and
-      # above 20 MB/s (a worker idling at a few MB/s doubling is noise). Not in the hour after a worker start: a boot's first
-      # projections are whole ones and allocate cold; the 30-minute hold lets that rate leave the window. The 30-minute rate
-      # reads a counter, so a restart's gap and reset are bridged by `rate` itself; `last_over_time(...[10m])` carries the
-      # start time across the gap, as IdentityAgreementCostRegression does. A new worker is watched once it has a week of
-      # its own: before, the median is its young self's, and the rule is a comparison with that.
+      # TWICE ITS WEEK, OVER SIX HOURS. The 6-hour rate above twice the median of the last seven days of that rate, held half
+      # an hour, and above 20 MB/s (ES idles at ~5 MB/s; a doubling there is noise). Not in the hour after a worker start: a
+      # boot's first projections are whole ones and allocate cold. The rate reads a counter, so a restart's gap and reset are
+      # bridged by `rate` itself; `last_over_time(...[10m])` carries the start time across the gap, as
+      # IdentityAgreementCostRegression does. A new worker is watched once it has a week of its own: before, the median is
+      # its young self's, and the rule is a comparison with that.
       #
-      # THE 2x AND THE 20 MB/s FLOOR ARE UNMEASURED ON PROD: the fleet Prometheus was not reachable to this change (its SOCKS
-      # proxy needs the owner's Touch ID), so they are the identity-agreement allocation alert's own (2x its week) and a floor
-      # chosen under a busy worker's rate. Backtest them (infra/bin/backtest-alerts) once the series has a week, and move the
-      # floor to what an idle worker allocates.
+      # BACKTESTED on prod (2026-12-04, the raw counter 10-04..12-04, 15-minute steps, a fire = held 30 min): the 30-minute
+      # form at 2x fired 3 times in the 23 quiet days to 12-04 (PL's afternoon peaks, 2x a 36 MB/s median, GC under 1%)
+      # and 9-32 times a worker over October's low, deploy-heavy baselines; the 6-hour form fires 0 times in those 23 days
+      # and still catches the one real step in the history, 11-02..11-03 (US 30 -> 85 MB/s, UK 15 -> 40: the identity
+      # model's kept listings, 9cbba4bd1a/5313dbeba3), from 11-02 12:38Z. 1.75x fired 4 times in the 23 days: 2x stays.
+      # The 20 MB/s floor sits under every worker but ES (pl 34, de 30, uk 27, us 86 MB/s on 12-04).
       - alert: WorkerAllocationRateRegression
         expr: |
           (
-            kinowo:worker_jvm_allocation_rate_bytes:30m
-              > 2 * quantile_over_time(0.5, kinowo:worker_jvm_allocation_rate_bytes:30m[7d])
+            kinowo:worker_jvm_allocation_rate_bytes:6h
+              > 2 * quantile_over_time(0.5, kinowo:worker_jvm_allocation_rate_bytes:6h[7d])
             and
-            kinowo:worker_jvm_allocation_rate_bytes:30m > 20e6
+            kinowo:worker_jvm_allocation_rate_bytes:6h > 20e6
           )
           unless on (country)
           (time() - max by (country) (last_over_time(process_start_time_seconds{job="kinowo-worker"}[10m]))) < 3600
@@ -622,7 +632,7 @@ groups:
         annotations:
           summary: "{{ $labels.country }}: the worker allocates {{ $value | humanize1024 }}B/s, over twice its 7-day median"
           description: >-
-            The worker JVM's 30-minute allocation rate has stayed above twice the median of its last week: something
+            The worker JVM's 6-hour allocation rate has stayed above twice the median of its last week: something
             started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The
             worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the
             allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation
