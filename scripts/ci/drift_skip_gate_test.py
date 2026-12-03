@@ -24,6 +24,8 @@ _spec = importlib.util.spec_from_file_location(
     "drift_skip_gate_under_test", os.environ.get("DRIFT_SKIP_GATE_UNDER_TEST") or os.path.join(HERE, "drift_skip_gate.py"))
 assert _spec and _spec.loader
 gate: Any = importlib.util.module_from_spec(_spec)
+# registered before it runs: Python <= 3.12's dataclasses look the module up in sys.modules for its annotations
+sys.modules[_spec.name] = gate
 _spec.loader.exec_module(gate)
 
 SINCE, HEAD = "a" * 40, "b" * 40
