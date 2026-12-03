@@ -190,5 +190,5 @@ object RoundAllocationBudgetsSpec {
     "posters"          -> Seq("PosterKey"),
     "corrections"      -> Seq("CorrectionKey", "Candidates", "Verdict"),
     "catalogue"        -> Seq("CatalogueKey"),
-    "inline asks"      -> Seq("VerdictKey", "CorrectionKey"))
+    "inline asks"      -> Seq("VerdictKey", "CorrectionKey", "Asked"))
 }

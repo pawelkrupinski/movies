@@ -19,8 +19,10 @@ class RoundKeyBudgetCoverageSpec extends AnyFlatSpec with Matchers {
   /** `trait|class|object Name ... extends [HeldAnswers.]Key|SourcedKey|SnapshotKey`, the declaration's own header only. */
   private val KeyShape = """(?s)\b(?:trait|class|object)\s+(\w+)[^{;=]{0,400}?\bextends\s+(?:HeldAnswers\.)?(?:Key|SourcedKey|SnapshotKey)\b""".r
 
-  /** The three bases themselves, declared in `HeldAnswers`: shapes extend them, they are no shape. */
-  private val Bases = Set("Key", "SourcedKey", "SnapshotKey")
+  /** The bases themselves, declared in `HeldAnswers`: shapes extend them, they are no shape. `AskedAgain` and
+   *  `AskedAgainSnapshotKey` refine a base (a key an inline ask can change), `AfterRound` wraps one such key to read it after a
+   *  round: each is held by the budget of the keys it marks or wraps. */
+  private val Bases = Set("Key", "SourcedKey", "SnapshotKey", "AskedAgain", "AskedAgainSnapshotKey", "AfterRound")
 
   private def shapesIn(source: String): Seq[String] = KeyShape.findAllMatchIn(source).map(_.group(1)).filterNot(Bases).toSeq
 
