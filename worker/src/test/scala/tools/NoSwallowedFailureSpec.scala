@@ -100,9 +100,12 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala", "detailsOfBatch",
       "case NonFatal(e) =>") ->
       "the film details are optional credits beside the schedule, which is the scrape: after a second attempt (a response naming none of the batch counts as a failure), an empty map lists those films without a credit or runtime, exactly as every scrape before the details request did, and the failure is logged",
-    ("worker/src/main/scala/services/lookupfill/TmdbNormalizer.scala", "normalize",
-      "case Failure(_)                                          => None") ->
+    ("worker/src/main/scala/services/lookupfill/TmdbFilings.scala", "bodyOf",
+      "case Failure(_)                                       => None") ->
       "None is 'write nothing': a transient failure is not an answer, so the store keeps what it held and the model's question stays a gap — the opposite of turning it into data",
+    ("worker/src/main/scala/services/lookupfill/TmdbFilings.scala", "ofPost",
+      "case Failure(_) => Nil") ->
+      "Nil is 'write nothing': a POST that failed other than by a 404 is not an answer, so the store keeps what it held and the model's question stays a gap — the opposite of turning it into data",
     ("scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala", "fromNationalFeed",
       "catch { case e: Exception =>") ->
       "None is not 'no screenings' but 'read the venue's own place page instead', which still propagates its own failure",

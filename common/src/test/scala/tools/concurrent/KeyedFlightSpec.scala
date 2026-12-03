@@ -7,6 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class KeyedFlightSpec extends AnyFlatSpec with Matchers {
+  private val timeout = _root_.tools.SpecTimeouts.Io.toMillis
 
   "a KeyedFlight" should "give an ask that joins a running read that read's answer, reading once" in {
     val flight  = new KeyedFlight[String, Int](-1, keepAnswers = false)
@@ -16,17 +17,17 @@ class KeyedFlightSpec extends AnyFlatSpec with Matchers {
     val joiner  = new AtomicReference[Thread]()
     val pool    = Executors.newFixedThreadPool(2)
     try {
-      val first = pool.submit(() => flight.once("k") { reads.incrementAndGet(); started.countDown(); release.await(5, TimeUnit.SECONDS); 7 })
-      started.await(5, TimeUnit.SECONDS) shouldBe true
+      val first = pool.submit(() => flight.once("k") { reads.incrementAndGet(); started.countDown(); release.await(timeout, TimeUnit.MILLISECONDS); 7 })
+      started.await(timeout, TimeUnit.MILLISECONDS) shouldBe true
       val second = pool.submit(() => { joiner.set(Thread.currentThread()); flight.once("k") { reads.incrementAndGet(); 9 } })
       // the second ask is parked on the first's read before it ends
-      val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+      val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout)
       while (Option(joiner.get).forall(_.getState != Thread.State.WAITING) && System.nanoTime() < deadline) Thread.onSpinWait()
       release.countDown()
-      first.get(5, TimeUnit.SECONDS) shouldBe 7
-      second.get(5, TimeUnit.SECONDS) shouldBe 7
+      first.get(timeout, TimeUnit.MILLISECONDS) shouldBe 7
+      second.get(timeout, TimeUnit.MILLISECONDS) shouldBe 7
       reads.get shouldBe 1
-    } finally { pool.shutdown(); pool.awaitTermination(5, TimeUnit.SECONDS) }
+    } finally { pool.shutdown(); pool.awaitTermination(timeout, TimeUnit.MILLISECONDS) }
   }
 
   it should "free the key once a read ends, unless it keeps its answers" in {
