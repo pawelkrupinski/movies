@@ -46,10 +46,6 @@ private[agreement] object ResolveKeys {
   final case class AllAnswered(gaps: Set[Question]) extends VerdictKey[Boolean] {
     def readFrom(source: VerdictSource): Boolean = source.answered(gaps)
   }
-  /** Has each of `gaps` been attempted ([[AgreementEvidence.tried]])? */
-  final case class AllTried(gaps: Set[Question]) extends VerdictKey[Boolean] {
-    def readFrom(source: VerdictSource): Boolean = source.tried(gaps)
-  }
   /** Is the cluster met in this shape for the first time ([[ClusterVerdicts.newCluster]])? */
   case object NewShape extends VerdictKey[Boolean] { def readFrom(source: VerdictSource): Boolean = source.newShape }
   /** `family`'s verdict on the cluster's listings ([[FamilyVerdicts.verdict]]): kept while what its resolve read reads

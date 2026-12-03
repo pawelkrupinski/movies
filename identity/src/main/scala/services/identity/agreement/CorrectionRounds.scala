@@ -46,7 +46,7 @@ private[agreement] object CorrectionRounds {
    *  answers are, and read again like them. */
   private def kept(held: HeldAnswers, take: ModelTake): Option[StoredCorrection] =
     take.found.filter(_.rules == take.decidedUnder).flatMap(_.correction.filter { correction =>
-      !(correction.waiting && take.waiting.forall(waits => held.allTried(waits.gaps))) && held(CorrectionKeys.Clean)
+      !(correction.waiting && take.waiting.forall(waits => held(HeldAnswers.AllTried(waits.gaps)))) && held(CorrectionKeys.Clean)
     })
 
   /** The take's correction read afresh (`read`) — its families asked inline when its shape is new, in its own rounds

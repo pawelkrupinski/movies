@@ -44,10 +44,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case ResolveKeys.NewShape                   => true
       case InlineAsker.Asked(0, next) if next == Set(gap) => true
       case HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1) => unknown   // asked, not answered
-      case ResolveKeys.AllTried(gaps) if gaps == Set(gap) => false
+      case HeldAnswers.AfterRound(HeldAnswers.AllTried(gaps), 1) if gaps == Set(gap) => false   // the memory's say, read after the ask
     }(ClusterVerdicts.decided(_, cluster(), weighing))
     read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
-      HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), ResolveKeys.AllTried(Set(gap)))
+      HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), HeldAnswers.AfterRound(HeldAnswers.AllTried(Set(gap)), 1))
     outcome shouldBe ClusterVerdicts.Outcome(None, ClusterVerdicts.Changes(asked = Set(gap), resolves = 1,
       waiting = Some(Some(ClusterWait(42L, Set(gap))))))
   }
@@ -73,6 +73,19 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       CorrectionRounds.decided(_, take(Some(found), freshLeft = true), _ => first))
     read shouldBe empty
     outcome shouldBe CorrectionRounds.Outcome(Some(afresh), spendsFresh = true, afresh = Some(CorrectionFiling(afresh, Map.empty, None)))
+  }
+
+  it should "stand as stored, waiting, while its wait's gaps are untried: the gaps one key, read in one round" in {
+    val waiting = StoredCorrection(Some(550), Some("switched"), waiting = true)
+    val found   = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-now", correction = Some(waiting))
+    val gaps    = Set[Question](gap, Question.Family(VoterFamily.Imdb, "title|dyrygent"))
+    val (outcome, read) = rounds[HeldAnswers.Key[?], CorrectionRounds.Outcome] {
+      case HeldAnswers.AllTried(`gaps`) => false
+      case CorrectionKeys.Clean         => true
+    }(CorrectionRounds.decided(_, take(Some(found), freshLeft = true).copy(waiting = Some(ClusterWait(42L, gaps))), _ => fail("not read afresh")))
+    outcome shouldBe CorrectionRounds.Outcome(Some(waiting))
+    // a key for the set, not one a question: every quiet tick asks it of each waiting take
+    read shouldBe Seq(HeldAnswers.AllTried(gaps), CorrectionKeys.Clean)
   }
 
   // DE mirror 2026-12-03 (AgreementSearchFilingCost): a quiet tick allocated 26 MB before the productions were read in

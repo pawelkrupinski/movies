@@ -46,7 +46,8 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
     if (correctionWaits.get(key).exists(_.listings != digest)) correctionWaits -= key
     val take   = CorrectionRounds.ModelTake(key, digest, heldFor(key, digest, pass), correctionWaits.get(key), decidedUnder, pass.freshLeft)
     val source = new CorrectionSource(evidence, candidates, verdicts, inline, decision, listingOf, key, digest, pass)
-    val families = source.families
+    // the families read once a take's correction is read afresh, never for a take its stored correction stands for
+    lazy val families = source.families
     val outcome  = HeldAnswers.rounds(KeySource.read(source))(
       CorrectionRounds.decided(_, take, reading.correctionOf(_, source.model, source.cluster, families)))._1
     applied(take, outcome, pass).fold(decision)(_.takenAs(decision))

@@ -89,7 +89,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
 }
 
 private[agreement] object ClusterVerdicts {
-  import ResolveKeys.{AllAnswered, AllTried}
+  import ResolveKeys.AllAnswered
 
   /** What a cluster's verdict is decided over besides the answers it reads: the cluster `id` (its `listings`, digesting
    *  to `digest`), the verdict `found` for it and the wait `kept` for it, the rules verdicts are decided under now, the
@@ -190,7 +190,7 @@ private[agreement] object ClusterVerdicts {
       else (first, held)
     val changes  = before.asking(read.asked).copy(resolves = 1)
     val unknown  = read.value.contains(Answer.Unknown)
-    if (unknown && !after(AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
+    if (unknown && !after(HeldAnswers.AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
     else weighed(after, cluster, weighing, read, changes)
   }
 
@@ -254,5 +254,5 @@ private[agreement] object ClusterVerdicts {
    *  questions stay in [[ClusterVerdicts.unreached]], asked on every pass, and the first of them answered reads the
    *  cluster again ([[ClusterVerdicts.verdictOf]]). */
   private def settles(held: HeldAnswers, waiting: ClusterWait): Boolean =
-    waiting.blindAt.isEmpty && held(AllTried(waiting.gaps))
+    waiting.blindAt.isEmpty && held(HeldAnswers.AllTried(waiting.gaps))
 }

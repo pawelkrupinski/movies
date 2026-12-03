@@ -116,7 +116,9 @@ reads by (the correction's held, the synopsis' tracked lookups). Eleven `mixed` 
 `PosterCorrection`, the two of `FamilyCorrection`, `CorrectionReading.correctionOf`, `FamilyVerdicts.noted`, and
 `AgreementCandidates.posterRead`, `posterDistances`, `filmDistances` and `titledFilms`), none rose. Its seventh step (2026-12-03): the inline asks are rounds of their decisions. A correction read afresh is read in
 `CorrectionRounds.decided`'s own rounds (`CorrectionReading.correctionOf` over its held answers; `ReadAfresh`, `AskedInline`,
-`Unasked` and `AllTried` are gone, `CorrectionSource` the reading's `CorrectionKeySource` too), and a cluster's verdict
+`Unasked` and `AllTried` are gone, `CorrectionSource` the reading's `CorrectionKeySource` too; whether a wait's
+gaps were all tried is one key, `HeldAnswers.AllTried`, a verdict's `ResolveKeys.AllTried` folded into it, while a
+reading asks a key a question, `HeldAnswers.allTried`), and a cluster's verdict
 asks inline in `ClusterVerdicts.decided`'s (`FamiliesAskedInline` is gone), both through `InlineAsker.decided`: each round
 of the ask a key its orchestrator makes (`InlineAsker.Asked`, read of the decision's `InlineAsker.Source`: the asks made,
 what they asked refetched), then the reading read again over what an ask can change -- the keys marked

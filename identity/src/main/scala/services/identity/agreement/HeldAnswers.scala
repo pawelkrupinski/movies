@@ -33,7 +33,8 @@ final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any], asked: Int)
     if (unheld.nonEmpty) throw HeldAnswers.Unheld(unheld)
   }
 
-  /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? */
+  /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? A question each: a reading asks
+   *  it of sets that overlap (a part's gaps, then all it asked), each question read once. */
   def allTried(questions: Iterable[Question]): Boolean = {
     hold(questions.map(HeldAnswers.Tried(_)))
     questions.forall(question => apply(HeldAnswers.Tried(question)))
@@ -79,6 +80,11 @@ object HeldAnswers {
   /** Has `question` been attempted: the question memory's say ([[KeySource.wasAttempted]]). */
   final case class Attempted(question: Question) extends AskedAgain[Boolean, KeySource] {
     def readIn(source: KeySource): Boolean = source.wasAttempted(question)
+  }
+  /** Has each of `questions` been tried ([[Tried]]): one key for the set, as a decision asks it of a wait's gaps alone
+   *  (a stored correction's or a cluster's) -- a reading asks [[HeldAnswers.allTried]], a key a question. */
+  final case class AllTried(questions: Set[Question]) extends AskedAgain[Boolean, KeySource] {
+    def readIn(source: KeySource): Boolean = questions.forall(source.wasTried)
   }
   /** Has `question` been tried: answered, or attempted ([[KeySource.wasTried]], [[AgreementEvidence.tried]]). */
   final case class Tried(question: Question) extends AskedAgain[Boolean, KeySource] {

@@ -16,7 +16,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
 
   /** The take's film and cluster, as its reading reads them ([[CorrectionReading.correctionOf]]). */
   def model: Int                         = decision.film.get
-  def cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(key, listings, digest)
+  lazy val cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(key, listings, digest)
 
   /** A TMDB lookup's filing read again and compared, as a verdict's is: when every TMDB search was filed under one id,
    *  any search filed anywhere reached every take that read one, and each was read afresh — 700 PL takes an apply, the
