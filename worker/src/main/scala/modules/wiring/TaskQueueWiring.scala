@@ -68,7 +68,7 @@ trait TaskQueueWiring { self: WorkerWiring =>
       ratingHandlers ++ operatorHandlers ++ shareCardHandlers ++ auditHandlers ++ agreementHandlers
     managedResources.stopping(new TaskWorker(taskQueue, new services.tasks.TaskDispatch(handlers, settlement, stopwatch),
       new services.tasks.TaskLeaseReaper(taskQueue, clock = clock, ticks = ticks, threadPools = threadPools),
-      poolSize = workerPoolSize, observer = taskPipelineMetrics, clock = clock, sleep = sleep, stopwatch = stopwatch))
+      poolSize = workerPoolSize, observer = taskPipelineMetrics, clock = clock, sleep = sleep, stopwatch = stopwatch, threadPools = threadPools))
   }
   // Logs queue depth every minute so a CPU-credit/steal episode can be correlated
   // with the scrape/enrich backlog that drove it (the diagnostic that was missing

@@ -55,7 +55,7 @@ object WorkerMain extends Logging {
       // What the operator endpoints start below and the drain stops first: the /metrics refresh, which must not keep
       // rendering against wirings being stopped.
       val endpointStops = new java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
-      Runtime.getRuntime.addShutdownHook(new Thread(() => shutDown(shared, wirings, health, endpointStops, done)))
+      Runtime.getRuntime.addShutdownHook(Thread.ofPlatform().unstarted(() => shutDown(shared, wirings, health, endpointStops, done)))
       // /health is a property of the MACHINE, not of any one country, so it folds
       // across every wiring — see [[WorkerFleet]]. Metrics likewise cover all countries
       // (shared registry, `country` label).

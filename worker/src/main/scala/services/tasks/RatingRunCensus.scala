@@ -74,7 +74,7 @@ class RatingRunCensus(
   // are carried forward, so a drained row forgets its sighting and the map can't
   // grow without bound. Volatile: written by the scheduler thread, and by the
   // caller's thread for the initial `start()` sample.
-  @volatile private var firstSeen: Map[(String, CacheKey), Instant] = Map.empty
+  private val firstSeen = new java.util.concurrent.atomic.AtomicReference[Map[(String, CacheKey), Instant]](Map.empty)
 
   /** Walk the corpus once and publish each site's never-run backlog onto the
    *  gauges. Read-only, in-memory; bounded to once per `sampleInterval`. */
@@ -82,13 +82,14 @@ class RatingRunCensus(
     val now  = clock.instant()
     given LatestTitleYear = LatestTitleYear.at(now) // the walk's one read of the time (CLAUDE.md, "Read once")
     val seen = scala.collection.mutable.Map.empty[(String, CacheKey), Instant]
+    val firstSeenBefore = firstSeen.get
     val sighting: (String, CacheKey) => Instant = (site, key) => {
-      val at = firstSeen.getOrElse((site, key), now)
+      val at = firstSeenBefore.getOrElse((site, key), now)
       seen((site, key)) = at
       at
     }
     val stats = census(cache.entries, freshness.lastFetchedAt, now, sources, Some(sighting))
-    firstSeen = seen.toMap
+    firstSeen.set(seen.toMap)
     sources.foreach { s =>
       val st = stats.getOrElse(s.kind.label, SiteBacklog.empty)
       notRun.labelValues(countryCode, s.kind.label).set(st.count.toDouble)

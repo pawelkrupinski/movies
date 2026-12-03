@@ -8,10 +8,10 @@ package modules
  * and hands it to the health endpoint.
  */
 private[modules] final class BootLiveness {
-  @volatile private var probe: () => Boolean = () => true
+  private val probe = new java.util.concurrent.atomic.AtomicReference[() => Boolean](() => true)
 
-  def isAlive: Boolean = probe()
+  def isAlive: Boolean = probe.get()()
 
   /** From now on, report whatever `real` says. */
-  def becomes(real: () => Boolean): Unit = probe = real
+  def becomes(real: () => Boolean): Unit = probe.set(real)
 }

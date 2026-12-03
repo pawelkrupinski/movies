@@ -33,7 +33,7 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
 
   private val held     = new ConcurrentLinkedDeque[Held]()
   private val shut     = new ConcurrentLinkedDeque[Held]()
-  @volatile private var closing = false
+  private val closing = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** `executor`, shut (interrupting what runs, then waiting for what is left of the grace) by [[closeAll]].
    *  What it still held queued is cancelled, never run: left incomplete, a thread waiting on one of
@@ -63,7 +63,7 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
   private def hold[A](entry: Held, resource: A): A = {
     held.push(entry)
     // Created while — or after — the root stops: shut at once rather than left running.
-    if (closing) closeAll()
+    if (closing.get) closeAll()
     resource
   }
 
@@ -72,7 +72,7 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
    *  (web: 30 s less a 15 s preStop), and N executors whose tasks ignore their interrupt held it
    *  N x grace, past the SIGKILL and before the root ever reached its Mongo close. */
   def closeAll(): Unit = {
-    closing = true
+    closing.set(true)
     val started = stopwatch.start()
     Iterator.continually(held.poll()).takeWhile(_ != null).foreach { entry =>
       try entry.close((grace - started.elapsed).max(Duration.Zero))

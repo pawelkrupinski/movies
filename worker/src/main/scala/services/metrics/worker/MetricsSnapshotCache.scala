@@ -40,12 +40,12 @@ class MetricsSnapshotCache(
 
   private val latest     = new AtomicReference[Array[Byte]](Array.emptyByteArray)
   private val refreshing = new java.util.concurrent.atomic.AtomicBoolean(false)
-  @volatile private var renderedAt = Long.MinValue
+  private val renderedAt = new java.util.concurrent.atomic.AtomicLong(Long.MinValue)
 
   /** Re-render and cache the exposition; keep the last good bytes on failure so a
    *  transient Mongo blip is a stale sample, not an empty scrape. */
   private[metrics] def refresh(): Unit = {
-    renderedAt = clock.millis()
+    renderedAt.set(clock.millis())
     try latest.set(render().getBytes("UTF-8"))
     catch {
       case NonFatal(e) =>
@@ -65,7 +65,7 @@ class MetricsSnapshotCache(
    *  once, nor two within [[minRefresh]], however often the endpoint is read. */
   def serve(): Array[Byte] = {
     val served = current()
-    if (clock.millis() - renderedAt >= minRefresh.toMillis && refreshing.compareAndSet(false, true))
+    if (clock.millis() - renderedAt.get >= minRefresh.toMillis && refreshing.compareAndSet(false, true))
       scala.util.Try(scheduler.execute(() => try refresh() finally refreshing.set(false)))
         .failed.foreach(_ => refreshing.set(false))
     served

@@ -29,8 +29,8 @@ private[movies] final class CorpusHydrate(
   // Set once a rehydrate's corpus read has been answered whole — an empty corpus included — and
   // never cleared: from then on a failed read only leaves the cache a little stale. Initialised
   // with the mirror, before the cache's boot hydrate writes it.
-  @volatile private var wholeCorpusRead = false
-  def hydrated: Boolean = wholeCorpusRead
+  private val wholeCorpusRead = new java.util.concurrent.atomic.AtomicBoolean(false)
+  def hydrated: Boolean = wholeCorpusRead.get
 
   // Hydrate from Mongo on construction (the cache calls this, through its mirror, from its constructor).
   // Synchronous: Wiring builds the cache during `start()`, so the first HTTP request only lands after the initial
@@ -198,7 +198,7 @@ private[movies] final class CorpusHydrate(
         s"(in ${reading.millis}ms) — nothing put or evicted; the next tick reads again.")
     read.map { unions =>
       unions.foreach { case (key, record) => byKey.computeIfPresent(key, (_, held) => held.copy(record = record)); () }
-      wholeCorpusRead = true
+      wholeCorpusRead.set(true)
       (byKey, rows)
     }
   }

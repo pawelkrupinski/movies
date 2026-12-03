@@ -212,13 +212,13 @@ class WorkerWiring(
   // The boot work a worker's readiness waits on (`BootReadiness`): the projector's prepare and the
   // identity take-up, both off the boot thread. Settled when each has finished, whether or not it
   // succeeded — a failure is logged where it happens, and waiting on it would only stall rollouts.
-  @volatile private var projectorPrepared = false
+  private val projectorPrepared = new java.util.concurrent.atomic.AtomicBoolean(false)
   private val bootStarted = new java.util.concurrent.atomic.AtomicReference[Option[tools.Stopwatch.Started]](None)
   private val settledLogged = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Whether this country's boot work has settled: started, projector prepared, model taken up. */
   def bootSettled: Boolean = {
-    val settled = bootStarted.get.isDefined && projectorPrepared && identityModel.takeUpSettled
+    val settled = bootStarted.get.isDefined && projectorPrepared.get && identityModel.takeUpSettled
     if (settled && settledLogged.compareAndSet(false, true))
       bootStarted.get.foreach(started => logger.info(f"[${country.code}] boot work settled in ${started.seconds}%.1fs"))
     settled
@@ -263,8 +263,8 @@ class WorkerWiring(
     // held and projected after them; its sweeps still start only once the cache has.
     readModelBoot.attach()
     val cacheStarted = new java.util.concurrent.CountDownLatch(1)
-    boot.inBackground("read-model projector") {
-      try readModelBoot.prepare(readModelSweeper) finally projectorPrepared = true
+    boot.inBackground(threadPools.singleThreadExecutor(s"boot-${country.code}", queueCapacity = 1), "read-model projector") {
+      try readModelBoot.prepare(readModelSweeper) finally projectorPrepared.set(true)
       cacheStarted.await()
       readModelBoot.watch()
       if (readModelProjector.enabled) readModelSweeper.schedule(readModelScheduler, ticks)

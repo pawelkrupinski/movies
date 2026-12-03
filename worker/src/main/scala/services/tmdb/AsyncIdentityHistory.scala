@@ -34,31 +34,30 @@ import play.api.Logging
  * listing moved away and back is two entries that coalesced would be none), each failure a moment
  * [[TakeExplanation]] places. What still overflows is dropped and counted.
  */
-final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, capacity: Int = AsyncIdentityHistory.Capacity)
+final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: IdentityHistory, dropped: Long => Unit, capacity: Int = AsyncIdentityHistory.Capacity)
     extends IdentityHistory with tools.Stoppable with Logging {
   private val queue   = new AsyncIdentityHistory.Backlog(capacity)
-  @volatile private var running = true
+  private val running = new java.util.concurrent.atomic.AtomicBoolean(true)
   // Set when a stop's budget ran out: the writer gives up what is queued rather than keep at it after the stop.
-  @volatile private var abandoned = false
-  private val writer  = {
-    val t = new Thread(() => writeUntilStopped(), "identity-history-writer")
-    t.setDaemon(true); t.start(); t
-  }
-
+  private val abandoned = new java.util.concurrent.atomic.AtomicBoolean(false)
+  // Declared before the writer starts: it reads every flag from its first pass.
   /** Whether take entries are written on the caller's thread: false from a take insert that threw until the writer's
    *  next insert lands. */
-  @volatile private var reachable = true
-  private[services] def takesOnCaller: Boolean = reachable
+  private val reachable = new java.util.concurrent.atomic.AtomicBoolean(true)
+  private val writerPool = threadPools.singleThreadExecutor("identity-history-writer", queueCapacity = 1)
+  private val writer     = writerPool.submit[Unit](() => writeUntilStopped())
+
+  private[services] def takesOnCaller: Boolean = reachable.get
 
   def append(entries: Seq[HistoryEntry]): Unit = {
     val (takes, others) = entries.partition(e => AsyncIdentityHistory.Durable(e.kind))
     val (durable, over) = takes.splitAt(AsyncIdentityHistory.DurableLimit)
     val unwritten = durable.grouped(AsyncIdentityHistory.DurableBatch).flatMap { batch =>
-      if (!reachable) batch
+      if (!reachable.get) batch
       else
         try { inner.append(batch); Nil }
         catch { case scala.util.control.NonFatal(e) =>
-          reachable = false
+          reachable.set(false)
           logger.warn(s"identity history: a take insert failed -- takes queued until the store is reached again: $e"); batch
         }
     }.toSeq
@@ -69,13 +68,13 @@ final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, 
 
   /** The writer's loop: until stopped with nothing queued, or abandoned past a stop's budget. */
   private def writeUntilStopped(): Unit =
-    try while (!abandoned && (running || !queue.isEmpty)) writeSome()
+    try while (!abandoned.get && (running.get || !queue.isEmpty)) writeSome()
     catch { case _: InterruptedException => () }                         // stopped past its budget
 
   private def writeSome(): Unit = {
     val batch = queue.take(AsyncIdentityHistory.Batch, 200L)
     if (batch.nonEmpty)
-      try { inner.append(batch); reachable = true }
+      try { inner.append(batch); reachable.set(true) }
       catch { case scala.util.control.NonFatal(e) => logger.warn(s"identity history: ${batch.size} entr(ies) not written: $e") }
   }
 
@@ -86,13 +85,14 @@ final class AsyncIdentityHistory(inner: IdentityHistory, dropped: Long => Unit, 
   /** Writes what is queued within `budget`; a writer still at it then (an insert hung on a Mongo out of reach) is
    *  interrupted, so it does not outlive the stop. */
   override def stopWithin(budget: FiniteDuration): Unit = {
-    running = false
-    writer.join(budget.toMillis.max(1L))
-    if (writer.isAlive) {
+    running.set(false)
+    try writer.get(budget.toMillis.max(1L), java.util.concurrent.TimeUnit.MILLISECONDS)
+    catch { case _: java.util.concurrent.TimeoutException =>
       logger.warn(s"identity history: the writer did not finish within $budget (${queue.size} entr(ies) queued) -- interrupted")
-      abandoned = true
-      writer.interrupt()
+      abandoned.set(true)
+      writer.cancel(true)
     }
+    writerPool.shutdownNow()
   }
 }
 

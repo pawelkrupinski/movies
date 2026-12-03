@@ -6,8 +6,7 @@ object OffThreadInit {
 
   /** Starts `body` on a daemon thread called `name`. */
   def start(name: String)(body: => Unit): Unit = {
-    val thread = new Thread(() => body, name)
-    thread.setDaemon(true)
-    thread.start()
+    Thread.ofPlatform().name(name).daemon(true).start(() => body)
+    ()
   }
 }

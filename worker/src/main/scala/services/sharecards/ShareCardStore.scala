@@ -304,10 +304,10 @@ final class NoRoomForShareCard(kind: String, why: String)
  */
 final class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, refused: String => Unit = _ => (),
                           honoursBudget: Boolean = true) {
-  @volatile private var overBudget = false
+  private val overBudgetNow = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** The janitor's latest measure: whether the directory stays over its budget after pruning. */
-  def measured(overBudget: Boolean): Unit = if (honoursBudget) this.overBudget = overBudget
+  def measured(overBudget: Boolean): Unit = if (honoursBudget) overBudgetNow.set(overBudget)
 
   /** The volume's free bytes now. */
   def free(): Long = freeBytes()
@@ -315,7 +315,7 @@ final class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, ref
   /** THROWS [[NoRoomForShareCard]] when a new `kind` file may not be written. */
   def admit(kind: String): Unit = {
     val why =
-      if (overBudget) Some("the directory is over its budget")
+      if (overBudgetNow.get) Some("the directory is over its budget")
       else Some(free()).filter(_ < minimumFreeBytes).map(f => s"the volume has $f bytes free, under the $minimumFreeBytes-byte floor")
     why.foreach { reason => refused(kind); throw new NoRoomForShareCard(kind, reason) }
   }

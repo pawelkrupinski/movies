@@ -47,7 +47,7 @@ final class PremiereRatingWatch(
   private val held = new tools.concurrent.ExpiringSnapshot[(Instant, Set[String])]
   // Release dates by film, `None` for a film with none; dropped whole once a day so a corrected date is taken up.
   // Read and replaced by the one rebuild running.
-  @volatile private var dated: (LocalDate, Map[Int, Option[LocalDate]]) = (LocalDate.MIN, Map.empty)
+  private val datedRef = new java.util.concurrent.atomic.AtomicReference[(LocalDate, Map[Int, Option[LocalDate]])]((LocalDate.MIN, Map.empty))
 
   /** Is `dedupKey`'s film around its release with no rating from that key's site yet? */
   def awaitingFirstRating(dedupKey: String): Boolean = current().contains(dedupKey)
@@ -80,11 +80,12 @@ final class PremiereRatingWatch(
   }
 
   private def datesFor(ids: Seq[Int], today: LocalDate): Map[Int, Option[LocalDate]] = {
+    val dated   = datedRef.get
     val known   = if (dated._1 == today) dated._2 else Map.empty[Int, Option[LocalDate]]
     val missing = ids.filterNot(known.contains)
     val read    = if (missing.isEmpty) Map.empty else releases.releasedOn(missing)
     val all     = known ++ missing.map(id => id -> read.get(id))
-    dated = (today, all)
+    datedRef.set((today, all))
     all
   }
 }

@@ -17,7 +17,7 @@ import tools.concurrent.SerialRunner
  * harmless re-read of the film's current state.
  */
 final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
-  private final class Entry(val token: BsonDocument, val generation: Long) { @volatile var done = false }
+  private final class Entry(val token: BsonDocument, val generation: Long) { val done = new java.util.concurrent.atomic.AtomicBoolean(false) }
   private val delivered = new java.util.concurrent.ConcurrentLinkedQueue[Entry]
   // The position is advanced by one writer at a time, in order, so two acknowledgements racing on
   // different threads can never move it backwards.
@@ -32,14 +32,14 @@ final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
   }
 
   private def applied(entry: Entry): Unit = {
-    entry.done = true
+    entry.done.set(true)
     advancing.submit {
       var last = Option.empty[Entry]
-      while (Option(delivered.peek()).exists(_.done)) last = Some(delivered.poll())
+      while (Option(delivered.peek()).exists(_.done.get)) last = Some(delivered.poll())
       last.foreach(e => advance(e.token, e.generation))
     }
   }
 
   /** How many delivered events still wait on an apply. */
-  def waiting: Int = delivered.stream().filter(!_.done).count().toInt
+  def waiting: Int = delivered.stream().filter(!_.done.get).count().toInt
 }

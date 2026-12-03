@@ -252,7 +252,7 @@ class MongoFreshnessStore(
 private[freshness] final class StampMirror {
   val stamps = new ConcurrentHashMap[String, Instant]()
   private val written = ConcurrentHashMap.newKeySet[String]()
-  @volatile private var hydrating = true
+  private val hydrating = new java.util.concurrent.atomic.AtomicBoolean(true)
 
   def get(key: String): Option[Instant] = Option(stamps.get(key))
 
@@ -269,13 +269,13 @@ private[freshness] final class StampMirror {
   }
 
   /** The hydrate is over: the worker's writes need no tracking any more. */
-  def hydrated(): Unit = { hydrating = false; written.clear() }
+  def hydrated(): Unit = { hydrating.set(false); written.clear() }
 
   /** How many keys the worker has written during the hydrate. */
   def writtenDuringHydrate: Int = written.size
 
   // Noted BEFORE the write, so a hydrate of the key that runs after it sees the note.
-  private def noteWrite(key: String): Unit = if (hydrating) { written.add(key); () }
+  private def noteWrite(key: String): Unit = if (hydrating.get) { written.add(key); () }
 }
 
 object MongoFreshnessStore {

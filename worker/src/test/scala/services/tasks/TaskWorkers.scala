@@ -31,6 +31,6 @@ object TaskWorkers {
     val settlement = new TaskSettlement(queue, observer, maxAttempts, onCompleted, clock)
     new TaskWorker(queue, new TaskDispatch(handlers, settlement, stopwatch),
       new TaskLeaseReaper(queue, reapInterval, clock, ticks, threadPools),
-      processingTimeout, retryBackoff, idleBackstop, poolSize, observer, stopGrace, clock, sleep, stopwatch)
+      processingTimeout, retryBackoff, idleBackstop, poolSize, observer, stopGrace, clock, sleep, stopwatch, threadPools)
   }
 }

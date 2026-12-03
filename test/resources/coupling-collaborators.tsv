@@ -2677,7 +2677,7 @@ tools.MonotonicStamp	data
 tools.MonotonicStampSequence	collaborator
 tools.NeverSent	collaborator
 tools.NoFields	collaborator
-tools.OffThreadInit	collaborator
+tools.OffThreadInit	data
 tools.OgCardRenderer	collaborator
 tools.OrganisationName	data
 tools.OutcomeLoggedAbove	collaborator

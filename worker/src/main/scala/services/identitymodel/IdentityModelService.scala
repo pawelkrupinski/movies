@@ -202,13 +202,13 @@ final class IdentityModelService(
       catch { case NonFatal(_) => request.cancel(false); scala.None }
     }
 
-  @volatile private var tookUp = false
+  private val tookUp = new java.util.concurrent.atomic.AtomicBoolean(false)
   /** Whether the take-up [[start]] scheduled has finished — taken up, or failed and left to [[tick]]
    *  to retry: the boot work a worker's readiness waits on. */
-  def takeUpSettled: Boolean = tookUp
+  def takeUpSettled: Boolean = tookUp.get
 
   def start(): Unit = {
-    scheduler.execute(() => try tryTakeUp(clock.millis()) finally { tookUp = true; drainAndReschedule() })
+    scheduler.execute(() => try tryTakeUp(clock.millis()) finally { tookUp.set(true); drainAndReschedule() })
     ()
   }
 
@@ -218,10 +218,10 @@ final class IdentityModelService(
     val now = clock.instant()   // the wake's one read: its tick, its next deadline and the schedule of it
     tickAt(now)
     val takeUpRetry = if (model.isEmpty) retryAt else scala.None
-    val settleRetry = Option.when(settleFailed)(now.plusMillis(settle.toMillis))
+    val settleRetry = Option.when(settleFailed.get)(now.plusMillis(settle.toMillis))
     (takeUpRetry ++ settleRetry).minOption.foreach(at => scheduleWake(Some(at), now.toEpochMilli))
   }
-  @volatile private var settleFailed = false
+  private val settleFailed = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   // When a model that could not be taken up is next tried, and how long the wait after that one grows to.
   // Touched only on the model's thread.
@@ -258,10 +258,10 @@ final class IdentityModelService(
     // A settle that fails (a venue page's read timing out) has touched no engine state and leaves its pages
     // noted for the next one (`VenuePageIndex.settle`): this drain goes on without them. Thrown on, it reached
     // `safely`, which rebuilt the whole model from its store — minutes on US — over one read.
-    settleFailed = false
+    settleFailed.set(false)
     try beforeDrain()
     catch { case NonFatal(e) =>
-      settleFailed = true
+      settleFailed.set(true)
       logger.warn(s"identity model: settling announced pages failed — retried at the next drain: $e", e)
     }
     val scraped = venues.keySet.asScala.toSeq.flatMap(venue => Option(venues.remove(venue)).map(venue -> _))

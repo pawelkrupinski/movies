@@ -190,8 +190,8 @@ final class IdentityProjection(
   private var scopedSinceWhole = 0
   /** The model's resolution the last projection read, and what the agreement made of it: the live takes the staging
    *  publisher reads. Both are shared with the model and the stage, nothing copied. */
-  @volatile private var lastTaken: Option[IdentityProjection.Projected] = None
-  def lastProjected: Option[IdentityProjection.Projected] = lastTaken
+  private val lastTaken = new java.util.concurrent.atomic.AtomicReference[Option[IdentityProjection.Projected]](None)
+  def lastProjected: Option[IdentityProjection.Projected] = lastTaken.get
   /** The kept index over `counters`: what a spec holds to the index built afresh from the same corpus. */
   private[services] def keptIndex(counters: FilmIdCounters): ProjectionIndex = projecting(scoping.keptIndex(counters))
 
@@ -293,8 +293,8 @@ final class IdentityProjection(
     val republished = run.previous.map(_ => scoping.republished(run.byVenue))
     val resolution  = phases("agreement")(agreement(modelResolution, key => run.decided.get(key), republished))
     phases.all.lastOption.foreach(metrics.agreementPhase(run.mode.label, _))
-    lastTaken = Some(IdentityProjection.Projected(modelResolution, resolution, { val venues = run.venues
-      () => venues.iterator.flatMap(_._2).map(_.listing) }))
+    lastTaken.set(Some(IdentityProjection.Projected(modelResolution, resolution, { val venues = run.venues
+      () => venues.iterator.flatMap(_._2).map(_.listing) })))
     val at          = run.at
     if (run.previous.isEmpty) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,

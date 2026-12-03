@@ -27,20 +27,24 @@ class BootStepsSpec extends AnyFlatSpec with Matchers {
     val boot     = new BootSteps("us", _root_.tools.SpecStopwatch.Frozen)
     val release  = new CountDownLatch(1)
     val finished = new CountDownLatch(1)
-    val thread   = boot.inBackground("read-model projector") { release.await(); finished.countDown() }
+    val pool     = _root_.tools.DaemonExecutors.singleThreadExecutor("boot-spec", 1)
+    val step     = boot.inBackground(pool, "read-model projector") { release.await(); finished.countDown() }
     // The boot moved on while the step is still waiting.
     boot.step("movie cache hydrate")(())
     finished.getCount shouldBe 1L
-    thread.isDaemon shouldBe true
     release.countDown()
     finished.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    step.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    pool.shutdown()
   }
 
   it should "keep a failing background step from taking the boot down" in {
     val boot   = new BootSteps("us", _root_.tools.SpecStopwatch.Frozen)
-    val thread = boot.inBackground("read-model projector")(throw new IllegalStateException("seed failed"))
-    thread.join(SpecTimeouts.Io.toMillis)
-    thread.isAlive shouldBe false
+    val pool   = _root_.tools.DaemonExecutors.singleThreadExecutor("boot-spec", 1)
+    val step   = boot.inBackground(pool, "read-model projector")(throw new IllegalStateException("seed failed"))
+    step.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    step.isCompletedExceptionally shouldBe false
+    pool.shutdown()
     boot.step("task worker")(42) shouldBe 42
   }
 }

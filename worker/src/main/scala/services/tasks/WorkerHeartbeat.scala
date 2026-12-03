@@ -33,8 +33,6 @@ class WorkerHeartbeat(
 
   private val scheduler: ScheduledExecutorService = threadPools.scheduler("worker-heartbeat")
 
-  private val loop = PeriodicLoop.repeating("worker-heartbeat", () => beat(), intervalSeconds.seconds, intervalSeconds.seconds, ticks, logger, scheduler)
-
   // Wall-clock of the last scheduler firing — the worker's LIVENESS pulse. The
   // LivenessWatchdog reads it to tell a wedged JVM (heartbeat thread starved/dead,
   // e.g. the GC death-spiral that preceded the 2026-06-23 OOM, where the process
@@ -43,16 +41,18 @@ class WorkerHeartbeat(
   // reads as stale before the first tick. Stamped at the TOP of each firing, ahead
   // of the queue-depth read, so a slow/hung Mongo `countByState` can't delay the
   // pulse — only an actually-stuck scheduler thread does.
-  @volatile private var lastBeatMillis: Long = now()
+  private val lastBeatMillis = new java.util.concurrent.atomic.AtomicLong(now())
+
+  private val loop = PeriodicLoop.repeating("worker-heartbeat", () => beat(), intervalSeconds.seconds, intervalSeconds.seconds, ticks, logger, scheduler)
 
   /** Wall-clock millis of the most recent heartbeat firing (or construction). */
-  def lastTickMillis: Long = lastBeatMillis
+  def lastTickMillis: Long = lastBeatMillis.get
 
   /** One heartbeat firing: stamp the liveness pulse, then log the queue depth —
    *  [[TickRun.Incomplete]] when the depth could not be read (logged as UNKNOWN).
    *  Package-private so the test can drive it without the scheduler. */
   private[tasks] def beat(): TickRun = {
-    lastBeatMillis = now()
+    lastBeatMillis.set(now())
     val counts = Try(queue.countByState())
     Try(logger.info(statusLine(counts)))
     TickRun.completedWhen(counts.isSuccess)
@@ -73,7 +73,7 @@ class WorkerHeartbeat(
     }
 
   def start(): Unit = {
-    lastBeatMillis = now()
+    lastBeatMillis.set(now())
     loop.start()
     logger.info(s"WorkerHeartbeat started; logging queue depth every ${intervalSeconds}s.")
   }

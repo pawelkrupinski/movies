@@ -33,7 +33,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
   "an append" should "return at once with the store blocked, drop what overflows the queue, and count it" in {
     val store   = new Blocked
     val dropped = new AtomicLong
-    val history = new AsyncIdentityHistory(store, n => { dropped.addAndGet(n); () }, capacity = 10)
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, n => { dropped.addAndGet(n); () }, capacity = 10)
     // The writer holds one batch out of the queue while the store waits; how much of a burst that batch takes depends on
     // when its thread runs (one entry, or ten more taken mid-burst: 5 dropped on Main #2828's runner). So it is handed
     // exactly one first, and the burst follows only once the store holds it.
@@ -54,7 +54,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       override def append(entries: Seq[HistoryEntry]): Unit =
         try super.append(entries) catch { case e: InterruptedException => interrupted.countDown(); throw e }
     }
-    val history = new AsyncIdentityHistory(store, _ => ())
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
     history.append(Seq(entry(1)))
     store.entered.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     history.stopWithin(1.milli)                                          // the store never answers: the budget runs out
@@ -66,7 +66,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     // slot of the queue, and the queue's overflow dropped the newest -- the listings' latest values, the ones that matter.
     val store   = new Blocked
     val dropped = new AtomicLong
-    val history = new AsyncIdentityHistory(store, n => { dropped.addAndGet(n); () }, capacity = 10)
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, n => { dropped.addAndGet(n); () }, capacity = 10)
     def doc(v: Int) = new org.bson.BsonDocument("v", new org.bson.BsonInt32(v))
     def change(listing: Int, step: Int) =
       HistoryEntry(HistoryEntry.Listing, s"L$listing", 100L * step + listing, Some(doc(step)), Some(doc(step + 1)), "b1")
@@ -86,7 +86,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
   "a backlog of one listing's takes" should "keep every one of them: each take change is a moment its flips are read from" in {
     val writerOpen = new CountDownLatch(1)
     val store   = new CallerInserts(writerOpen)
-    val history = new AsyncIdentityHistory(store, _ => ())
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
     store.down = true
     (1 to 4).foreach(i => history.append(Seq(takeEntry(1).copy(at = 1000L + i))))   // the first fails, the rest queue
     writerOpen.countDown()
@@ -107,7 +107,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     }
     def take(i: Int) = HistoryEntry(HistoryEntry.Take, s"N|Kino|page|Film $i", 1000L + i, None,
       Some(new org.bson.BsonDocument("tmdb_after", new org.bson.BsonString(s"$i"))), "b1")
-    val dying = new AsyncIdentityHistory(store, _ => ())
+    val dying = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
     dying.append((1 to 3).map(i => HistoryEntry(HistoryEntry.Listing, s"N|Kino|page|Film $i", i.toLong, None, None, "b1")))
     dying.append((1 to 150).map(take))   // more than one small batch
     // killed here: `dying` is abandoned, never stopped; a fresh worker reads the same store at boot
@@ -130,7 +130,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
   "a projection moving many takes" should "write at most a bounded number of them on its own thread, queueing the rest" in {
     // a deploy's projection moving tens of thousands of takes did hundreds of ~2.4 MB inserts on the projection's thread
     val store   = new CallerInserts
-    val history = new AsyncIdentityHistory(store, _ => ())
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
     history.append((1 to 20000).map(takeEntry))
     store.onCaller.get shouldBe (AsyncIdentityHistory.DurableLimit / AsyncIdentityHistory.DurableBatch).toLong
     history.stopWithin(10.seconds)
@@ -141,7 +141,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     // Mongo down: every 100-take batch waited out the driver's timeout on the projection's thread, append after append
     val writerOpen = new CountDownLatch(1)
     val store   = new CallerInserts(writerOpen)
-    val history = new AsyncIdentityHistory(store, _ => ())
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
     store.down = true
     history.append((1 to 300).map(takeEntry))
     history.append((301 to 400).map(takeEntry))
@@ -161,7 +161,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val clock   = new MutableClock(TestWiring.FixedInstant)
     val store   = new Blocked
     val dropped = new AtomicLong
-    val history = new AsyncIdentityHistory(store, n => { dropped.addAndGet(n); () })
+    val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, n => { dropped.addAndGet(n); () })
     val docs    = new HistoryTmdbDocuments(new InMemoryTmdbDocuments, history, clock, "b1")
     val tmdb    = new TmdbStore(docs, clock, history = history, build = "b1")
     val titles  = services.movies.SingleCountryNormalizer.titleNormalizer

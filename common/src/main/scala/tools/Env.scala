@@ -31,11 +31,11 @@ final class Env(staticSource: String => Option[String]) {
   // ── admin override source (installed by EnvConfigService) ───────────────────
   // A cheap, thread-safe lookup into the live override cache. Default: no
   // overrides, so the static sources decide until a process installs one.
-  @volatile private var overrideSource: String => Option[String] = _ => None
+  private val overrideSource = new java.util.concurrent.atomic.AtomicReference[String => Option[String]](_ => None)
 
   /** Install the live override lookup (the Mongo-backed override cache). The last
    *  install wins; called once per process at boot. */
-  def installOverrides(source: String => Option[String]): Unit = overrideSource = source
+  def installOverrides(source: String => Option[String]): Unit = overrideSource.set(source)
 
   // ── auto-registry ───────────────────────────────────────────────────────────
   private val registry = new java.util.concurrent.ConcurrentHashMap[String, Knob]()
@@ -50,7 +50,7 @@ final class Env(staticSource: String => Option[String]) {
   // ── resolution ──────────────────────────────────────────────────────────────
   /** Override (if any) wins over the static sources. */
   private def resolve(key: String): Option[String] =
-    overrideSource(key).filter(_.nonEmpty).orElse(staticSource(key).filter(_.nonEmpty))
+    overrideSource.get()(key).filter(_.nonEmpty).orElse(staticSource(key).filter(_.nonEmpty))
 
   /** The value this process is currently using for `key` (post-override) — what
    *  the admin page reports as "current". None when neither an override nor any

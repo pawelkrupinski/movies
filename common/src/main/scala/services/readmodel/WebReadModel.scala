@@ -98,14 +98,14 @@ class WebReadModel(
    *  address in the corpus; screenings are the bulk of all events, so the memo
    *  almost never hit. */
   private final class CorpusIndex[A](build: Seq[ResolvedMovie] => A) {
-    @volatile private var cached: (java.time.Instant, A) = null
+    private val cached = new java.util.concurrent.atomic.AtomicReference[(java.time.Instant, A)]
     def get: A = {
       val stamp = stamps.floor
-      val hit   = cached
+      val hit   = cached.get
       if (hit != null && hit._1 == stamp) hit._2
       else {
         val fresh = build(allMovies())
-        cached = (stamp, fresh)
+        cached.set((stamp, fresh))
         fresh
       }
     }
@@ -284,8 +284,9 @@ class WebReadModel(
 
   /** What a reload's two reads were, for the model: whether the latest was complete, and whether it now serves a complete corpus. */
   private def recordReload(moviesComplete: Boolean, screeningsComplete: Boolean): Unit = {
-    _lastReloadComplete = moviesComplete && screeningsComplete
-    if (_lastReloadComplete) _hydrated = true
+    val complete = moviesComplete && screeningsComplete
+    _lastReloadComplete.set(complete)
+    if (complete) _hydrated.set(true)
     else
       logger.warn(s"WebReadModel reload: incomplete read (movies complete=$moviesComplete, " +
         s"screenings complete=$screeningsComplete) — added what was read, evicted nothing it could not see.")
@@ -343,20 +344,20 @@ class WebReadModel(
 
   // Whether the latest reload read both collections whole. Read by the tick thread right after its
   // own reload.
-  @volatile private var _lastReloadComplete = false
+  private val _lastReloadComplete = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Whether the latest [[reload]] read both collections whole. */
-  private[readmodel] def lastReloadComplete: Boolean = _lastReloadComplete
+  private[readmodel] def lastReloadComplete: Boolean = _lastReloadComplete.get
 
   // Set once a reload has read BOTH collections whole, and never cleared: from then on the model
   // serves a complete corpus, and a later failed read only leaves it a little stale.
-  @volatile private var _hydrated = false
+  private val _hydrated = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Whether a read of both derived collections has ever completed — the web pod's readiness. Until
    *  it has, the model serves a corpus with holes (every city empty, or every film without
    *  showtimes), and a rolling deploy must not swap a warm pod for it. A genuinely empty corpus
    *  read whole counts: nothing is missing from it. */
-  def hydrated: Boolean = _hydrated
+  def hydrated: Boolean = _hydrated.get
 
   private[readmodel] def liveScreeningCount: Int = byCity.values.asScala.iterator.map(_.size).sum
 

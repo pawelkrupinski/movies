@@ -94,7 +94,8 @@ class CinemaContentCensus(
   // The venues a scrape moved since the last read began: a read cannot know whether it saw their newest stamp.
   private val moved  = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
   // When the archive was last read whole; None until it has been.
-  @volatile private var lastRead: Option[Instant] = None
+  private val lastReadRef = new java.util.concurrent.atomic.AtomicReference[Option[Instant]](None)
+  private def lastRead = lastReadRef.get
 
   override protected val censusName: String = "cinema-content-census"
 
@@ -135,7 +136,7 @@ class CinemaContentCensus(
     // reading reads again.
     if (read.nonEmpty || roster.isEmpty) {
       read.foreach { case (venue, stamp) => if (!moved.contains(venue)) stamps.put(venue, stamp) }
-      lastRead = Some(now)
+      lastReadRef.set(Some(now))
     }
   }
 

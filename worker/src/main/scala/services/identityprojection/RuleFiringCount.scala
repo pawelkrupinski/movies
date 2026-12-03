@@ -32,7 +32,7 @@ final class RuleFiringCount(normalizer: TitleNormalizer, report: (Map[String, In
     { case (resolution, listings) => apply(resolution, listings) })
   /** Each live listing's title rules, by venue and raw title, as the last count read them: a cache of a pure function,
    *  replaced whole by each count (one at a time, [[OffThreadCount]]'s). */
-  @volatile private var titleRules = Map.empty[(String, String), Seq[String]]
+  private val titleRules = new java.util.concurrent.atomic.AtomicReference[Map[(String, String), Seq[String]]](Map.empty)
 
   /** Count `resolution`'s rule firings among `listings` on `runner`, once it is free. */
   def submit(resolution: Resolution, listings: Seq[Listing]): Unit = counting.submit((resolution, listings))
@@ -40,13 +40,13 @@ final class RuleFiringCount(normalizer: TitleNormalizer, report: (Map[String, In
   /** Count `resolution`'s rule firings among `listings` (every listing it decided) and report them, on this thread. */
   def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
     val byClean = mutable.HashMap.empty[String, Seq[String]]
-    val kept    = titleRules
+    val kept    = titleRules.get
     val now     = mutable.HashMap.empty[(String, String), Seq[String]]
     val counts  = RuleFiringCount.count(resolution, listings, listing => {
       val key = (listing.key.venue, listing.rawTitle)
       now.getOrElseUpdate(key, kept.getOrElse(key, normalizer.firedRules(listing.cinema, listing.rawTitle, byClean)))
     })
-    titleRules = now.toMap
+    titleRules.set(now.toMap)
     report(counts, listings.size)
     val byKind = counts.toSeq.groupMapReduce { case (rule, _) => RuleFiringCount.kindOf(rule) }(_ => 1)(_ + _)
     tools.LogFields.info(logger.underlyingLogger, s"identity rule firings: counted ${listings.size} listing(s), ${counts.size} rule(s) fired " +

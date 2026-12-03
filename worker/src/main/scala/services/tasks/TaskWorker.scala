@@ -92,7 +92,9 @@ class TaskWorker(
   // join grace are read on: the root's `sleep` and `stopwatch`. The idle wait blocks on the doorbell's monitor in real
   // time, so a spec that leaves the worker idle passes a stopwatch that moves (a frozen one never reaches the deadline).
   sleep:             scala.concurrent.duration.FiniteDuration => Unit,
-  stopwatch:         tools.Stopwatch
+  stopwatch:         tools.Stopwatch,
+  // The worker loops' pool: `poolSize` threads, built by `start()` and ended by `stop()`.
+  threadPools:       tools.ThreadPools
 ) extends Stoppable with Logging {
   import TaskWorker._
 
@@ -105,31 +107,27 @@ class TaskWorker(
   // The task each worker holds while its handler runs: what `stop()` hands back if the handler outlives the grace.
   private val inFlight = new java.util.concurrent.ConcurrentHashMap[String, Task]()
   // Set by `stop()` alone: a worker driven without `start()` (a test's `claimAndRun`) is not stopping.
-  @volatile private var stopping = false
-  // Written by `start()`, read by `stop()` on another thread: both published through concurrent holders.
-  private val workers = new java.util.concurrent.CopyOnWriteArrayList[Thread]()
+  private val stopping = new AtomicBoolean(false)
+  // Written by `start()`, read by `stop()` on another thread.
+  private val workers = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
   // Decouples the change-stream producer from the worker threads: producers ring,
   // idle workers park on it. Carries no task — the claim is still the source of
   // truth.
   private val doorbell: TaskDoorbell           = new TaskDoorbell(stopwatch)
   // Handle to the queue's new-task push; closed on stop().
-  @volatile private var watchHandle: Option[AutoCloseable] = None
+  private val watchHandle = new java.util.concurrent.atomic.AtomicReference[Option[AutoCloseable]](None)
 
   def start(): Unit = {
     running.set(true)
     // Push: ring the doorbell whenever the queue gains a fresh task, so a parked
     // worker wakes and claims it immediately instead of waiting out the backstop —
     // or, for a task held by `notBefore`, the moment its hold ends.
-    watchHandle = queue.watchWaiting(heldUntil => leases.ringWhenClaimable(heldUntil, () => doorbell.ring()))
+    watchHandle.set(queue.watchWaiting(heldUntil => leases.ringWhenClaimable(heldUntil, () => doorbell.ring())))
     leases.start(() => doorbell.ring())
-    (0 until poolSize.value).foreach { i =>
-      val id = s"$baseId-$i"
-      val t  = new Thread(() => runLoop(id), s"task-worker-$i")
-      t.setDaemon(true)
-      t.start()
-      workers.add(t)
-    }
-    logger.info(s"TaskWorker started (${poolSize.value} worker(s) $baseId-0..${poolSize.value - 1}, ${dispatch.handlerCount} handler(s), push=${watchHandle.isDefined}, idle-backstop ${idleBackstop.value.toSeconds}s, reap ${leases.interval.value.toSeconds}s).")
+    val pool = threadPools.scheduler("task-worker", poolSize.value)
+    workers.set(Some(pool))
+    (0 until poolSize.value).foreach(i => pool.execute(() => runLoop(s"$baseId-$i")))
+    logger.info(s"TaskWorker started (${poolSize.value} worker(s) $baseId-0..${poolSize.value - 1}, ${dispatch.handlerCount} handler(s), push=${watchHandle.get.isDefined}, idle-backstop ${idleBackstop.value.toSeconds}s, reap ${leases.interval.value.toSeconds}s).")
   }
 
   /** One worker slot: claim a task, run it to completion, claim the next.
@@ -149,7 +147,7 @@ class TaskWorker(
   /** One scheduling tick: claim+run a task (or park when idle), swallowing a stop
    *  interrupt. Package-private so a test can drive a single iteration deterministically.
    *
-   *  `stop()` interrupts every worker (`workers.foreach(_.interrupt())`) to break an
+   *  `stop()` interrupts every worker (`shutdownNow` on the pool) to break an
    *  in-flight retry sleep OR an in-flight HTTP fetch. When the interrupt lands while a
    *  handler is blocked in a fetch (`RealHttpFetch.send` → `CompletableFuture.get`), it
    *  surfaces as an `InterruptedException` — which `NonFatal` treats as FATAL, so the
@@ -195,7 +193,7 @@ class TaskWorker(
         doorbell.ring()
         observer.onStarted(task)          // claimed and kicked off
         inFlight.put(workerId, task)
-        try dispatch.run(task, workerId, stopping)
+        try dispatch.run(task, workerId, stopping.get)
         finally inFlight.remove(workerId, task)
     }
 
@@ -208,14 +206,16 @@ class TaskWorker(
    *  off as failures (prod PL 2026-10-04: three tasks held by a pod gone since 22:08 until 22:13). The queue's ownership
    *  guard turns a late completion from a handler that outlived the grace into a no-op. */
   override def stop(): Unit = {
-    stopping = true
+    stopping.set(true)
     running.set(false)
-    watchHandle.foreach(h => Try(h.close()))
+    watchHandle.get.foreach(h => Try(h.close()))
     leases.stop()                  // the reap, and every hold's pending ring with it
     doorbell.ringAll()             // wake every parked worker so it sees running=false
-    workers.asScala.foreach(_.interrupt()) // break any in-flight retryBackoff sleep or fetch
     val waited = stopwatch.start()
-    workers.asScala.foreach(t => Try(t.join((stopGrace - waited.elapsed).toMillis.max(1L))))
+    workers.get.foreach { pool =>
+      pool.shutdownNow()           // interrupts every worker: breaks any in-flight retryBackoff sleep or fetch
+      Try(pool.awaitTermination((stopGrace - waited.elapsed).toMillis.max(1L), java.util.concurrent.TimeUnit.MILLISECONDS))
+    }
     // A task is handed back only by whoever takes it out of `inFlight`: a handler that returned meanwhile took its own.
     val held = inFlight.asScala.toSeq.filter { case (workerId, task) => inFlight.remove(workerId, task) }
     held.foreach { case (workerId, task) =>

@@ -20,7 +20,7 @@ object TempDirectories {
 
   private val live = ConcurrentHashMap.newKeySet[Path]()
 
-  Runtime.getRuntime.addShutdownHook(new Thread(() => live.forEach(deleteTree), "temp-directories-cleanup"))
+  Runtime.getRuntime.addShutdownHook(Thread.ofPlatform().name("temp-directories-cleanup").unstarted(() => live.forEach(deleteTree)))
 
   /** A fresh directory `<temp>/<prefix><random>`, deleted by [[delete]] or at the latest when the JVM exits. */
   def create(prefix: String): Path = remember(Files.createTempDirectory(prefix))

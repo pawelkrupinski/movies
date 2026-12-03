@@ -15,15 +15,16 @@ import scala.concurrent.duration.*
  */
 final class OmdbBackoff(attempts: OmdbAttemptStore) {
 
-  @volatile private var sweep: Option[Map[String, OmdbAttempt]] = None
+  private val sweepRef = new java.util.concurrent.atomic.AtomicReference[Option[Map[String, OmdbAttempt]]](None)
+  private def sweep = sweepRef.get
 
   /** Whether a sweep is running — its asks are bulk ones ([[OmdbAsk.Bulk]]). */
   def sweeping: Boolean = sweep.isDefined
 
   /** `run` with every backoff read answered from one read of the store. */
   def during[A](run: => A): A = {
-    sweep = Some(attempts.all())
-    try run finally sweep = None
+    sweepRef.set(Some(attempts.all()))
+    try run finally sweepRef.set(None)
   }
 
   /** Whether the film of `title` and `year` (a row's key) missed recently and is still backing off at `now`. */

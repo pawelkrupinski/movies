@@ -22,8 +22,10 @@ class ReadModelStreams(
     // What the checkpoint-failure log's interval is measured on; the system clock outside specs.
     clock:             java.time.Clock) extends Logging {
 
-  @volatile private var movieWatch:     Option[StreamSubscription] = None
-  @volatile private var screeningWatch: Option[StreamSubscription] = None
+  private val movieWatchRef     = new java.util.concurrent.atomic.AtomicReference[Option[StreamSubscription]](None)
+  private val screeningWatchRef = new java.util.concurrent.atomic.AtomicReference[Option[StreamSubscription]](None)
+  private def movieWatch     = movieWatchRef.get
+  private def screeningWatch = screeningWatchRef.get
 
   /** Hydrate the model and open both watches. */
   def open(): Unit = {
@@ -39,8 +41,8 @@ class ReadModelStreams(
       case ColdRetryTick.Checkpoint.Unavailable(cause) =>
         logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the watches open on the cold-retry cadence.")
       case ColdRetryTick.Checkpoint.Taken(position) =>
-        movieWatch     = reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, position)
-        screeningWatch = reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, position)
+        movieWatchRef.set(reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, position))
+        screeningWatchRef.set(reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, position))
     }
   }
 
@@ -148,10 +150,10 @@ class ReadModelStreams(
     // Caught up only by a whole read AND a replay from before it; short of either, the next tick that finds the
     // streams live reads again (`catchUpOwed`).
     catchUpOwed = !(model.lastReloadComplete && checkpoint.isDefined)
-    movieWatch = reopenedIfDead(movieWatch, MongoReadModelRepository.MoviesCollection)(
-      reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, checkpoint))
-    screeningWatch = reopenedIfDead(screeningWatch, MongoReadModelRepository.ScreeningsCollection)(
-      reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, checkpoint))
+    movieWatchRef.set(reopenedIfDead(movieWatch, MongoReadModelRepository.MoviesCollection)(
+      reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, checkpoint)))
+    screeningWatchRef.set(reopenedIfDead(screeningWatch, MongoReadModelRepository.ScreeningsCollection)(
+      reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, checkpoint)))
     run
   }
 

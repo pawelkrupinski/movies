@@ -65,10 +65,11 @@ object MongoWriteErrors {
     def opened(database: String): Unit = ()
   }
 
-  @volatile private var sink: Sink = noop
+  private val boundSink = new java.util.concurrent.atomic.AtomicReference[Sink](noop)
+  private def sink: Sink = boundSink.get
 
   /** Count into `series` from now on: the composition root's call, once per process. */
-  def bind(series: Sink): Unit = sink = series
+  def bind(series: Sink): Unit = boundSink.set(series)
 
   /** `body`, a write to `collection`, counted into the bound sink ([[Sink.counting]]). */
   def counted[A](collection: MongoCollection[?])(body: => A): A =

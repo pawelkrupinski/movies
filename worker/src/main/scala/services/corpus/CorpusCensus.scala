@@ -62,7 +62,7 @@ final class CorpusCensus(
   // What the cache noted, and each film's part: the specs note a film straight into it.
   private[corpus] val parts = CensusParts.ofFilms(cache.normalizer, cities, clock)
   private val gauges = new CensusGauges(corpus, served, showtimes, widest, mayBeDark, countryCode, cities)
-  @volatile private var seeded = false
+  private val seeded = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   gauges.seeded()
   gauges.seasons(clock.instant())
@@ -80,8 +80,8 @@ final class CorpusCensus(
    *  keep old values), or a reading with a film it could not count. */
   def publish(): TickRun = {
     gauges.seasons(clock.instant())
-    if (!seeded) seedLogged()
-    if (!seeded || !cache.hydrated) {
+    if (!seeded.get) seedLogged()
+    if (!seeded.get || !cache.hydrated) {
       metrics.recordIncompleteSample()
       logger.warn("corpus-census: the cache does not hold the whole corpus yet — census gauges keep their previous " +
         "values rather than publishing a partial count as if the corpus had shrunk.")
@@ -101,7 +101,7 @@ final class CorpusCensus(
   /** Count every film the cache holds, and follow its changes from now on. */
   def seed(): Unit = {
     cache.onResident(parts.held)
-    seeded = true
+    seeded.set(true)
   }
 
   // A seed that failed is tried again by the next publish: seeded once at start, it left the census publishing nothing

@@ -13,7 +13,7 @@ import tools.Stopwatch
  * is now timed and the boot ends with one line naming what each cost — so the next slow step is
  * read off the log, not guessed.
  *
- * `inBackground` runs a step on its own daemon thread and moves on: for a step nothing after it
+ * `inBackground` runs a step on a pool the wiring hands it and moves on: for a step nothing after it
  * in the boot needs, whose own work can catch up (the projector resumes its change stream from a
  * persisted token, so a write made while it seeds is replayed, not lost).
  */
@@ -26,16 +26,13 @@ final class BootSteps(scope: String, stopwatch: Stopwatch) extends Logging {
     timed.value
   }
 
-  def inBackground(name: String)(body: => Unit): Thread = {
-    val thread = new Thread(() => {
+  /** `body` on `background` (a pool the wiring owns), its failure logged here; the future ends when the step does. */
+  def inBackground(background: java.util.concurrent.Executor, name: String)(body: => Unit): java.util.concurrent.CompletableFuture[Void] =
+    java.util.concurrent.CompletableFuture.runAsync(() => {
       val started = stopwatch.start()
       try { body; logger.info(f"[$scope] boot step $name (background) done in ${started.seconds}%.1fs") }
       catch { case scala.util.control.NonFatal(e) => logger.error(s"[$scope] boot step $name (background) failed: ${e.getMessage}", e) }
-    }, s"boot-$scope-${name.replace(' ', '-')}")
-    thread.setDaemon(true)
-    thread.start()
-    thread
-  }
+    }, background)
 
   /** Every foreground step, slowest first, and their total. */
   def summary: String = {

@@ -126,7 +126,7 @@ final class CorpusMirror(
     // construction unless they opt into the live sync.
     private val refreshScheduler        = threadPools.scheduler("movie-cache-refresh")
     private val BackstopIntervalSeconds = rehydrateInterval.value.toSeconds
-    @volatile private var watchHandle: Option[AutoCloseable] = None
+    private val watchHandle = new java.util.concurrent.atomic.AtomicReference[Option[AutoCloseable]](None)
 
     /** Re-read while no corpus read has ever completed. A boot read that failed past its attempts
      *  (Mongo slow, or briefly gone) left the cache empty, and only the change stream — rows written
@@ -142,16 +142,16 @@ final class CorpusMirror(
     def start(): Unit = {
       PeriodicLoop.repeating("movie-cache-cold-retry", () => coldRetryTick(), CorpusMirror.ColdRetryInterval,
         CorpusMirror.ColdRetryInterval, ticks, logger, refreshScheduler).start()
-      watchHandle = corpus.repository.watchChangesFencedWithVenues(changes.applyUpsert, changes.applyDelete, changes.applyVenueSlots)
+      watchHandle.set(corpus.repository.watchChangesFencedWithVenues(changes.applyUpsert, changes.applyDelete, changes.applyVenueSlots))
       logger.info(
-        s"MovieCache incremental change-stream watch ${if (watchHandle.isDefined) "active" else "unavailable — backstop only"}; " +
+        s"MovieCache incremental change-stream watch ${if (watchHandle.get.isDefined) "active" else "unavailable — backstop only"}; " +
         s"backstop rehydrate every ${BackstopIntervalSeconds}s.")
       PeriodicLoop.repeating("movie-cache-rehydrate", () => hydrate.rehydrateTick(), rehydrateInterval.value,
         rehydrateInterval.value, ticks, logger, refreshScheduler).start()
     }
 
     def stop(): Unit = {
-      watchHandle.foreach(h => Try(h.close()))
+      watchHandle.get.foreach(h => Try(h.close()))
       refreshScheduler.shutdown()
     }
   }

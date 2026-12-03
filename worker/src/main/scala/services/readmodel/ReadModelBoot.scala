@@ -24,7 +24,7 @@ final class ReadModelBoot(
   private val projection = projector.projection
   private val seed       = ReadModelBootSeed(projector)
 
-  @volatile private var watchHandle: Option[AutoCloseable] = None
+  private val watchHandle = new java.util.concurrent.atomic.AtomicReference[Option[AutoCloseable]](None)
 
   /** The whole boot at once — [[prepare]] with `sweeper`'s heal, then [[watch]]; scheduling the
    *  sweeper's passes is its owner's. */
@@ -65,7 +65,7 @@ final class ReadModelBoot(
    *  reached its row: us/chicago a card over its corpus for 22 hours from 2026-09-30 08:55.
    *  Idempotent. */
   def attach(): Unit = if (projector.enabled && attaching.compareAndSet(false, true))
-    try watchHandle = projection.movieRepository.attachChangesWithVenues(streamedUpsert, streamedDelete, streamedVenueSlots)
+    try watchHandle.set(projection.movieRepository.attachChangesWithVenues(streamedUpsert, streamedDelete, streamedVenueSlots))
     catch { case scala.util.control.NonFatal(e) => attaching.set(false); throw e }   // a later attach tries again
 
   // Claimed by the one attach that registers: a second, or one racing it, has nothing to do.
@@ -118,11 +118,11 @@ final class ReadModelBoot(
     releaseBootHold()
     projection.movieRepository.openChanges()
     logger.info(s"ReadModelProjector started; no periodic reproject (retired); change-stream watch " +
-      s"${if (watchHandle.isDefined) "active" else "unavailable — orphan-prune only"}.")
+      s"${if (watchHandle.get.isDefined) "active" else "unavailable — orphan-prune only"}.")
   } else logger.info("ReadModelProjector disabled (read model or movies repository not enabled).")
 
   def stop(): Unit = {
-    watchHandle.foreach(h => Try(h.close()))
+    watchHandle.get.foreach(h => Try(h.close()))
     scheduler.shutdown()
   }
 }

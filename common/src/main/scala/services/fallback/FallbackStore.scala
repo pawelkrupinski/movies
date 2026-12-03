@@ -68,8 +68,8 @@ class MongoFallbackStore(
   // harnesses pin theirs, and a pinned clock would never let the retry come due.
   // One reader hydrates at a time, the rest wait for the hydrate under way: no lock is held across the read.
   private val hydration = new tools.concurrent.ExpiringSnapshot[Unit]
-  @volatile private var hydrated = coll.isEmpty
-  @volatile private var nextHydrateAt = 0L
+  private val hydrated = new java.util.concurrent.atomic.AtomicBoolean(coll.isEmpty)
+  private val nextHydrateAt = new java.util.concurrent.atomic.AtomicLong(0L)
   private val attempts = new java.util.concurrent.atomic.AtomicInteger(0)
   coll.foreach(c => { attemptHydrate(c); () })
 
@@ -79,15 +79,15 @@ class MongoFallbackStore(
   private def attemptHydrate(c: MongoCollection[Document]): Option[Unit] = {
     attempts.incrementAndGet()
     val landed = hydrate(c)
-    hydrated = landed
-    nextHydrateAt = stopwatch.nanoTime() + HydrateRetry.toNanos
+    hydrated.set(landed)
+    nextHydrateAt.set(stopwatch.nanoTime() + HydrateRetry.toNanos)
     Option.when(landed)(())
   }
 
   private def ensureHydrated(): Unit =
-    if (!hydrated) coll.foreach { c =>
-      hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt >= 0)(attemptHydrate(c))
-      if (!hydrated) throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
+    if (!hydrated.get) coll.foreach { c =>
+      hydration.get(landed => landed.isEmpty && stopwatch.nanoTime() - nextHydrateAt.get >= 0)(attemptHydrate(c))
+      if (!hydrated.get) throw new IllegalStateException(s"$collectionName could not be read — fallback state unknown")
     }
 
   def get(cinema: String): Option[FallbackState] = { ensureHydrated(); Option(mirror.get(cinema)) }

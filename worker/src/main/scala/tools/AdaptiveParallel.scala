@@ -55,13 +55,8 @@ object AdaptiveParallel {
 
     /** Run every item to its final result on the pool, rethrowing the first fatal error a worker met. */
     def complete(): Seq[(A, Try[B])] = {
-      val threads = (0 until workers).map { i =>
-        val t = new Thread(() => guarded(i), s"adaptive-parallel-$i")
-        t.setDaemon(true)
-        t.start()
-        t
-      }
-      threads.foreach(_.join())
+      // A scoped pool, as BoundedParallel's: `workers` tasks that all run at once, each ending when the queue is spent.
+      BoundedParallel.foreach("adaptive-parallel", 0 until workers, workers)(guarded)
       Option(fatal.get).foreach(throw _)
       items.indices.map(i => items(i) -> Option(results.get(i)).getOrElse(
         Failure(new IllegalStateException("never processed"))))

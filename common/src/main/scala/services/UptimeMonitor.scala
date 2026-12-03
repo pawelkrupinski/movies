@@ -13,7 +13,7 @@ import com.mongodb.client.model.UpdateOptions
 import org.mongodb.scala.model.{Filters, Indexes, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, SingleObservableFuture}
 import play.api.Logging
-import tools.{MongoTtlIndex, TtlIndexMismatches}
+import tools.{MongoTtlIndex, OffThreadInit, TtlIndexMismatches}
 
 /**
  * The in-memory 15-minute buckets behind /uptime, persisted to `uptimeBuckets`: the one
@@ -79,7 +79,7 @@ class UptimeMonitor(
   // hydration finishes write to the in-memory bucket regardless; once
   // hydrate lands, counts merge additively.
   coll.foreach { c =>
-    val thread = new Thread(() => {
+    OffThreadInit.start("uptime-monitor-init") {
       // Each step logs its own failure: one that threw ended this thread before the schedules below were armed.
       def step(name: String)(work: => Unit): Unit = tools.ScheduledTick.logged(s"uptime monitor $name", logger)(work)
       step("indexes")(ensureIndexes(c))
@@ -99,9 +99,7 @@ class UptimeMonitor(
           job.periodMs, job.periodMs, TimeUnit.MILLISECONDS)
       }
       tier.startupNote.foreach(note => logger.info(note))
-    }, "uptime-monitor-init")
-    thread.setDaemon(true)
-    thread.start()
+    }
   }
 
   /** Create the compound index, and bring the bucket TTL index in line with

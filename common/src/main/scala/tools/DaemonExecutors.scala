@@ -127,12 +127,12 @@ object DaemonExecutors {
    *  where a real timeout can fire. */
   def directExecutor(): ExecutorService =
     new AbstractExecutorService {
-      @volatile private var stopped = false
+      private val stopped = new java.util.concurrent.atomic.AtomicBoolean(false)
       override def execute(command: Runnable): Unit = command.run()
-      override def shutdown(): Unit = stopped = true
-      override def shutdownNow(): java.util.List[Runnable] = { stopped = true; java.util.Collections.emptyList() }
-      override def isShutdown: Boolean = stopped
-      override def isTerminated: Boolean = stopped
+      override def shutdown(): Unit = stopped.set(true)
+      override def shutdownNow(): java.util.List[Runnable] = { stopped.set(true); java.util.Collections.emptyList() }
+      override def isShutdown: Boolean = stopped.get
+      override def isTerminated: Boolean = stopped.get
       override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
     }
 
@@ -167,9 +167,7 @@ object DaemonExecutors {
   }
 
   private def daemonPlatform(name: String): ThreadFactory = { r =>
-    val thread = new Thread(r, name)
-    thread.setDaemon(true)
-    thread
+    Thread.ofPlatform().name(name).daemon(true).unstarted(r)
   }
 
   /** Single daemon platform thread with a FIFO queue, named `name`. Use to move

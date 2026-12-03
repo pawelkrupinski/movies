@@ -15,7 +15,7 @@ import tools.concurrent.ExpiringSnapshot
 final class RetriedLookup[A](label: String, read: () => A, fallback: A, retryAfter: FiniteDuration, clock: Clock) extends Logging {
   // The value once a read succeeded; one caller reads at a time, the others waiting for it (as on a lazy val).
   private val held = new ExpiringSnapshot[A]
-  @volatile private var nextTry: Instant = Instant.MIN
+  private val nextTry = new java.util.concurrent.atomic.AtomicReference[Instant](Instant.MIN)
 
   /** The value read, or `fallback` while no read has succeeded. */
   def current: A = held.peek.getOrElse(firstValue())
@@ -23,15 +23,16 @@ final class RetriedLookup[A](label: String, read: () => A, fallback: A, retryAft
   /** No read has succeeded yet: one now, unless the last failed less than `retryAfter` ago. */
   private def firstValue(): A = {
     val now = clock.instant()
-    held.get(_.isEmpty && !now.isBefore(nextTry))(attempt(now)).getOrElse(fallback)
+    held.get(_.isEmpty && !now.isBefore(nextTry.get))(attempt(now)).getOrElse(fallback)
   }
 
   private def attempt(now: Instant): Option[A] =
     try Some(read())
     catch {
       case NonFatal(exception) =>
-        nextTry = now.plusMillis(retryAfter.toMillis)
-        logger.warn(s"$label failed (${exception.getMessage}) — trying again after $nextTry.")
+        val retryAt = now.plusMillis(retryAfter.toMillis)
+        nextTry.set(retryAt)
+        logger.warn(s"$label failed (${exception.getMessage}) — trying again after $retryAt.")
         None
     }
 }

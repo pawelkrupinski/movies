@@ -55,7 +55,7 @@ private[readmodel] final class ProjectionMemo {
   // projection: what lets a venue apply place a venue without the rest of the film. A few entries a row.
   val lastGroups     = mutable.Map.empty[String, RowGroups]
   // Whether the boot seed has run: [[learnFrom]] vouches venue rows against it.
-  @volatile var seeded = false
+  val seeded = new java.util.concurrent.atomic.AtomicBoolean(false)
   // The memo's one writer: every reader and writer of it runs its work here, one task at a time, no monitor held --
   // a caller waits only for its own task, whichever thread runs it.
   private val serial = new tools.concurrent.SerialRunner

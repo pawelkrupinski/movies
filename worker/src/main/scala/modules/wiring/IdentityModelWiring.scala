@@ -27,7 +27,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   lazy val identityHistory: services.tmdb.IdentityHistory =
     services.tmdb.IdentityHistory.composed(
       mongoConnection.database.fold[services.tmdb.IdentityHistory](services.tmdb.IdentityHistory.Discard)(db =>
-        managedResources.stopping(new services.tmdb.AsyncIdentityHistory(
+        managedResources.stopping(new services.tmdb.AsyncIdentityHistory(threadPools,
           new services.tmdb.MongoIdentityHistory(db, workerMetrics.ttlIndexMismatches),
           workerMetrics.identityModel.historyDropped(country.code)))),
       identityHistoryOverrides)

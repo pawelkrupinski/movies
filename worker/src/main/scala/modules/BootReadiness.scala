@@ -16,10 +16,10 @@ import tools.Stopwatch
  */
 private[modules] final class BootReadiness(cap: FiniteDuration, stopwatch: Stopwatch) {
   private val started = stopwatch.start()
-  @volatile private var settled: () => Boolean = () => false
+  private val settled = new java.util.concurrent.atomic.AtomicReference[() => Boolean](() => false)
 
-  def isReady: Boolean = settled() || started.elapsed >= cap
+  def isReady: Boolean = settled.get()() || started.elapsed >= cap
 
   /** From now on, ready once `real` says the boot work has settled. */
-  def becomes(real: () => Boolean): Unit = settled = real
+  def becomes(real: () => Boolean): Unit = settled.set(real)
 }
