@@ -167,6 +167,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   def wasAttempted(question: Question): Boolean = attempted(question)
   def wasTried(question: Question): Boolean     = tried(question)
+  /** The keys every decision shares as `now` holds them -- a unit of work's own snapshot ([[snapshot]]) -- rather than the
+   *  apply's: what that unit's decisions read their keys of. */
+  def over(now: AgreementSnapshot): KeySource = new AgreementEvidence.SnapshotKeys(this, now)
 
   /** [[Agreement.settledBy]] this stage's `attempted`. */
   def settled[A](question: Question, answer: Answer[A]): Answer[A] = Agreement.settledBy(attempted)(question, answer)
@@ -213,13 +216,26 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  not answered yet, the IMDb id then noted in `finding`; `Failed` once it was attempted and not answered
    *  ([[Agreement.tmdbFound]]), which a reader decides on as naming none ([[Answer.failedAs]]). */
   def tmdbFilmOf(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
-    tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None)) { id =>
-      tmdbReads.find(id)
-      Agreement.tmdbFound(answers.tmdbOf, id, finding, attempted)
-    })(film => Answer.Known(Some(film)))
+    AgreementEvidence.filmNamed(tmdbId, imdb, finding, attempted)(id => { tmdbReads.find(id); answers.tmdbOf(id) })
 }
 
 private[agreement] object AgreementEvidence {
+  /** `evidence`'s keys as `now` holds them ([[over]]). */
+  private final class SnapshotKeys(evidence: AgreementEvidence, now: AgreementSnapshot) extends KeySource {
+    def answers: AgreementSnapshot                = now
+    def venues: IdentityLookups                   = evidence.venues
+    def tmdbReads: TmdbReadTracking               = evidence.tmdbReads
+    def wasAttempted(question: Question): Boolean = evidence.attempted(question)
+    def wasTried(question: Question): Boolean     = evidence.tried(question, now)
+  }
+
+  /** The TMDB film a record names: its TMDB id, else the film TMDB finds by its IMDb id (`found`) -- `Unknown` while that
+   *  find is not answered yet, the IMDb id then noted in `finding`; `Failed` once it was `attempted` and not answered
+   *  ([[Agreement.tmdbFound]]). */
+  def filmNamed(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question], attempted: Question => Boolean)(
+      found: String => Answer[Option[Int]]): Answer[Option[Int]] =
+    tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None))(Agreement.tmdbFound(found, _, finding, attempted)))(film => Answer.Known(Some(film)))
+
   /** Where a snapshot holds TMDB's lookups as the stage tracks them ([[lookedIn]]). */
   private case object Looked
 

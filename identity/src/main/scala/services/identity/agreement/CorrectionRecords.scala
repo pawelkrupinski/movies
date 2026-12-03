@@ -61,9 +61,7 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
    *  ([[HeldAnswers.Found]]) -- `Unknown` while that find is not answered yet, the IMDb id then noted in `finding`;
    *  `Failed` once it was attempted and not answered ([[Agreement.tmdbFound]]). */
   def tmdbFilmOf(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
-    tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None)) { id =>
-      Agreement.tmdbFound(found => held(HeldAnswers.Found(found)), id, finding, attempted)
-    })(film => Answer.Known(Some(film)))
+    AgreementEvidence.filmNamed(tmdbId, imdb, finding, attempted)(found => held(HeldAnswers.Found(found)))
 
   /** TMDB's record of `id` ([[record]]) — one not answered yet met [[blind]]. */
   def named(id: Int): Option[Film] = {
@@ -93,7 +91,7 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
    *  while one of them has no answer, which met [[blind]]. */
   def titledFilms(listings: Seq[Listing]): Seq[Int] = tmdb.fold(Seq.empty[Int]) { lookups =>
     lookups.prefetch(AgreementCandidates.titleQueries(listings), Nil, Nil)
-    val titled = AgreementCandidates.titledFilms(lookups, listings, answeredOnly = false)
+    val titled = AgreementCandidates.titledFilms(lookups.candidates, listings, answeredOnly = false)
     if (titled.blind) blindRead = true
     titled.films
   }

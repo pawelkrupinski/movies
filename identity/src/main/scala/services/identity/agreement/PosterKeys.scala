@@ -49,12 +49,8 @@ object PosterKeys {
     case PosterQuestion.Film(tmdbId) => Film(tmdbId)
   }
 
-  /** What `decide` comes to over the posters `answers` hold and the question memory's say (`attempted`), each read once
-   *  ([[HeldAnswers.decided]]): one unit of work's posters, read before it decides. */
-  private[agreement] def decided[R](answers: AgreementSnapshot, attempted: Question => Boolean)(decide: Held => R): R =
-    HeldAnswers.decided[HeldAnswers.Key[?], R] {
-      case key: PosterKey[?]                  => key.readFrom(answers)
-      case HeldAnswers.Attempted(question)    => attempted(question)
-      case other                              => throw new IllegalArgumentException(s"no poster read $other")
-    }(held => decide(new Held(held)))
+  /** What `decide` comes to over the posters `source`'s answers hold and the question memory's say, each read of
+   *  `source` once ([[HeldAnswers.decided]]): one unit of work's posters, read before it decides. */
+  private[agreement] def decided[R](source: KeySource)(decide: Held => R): R =
+    HeldAnswers.decided[HeldAnswers.SourcedKey[?, KeySource], R](_.readIn(source))(held => decide(new Held(held)))
 }

@@ -75,7 +75,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  the films while a search is unanswered: the search is a question already, and the posters its answer leads to are
    *  asked once it is (ModelInputGate's askLedTo); the id and digest key only the cluster's cache, unread. */
   private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question], alone: AgreementSnapshot, tmdb: Option[IdentityLookups]): Unit =
-    asked ++= PosterKeys.decided(alone, evidence.attempted) { posters =>
+    asked ++= PosterKeys.decided(evidence.over(alone)) { posters =>
       val asking = mutable.Set.empty[Question]
       AgreementCandidates.posterDistances(evidence.hasTmdb, recordIn(tmdb), posters)("", 0L, Seq(listing), Seq(listing).filter(PosterEvidence.shows),
         also = None, asking, candidates = (_, _, alone) => tmdb.flatMap(searchedFilms(alone, _)).getOrElse(Nil))
@@ -87,7 +87,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  answers hold them ([[PosterKeys.decided]]), the candidates' records through TMDB's lookups as the apply reads them. */
   private[agreement] def lookedPosterDistances(id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing], also: Option[Int],
                               asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val (distances, asking) = PosterKeys.decided(evidence.answers, evidence.attempted) { posters =>
+    val (distances, asking) = PosterKeys.decided(evidence) { posters =>
       val asking = mutable.Set.empty[Question]
       (AgreementCandidates.posterDistances(evidence.hasTmdb, recordIn(looked), posters)(id, digest, listings, showing, also, asking, candidatesOf), asking)
     }
@@ -168,13 +168,13 @@ private[agreement] object AgreementCandidates {
     else Answer.Known(shown.map(poster => filmHashes.map { case (film, answer) => film -> PosterEvidence.nearest(Seq(poster), answer.answered.getOrElse(Nil)) }.toMap))
   }
 
-  /** The TMDB films the `listings`' own title searches find through `lookups` ([[titleQueries]]) — the candidates a
+  /** The TMDB films the `listings`' own title searches find by `search` ([[titleQueries]]) — the candidates a
    *  poster may name against a model take, read off the answers the model already holds without scoring them again: a
    *  resolver pass per take cost a cold projection 10 GB of allocation over the five corpora (2026-10-06). None while
    *  one of the searches has no answer — or, `answeredOnly`, the films the answered ones find (the synopsis evidence's
    *  namesakes, [[VenueText.synopsisAgainst]]) — and whether one had none. */
-  def titledFilms(lookups: IdentityLookups, listings: Seq[Listing], answeredOnly: Boolean): Titled = {
-    val found = titleQueries(listings).map(lookups.candidates)
+  def titledFilms(search: CandidateQuery => Answer[Seq[services.identity.vocabulary.Hit]], listings: Seq[Listing], answeredOnly: Boolean): Titled = {
+    val found = titleQueries(listings).map(search)
     val blind = found.contains(Answer.Unknown)
     if (blind && !answeredOnly) Titled(Nil, blind)
     else Titled(found.flatMap(_.answered.getOrElse(Nil)).map(_.tmdbId).filterNot(FallbackIds.isFallback).distinct.sorted, blind)

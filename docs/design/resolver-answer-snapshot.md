@@ -103,23 +103,29 @@ reads beside it, so the correction's posters take two rounds, not one a poster. 
 `filmDistances` are pure functions of `AgreementCandidates`' companion over a `PosterKeys.Held`, the record of a film
 read by a function (`recordOf`): a take's distances and the model input gate's posters are decided over their own
 snapshot's poster keys (`PosterKeys.decided`), the take's candidates and records still read through the tracked lookups
-inside those rounds. The programmes read the listings site's `FamilyKeys` (`ProgrammeCorrection`: the venues'
+inside those rounds; a unit of work besides the apply reads them of its own snapshot (`AgreementEvidence.over`). The programmes read the listings site's `FamilyKeys` (`ProgrammeCorrection`: the venues'
 programmes held in one round, the records their showings name in the next, what `VenueListings` read noted as a family's
 verdict notes it, `FamilyVerdicts.notedAs`); the families' verdicts are a key each (`CorrectionKeySource.Verdict`, read
 of `AgreementEvidence.notedVerdict`, which `VerdictSource.verdict` reads too), TMDB's finds of the IMDb ids their picks
 take `HeldAnswers.Found` (tracked among the apply's reads in `HeldLookups.fetched`, as its searches and records are); the
 relay's undated records ask the memory (`Attempted`) and its listings' venue pages are held (`CorrectionRecords.pageOf`).
 `PosterCorrection`, `ProgrammeCorrection`, `FamilyCorrection` and `RelayCorrection` are objects, functions of what a
-reading holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone. What is left, in order: (1) `ReadAfresh`
+reading holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone, and `titledFilms` takes the search it
+reads by (the correction's held, the synopsis' tracked lookups). Eleven `mixed` rows fell (193 -> 182: the three of
+`PosterCorrection`, the two of `FamilyCorrection`, `CorrectionReading.correctionOf`, `FamilyVerdicts.noted`, and
+`AgreementCandidates.posterRead`, `posterDistances`, `filmDistances` and `titledFilms`), none rose. What is left, in order: (1) `ReadAfresh`
 and `AskedInline` fold into `CorrectionRounds.decided`: the reading's keys are read of `CorrectionKeySource`, a
 correction's of `CorrectionSource`, and the inline ask re-reads the whole reading (`CorrectionSource.askedInline`), so
 folding them needs the keys an inline ask can change -- the families' answers and verdicts, the memory's say -- read
 again after each of its rounds (keyed by the round, say), while the posters, TMDB's lookups and the candidates stay
 held; (2) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
 `uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
-decision's rounds -- `AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind
-`CatalogueBlind`, which would hold a page's presence a round a listing: it needs a `fetch` of its own) and
-`AgreementCandidates.postersOf` (the model input gate's look, over a snapshot of its own) are decided in rounds;
+decision's rounds -- their posters are keys now, but a take's distances still read its candidates
+(`ClusterCandidates.read`) and records (`recordIn(looked)`) inside the posters' rounds, which become keys as the
+correction's are (`CorrectionKeySource.Candidates`, `HeldLookups.Record`); `AgreementEvidence.knownNodesOf` and
+`UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`, which would hold a page's presence a round a listing:
+it needs a `fetch` of its own) and `AgreementCandidates.postersOf`'s films (the model input gate's look: `searchedFilms`
+over its own snapshot's lookups) are decided in rounds;
 (3) `FamilyLookups` and `HeldLookups` still hold a round each in two near-identical overrides (`fetch`, `prefetch`): no
 fold found that is simpler than the two -- the shared rule is one line (a page's presence held before its round), and a
 mixin needs three hooks naming the keys; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`

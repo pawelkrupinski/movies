@@ -28,7 +28,7 @@ private[agreement] final class VenueText(evidence: AgreementEvidence, candidates
       Option.when(venue.nonEmpty)(()).flatMap(_ => descriptionIn(lookups, film)).flatMap { own =>
         // the cluster's candidates, else what its titles' searches answered: a search not answered yet (a gap the model's
         // resolve met) leaves the candidates unread, and a namesake its other searches found is a namesake still
-        val namesakes = Some(candidatesOf(id, digest, listings)).filter(_.nonEmpty).getOrElse(AgreementCandidates.titledFilms(lookups, listings, answeredOnly = true).films)
+        val namesakes = Some(candidatesOf(id, digest, listings)).filter(_.nonEmpty).getOrElse(AgreementCandidates.titledFilms(lookups.candidates, listings, answeredOnly = true).films)
           .distinct.filter(_ != film)
           .flatMap(other => descriptionIn(lookups, other).map(other -> _))
         val people = ProseWords.ofWords(lookups.cast(film).answered.flatten.getOrElse(Nil) ++ recordIn(lookups, film).flatMap(_.directors).getOrElse(Nil))
