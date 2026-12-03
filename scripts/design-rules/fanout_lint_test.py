@@ -95,6 +95,13 @@ class FanoutLintTest(unittest.TestCase):
         undated = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "allow\tinfra/bin/fetch\tsoon\tnetwork-bound: HTTP fetches, the laptop only waits\n")
         self.assertEqual(undated.returncode, 2, undated.stdout + undated.stderr)
 
+    def test_an_allow_row_with_a_generic_why_is_refused(self) -> None:
+        for why in ("this pool is too complex and needed for now by the fetcher of the repository",
+                    "network-bound: this is complex and needed for now by the fetcher pool"):
+            r = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, f"allow\tinfra/bin/fetch\t2026-11-25\t{why}\n")
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("is generic", r.stdout + r.stderr)
+
     def test_this_repository_is_clean(self) -> None:
         r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "fanout_lint.py"), "--root", REPO],
                            capture_output=True, text=True)

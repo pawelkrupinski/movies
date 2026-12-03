@@ -9,7 +9,7 @@ in every tool under the roots below:
 - an `xargs ... -P N` (or --max-procs) anywhere but scripts/gov-parallel (scripts/gov_parallel.py);
 - a ThreadPoolExecutor, ProcessPoolExecutor, multiprocessing pool or pytest `-n auto` that is not sized by
   governed_workers( in its own statement (the same `with`, or the `with governed_workers(...) as width:` just above
-  it) -- unless the file has a row in scripts/design-rules/fanout-allow.tsv (`allow<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 30+ characters: a network-bound
+  it) -- unless the file has a row in scripts/design-rules/fanout-allow.tsv (`allow<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why a specific `<role>: <why>` (coupling_reasons.py): a network-bound
   pool, a race under test, workers each holding a ticket of their own);
 - a shell loop that starts a background job per iteration (`... &` between `do` and `done`) in a file that also
   `wait`s: a hand-rolled pool, to run through scripts/gov-parallel instead;
@@ -43,9 +43,8 @@ WAIT = re.compile(r"(^|[;&(\s])wait(\s|;|$)")
 QUOTED = re.compile(r"\'[^\']*\'|\"[^\"]*\"")
 DO = re.compile(r"(?:^|[;\s])do(?=$|[;\s])")
 DONE = re.compile(r"(?:^|[;\s])done(?=$|[;\s])")
-MIN_WHY = 30
 ALLOW_KIND = "allow"
-ALLOW_TABLE = exemptions.Table(ALLOW, only_kinds=(ALLOW_KIND,), limited=False, reason=exemptions.long_reason(MIN_WHY))
+ALLOW_TABLE = exemptions.Table(ALLOW, only_kinds=(ALLOW_KIND,), limited=False)
 
 
 def tool_files(root: str) -> List[str]:

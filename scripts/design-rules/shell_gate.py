@@ -18,8 +18,8 @@ A NEW script past a limit, or a frozen one GROWING past its row, is refused: mig
 scripts past a limit are frozen in test/resources/shell-baseline.tsv, rows that ONLY fall: no trailer admits a rise.
 A fall (or a script migrated: its rows gone) is recorded in the push making it (THE FALL LOCK, baseline_ratchet.py).
 THE MIGRATION QUEUE is the frozen scripts less the deliberate keeps (test/resources/shell-keeps.tsv, a presence-only
-table of the one exception model, exemptions.py: `keep<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why 40+
-characters; a keep of a script within every limit is stale, and refused).
+table of the one exception model, exemptions.py: `keep<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why a specific
+`<role>: <why>` (coupling_reasons.py); a keep of a script within every limit is stale, and refused).
 
   shell_gate.py check [--range A..B]...   exit 1 on a refusal, 2 on an error (run in the checkout's root)
   shell_gate.py update                    the baseline rewritten from the measure (falls and migrations recorded)
@@ -59,7 +59,7 @@ HEADER = """# THE SHELL BASELINE (scripts/design-rules/shell_gate.py update writ
 # migration queue (shell_gate.py queue). A row ONLY falls: a new row or a rise is refused whatever a trailer says
 # (migrate the script to Python instead), and a fall is recorded in the push making it."""
 Rows = Dict[Tuple[str, str], float]
-KEEPS_TABLE = exemptions.Table(KEEPS, only_kinds=(KEEP,), limited=False, reason=exemptions.long_reason(40))
+KEEPS_TABLE = exemptions.Table(KEEPS, only_kinds=(KEEP,), limited=False)
 
 
 def held(part: str) -> bool:
@@ -140,7 +140,7 @@ def frozen_files(rows: Rows) -> Set[str]:
 
 
 def keep_refusals(keeps_text: str, current: Rows) -> List[str]:
-    """The keeps' refusals (exemptions.refusals, the one exception check): a row's date, why (40+ characters) or kind, and
+    """The keeps' refusals (exemptions.refusals, the one exception check): a row's date, why (the specific why) or kind, and
     a keep of a script within every shell limit now (or gone), which is stale."""
     return [f"{KEEPS}: {p}" for p in exemptions.refusals(KEEPS_TABLE, keeps_text, {(KEEP, f): 1.0 for f in frozen_files(current)})]
 

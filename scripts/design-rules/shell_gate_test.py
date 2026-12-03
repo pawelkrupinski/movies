@@ -112,18 +112,21 @@ class ShellGateTest(unittest.TestCase):
     def test_a_keep_needs_its_date_and_why_and_leaves_the_queue(self) -> None:
         self.write({"test/resources/shell-keeps.tsv": "keep\tscripts/big\tlately\tshort\n"})
         self.assert_refused("THE SHELL KEEPS REFUSED", "keep scripts/big: its `added` column 'lately' is no YYYY-MM-DD date",
-                            "keep scripts/big: its why is under 40 characters")
-        why = "git runs it before any Python venv exists, so it stays shell"
+                            "keep scripts/big: too short: 40+ characters")
+        why = "git hook entry point: git runs it before any Python venv exists, so it stays shell"
         self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{why}\n"})
         self.assert_passes()
         queue = self.gate("queue").stdout
         self.assertIn(f"KEEP scripts/big\t2026-11-28\t{why}", queue)
         self.assertNotIn("\nscripts/big\t", "\n" + queue)
 
-    def test_a_keeps_why_takes_forty_characters(self) -> None:
-        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{'w' * 39}\n"})
-        self.assert_refused("THE SHELL KEEPS REFUSED", "its why is under 40 characters")
-        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{'w' * 40}\n"})
+    def test_a_keeps_why_is_the_specific_reason_not_a_generic_one(self) -> None:
+        generic = "this script is too complex and needed for now by the hook chain of the repository"
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\t{generic}\n"})
+        self.assert_refused("THE SHELL KEEPS REFUSED", "keep scripts/big: lead with the class's role", "`complex` is generic")
+        self.write({"test/resources/shell-keeps.tsv": f"keep\tscripts/big\t2026-11-28\thook entry point: {generic}\n"})
+        self.assert_refused("THE SHELL KEEPS REFUSED", "`for now` is generic")
+        self.write({"test/resources/shell-keeps.tsv": "keep\tscripts/big\t2026-11-28\thook entry point: runs before any Python venv exists\n"})
         self.assert_passes()
 
     def test_a_tool_named_as_a_self_test_is_held(self) -> None:

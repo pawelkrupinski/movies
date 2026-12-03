@@ -21,7 +21,7 @@ import exemptions  # noqa: E402
 WHY = "test-world builder: makes each scenario's temp root and removes it whole, which tool_files cannot do"
 LIMITED = exemptions.Table("t/exceptions.tsv", trailers={"Design": ("effect", "mixed")})
 LISTING = exemptions.Table("t/exceptions.tsv", trailers={"Design": ("sleep-use",)}, unlisted="use(s) with no row")
-PRESENCE = exemptions.Table("t/keeps.tsv", only_kinds=("keep",), limited=False, reason=exemptions.long_reason(40))
+PRESENCE = exemptions.Table("t/keeps.tsv", only_kinds=("keep",), limited=False)
 
 
 def row(kind: str, key: str, limit: str = "", why: str = WHY, added: str = "2026-12-02") -> str:
@@ -93,15 +93,17 @@ class LimitedTableTest(unittest.TestCase):
 
 class PresenceTableTest(unittest.TestCase):
     def test_a_keep_admits_its_key_whole_and_a_stale_one_is_struck(self) -> None:
-        keeps = row("keep", "scripts/big", why="git runs it before any Python venv exists, so it stays shell")
+        keeps = row("keep", "scripts/big", why="hook entry point: git runs it before any Python venv exists, so it stays shell")
         self.assertEqual([], exemptions.refusals(PRESENCE, keeps, {("keep", "scripts/big"): 7.0}))
         self.assertEqual(["keep scripts/big: within its rule now (or gone): strike its row"],
                          exemptions.refusals(PRESENCE, keeps, {}))
 
     def test_its_reason_lint_is_the_tables_own(self) -> None:
-        self.assertEqual(["keep scripts/big: its why is under 40 characters"],
-                         exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="w" * 39), {("keep", "scripts/big"): 1.0}))
-        self.assertEqual([], exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="w" * 40), {("keep", "scripts/big"): 1.0}))
+        seen = {("keep", "scripts/big"): 1.0}
+        generic = exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="hook entry point: too complex to move, kept for now"), seen)
+        self.assertTrue(any("`complex` is generic" in p for p in generic), generic)
+        self.assertTrue(any("lead with the class's role" in p for p in exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="w" * 60), seen)))
+        self.assertEqual([], exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="hook entry point: runs before any Python venv exists"), seen))
 
 
 class DataTableReasonTest(unittest.TestCase):

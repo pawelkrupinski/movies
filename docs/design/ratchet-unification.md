@@ -33,10 +33,10 @@ The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, t
 |---|---|---|---|---|---|---|---|
 | `design-exemptions.tsv` | `kind key added why limit` | specific (`coupling_reasons`) | yes: rise refused, fall refused until lowered, gone = strike | `added` | the kind's (`Design:`, `Naming:`, `Coupling:`) | `design_trailers.py` (as rows a `Design:` commit added) | `exemptions.py` (vendored to agentctl, which reads its own table with it) |
 | `sleep-exceptions.tsv` | `sleep-use file added why uses` | specific | yes, and every measured sleep needs a row | `added` | `Design:` | from this stage on, `design_trailers.py` | `sleep_rule.py` |
-| `shell-keeps.tsv` | `keep path added why` (was `path added why`) | 40+ characters only | none: presence; a key within every limit is stale | `added` | none | none | `shell_gate.py` |
+| `shell-keeps.tsv` | `keep path added why` (was `path added why`) | specific | none: presence; a key within every limit is stale | `added` | none | none | `shell_gate.py` |
 | `quality-data-tables.tsv` | `table path:Owner.member added why` | its own variant of the specific lint ("what the table holds") | none: presence, plus "the member must read as data" | `added` | `Length:` | none | `quality.DataTables` (Scala) and `quality_ratchet.py` |
 | `coupling-exemptions.tsv` | `kind pattern limit\|exempt owner why [added]` | specific, for `class` / `package` rows an agent adds | a number or `exempt` | `owner` (module), `added` (optional on old rows) | `Coupling:` + `Coupling: exempt <X> — <why>` | `scripts/coupling-report --new-exemptions` (weekly issue), `--exemption-slack` | `project/Coupling.scala` `Exemptions`, `coupling_exemption_history.py` |
-| `scripts/design-rules/fanout-allow.tsv` | `path why` (30+ characters) | length only | none | none | none | none | `fanout_lint.py` |
+| `scripts/design-rules/fanout-allow.tsv` | `allow path added why` | specific | none | none | none | none | `fanout_lint.py` |
 | `.github/gating-checks.tsv` | `kind workflow name proven note` | none | n/a (a registry: unproven / proven) | none | none | none | `gating_checks.py` |
 | `Fix-Replay: none — <why>` | a trailer, not a table | none | n/a | commit date | itself | `fix_replay_exemptions.py` | `agentctl land` |
 
@@ -94,7 +94,7 @@ A `Table` says what differs between tables:
   - True: the fifth column is the limit. A rise past it is refused. A fall below it is refused until the limit is
     lowered. A key that is gone has its row struck.
   - False (a presence table): the row admits its key whole, and a key within its rule again makes the row stale;
-- `reason`: the why lint (`specific_reason` by default, `long_reason(n)` for the older tables);
+- `reason`: the why lint (`specific_reason` by default, a table's own where its why leads with something else);
 - `unlisted`: when set, every measured key needs a row (the sleep rule).
 
 `refusals(table, text, measured, ranges, judged)` is the one check. It reports:
@@ -147,7 +147,4 @@ Each step is behaviour-identical. The proof for each step has two parts:
 | 4 | `coupling_ratchet.py`'s generic compare onto the engine, keeping its own rules (ceilings, layers, splits) as hooks | needs a Scala lane |
 | 5 | One weekly listing over the `TABLES` registry; retire `--new-exemptions`'s table reader | after 4 |
 | 5 | `scripts/ratchet-diff` reads the `Spec` registry | after 3 |
-
-Proposal for the owner (not done, as it changes behaviour): give the keeps and the fan-out allow table the specific
-why (`long_reason` → `specific_reason`). Six of today's seven keeps would fail it today and need their why rewritten to lead with a role
-of five words or fewer.
+| 6 | The keeps and the fan-out allow table hold the specific why (`long_reason` retired; both tables take `specific_reason`, the default). Owner decision 2026-12-03. Six of the seven keeps and three allow rows were rewritten to lead with a role; a generic why is refused in each table (`shell_gate_test`, `fanout_lint_test`, `exemptions_test`) | **landed** |
