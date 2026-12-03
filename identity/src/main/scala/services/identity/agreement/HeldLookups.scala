@@ -15,7 +15,7 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
   import HeldLookups.*
 
   private var gap = false
-  /** Was any page, search or record it gave `Unknown` ([[AgreementEvidence.UnknownNoting]])? A cast, overview or
+  /** Was any page, search or record it gave `Unknown`? A cast, overview or
    *  release day not known leaves the evidence that reads it unread, never the reader waiting. */
   def unknown: Boolean = gap
   private def noted[A](key: NotedKey[A]): Answer[A] = {
@@ -62,8 +62,8 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
 
 /** TMDB's and the venues' lookups as a decision reads them in rounds ([[HeldAnswers]]): each question a key, read through
  *  `via` -- TMDB's lookups as the apply's answers hold them, or the venues' -- by the decision's orchestrator once
- *  ([[fetched]], then [[LookupKey.readIn]]), and noted in the decision's receipt as [[AgreementEvidence]]'s noting lookups
- *  note it ([[HeldLookups]]). */
+ *  ([[fetched]], then [[LookupKey.readIn]]), and noted in the decision's receipt -- the one way a decision of the stage
+ *  notes a lookup it read ([[HeldLookups]]). */
 private[agreement] object HeldLookups {
   /** One question of a lookup through `via`; `dependency`, how a receipt names what it read -- none for a page's presence,
    *  which no receipt names. */
@@ -118,14 +118,28 @@ private[agreement] object HeldLookups {
 
   /** A round's lookups (`keys`, among others) through TMDB fetched together ([[IdentityLookups.fetch]]: pages, then
    *  searches, then records, as a store's phases expect them -- the apply's answers then hold each, read once), and its
-   *  searches and records noted among the apply's TMDB reads (`tracking`), as the noting lookups note them: what a source
+   *  searches and records noted among the apply's TMDB reads (its `tmdbReads`), as reading them outside a decision tracks them: what a source
    *  does before it reads them one by one. The venues' pages are read as they are met, as the venues answer them. */
-  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource, tracking: TmdbReadTracking): Unit = {
+  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = {
     val round = Round.of(keys)
     if (!round.tmdb.isEmpty) source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb)
-    round.searches.foreach(tracking.queried)
-    round.records.foreach(tracking.record)
+    round.searches.foreach(source.tmdbReads.queried)
+    round.records.foreach(source.tmdbReads.record)
   }
+
+  /** What `read` comes to over TMDB's lookups as `held` holds them ([[HeldLookups]]) -- none while a page, search or
+   *  record it read is a gap -- with what it read: a function of `held`, decided in rounds by its orchestrator (the
+   *  evidence nodes a fill weighs, [[VerdictSource.nodes]]; a cluster's candidates, [[ClusterCandidates.read]]). */
+  def knownIn[A](held: HeldAnswers)(read: IdentityLookups => A): Noted[Option[A]] = {
+    val receipt = mutable.Map.empty[Dependency, Long]
+    val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
+    val value   = read(tmdb)
+    Noted(Option.unless(tmdb.unknown)(value), reads = receipt.toMap)
+  }
+
+  /** [[knownIn]] decided in rounds, each key read of `source` once ([[KeySource.read]]). */
+  def knownRead[A](source: KeySource)(read: IdentityLookups => A): Noted[Option[A]] =
+    HeldAnswers.rounds(KeySource.read(source))(knownIn(_)(read))._1
 
   /** A round's lookups: the questions TMDB is asked, and the searches and records it reads. */
   private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[Int])

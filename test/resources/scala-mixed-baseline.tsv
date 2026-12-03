@@ -54,11 +54,10 @@ mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:Pop
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	5
 mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.candidatesOf	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
-mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.titledFilms	4
+mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.titledFilms	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.uncatalogued	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.recording	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread#2	7
@@ -69,11 +68,10 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:A
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStageComposition.scala:AgreementStageComposition.apply	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.fellWaiting	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.takeOfVerdict	9
+mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scala:ClusterCandidates.read	4
 mixed	identity/src/main/scala/services/identity/agreement/CorrectionReading.scala:CorrectionReading.correctionOf	3
-mixed	identity/src/main/scala/services/identity/agreement/CorrectionRecords.scala:CorrectionRecords.named	3
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.decided	5
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.familiesAgainst	4
-mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.pickedFilm	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.noted	3
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
 mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledTake	5

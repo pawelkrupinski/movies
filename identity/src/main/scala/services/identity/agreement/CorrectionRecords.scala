@@ -1,27 +1,49 @@
 package services.identity.agreement
 
-import services.identity.measures.Film
-import services.identity.vocabulary.Answer
+import scala.collection.mutable
 
-/** TMDB's records as a model take's correction reads them ([[CorrectionReading]]): each kind of evidence against the take
- *  — the relay, the posters, the families — names its films by TMDB id, and reads their records, titles and directors
- *  here, through `evidence` ([[AgreementEvidence]]) as the venues' lookups or TMDB's hold them. A record not answered yet
- *  is counted among the `candidates`' blind reads ([[AgreementCandidates.blindReads]]): the correction that met one is
- *  read again rather than kept. */
-private[agreement] final class CorrectionRecords(evidence: AgreementEvidence, candidates: AgreementCandidates) {
-  import evidence.{looked, venuesLooked}
+import services.identity.measures.{Film, Listing}
+import services.identity.vocabulary.{Answer, Dependency}
 
-  /** How many reads of TMDB's answers met one not answered yet ([[AgreementCandidates.blindReads]]). */
-  def blindReads: Long = candidates.blindReads
+/** TMDB's records and searches as one reading of a model take's correction reads them ([[CorrectionReading]]): each kind
+ *  of evidence against the take — the relay, the posters, the families — names its films by TMDB id, and reads their
+ *  records, titles and directors here, the films its titles' searches find, and the cluster's candidates. Read over what
+ *  the reading holds (`held`, [[HeldAnswers]]): each record and search a key of the venues' lookups or TMDB's
+ *  ([[HeldLookups]]; TMDB's none where the stage reads no TMDB, `readsTmdb`), the candidates a key of the correction's
+ *  reading ([[CorrectionKeySource.Candidates]]) -- each noted in `receipt` as reading it afresh notes it. Whether a read met
+ *  an answer not given yet ([[blind]]): the correction that met one is read again rather than kept. */
+private[agreement] final class CorrectionRecords(held: HeldAnswers, readsTmdb: Boolean, receipt: mutable.Map[Dependency, Long]) {
+  private val venues = new HeldLookups(held, Dependency.Via.Venues, receipt)
+  /** TMDB's lookups as the reading holds them: none where the stage reads no TMDB. */
+  val tmdb: Option[HeldLookups] = Option.when(readsTmdb)(new HeldLookups(held, Dependency.Via.Tmdb, receipt))
 
-  /** TMDB's record of `id`, as the venues' lookups or TMDB's hold it. */
-  def record(id: Int): Option[Film] =
-    venuesLooked.film(id).answered.flatten.orElse(looked.flatMap(_.film(id).answered.flatten))
+  private var blindRead = false
+  /** Did a read of TMDB's answers meet one not answered yet — a search, a record, the candidates' — as it read them? */
+  def blind: Boolean = blindRead
 
-  /** TMDB's record of `id` ([[record]]) — one not answered yet counted among the [[blindReads]]. */
+  /** The records of `ids`, held a round at once: what a reading about to read each of them holds first, so it reads
+   *  them in one round, not one a round. */
+  def hold(ids: Seq[Int]): Unit = {
+    val vias = Dependency.Via.Venues +: tmdb.map(_ => Dependency.Via.Tmdb).toSeq
+    held.hold(ids.flatMap(id => vias.map(HeldLookups.Record(_, id))))
+  }
+
+  /** Those of `among` whose TMDB record is the film `other` is ([[SameFilm.sameFilm]]), their records read in one round. */
+  def sameFilm(other: SourceRecord, among: Seq[Int]): Seq[Int] = {
+    hold(among)
+    among.filter(id => source(id).exists(SameFilm.sameFilm(other, _)))
+  }
+
+  /** TMDB's record of `id`, as the venues' lookups or TMDB's hold it: both held in one round. */
+  def record(id: Int): Option[Film] = {
+    hold(Seq(id))
+    venues.film(id).answered.flatten.orElse(tmdb.flatMap(_.film(id).answered.flatten))
+  }
+
+  /** TMDB's record of `id` ([[record]]) — one not answered yet met [[blind]]. */
   def named(id: Int): Option[Film] = {
     val found = record(id)
-    if (found.isEmpty && looked.fold(venuesLooked.film(id))(_.film(id)) == Answer.Unknown) candidates.blindReads += 1
+    if (found.isEmpty && tmdb.getOrElse(venues).film(id) == Answer.Unknown) blindRead = true
     found
   }
 
@@ -41,4 +63,22 @@ private[agreement] final class CorrectionRecords(evidence: AgreementEvidence, ca
    *  none, or is not known. */
   def sharesDirector(other: Int, model: Int): Option[Boolean] =
     named(other).flatMap(o => record(model).flatMap(film => Correction.shareDirector(o.directors.getOrElse(Nil), film.directors.getOrElse(Nil))))
+
+  /** The TMDB films the `listings`' own title searches find ([[AgreementCandidates.titledFilms]]), the searches held in one round: none
+   *  while one of them has no answer, which met [[blind]]. */
+  def titledFilms(listings: Seq[Listing]): Seq[Int] = tmdb.fold(Seq.empty[Int]) { lookups =>
+    lookups.prefetch(AgreementCandidates.titleQueries(listings), Nil, Nil)
+    val titled = AgreementCandidates.titledFilms(lookups, listings, answeredOnly = false)
+    if (titled.blind) blindRead = true
+    titled.films
+  }
+
+  /** The TMDB films the cluster's own evidence reaches, none denied ([[ClusterCandidates.read]]), what they
+   *  read noted in the receipt: read blind, they met [[blind]]. */
+  def candidatesOf(cluster: AgreementEvidence.Cluster): Seq[Int] = {
+    val read = held(CorrectionKeySource.Candidates(cluster))
+    receipt ++= read.reads
+    if (read.blindAt.isDefined) blindRead = true
+    read.films
+  }
 }

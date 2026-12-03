@@ -11,15 +11,16 @@ import services.titles.TitleNormalizer
 
 /**
  * The EVIDENCE the agreement stage decides on, and how it is read: the families' answers, the venues' pages and TMDB's
- * lookups — each read noted in the RECEIPT of the decision being made ([[receipting]], through [[Noting]]), and read
- * again ([[reread]], [[digestNow]]) when a filing reaches a receipt that names it: as the apply's [[answers]] hold it, the
- * one version every reader of the apply reads ([[AgreementSnapshot]]). An answer attempted and not given
+ * lookups — each read noted in the RECEIPT of the decision being made as it reads them in rounds ([[HeldLookups]], this
+ * the [[KeySource]] of what every decision shares), and read again ([[reread]], [[digestNow]]) when a filing reaches a
+ * receipt that names it: as the apply's [[answers]] hold it, the one version every reader of the apply reads
+ * ([[AgreementSnapshot]]). An answer attempted and not given
  * is read by the settle rule here too ([[tried]], [[settled]]).
  *
  * The stage hands it to each of its parts — the candidates, the takes, the corrections — as the one way they read: none
  * of them reaches the stage itself. `version` and `yearNow` are the apply under way's, set by the stage as it starts one.
  */
-private[agreement] final class AgreementEvidence(sources: AgreementSources.EvidenceSource, val tmdbReads: TmdbReadTracking) {
+private[agreement] final class AgreementEvidence(sources: AgreementSources.EvidenceSource, val tmdbReads: TmdbReadTracking) extends KeySource {
   val calibration: IdentityCalibration          = sources.calibration
   /** The calibration the evidence is scored under, as a verdict's rules name it ([[AgreementStage.configured]]). */
   private[agreement] def calibrationVersion: String = calibration.##.toString
@@ -65,11 +66,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** TMDB's lookups as the apply under way reads them, its [[answers]]' ([[lookedIn]]). */
   def looked: Option[IdentityLookups] = lookedIn(answers)
-  /** TMDB's lookups as `answers` hold them, each read noted ([[Noting]]): one for each snapshot. */
+  /** TMDB's lookups as `answers` hold them, each read tracked among the apply's ([[Tracked]]): one for each snapshot. */
   def lookedIn(answers: AgreementSnapshot): Option[IdentityLookups] =
-    answers.held(AgreementEvidence.Looked)(answers.tmdb.map(new Noting(_, Dependency.Via.Tmdb)))
-  /** The venues' lookups as the stage reads them: each read noted ([[Noting]]). */
-  lazy val venuesLooked: IdentityLookups   = new Noting(venues, Dependency.Via.Venues)
+    answers.held(AgreementEvidence.Looked)(answers.tmdb.map(new Tracked(_)))
 
   /** The version of the families' answers the apply under way runs at, and the year it reads a release as current by
    *  — an input every verdict's receipt names ([[Dependency.Year]]): set by the stage as it starts an apply. */
@@ -104,43 +103,23 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
     gaps.toSet
   }
 
-  /** The receipt the decision being made notes what it reads in ([[Noting]]): set by [[receipting]] on the applying
-   *  thread. */
-  private var receipt: mutable.Map[Dependency, Long] = null
-  /** `decide`, everything it reads through the stage's lookups noted in `into`, its receipt. */
-  def receipting[A](into: mutable.Map[Dependency, Long])(decide: => A): A = {
-    val was = receipt
-    receipt = into
-    try decide finally receipt = was
-  }
-  /** `reads`, read on the way to the decision being made: in its receipt too, if one is being made. */
-  def noted(reads: Iterable[(Dependency, Long)]): Unit = if (receipt != null) receipt ++= reads
-  /** `reads`, a KEPT read's receipt, read again on the way to the decision being made: noted ([[noted]]), and its TMDB
-   *  records and searches among what the apply read ([[TmdbReadTracking]]), as a fresh read through [[Noting]] tracks them. */
-  def notedKept(reads: collection.Map[Dependency, Long]): Unit = {
+  /** `reads`, a KEPT read's receipt, read again on the way to the decision being made: its TMDB records and searches
+   *  among what the apply read ([[TmdbReadTracking]]), as a fresh read's rounds track them ([[HeldLookups.fetched]]). */
+  def tracked(reads: collection.Map[Dependency, Long]): Unit =
     reads.keysIterator.foreach {
       case Dependency.Lookup(_, _, Question.FilmRecord(film)) => tmdbReads.record(film)
       case Dependency.Lookup(_, _, Question.Candidate(query)) => tmdbReads.queried(query)
       case _                                                  => ()
     }
-    noted(reads)
-  }
 
-  /** `inner`, each read noted: in the [[receipt]] being made, if any — as the question it reads, through `via`, with the
-   *  digest of what it read, nothing there yet too ([[AgreementEvidence.reread]] reads it again) — and TMDB's
-   *  records and searches among what the apply read ([[TmdbReadTracking]]). */
-  private final class Noting(inner: IdentityLookups, via: Dependency.Via) extends services.identity.ForwardingIdentityLookups(inner) {
-    private def noted[A](aspect: Dependency.Aspect, question: Question, answer: Answer[A]): Answer[A] = {
-      if (receipt != null) receipt(Dependency.Lookup(via, aspect, question)) = Dependency.digest(answer)
-      answer
-    }
-    private def record[A](aspect: Dependency.Aspect, tmdbId: Int, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); noted(aspect, Question.FilmRecord(tmdbId), answer) }
-    override def detail(listing: Listing): Answer[Option[DetailFacts]]               = noted(Dependency.Aspect.Answer, Question.VenuePage(listing.key), inner.detail(listing))
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]                 = { tmdbReads.queried(query); noted(Dependency.Aspect.Answer, Question.Candidate(query), inner.candidates(query)) }
-    override def film(tmdbId: Int): Answer[Option[Film]]            = record(Dependency.Aspect.Answer, tmdbId, inner.film(tmdbId))
-    override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]]        = record(Dependency.Aspect.Release, tmdbId, inner.releaseDay(tmdbId))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]]                      = record(Dependency.Aspect.Cast, tmdbId, inner.cast(tmdbId))
-    override def overview(tmdbId: Int): Answer[Option[services.identity.vocabulary.ProseWords]] = record(Dependency.Aspect.Overview, tmdbId, inner.overview(tmdbId))
+  /** `inner`, each read of TMDB's records and searches tracked among what the apply read ([[TmdbReadTracking]]). */
+  private final class Tracked(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
+    private def record[A](tmdbId: Int, answer: Answer[A]): Answer[A] = { tmdbReads.record(tmdbId); answer }
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]          = { tmdbReads.queried(query); inner.candidates(query) }
+    override def film(tmdbId: Int): Answer[Option[Film]]                      = record(tmdbId, inner.film(tmdbId))
+    override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = record(tmdbId, inner.releaseDay(tmdbId))
+    override def cast(tmdbId: Int): Answer[Option[Seq[String]]]               = record(tmdbId, inner.cast(tmdbId))
+    override def overview(tmdbId: Int): Answer[Option[services.identity.vocabulary.ProseWords]] = record(tmdbId, inner.overview(tmdbId))
   }
 
   /** The digest of what `read` reads now ([[reread]]), of the listings `listingOf` names: the one digest a receipt
@@ -155,7 +134,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def readNow(read: Dependency): Option[Long] = readNow(read, answers)
 
   /** What a receipt's dependency reads now — the one reader a receipt is compared through: a family's answer, as
-   *  [[AgreementEvidence.recording]] notes it, as `answers` hold it (the unit of work's one version); TMDB's and the venues' lookups', as [[Noting]] notes them, a detail page of
+   *  [[AgreementEvidence.recording]] notes it, as `answers` hold it (the unit of work's one version); TMDB's and the venues' lookups', as [[HeldLookups]] notes them, a detail page of
    *  a listing `listingOf` names; whether a question was attempted; the year the apply reads by. None for one nothing
    *  reads again — what holds it never stands. */
   def reread(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Answer[?]] = read match {
@@ -229,7 +208,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 }
 
 private[agreement] object AgreementEvidence {
-  /** Where a snapshot holds TMDB's lookups as the stage notes them ([[lookedIn]]). */
+  /** Where a snapshot holds TMDB's lookups as the stage tracks them ([[lookedIn]]). */
   private case object Looked
 
   /** A model decision's cluster as its evidence is read: its key, its listings sorted, and their digest with TMDB's vote

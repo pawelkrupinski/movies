@@ -1636,11 +1636,13 @@ services.identity.agreement.CatalogueBlind	collaborator
 services.identity.agreement.CatalogueKeys	data
 services.identity.agreement.CatalogueSplits	data
 services.identity.agreement.CatalogueTake	collaborator
+services.identity.agreement.ClusterCandidates	collaborator
 services.identity.agreement.ClusterKeys	collaborator
 services.identity.agreement.ClusterVerdicts	collaborator
 services.identity.agreement.Correction	collaborator
 services.identity.agreement.CorrectionFiling	data
 services.identity.agreement.CorrectionKey	data
+services.identity.agreement.CorrectionKeySource	collaborator
 services.identity.agreement.CorrectionKeys	data
 services.identity.agreement.CorrectionReading	collaborator
 services.identity.agreement.CorrectionRecords	collaborator

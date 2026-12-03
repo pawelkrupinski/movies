@@ -7,28 +7,27 @@ import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
 
 /** The FAMILIES' evidence against a film the MODEL took ([[CorrectionReading]], [[Correction.Families]]), asked only of
  *  a take another kind of evidence questions — and what it decides with the posters' veto and the venues' programmes
- *  ([[Correction.decide]]). Read through `evidence` ([[AgreementEvidence]]) and the cluster's `candidates`, the films
- *  named by the correction's `records`; the family whose site `listedOn` lists the programmes is no second kind of
- *  evidence beside them. */
-private[agreement] final class FamilyCorrection(evidence: AgreementEvidence, candidates: AgreementCandidates, records: CorrectionRecords,
-                                                listedOn: Option[VoterFamily]) {
+ *  ([[Correction.decide]]). Read through `evidence` ([[AgreementEvidence]]), the films named and the cluster's candidates
+ *  by the reading's `records` ([[CorrectionRecords]]); the family whose site `listedOn` lists the programmes is no second
+ *  kind of evidence beside them. */
+private[agreement] final class FamilyCorrection(evidence: AgreementEvidence, listedOn: Option[VoterFamily]) {
   import evidence.tried
 
   /** What the evidence against the take `model` decides ([[Correction.decide]]): (a) the posters' veto (`vetoed`: the
    *  candidate a venue poster matches, with its bits), (e) the record the venues' programmes list (`programme`) and (b)
    *  the families — asked only when the posters `questioned` the take or a programme contradicts it. */
-  def decided(digested: AgreementEvidence.Cluster, model: Int, vetoed: Option[(Int, Int)], questioned: Boolean,
+  def decided(digested: AgreementEvidence.Cluster, model: Int, records: CorrectionRecords, vetoed: Option[(Int, Int)], questioned: Boolean,
               programme: Option[SourceRecord], reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] =
     records.source(model).flatMap { modelRecord =>
       val listings = digested.listings
       // the TMDB films the take's evidence reaches besides it: what a family's or the programme's record is matched to
-      lazy val reached = (vetoed.map(_._1).toSeq ++ candidates.candidatesOf(digested.id, digested.digest, listings)).distinct.filter(_ != model)
+      lazy val reached = (vetoed.map(_._1).toSeq ++ records.candidatesOf(digested)).distinct.filter(_ != model)
       val against = if (programme.isEmpty && !questioned) None
         // beside the programmes, the family whose site lists them is no second kind of evidence: its take is not counted
-        else familiesAgainst(listings, model, modelRecord, reached, programme.flatMap(_ => listedOn), reads, asked).answered.flatten
+        else familiesAgainst(listings, model, modelRecord, records, reached, programme.flatMap(_ => listedOn), reads, asked).answered.flatten
       val contradictions = programme.toSeq.map { record =>
         // the TMDB film the programme's record is: one the other evidence or the cluster's own candidates reach
-        val same = (reached ++ against.map(_._1)).distinct.filter(id => records.source(id).exists(SameFilm.sameFilm(record, _)))
+        val same = records.sameFilm(record, (reached ++ against.map(_._1)).distinct)
         Correction.Against(Correction.Filmweb, same.headOption.filter(_ => same.sizeIs == 1),
           s"the venues' Filmweb programmes list ${record.film.titled} on their days")
       } ++ vetoed.toSeq.map { case (other, bits) =>
@@ -41,7 +40,7 @@ private[agreement] final class FamilyCorrection(evidence: AgreementEvidence, can
    *  film of `reached` its record is by its facts — with what they say, `uncounted`'s take aside; `Unknown` while a
    *  family's question, or TMDB's find of a taken IMDb id, is not answered yet — and not attempted: a family attempted and
    *  not answered is left out as no verdict, as a settled cluster leaves it (the settle rule). */
-  private def familiesAgainst(listings: Seq[Listing], model: Int, modelRecord: SourceRecord, reached: => Seq[Int],
+  private def familiesAgainst(listings: Seq[Listing], model: Int, modelRecord: SourceRecord, records: CorrectionRecords, reached: => Seq[Int],
                               uncounted: Option[VoterFamily], reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Answer[Option[(Int, String)]] = {
     val gaps     = mutable.Set.empty[Question]
     val verdicts = evidence.verdictsOf(listings, gaps, reads)
@@ -49,7 +48,7 @@ private[agreement] final class FamilyCorrection(evidence: AgreementEvidence, can
     if (verdicts.contains(Answer.Unknown) && !gaps.forall(tried)) Answer.Unknown
     else {
       val mapped = verdicts.flatMap(_.answered).flatMap(_.pick).filterNot(pick => uncounted.contains(pick.family))
-        .map(pick => pick -> pickedFilm(pick, reached, asked))
+        .map(pick => pick -> pickedFilm(pick, records, reached, asked))
       if (mapped.exists(_._2 == Answer.Unknown)) Answer.Unknown
       else Answer.Known(outvoting(mapped, model, modelRecord))
     }
@@ -57,9 +56,9 @@ private[agreement] final class FamilyCorrection(evidence: AgreementEvidence, can
 
   /** The TMDB film a family's `pick` is: its record's TMDB or IMDb id ([[AgreementEvidence.tmdbFilmOf]]) — a record
    *  linking none (Filmweb's) the one film the take's evidence reaches (`reached`) that its facts are. */
-  private def pickedFilm(pick: FamilyPick, reached: => Seq[Int], asked: mutable.Set[Question]): Answer[Option[Int]] =
+  private def pickedFilm(pick: FamilyPick, records: CorrectionRecords, reached: => Seq[Int], asked: mutable.Set[Question]): Answer[Option[Int]] =
     evidence.tmdbFilmOf(pick.record.crossIds.get("tmdb").flatMap(_.toIntOption), pick.record.crossIds.get("imdb"), asked) match {
-      case Answer.Known(None) => Answer.Known(reached.filter(film => records.source(film).exists(SameFilm.sameFilm(pick.record, _))) match {
+      case Answer.Known(None) => Answer.Known(records.sameFilm(pick.record, reached) match {
         case Seq(one) => Some(one)
         case _        => None
       })

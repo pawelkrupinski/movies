@@ -78,19 +78,39 @@ side by side first (`HeldLookups.fetched`, which notes the apply's TMDB reads), 
 its venue page once, where its stated listings, the fill's measure and the venue's names each read it before
 (`OneVersionPerApplySpec`). `ResolveKeys.Families`, `Stated`, `Vote` and `Fill`, `VerdictSource.vote` and `fill`,
 `FillTake.filledOf`, `AgreementEvidence.tmdbNodesOf` and `castOf`, and `AgreementCandidates.undated` are gone; one
-`mixed` row fell (`FillTake.filledOf`), none rose. What is left, in order: (1) the correction's reads through the noting
-lookups -- `CorrectionRecords` (`named`, `record`, `title`, `contradicts`, `sharesDirector`), `VenueText.synopsisAgainst`
-(and its `candidatesOf` / `titledFilms`), `AgreementCandidates.candidatesOf` (its `Memo` of a cluster's candidates and
-receipt, kept by its own receipt: decide it over `HeldLookups` keys in rounds, as `VerdictSource.nodesOf` decides the
-nodes, the `Memo` the orchestrator's) -- and `CorrectionKeys.ReadAfresh`, still a whole key: the correction's parts
-(relay, posters, programmes, families) become keys of `CorrectionSource` as the verdict's did, `CorrectionSource`
-extending `KeySource` so `HeldLookups` keys and `FamilyKeys` read there too; `AgreementEvidence.UnknownNoting` and
-`knownNodesOf` go with `candidatesOf` (`HeldLookups.unknown` is the same check); (2) the posters (`posterRead`,
-`posterDistances`, `filmDistances`, `PosterCorrection`): posters as `SnapshotKey`s read through `KeySource.answers`;
-(3) the family corrections over the families' verdicts (`FamilyCorrection.decided`, `familiesAgainst`, `pickedFilm`),
-which fall once their verdicts are `ResolveKeys.Verdict`-style keys of the correction's rounds; (4) the takes
-(`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake`), which read through the noting
-lookups outside any decision's rounds; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
+`mixed` row fell (`FillTake.filledOf`), none rose. Its fifth step (2026-12-03): a model take's correction read afresh
+(`CorrectionKeys.ReadAfresh`, `CorrectionReading.read`) is decided in rounds of its own over TMDB's and the
+venues' lookups as keys -- `CorrectionRecords`, one a reading, over `HeldLookups`: the records (`named`, `record`, `title`,
+`contradicts`, `sharesDirector`), the titles' searches (`titledFilms`), the relay's release days and the posters' edition
+check (`relayTakeOf` and `posterDistances` take the lookups they read; a take's `lookedPosterDistances` reads the
+apply's) -- and the cluster's candidates as a key the orchestrator reads (`CorrectionKeySource.Candidates`, read of the
+reading's own `KeySource`): their `Memo` and its read moved out of `AgreementCandidates` into `ClusterCandidates`
+(`read`: the memo checked, else the candidates decided in rounds, `HeldLookups.knownRead`, the one helper the fill's
+evidence nodes use too). Each part holds the records and
+searches it reads together, so a reading takes a few rounds (the take's record, its titles' searches, their films'
+records: three, `AgreementCorrectionSpec`). A reading's receipt and whether it read blind are its own values: the
+thread-local receipt (`AgreementEvidence.receipting`, `noted`, `notedKept`, `venuesLooked`, the noting lookups' receipt
+-- `Noting` is now `Tracked`, tracking the apply's TMDB reads alone) and the shared `blindReads` counter are gone, as is
+`VerdictSource.nodesOf`; `KeySource.read` is the one round reader of `VerdictSource` and `CorrectionKeySource`, and
+`KeySource.lookups` the one choice of lookups by `via`. Two `mixed` rows fell (`CorrectionRecords.named`,
+`FamilyCorrection.pickedFilm`; 274 -> 272), `AgreementCandidates.titledFilms` 4 -> 3, `AgreementCandidates.candidatesOf`
+(5) moved as `ClusterCandidates.read` (4), and `AgreementCandidates`' fan-out 19 -> 18. What is left, in order: (1) the correction's
+other parts -- the posters (`PosterCorrection`, `posterRead`, `posterDistances`, `filmDistances`: posters as
+`SnapshotKey`s read through `KeySource.answers`; a `PosterAnswers` over held keys would not do, as any call through that
+interface reaches the store by the measure's virtual dispatch), the programmes (`ProgrammeCorrection`, its `listedOn`
+answers as `FamilyKeys`) and the families (`FamilyCorrection.decided`, `familiesAgainst`, `pickedFilm` over
+`ResolveKeys.Verdict`-style keys) -- still read the apply's snapshot directly inside the reading's rounds (each round
+reads them again from the snapshot's memo); once they are keys too, `ReadAfresh` and `AskedInline` fold into
+`CorrectionRounds.decided` as the verdict's families did, the inline ask re-reading only the families' keys; the
+relay's `waitsOn` and the reading's `tried` read the question memory directly (a key like `ResolveKeys.Attempted`);
+(2) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
+`uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
+decision's rounds -- `AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind
+`CatalogueBlind`, which would hold a page's presence a round a listing: it needs a `fetch` of its own) and
+`AgreementCandidates.postersOf` (the model input gate's look, over a snapshot of its own) are decided in rounds;
+(3) `FamilyLookups` and `HeldLookups` still hold a round each in two near-identical overrides (`fetch`, `prefetch`): no
+fold found that is simpler than the two -- the shared rule is one line (a page's presence held before its round), and a
+mixin needs three hooks naming the keys; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
 off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and
 `ReplayLookups`; 5c: drift slices stored as snapshots). The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.

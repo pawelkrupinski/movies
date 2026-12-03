@@ -55,35 +55,19 @@ private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdic
   }
 
   /** The evidence nodes the model's resolver reads of the listings through TMDB, as a fill weighs them
-   *  ([[VerdictSource.nodesOf]]): decided in rounds over TMDB's answers, each read once, with the receipt they noted. */
+   *  ([[HeldLookups.knownRead]]): decided in rounds over TMDB's answers, each read once, with the receipt they noted. */
   def nodes: Noted[Option[Seq[services.identity.IdentityResolver.NodeEvidence]]] =
-    HeldAnswers.rounds(read)(VerdictSource.nodesOf(evidence, listings, _))._1
+    HeldLookups.knownRead(this)(evidence.nodesOf(listings, _))
 
-  /** A round of the verdict's keys read, their answers in the keys' order: TMDB's and the venues' lookups among them
-   *  fetched side by side first ([[HeldLookups.fetched]]), then each read of this source ([[HeldAnswers.SourcedKey]]). */
-  def read(keys: Seq[HeldAnswers.SourcedKey[?, VerdictSource]]): Seq[Any] = {
-    HeldLookups.fetched(keys, this, evidence.tmdbReads)
-    keys.map(_.readIn(this))
-  }
+  /** A round of the verdict's keys read, their answers in the keys' order ([[KeySource.read]]). */
+  def read(keys: Seq[HeldAnswers.SourcedKey[?, VerdictSource]]): Seq[Any] = KeySource.read(this)(keys)
 
-  def answers: AgreementSnapshot  = evidence.answers
-  def venues: IdentityLookups     = evidence.venues
-  /** The lookups `via` names: TMDB's as the apply's answers hold them, or the venues'. */
-  def lookups(via: Dependency.Via): IdentityLookups =
-    if (via == Dependency.Via.Tmdb) evidence.answers.tmdb.getOrElse(evidence.venues) else evidence.venues
+  def answers: AgreementSnapshot    = evidence.answers
+  def venues: IdentityLookups       = evidence.venues
+  def tmdbReads: TmdbReadTracking   = evidence.tmdbReads
 }
 
 private[agreement] object VerdictSource {
-  /** The evidence nodes the model's resolver reads of `listings` through TMDB's lookups as `held` holds them
-   *  ([[AgreementEvidence.nodesOf]]) -- none while a page, search or record they read is a gap -- with what they read:
-   *  a function of `held`. */
-  def nodesOf(evidence: AgreementEvidence, listings: Seq[Listing], held: HeldAnswers): Noted[Option[Seq[services.identity.IdentityResolver.NodeEvidence]]] = {
-    val receipt = mutable.Map.empty[Dependency, Long]
-    val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
-    val nodes   = evidence.nodesOf(listings, tmdb)
-    Noted(Option.unless(tmdb.unknown)(nodes), reads = receipt.toMap)
-  }
-
   /** `listings` with what their venues' pages state ([[AgreementEvidence.statedBy]]), as `held` holds them: the pages'
    *  presence, then the pages, a round each -- read of the venues' lookups, in no receipt. */
   def statedIn(held: HeldAnswers, listings: Seq[Listing]): Seq[Listing] = {

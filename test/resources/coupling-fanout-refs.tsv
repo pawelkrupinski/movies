@@ -446,12 +446,12 @@ services.identity.agreement.Agreement	services.identity.vocabulary.ScreeningDays
 services.identity.agreement.Agreement	services.titles.TitleContainment
 services.identity.agreement.Agreement	services.titles.billing.BillingPieces
 services.identity.agreement.Agreement	tools.EditDistance
-services.identity.agreement.AgreementCandidates	models.ListingKey
 services.identity.agreement.AgreementCandidates	services.identity.agreement.AgreementEvidence
 services.identity.agreement.AgreementCandidates	services.identity.agreement.AgreementSnapshot
 services.identity.agreement.AgreementCandidates	services.identity.agreement.AnswerChanges
 services.identity.agreement.AgreementCandidates	services.identity.agreement.Broadcast
 services.identity.agreement.AgreementCandidates	services.identity.agreement.CatalogueBlind
+services.identity.agreement.AgreementCandidates	services.identity.agreement.ClusterCandidates
 services.identity.agreement.AgreementCandidates	services.identity.agreement.FamilyAnswers
 services.identity.agreement.AgreementCandidates	services.identity.measures.Film
 services.identity.agreement.AgreementCandidates	services.identity.measures.IdentityMeasures
@@ -462,7 +462,6 @@ services.identity.agreement.AgreementCandidates	services.identity.measures.Poste
 services.identity.agreement.AgreementCandidates	services.identity.measures.SourceReliability
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Answer
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Dependency
-services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Memo
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.PosterAnswers
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Question
 services.identity.agreement.AgreementEvidence	models.ListingKey

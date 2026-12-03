@@ -57,17 +57,20 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
     stage.pipeline.evidence.yearNow = 2026
     val listingOf: ListingKey => Option[Listing] = Map(listing.key -> listing).get
 
-    /** A receipt of every kind, recorded as the stage records each: its lookups through [[AgreementStage.Noting]], a
-     *  family's answers through [[AgreementEvidence.recording]], the year and an attempt through the one reader. */
+    /** A receipt of every kind, recorded as the stage records each: its lookups as a decision reads them in rounds
+     *  ([[HeldLookups]]), a family's answers through [[AgreementEvidence.recording]], the year and an attempt through the
+     *  one reader. */
     def recorded(): Map[Dependency, Long] = {
-      val reads = mutable.Map.empty[Dependency, Long]
+      val evidence = stage.pipeline.evidence
       // recorded in an apply of its own: its answers a snapshot of their own ([[AgreementSnapshot]])
-      stage.pipeline.evidence.answering(stage.pipeline.evidence.snapshot())
-      stage.pipeline.evidence.receipting(reads) {
-        val looked = stage.pipeline.evidence.looked.get
-        looked.film(film); looked.releaseDay(film); looked.cast(film); looked.overview(film); looked.candidates(query)
-        stage.pipeline.evidence.venuesLooked.detail(listing)
-      }
+      evidence.answering(evidence.snapshot())
+      val reads = mutable.Map.from(HeldAnswers.rounds(KeySource.read(evidence)) { held =>
+        val receipt = mutable.Map.empty[Dependency, Long]
+        val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
+        tmdb.film(film); tmdb.releaseDay(film); tmdb.cast(film); tmdb.overview(film); tmdb.candidates(query)
+        new HeldLookups(held, Dependency.Via.Venues, receipt).detail(listing)
+        receipt.toMap
+      }._1)
       val recording = AgreementEvidence.recording(answers, mutable.Set.empty, reads)
       recording.titled("Lalka"); recording.record("tt1"); recording.record("tt2")
       Seq[Dependency](Dependency.Year, Dependency.Attempted(Question.Record(film))).foreach(read => stage.pipeline.evidence.readNow(read).foreach(reads(read) = _))

@@ -1,7 +1,5 @@
 package services.identity.agreement
 
-import scala.collection.mutable
-
 import models.ListingKey
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.{Dependency, Question}
@@ -29,13 +27,9 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, rea
    *  stage asks the families of inline ([[InlineAsker]]), as it does a new cluster's. */
   def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, correction = true).isDefined)
 
-  /** Its receipt: every TMDB record and search, family answer and poster it read and every question it asked, so a
-   *  filing of one reads it again ([[AgreementEvidence.receipting]]). */
-  def read(): CorrectionKeys.Read = {
-    val receipt = mutable.Map.empty[Dependency, Long]
-    val read    = evidence.receipting(receipt)(reading.correctionOf(decision.film.get, AgreementEvidence.Cluster(key, listings, digest)))
-    Noted(read, reads = receipt.toMap)
-  }
+  /** The take's correction read afresh, decided in rounds ([[CorrectionReading.read]]), with its receipt: every TMDB
+   *  record and search, family answer and poster it read and every question it asked, so a filing of one reads it again. */
+  def read(): CorrectionKeys.Read = reading.read(decision.film.get, AgreementEvidence.Cluster(key, listings, digest))
 
   /** A take of a newly met shape — a listing joined it, a scrape reshaped it: the families its correction waits on
    *  asked now, inline, as a new cluster's are, so its first take reads their answers — else it was served as the model

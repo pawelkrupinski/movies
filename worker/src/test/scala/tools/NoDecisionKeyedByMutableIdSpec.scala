@@ -72,7 +72,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${A}InlineAsker.scala#asked"             -> Content("the shapes (listings' digests) asked inline, no key"),
     s"${A}AgreementPass.scala#shapes"          -> Pass(PerApply),
     s"${A}ClusterVerdicts.scala#waiting"        -> Digested("listings", "Waiting.listings: a wait for another shape is dropped (verdictOf) and never read"),
-    s"${A}AgreementCandidates.scala#candidateFilms" -> Digested("digest", "a Memo: CandidateFilms.digest compared, its receipt checked"),
+    s"${A}ClusterCandidates.scala#candidateFilms" -> Digested("digest", "a Memo: CandidateFilms.digest compared, its receipt checked"),
     s"${A}StandingTakes.scala#settledTakes"    -> Digested("members", "ResolverDecision.members: a take settled for other listings under the key stands for none (standing)"),
     s"${A}StandingTakes.scala#holds"           -> Digested("members", "Hold.members: outcomeOf and waitingOn read a hold only for the members it was made for; standing drops a reshaped one"),
     s"${A}AgreementCorrections.scala#correctionWaits" -> Digested("listings", "Waiting.listings: a correction's waits for another shape of its take are dropped (corrected)"),

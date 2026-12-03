@@ -52,6 +52,26 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     services.identity.DecidedBy.of(taken, taken.members.head) shouldBe "correction:families+poster"
   }
 
+  it should "be read afresh in a few rounds over TMDB's records and searches as keys, each read once, its receipt what it read" in {
+    val pipeline = stage(takingHas, hasPoster).pipeline
+    val reading  = new CorrectionReading(pipeline.evidence, pipeline.candidates, listedOn = None)
+    val source   = new CorrectionKeySource(pipeline.evidence, pipeline.candidates)
+    val rounds   = scala.collection.mutable.ArrayBuffer.empty[Seq[HeldAnswers.Key[?]]]
+    val (read, holding) = HeldAnswers.rounds[HeldAnswers.SourcedKey[?, CorrectionKeySource], CorrectionKeys.Read] { keys =>
+      rounds += keys
+      KeySource.read(source)(keys)
+    }(reading.correctionOf(_, 1001, AgreementEvidence.Cluster("lalka", Seq(listing), 7L)))
+    read.value._1.film shouldBe Some(1002)
+    // each question read once, the records and searches each part reads together read in one round: the take's record
+    // (as the venues' and TMDB's lookups hold it), its titles' searches, the record of the film they find
+    rounds.flatten.distinct shouldBe rounds.flatten
+    rounds.map(_.size) shouldBe Seq(2, 2, 2)
+    // its receipt names exactly the lookups it read: those it held and its candidates' own
+    val candidates = holding.values.collect { case films: ClusterCandidates.CandidateFilms => films.reads.keySet }.flatten.toSet
+    val lookups    = holding.keySet.collect { case key: HeldLookups.NotedKey[?] => key.dependency.get }
+    read.reads.keySet.collect { case lookup: services.identity.vocabulary.Dependency.Lookup => lookup } shouldBe (lookups ++ candidates)
+  }
+
   it should "stand when the poster alone names another film, or the films share a director (a re-release's record)" in {
     decided(stage(silent, hasPoster)).basis shouldBe ResolverDecision.Basis.OwnMatch
     decided(stage(takingHas, hasPoster, table(hasDirector = "Maciej Kawalski"))).basis shouldBe ResolverDecision.Basis.OwnMatch

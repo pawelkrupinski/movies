@@ -26,7 +26,8 @@ private[agreement] object CorrectionKeys {
   }
   /** Is the take met in this shape for the first time ([[CorrectionSource.newShape]])? */
   case object NewShape extends CorrectionKey[Boolean] { def readFrom(source: CorrectionSource): Boolean = source.newShape }
-  /** The take's correction read afresh. */
+  /** The take's correction read afresh: decided in rounds of its own over TMDB's and the venues' lookups and the
+   *  cluster's candidates as keys ([[CorrectionReading.read]]). */
   case object ReadAfresh extends CorrectionKey[Read] { def readFrom(source: CorrectionSource): Read = source.read() }
   /** The take's correction read afresh once the families `first` waits on (`asking`) were asked inline. */
   final case class AskedInline(first: Read, asking: Set[Question]) extends CorrectionKey[Read] {
