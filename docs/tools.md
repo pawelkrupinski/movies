@@ -271,7 +271,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/config-quality-report` | The Nix, Terraform and Twirl-markup quality report and its ratchet (entry; the measure is scripts/ci/config_quality_report.py) | `scripts/config-quality-report` | hook pre-push; skill CLAUDE.md; 6 tools | - | - |
 | `scripts/coupling-report` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record (a name for coupling_report.py) | `scripts/coupling-report` | wf coupling-exemptions; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation; 10 tools | coupling_report_test.py | KEEP |
 | `scripts/coupling_report.py` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record. | `scripts/coupling_report.py` | 1 tool | coupling_report_test.py | Python |
-| `scripts/design-rules/coupling_exemptions.py` | The coupling exemptions' check (coupling-exemptions.tsv): each row's date, specific why and kind, a row added or loosened under Coupling: | `python3 scripts/design-rules/coupling_exemptions.py` | 6 tools | coupling_exemptions_test.py | Python |
+| `scripts/design-rules/coupling_exemptions.py` | The coupling exemptions' check (coupling-exemptions.tsv): each row's date, specific why and kind, a row added or loosened under Coupling: | `python3 scripts/design-rules/coupling_exemptions.py` | 7 tools | coupling_exemptions_test.py | Python |
 | `scripts/e2e/sbt_stub.py` | The `sbt` of the tools' e2e worlds that run scripts/sbt-warm (sbt_warm_e2e_test, land_precheck_e2e_test) or the identity tools | `imported` | by hand | - | Python |
 | `scripts/fail-before` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail-before` | wf identity-run; agentctl; skill CLAUDE.md, agent-ops; 8 tools | fail_before_test.py | MIGRATE |
 | `scripts/floor-bash` | The floor bash: the oldest bash every script tool promises to run under -- macOS's /bin/bash, gnu bash 3.2.57 -- found or built, its path printed | `scripts/floor-bash` | wf tool-self-tests; hook pre-push; 3 tools | floor-bash-test.sh | KEEP |
@@ -707,8 +707,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 3 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 293 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 293 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 294 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 294 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | - | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -809,7 +809,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (175)
+## Dev (176)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -827,7 +827,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/dead-code` | The dead-code finder (CLAUDE.md, "Cleanup and displaced-code audit"): production classes, objects and methods nothing calls, ranked | `scripts/dead-code` | skill test-layers; 2 tools | dead-code-test.sh | KEEP |
 | `scripts/dead_code.py` | THE DEAD-CODE LIST, ranked (scripts/dead-code): `deadCode`'s rows (project/DeadCode.scala: kind, verdict, name, | `python3 scripts/dead_code.py` | 1 tool | dead_code_test.py | Python |
 | `scripts/design-rules/collaborators.py` | DATA OR COLLABORATOR, for every language (CLAUDE.md, "Fan-out counts only COLLABORATORS"; the Scala reading is | `imported` | wf coupling-exemptions; skill CLAUDE.md; 18 tools | - | Python |
-| `scripts/design-rules/data_tables.py` | The data tables' check (quality-data-tables.tsv): each row well formed, each table read as data, a row added under Length: | `python3 scripts/design-rules/data_tables.py` | 5 tools | data_tables_test.py | Python |
+| `scripts/design-rules/data_tables.py` | The data tables' check (quality-data-tables.tsv): each row well formed, each table read as data, a row added under Length: | `python3 scripts/design-rules/data_tables.py` | 6 tools | data_tables_test.py | Python |
 | `scripts/design-rules/design_check.py` | THE DESIGN RULES GATE (CLAUDE.md, "Design rules"): the general rule core's rules, ONE implementation over every | `scripts/design-rules/design_check.py` | hook pre-push; 7 tools | design_check_test.py | Python |
 | `scripts/design-rules/design_lint.py` | THE DESIGN LINT, for Python and JS/TS (CLAUDE.md, "Design rules": Dependency Inversion; the injected clock; no | `imported` | skill CLAUDE.md; 3 tools | - | Python |
 | `scripts/design-rules/exemptions.py` | THE DESIGN EXEMPTIONS (test/resources/design-exemptions.tsv): a NEW row past a general rule admitted on purpose, as | `imported` | wf coupling-exemptions; skill CLAUDE.md; 12 tools | exemptions_test.py | Python |
@@ -843,6 +843,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/shell_measure.py` | THE SHELL MEASURE (the rule core's; scripts/design-rules/shell_gate.py gates it): how complex one shell script is, | `imported` | 2 tools | shell_measure_test.py | Python |
 | `scripts/design-rules/sleep_rule.py` | THE ONE SLEEP RULE (the owner, 2026-12-02; run by `scripts/nosync-report --check`, the pre-push `nosync` check): | `python3 scripts/design-rules/sleep_rule.py` | 3 tools | sleep_rule_test.py | Python |
 | `scripts/design-rules/splits.py` | THE SPLIT CREDIT FOR IMPORTERS (the owner, 2026-11-27): a module X split into pieces -- its git functions moved into | `imported` | wf ci, country-convergence-leg, verify-scrape-recording; skill CLAUDE.md, agent-ops; 17 tools | - | Python |
+| `scripts/design-rules/table_cli.py` | THE COMMAND LINE the exception tables' checks share (data_tables.py, coupling_exemptions.py): `<tool> check [--range A..B ...]` | `imported` | 4 tools | - | Python |
 | `scripts/design-rules/workflow_runs.py` | THE WORKFLOWS' `run:` BLOCKS, read as shell (the owner's 2026-11-28 rule: a `run:` is a shell script written inside a | `imported` | skill CLAUDE.md; 10 tools | workflow_runs_test.py | Python |
 | `scripts/dev-server.sh` | Local dev server, run under a deliberately smaller heap than the rest of sbt | `scripts/dev-server.sh` | 3 tools | dev-server-test.sh | KEEP |
 | `scripts/e2e/e2e_world.py` | THE TOOLS' END-TO-END HARNESS (the owner, 2026-11-27: "for the important Python scripts, also add end-to-end tests"). | `imported` | 4 tools | - | Python |
@@ -912,7 +913,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_select.py` | WHAT A RUN OF scripts/run-script-tests SELECTS: its options, and the self-tests they pick -- by tag and filter, and | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/select/script_tests_tree.py` | THE TREE IS LEFT AS FOUND (scripts/run-script-tests): the checkout's state (`git status --porcelain --ignored`: what | `imported` | by hand | - | Python |
 | `scripts/lib/seams/tool_clock.py` | THE CLOCK, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the clock is an injected effect): a poll or wait loop | `imported` | by hand | tool_clock_test.py | Python |
-| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 34 tools | tool_files_test.py | Python |
+| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 35 tools | tool_files_test.py | Python |
 | `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 5 tools | tool_http_test.py | Python |
 | `scripts/lib/seams/tool_locks.py` | LOCKS, INJECTED (scripts/lib; CLAUDE.md, "Design rules": side effects at the leaves): a named lock one holder at a | `imported` | skill CLAUDE.md; 1 tool | tool_locks_test.py | Python |
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md; 2 tools | tool_state_test.py | Python |

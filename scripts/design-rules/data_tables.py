@@ -87,10 +87,14 @@ def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ran
     return True
 
 
+def measured_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--current", required=True)
+
+
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
     return table_cli.main("data_tables", __doc__ or "", argv, files,
                           lambda held, args: check(held, exemptions.measured_rows(held.read_text(args.current)), args.range),
-                          lambda parser: parser.add_argument("--current", required=True))
+                          measured_option)
 
 
 if __name__ == "__main__":
