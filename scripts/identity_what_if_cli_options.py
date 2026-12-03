@@ -75,15 +75,20 @@ def countries_named(positional_args: List[str], flag: str) -> List[str]:
     named: List[str] = []
     for word in words:
         for part in word.split(","):
-            cc = part.strip().lower()
-            if not cc:
-                raise Usage(f"empty country in {word!r}: name each country once (pl,us or pl us)")
-            if cc not in COUNTRIES:
-                raise Usage(f"unknown country {cc} (in {word!r}); known: {' '.join(COUNTRIES)}")
-            if cc in named:
-                raise Usage(f"country {cc} named twice")
-            named.append(cc)
+            named.append(country_of(part, word, named))
     return named
+
+
+def country_of(part: str, word: str, named: List[str]) -> str:
+    """One element of a country list, checked: known, not empty, not named before."""
+    cc = part.strip().lower()
+    if not cc:
+        raise Usage(f"empty country in {word!r}: name each country once (pl,us or pl us)")
+    if cc not in COUNTRIES:
+        raise Usage(f"unknown country {cc} (in {word!r}); known: {' '.join(COUNTRIES)}")
+    if cc in named:
+        raise Usage(f"country {cc} named twice")
+    return cc
 
 
 def take(o: Options, argv: List[str], i: int) -> int:
