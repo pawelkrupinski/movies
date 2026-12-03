@@ -437,3 +437,42 @@ resolves), `CandidateGeneration.records` 24,337, `.detailOf` 21,698, `.ask` 18,2
 The probe answers the harness-side questions only. On the harness's inputs, the lazy path already reads one version.
 That is why every stage must move no take there. It also shows what the harness cannot measure: production's
 concurrent filings. Stage 0 measures those.
+
+## 6. The rounds' rebuild: measured, kept (2026-12-04)
+
+A first apply decides each cluster in rounds (`HeldAnswers.attempt`). Every attempt runs the whole resolve again
+over the answers held so far (up to 5 attempts per resolve), and each of a cluster's 4 families resolves the same
+listings. So every attempt builds its own `ResolveStages`: `CandidateGeneration`, each listing's `Evidence`, its
+`MeasuredListing` shapes and its search queries. A JFR of `RoundAllocationBudgetsSpec`'s verdict fixture taken before
+the first-apply fixes put `CandidateGeneration.<init>` at 28% of the sampled allocation, `MeasuredListing.shapes` at 19%
+and `searchQueries` at 16% (inclusive, overlapping). If each listing's Evidence and queries were shared across the
+attempts and the families, the fixture's apply would fall by about 23%.
+
+The six first-apply fixes (050045ca6d: ASCII skips ICU, one `searchQueries` per evidence, a lazy `billedStageWorks`,
+`SameFilm`'s respelling check computed only when needed, the title rules compiled once, one shared `PinConstraints.None`)
+took the waste out of each attempt instead. Medians of the fixtures' first applies, before → after:
+
+| Fixture | Before (MB) | After (MB) | New ceiling (MB) |
+|---|---:|---:|---:|
+| cluster verdicts | 130.5 | 103.7 | 156 |
+| catalogue | 125.0 | 104.5 | 157 |
+| inline asks | 127.0 | 99.9 | 150 |
+| posters | 116.9 | 108.6 | 163 |
+| corrections | 138.0 | 131.5 | 197 |
+| fill | 40.8 | 38.8 | 58 |
+
+On the DE mirror the first apply is about 1.1 GB either way. DE mostly re-checks stored verdicts, so few clusters
+take the fresh path.
+
+**Why the rebuild stays.** An attempt's Evidence is not a fact of the listing alone. `Evidence.of(listing, detail,
+decorations)` reads the listing's detail page, and that answer is exactly what a later attempt may hold where an
+earlier one held `Unknown`. Sharing across attempts would therefore need a memo keyed by the value (listing, detail
+facts, decorations), created per cluster apply and threaded through `HeldAnswers.attempt`, `KeySource.read`,
+`FamilyResolveKeys`, `IdentityResolver.resolveScored`, `ResolveStages` and `CandidateGeneration`. Every replay path
+(`FamilyIndex`, the drift harness, the what-if) would need it too. That cache would cross the round boundary, the one
+place where each attempt is a pure function of the answers it holds. It would also hash whole `Listing` and
+`DetailFacts` values on every lookup, which pays back part of the gain. A gain of about 23% on a path that prod meets
+mainly on a fresh corpus does not justify a stateful cache across the decision's purity line. The rebuild is inherent
+to rounds. Section 2's snapshot, which holds a cluster's answers before it decides, is the route that could
+remove it: with a cluster's detail pages held before it decides, each listing's Evidence is one value for all its
+attempts.
