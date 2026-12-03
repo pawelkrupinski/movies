@@ -1,0 +1,117 @@
+package clients.admitone
+
+import java.time.{Instant, LocalDate, LocalDateTime}
+import java.util.concurrent.atomic.AtomicInteger
+
+import clients.tools.FakeHttpFetch
+import models.UkRoster
+import org.scalatest.OptionValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.cinemas.uk.{AdmitOneClient, AdmitOneLayout, AdmitOneScheduleParser}
+import tools.HttpFetch
+
+/**
+ * Replays REAL captured Admit One venue pages (2026-12-03; whole day panels or film cards removed, nothing else
+ * altered): Arc Cinema Rotherham and Blackpool (`<town>.arccinema.co.uk/`), Movie House Coleraine
+ * (`moviehouse.co.uk/coleraine/whatson`) and Merlin Scala Prestatyn (`prestatyn.merlincinemas.co.uk/`). NEVER hits the
+ * network.
+ */
+class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+
+  private val at    = Instant.parse("2026-12-03T10:00:00Z")
+  private val today = LocalDate.of(2026, 12, 3)
+  private val fixtures = new FakeHttpFetch("admitone")
+
+  private def client(url: String, layout: AdmitOneLayout, venue: String, http: HttpFetch = fixtures) =
+    new AdmitOneClient(http, url, layout, UkRoster(venue), () => at)
+
+  private val rotherham = client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham").fetch()
+  private val blackpool = client("https://blackpool.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaBlackpool").fetch()
+  private val coleraine = client("https://moviehouse.co.uk/coleraine/whatson", AdmitOneLayout.Panels, "MovieHouseColeraine").fetch()
+  private val prestatyn = client("https://prestatyn.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "MerlinScalaPrestatyn").fetch()
+
+  "the panels layout (Arc)" should "read every kept day's panel: each film with its times, booking links and day" in {
+    val days = rotherham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+    days.head shouldBe today
+    days.last should be > LocalDate.of(2027, 3, 1)   // the far panel is read like the near ones: no near-term-only cut
+    val buddy = rotherham.find(_.movie.title == "Buddy").value
+    buddy.showtimes.head.dateTime shouldBe LocalDateTime.of(2026, 12, 3, 20, 50)
+    buddy.showtimes.head.bookingUrl.value shouldBe "https://rotherham.admit-one.co.uk/tickets/?perfCode=34451"
+    rotherham.flatMap(_.showtimes).map(_.bookingUrl.value).distinct.size shouldBe rotherham.flatMap(_.showtimes).size
+  }
+
+  it should "carry a film's runtime, certificate, poster and page" in {
+    val buddy = rotherham.find(_.movie.title == "Buddy").value
+    buddy.movie.runtimeMinutes shouldBe Some(117)
+    buddy.ageRating shouldBe Some("15")
+    buddy.posterUrl.value shouldBe "https://rotherham.arccinema.co.uk/customFilmImages/116680_0.jpg"
+    buddy.filmUrl.value shouldBe "https://rotherham.arccinema.co.uk/event/116680"
+  }
+
+  it should "tag the formats Arc prints as icons and leave its programme strands out" in {
+    rotherham.flatMap(_.showtimes).flatMap(_.format).distinct should contain("3D")
+    blackpool.flatMap(_.showtimes).flatMap(_.format).distinct should contain("IMAX")
+    all(blackpool.flatMap(_.showtimes).flatMap(_.format)) should (be("3D") or be("IMAX") or be("Hypersense") or be("Relaxed"))
+  }
+
+  "the panels layout (Movie House)" should "map each panel to its day through the tab's value and tell a card's desktop and mobile copies once" in {
+    val days = coleraine.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+    days.head shouldBe today
+    val times = coleraine.flatMap(f => f.showtimes.map(s => (f.movie.title, s.bookingUrl.value)))
+    times.distinct.size shouldBe times.size
+    coleraine.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://moviehouse.co.uk/booking/")
+  }
+
+  it should "tag a subtitled screening" in {
+    coleraine.flatMap(_.showtimes).flatMap(_.format) should contain("Subtitled")
+  }
+
+  "the full-schedule layout (Merlin)" should "read each film's rows from the full frame, not the per-day frames' repeat" in {
+    prestatyn.map(_.movie.title) should contain("Hexed")
+    val hexed = prestatyn.find(_.movie.title == "Hexed").value
+    hexed.showtimes.map(_.dateTime).head shouldBe LocalDateTime.of(2026, 12, 3, 16, 45)
+    hexed.showtimes.map(_.dateTime) shouldBe hexed.showtimes.map(_.dateTime).sorted
+    hexed.showtimes.map(_.bookingUrl.value).distinct.size shouldBe hexed.showtimes.size
+    hexed.showtimes.head.bookingUrl.value shouldBe "https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33381"
+    hexed.ageRating shouldBe Some("PG")
+    hexed.posterUrl.value should startWith("https://www.merlincinemas.co.uk/media/film_images/")
+  }
+
+  it should "put a year on a day only the heading's weekday can place, and read the dated ones beyond the year-less" in {
+    val days = prestatyn.flatMap(_.showtimes).map(_.dateTime.toLocalDate)
+    days.max should be > LocalDate.of(2027, 1, 1)   // "Thursday 14th January 2027" and the like: the tail is read
+    AdmitOneScheduleParser.dayOf("Thursday 3rd December", today) shouldBe Some(today)
+    AdmitOneScheduleParser.dayOf("Monday 1st February", today) shouldBe Some(LocalDate.of(2027, 2, 1))
+    AdmitOneScheduleParser.dayOf("Tuesday 1st February", today) shouldBe None   // 2027's 1 February is a Monday
+    AdmitOneScheduleParser.dayOf("Thursday 14th January 2027", today) shouldBe Some(LocalDate.of(2027, 1, 14))
+  }
+
+  "every layout" should "drop the days before today, and a page past the horizon" in {
+    val tomorrow = new AdmitOneClient(fixtures, "https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, UkRoster("ArcCinemaRotherham"),
+      () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+    tomorrow.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 4)
+    val faraway = new AdmitOneClient(fixtures, "https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, UkRoster("ArcCinemaRotherham"),
+      () => Instant.parse("2029-01-01T10:00:00Z")).fetch()
+    faraway shouldBe empty
+  }
+
+  it should "refuse a page without its programme shell rather than read it as an empty programme" in {
+    val blank = new FakeHttpFetch("admitone") { override def get(url: String): String = "<html><body>maintenance</body></html>" }
+    an[IllegalArgumentException] should be thrownBy client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham", blank).fetch()
+    an[IllegalArgumentException] should be thrownBy client("https://prestatyn.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "MerlinScalaPrestatyn", blank).fetch()
+  }
+
+  "AdmitOneClient" should "ask the venue's page once for its whole scrape" in {
+    val gets = new AtomicInteger(0)
+    val counting = new FakeHttpFetch("admitone") { override def get(url: String): String = { gets.incrementAndGet(); super.get(url) } }
+    client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham", counting).fetch()
+    gets.get shouldBe 1
+  }
+
+  it should "name its host and its page as the listing's identity" in {
+    val c = client("https://moviehouse.co.uk/coleraine/whatson", AdmitOneLayout.Panels, "MovieHouseColeraine")
+    c.scrapeHosts shouldBe Set("moviehouse.co.uk")
+    c.sourceKey.value shouldBe "moviehouse.co.uk/coleraine/whatson"
+  }
+}

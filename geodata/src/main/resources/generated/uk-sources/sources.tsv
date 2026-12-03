@@ -68,7 +68,7 @@ RedCarpetBartonMarina	flicks	red-carpet-barton-under-needwood
 TheLightWalsall	flicks	the-light-cinemas-walsall	
 VueCinemasNewcastleUnderLyme	vue	10053	vue-cinemas-newcastle-under-lyme
 CineworldLlandudno	cineworld	x06xe-cineworld-cinema-llandudno	cineworld-llandudno
-MerlinScalaPrestatyn	flicks	scala-prestatyn	
+MerlinScalaPrestatyn	admitOneSchedule	https://prestatyn.merlincinemas.co.uk/	scala-prestatyn
 StrandCinemaRhyl	flicks	vue-cinemas-rhyl	
 TheatrColwyn	ticketsolve	theatrcolwyn	theatr-colwyn-colwyn-bay
 OdeonCinemaBraehead	odeon	615	odeon-cinema-braehead
@@ -163,7 +163,7 @@ CineworldYeovil	cineworld	x06xt-cineworld-cinema-yeovil	cineworld-yeovil
 CurzonCinemaClevedon	flicks	curzon-cinema-clevedon	
 EverymanBath	everyman	G01VT	tivoli-bath
 LittleTheatrePicturehouse	picturehouse	003	little-theatre-picturehouse
-MerlinWellesleyWellington	flicks	wellesley-wellington	
+MerlinWellesleyWellington	admitOneSchedule	https://wellington.merlincinemas.co.uk/	wellesley-wellington
 OdeonCinemaBath	odeon	355	odeon-cinema-bath
 OdeonCinemaTaunton	odeon	453	odeon-cinema-taunton
 PlazaCinemaWestonSuperMare	flicks	plaza-cinema-weston-super-mare	
@@ -227,7 +227,7 @@ TheatrGwaunFishguard	savoyBoxOffice	https://theatrgwaun.savoysystems.co.uk/Theat
 TheatrMwldanCardigan	ticketsolve	mwldan	theatr-mwldan-cardigan
 TorchTheatreMilfordHaven	flicks	torch-theatre-milford-haven	
 VueCinemasCarmarthen	vue	10075	vue-cinemas-carmarthen
-ArcCinemaRotherham	flicks	arc-cinema-rotherham	
+ArcCinemaRotherham	admitOnePanels	https://rotherham.arccinema.co.uk/	arc-cinema-rotherham
 CineworldBarnsley	cineworld	g01hn-cineworld-cinema-barnsley	cineworld-barnsley
 ParkwayBarnsley	flicks	parkway-barnsley	
 SavoyDoncaster	savoy	https://savoydoncaster.uk/SavoyDoncaster.dll/	savoy-doncaster
@@ -429,11 +429,11 @@ ShowroomSheffield	flicks	showroom-sheffield
 TheLightSheffield	flicks	the-light-cinemas-sheffield	
 VueCinemasSheffield	vue	10042	vue-cinemas-sheffield
 IMCCinemaBallymena	flicks	imc-cinema-ballymena	
-MovieHouseGlengormley	flicks	movie-house-glengormley	
+MovieHouseGlengormley	admitOnePanels	https://moviehouse.co.uk/glengormley/whatson	movie-house-glengormley
 OmniplexAntrim	flicks	omniplex-antrim	
 OmniplexCarrickfergus	flicks	omniplex-carrickfergus	
 OmniplexLarne	flicks	omniplex-larne	
-ArcCinemaGreatYarmouth	flicks	arc-cinema-at-the-royalty-great-yarmouth	
+ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc-cinema-at-the-royalty-great-yarmouth
 CentralCinemaFakenham	flicks	central-fakenham	
 CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
 EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
@@ -513,13 +513,13 @@ EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness
 HighlandCinemaFortWilliam	flicks	highland-cinema-fort-william	
 LASPortRighArosCinemaPortree	flicks	aros-portree	
 MareelLerwickShetlandIslands	flicks	mareel-lerwick-shetland-islands	
-MerlinCinemaThurso	flicks	merlin-thurso	
+MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
 PhoenixKirkwallOkneyIslands	flicks	phoenix-kirkwall-okney-islands	
 SpeyValleyCinemaAviemore	flicks	spey-valley-aviemore	
 VueCinemasInverness	vue	10049	vue-cinemas-inverness
 WestSideCinemaStromness	flicks	west-side-cinema-stromness	
-ArcCinemaBlackpool	flicks	the-backlot-cinema-and-diner	
-ArcCinemaPreston	flicks	arc-cinema-preston	
+ArcCinemaBlackpool	admitOnePanels	https://blackpool.arccinema.co.uk/	the-backlot-cinema-and-diner
+ArcCinemaPreston	admitOnePanels	https://preston.arccinema.co.uk/	arc-cinema-preston
 CineworldBolton	cineworld	x079p-cineworld-cinema-bolton	cineworld-bolton
 CineworldBroughton	cineworld	x0vhp-cineworld-cinema-broughton	cineworld-broughton
 EverymanCinemaClitheroe	everyman	X11NR	everyman-cinema-clitheroe
@@ -575,7 +575,7 @@ OldMarketHallShrewsbury	spektrix	theatresevern|Old Market Hall	old-market-hall-s
 ReelCinemaBridgnorthMajestic	flicks	majestic-bridgnorth	
 WellingtonOrbit	flicks	wellington-orbit-wellington	
 CineworldBelfast	cineworld	x0787-cineworld-cinema-belfast	cineworld-belfast
-MovieHouseCitySideBelfast	flicks	movie-house-city-side-belfast	
+MovieHouseCitySideBelfast	admitOnePanels	https://moviehouse.co.uk/cityside-belfast/whatson	movie-house-city-side-belfast
 OdeonCinemaBelfast	odeon	600	odeon-cinema-belfast
 OmniplexBelfast	flicks	omniplex-belfast	
 OmniplexLisburn	flicks	omniplex-lisburn	
@@ -585,9 +585,9 @@ TheAvenueCinemaBelfast	flicks	the-avenue-cinema-belfast
 CineworldPlymouth	cineworld	x12iu-cineworld-cinema-plymouth	cineworld-plymouth
 FilmhouseNewlyn	savoy	https://newlynfilmhouse.com/NewlynFilmhouse.dll/	filmhouse-newlyn
 FloraCinemaHelston	flicks	flora-helston	
-MerlinCapitolBodmin	flicks	capitol-bodmin	
-MerlinRegalCinemaRedruth	flicks	regal-redruth	
-MerlinSavoyPenzance	flicks	savoy-penzance	
+MerlinCapitolBodmin	admitOneSchedule	https://bodmin.merlincinemas.co.uk/	capitol-bodmin
+MerlinRegalCinemaRedruth	admitOneSchedule	https://redruth.merlincinemas.co.uk/	regal-redruth
+MerlinSavoyPenzance	admitOneSchedule	https://penzance.merlincinemas.co.uk/	savoy-penzance
 PhoenixCinemaFalmouth	flicks	phoenix-falmouth	
 PlymouthArtsCinema	spektrix	plymouthartscentre	plymouth-arts-cinema-plymouth
 RebelCinema	flicks	rebel-bude	
@@ -599,7 +599,7 @@ WTWLighthouseNewquay	flicks	lighthouse-newquay
 WTWPlazaTruro	flicks	plaza-truro	
 WTWRegalWadebridge	flicks	regal-wadebridge	
 WTWWhiteRiverCinema	flicks	white-river-st-austell	
-ArcCinemaDaventry	flicks	arc-cinema-daventry	
+ArcCinemaDaventry	admitOnePanels	https://daventry.arccinema.co.uk/	arc-cinema-daventry
 CineworldRushdenLakes	cineworld	x125z-cineworld-cinema-rushden-lakes	cineworld-rushden
 ForumCinemaNorthampton	flicks	forum-northampton	
 NorthamptonFilmhouse	flicks	northampton-filmhouse-northampton	
@@ -633,8 +633,8 @@ TivoliTiverton	flicks	tivoli-tiverton
 TotnesCinema	flicks	totnes-cinema	
 VueCinemasExeter	vue	10059	vue-cinemas-exeter
 VueCinemasTorbayPaignton	vue	10084	vue-cinemas-paignton
-ArcCinemaAtTheByronHucknall	flicks	arc-cinema-at-the-byron-hucknall	
-ArcCinemaBeeston	flicks	arc-cinema-beeston	
+ArcCinemaAtTheByronHucknall	admitOnePanels	https://hucknall.arccinema.co.uk/	arc-cinema-at-the-byron-hucknall
+ArcCinemaBeeston	admitOnePanels	https://beeston.arccinema.co.uk/	arc-cinema-beeston
 BroadwayCinemaNottingham	spektrix	broadwaynottingham	broadway-nottingham
 OdeonCinemaMansfield	odeon	842	odeon-cinema-mansfield
 OdeonCinemaNewark	odeon	757	odeon-cinema-newark
@@ -648,7 +648,7 @@ CineworldGloucesterQuays	cineworld	x079m-cineworld-cinema-gloucester-quays	cinew
 ElectricPictureHouseWottonUnderEdge	flicks	electric-picture-house-wotton-under-edge	
 EverymanCheltenham	everyman	G01VU	tivoli-cheltenham
 GuildhallCinemaGloucester	flicks	guildhall-cinema-gloucester	
-MerlinStudioColeford	flicks	studio-coleford	
+MerlinStudioColeford	admitOneSchedule	https://coleford.merlincinemas.co.uk/	studio-coleford
 PalaceCinemaCinderford	flicks	palace-cinema-cinderford	
 RosesTheatreTewkesbury	spektrix	rosestheatretewkesbury	roses-theatre-tewksbury
 SherborneCinemaGloucester	flicks	sherborne-gloucester	
@@ -745,7 +745,7 @@ StationCinemaRichmond	flicks	station-richmond
 StephenJosephTheatreScarborough	flicks	stephen-joseph-theatre-scarborough	
 TheForumNorthallerton	savoy	https://forumnorthallerton.org.uk/ForumNorthallerton.dll/	the-forum-northallerton
 VueCinemasYork	vue	10048	vue-cinemas-york
-ArcCinemaPeterhead	flicks	arc-peterhead	
+ArcCinemaPeterhead	admitOnePanels	https://peterhead.arccinema.co.uk/	arc-peterhead
 CineworldQueensLinkAberdeen	cineworld	x079z-cineworld-cinema-aberdeen-queens-links	cineworld-queens-link-aberdeen
 CineworldUnionSquareAberdeen	cineworld	x0fr5-cineworld-cinema-aberdeen-union-square	cineworld-union-square-aberdeen
 MorayPlayhouse	savoy	https://caledoniancinemas.co.uk/MorayPlayhouse.dll/	moray-playhouse-elgin
@@ -767,8 +767,8 @@ VueCinemasBirkenhead	vue	10055	vue-cinemas-birkenhead
 VueCinemasSouthport	vue	10004	vue-cinemas-southport
 WooltonPictureHouse	flicks	woolton-picture-house	
 BrunswickMoviebowlLondonderry	flicks	brunswick-moviebowl-londonderry	
-MovieHouseColeraine	flicks	movie-house-coleraine	
-MovieHouseMaghera	flicks	movie-house-maghera	
+MovieHouseColeraine	admitOnePanels	https://moviehouse.co.uk/coleraine/whatson	movie-house-coleraine
+MovieHouseMaghera	admitOnePanels	https://moviehouse.co.uk/maghera/whatson	movie-house-maghera
 NerveCentreLondonderry	ticketsolve	nervecentre	nerve-centre-londonderry
 OmniplexLondonderry	flicks	omniplex-londonderry	
 CubeCinemaBristol	flicks	cube-bristol	

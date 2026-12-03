@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+	<title>Merlin Cinemas - Homepage</title>
+	<meta name="viewport" content="width=device-width, initial-scale = 1.0, maximum-scale = 1.0, user-scalable=no">
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+	
+			<!-- open graph tags -->
+	<meta property="og:url"           content="http://prestatyn.merlincinemas.co.uk/" />
+	<meta property="og:type"          content="website" />
+	<meta property="og:title"         content="Merlin Cinemas" />
+	<meta property="og:description"   content="Scala Cinema, Prestatyn. Merlin Cinemas. Find out what's on at your local cinema, see our latest listings, watch movie trailers, enter competitions and book online." />
+	<meta property="og:image"         content="http://prestatyn.merlincinemas.co.uk/images/stamp_logo.png" />
+
+	<!-- Styles -->
+	<link href="/css/template.css?v=22" rel="stylesheet" type="text/css">
+	<link href="/css/responsive.css?v=20" rel="stylesheet" type="text/css">
+		
+	<!-- Fonts / Icons -->
+	<link href="//fonts.googleapis.com/css?family=PT+Sans:400,700,400italic" rel="stylesheet" type="text/css">
+	<link href="//maxcdn.bootstrapcdn.com/font-awesome/4.3.0/css/font-awesome.min.css" rel="stylesheet" type="text/css">
+	
+	<!-- Scripts -->
+	<script src="//ajax.googleapis.com/ajax/libs/jquery/2.1.3/jquery.min.js"></script>
+	<script src="/js/functions.js?v=8"></script>
+	<script src="/js/touch.js?v=2"></script>
+	<script src="/js/mainBanner.js?v=2"></script>
+	<script src="/js/filmPopup.js?v=8"></script>
+	<script src="/js/lazy.js?v=2"></script>
+	<script src="/js/cookies.js"></script>
+	
+	<!--favicons-->
+	<link rel="apple-touch-icon" sizes="57x57" href="/favicons/apple-touch-icon-57x57.png">
+	<link rel="apple-touch-icon" sizes="60x60" href="/favicons/apple-touch-icon-60x60.png">
+	<link rel="apple-touch-icon" sizes="72x72" href="/favicons/apple-touch-icon-72x72.png">
+	<link rel="apple-touch-icon" sizes="76x76" href="/favicons/apple-touch-icon-76x76.png">
+	<link rel="apple-touch-icon" sizes="114x114" href="/favicons/apple-touch-icon-114x114.png">
+	<link rel="apple-touch-icon" sizes="120x120" href="/favicons/apple-touch-icon-120x120.png">
+	<link rel="apple-touch-icon" sizes="144x144" href="/favicons/apple-touch-icon-144x144.png">
+	<link rel="apple-touch-icon" sizes="152x152" href="/favicons/apple-touch-icon-152x152.png">
+	<link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon-180x180.png">
+	<link rel="icon" type="image/png" href="/favicons/favicon-32x32.png" sizes="32x32">
+	<link rel="icon" type="image/png" href="/favicons/android-chrome-192x192.png" sizes="192x192">
+	<link rel="icon" type="image/png" href="/favicons/favicon-96x96.png" sizes="96x96">
+	<link rel="icon" type="image/png" href="/favicons/favicon-16x16.png" sizes="16x16">
+	<link rel="manifest" href="/manifest.json">
+	<meta name="msapplication-TileColor" content="#198bca">
+	<meta name="msapplication-TileImage" content="/favicons/mstile-144x144.png">
+	<meta name="theme-color" content="#198bca">
+	
+		
+	
+	
+</head>
+<body>
+	<!-- Google Tag Manager (noscript) -->
+	<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TS5Q8SGT"
+	height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+	<!-- End Google Tag Manager (noscript) -->
+
+<div class="location_navigation">
+	<div class="change_location">
+		<div class="grp"><span>Cornwall</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_BODM&redirect=%2F">Capitol Cinema, <i>Bodmin</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_HELS&redirect=%2F">Flora Cinema, <i>Helston</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_FALM&redirect=%2F">Phoenix Cinema, <i>Falmouth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDR&redirect=%2F">Regal Cinema & Theatre, <i>Redruth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_STIV&redirect=%2F">Royal Cinema, <i>St. Ives</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_PENZ&redirect=%2F">Savoy Cinema, <i>Penzance</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RITZ&redirect=%2F">The Ritz, <i>Penzance</i></a></div><div class="grp"><span>Devon</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_ILFR&redirect=%2F">Embassy Cinema, <i>Ilfracombe</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_KING&redirect=%2F">Kings Cinema, <i>Kingsbridge</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_OKEH&redirect=%2F">New Carlton Cinema, <i>Okehampton</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_TORQ&redirect=%2F">New Central Cinema, <i>Torquay</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_TIVE&redirect=%2F">Tivoli Cinema, <i>Tiverton</i></a></div><div class="grp"><span>Gloucestershire</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_COLE&redirect=%2F">Studio Cinema, <i>Coleford</i></a></div><div class="grp"><span>Norfolk</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_CROM&redirect=%2F">Regal Movieplex, <i>Cromer</i></a></div><div class="grp"><span>North Yorkshire</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDC&redirect=%2F">The Regent, <i>Redcar</i></a></div><div class="grp"><span>Somerset</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_WEST&redirect=%2F">Plaza Cinema, <i>Weston-super-Mare</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_WELL&redirect=%2F">Wellesley Cinema, <i>Wellington</i></a></div><div class="grp"><span>Scotland</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_AYRS&redirect=%2F">Astoria Cinema, <i>Ayr</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_THUR&redirect=%2F">Merlin Cinema, <i>Thurso</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_GALA&redirect=%2F">Pavilion Cinema, <i>Galashiels</i></a></div><div class="grp"><span>Wales</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_PRES&redirect=%2F">Scala Cinema, <i>Prestatyn</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RHYL&redirect=%2F">Strand Cinema, <i>Rhyl</i></a></div><div class="grp"><span>Theatres</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDR&redirect=/live-on-stage">Regal Theatre, <i>Redruth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RITZ&redirect=/home">The Ritz, <i>Penzance</i></a></div>		
+	</div>
+</div>
+
+
+<div class="mobile_navigation">
+	<ul><li class="selected"><a href="/home">What's On</a><li class=""><a href="/coming-soon">Coming Soon</a><li class=""><a href="/event-cinema">Event Cinema</a><li class=""><a href="/offers/movie-magic-card">Movie Magic Discount Card</a><ul class="sub"><li class=""><a href=" https://merlinprestatyn.admit-one.eu/?p=account">Your Account Log In</a></li></ul><li class=""><a href="/offers">Offers</a><li class=""><a href="/gift-cards">Gift Cards</a><ul class="sub"><li class=""><a href="/gift-cards">Buy a Gift Card</a></li><li class=""><a href="https://merlinprestatyn.admit-one.eu/giftcardbalance">Check or Top Up Your Gift Card</a></li></ul><li class=""><a href="/cinema-information">Your Cinema</a><ul class="sub"><li class=""><a href="/cinema-information">Prices & Information</a></li><li class=""><a href="/food-and-drink">Food & Drink</a></li><li class=""><a href="/offers/competitions">Competitions</a></li><li class=""><a href="/flexible-booking-claim">Flexible Booking Claim</a></li><li class=""><a href="/faq">FAQ</a></li><li class=""><a href="/childrens-parties">Children's Parties</a></li><li class=""><a href="/autism-friendly">Relaxed Screenings</a></li><li class=""><a href="/private-hire">Private Hire</a></li><li class=""><a href="/film-classification">Film Classification</a></li><li class=""><a href="/digital-id">Digital ID</a></li><li class=""><a href="/recruitment">Jobs</a></li><li class=""><a href="/onscreen">OnScreen Magazine</a></li></ul><li class=""><a href="/contact-us">Contact Us</a></ul></div>
+
+<div class="film_overlay"></div>
+		
+		<div class="whitebg">
+			
+			<div class="site_header">
+				
+				<div class="top_advert"><!-- /81325059/Merlin_Cinemas_Responsive_Top_Leader -->
+<div id='div-gpt-ad-1688510809029-0' style='min-width: 320px; min-height: 50px;'>
+  <script>
+    googletag.cmd.push(function() { googletag.display('div-gpt-ad-1688510809029-0'); });
+  </script>
+</div></div><!--.top_advert-->
+				
+				<div class="logo">
+					<a href="/home"><img src="/images/stamp_logo.png" class="stamp" />
+					<img src="/images/merlin_cinemas.png" class="merlin_cinemas" />
+					<img src="/images/merlin_cinemas_2l.png" class="merlin_cinemas_2l" />
+					<img src="/images/merlin_cinemas_white.png" class="merlin_cinemas_white" /></a>
+					<div class="responsive_navigation">
+						<div class="show_menu">
+							<span class="fa fa-bars"></span>
+						</div>
+						<div class="show_location">
+							<span class="fa fa-map-marker"></span>
+						</div>
+					</div>
+					<div class="location">Scala Cinema, <i>Prestatyn</i></div><!-- .location -->
+					<div class="change_location closed">
+						<div class="grp"><span>Cornwall</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_BODM&redirect=%2F">Capitol Cinema, <i>Bodmin</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_HELS&redirect=%2F">Flora Cinema, <i>Helston</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_FALM&redirect=%2F">Phoenix Cinema, <i>Falmouth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDR&redirect=%2F">Regal Cinema & Theatre, <i>Redruth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_STIV&redirect=%2F">Royal Cinema, <i>St. Ives</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_PENZ&redirect=%2F">Savoy Cinema, <i>Penzance</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RITZ&redirect=%2F">The Ritz, <i>Penzance</i></a></div><div class="grp"><span>Devon</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_ILFR&redirect=%2F">Embassy Cinema, <i>Ilfracombe</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_KING&redirect=%2F">Kings Cinema, <i>Kingsbridge</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_OKEH&redirect=%2F">New Carlton Cinema, <i>Okehampton</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_TORQ&redirect=%2F">New Central Cinema, <i>Torquay</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_TIVE&redirect=%2F">Tivoli Cinema, <i>Tiverton</i></a></div><div class="grp"><span>Gloucestershire</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_COLE&redirect=%2F">Studio Cinema, <i>Coleford</i></a></div><div class="grp"><span>Norfolk</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_CROM&redirect=%2F">Regal Movieplex, <i>Cromer</i></a></div><div class="grp"><span>North Yorkshire</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDC&redirect=%2F">The Regent, <i>Redcar</i></a></div><div class="grp"><span>Somerset</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_WEST&redirect=%2F">Plaza Cinema, <i>Weston-super-Mare</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_WELL&redirect=%2F">Wellesley Cinema, <i>Wellington</i></a></div><div class="grp"><span>Scotland</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_AYRS&redirect=%2F">Astoria Cinema, <i>Ayr</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_THUR&redirect=%2F">Merlin Cinema, <i>Thurso</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_GALA&redirect=%2F">Pavilion Cinema, <i>Galashiels</i></a></div><div class="grp"><span>Wales</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_PRES&redirect=%2F">Scala Cinema, <i>Prestatyn</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RHYL&redirect=%2F">Strand Cinema, <i>Rhyl</i></a></div><div class="grp"><span>Theatres</span><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_REDR&redirect=/live-on-stage">Regal Theatre, <i>Redruth</i></a><a href="https://www.merlincinemas.co.uk/?set_cinema=MER_RITZ&redirect=/home">The Ritz, <i>Penzance</i></a></div>					</div><!--.change_location-->
+					<div class="clear"></div>
+				</div><!-- .logo -->
+				
+			</div><!--.site_header-->
+			
+			<div class="main_banner">
+				<div class="button right"></div>
+				<div class="button left"></div>
+				<div class="container">
+					
+					<div class="slide" data-film="106451-avengers-doomsday" data-slide="1" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2610230823_2011353531_AVENGERSDOOMSDAY.jpg')"></div><div class="slide" data-film="109883-fockerinlaw" data-slide="2" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2611240900_585476305_FOCKERINLAW.jpg')"></div><div class="slide" data-film="110350-andre-rieus-2026-christmas-concert-let-it-snow" data-slide="3" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2608110846_877769032_ANDRE-XMAS26.jpg')"></div><div class="slide" onclick="location.href='/gift-cards'" data-slide="4" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2611161146_520082422_web_banner_xmas_gift_card.jpg')"></div><div class="slide" data-film="113183-ebenezer" data-slide="5" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2611100601_1435765448_EBENEZER.jpg')"></div><div class="slide" data-film="100429-the-cat-in-the-hat" data-slide="6" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2612010918_1948799579_THECATINTHEHAT.jpg')"></div><div class="slide" data-film="109010-dune-part-three" data-slide="7" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2610230819_916743061_DUNE3.jpg')"></div><div class="slide" data-film="105537-the-hunger-games-sunrise-on-the-reaping" data-slide="8" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2611100608_1601070664_THGSOTR.jpg')"></div><div class="slide" data-film="112291-hexed" data-slide="9" style="background-image: url('https://www.merlincinemas.co.uk/media/features/2611240844_55725051_HEXED.jpg')"></div><div class="thumbs" style=""><div class="thumb" data-slide="1" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/106451/162edca318e61710bee6c8fe97134531.jpg')"></div><div class="thumb" data-slide="2" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/109883/d09f74b2f7445e1766bcb6a213df10c6.jpg')"></div><div class="thumb" data-slide="3" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/110350/0d673b22d16a566242556ca2588e6dde.jpg')"></div><div class="thumb" data-slide="4" style="background-image:url('https://www.merlincinemas.co.uk/media/features/2611161146_520082422_web_banner_xmas_gift_card.jpg')"></div><div class="thumb" data-slide="5" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/113183/6bea5ef5d4c9994895cf2ab5d79a7ac9.jpg')"></div><div class="thumb" data-slide="6" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/100429/be6501b0e3ca976fa82d340bdb52a320.jpg')"></div><div class="thumb" data-slide="7" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/109010/47cf32e359bc243ea8c7ccce27276dad.jpg')"></div><div class="thumb" data-slide="8" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/105537/5358260ff10fe8e761ff6e42735f55c0.jpg')"></div><div class="thumb" data-slide="9" style="background-image:url('https://www.merlincinemas.co.uk/media/film_images/112291/06cb2b89930a8ee89a6d43b7f02cbb59.jpg')"></div></div>					
+										
+					<img src="/images/banner_shadow.png" class="corner" />
+					
+				</div>
+			</div>
+			
+			<div class="main_navigation">
+				<ul><li class="selected"><a href="/home">What's On</a><li class=""><a href="/coming-soon">Coming Soon</a><li class=""><a href="/event-cinema">Event Cinema</a><li class=""><a href="/offers/movie-magic-card">Movie Magic Discount Card</a><ul class="sub"><li class=""><a href=" https://merlinprestatyn.admit-one.eu/?p=account">Your Account Log In</a></li></ul><li class=""><a href="/offers">Offers</a><li class=""><a href="/gift-cards">Gift Cards</a><ul class="sub"><li class=""><a href="/gift-cards">Buy a Gift Card</a></li><li class=""><a href="https://merlinprestatyn.admit-one.eu/giftcardbalance">Check or Top Up Your Gift Card</a></li></ul><li class=""><a href="/cinema-information">Your Cinema</a><ul class="sub"><li class=""><a href="/cinema-information">Prices & Information</a></li><li class=""><a href="/food-and-drink">Food & Drink</a></li><li class=""><a href="/offers/competitions">Competitions</a></li><li class=""><a href="/flexible-booking-claim">Flexible Booking Claim</a></li><li class=""><a href="/faq">FAQ</a></li><li class=""><a href="/childrens-parties">Children's Parties</a></li><li class=""><a href="/autism-friendly">Relaxed Screenings</a></li><li class=""><a href="/private-hire">Private Hire</a></li><li class=""><a href="/film-classification">Film Classification</a></li><li class=""><a href="/digital-id">Digital ID</a></li><li class=""><a href="/recruitment">Jobs</a></li><li class=""><a href="/onscreen">OnScreen Magazine</a></li></ul><li class=""><a href="/contact-us">Contact Us</a></ul>			</div>
+			
+			<div class="page_content">
+				
+				<h1>What's On at <span class="fake_select">Scala Cinema, Prestatyn</span></h1>
+
+<div class="top_advert_mobile mob_ad"><!-- /81325059/Merlin_Cinemas_Mobile_Flexi -->
+<div id='div-gpt-ad-1719237594883-0' style='min-width: 300px; min-height: 50px;'>
+<script>
+googletag.cmd.push(function() { googletag.display('div-gpt-ad-1719237594883-0'); });
+</script>
+</div></div><!--.top_advert-->
+
+<div class="search_box"><input type="text" name="search" autocomplete="off" placeholder="search films or shows" />
+	<div class="results closed">
+		<ul>
+			<li><a href="#">Searching...</a></li>
+		</ul>
+	</div>
+</div>
+<script>
+	$(".search_box input").keyup(function(e) {
+		
+		//38 = up, 40 = down, 9 = tab , 13 = enter, 27 = esc
+		if (e.keyCode == 40 || e.keyCode == 38 || e.keyCode == 9 || e.keyCode == 13 || e.keyCode == 27) {
+			e.preventDefault();
+			e.stopPropagation();
+			
+			if (e.keyCode == 27) {
+				$(".search_box .results").addClass("closed");
+				$(this).blur();
+			} else if (e.keyCode == 13) {
+				$(".search_box .results li.hover").find("a").click();
+			} else if (!$(".search_box .results li.hover").length && e.keyCode == 40) {
+				$(".search_box .results li:first").addClass("hover");
+			} else if (!$(".search_box .results li.hover").length && e.keyCode == 38) {
+				$(".search_box .results li:last").addClass("hover");
+			} else if (e.keyCode == 40) {
+				$(".search_box .results li.hover").removeClass("hover").next().addClass("hover").focus();
+			} else if (e.keyCode == 38) {
+				$(".search_box .results li.hover").removeClass("hover").prev().addClass("hover").focus();
+			}
+			
+			return(true);
+		}
+		
+		var query = $(this).val();
+		
+		if (query.length >= 2) {
+			$.get( "/ajax_search.php", { "q":query }, function(results) {
+				var results_html = '';
+				for (var key in results) { results_html += '<li><a href="'+results[key].url+'">'+results[key].name+'</a></li>'; }
+				$(".search_box .results").html("<ul>"+results_html+"</ul>");
+			});
+			
+			$(".search_box .results").removeClass("closed");
+		} else {
+			$(".search_box .results").addClass("closed");
+		}
+	}).focusout(function() { 
+		setTimeout(function() { $(".search_box .results").addClass("closed"); }, 500);
+	}).focusin(function() { 
+		var query = $(this).val();
+		if (query.length >= 2) { $(".search_box .results").removeClass("closed"); }
+	});
+	
+	$(".search_box .results").on("click","a",function(e) {
+		e.preventDefault();
+		e.stopPropagation();
+		if ($(this).attr("href") == "#") { return false; }
+		var filmURL = $(this).attr("href").replace("/film/", "");
+		window.history.pushState({"pageType":"film","filmURL":filmURL},"", '/film/'+filmURL);
+		showFilmCard(filmURL);
+		//$(".search_box input").blur();
+	});
+	$(".search_box .results").on("mousemove","li",function(e) {
+		$(".search_box .results li").removeClass("hover");
+		$(this).addClass("hover");
+	});
+</script>
+	<div class="clear sidebar_place_top"></div><div class="side_bar"><!--5-->				<div class="info_box cinema_contact" data-position="Top">
+					<div class="right_stripe"></div>
+						<table cellpadding="0" cellspacing="0">
+							<tr>
+								<td>01745 850197</td>
+								<td class="gap"></td>
+								<td class="icon"><img src="/images/icons/telephone.png" /></td>
+							</tr>
+							<tr>
+								<td><a href="/cinema-information">Cinema Info &amp; Ticket Prices</a></td>
+								<td class="gap"></td>
+								<td class="icon"><img src="/images/icons/gbp.png" /></td>
+							</tr>
+							<tr>
+								<td><a target="_blank" href="http://fb.com/scalacinemaPrestatyn">fb.com/scalacinemaPrestatyn</a></td>
+								<td class="gap"></td>
+								<td class="icon"><img src="/images/icons/fb.png" /></td>
+							</tr>
+						</table>
+				</div>
+								<!--200--><!--201--><!--190-->				<div class="internal_message" data-position="Top"><p style="text-align: center;">
+	<a href="https://communications.merlincinemas.co.uk/preference" target="_blank"><img alt="" src="../../login/kcfinder/upload/files/email-side-static.png" style="width: 300px; height: 78px;" /></a></p>
+</div>
+				<!--25-->				<div class="info_box advert"><div id='div-gpt-ad-1480458736086-0'>
+<script>
+googletag.cmd.push(function() { googletag.display('div-gpt-ad-1480458736086-0'); });
+</script>
+</div></div>
+				<!--107--><!--6--><div class="info_box internal_ads" data-showad="2" data-position="Bottom"><div class="slide_cover"><p style="text-align: center;">
+	<img alt="" src="../../login/kcfinder/upload/files/giftcard2025.png" style="width: 300px; height: 250px;" /></p>
+</div><div class="slide_cover"><p style="text-align: center;">
+	<a href="/coming-soon"><img alt="" src="../../login/kcfinder/upload/files/SIDE BANNER/comingsoon1026.png" style="width: 300px; height: 250px;" /></a></p>
+</div><div class="slide_cover"><p style="text-align: center;">
+	<a href="/offers/movie-magic-card"><img alt="" src="../../login/kcfinder/upload/files/MPUMMC1.png" style="width: 300px; height: 250px;" /></a></p>
+</div><div class="slide_cover"><p style="text-align: center;">
+	<a href="/offers/movie-magic-card"><img alt="" src="../../login/kcfinder/upload/files/SIDE BANNER/MPUMagicMonday1.png" style="width: 300px; height: 250px;" /></a></p>
+</div></div><!--8--><!--169--><!--29-->			
+					<div class="info_box newsfeed">
+						<div class="newsfeed_title"><h2>News, Event &amp; Promos</h2></div>
+						<ul class="newsfeed">
+																<li onclick="window.location.href='/articles/school-bookings-xmas26'">
+										<h3>School Bookings - Christmas at the Cinema!</h3>
+									</li>
+													</ul>
+					</div>
+				<!--26--><!--38--><!--165--><!--69--><!--24-->				<div class="info_box icons_key" data-position="Bottom">
+					<h2>What do our icons mean?</h2>
+					<div class="icons">
+																								<img src="/images/icons/key_subtitled.png" data-keytext="This performance is subtitled for the hard of hearing, but all customers are welcome" />																		<img src="/images/icons/key_mini_merlins.png" data-keytext="This is a Mini Movie Deal performance. Choose to include mini popcorn and drink with your ticket for one special price." />																		<img src="/images/icons/key_autism.png" data-keytext="This is a relaxed performance, to help those with sensory needs. The lights stay on a little, the volume is lowered and there are no adverts or trailers" />						<img src="/images/icons/key_access.png" data-keytext="Wheelchair access is available for this performance" />						<img src="/images/icons/key_licensed.png" data-keytext="Alcoholic drinks purchased on site can be taken into this performance" />												<img src="/images/icons/key_fls.png" data-keytext="Other than Meerkat Movies, no free passes can be used for this performance" />																		<img src="/images/icons/key_advanced_screening.png" data-keytext="This performance is a Special Advance Screening before the general release date" />						<img src="/images/icons/key_star_saver.png" data-keytext="This is a Super Saver performance, tickets are just £5!" />											</div>
+					<div class="text">
+						Tap an icon above.<br />Icons appear when hovering over times.
+					</div>
+				</div>
+				<!--3-->				<div class="internal_message" data-position="Bottom"><p>
+	<a href="/offers/movie-magic-card" target="_blank"><img alt="" src="../../login/kcfinder/upload/files/mmcstatic300x300.png" style="width: 300px; height: 300px;" /></a></p>
+</div>
+				<!--7-->				<div class="info_box certificates" data-position="Bottom">
+					<img src="/images/certificates/certs_explained.png" class="certs" />
+					<h2><a href="http://www.bbfc.co.uk/" target="_blank">Performance Certificates Explained &raquo;</a></h2>
+				</div>
+				<!--11--><!--152--><!--4--><!--159--><!--178--><!--197--><!--199--><!--202--><!--203--><!--204--><!--205--><!--208--><!--209--><!--210--><!--211-->				<div class="internal_message" data-position="Top"><!-- Elfsight Popup | Scala Air Con July 2026 Copy --><script src="https://elfsightcdn.com/platform.js" async></script>
+<div class="elfsight-app-53aef7c0-3264-4228-8aeb-7a2209a0ccec" data-elfsight-app-lazy="">
+	&nbsp;</div>
+</div>
+				<!--212--><!--213--><!--215--><!--216--><!--198--><!--220--><!--221--><!--224--><!--219--><!--231--><!--166--><!--196--><!--230--></div>
+		<div class="announcement_bar">
+			<div class="container">
+				<ul>
+		<li><a href="/articles/school-bookings-xmas26">School Bookings - Christmas at the Cinema!</a></li>				</ul>
+			</div>
+			<img src="/images/icons/megaphone.png" class="icon" />
+		</div>
+		<script>
+	// Announcements Animation
+	function animateAnnouncements(second_per_story) {
+		//if (!vis()) { setTimeout(function() { animateAnnouncements(second_per_story); }, 10000); }
+		var moveleft = 0;
+		if ($(window).width() < 500) { second_per_story = second_per_story * 2; }
+		var seconds = second_per_story * $(".announcement_bar .container li").length;
+		if ($(".announcement_bar .container").attr("data-animate") == "left") {
+			$(".announcement_bar .container").attr("data-animate","right");
+		} else {
+			$(".announcement_bar .container").attr("data-animate","left");
+			moveleft = ($(".announcement_bar .container").width() * -1) + $(".announcement_bar .icon").width() + 10;
+			$(".announcement_bar .container li").each(function() { moveleft += parseInt($(this).width())+parseInt($(this).css("margin-left")); });
+		}
+		//translateX(-"+moveWidth+"px) << use this instead
+		var animate_left = '-webkit-transform: translate3d(-'+moveleft+'px, 0px, 0);transform: translate3d(-'+moveleft+'px, 0px, 0);transition-duration: '+seconds+'s;';
+		$(".announcement_bar .container").attr("style",animate_left);
+		setTimeout(function() { animateAnnouncements(second_per_story); },((seconds+2) * 1000));
+	}
+	animateAnnouncements(2);	
+</script>
+
+<div class="main normal_top">
+	
+	<div class="schedule_days_filter">
+	<div class="container">
+		<ul>
+			<!----><li data-date="full">All Films<br /><span>Full Schedule</span></li><!----><li data-date="2026-12-03">Today<br /><span>3rd December</span></li><!----><li data-date="2026-12-04">Tomorrow<br /><span>4th December</span></li><!----><li data-date="2026-12-05">Saturday<br /><span>5th December</span></li><!----><li data-date="2026-12-06">Sunday<br /><span>6th December</span></li><!----><li data-date="2026-12-07">Monday<br /><span>7th December</span></li><!----><li data-date="2026-12-08">Tuesday<br /><span>8th December</span></li><!----><li data-date="2026-12-09">Wednesday<br /><span>9th December</span></li><!----><li data-date="2026-12-10">Thursday<br /><span>10th December</span></li><!----><li data-date="2026-12-13">Sunday<br /><span>13th December</span></li><!----><li data-date="2026-12-15">Tuesday<br /><span>15th December</span></li><!----><li data-date="2026-12-16">Wednesday<br /><span>16th December</span></li><!----><li data-date="2026-12-17">Thursday<br /><span>17th December</span></li><!----><li data-date="2026-12-21">Monday<br /><span>21st December</span></li><!---->		</ul>
+		<div class="clear_left"></div>
+	</div>
+</div>
+
+<div class="films_on_day">
+	
+			<div data-frame="full">
+				<div class="filmCard full" data-film="112291-hexed">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/112291/06cb2b89930a8ee89a6d43b7f02cbb59.jpg">
+			<h2 class="overlay">Hexed</h2>
+			<div data-cert="PG" class="cert agepg" alt="Certificate: PG" title="Certificate: PG"></div>
+					</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>												<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Thursday 3rd December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33381" class="mealdeal toolate" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Friday 4th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33419" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Saturday 5th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33437" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>12:00</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33436" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>14:35</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Sunday 6th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33056" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /><img src="/images/icons/key_autism.png" title="This is a Relaxed / Autism Friendly Screening performance, to help those with sensory needs. The lights stay on a little, the volume is lowered and there are no adverts or trailers." data-key="autism" /></div><img src="/images/icons/inline_autism.png" title="This is a Relaxed / Autism Friendly Screening performance, to help those with sensory needs. The lights stay on a little, the volume is lowered and there are no adverts or trailers." data-key="autism" />11:15</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33057" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Monday 7th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33423" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Tuesday 8th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33427" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Wednesday 9th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33431" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Thursday 10th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33435" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+									</table>
+						<p class="note"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		<div class="filmCard full" data-film="109883-fockerinlaw">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/109883/d09f74b2f7445e1766bcb6a213df10c6.jpg">
+			<h2 class="overlay">Focker-In-Law</h2>
+			<div data-cert="12A" class="cert age12a" alt="Certificate: 12A" title="Certificate: 12A"></div>
+					</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>												<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Thursday 3rd December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33379" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:20</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33380" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:50</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Friday 4th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33418" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:50</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Saturday 5th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33388" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:50</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Sunday 6th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33061" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:35</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Monday 7th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33421" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:35</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Tuesday 8th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33425" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:35</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Wednesday 9th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33429" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:35</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Thursday 10th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33434" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:50</a>							</td>
+						</tr>
+									</table>
+						<p class="note"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		<div class="filmCard full" data-film="105537-the-hunger-games-sunrise-on-the-reaping">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/105537/5358260ff10fe8e761ff6e42735f55c0.jpg">
+			<h2 class="overlay">The Hunger Games: Sunrise On The Reaping</h2>
+			<div data-cert="12A" class="cert age12a" alt="Certificate: 12A" title="Certificate: 12A"></div>
+					</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>												<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Thursday 3rd December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33382" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:20</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Friday 4th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33420" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:20</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Sunday 6th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33062" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /><img style="display:inline-block;" src="/images/icons/key_star_saver.png" title="This is a Super Saver performance, tickets are just £5!" data-key="saver" /></div><img src="/images/icons/inline_key_star_saver.png" title="This is a Super Saver performance, tickets are just £5!" data-key="saver" />19:20</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Monday 7th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33424" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:20</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Wednesday 9th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33432" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:20</a>							</td>
+						</tr>
+									</table>
+						<p class="note"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		<div class="filmCard full" data-film="100429-the-cat-in-the-hat">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/100429/be6501b0e3ca976fa82d340bdb52a320.jpg">
+			<h2 class="overlay">The Cat In The Hat</h2>
+			<div data-cert="PG" class="cert agepg" alt="Certificate: PG" title="Certificate: PG"></div>
+			<span class="badge strobe_lighting">STROBE LIGHTS</span>		</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>												<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Friday 4th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33417" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Saturday 5th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33438" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>11:45</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33439" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>14:15</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33440" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>16:45</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Sunday 6th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33060" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>12:45</a><a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33441" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>15:10</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Monday 7th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33422" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Tuesday 8th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33426" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Wednesday 9th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33430" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Thursday 10th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33445" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:00</a>							</td>
+						</tr>
+									</table>
+						<p class="note"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		<div class="filmCard full" data-film="113183-ebenezer">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/113183/6bea5ef5d4c9994895cf2ab5d79a7ac9.jpg">
+			<h2 class="overlay">Ebenezer</h2>
+			<div data-cert="12A" class="cert age12a" alt="Certificate: 12A" title="Certificate: 12A"></div>
+					</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>												<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Saturday 5th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33389" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>17:15</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Sunday 6th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33442" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /><img style="display:inline-block;" src="/images/icons/key_star_saver.png" title="This is a Super Saver performance, tickets are just £5!" data-key="saver" /></div><img src="/images/icons/inline_key_star_saver.png" title="This is a Super Saver performance, tickets are just £5!" data-key="saver" />20:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Monday 7th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33443" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>14:00</a>							</td>
+						</tr>
+												<tr>
+							<td>
+								<h5>Tuesday 8th December</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33428" class="mealdeal" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:20</a>							</td>
+						</tr>
+									</table>
+						<p class="note"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		
+		
+		
+		
+		
+		
+		
+		<div class="filmCard full" data-film="115464-nt-live-hay-fever">
+		<div class="img lazy" data-src="https://www.merlincinemas.co.uk/media/film_images/115464/0dc1b1b0b77153a02bd9f23a03e944e5.jpg">
+			<h2 class="overlay">NT Live: Hay Fever</h2>
+			<div data-cert="15 TBC" class="cert age15" alt="Certificate: 15 TBC" title="Certificate: 15 TBC"></div>
+			<span class="badge strobe_lighting">STROBE LIGHTS</span>		</div><!--.img-->
+		<div class="listings">
+									<div class="click_to_book">CLICK A TIME BELOW TO BOOK</div>									<img src="/images/event_cinema.png" class="live_theatre" />			<table cellpadding="0" cellspacing="0">
+										<tr>
+							<td>
+								<h5>Thursday 14th January 2027</h5>
+								<a href="https://merlinprestatyn.admit-one.eu/?p=tickets&perfCode=33071" class="" target="_blank"><div class="tooltip"><img src="/images/icons/key_access.png" title="Wheelchair Access" data-key="access" /><img src="/images/icons/key_licensed.png" title="Alcoholic drinks purchased on site can be taken into this performance" data-key="licensed" /></div>19:30</a>							</td>
+						</tr>
+									</table>
+						<p class="note squash"><br><br></p>		</div>
+	</div><!--.filmCard-->
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+	<script>
+	function resizeBoxes() {
+		
+		var widthPercentage = parseInt((100 * parseFloat($('.filmCard').css('width')) / parseFloat($('.filmCard').parent().css('width')) ));
+		
+		var rowCount = 3;
+		if (widthPercentage == '50') { rowCount = 2; }
+		if (widthPercentage == '100') { rowCount = 1; }
+		var cRow = 0, maxHeight = 0, filmCard, setHeight = 0;
+		$(".filmCard").each(function() {
+			
+			cRow++;
+			filmCard = $(this);
+			
+			filmCard.find(".listings").css('height','auto').removeClass("fixedHeight");
+			
+			if ($(this).find(".listings").outerHeight() > maxHeight) {
+				maxHeight = $(this).find(".listings").outerHeight();
+				setHeight = $(this).find(".listings").height();
+			}
+			if (cRow == rowCount && rowCount != 1) {
+				for (i = 1; i <= rowCount; i++) {
+					filmCard.find(".listings").height(setHeight).addClass("fixedHeight");
+					filmCard = filmCard.prev();
+				} 
+				cRow = 0;
+				maxHeight = 0;
+				setHeight = 0;
+			}
+		});
+		
+		if (cRow != 0) {
+			for (i = 1; i <= cRow; i++) {
+				filmCard.find(".listings").height(setHeight);
+				filmCard = filmCard.prev();
+			} 
+		
+		}
+	}
+	$(document).ready(function() { resizeBoxes(); });
+	$(window).load(function() { resizeBoxes(); });
+	$(window).resize(function() { resizeBoxes(); });
+</script>		</div>
+		<div data-frame="2026-12-03">	
+		
+		
+	</div><div data-frame="2026-12-04">	
+		
+		
+		
+	</div><div data-frame="2026-12-05">	
+		
+		
+		
+		
+	</div><div data-frame="2026-12-06">	
+		
+		
+		
+		
+		
+	</div><div data-frame="2026-12-07">	
+		
+		
+		
+		
+		
+	</div><div data-frame="2026-12-08">	
+		
+		
+		
+	</div><div data-frame="2026-12-09">	
+		
+		
+		
+	</div><div data-frame="2026-12-10">	
+		
+		
+		
+	</div><div data-frame="2026-12-13">	
+		
+	</div><div data-frame="2026-12-15">	
+	</div><div data-frame="2026-12-16">	
+	</div><div data-frame="2026-12-17">	
+	</div><div data-frame="2026-12-21">	
+	</div>
+</div>
+<script>
+	$(".schedule_days_filter .container ul li").click(function() {
+		var updateSchedule = true;
+		if ($(this).hasClass("on")) { updateSchedule = false; }
+		$(".schedule_days_filter .container ul li").removeClass("on");
+		$(this).addClass("on");
+		
+		var thisDay = $(this).attr("data-date");
+		
+		if (updateSchedule == true) {
+			$(".films_on_day [data-frame]:visible").fadeOut(300,function() {
+				$(".films_on_day [data-frame='"+thisDay+"']").fadeIn(300,function() { lazyLoad.update(); if (thisDay == "full") { resizeBoxes(); } });
+			});
+		}
+		
+		var li_widths = 0;
+		var moveleft = 0;
+		var container_width = parseInt($(".schedule_days_filter .container").width());
+		var li_width = parseInt($(".schedule_days_filter .container ul li").width());
+		
+		if ((li_width * $(".schedule_days_filter .container ul li").length) > container_width) {
+			moveleft = ($(this).index() * li_width) - (container_width / 2) + (li_width / 2);
+		}
+		if (moveleft > ((li_width * $(".schedule_days_filter .container ul li").length)) - container_width) {
+			moveleft = (li_width * $(".schedule_days_filter .container ul li").length) - container_width;
+		}
+		moveleft = parseInt(moveleft);
+		if (moveleft < 0) { moveleft = 0; }
+		var animate_left = '-webkit-transform: translate3d(-'+moveleft+'px, 0px, 0);transform: translate3d(-'+moveleft+'px, 0px, 0);';
+		$(".schedule_days_filter .container ul").attr("style",animate_left);
+		
+	});
+	
+	$(".schedule_days_filter .container ul li:first").click();
+	$(".films_on_day [data-frame]:first").show();
+	
+	var idt;
+	$(window).resize(function() {
+		if (idt) clearTimeout(idt);
+		idt = setTimeout(function() { $(".schedule_days_filter li.on").click(); }, 500);
+	});
+
+</script>	
+	<div class="clear_left"></div>
+	
+</div><!--.main-->
+
+<div class="mag_and_book">
+	<div class="panel">
+		<div class="box quick_book" style="display:none">
+			<h4>Instant Ticket Finder</h4>
+			<div class="details">
+				
+				<div class="custom-input">
+					<span class="fa fa-location-arrow"></span>
+					<span>CINEMA</span>
+					<div class="mini_select">
+						<span>Scala Cinema, Prestatyn</span>
+						<select name="cinema_code">
+							<option  value="MER_AYRS">Astoria Cinema, Ayr</option><option  value="MER_BODM">Capitol Cinema, Bodmin</option><option  value="MER_ILFR">Embassy Cinema, Ilfracombe</option><option  value="MER_HELS">Flora Cinema, Helston</option><option  value="MER_KING">Kings Cinema, Kingsbridge</option><option  value="MER_THUR">Merlin Cinema, Thurso</option><option  value="MER_OKEH">New Carlton Cinema, Okehampton</option><option  value="MER_TORQ">New Central Cinema, Torquay</option><option  value="MER_GALA">Pavilion Cinema, Galashiels</option><option  value="MER_FALM">Phoenix Cinema, Falmouth</option><option  value="MER_WEST">Plaza Cinema, Weston-super-Mare</option><option  value="MER_CROM">Regal Movieplex, Cromer</option><option  value="MER_REDR">Regal Cinema & Theatre, Redruth</option><option  value="MER_STIV">Royal Cinema, St. Ives</option><option  value="MER_PENZ">Savoy Cinema, Penzance</option><option  selected value="MER_PRES">Scala Cinema, Prestatyn</option><option  value="MER_RHYL">Strand Cinema, Rhyl</option><option  value="MER_COLE">Studio Cinema, Coleford</option><option  value="MER_REDC">The Regent, Redcar</option><option  value="MER_RITZ">The Ritz, Penzance</option><option  value="MER_TIVE">Tivoli Cinema, Tiverton</option><option  value="MER_WELL">Wellesley Cinema, Wellington</option>						</select>
+					</div>
+				</div>
+				
+				<div class="custom-input">
+					<span class="fa fa-film"></span>
+					<span>FILM</span>
+					<div class="mini_select">
+						<span>Please choose a film...</span>
+						<select name="film_code">
+							<option value="">Please choose a film...</option><option value="110350">Andre Rieu's 2026 Christmas Concert: Let It Snow</option><option value="106451">Avengers: Doomsday</option><option value="109010">Dune: Part Three</option><option value="113183">Ebenezer</option><option value="111053">Exhibition On Screen: Monet</option><option value="111052">Exhibition On Screen: Renoir & Love</option><option value="109883">Focker-In-Law</option><option value="112291">Hexed</option><option value="117818">How the Grinch Stole Christmas: Charity Fundraiser for Jazzy's Gestures!</option><option value="115464">NT Live: Hay Fever</option><option value="115466">NT Live: The Motive And The Cue</option><option value="110366">RBO 2026-27: MET Opera - La Fanciulla Del West</option><option value="110369">RBO 2026-27: The Royal Ballet - Alice's Adventures In Wonderland</option><option value="110372">RBO 2026-27: The Royal Ballet - Romeo & Juliet</option><option value="110370">RBO 2026-27: The Royal Ballet - Swan Lake</option><option value="110368">RBO 2026-27: The Royal Opera - Così Fan Tutte </option><option value="110367">RBO 2026-27: The Royal Opera - Götterdämmerung</option><option value="110371">RBO 2026-27: The Royal Opera - Tosca</option><option value="117385">Tabby McTat & Stick Man Toddler Cinema</option><option value="100429">The Cat In The Hat</option><option value="105537">The Hunger Games: Sunrise On The Reaping</option><option value="117427">THIS SYMPHONY MAY CONTAIN HOPE.</option><option value="114409">Whispers In The Woods (French with English Subtitles)</option>						</select>
+					</div>
+				</div>
+				
+				<div class="custom-input">
+					<span class="fa fa-calendar"></span>
+					<span>DATE</span>
+					<div class="mini_select">
+						<span>Select a film first</span>
+						<select name="date">
+							<option value="">Select a film first</option>
+						</select>
+					</div>
+				</div>
+				
+				<script>
+					
+					/*function isScrolledIntoView(elem) {
+					    var $elem = $(elem);
+					    var $window = $(window);
+					
+					    var docViewTop = $window.scrollTop();
+					    var docViewBottom = docViewTop + $window.height();
+					
+					    var elemTop = $elem.offset().top;
+					    var elemBottom = elemTop + $elem.height();
+					
+					    return ((elemBottom <= docViewBottom) && (elemTop >= docViewTop));
+					}
+					
+					$(window).scroll(function() {
+						if ($(".quick_book [name='film_code']").find("option").length == 1) {
+							if (isScrolledIntoView($(".quick_book"))) {
+									$(".quick_book [name='cinema_code']").change();
+							}
+						}
+					});
+					*/
+					
+					/*$(".quick_book [name='film_code']").click(function(e) {
+						if ($(this).find("option").length == 1) {
+							e.preventDefault();
+							$(".quick_book [name='cinema_code']").change();
+							$(this).blur();
+						}
+					});*/
+				
+					$(".quick_book select").change(function() {
+						$(this).parent().find("span").html($(this).find("option:selected").text());
+						//$(this).find("option[value='']").remove();
+						
+						var options = {
+							'cinemaCode' : $(".quick_book [name='cinema_code']").val(),
+							'filmCode' : $(".quick_book [name='film_code']").val(),
+							'date' : $(".quick_book [name='date']").val()
+						};
+						
+						// If Cinema Changes
+						if ($(this).attr("name") == "cinema_code") { options.action = 'film_list'; }
+						if ($(this).attr("name") == "film_code") { options.action = 'date_list'; }
+						if ($(this).attr("name") == "date") { options.action = 'times'; }
+						
+						$(".quick_book .listings").html('');
+						
+						$.get( "/ajax_quick_book.php", options , function(results) {
+							
+							if (options.action == 'film_list') {
+								var filmInput = $(".quick_book [name='film_code']");
+								var previousFilm = filmInput.val();
+								filmInput.html(results);
+								if ($(".quick_book [name='film_code'] option[value='"+previousFilm+"']").length > 0) { filmInput.val(previousFilm); }
+								filmInput.change();
+							} else if (options.action == 'date_list') {
+								var dateInput = $(".quick_book [name='date']");
+								var previousTime = dateInput.val();
+								dateInput.html(results);
+								if ($(".quick_book [name='date'] option[value='"+previousTime+"']").length > 0) { dateInput.val(previousTime); }
+								dateInput.change();
+							} else if (options.action == 'times') {
+								$(".quick_book .listings").html(results);
+							}
+							
+						});
+						
+					});
+					
+				</script>
+				
+				<div class="barcode">
+					<div class="a"></div>
+					<div class="a"></div>
+					<div class="b"></div>
+					<div class="c"></div>
+					<div class="a"></div>
+					<div class="d"></div>
+					<div class="a"></div>
+					<div class="a"></div>
+					<div class="e"></div>
+					<div class="a"></div>
+					<div class="a"></div>
+					<div class="b"></div>
+					<div class="a"></div>
+					<div class="c"></div>
+					<div class="a"></div>
+					<div class="d"></div>
+					<div class="a"></div>
+					<div class="e"></div>
+					<div class="c"></div>
+					<div class="b"></div>
+					<div class="a"></div>
+					<div class="a"></div>
+				</div>
+				
+			</div>
+			<div class="tab">
+				<div class="top_dot"></div>
+				<div class="bottom_dot"></div>
+				<h4>Film Times</h4>
+				<div class="listings">
+					
+				</div>
+				<div class="prompt">click to book</div>
+			</div>
+		</div>
+	</div>
+	<div class="panel">
+		<a href="/onscreen" class="box mag">
+			<h4>Checkout the latest copy of our official magazine which is crammed full of our latest promotions, the latest releases, upcoming previews, competitions and loads more...</h4>
+			<img src="/images/onscreen_mags.png" class="onscreen_mags" />
+			<img src="/images/onscreen_logo_shadow.png" class="onscreen" />
+		</a>
+	</div>
+</div>
+				
+				<div class="sidebar_place_bottom"></div>
+								
+			</div><!--.page_content-->
+			
+			<div class="clear"></div>
+			
+			<div class="footer">
+			
+				<div class="action_cards">
+					<a href="/childrens-parties" class="card parties"><span>Children<br />Parties</span><img src="/images/icons/footer_gary_wizard_blue.png" /></a>
+					<a href="/offers/movie-magic-card" class="card moviemagic"><span>Movie<br />Magic Card</span><img src="/images/icons/footer_projector.png" /></a>
+					<a href="/cinema-information" class="card facilities"><span>Cinema<br />Facilities</span><img src="/images/icons/footer_food.png" /></a>
+					<a href="/private-hire" class="card hire"><span>Private<br />Hire</span><img src="/images/icons/footer_cinema.png" /></a>
+					<a href="/gift-cards" class="card giftcard"><span>Buy Gift<br />Cards</span><img src="/images/icons/footer_cards.png" /></a>
+					<div class="clear_left"></div>
+				</div>
+				
+				<div class="bottom_container">
+					<div class="bottom_advert"><div id='div-gpt-ad-1688578244802-0' style='min-width: 300px; min-height: 50px;'>
+  <script>
+    googletag.cmd.push(function() { googletag.display('div-gpt-ad-1688578244802-0'); });
+  </script>
+</div>
+</div>
+					<div class="copyright">
+						
+						<div class="social_icons">
+							<a href="https://twitter.com/merlincinemas" target="_blank"><img src="/images/icons/footer_twitter.png" /></a>
+							<a href="https://www.facebook.com/merlincinemas" target="_blank"><img src="/images/icons/footer_facebook.png" /></a>
+							<a href="https://www.instagram.com/merlin_cinemas/" target="_blank"><img src="/images/icons/footer_instagram.png" /></a>
+						</div>
+						
+						&copy; 2026 Merlin Cinemas Ltd | <a href="/terms">T&Cs</a> | <a href="/privacy">Privacy Policy</a> | <a href="#" class="changecookieprefs">Update Cookie Preferences</a><br />Developed by <a href="https://www.steerment.com/">Steerment Ltd</a> | Icons by <a href="https://www.icons8.com">icons8</a>
+					</div>
+					<div class="clear"></div>
+				</div>
+				
+			</div>
+			
+		</div><!--.whitebg-->
+		
+		<script>
+			
+			var lazyLoad = $('.lazy').lazy({ chainable: false, visibleOnly: true });
+			
+			$(document).ready(function() {
+			
+				// Initialise the banner
+				iniBanner();
+				
+				// Initialise Film Card Clicks
+				iniFilmCards();
+				
+								
+								
+				
+				
+				
+				
+				
+				
+				// Responsive Following Menus
+				var mainNavPos = $(".main_navigation").position().top;
+				var mobileNavPos = 100;
+				
+				$(window).scroll(function() {
+					var scrollTop = $(window).scrollTop();
+					if ((scrollTop >= mainNavPos && $(".main_navigation").is(":visible")) || (scrollTop >= mobileNavPos && $(".responsive_navigation").is(":visible"))) {
+						$("body").addClass("sticky_navigation");
+					} else {
+						$("body").removeClass("sticky_navigation");
+					}
+				});
+				
+				$(window).resize(function() {
+					$("body").removeClass("sticky_navigation");
+					mainNavPos = $(".main_navigation").position().top;
+					
+					if ($(window).width() <= 620 && !$(".side_bar").hasClass("moved")) {
+						$(".side_bar").addClass("moved").insertAfter(".sidebar_place_bottom");
+						
+						$(".sidebar_place_top").after('<div class="side_bar fake"></div>');
+						$(".side_bar [data-position='Top']").each(function() {
+							$(this).hide().clone().appendTo(".side_bar.fake").show();
+						});
+						
+					} else if ($(".side_bar").hasClass("moved") && $(window).width() > 620) {
+						$(".side_bar").removeClass("moved").insertAfter(".sidebar_place_top");
+						
+						$(".side_bar.fake").remove();
+						$(".side_bar [data-position]").show();
+					}
+				});
+				$(window).resize();
+				
+				// Internal Slideshow
+				function slide_internal_ads() {
+					if ($(".internal_ads").hasClass("pause")) { return false; }
+					var ad_slides = $(".internal_ads .slide_cover").length;
+					var c_ad = $(".internal_ads").attr("data-showad");
+					var top_pos = parseInt($(".internal_ads").height()) * (c_ad - 1);
+					var animate_top = '-webkit-transform: translate3d(0px, -'+top_pos+'px, 0);transform: translate3d(0px, -'+top_pos+'px, 0);';
+					c_ad++;
+					if (c_ad > $(".internal_ads .slide_cover").length) { c_ad = 1; }
+					$(".internal_ads").attr("data-showad",c_ad).find(".slide_cover").attr("style",animate_top);
+				}
+				$(".internal_ads").mouseenter(function() {
+					$(this).addClass("pause");
+				}).mouseleave(function(){
+					$(this).removeClass("pause");
+				});
+				
+				setInterval(slide_internal_ads, 3000);
+				
+				
+				$(".info_box.icons_key .icons img").click(function() {
+					$(".info_box.icons_key .icons img").removeClass("on");
+					$(this).addClass("on");
+					$(this).parent().parent().find(".text").html($(this).attr("data-keytext"));
+				});
+				
+				$(".show_menu .fa-bars").click(function() {
+					$(".mobile_navigation").addClass("show");
+					$("body").addClass("noscroll");
+				});
+				$(".mobile_navigation").click(function() {
+					$(".mobile_navigation").removeClass("show");
+					$("body").removeClass("noscroll");
+				});
+				
+				$(".show_location .fa-map-marker").click(function(e) {
+					e.stopPropagation();
+					$(".location_navigation").addClass("show");
+					$(".location_navigation .change_location").removeClass("closed");
+					$("body").addClass("noscroll");
+				});
+				$(".location_navigation").click(function() {
+					$(".location_navigation").removeClass("show");
+					$("body").removeClass("noscroll");
+				});
+				
+				/*
+				$(".sandboxed_advert").each(function() {
+					var html = "<body>"+decodeURI($(this).attr("data-src"))+"</body>";
+					$(this).removeAttr("data-src").contents().find('html').html(html);
+				});
+				*/
+
+			});
+		</script>
+		
+		<style>
+	.cookieconsent {
+		position: fixed;
+		bottom: 20px;
+		left: 20px;
+		width: 600px;
+		background: #1B8BCA;
+		color: white;
+		border: 10px solid #025F92;
+		z-index: 1000;
+		
+		max-width: 85%;
+		max-height: 80%;
+		overflow: scroll;
+		
+		display: none;
+	}
+	.cookieconsent h2 {
+		background: white;
+		color: #1B8BCA;
+		padding: 15px 25px;
+	}
+	.cookieconsent p {
+		padding: 15px 25px;
+		margin: 0px;
+	}
+	.cookieconsent .options {
+		float: right;
+	}
+	.cookieconsent a {
+		color: white;
+		font-weight: bold;
+	}
+	.cookieconsent .customise {
+		display: none;	
+	}
+	.cookieconsent .btn {
+		padding: 15px 25px;
+		border-radius: 0px;
+		margin: 0px;
+		cursor: pointer;
+	}
+	.cookieconsent .quick, .cookieconsent .savecookies {
+		background-color: #24AC92;	
+	}
+	.cookieconsent .quick:hover, .cookieconsent .savecookies:hover {
+		background-color: #1c8270;
+	}
+	
+	.cookieconsent .cookie {
+		margin: 10px 25px;
+		padding: 0px 0px 15px;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+		font-size: 12px;
+	}
+	.cookieconsent .cookie.last {
+		border-bottom: 0px;
+	}
+	.cookieconsent .cookie strong {
+		display: block;
+		margin-bottom: 10px;
+		font-size: 16px;
+	}
+	
+	.cookie-attention {
+		background: rgba(0, 0, 0, 0.8);
+		position: fixed;
+		top: 0px;
+		bottom: 0px;
+		left: 0px;
+		right: 0px;
+		z-index: 999;
+		display: none;
+	}
+	
+	
+	
+	
+	
+	.cookieconsent .switch {
+		position: relative;
+		display: inline-block;
+		width: 60px;
+		height: 34px;
+		float: right;
+		
+		width: 40px;
+		height: 24px;
+	}
+	
+	.cookieconsent .switch input { 
+		opacity: 0;
+		width: 0;
+		height: 0;
+	}
+	
+	.cookieconsent .slider {
+		position: absolute;
+		cursor: pointer;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		border-radius: 34px;
+		background-color: #ccc;
+		background-color: #545454;
+		-webkit-transition: .4s;
+		transition: .4s;
+	}
+	
+	.cookieconsent .slider:before {
+		position: absolute;
+		content: "";
+		height: 26px;
+		width: 26px;
+		
+		height: 16px;
+		width: 16px;
+		left: 4px;
+		bottom: 4px;
+		border-radius: 50%;
+		background-color: white;
+		-webkit-transition: .4s;
+		transition: .4s;
+	}
+	
+	.cookieconsent input:checked + .slider {
+		background-color: #2196F3;
+		background-color: #24AC92;
+	}
+	
+	.cookieconsent input:focus + .slider {
+		box-shadow: 0 0 1px #2196F3;
+		box-shadow: 0 0 1px #24AC92;
+	}
+	
+	.cookieconsent input:checked + .slider:before {
+		-webkit-transform: translateX(26px);
+		-ms-transform: translateX(26px);
+		transform: translateX(26px);
+		
+		-webkit-transform: translateX(16px);
+		-ms-transform: translateX(16px);
+		transform: translateX(16px);
+	}
+</style>
+
+<div class="cookie-attention"></div>
+<div class="cookieconsent">
+	<h2>This website uses cookies...</h2>
+	<p>We use cookies to personalise content and ads, to provide social media features and to analyse our traffic. We may also share information about your use of our site with our social media, 
+			advertising and analytics partners who may combine it with other information that you’ve provided to them or that they’ve collected from your use of their services.<br /><br />
+			For more information about this, please read our <a href="/privacy">Privacy Policy</a></p>
+	<div class="start">
+		<div class="options">
+			<div class="btn custom">Cookie Settings</div>
+			<div class="btn quick">Fine by me!</div>
+		</div>
+	</div>
+	<div class="customise">
+		
+		<p class="cookie">
+		<strong>Necessary Cookies</strong>
+		Necessary cookies enable core functionality. The website cannot function properly without these cookies, and can only be disabled by changing your browser preferences.</p>
+		
+		<p class="cookie">
+		<label class="switch"><input type="checkbox" name="analytics" value="1" checked><span class="slider"></span></label>
+		<strong>Analytical Cookies</strong>
+		Analytical cookies help us to improve our website by collecting and reporting information on its usage.</p>
+		
+		<p class="cookie">
+		<label class="switch"><input type="checkbox" name="marketing" value="1"><span class="slider"></span></label>
+		<strong>Marketing Cookies</strong>
+		We use marketing cookies to help us improve the relevancy of advertising campaigns you receive.</p>
+		
+		<p class="cookie last">
+		<label class="switch"><input type="checkbox" name="social" value="1"><span class="slider"></span></label>
+		<strong>Social Sharing Cookies</strong>
+		We sometimes use tools to allow you to interact with social media. These use cookies to personalise and improve your experience.</p>
+		
+		<div class="options">
+			<div class="btn reject">Reject All</div>
+			<div class="btn savecookies">Save Preferences</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	
+	// Check if userCookiePermissions exists, if not delete everything and request permission
+	if (!getCookie("userCookiePermissions")) {
+		deleteAllCookies();
+		$(".cookie-attention").fadeIn(250);
+		$(".cookieconsent").slideDown(250);
+	}
+	
+	$(".cookieconsent .quick").click(function() {
+		$(".cookieconsent").slideUp(250);
+		$(".cookie-attention").fadeOut(250);
+		
+		setCookie('userCookiePermissions','all', 365);
+	});
+	
+	$(".cookieconsent .reject").click(function() {
+		$(".cookieconsent input").prop("checked",false);
+		setTimeout(function() { $(".savecookies").click(); }, 300);
+	});
+	
+	$(".savecookies").click(function() {
+		$(".cookieconsent").slideUp(250);
+		$(".cookie-attention").fadeOut(250);
+		setCookie('userCookiePermissions','custom', 365);
+		$(".cookieconsent [type='checkbox']").each(function() {
+			setCookie('cookiepref-'+$(this).attr("name"),$(this).prop("checked"), 365);
+		});
+	});
+	
+	$(".changecookieprefs").click(function() {
+		$(".cookie-attention").fadeIn(250);
+		$(".cookieconsent").slideDown(250);
+		$(".cookieconsent h2").html("Cookie Settings...")
+		$(".cookieconsent .start").slideUp(250);
+		$(".cookieconsent .customise").slideDown(250);
+		
+		$(".cookieconsent [type='checkbox']").each(function() {
+			$(this).prop("checked",getCookie('cookiepref-'+$(this).attr("name")));
+		});
+		
+		if (getCookie('userCookiePermissions') == "all") {
+			$(".cookieconsent [type='checkbox']").prop("checked", true);
+		}
+		
+	});
+	
+	$(".cookieconsent .custom").click(function() {
+		$(".cookieconsent h2").html("Cookie Settings...")
+		$(".cookieconsent .start").slideUp(250);
+		$(".cookieconsent .customise").slideDown(250);
+	});
+		
+</script>
+
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-RGXN5BM95S"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-RGXN5BM95S');
+</script>
+</body>
+</html>

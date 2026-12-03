@@ -9761,6 +9761,16 @@ services.cinemas.roster.VenueSourcePage$
 services.cinemas.roster.VenueSourcePage$Bilety24Organiser$
 services.cinemas.roster.VenueSourcePage$Bilety24Organiser$$anon$1
 services.cinemas.roster.VenueSourcePage$Filmweb$
+services.cinemas.uk.AdmitOneClient
+services.cinemas.uk.AdmitOneClient$
+services.cinemas.uk.AdmitOneLayout
+services.cinemas.uk.AdmitOneLayout$
+services.cinemas.uk.AdmitOneLayout$FullSchedule$
+services.cinemas.uk.AdmitOneLayout$Panels$
+services.cinemas.uk.AdmitOnePanelsParser
+services.cinemas.uk.AdmitOnePanelsParser$
+services.cinemas.uk.AdmitOneScheduleParser
+services.cinemas.uk.AdmitOneScheduleParser$
 services.cinemas.uk.BfiSouthbankClient
 services.cinemas.uk.BfiSouthbankClient$
 services.cinemas.uk.BfiSouthbankClient$$anon$1
@@ -9837,6 +9847,10 @@ services.cinemas.uk.TicketsolveClient$Slot
 services.cinemas.uk.TicketsolveClient$Slot$
 services.cinemas.uk.UkFeed
 services.cinemas.uk.UkFeed$
+services.cinemas.uk.UkFeed$AdmitOnePanels
+services.cinemas.uk.UkFeed$AdmitOnePanels$
+services.cinemas.uk.UkFeed$AdmitOneSchedule
+services.cinemas.uk.UkFeed$AdmitOneSchedule$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$Chain

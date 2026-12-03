@@ -27,6 +27,10 @@ object UkFeed {
   final case class Odeon(id: String) extends Chain
   /** A Picturehouse cinema, by Vista's cinema id on the chain's one schedule ([[PicturehouseClient]]). */
   final case class Picturehouse(id: String) extends Chain
+  /** An Admit One venue site that prints a panel a day (Arc Cinemas, Movie House), by the page's URL ([[AdmitOneClient]]). */
+  final case class AdmitOnePanels(url: String) extends BoxOffice
+  /** An Admit One venue site that prints a full schedule (Merlin Cinemas), by the page's URL ([[AdmitOneClient]]). */
+  final case class AdmitOneSchedule(url: String) extends BoxOffice
   /** A Savoy Systems box office on the venue's own site. */
   final case class Savoy(dllBase: String) extends BoxOffice
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */
@@ -60,6 +64,8 @@ object UkFeed {
     "everyman"       -> (Everyman(_)),
     "odeon"          -> (Odeon(_)),
     "picturehouse"   -> (Picturehouse(_)),
+    "admitOnePanels"   -> (AdmitOnePanels(_)),
+    "admitOneSchedule" -> (AdmitOneSchedule(_)),
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),

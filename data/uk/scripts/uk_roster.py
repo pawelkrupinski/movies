@@ -32,6 +32,8 @@ PRIMARY_ARGS = {
     "everyman": ("id",),
     "odeon": ("id",),
     "picturehouse": ("id",),
+    "admitOnePanels": ("url",),
+    "admitOneSchedule": ("url",),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),
     "spektrix": ("client", "building?"),

@@ -1,0 +1,2854 @@
+<!DOCTYPE html>
+<html lang="EN" class="">
+
+<head>  
+  <base href="">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <meta data-a1serv="A1WEB-FE8" />
+  <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/apple-icon-57x57.png">
+  <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/apple-icon-60x60.png">
+  <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/apple-icon-72x72.png">
+  <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/apple-icon-76x76.png">
+  <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/apple-icon-114x114.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/apple-icon-144x144.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/apple-icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/android-icon-192x192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+  <link rel="manifest" href="/assets/icons/manifest.json">
+  <meta name="msapplication-TileColor" content="#ffffff">
+  <meta name="msapplication-TileImage" content="/assets/icons/ms-icon-144x144.png">
+  <meta name="theme-color" content="#ffffff">
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script>
+  var sitecode = 'ARC_ROT';
+  </script>
+  <!-- DatePicker JS  -->
+  <script src="//ajax.googleapis.com/ajax/libs/jquery/1.7.1/jquery.js"></script>
+  <link rel="stylesheet" href="/assets/script/datePicker/lib/themes/default.css">
+  <link rel="stylesheet" href="/assets/script/datePicker/lib/themes/default.date.css">
+  <link rel="stylesheet" href="/assets/script/datePicker/lib/themes/dateOverrites.css">
+  
+    <!-- <meta name="apple-mobile-web-app-title" content="" /> -->
+  
+  <!------------------------------------------------------------------>
+  <meta property="og:title" content="Arc Cinema Rotherham |  Arc Cinema">
+  <meta property="og:description" content="Enjoy the latest films in comfort at Arc Cinemas. With great screens, sound, and snacks, it\'s the perfect place for a night at the movies.">
+  <meta property="og:image" content="https://rotherham.arccinema.co.uk/articleimages/ogDefault.png">
+  <meta name="twitter:title" content="Arc Cinema Rotherham |  Arc Cinema">
+  <meta name="twitter:description" content="Enjoy the latest films in comfort at Arc Cinemas. With great screens, sound, and snacks, it\'s the perfect place for a night at the movies.">
+  <meta name="twitter:image" content="https://rotherham.arccinema.co.uk/articleimages/ogDefault.png">
+  <!------------------------------------------------------------------>
+  
+  <x-head />
+  <title>Home | Arc Cinema Rotheram – Cinema listings, times and online tickets</title>
+  <meta name="desciption" content="">
+  <meta name="keywords" content="">
+  <x-styles />  
+  
+  <link rel="stylesheet" href="/splide/css/splide-core.min.css">
+  <link rel="stylesheet" href="/css/global.css">
+  <link rel="stylesheet" href="/stylesheet.css">
+  <script src="/assets/script/cookiesetter.js"></script>
+
+  
+    <!-- 2024 Ads  -->
+    </head>
+
+<body>
+  <script>
+  var GlobalSiteData = [];
+GlobalSiteData['https://beeston.arccinema.co.uk'] = 'ARC_BEE';GlobalSiteData['https://blackpool.arccinema.co.uk'] = 'ARC_BLA';GlobalSiteData['https://daventry.arccinema.co.uk'] = 'ARC_DAV';GlobalSiteData['https://greatyarmouth.arccinema.co.uk'] = 'ARC_GYA';GlobalSiteData['https://hucknall.arccinema.co.uk'] = 'ARC_HUC';GlobalSiteData['https://lewisham.arccinema.co.uk'] = 'ARC_LEW';GlobalSiteData['https://peterhead.arccinema.co.uk'] = 'ARC_PET';GlobalSiteData['https://preston.arccinema.co.uk'] = 'ARC_PRE';GlobalSiteData['https://rotherham.arccinema.co.uk'] = 'ARC_ROT';</script>
+<header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4 " style="z-index: 25;">
+    <div class="container mx-auto">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 py-4 md:py-3">
+            <div class="flex justify-start items-center">
+                <div class="mr-6">
+                    <a href="https://rotherham.arccinema.co.uk">
+                        <img class="a1-header-logo" src="/assets/images/logo_large.png" alt="Site Logo">
+                    </a>
+                </div>
+                <div class="ml-4 hidden lg:block">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                        <li class="lg:pr-0 xl:pr-8">
+                            <i class="icon-a1-common-location-solid text-white items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                            <select class="cinemaSelect" id="cinemaSelect" onchange="cinemaSelect()">
+                                                                    <option value="https://beeston.arccinema.co.uk" >Beeston</option>
+                                                                    <option value="https://blackpool.arccinema.co.uk" >Blackpool</option>
+                                                                    <option value="https://daventry.arccinema.co.uk" >Daventry</option>
+                                                                    <option value="https://greatyarmouth.arccinema.co.uk" >Great Yarmouth</option>
+                                                                    <option value="https://hucknall.arccinema.co.uk" >Hucknall</option>
+                                                                    <option value="https://lewisham.arccinema.co.uk" >Lewisham</option>
+                                                                    <option value="https://peterhead.arccinema.co.uk" >Peterhead</option>
+                                                                    <option value="https://preston.arccinema.co.uk" >Preston</option>
+                                                                    <option value="https://rotherham.arccinema.co.uk" selected="selected">Rotherham</option>
+                                                            </select>
+                        </li>
+                                            
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Whats On                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Coming Soon</a>
+                                                                                    <a href="/news/20662" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Family</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="">
+                                                                <a href="/news/21957" class="text-sm a1-header-color font-medium" >The A-List</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/cinema-info" class="text-sm a1-header-color font-medium" >Pricing & Info</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="https://rotherham.admit-one.co.uk/refund/" class="text-sm a1-header-color font-medium" >Refund My Booking</a>
+                                                                                    </li>
+                                            </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                                <div class="flex items-center justify-center">
+                    <a class="flex items-center justify-end mr-4 lg:mr-0" href="https://rotherham.admit-one.co.uk/cart/">
+                        <i class="icon icon-a1-common-basket text-white text-2xl"></i>
+                    </a>
+                </div>
+                                <div class="flex-initial">
+                    <div class="flex items-center justify-end lg:hidden">
+                        
+                                                <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                            <i class="icon icon-a1-common-menu-burger"></i>
+                        </span>
+                    </div>
+                    <div class="hidden lg:flex xl:justify-end">
+                                                                            <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 ml-2 flex items-center justify-center" onclick="showSearchModal()">
+                                <i class="icon icon-a1-common-search text-white"></i>
+                            </a>
+                                                                            <!-- <a class="whatsOnButton_header inline-block btn-primary ml-2 font-body text-center text-white text-sm px-5 py-2 font-medium" href="contact">
+                                Get in Touch
+                            </a> -->
+                                                <div class="grid grid-cols-2">
+                            <div>
+                                <a class="whatsOnButton_header inline-block btn-primary !bg-white !text-primary ml-2 font-body text-center text-white text-sm px-5 py-2 font-medium" href="https://rotherham.admit-one.co.uk/register/">
+                                    Register
+                                </a>
+                            </div>
+                            <div>
+                                <a class="whatsOnButton_header inline-block btn-primary ml-2 font-body text-center text-white text-sm px-5 py-2 font-medium" href="https://rotherham.admit-one.co.uk/account/">
+                                    Login
+                                </a>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </div>
+    <div class="block md:hidden  pb-1 md:pb-3">
+            <div class="mb-3 bg-white nx-auto text-center p-1 text-white dark:text-white">                            
+                <i id="cin_loc" class="a1-common2-a1-common-location-solid text-accent items-center justify-center align-middle text-white dark:text-white" style="font-size: 14px; margin-right: 1px;"></i>
+                <select class="cinemaSelectMob text-black mx-auto" id="cinemaSelectMob" onchange="cinemaSelectMob()">
+                                            <option class="bg-white" value="https://beeston.arccinema.co.uk" >Beeston</option>
+                                            <option class="bg-white" value="https://blackpool.arccinema.co.uk" >Blackpool</option>
+                                            <option class="bg-white" value="https://daventry.arccinema.co.uk" >Daventry</option>
+                                            <option class="bg-white" value="https://greatyarmouth.arccinema.co.uk" >Great Yarmouth</option>
+                                            <option class="bg-white" value="https://hucknall.arccinema.co.uk" >Hucknall</option>
+                                            <option class="bg-white" value="https://lewisham.arccinema.co.uk" >Lewisham</option>
+                                            <option class="bg-white" value="https://peterhead.arccinema.co.uk" >Peterhead</option>
+                                            <option class="bg-white" value="https://preston.arccinema.co.uk" >Preston</option>
+                                            <option class="bg-white" value="https://rotherham.arccinema.co.uk" selected="selected">Rotherham</option>
+                                    </select>
+            </div>
+        </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-white fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="flex flex-col h-full">
+        <div class="border-b-2 py-4 px-12">
+            <span id="closeMenu" class="toggleMenu text-secondary mt-1">
+                <i class="icon icon-a1-common-cross text-sm align-bottom mr-2"></i>
+                Menu
+            </span>
+        </div>
+        <div class="flex flex-col flex-grow py-8 px-16">
+            <ul class="list-none test">
+                <li class="mb-8">
+                    <i id="cin_loc" class="a1-common2-a1-common-location-solid text-accent items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                    <select class="cinemaSelectMob" id="cinemaSelectMob" onchange="cinemaSelectMob()">
+                                                    <option value="https://beeston.arccinema.co.uk" >Beeston</option>
+                                                    <option value="https://blackpool.arccinema.co.uk" >Blackpool</option>
+                                                    <option value="https://daventry.arccinema.co.uk" >Daventry</option>
+                                                    <option value="https://greatyarmouth.arccinema.co.uk" >Great Yarmouth</option>
+                                                    <option value="https://hucknall.arccinema.co.uk" >Hucknall</option>
+                                                    <option value="https://lewisham.arccinema.co.uk" >Lewisham</option>
+                                                    <option value="https://peterhead.arccinema.co.uk" >Peterhead</option>
+                                                    <option value="https://preston.arccinema.co.uk" >Preston</option>
+                                                    <option value="https://rotherham.arccinema.co.uk" selected="selected">Rotherham</option>
+                                            </select>
+                </li>
+                                    <li class="mb-8 dropdown">
+                                            <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                                Whats On                                <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                            </a>
+                                            <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                        
+                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Coming Soon</a>
+                                        
+                                    <a href="/news/20662" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Family</a>
+                                                            </div>
+                                    
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="/news/21957" class="text-sm text-secondary font-medium" >The A-List</a>
+                            
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="/cinema-info" class="text-sm text-secondary font-medium" >Pricing & Info</a>
+                            
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="https://rotherham.admit-one.co.uk/refund/" class="text-sm text-secondary font-medium" >Refund My Booking</a>
+                            
+                    </li>
+                          
+            </ul>
+                            <div class="relative bottom-0 mb-8">
+                    <p class="text-sm">Stay connected</p>
+                    <div class="flex justify-start mt-4">
+                                                   <div class="flex items-center w-5 h-5 align-middle mr-2">
+                                <a href="https://www.facebook.com/ArcCinemaRotherham" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-facebook text-accent"></i>
+                                                                    </a>
+                            </div>
+                                                   <div class="flex items-center w-5 h-5 align-middle mr-2">
+                                <a href="https://x.com/ArcCinemaUK" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-twitter text-accent"></i>
+                                                                    </a>
+                            </div>
+                                                   <div class="flex items-center w-5 h-5 align-middle mr-2">
+                                <a href="https://www.instagram.com/thearccinemarotherham/" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-instagram text-accent"></i>
+                                                                    </a>
+                            </div>
+                                                   <div class="flex items-center w-5 h-5 align-middle mr-2">
+                                <a href="https://whatsapp.com/channel/0029VbApR6x8KMqp74e65j2q" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="a1-application2-whatsapp text-accent"></i>
+                                                                    </a>
+                            </div>
+                                                   <div class="flex items-center w-5 h-5 align-middle mr-2">
+                                <a href="https://www.tiktok.com/@arccinema" target="_blank" class="w-5 h-5 text-center">
+                                                                            <svg class="text-accent fill-current" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>TikTok</title><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+                                                                    </a>
+                            </div>
+                                            </div>
+                </div>
+                    </div>
+
+        <div class="sticky bottom-0 pb-4">
+            <div class="grid grid-cols-2">
+                <div class="pl-2 pr-1">
+                    <a class="whatsOnButton_header inline-block btn-primary !bg-white !text-primary font-body text-center text-white text-sm w-full px-5 py-2 font-medium" href="https://rotherham.admit-one.co.uk/register/">
+                        Register
+                    </a>
+                </div>
+                <div class="pl-1 pr-2">
+                    <a class="whatsOnButton_header inline-block btn-primary font-body text-center text-white text-sm w-full px-5 py-2 font-medium" href="https://rotherham.admit-one.co.uk/account/">
+                        Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- START OF SEARCH MODAL -->
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-3"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search.." class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                          <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/114404"> It’s A Wonderful Life - 80th Anniversary</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/104079"> The Muppets Christmas Carol</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110080">Andre Rieu’s 2026 Christmas Concert: Let It Snow</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/106891">Avengers: Doomsday</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115491">Avengers: Doomsday 3D</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117043">BTS WORLD TOUR 'ARIRANG' IN JAKARTA: LIVE VIEWING</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116680">Buddy</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117036">CBeebies Panto 2026: Treasure Island   </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/105717">David</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115515">DOOM AT DAWN: AVENGERS DOOMSDAY WITH BREAKFAST </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/58151">Dune</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/106892">DUNE PART THREE</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/84703">Dune: Part Two</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113257">EBENEZER</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117211">EBENEZER - Tour</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/104070">Elf.</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111053">Exhibition On Screen: Monet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111052">Exhibition On Screen: Renoir & Love</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115265">FESTIVE FUN WITH PEPPA CINEMA EXPERIENCE</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/108826">FOCKER-IN-LAW</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116488">Ghost Soldier</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/108844">HEXED</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/104069">Home Alone [35th Anniversary]</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113217">I Play Rocky</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/84838">Jaws (1975)</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117057">Jingle All the Way (30th Anniversary)  </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/108023">Jumanji 3 </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117421">Many Many Happy Returns (Malayalam)</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116772">National Theatre Live: Hay Fever</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117784">PRZEPIS NA SWIETA (Polish language)</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110366">RBO 2026-27: The Met Opera – La Fanciulla Del West</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110369">RBO 2026-27: The Royal Ballet – Alice’s Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110370">RBO 2026-27: The Royal Ballet – Swan Lake</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110365">RBO 2026-27: The Royal Ballet – The Nutcracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110368">RBO 2026-27: The Royal Opera – Così Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110367">RBO 2026-27: The Royal Opera – Götterdämmerung</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110371">RBO 2026-27: The Royal Opera – Tosca</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116135">Room on the Broom and Tabby McTat</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117422">Spider-Man: (Brand New) Brand New Day</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/100896">The Cat in The Hat </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117054">The Cat In The Hat - 3D</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/102172">The Exorcist (1973) </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/105537">The Hunger Games: Sunrise On The Reaping</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/104082">The Polar Express.</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/108845">Violent Night 2</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116462">You can see everything </a>
+                                </li>
+                                                      </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+    <script>
+        //Modal JS START
+        var modal = document.getElementById("modalSearchBar");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        var search_bar = document.getElementById("searchBarInput");
+        
+        function showSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+            search_bar.focus();
+        }
+
+        function hideSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+            search_bar.blur();
+        }
+        //Modal JS END
+        //SearchBar Functionality START
+        function searchForPerformance() {
+        var input, filter, ul, li, a, i, txtValue, shownCount, listAmount;
+        input = document.getElementById('searchBarInput');
+        filter = input.value.toUpperCase();
+        ul = document.getElementById("performanceList");
+        li = ul.getElementsByTagName('li');
+        a = 0;
+        shownCount = 0;
+        
+        listAmount = 5; // Set this to decide how many show on the search list
+
+        //This is where you set the style of searched Strings
+        boldText = '<span class="font-bold text-primary">' + filter + '</span>';
+
+        // Loop through all list items, and hide those who don't match the search query
+        for (i = 0; i <= li.length; i++) {
+            a = li[i].getElementsByTagName("a")[0];
+
+            txtValue = a.textContent || a.innerText;
+
+            txtValueUpper = txtValue.toUpperCase();
+            newText = txtValueUpper.replace(filter, boldText);
+        
+            if (document.getElementById('searchBarInput').value != "") { // Hide all events when nothing has been entered
+            if ((txtValue.toUpperCase().indexOf(filter) > -1) && (shownCount < listAmount)) { // Limit amount of events shown
+                li[i].style.display = "";
+                a.innerHTML = newText;
+                shownCount++;
+            } else {
+                li[i].style.display = "none";
+            }
+            } else {
+            li[i].style.display = "none";
+            }
+        }
+        }
+        //SearchBar Functionality END
+    </script>
+<!-- END OF SEARCH MODAL -->
+<!-- START OF MODAL -->
+<aside id="modalSitePicker" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+        <div id="modal-overlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+            <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto rounded-xl shadow-lg z-50 overflow-y-auto bg-white" style="max-width:400px">
+                <div id="modal-content" class="modal-content text-center">
+                    <div id="modal-login" class="modal-login modal-body-header py-4 px-6">
+                        <div class="flex flex-col">
+                            <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                                <p id="" class="font-display text-2xl font-bold text-primary">Welcome to <br/> Arc Cinemas</p>
+                            </div>
+                        <div class="flex flex-col my-2">
+                            <p>Chose your local cinema</p>
+                            <div class="input-select flex items-center mt-1 bg-white text-gray-600 placeholder-gray-700 focus:ring-gray-700 ">
+                                <select class="cinemaSelectModal my-2 w-full h-full p-2 bg-white" id="cinemaSelectModal">
+                                    <option id="disabled_input" value="" selected="true" disabled="disabled">Select a Cinema</option>
+                                                                            <option value="https://beeston.arccinema.co.uk" >Beeston</option>
+                                                                            <option value="https://blackpool.arccinema.co.uk" >Blackpool</option>
+                                                                            <option value="https://daventry.arccinema.co.uk" >Daventry</option>
+                                                                            <option value="https://greatyarmouth.arccinema.co.uk" >Great Yarmouth</option>
+                                                                            <option value="https://hucknall.arccinema.co.uk" >Hucknall</option>
+                                                                            <option value="https://lewisham.arccinema.co.uk" >Lewisham</option>
+                                                                            <option value="https://peterhead.arccinema.co.uk" >Peterhead</option>
+                                                                            <option value="https://preston.arccinema.co.uk" >Preston</option>
+                                                                            <option value="https://rotherham.arccinema.co.uk" selected="selected">Rotherham</option>
+                                                                    </select>
+                                <!-- <i class="icon-a1-common-down -ml-6 cursor-pointer pointer-events-none text-gray-600"></i> -->
+                            </div>
+                        </div>
+                        <div class="flex flex-col mb-4">
+                            <span id="cinemaSelectButton" onclick="cinemaSelectModal()" class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</span>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <!-- END OF MODAL -->
+
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+
+<script type="application/javascript">
+    let openMenu = document.getElementById('openMenu');
+    let closeMenu = document.getElementById('closeMenu');
+    document.querySelectorAll('.toggleMenu').forEach(element => {
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            let menuAside = document.getElementById('menuAside');
+            let menuOverlay = document.getElementById('menuOverlay');
+            menuAside.classList.toggle('translate-x-0');
+            menuOverlay.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.dropdown').forEach(element => {
+        element.addEventListener('click', (event) => {
+            if(!event.target.matches('.dropdown-link')) {
+                event.preventDefault();
+                let dropdownContent = element.getElementsByClassName('dropdown-content')[0];
+                let dropdownIcon = element.getElementsByClassName('dropdown-icon')[0];
+                dropdownContent.classList.toggle('hidden');
+                dropdownIcon.classList.toggle('icon-a1-common-down');
+                dropdownIcon.classList.toggle('icon-a1-common-up');
+            }
+        });
+    });
+    window.onclick = (event) => {
+        if (!event.target.matches('.dropdown-selector') && !event.target.matches('.dropdown-content')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(!element.classList.contains('hidden')){
+                    element.classList.add('hidden');
+                }
+            });
+            document.querySelectorAll('.dropdown-icon').forEach(element => {
+                if(!element.classList.contains('icon-a1-common-down')){
+                    element.classList.toggle('icon-a1-common-down');
+                    element.classList.toggle('icon-a1-common-up');
+                }
+            });
+        }
+    };
+    //This allows you to switch sites usign the selcet drop down in the header
+    function cinemaSelect() {
+        var x = document.getElementById("cinemaSelect").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectMob() {
+        var x = document.getElementById("cinemaSelectMob").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectModal() {
+        var x = document.getElementById("cinemaSelectModal").value;
+        var url = x;
+        if (url) {
+            setPersistentCookie('selectSite', url);
+            var siteCode = GlobalSiteData[url];  
+            setPersistentCookie('SITECODE', siteCode);
+            
+            var eventUrl = window.location.pathname;
+            if (eventUrl.includes('eventdetails')) {
+                eventCode = eventUrl.match(/\d+/g);
+                url = x + '/event/' + eventCode[0];
+            }           
+            window.location = url;
+        }
+        return false;
+    } 
+</script>
+<style>
+    #takeoverBanner{
+        z-index: -99;
+    }
+    #homeContainer{
+        padding-top: 10%;
+        z-index: 2;
+    }
+    #takeoverBannerMobileTop,
+    #takeoverBannerMobileBottom{
+        display: none;
+    }
+    @media (max-width: 580px) {
+        #takeoverBanner{
+            background: none !important;
+        }
+        #homeContainer{
+            padding-top: 0%
+        }
+        #takeoverBannerMobileTop,
+        #takeoverBannerMobileBottom{
+            display: block;
+            margin: auto;
+            margin-top: 10px;
+            margin-bottom: 10px;  
+        }
+    }
+</style>
+
+        <div class="bg-secondary text-white ">
+            <div class="container mx-auto px-4 py-3 md:px-2 xl:px-0">
+                                    <div class="flex">
+                        <p class="flex-1 text-center font-bold">JOIN THE A-LIST + SEE EVERYTHING FOR £16.99 /month</p>
+                        <a class="h-0" href="/news/21957">
+                            <p class=""><i class="icon-a1-common-right text-white pl-1 align-middle"></i></p>
+                        </a>
+                    </div>      
+                            </div>
+        </div>
+     
+
+
+    <div id="quickBookPanel" class="hidden md:block block border-b-2 border-primary">
+      <div class="uppercase container mx-auto py-1">
+        <div class="grid grid-cols-1 md:grid-cols-12 place-content-center text-white dark:text-white">
+          <div class="py-2 md:py-0 md:col-span-2 text-center text-black self-center text-md font-bold tracking-wide">
+            QUICK BOOK
+          </div>
+          <div class="md:col-span-3 self-center px-2">
+            <select onChange="movieSelect('date', this.value)" id="movieSelect_event" class="border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" data-allowClear="false" data-width="95%" data-minimumResultsForSearch="-1" data-placeholder="">
+              <option value="0"> - MOVIE - </option>
+              <option value="114404"> It’s A Wonderful Life - 80th Anniversary</option><option value="104079"> The Muppets Christmas Carol</option><option value="110080">Andre Rieu’s 2026 Christmas Concert: Let It Snow</option><option value="106891">Avengers: Doomsday</option><option value="115491">Avengers: Doomsday 3D</option><option value="117043">BTS WORLD TOUR 'ARIRANG' IN JAKARTA: LIVE VIEWING</option><option value="116680">Buddy</option><option value="117036">CBeebies Panto 2026: Treasure Island   </option><option value="105717">David</option><option value="115515">DOOM AT DAWN: AVENGERS DOOMSDAY WITH BREAKFAST </option><option value="58151">Dune</option><option value="106892">DUNE PART THREE</option><option value="84703">Dune: Part Two</option><option value="113257">EBENEZER</option><option value="117211">EBENEZER - Tour</option><option value="104070">Elf.</option><option value="111053">Exhibition On Screen: Monet</option><option value="111052">Exhibition On Screen: Renoir & Love</option><option value="115265">FESTIVE FUN WITH PEPPA CINEMA EXPERIENCE</option><option value="108826">FOCKER-IN-LAW</option><option value="116488">Ghost Soldier</option><option value="108844">HEXED</option><option value="104069">Home Alone [35th Anniversary]</option><option value="113217">I Play Rocky</option><option value="84838">Jaws (1975)</option><option value="117057">Jingle All the Way (30th Anniversary)  </option><option value="108023">Jumanji 3 </option><option value="117421">Many Many Happy Returns (Malayalam)</option><option value="116772">National Theatre Live: Hay Fever</option><option value="117784">PRZEPIS NA SWIETA (Polish language)</option><option value="110366">RBO 2026-27: The Met Opera – La Fanciulla Del West</option><option value="110369">RBO 2026-27: The Royal Ballet – Alice’s Adventures In Wonderland</option><option value="110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</option><option value="110370">RBO 2026-27: The Royal Ballet – Swan Lake</option><option value="110365">RBO 2026-27: The Royal Ballet – The Nutcracker</option><option value="110368">RBO 2026-27: The Royal Opera – Così Fan Tutte</option><option value="110367">RBO 2026-27: The Royal Opera – Götterdämmerung</option><option value="110371">RBO 2026-27: The Royal Opera – Tosca</option><option value="116135">Room on the Broom and Tabby McTat</option><option value="117422">Spider-Man: (Brand New) Brand New Day</option><option value="100896">The Cat in The Hat </option><option value="117054">The Cat In The Hat - 3D</option><option value="102172">The Exorcist (1973) </option><option value="105537">The Hunger Games: Sunrise On The Reaping</option><option value="104082">The Polar Express.</option><option value="108845">Violent Night 2</option><option value="116462">You can see everything </option>            </select>
+          </div>
+          <div class="md:col-span-3 self-center px-2 py-2">
+            <select onChange="movieSelect('time', this.value)" id="movieSelect_date" class="border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" data-allowClear="false" data-width="95%" data-minimumResultsForSearch="-1" data-placeholder="" disabled>
+              <option value="0"> - DATE - </option>
+            </select>
+          </div>
+          <div class="md:col-span-3 self-center px-2">
+            <select onChange="movieSelect('final', this.value)" id="movieSelect_time" class="border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" data-allowClear="false" data-width="95%" data-minimumResultsForSearch="-1" data-placeholder="" disabled>
+              <option value="0"> - TIME - </option>
+            </select>
+          </div>
+          <div class="md:col-span-1 self-center">
+            <div class="px-5 py-3 md:py-1 md:px-0">
+              <button id="quickbookButton" onClick="quickBookContinue();return false;" href="#" class="w-full inline-block btn-primary font-body font-semibold text-center text-white text-sm px-3 py-3">Book</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="quickBookToggleArea" class="sticky bottom-0 bg-white dark:bg-accent md:hidden">
+        <div class="px-5 py-3">
+            <button class="w-full inline-block btn-primary font-body font-semibold text-center text-white text-sm px-3 py-3" id="quickBookToggle">
+                Quick Book
+            </button>
+        </div>
+    </div>
+
+    <script>  
+      $(document).ready(function(){
+        $("#movieSelect_event").val(0);
+        $("#movieSelect_date").val(0);
+        $("#movieSelect_time").val(0);
+      });
+
+      $(document).ready(function(){
+        $("#quickBookToggle").click(function(){
+          $("#quickBookPanel").slideToggle();
+          $("#quickBookToggleArea").slideToggle();
+        });
+      });
+    </script>
+
+    <script>
+    var selectedPerformance = null;
+    function movieSelect(stage, value) {
+      if(typeof stage === "undefined") return false;
+      if(typeof value === "undefined") return false;
+      var validStages = ['final', 'date', 'time'];
+      if(validStages.indexOf(stage) < 0) return false;
+      
+      var targetElement = $("#movieSelect_" + stage);
+      if($(targetElement).length) {
+        targetElement.html('<option disabled selected> - LOADING - </option>');
+        targetElement.prop('disabled', true);
+        $.post('/include/quickbookdata.php', {'stage': stage, 'data': value, 'sitecode': sitecode}, function() {
+        }).done(function(data) {
+          var eventData = JSON.parse(data);
+          var subData   = eventData.data;
+          var newHTML   = '<option> - ' + stage.toUpperCase() + ' - </option>';
+          if(eventData.error == null) {
+            for(i=0;i<subData.length;i++) {
+              if(i == 0) {
+                targetElement.html('<option> - LOADING - </option>');
+              }
+              var option = subData[i];
+              var optionParts = option.split('[VALUE]');
+              if(optionParts.length > 1) {
+                newHTML += '<option value="' + optionParts[0] + '">' + optionParts[1] + '</option>';
+              } else {
+                newHTML += '<option value="' + option + '">' + option + '</option>';
+              }
+            }
+            targetElement.html(newHTML);
+            targetElement.prop('disabled', false);
+          } else {
+            newHTML += '<option value="0"> - ' + stage.toUpperCase() + ' - </option>';
+            targetElement.html(newHTML);
+          }
+        });
+        selectedPerformance = null;
+      } else {
+        selectedPerformance = value;
+      }
+    }
+    
+    function quickBookContinue() {
+      if(selectedPerformance != null) {
+        // document.getElementById('quickbookButton').prop('disabled', false);
+        window.location.href = 'https://rotherham.admit-one.co.uk/seats/?perfCode=' + selectedPerformance; // BE SURE TO SEND TO THE RIGHT BOOKING ENGINE START PAGE (SEATS/TICKETS/ETC) - HMW
+        return true;
+      }
+      return false;
+    }
+    
+    $("#movieSelect_event").on('change', function() {
+      $("#movieSelect_date").html('<option> - DATE - </option>');
+      $("#movieSelect_time").html('<option> - TIME - </option>');
+    });
+    </script>
+          
+      <div class="bg-white md:bg-black pb-4 md:pb-0">   
+      <div class="hidden md:block">
+          
+<style>
+    .overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to top, rgba(0, 0, 5, 0.9) 0%, rgba(0, 0, 10, 0.7) 15%, transparent 60%);
+  z-index: 9;
+}
+    </style>
+
+<div id="splideBannerFull" class="splide z-20">
+    <div class="splide__track">
+        <div class="splide__list">
+            
+                                <div class="splide__slide ">
+                                                    <div class="left-blur" style="    height: 100%;width: 50%;position: absolute;z-index: -3;top:0;left:0;">
+                                <div  data-imageWidth="1294" style="width:100%;height:100%;background-image:url('/articleimages/The A-List/NEWUK_A-List_WebBanner.jpg');background-position: center;background-repeat: no-repeat;filter: blur(8px);-webkit-filter: blur(8px);opacity:0.5;transform: scale(1.1);">&nbsp;</div>
+                            </div>
+                                                <div data-imageWidth="1294" class="splide__slide__container inset-0   lg:container mx-auto">
+                                                            <img src="/articleimages/The A-List/NEWUK_A-List_WebBanner.jpg">
+                                                    </div>
+
+                        <div class="overlay"></div>
+
+                        <div class="p-splide__content absolute inset-0 from-gray-900   lg:container mx-auto z-10">
+                            <div class="absolute bottom-8 md:bottom-16 whitespace-normal max-w-max pl-4 md:pl-10 banner_text_width">
+                                <h1 class="text-white full_banner_title title-drop-shadow">JOIN THE A-LIST</h1>
+                                <p class="text-white mb-2 title-drop-shadow">
+                                                                    </p>
+                                <a class="text-white text-xs whatsOnButton_header inline-block  font-body text-center text-white text-sm px-5 py-2 mt-2 font-medium" href="/news/21957">
+                                    Learn More
+                                </a>
+                            </div>
+                        </div>
+                                                    <div class="right-blur" style="    height: 100%;width: 50%;position: absolute;z-index: -3; right:0; top:0;">
+                                <div style="width:100%;height:100%;background-image:url('/articleimages/The A-List/NEWUK_A-List_WebBanner.jpg');background-position:center;background-repeat: no-repeat;filter:blur(8px);-webkit-filter: blur(8px);opacity:0.5;transform: scale(1.1);">&nbsp;</div>
+                            </div>
+                                            </div>
+                                                </div>
+    </div>
+</div>
+
+<script type="application/javascript">
+    document.addEventListener("DOMContentLoaded", function() {
+        let bannersFull = new Splide('#splideBannerFull');        
+        var options = {        
+            autoplay   : true,
+            width      : '100%',
+            height     : '50vh',
+            cover      : true,
+            arrows     : 'slider',
+            type       : 'fade',
+            rewind     : 'true',
+            speed : '500',
+            arrowPath  : 'M0,18.53h32.97L22.66,7.28l2.81-2.58L40,20.48L25.31,36.42l-2.81-2.58l10.39-11.41H0V18.53z',
+            pagination : 'slider',
+            classes    : {
+                arrows      : 'splide__arrows splide__splideBanner',
+                arrow       : 'splide__arrow splide__splideBanner',
+                pagination  : 'splide__pagination splide__splideBanner',
+                page        : 'splide__pagination__page splide__splideBanner'
+            }
+        };
+        bannersFull.options = options;
+        bannersFull.mount();
+    });
+</script>
+                    
+      </div>
+      <div class="block md:hidden container mx-auto pb-4 md:pt-2">
+      <style>
+    .mobile_image{
+        background-size: cover !important;
+        width: 100% !important;
+    }
+</style>
+<div id="splideBannerFullMobile" class="splide z-20">
+    <div class="splide__track roundedImage">
+        <div class="splide__list">
+                                <div class="splide__slide">
+                        <div class="splide__slide__container inset-0 mobile_image">
+                                                            <img src="/articleimages/The A-List/NEWUK_A-List_WebBanner.jpg">
+                                                    </div>
+                        <div class="splide__content mt-4">
+                            <div class="whitespace-normal max-w-max pl-4 md:pl-10">
+                                <h1 class="text-accent dark:text-white full_banner_title" style="font-weight: 600;">JOIN THE A-LIST</h1>
+                                <p class="text-gray-500 dark:text-white mb-2">
+                                                                    </p>
+                                <a class="text-primary font-semibold inline-block  font-body text-center text-white px-1 py-1 mt-1" href="/news/21957">
+                                    Learn More <i class="icon-a1-common-right text-primary align-middle"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                                                </div>
+    </div>
+</div>
+<script type="application/javascript">
+    document.addEventListener("DOMContentLoaded", function() {
+        let bannersFull = new Splide('#splideBannerFullMobile');        
+        var options = {        
+            autoplay   : true,
+            width      : '100%',
+            height     : '350px',
+            cover      : true,
+            arrows     : 'slider',
+            type       : 'loop',
+            arrowPath  : 'M0,18.53h32.97L22.66,7.28l2.81-2.58L40,20.48L25.31,36.42l-2.81-2.58l10.39-11.41H0V18.53z',
+            pagination : 'slider',
+            classes    : {
+                arrows      : 'splide__arrows splide__splideBanner',
+                arrow       : 'splide__arrow splide__splideBanner',
+                pagination  : 'splide__pagination splide__splideBanner',
+                page        : 'splide__pagination__page splide__splideBanner'
+            },
+            breakpoints: {
+                500: {
+                    height     : '500px',
+                },
+                480: {
+                    height     : '480px',
+                },
+                390: {
+                    height     : '390px',
+                },
+		    },
+        };
+        bannersFull.options = options;
+        bannersFull.mount();
+    });
+</script>
+            
+      </div>
+  </div>
+ 
+    
+        
+    
+    <div class="bg-white dark:bg-gray-700">
+<div class="container mx-auto px-6 py-6 md:px-4 ">
+    <div class="flex justify-between items-center">
+        <h1 class="text-accent text-xl dark:text-white leading-tight">What's On</h1>
+        <a href="/whatson/all" class="text-primary font-semibold">
+            View All
+            <i class="icon-a1-common-right text-primary align-middle"></i>
+        </a>
+    </div>
+</div> 
+</div>
+
+
+
+<style>
+  @media (max-width: 768px) {
+      #scheduleTabs div:not(:nth-child(1)):not(:nth-child(2)):not(:last-child) {
+          display: none;
+      }
+  }
+</style>
+
+<div class="">
+  <div class="bg-gray-100 dark:bg-accent" style="height:55px;overflow:hidden;">
+    <div class="container mx-auto">
+      <div id="scheduleTabs" class="grid grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-1 md:gap-4 overflow-hidden">
+                        <div class="col-span-1 w-full">
+                  <button data-target="1796256000" data-date="03 December" data-picka="03/12/2026"
+                    class="tab w-full text-gray-600 dark:text-gray-100 whitespace-nowrap px-1 py-4 md:px-6 block focus:outline-none relative font-bold activeScheduleItem">
+                    Today
+                  </button>
+                </div>
+                              <div class="col-span-1 w-full">
+                  <button data-target="1796342400" data-date="04 December" data-picka="04/12/2026"
+                    class="tab w-full text-gray-600 dark:text-gray-100 whitespace-nowrap px-1 py-4 md:px-6 block focus:outline-none ">
+                    Tomorrow 
+                  </button>
+                </div>
+               
+                <div class="block col-span-1 w-full">
+                  <button data-target="1796428800" data-date="05 December" data-picka="05/12/2026"
+                    class="tab w-full text-gray-600 dark:text-gray-100 whitespace-nowrap px-1 py-4 md:px-6 block focus:outline-none ">
+                    Sat 05 Dec                  </button>
+                </div>
+               
+                <div class="block col-span-1 w-full">
+                  <button data-target="1796515200" data-date="06 December" data-picka="06/12/2026"
+                    class="tab w-full text-gray-600 dark:text-gray-100 whitespace-nowrap px-1 py-4 md:px-6 block focus:outline-none ">
+                    Sun 06 Dec                  </button>
+                </div>
+               
+                <div class="block col-span-1 w-full">
+                  <button data-target="1796601600" data-date="07 December" data-picka="07/12/2026"
+                    class="tab w-full text-gray-600 dark:text-gray-100 whitespace-nowrap px-1 py-4 md:px-6 block focus:outline-none ">
+                    Mon 07 Dec                  </button>
+                </div>
+              
+        
+        <!-- Placeholder for the empty space at the end -->
+        <div class="col-span-2 md:col-span-1">
+          <div id="date_top_container">
+            <div class="date_top_half"  style="width:100%">
+              <label for="datepicker" style="width:100%">
+                <div id="chooseDate_button" style="float:none;width:100%">
+                  <p style="display: inline-block;vertical-align: middle;">Choose Date</p>
+                  <i id="calenderIcon" class="icon-a1-common-calendar" style="color:#ffffff;display:inline-block;font-size: 20px;vertical-align: middle;"></i>
+                </div>
+              </label>
+              <!--HERE-->
+              <section class="section">
+                <form>
+                  <fieldset>
+                    <input id="datepicker" class="datepicker" name="datepicker" type="text" autofocus value=""
+                      data-value="" hidden>
+                  </fieldset>
+                </form>
+              </section>
+            </div>
+            <div class="date_bottom_half left a1-none a1-inlineBlock-md"></div>
+            <div class="date_bottom_half right">
+              <div id="datePickerContainer" clas="!w-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bg-white dark:bg-gray-700">
+  <div id="panels" class="container mx-auto pt-6 md:px-4">
+        <h2 id="selectedDateDisplay" class="text-primary text-xl px-2 md:px-0">
+      03 December    </h2>
+  </div>
+</div>
+
+    
+    <div class="bg-white dark:bg-gray-700">
+        <div id="panels" class="container mx-auto px-4 md:px-4">
+                            <div id="panel_1796256000" class="panel-0 whatson_panel tab-content divide-y block">
+                                    <div class="grid grid-cols-none md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/116680_0.jpg" alt="Buddy">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/116680">Buddy</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">117 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('az5AtqmjovCOOmxb')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/116680" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34451" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:50 - <small>22:47</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/113257_0.jpg" alt="EBENEZER">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/113257">EBENEZER</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">140 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('A7lyvgnDuDE')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/113257" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34463" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:00 - <small>20:20</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34462" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:35 - <small>22:55</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/108826_0.jpg" alt="FOCKER-IN-LAW">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/108826">FOCKER-IN-LAW</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">126 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/108826" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34442" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        17:20 - <small>19:26</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34439" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        19:45 - <small>21:51</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/116488_0.jpg" alt="Ghost Soldier">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/116488">Ghost Soldier</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('UKaWzMf9Ybc')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/116488" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34448" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:35 - <small>20:24</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/108844_0.jpg" alt="HEXED">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/108844">HEXED</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">130 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('UetJsZsuuaw')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/108844" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34458" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        17:05 - <small>19:15</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34456" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:10 - <small>20:20</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34461" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        19:30 - <small>21:40</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/113217_0.jpg" alt="I Play Rocky">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/113217">I Play Rocky</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">148 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('V_g_Ut0jO-0')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/113217" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34455" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:35 - <small>23:03</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/84838_0.jpg" alt="Jaws (1975)">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/84838">Jaws (1975)</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">144 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('WKuZJjPSLXQ&t=5s')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/84838" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34449" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:40 - <small>23:04</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105537_0.jpg" alt="The Hunger Games: Sunrise On The Reaping">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/105537">The Hunger Games: Sunrise On The Reaping</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">178 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('MPjxijuBuSo')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/105537" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34445" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        16:45 - <small>19:43</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34443" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:00 - <small>22:58</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/116462_0.jpg" alt="You can see everything ">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/116462">You can see everything </a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">194 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/116462" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34452" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        19:45 - <small>22:59</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel_1796342400" class="panel-1 whatson_panel tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/116680_0.jpg" alt="Buddy">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/116680">Buddy</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">117 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('az5AtqmjovCOOmxb')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/116680" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34496" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:40 - <small>22:37</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/113257_0.jpg" alt="EBENEZER">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/113257">EBENEZER</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">140 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('A7lyvgnDuDE')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/113257" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34502" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        12:25 - <small>14:45</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34489" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:00 - <small>20:20</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34488" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:40 - <small>23:00</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/104070_0.jpg" alt="Elf.">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/104070">Elf.</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">111 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('W4NIrWgRfrA')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/104070" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34591" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        13:25 - <small>15:16</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/115265_0.jpg" alt="FESTIVE FUN WITH PEPPA CINEMA EXPERIENCE">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/115265">FESTIVE FUN WITH PEPPA CINEMA EXPERIENCE</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/Usml.png" alt="U">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">80 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/115265" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34503" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        14:55 - <small>16:15</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/108826_0.jpg" alt="FOCKER-IN-LAW">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/108826">FOCKER-IN-LAW</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">126 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/108826" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34494" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        15:35 - <small>17:41</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34493" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        17:50 - <small>19:56</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34492" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:15 - <small>22:21</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/108844_0.jpg" alt="HEXED">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/108844">HEXED</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">130 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('UetJsZsuuaw')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/108844" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34485" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        12:30 - <small>14:40</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34486" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        15:20 - <small>17:30</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34487" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        17:50 - <small>20:00</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/104069_0.jpg" alt="Home Alone [35th Anniversary]">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/104069">Home Alone [35th Anniversary]</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">122 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('dzdpqRGA1qc')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/104069" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34498" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        16:25 - <small>18:27</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/113217_0.jpg" alt="I Play Rocky">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/113217">I Play Rocky</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">148 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('V_g_Ut0jO-0')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/113217" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34499" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:10 - <small>22:38</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/117421_0.jpg" alt="Many Many Happy Returns (Malayalam)">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/117421">Many Many Happy Returns (Malayalam)</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">176 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('LNr2Tu9De10')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/117421" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34500" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:20 - <small>23:16</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/117784.jpg" alt="PRZEPIS NA SWIETA (Polish language)">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/117784">PRZEPIS NA SWIETA (Polish language)</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">120 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/117784" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34501" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:40 - <small>20:40</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/117422_0.jpg" alt="Spider-Man: (Brand New) Brand New Day">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/117422">Spider-Man: (Brand New) Brand New Day</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">172 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('62bIsvRcPv0')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/117422" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34504" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        15:00 - <small>17:52</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/100896_0.jpg" alt="The Cat in The Hat ">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/100896">The Cat in The Hat </a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">133 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('Vuv0kqGWjno')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/100896" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=33746" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        13:10 - <small>15:23</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34592" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        15:15 - <small>17:28</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=33748" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        15:40 - <small>17:53</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=33747" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:10 - <small>20:23</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/117054_0.jpg" alt="The Cat In The Hat - 3D">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/117054">The Cat In The Hat - 3D</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">133 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('Vuv0kqGWjno')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/117054" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=33749" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_3D.svg" alt="3D icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        12:45 - <small>14:58</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105537_0.jpg" alt="The Hunger Games: Sunrise On The Reaping">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/105537">The Hunger Games: Sunrise On The Reaping</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">178 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('MPjxijuBuSo')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/105537" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34480" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        13:15 - <small>16:13</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34481" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        16:30 - <small>19:28</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34505" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        16:55 - <small>19:53</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34482" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        19:45 - <small>22:43</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34484" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:30 - <small>23:28</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/108845_0.jpg" alt="Violent Night 2">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/108845">Violent Night 2</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">130 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('a53e4HHnx_s')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/108845" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34495" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_hypersense.svg" alt="Hypersense icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        18:10 - <small>20:20</small>
+                    </span>
+                    </a>
+                                    <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34483" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        20:55 - <small>23:05</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/116462_0.jpg" alt="You can see everything ">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/116462">You can see everything </a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">194 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/116462" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=34497" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                                            </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        13:25 - <small>16:39</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel_1811631600" class="panel-42 whatson_panel tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 grid-container-border">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/110372_0.jpg" alt="RBO 2026-27: The Royal Ballet – Romeo & Juliet">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center  title_min-height">
+            <h2 class="text-accent dark:text-white title_line-clamp">
+                <a href="/event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+            </h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">190 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="/event/110372" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style> 
+
+<div class="grid grid-cols-1 gap-x-2 gap-y-3  sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2"> 
+                        <a class="block btn-perf font-body text-center  perfButton content-center align-middle" href="https://rotherham.admit-one.co.uk/tickets/?perfCode=27490" style="display:inherit;">
+                    <span class=" text-black bg-gray-100 border-primary border-solid border-2">
+                        <img style="height:11px;vertical-align:inherit;" class="inline-block" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_arc-live.svg" alt="Arc Events icon">                    </span>
+                    
+                    <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2">                 
+                        14:00 - <small>17:10</small>
+                    </span>
+                    </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                    </div>
+    </div>
+</div>
+
+<div class="bg-white dark:bg-gray-700 showTimeKey">
+  <div id="panels" class="container mx-auto py-4 md:px-4">
+      <div class="font-display font-bold text-lg pl-4">SYMBOL KEY</div>
+      <hr class="my-2" />
+      <div class="inline-block px-4">
+          <p class="text-accent dark:text-white inline-block">Available</p><span class="keyColor bg-primary inline-block"></span>
+      </div>
+      <div class="inline-block px-4 text-accent dark:text-white">
+      <p class="text-accent dark:text-white inline-block">Sold Out</p><span class="keyColor inline-block bg-secondary soldOutOverride_color"></span>
+      </div>
+      <div class="inline-block border-l border-black">
+        <div class="inline-block px-4 text-accent dark:text-white"><p class="text-accent dark:text-white inline-block">Subtitled&nbsp;&nbsp;&nbsp;</p><span class="inline-block"><img style="height:20px;vertical-align:text-top;" class="inline-block pr-2" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_subtitled.svg" alt=" icon"></span></div><div class="inline-block px-4 text-accent dark:text-white"><p class="text-accent dark:text-white inline-block">No Wheelchair Access&nbsp;&nbsp;&nbsp;</p><span class="inline-block"><img style="height:20px;vertical-align:text-top;" class="inline-block pr-2" style="" src="../assets/perftypeIcons/arc-cinemas_perf-icon-set_wheelchair-none.svg" alt=" icon"></span></div>      </div>
+  </div>
+</div>
+
+<script>
+
+  function setPickerDate(dateStr) {
+    var picker = $input.pickadate('picker');
+    picker.set('select', dateStr, { format: 'dd/mm/yyyy' });
+  }
+
+   window.onload = function() {
+    const tabs = document.getElementById('scheduleTabs').getElementsByClassName('tab');
+    for (let i = 0; i < tabs.length; i++) {
+        tabs[i].addEventListener('click', function() {
+            for (let j = 0; j < tabs.length; j++) {
+                tabs[j].classList.remove('relative', 'font-bold', 'activeScheduleItem');
+            }
+
+            this.classList.add('relative', 'font-bold', 'activeScheduleItem');
+
+            const panels = document.querySelectorAll('div.whatson_panel');
+            panels.forEach(function(panel) {
+                document.getElementById(panel.id).classList.remove("block");
+                document.getElementById(panel.id).classList.add("hidden");
+            });
+
+            let id = this.dataset.target;
+            let dataDate = this.dataset.date;
+            let dataPicka = this.dataset.picka;
+
+            document.getElementById('selectedDateDisplay').innerHTML = dataDate;
+
+
+            setPickerDate(dataPicka);
+
+            if(document.getElementById('panel_' + id) != null) {
+                document.getElementById('panel_' + id).classList.remove("hidden");
+                document.getElementById('panel_' + id).classList.add("block");
+            } else {
+                document.getElementById('panel0').classList.remove("hidden");
+                document.getElementById('panel0').classList.add("block");
+            }
+        });
+    }
+}
+
+</script>
+
+ 
+
+    
+            <div class="bg-white ">
+            <div class="container mx-auto px-6 py-6 md:px-4">
+                <div class="flex justify-between items-center pb-6">
+                    <h1 class="text-accent text-xl dark:text-white leading-tight">Latest News</h1>
+                    <a href="news" class="text-primary font-semibold">
+                        More
+                        <i class="icon-a1-common-right text-primary align-middle"></i>
+                    </a>
+                </div> 
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid-container-border bg-white dark:bg-gray-700 relative">
+            <div class="absolute bg-[#F4A900] !textext-white mx-2 my-2 rounded-lg " style="z-index: 3;">
+            <p class="py-2 px-2 !text-white">Events</p>
+        </div>  
+         
+            <div class="col-span-1 h-180 article_image_con" style="background-image:url('/articleimages/The A-List/pop News All Access NEW .jpg');">
+            <a href="/news/21974">
+                <div class="article_image-cover"></div>
+                <img class="object-contain object-left-top mx-auto" src="/articleimages/The A-List/pop News All Access NEW .jpg" alt="The A-LIST ALL ACCESS">
+            </a>
+        </div>
+        <div class="col-span-1">
+        <div class="grid grid-cols-1 gap-y-3 my-3 px-4">
+            <div class="same-height-div">
+                <span class="text-sm font-secondary text-gray-400">
+                    <i class="icon icon-a1-common-calendar align-middle mr-2"></i>
+                    1 December 2026                </span>
+                <h2 class="text-accent dark:text-white text-xl leading-tight py-2"><a href="/news/21974">The A-LIST ALL ACCESS</a></h2>
+                            </div>
+        </div>
+        <div class="col-span-1 my-2 mx-4  block md:hidden read_more w-100">
+                <div class="flex items-center justify-between">
+                    <a href="/news/21974" class="w-full inline-block btn-primary dark:bg-accent font-body text-center py-3">More</a>
+                </div>
+            </div>
+    </div>
+    <div class="py-5  px-4">
+        <div class="readMoreButton absolute bottom-0">
+            <div class="col-span-1 my-4 hidden md:block read_more">
+                <a href="/news/21974" class="text-primary font-semibold">
+                    More
+                    <i class="icon icon-a1-common-right text-primary text-sm align-middle"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="grid-container-border bg-white dark:bg-gray-700 relative">
+            <div class="absolute bg-[#F4A900] !textext-white mx-2 my-2 rounded-lg " style="z-index: 3;">
+            <p class="py-2 px-2 !text-white">Events</p>
+        </div>  
+         
+            <div class="col-span-1 h-180 article_image_con" style="background-image:url('/articleimages/The A-List/Pop News Alist Main .jpg');">
+            <a href="/news/21975">
+                <div class="article_image-cover"></div>
+                <img class="object-contain object-left-top mx-auto" src="/articleimages/The A-List/Pop News Alist Main .jpg" alt="The A-LIST IS HERE">
+            </a>
+        </div>
+        <div class="col-span-1">
+        <div class="grid grid-cols-1 gap-y-3 my-3 px-4">
+            <div class="same-height-div">
+                <span class="text-sm font-secondary text-gray-400">
+                    <i class="icon icon-a1-common-calendar align-middle mr-2"></i>
+                    30 November 2026                </span>
+                <h2 class="text-accent dark:text-white text-xl leading-tight py-2"><a href="/news/21975">The A-LIST IS HERE</a></h2>
+                            </div>
+        </div>
+        <div class="col-span-1 my-2 mx-4  block md:hidden read_more w-100">
+                <div class="flex items-center justify-between">
+                    <a href="/news/21975" class="w-full inline-block btn-primary dark:bg-accent font-body text-center py-3">More</a>
+                </div>
+            </div>
+    </div>
+    <div class="py-5  px-4">
+        <div class="readMoreButton absolute bottom-0">
+            <div class="col-span-1 my-4 hidden md:block read_more">
+                <a href="/news/21975" class="text-primary font-semibold">
+                    More
+                    <i class="icon icon-a1-common-right text-primary text-sm align-middle"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="grid-container-border bg-white dark:bg-gray-700 relative">
+            <div class="absolute bg-[#F4A900] !textext-white mx-2 my-2 rounded-lg " style="z-index: 3;">
+            <p class="py-2 px-2 !text-white">Events</p>
+        </div>  
+         
+            <div class="col-span-1 h-180 article_image_con" style="background-image:url('/articleimages/The A-List/Pop News Rewards NEW.jpg');">
+            <a href="/news/21977">
+                <div class="article_image-cover"></div>
+                <img class="object-contain object-left-top mx-auto" src="/articleimages/The A-List/Pop News Rewards NEW.jpg" alt="A-LIST REWARDS">
+            </a>
+        </div>
+        <div class="col-span-1">
+        <div class="grid grid-cols-1 gap-y-3 my-3 px-4">
+            <div class="same-height-div">
+                <span class="text-sm font-secondary text-gray-400">
+                    <i class="icon icon-a1-common-calendar align-middle mr-2"></i>
+                    1 December 2026                </span>
+                <h2 class="text-accent dark:text-white text-xl leading-tight py-2"><a href="/news/21977">A-LIST REWARDS</a></h2>
+                            </div>
+        </div>
+        <div class="col-span-1 my-2 mx-4  block md:hidden read_more w-100">
+                <div class="flex items-center justify-between">
+                    <a href="/news/21977" class="w-full inline-block btn-primary dark:bg-accent font-body text-center py-3">More</a>
+                </div>
+            </div>
+    </div>
+    <div class="py-5  px-4">
+        <div class="readMoreButton absolute bottom-0">
+            <div class="col-span-1 my-4 hidden md:block read_more">
+                <a href="/news/21977" class="text-primary font-semibold">
+                    More
+                    <i class="icon icon-a1-common-right text-primary text-sm align-middle"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+                </div>
+            </div>
+        </div>
+            <div class="sticky bottom-0 bg-white dark:bg-accent md:hidden " style="z-index:40;">
+        <div class="px-5 py-3">
+            <a class="w-full inline-block btn-primary font-body font-semibold text-center text-white text-sm px-3 py-3" href="/whatson">
+                What's On
+            </a>
+        </div>
+    </div>
+
+    
+<footer id="a1web-footer" class="bg-accent text-white ">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h4 class="font-display font-bold text-sm uppercase mb-2">Join the conversation</h4>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex !border-white items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.facebook.com/ArcCinemaRotherham" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-facebook text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex !border-white items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://x.com/ArcCinemaUK" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-twitter text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex !border-white items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.instagram.com/thearccinemarotherham/" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-instagram text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex !border-white items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://whatsapp.com/channel/0029VbApR6x8KMqp74e65j2q" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="a1-application2-whatsapp text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex !border-white items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.tiktok.com/@arccinema" target="_blank" class="w-5 h-5 text-center">
+                                                                           <svg class="text-white fill-current" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>TikTok</title><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+                                                                    </a>
+                            </div>
+                                            </div>  
+                                <div class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-6">
+                    <div class="flex flex-col mb-1">
+                        <div class="flex justify-between text-md md:mb-2 mb-1 text-white"><u>The Arc Cinema</u></div><a href="/contact"  class="text-md text-white my-1">Contact Us</a><a href="/news"  class="text-md text-white my-1">Film News</a><a href="/comingsoon"  class="text-md text-white my-1">Coming Soon</a><a href="/gift-cards"  class="text-md text-white my-1">Gift Cards</a><a href="/https://ie.indeed.com/cmp/Arc-Cinema/jobs"  class="text-md text-white my-1">Careers</a><a href="mailto:marketing@arccinema.ie?subject=Enquiry%20%E2%80%93%20The%20Arc%20Cinema%20Marketing%20Department&body=Hello%2C%0D%0A%0D%0AI%E2%80%99d%20like%20to%20get%20in%20touch%20with%20the%20marketing%20team%20at%20The%20Arc%20Cinema%20regarding%20%5Bplease%20briefly%20outline%20your%20enquiry%20here%5D.%0D%0A%0D%0AKind%20regards%2C%0D%0A%5BYour%20Name%5D%0D%0A%5BYour%20Company%20%2F%20Organisation%5D%0D%0A%5BYour%20Contact%20Details%5D" target="_blank" class="text-md text-white my-1">Marketin Enquiry</a></div><div class="flex flex-col mb-1"><div class="flex justify-between text-md md:mb-2 mb-1 text-white"><u>MEMBERSHIP</u></div><a href="/news/21957" target="_blank" class="text-md text-white my-1">Join The A-LIST</a><a href="/news/22024" target="_blank" class="text-md text-white my-1">A-LIST HELP & FAQ</a></div><div class="flex flex-col mb-1"><div class="flex justify-between text-md md:mb-2 mb-1 text-white"><u>Customer Information</u></div><a href="/pricing" target="_blank" class="text-md text-white my-1">Pricing</a><a href="https://www.ceacard.co.uk/apply" target="_blank" class="text-md text-white my-1">CEA Card</a><a href="/cinema-info" target="_blank" class="text-md text-white my-1">Help and FAQs</a><a href="/terms" target="_blank" class="text-md text-white my-1">Terms and Conditions</a><a href="/privacy" target="_blank" class="text-md text-white my-1">Privacy Policy</a><a href="https://www.pco-group.com/de-gb/category/our-products/popcorn/popcorn-ingredients" target="_blank" class="text-md text-white my-1">Allergens and Nutrition</a><a href="/news/20616" target="_blank" class="text-md text-white my-1">Accesibility</a><a href="/news/21044" target="_blank" class="text-md text-white my-1">Private Hire</a></div><div class="flex flex-col mb-1"><div class="flex justify-between text-md md:mb-2 mb-1 text-white"><u>Premium Formats</u></div><a href="/whatson/hypersense" target="_blank" class="text-md text-white my-1">HYPERSENSE</a><a href="/news/21201" target="_blank" class="text-md text-white my-1">RealD 3D</a></div><div class="flex flex-col mb-1"><div class="flex justify-between text-md md:mb-2 mb-1 text-white"><u>Special screening</u></div><a href="/whatson/specialevent1" target="_blank" class="text-md text-white my-1">CHRISTMAS CLASSICS</a><a href="/ /whatson/specialevent3" target="_blank" class="text-md text-white my-1">That 70s Film Fest</a><a href="/whatson/eventcinema" target="_blank" class="text-md text-white my-1">Arc Live! Event Cinema</a><a href="/whatson/worldcinema" target="_blank" class="text-md text-white my-1">World Cinema</a><a href="/whatson/silverscreen" target="_blank" class="text-md text-white my-1">Silver Screen</a><a href="/whatson/parent-baby" target="_blank" class="text-md text-white my-1">Parent & Baby</a><a href="/whatson/sensory" target="_blank" class="text-md text-white my-1">Sensory Friendly</a><a href="/whatson/subtitled" target="_blank" class="text-md text-white my-1">Subtitled</a><a href="/whatson/kidsclub" target="_blank" class="text-md text-white my-1">Kids Club</a></div><div class="flex flex-col mb-1"><a href="/news/20674" target="_blank" class="text-md text-white">The Merch Hub</a><a href="/news/20698" target="_blank" class="text-md text-white">Competitions</a>                    </div>
+                </div>
+            </div>
+            <div class="flex flex-col">
+                <h4 class="font-display font-bold text-sm tracking-tight uppercase mb-4 md:mb-2">Receive our latest releases and offers</h4>
+                                                    <div>
+                        <a href="https://wcms-p-102265-5387d89f.netlify.app/" target="_blank" rel="noopener" id="mc-embedded-subscribe" class="w-full inline-block btn-primary font-body text-center text-white text-sm px-3 py-3 cursor-pointer">Subscribe</a>
+                    </div>
+                            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0">
+        <div class="border-t border-[#5C7787] flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-white mb-2">
+                    &copy; 2026                 </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<script type="application/javascript">
+    let trailerOverlay = document.getElementById('trailerOverlay');
+    let showTrailer = (trailerID) => {
+        let trailerIframe = document.getElementById('trailerIframe');
+        if(window.innerWidth > 375) {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+            trailerIframe.style.marginTop = '50px;';
+        } else if(window.innerWidth > 768) {
+            trailerIframe.style.width = '600px';
+            trailerIframe.style.height = '338px';
+        } else {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+        }
+        trailerIframe.src = 'https://www.youtube.com/embed/' + trailerID;
+        trailerIframe.src += '?autoplay=1';
+        console.log(trailerIframe.style);
+        trailerOverlay.classList.toggle("hidden");
+    }
+    trailerOverlay.addEventListener('click', function(e) {
+        e.preventDefault();
+        trailerIframe.src = '/loading';
+        trailerOverlay.classList.toggle("hidden");
+    });
+
+    //Modal JS START
+    var modal = document.getElementById("modalSitePicker");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        function showModal(){
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+        }
+
+        // model_span.onclick = function() {
+        //     hideModal();
+        // }
+        // window.onclick = function(event) {
+        //     if (event.target == modal) {
+        //     hideModal();
+        //     }
+        // }
+
+        //USE ME --------
+        function hideModal(){
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+        }
+        
+        if(1 == '2'){
+            showModal();
+        }
+    //Modal JS END
+</script>
+
+  <x-scripts />
+  <!--<script src="/assets/script/app.js" type="module"></script>-->
+  <script src="/assets/script/splide.js"></script>
+  <script src="/splide/js/splide.min.js"></script>
+    <script src="/assets\script\cookies.js?v=1796315454"></script>
+  
+
+  <script type="text/javascript">
+  $('#datePickerContainer').hide();
+  </script>
+  <script src="/assets/script/datePicker/lib/picker.js"></script>
+  <script src="/assets/script/datePicker/lib/picker.date.js"></script>
+  <script src="/assets/script/datePicker/lib/legacy.js"></script>
+
+  <script type="text/javascript">
+  var today = new Date();
+  var dd = today.getDate();
+  var mm = today.getMonth() + 1; //January is 0!
+  var yyyy = today.getFullYear();
+  if (dd < 10) {
+    dd = '0' + dd;
+  }
+  if (mm < 10) {
+    mm = '0' + mm;
+  }
+
+  today = dd + '/' + mm + '/' + yyyy;
+
+  var $input = $('.datepicker').pickadate({
+    formatSubmit: 'dd/mm/yyyy',
+    min: 0,
+    max: +365,
+    disable: [ [2026,11,11], [2026,11,14], [2026,11,25], [2027,0,01], [2027,0,02], [2027,0,03], [2027,0,04], [2027,0,05], [2027,0,06], [2027,0,07], [2027,0,08], [2027,0,09], [2027,0,10], [2027,0,11], [2027,0,12], [2027,0,13], [2027,0,15], [2027,0,16], [2027,0,17], [2027,0,18], [2027,0,20], [2027,0,21], [2027,0,22], [2027,0,23], [2027,0,25], [2027,0,27], [2027,0,28], [2027,0,29], [2027,0,30], [2027,0,31], [2027,1,01], [2027,1,02], [2027,1,04], [2027,1,05], [2027,1,06], [2027,1,08], [2027,1,09], [2027,1,10], [2027,1,11], [2027,1,12], [2027,1,13], [2027,1,14], [2027,1,15], [2027,1,16], [2027,1,17], [2027,1,18], [2027,1,19], [2027,1,20], [2027,1,21], [2027,1,22], [2027,1,24], [2027,1,25], [2027,1,26], [2027,1,27], [2027,2,01], [2027,2,02], [2027,2,03], [2027,2,04], [2027,2,05], [2027,2,06], [2027,2,07], [2027,2,08], [2027,2,09], [2027,2,10], [2027,2,11], [2027,2,12], [2027,2,13], [2027,2,14], [2027,2,15], [2027,2,16], [2027,2,17], [2027,2,18], [2027,2,19], [2027,2,20], [2027,2,21], [2027,2,22], [2027,2,24], [2027,2,25], [2027,2,26], [2027,2,27], [2027,2,29], [2027,2,30], [2027,2,31], [2027,3,01], [2027,3,02], [2027,3,03], [2027,3,04], [2027,3,05], [2027,3,06], [2027,3,07], [2027,3,08], [2027,3,09], [2027,3,10], [2027,3,11], [2027,3,12], [2027,3,13], [2027,3,14], [2027,3,15], [2027,3,16], [2027,3,17], [2027,3,18], [2027,3,19], [2027,3,20], [2027,3,21], [2027,3,23], [2027,3,24], [2027,3,26], [2027,3,27], [2027,3,28], [2027,3,29], [2027,3,30], [2027,4,01], [2027,4,02], [2027,4,03], [2027,4,04], [2027,4,06], [2027,4,07], [2027,4,08], [2027,4,10], [2027,4,12], [2027,4,13], [2027,4,14], [2027,4,15], [2027,4,16], [2027,4,17], [2027,4,18], [2027,4,19], [2027,4,20], [2027,4,21], [2027,4,22], [2027,4,23], [2027,4,24], [2027,4,26], [2027,4,27], [2027,4,28], [2027,4,29], [2027,4,31], [2027,5,01], [2027,5,02], [2027,5,03], [2027,5,04], [2027,5,05], [2027,5,06], [2027,5,07], [2027,5,08], [2027,5,09], [2027,5,10], [2027,5,11], [2027,5,12], [2027,5,13], [2027,5,14], [2027,5,15], [2027,5,16], [2027,5,17], [2027,5,18], [2027,5,19], [2027,5,20], [2027,5,21], [2027,5,22], [2027,5,23], [2027,5,24], [2027,5,25], [2027,5,26], [2027,5,27], [2027,5,28], [2027,5,29], [2027,5,30], [2027,6,01], [2027,6,02], [2027,6,03], [2027,6,04], [2027,6,05], [2027,6,06], [2027,6,07], [2027,6,08], [2027,6,09], [2027,6,10], [2027,6,11], [2027,6,12], [2027,6,13], [2027,6,14], [2027,6,15], [2027,6,16], [2027,6,17], [2027,6,18], [2027,6,19], [2027,6,20], [2027,6,21], [2027,6,22], [2027,6,23], [2027,6,24], [2027,6,25], [2027,6,26], [2027,6,27], [2027,6,28], [2027,6,29], [2027,6,30], [2027,6,31], [2027,7,01], [2027,7,02], [2027,7,03], [2027,7,04], [2027,7,05], [2027,7,06], [2027,7,07], [2027,7,08], [2027,7,09], [2027,7,10], [2027,7,11], [2027,7,12], [2027,7,13], [2027,7,14], [2027,7,15], [2027,7,16], [2027,7,17], [2027,7,18], [2027,7,19], [2027,7,20], [2027,7,21], [2027,7,22], [2027,7,23], [2027,7,24], [2027,7,25], [2027,7,26], [2027,7,27], [2027,7,28], [2027,7,29], [2027,7,30], [2027,7,31], [2027,8,01], [2027,8,02], [2027,8,03], [2027,8,04], [2027,8,05], [2027,8,06], [2027,8,07], [2027,8,08], [2027,8,09], [2027,8,10], [2027,8,11], [2027,8,12], [2027,8,13], [2027,8,14], [2027,8,15], [2027,8,16], [2027,8,17], [2027,8,18], [2027,8,19], [2027,8,20], [2027,8,21], [2027,8,22], [2027,8,23], [2027,8,24], [2027,8,25], [2027,8,26], [2027,8,27], [2027,8,28], [2027,8,29], [2027,8,30], [2027,9,01], [2027,9,02], [2027,9,03], [2027,9,04], [2027,9,05], [2027,9,06], [2027,9,07], [2027,9,08], [2027,9,09], [2027,9,10], [2027,9,11], [2027,9,12], [2027,9,13], [2027,9,14], [2027,9,15], [2027,9,16], [2027,9,17], [2027,9,18], [2027,9,19], [2027,9,20], [2027,9,21], [2027,9,22], [2027,9,23], [2027,9,24], [2027,9,25], [2027,9,26], [2027,9,27], [2027,9,28], [2027,9,29], [2027,9,30], [2027,9,31], [2027,10,01], [2027,10,02], [2027,10,03], [2027,10,04], [2027,10,05], [2027,10,06], [2027,10,07], [2027,10,08], [2027,10,09], [2027,10,10], [2027,10,11], [2027,10,12], [2027,10,13], [2027,10,14], [2027,10,15], [2027,10,16], [2027,10,17], [2027,10,18], [2027,10,19], [2027,10,20], [2027,10,21], [2027,10,22], [2027,10,23], [2027,10,24], [2027,10,25], [2027,10,26], [2027,10,27], [2027,10,28], [2027,10,29], [2027,10,30], [2027,11,01], [2027,11,02], [2027,11,03] ],
+    container: '#datePickerContainer',
+    closeOnSelect: true,
+    closeOnClear: false,
+    onRender: function() {
+      var dateElements = $('#datePickerContainer').find('.picker__day');
+      var c = 0;
+      dateElements.each(function(index) {
+        if ($(this).hasClass('picker__day--disabled')) {
+          // Disabled - do nothing or perform some action for disabled days
+        } else {
+          $(this).attr('data-inc-number', c++);
+        }
+      });
+    }
+  });
+
+  var picker = $input.pickadate('picker');
+  </script>
+  <script type="text/javascript">
+  $('.picker__frame').on('click', '.picker__day', function() {
+
+    const tabs = document.getElementById('scheduleTabs').getElementsByClassName('tab');
+    for (let i = 0; i < tabs.length; i++) {
+      for (let j = 0; j < tabs.length; j++) {
+        tabs[j].classList.remove('relative', 'font-bold', 'activeScheduleItem');
+      }
+    }  
+
+    const panels = document.querySelectorAll('div.whatson_panel');
+    panels.forEach(function(panel) {
+      document.getElementById(panel.id).classList.remove("block");
+      document.getElementById(panel.id).classList.add("hidden");
+    });
+
+    //let tabId = this.getAttribute("data-inc-number");
+
+    let timestamp = this.getAttribute("data-pick");
+    const date = new Date(parseInt(timestamp));
+
+    const formattedDate = date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "long"
+    });
+
+    document.getElementById('selectedDateDisplay').innerHTML = formattedDate;
+    
+    // PHP doesnt have the extra zeros?    
+    timestamp = timestamp / 1000;
+
+    for (let i = 0; i < tabs.length; i++) {
+      for (let j = 0; j < tabs.length; j++) {
+        if(tabs[j].dataset.target == timestamp){
+          tabs[j].classList.add('relative', 'font-bold', 'activeScheduleItem');
+        }
+      }
+    }  
+    
+    if (document.getElementById('panel_' + timestamp) != null) {
+      document.getElementById('panel_' + timestamp).classList.remove("hidden");
+      document.getElementById('panel_' + timestamp).classList.add("block");
+    }
+  });
+  </script>
+
+
+  <script>
+  $(document).ready(function() {
+    function updateCalendarPosition() {
+      var buttonRightOffset = $('#chooseDate_button').offset().left + $('#chooseDate_button').outerWidth();
+      var calendarWidth = $('#datePickerContainer').outerWidth();
+      var windowWidth = $(window).width();
+      var calendarRightOffset = (windowWidth - buttonRightOffset) + 400;
+
+      $('#datePickerContainer').css({
+        'position': 'absolute',
+        'right': calendarRightOffset + 'px'
+      });
+    }
+    updateCalendarPosition();
+    $(window).resize(updateCalendarPosition);
+  });
+  </script>
+  
+<img id="siteCodeCookie" src="https://arccinema.co.uk/setcookie/?s=ARC_ROT"/><img id="siteCodeCookie" src="https://www.arccinema.co.uk/setcookie/?s=ARC_ROT"/>  
+
+</body>
+</html>
