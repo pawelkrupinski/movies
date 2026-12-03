@@ -11,7 +11,8 @@
 The command (one argument: a shell line, run through `bash -c`; several: one command, each argument kept whole), run
 from the worktree's root, must FAIL in BEFORE and PASS in AFTER.
   FAIL-BEFORE: yes|no     PASS-AFTER: yes|no     (and the tail of each output)
-Exit 0 only for yes/yes; 1 otherwise; 2 for a usage or setup error, or a run that timed out (no verdict).
+Exit 0 only for yes/yes (the commit's sha is then appended to $KINOWO_FAIL_BEFORE_PROVEN (default ~/.cache/kinowo-fail-before-proven.tsv), which
+scripts/lane-handback-check reads); 1 otherwise; 2 for a usage or setup error, or a run that timed out (no verdict).
 
 TEST-SIDE FILES (the only ones copied into BEFORE): the source and resource directories of the build's TEST
 configurations, *_test.py, *-test.sh, test/resources/**, .claude/**. Which src/ directories are test-side is read
@@ -62,6 +63,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from seams import tool_files  # noqa: E402
 
 PURPOSE = "Proves the commit gate: a test that fails before the change and passes after it"
 USAGE = "usage: scripts/fail-before [<commit>] [--files <glob>]... [--ci | --local] -- <test command...>"
@@ -173,6 +175,23 @@ def sbt_command_of(command: Sequence[str]) -> str:
     if len(args) < 2 or os.path.basename(args[0]) != "sbt-warm" or any(a.startswith("--") for a in args[1:]):
         return ""
     return "; ".join(args[1:])
+
+
+def proven_path(env: Mapping[str, str]) -> str:
+    """The file of commits proven FAIL-BEFORE yes / PASS-AFTER yes (one sha a line): scripts/lane-handback-check reads it."""
+    return env.get("KINOWO_FAIL_BEFORE_PROVEN") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before-proven.tsv")
+
+
+def proven_commits(files: tool_files.Files, path: str) -> Set[str]:
+    try:
+        return set(files.read(path).decode().split())
+    except FileNotFoundError:
+        return set()
+
+
+def record_proven(files: tool_files.Files, path: str, sha: str) -> None:
+    files.make_directories(os.path.dirname(path))
+    files.append(path, f"{sha}\n".encode())
 
 
 def last_lines(path: str, count: int = 15) -> str:
@@ -438,7 +457,10 @@ def prove(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     parent = git.out("rev-parse", "--verify", "-q", f"{sha.strip()}^", quiet=True)
     if parent is None:
         raise Died(f"{options.commit} has no parent")
-    return Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options).run()
+    code = Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options).run()
+    if code == 0:  # yes/yes: kept, for scripts/lane-handback-check
+        record_proven(tool_files.LocalDisk(), proven_path(env), sha.strip())
+    return code
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:

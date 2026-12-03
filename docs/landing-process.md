@@ -51,6 +51,10 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    module's `testUnit` only when you changed shared code, `scripts/run-script-tests --changed origin/main` for any
    script. The landing check runs the rest on CI (ci-runner), and Main the identity area and the integration rows after
    landing -- don't run them twice on the laptop.
+   **Before handing back, run `scripts/lane-handback-check <worktree>`** (a lane's evidence: a recorded fail-before for the newest
+   test commit, an all-country what-if of the final head for identity paths, a unit run newer than HEAD, clean commit rules, no sbt
+   server left); it prints each `MISSING:` piece and exits 1. **Never `git commit --amend` a commit already queued or on origin:**
+   pre-commit's `scripts/hooks/amend-guard` refuses it -- add a new commit.
 7. **Rebase onto origin/main, then land:** `~/bin/agentctl land --until-done > <scratchpad>/land-<lane>-<n>.log 2>&1`
    (Bash `run_in_background=true`). Conflicts in the generated baselines resolve themselves (the queue merges or
    regenerates them): every baseline an `--update` command writes -- coupling, complexity / length / duplication,
