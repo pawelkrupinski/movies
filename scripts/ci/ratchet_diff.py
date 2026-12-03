@@ -5,14 +5,15 @@
 # ones. Read from the committed baselines at each ref (cheap), or, with --measure, the head side from fresh measures
 # of the working tree (an agent may have skipped --update on a fall).
 #
-#   ratchet_diff.py --base A [--head B] [--quality-rows F] [--coupling-rows F] [--js-rows F] [--swift-rows F]
-#                   [--kotlin-rows F] [--nix-rows F] [--terraform-rows F] [--twirl-rows F] [--sync-rows F] [--tsv]
-#       A, B: refs (B defaults to HEAD). --quality-rows / --coupling-rows / --js-rows / --swift-rows / --kotlin-rows: the
-#       head side from those measured rows (quality.QualityReport's rows.tsv, couplingReport's rows.tsv,
-#       js-quality-report's over-limit.tsv, mobile-quality-report's <language>-over-limit.tsv) instead of B's baselines
-#       -- what --measure passes.
+#   ratchet_diff.py --base A [--head B] [--<family>-rows F ...] [--tsv]
+#       A, B: refs (B defaults to HEAD). --<family>-rows: one flag for each family a measure writes rows for (quality,
+#       coupling, js, swift, kotlin, nix, terraform, twirl, sync: scripts/ci/ratchet_specs.py's registry): the head side
+#       from those measured rows (quality.QualityReport's rows.tsv, couplingReport's rows.tsv, js-quality-report's
+#       over-limit.tsv, the mobile and config reports' <language>-over-limit.tsv) instead of B's baselines -- what
+#       --measure passes.
 #
-# The metrics: cognitive, cyclomatic, inner-defs (complexity-baseline.tsv); method-lines, file-lines (length-baseline.tsv);
+# THE METRICS ARE THE REGISTRY'S (scripts/ci/ratchet_specs.py, one `Family` per baseline file: its kinds, how its rows print
+# and follow a move): a ratchet registered there shows here without a line of this file changing. Today: cognitive, cyclomatic, inner-defs (complexity-baseline.tsv); method-lines, file-lines (length-baseline.tsv);
 # copies (duplication-baseline.tsv); mixed (scala-mixed-baseline.tsv); fanout, distance, cycle-edge (coupling-baseline.tsv); the JS/TS ratchet's, each
 # printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, scripts/ci/mobile_quality_ratchet.py);
@@ -41,35 +42,16 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import baseline_ratchet  # noqa: E402
-import config_quality_ratchet  # noqa: E402
 import coupling_ratchet  # noqa: E402
 import js_quality_ratchet  # noqa: E402
-import mobile_quality_ratchet  # noqa: E402
-import quality_ratchet  # noqa: E402
+import ratchet_specs  # noqa: E402
 import tool_git  # noqa: E402
 import trailers  # noqa: E402
 from coupling_rows import parse as scala_rows  # noqa: E402  (the Scala ratchets' integer rows)
 
-COUPLING = coupling_ratchet.BASELINE_PATH
-# metric -> (baseline file, ratchet family); the order the tables print in
-METRICS: List[Tuple[str, str, str]] = [
-    (kind, r.baseline, "quality") for name in ("complexity", "length", "duplication", "mixed")
-    for r in [quality_ratchet.RATCHETS[name]] for kind in r.kinds
-] + [("fanout", COUPLING, "coupling"), ("distance", COUPLING, "coupling"), ("cycle-edge", COUPLING, "coupling")] + [
-    (kind, js_quality_ratchet.BASELINE, "js") for kind in js_quality_ratchet.KINDS if kind != "clone-tokens"
-] + [
-    (kind, mobile_quality_ratchet.BASELINES[language], language) for language in sorted(mobile_quality_ratchet.BASELINES)
-    for kind in mobile_quality_ratchet.KINDS if kind != "clone-tokens"
-] + [
-    (kind, config_quality_ratchet.BASELINES[language], language) for language in sorted(config_quality_ratchet.BASELINES)
-    for kind in config_quality_ratchet.KINDS if kind != "clone-tokens"
-] + [(kind, "test/resources/synchronized-baseline.tsv", "sync") for kind in ("sync-use", "lock-use", "volatile-use", "sleep-use", "thread-new")  # the no-synchronized ratchet's (scripts/ci/nosync_report.py)
-] + [(kind, "test/resources/shell-baseline.tsv", "shell")  # the shell gate's (scripts/design-rules: above this layer)
-     for kind in ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")]
-PREFIXED = ("js", "swift", "kotlin", "nix", "terraform", "twirl", "sync")  # printed `<family> <kind>` (`js cognitive`): apart from the Scala rows of one kind
-PATH_KEYED = ("quality", "swift", "kotlin", "shell", "nix", "terraform", "twirl", "sync")  # rows keyed by source path: a renamed source's move credit
-SCALA = ("quality", "coupling")  # integer rows (scala_rows); the others' are the engine's (baseline_ratchet)
-LIMIT_ZERO = ("copies", "cycle-edge", "sync-use", "lock-use", "volatile-use", "sleep-use", "thread-new")  # every row of these is over the limit (a clone group, a cycle edge)
+# metric -> (baseline file, ratchet family): the registry's (scripts/ci/ratchet_specs.py), in the order the tables print
+METRICS: List[Tuple[str, str, str]] = ratchet_specs.metrics()
+SCALA = tuple(f.name for f in ratchet_specs.FAMILIES if f.scala)  # integer rows (scala_rows); the others' are the engine's (baseline_ratchet)
 
 Row = Tuple[str, str, Optional[int], Optional[int], str]  # metric, key, before, after, mark
 
@@ -115,7 +97,7 @@ MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", "moved
 
 
 def limit_of(rows, metric: str) -> int:
-    if metric in LIMIT_ZERO:
+    if any(metric in f.zero_limit for f in ratchet_specs.FAMILIES):
         return 0
     return coupling_ratchet.of_kind(rows, "limit").get(metric, 0)
 
@@ -123,7 +105,7 @@ def limit_of(rows, metric: str) -> int:
 def _moved_from(metric: str, family: str, key: str, gone: Dict[str, int], moves: RefRenames) -> Optional[str]:
     """The removed key a new `key` is the move of: a renamed source's quality row, a fan-out class of the same simple
     name; none for any other row."""
-    if family in PATH_KEYED:
+    if ratchet_specs.family_named(family).path_keyed:
         return next((old for old in sorted(gone) if baseline_ratchet.moved_key(old, moves) == key), None)
     if metric == "fanout":
         simple = key.rsplit(".", 1)[-1]
@@ -138,7 +120,7 @@ def _added_row(metric: str, family: str, key: str, value: int, gone: Dict[str, i
     if origin is not None:
         was = gone.pop(origin)
         return metric, f"{origin} => {key}", was, value, "rose" if value > was else "moved"
-    measured = family in PATH_KEYED and untouched is not None and untouched.holds(key)
+    measured = ratchet_specs.family_named(family).path_keyed and untouched is not None and untouched.holds(key)
     return metric, key, None, value, "measured" if measured else "new"
 
 
@@ -191,10 +173,10 @@ def _total(metric: str, before: Dict[str, int], after: Dict[str, int], old: Any,
             over(before, limit_of(old, metric)), over(after, limit_of(new, metric)), limit_of(new, metric), marks)
 
 
-def collect(base: str, head: Optional[str], quality_rows: str = "", coupling_rows: str = "", js_rows: str = "",
-            mobile_rows: Optional[Dict[str, str]] = None):
-    """Every changed row, and per metric (rows, sum, over the limit) before and after."""
-    files = {"quality": quality_rows, "coupling": coupling_rows, "js": js_rows, **(mobile_rows or {})}
+def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, str]] = None):
+    """Every changed row, and per metric (rows, sum, over the limit) before and after. `measure_files`: family -> the file
+    of its measured rows ("" or absent for none): the head side read from those instead of `head`'s baselines."""
+    files = measure_files or {}
     head_ref = head if not any(files.values()) else None
     moves, untouched = RefRenames(renames(base, head_ref)), Untouched(base, head_ref)
     measured = _measured_rows(files)
@@ -205,7 +187,7 @@ def collect(base: str, head: Optional[str], quality_rows: str = "", coupling_row
         new = measured.get(family) if family in measured else rows_at(head or "HEAD", baseline, family)
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
-        if family in PREFIXED:
+        if ratchet_specs.family_named(family).prefixed:
             metric = f"{family} {metric}"
             rows = [(metric, *row[1:]) for row in rows]
         changed += rows
@@ -245,23 +227,15 @@ def main(argv: List[str]) -> int:
     parser = argparse.ArgumentParser(description="Every ratchet row changed between two refs (scripts/ratchet-diff).")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="")
-    parser.add_argument("--quality-rows", default="")
-    parser.add_argument("--coupling-rows", default="")
-    parser.add_argument("--js-rows", default="")
-    parser.add_argument("--swift-rows", default="")
-    parser.add_argument("--kotlin-rows", default="")
-    parser.add_argument("--nix-rows", default="")
-    parser.add_argument("--terraform-rows", default="")
-    parser.add_argument("--twirl-rows", default="")
-    parser.add_argument("--sync-rows", default="")
+    for name in ratchet_specs.measured_names():
+        parser.add_argument(f"--{name}-rows", default="")
     parser.add_argument("--tsv", action="store_true")
     args = parser.parse_args(argv)
     try:
         head = args.head or "HEAD"
-        mobile = {"swift": args.swift_rows, "kotlin": args.kotlin_rows, "nix": args.nix_rows, "terraform": args.terraform_rows,
-                  "twirl": args.twirl_rows, "sync": args.sync_rows}
-        changed, totals = collect(args.base, head, args.quality_rows, args.coupling_rows, args.js_rows, mobile)
-        measured = args.quality_rows or args.coupling_rows or args.js_rows or any(mobile.values())
+        files = {name: getattr(args, f"{name.replace('-', '_')}_rows") for name in ratchet_specs.measured_names()}
+        changed, totals = collect(args.base, head, files)
+        measured = any(files.values())
         shown_head = "the working tree (measured)" if measured else head
         sys.stdout.write(tsv(changed, totals) if args.tsv else markdown(args.base, shown_head, changed, totals))
         return 0

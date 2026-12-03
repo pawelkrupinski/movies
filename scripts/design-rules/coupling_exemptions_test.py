@@ -17,7 +17,6 @@ sys.path[:0] = [os.path.join(os.path.dirname(HERE), "lib")]
 from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 
 TOOL = os.environ.get("COUPLING_EXEMPTIONS_UNDER_TEST") or os.path.join(HERE, "coupling_exemptions.py")
-RATCHET = os.path.join(os.path.dirname(HERE), "ci", "coupling_ratchet.py")
 EXEMPTIONS = "test/resources/coupling-exemptions.tsv"
 ROOTS_WHY = "composition root: every collaboration is wired here, so its fan-out is the application's size"
 EXEMPTION_ROWS = f"# kind\tpattern\tadded\twhy\tlimit\nroot\tmodules.*\t2026-11-18\t{ROOTS_WHY}\texempt\n"
@@ -167,23 +166,6 @@ class CouplingExemptionsTest(ScratchRepositoryCase):
     def test_a_package_row_without_its_exempt_trailer_fails(self):
         head = self.exempt(row("package", "services.metrics", BUNDLES_WHY), "metrics exempt\n\nCoupling: a metrics package")
         self.assert_fails("no `Coupling: exempt metrics — <reason>` trailer", rng=f"{self.base}..{head}")
-
-
-class WeeklyListTest(ScratchRepositoryCase):
-    """The weekly list (`coupling_ratchet.py new-exemptions`, scripts/coupling-report --new-exemptions) reads the same columns."""
-
-    def test_it_lists_each_new_row_with_its_reason_and_commit(self):
-        base = self.commit({EXEMPTIONS: EXEMPTION_ROWS}, "base")
-        head = self.commit({EXEMPTIONS: EXEMPTION_ROWS + class_row()}, f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        voting_why = "pipeline stage: votes a cluster's film from the scored candidates it gathers"
-        voting = row("class", "services.identity.Voting", voting_why, "14")
-        later = self.commit({EXEMPTIONS: EXEMPTION_ROWS + voting}, f"Voting exempt, Clustering struck\n\nCoupling: exempt Voting — {voting_why}")
-        done = self.run_python(RATCHET, "new-exemptions", "--since", "7d", "--rev", "HEAD")
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertNotEqual(base, head)
-        self.assertIn(f"- 2026-11-19 {head[:9]} `class` **{STAGE}** (struck since) (exempt): {STAGE_WHY}", done.stdout)
-        self.assertIn(f"  trailer: Coupling: exempt Clustering — {STAGE_WHY}", done.stdout)
-        self.assertIn(f"{later[:9]} `class` **services.identity.Voting** (14): {voting_why}", done.stdout)
 
 
 if __name__ == "__main__":

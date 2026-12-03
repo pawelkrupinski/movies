@@ -12,39 +12,15 @@ import scala.sys.process.Process
  *  (report-scheduled-run's `alert`). A week with none raises no alert, so the next clean run closes that issue. The
  *  same report lists the week's `Fix-Replay: none` exemptions (the owner, 2026-11-20: a gate red's fix that agentctl
  *  ran no replay of, "listed in the owner's weekly report like exemptions"). The list step's script runs here with
- *  `scripts/coupling-report` and `scripts/ci/fix_replay_exemptions.py` stubbed to print what the real ones print. And
+ *  `scripts/design-rules/weekly_exceptions.py` and `scripts/ci/fix_replay_exemptions.py` stubbed to print what the real
+ *  ones print. And
  *  it names the STALE exemptions (the owner, 2026-11-20): the slack step's `sbt couplingExemptionSlack`, stubbed here,
  *  lists every `class` row whose suggested cut would bring its class within the fan-out limit, and any raises the issue.
- *  And the week's `Design:` trailers (the owner, 2026-11-30): the design step's `scripts/ci/design_trailers.py`,
- *  stubbed here, lists each with its reason and rows, and any raises the issue. */
+ *  The one list also carries the week's `Design:` trailers (the owner, 2026-11-30), each with its reason and rows. */
 class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   private lazy val workflow = RepoFile.read(".github/workflows/coupling-exemptions.yml")
-  private lazy val list     = RepoFile.stepScript(workflow, "List the week's new exemptions")
+  private lazy val list     = RepoFile.stepScript(workflow, "List the week's exceptions")
   private lazy val slack    = RepoFile.stepScript(workflow, "Read every class exemption's slack")
-  private lazy val design   = RepoFile.stepScript(workflow, "List the week's Design trailers")
-
-  private val DesignListed =
-    """# Design: trailers since 7d (on origin/main)
-      |
-      |- 2026-11-30 0a1b2c3d4 prod_tunnel: a lock per port
-      |  Design: seams/tool_locks.py is the cross-process lock adapter
-      |  + design-rules.tsv: adapter	py	scripts/lib/seams/tool_locks.py	files
-      |""".stripMargin
-
-  /** The design step run against a stub design_trailers.py printing `report`: (its exit, the summary, the outputs). */
-  private def runDesign(report: String): (Int, String, String) = {
-    val dir  = Files.createTempDirectory("design-trailers")
-    val stub = dir.resolve("scripts/ci/design_trailers.py")
-    Files.createDirectories(stub.getParent)
-    Files.writeString(dir.resolve("design-report.md"), report)
-    Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../design-report.md\"\n")
-    stub.toFile.setExecutable(true)
-    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
-    Seq(summary, output).foreach(Files.writeString(_, ""))
-    val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", design), dir.toFile,
-      "RUNNER_TEMP" -> dir.toString, "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString).!
-    (exit, Files.readString(summary), Files.readString(output))
-  }
 
   private val Slack =
     """# Exemption slack
@@ -73,19 +49,19 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   }
 
   private val Listed =
-    """# Coupling exemptions added since 7d (on origin/main, test/resources/coupling-exemptions.tsv)
+    """# Exception rows and Design: trailers since 7d (on origin/main)
       |
-      |- 2026-11-19 abc123def `class` **services.identity.Clustering** (exempt, identity): pipeline stage: clusters a family's members
-      |  commit: Clustering exempt
-      |  trailer: Coupling: exempt Clustering — pipeline stage: clusters a family's members
-      |- 2026-11-20 def456abc `class` **services.identity.Voting** (exempt, identity): pipeline stage: votes a cluster's film
-      |  commit: Voting exempt
-      |  trailer: none
+      |- 2026-11-19 abc123def Clustering exempt
+      |  Coupling: exempt Clustering — pipeline stage: clusters a family's members
+      |  + coupling-exemptions.tsv: class	services.identity.Clustering	2026-11-19	pipeline stage: clusters a family's members	exempt
+      |- 2026-11-30 0a1b2c3d4 prod_tunnel: a lock per port
+      |  Design: seams/tool_locks.py is the cross-process lock adapter
+      |  + design-rules.tsv: adapter	py	scripts/lib/seams/tool_locks.py	files
       |""".stripMargin
   private val NoneListed =
-    """# Coupling exemptions added since 7d (on origin/main, test/resources/coupling-exemptions.tsv)
+    """# Exception rows and Design: trailers since 7d (on origin/main)
       |
-      |No exemption rows added.
+      |No exception rows added and no `Design:` trailers.
       |""".stripMargin
 
   private val NonesListed =
@@ -103,12 +79,13 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   /** The list step run against stub reports printing `report` and `nones`: (its exit, the summary, the outputs). */
   private def runList(report: String, nones: String = NoNones): (Int, String, String) = {
     val dir  = Files.createTempDirectory("coupling-exemptions")
-    val stub = dir.resolve("scripts/coupling-report")
+    val stub = dir.resolve("scripts/design-rules/weekly_exceptions.py")
     val replays = dir.resolve("scripts/ci/fix_replay_exemptions.py")
     Files.createDirectories(replays.getParent)
+    Files.createDirectories(stub.getParent)
     Files.writeString(dir.resolve("report.md"), report)
     Files.writeString(dir.resolve("nones.md"), nones)
-    Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--new-exemptions --since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../report.md\"\n")
+    Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../report.md\"\n")
     Files.writeString(replays, "#!/usr/bin/env bash\n[ \"$*\" = '--since 7d' ] || exit 9\ncat \"$(dirname \"$0\")/../../nones.md\"\n")
     Seq(stub, replays).foreach(_.toFile.setExecutable(true))
     val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
@@ -121,26 +98,26 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   "the list step" should "run the weekly report and put it in the run's summary" in {
     val (exit, summary, _) = runList(Listed)
     exit shouldBe 0
-    summary should include("**services.identity.Clustering**")
-    summary should include("**services.identity.Voting**")
+    summary should include("services.identity.Clustering")
+    summary should include("  Design: seams/tool_locks.py is the cross-process lock adapter")
   }
 
-  it should "say how many rows are new when there are any, for the issue" in {
+  it should "say how many commits add exception rows or a Design: trailer, for the issue" in {
     val (_, _, output) = runList(Listed)
-    output should startWith("found=2 new coupling exemption row(s) and 0 Fix-Replay: none exemption(s) this week")
+    output should startWith("found=2 commit(s) adding exception rows or a Design: trailer and 0 Fix-Replay: none exemption(s) this week")
   }
 
   it should "list the week's Fix-Replay: none exemptions in the summary and raise the issue for them alone" in {
     val (exit, summary, output) = runList(NoneListed, NonesListed)
     exit shouldBe 0
     summary should include("Fixes-Red: 2600: the hosted runner lost its disk mid-job (infra)")
-    output should startWith("found=0 new coupling exemption row(s) and 1 Fix-Replay: none exemption(s) this week")
+    output should startWith("found=0 commit(s) adding exception rows or a Design: trailer and 1 Fix-Replay: none exemption(s) this week")
   }
 
   it should "find nothing in a week with no new rows, and still pass" in {
     val (exit, summary, output) = runList(NoneListed)
     exit shouldBe 0
-    summary should include("No exemption rows added.")
+    summary should include("No exception rows added and no `Design:` trailers.")
     summary should include("No `Fix-Replay: none` exemptions.")
     output shouldBe ""
   }
@@ -158,25 +135,11 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     output shouldBe ""
   }
 
-  "the design step" should "list the week's Design: trailers in the summary and count them for the issue" in {
-    val (exit, summary, output) = runDesign(DesignListed)
-    exit shouldBe 0
-    summary should include("  Design: seams/tool_locks.py is the cross-process lock adapter")
-    output should startWith("found=1 Design: trailer(s) this week")
-  }
-
-  it should "find nothing in a week with no Design: trailer, and still pass" in {
-    val (exit, summary, output) = runDesign("# Design: trailers since 7d (on origin/main)\n\nNo `Design:` trailers.\n")
-    exit shouldBe 0
-    summary should include("No `Design:` trailers.")
-    output shouldBe ""
-  }
-
-  "the report job" should "raise the owner's issue exactly when the list found rows, a Design: trailer or the slack a stale exemption" in {
+  "the report job" should "raise the owner's issue exactly when the list found rows or a Design: trailer, or the slack a stale exemption" in {
     val report = RepoFile.jobs(RepoFile.withoutComments(workflow))("report")
     report should include("needs: [exemptions, slack]")
-    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.design != '' || needs.slack.outputs.stale != '' }}")
-    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.design }} ${{ needs.slack.outputs.stale }}")
+    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.slack.outputs.stale != '' }}")
+    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.slack.outputs.stale }}")
     report should include("uses: ./.github/actions/report-scheduled-run")
   }
 }

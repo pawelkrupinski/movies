@@ -1,0 +1,85 @@
+"""THE REGISTRY OF THE RATCHETS (docs/design/ratchet-unification.md, "How to add a ratchet"): every baseline the ratchet
+diff shows, as a `Family` -- its baseline, its kinds, the engine `Spec` that holds it (None for the coupling ratchet's own
+engine) and how its rows print and follow a move. `scripts/ci/ratchet_diff.py` reads this list, not a list of its own: a
+ratchet registered here shows in `scripts/ratchet-diff`, in its table, its `--<family>-rows` flag and its totals.
+
+The shell gate is a family too, but its `Spec` lives in scripts/design-rules (a layer over this one), so it is registered
+here by the baseline and kinds the gate imports back (`SHELL_BASELINE`, `SHELL_KINDS`)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+import baseline_ratchet
+import config_quality_ratchet
+import coupling_ratchet
+import js_quality_ratchet
+import mobile_quality_ratchet
+import nosync_measure
+import nosync_report
+import quality_ratchet
+
+SHELL_BASELINE = "test/resources/shell-baseline.tsv"
+SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
+CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
+
+
+@dataclass(frozen=True)
+class Family:
+    """One baseline file of one ratchet, as the diff reads it."""
+    name: str                            # the table's prefix (`js cognitive`) and the `--<name>-rows` flag
+    baseline: str
+    kinds: Tuple[str, ...]               # the frozen kinds, in the order the table prints them
+    spec: Optional[baseline_ratchet.Spec] = None  # the engine's spec; None: the coupling ratchet's own engine, or a layer above
+    prefixed: bool = True                # printed `<name> <kind>`: apart from the Scala rows of one kind
+    path_keyed: bool = True              # rows keyed by source path: a renamed source's move credit
+    scala: bool = False                  # whole-number rows of the Scala ratchets (coupling_rows), not the engine's
+    zero_limit: Tuple[str, ...] = ()     # kinds whose limit is 0: every row is over it (a clone group, a cycle edge)
+    measured: bool = True                # a measure writes its rows (`--<name>-rows`): False for the committed baseline alone
+
+
+def _quality() -> List[Family]:
+    return [Family("quality", r.baseline, r.kinds, r.spec, prefixed=False, scala=True,
+                   zero_limit=("copies",) if "copies" in r.kinds else ())
+            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed"))]
+
+
+def _frozen(kinds: Tuple[str, ...]) -> Tuple[str, ...]:
+    return tuple(kind for kind in kinds if kind != CLONE)
+
+
+def build() -> List[Family]:
+    coupling = coupling_ratchet.BASELINE_PATH
+    return [
+        *_quality(),
+        Family("coupling", coupling, ("fanout", "distance", "cycle-edge"), prefixed=False, path_keyed=False, scala=True,
+               zero_limit=("cycle-edge",)),
+        Family("js", js_quality_ratchet.BASELINE, _frozen(js_quality_ratchet.KINDS), path_keyed=False),
+        *[Family(language, mobile_quality_ratchet.BASELINES[language], _frozen(mobile_quality_ratchet.KINDS),
+                 mobile_quality_ratchet.SPECS[language]) for language in sorted(mobile_quality_ratchet.BASELINES)],
+        *[Family(language, config_quality_ratchet.BASELINES[language], _frozen(config_quality_ratchet.KINDS),
+                 config_quality_ratchet.SPECS[language]) for language in sorted(config_quality_ratchet.BASELINES)],
+        Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
+        Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
+    ]
+
+
+FAMILIES: List[Family] = build()
+
+
+def measured_names() -> List[str]:
+    """The families a measure writes rows for, once each, in table order (the `--<name>-rows` flags)."""
+    return list(dict.fromkeys(f.name for f in FAMILIES if f.measured))
+
+
+def family_named(name: str) -> Family:
+    return next(f for f in FAMILIES if f.name == name)
+
+
+def metrics() -> List[Tuple[str, str, str]]:
+    """(kind, baseline, family name) of every metric the diff prints, in the order of its tables."""
+    return [(kind, f.baseline, f.name) for f in FAMILIES for kind in f.kinds]
+
+
+def by_metric() -> Dict[Tuple[str, str], Family]:
+    return {(f.name, kind): f for f in FAMILIES for kind in f.kinds}

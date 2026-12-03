@@ -2,8 +2,9 @@
 
 The owner asked, on 2026-12-02, to "see if you can unify all ratchets and exceptions logic". This document has four
 parts: the inventory of every ratchet and every exception table, the duplication found, the target design (ONE ratchet
-core and ONE exception model), and the migration plan. Stage 1 landed with this document: the exception model in
-`scripts/design-rules/exemptions.py` (`Table`, `refusals`), and three tables migrated onto it.
+core and ONE exception model), and the migration plan. Stages 1-5 have landed (the table below): the exception model in
+`scripts/design-rules/exemptions.py` (`Table`, `refusals`), every table on it, the ratchets on one engine, and one registry each for the tables
+and the ratchets.
 
 ## 1. Inventory
 
@@ -147,6 +148,31 @@ Each step is behaviour-identical. The proof for each step has two parts:
 | 3 | The Scala reader of the data tables (`quality.DataTables`) → `ExceptionTable` | **landed** with stage 4: `project/ExceptionTable.scala`, one source compiled into the build, common's tests and the `quality` module; a row off its shape is the Python check's to say, the measure reads the rows that hold |
 | 4 | `coupling-exemptions.tsv` → the unified column order (`kind pattern added why limit\|exempt`). `added` backfilled from git blame, `owner` dropped, the twelve older roots, registries and foundations given a role lead. `Coupling.Exemptions` reads it through `ExceptionTable`; its row lint, kinds and trailer rule are `refusals` (`scripts/design-rules/coupling_exemptions.py`, run beside the coupling ratchet: a ci module may not import `exemptions`); only the `Coupling: exempt <Class> — <reason>` trailer stays in `coupling_exemption_history`. No `limited="optional"` mode was needed: `exempt` reads as no number, so a row's loosening (added, a number made `exempt`, a limit raised) is the engine's, and the table is judged against no measure (stale rows stay the weekly slack list's). **Behaviour changes**: a limit lowered or `exempt` made a number needs no trailer (a fall, as in every other table), and every row (a new `foundation`/`root` row too) needs a specific why. Equivalence: 102 perturbed variants, old vs new, 71 agree and the 31 others are exactly those falls | **landed** |
 | 4 | `coupling_ratchet.py`'s generic compare onto the engine: `baseline_ratchet.past_rows` (a row past its row, a new key past the limit unless credited as a move) and `fallen_rows` are the one compare that the engine's `kind_violations` / `falls`, the coupling frozen kinds, `ce` and the coupling falls all call (4 copies → 1); the cycle, layer, rank, module-edge, ceiling, split and rename rules stay in coupling's modules, not being generic | **landed** |
-| 5 | One weekly listing over the `TABLES` registry; retire `--new-exemptions`'s table reader | after 4 |
-| 5 | `scripts/ratchet-diff` reads the `Spec` registry | after 3 |
+| 5 | One weekly listing over the registry of exception tables (`exception_tables.TABLES`, `scripts/design-rules/weekly_exceptions.py`, the workflow's one list step); `scripts/coupling-report --new-exemptions`, `coupling_ratchet.py new-exemptions`, `coupling_exemption_history.new_exemptions` / `print_added` and `scripts/ci/design_trailers.py` retired (4 listings -> 1). Equivalence over the last 7 days: all 10 coupling rows and all 445 design rows and 63 `Design:` commits of the old lists are in the new one; the new list also shows the keeps' and the fan-out allow table's rows, and a raised limit | **landed** |
+| 5 | `scripts/ratchet-diff` reads the ratchet registry (`scripts/ci/ratchet_specs.py`, one `Family` per baseline: kinds, engine `Spec`, printing, move credit, zero limits): its metric list, family prefix / path-key / Scala-row / zero-limit tables and `--<family>-rows` flags (5 lists -> 1); the shell gate imports its baseline and kinds from it. Output byte-identical over 5 ranges, markdown and TSV | **landed** |
 | 6 | The keeps and the fan-out allow table hold the specific why (`long_reason` retired; both tables take `specific_reason`, the default). Owner decision 2026-12-03. Six of the seven keeps and three allow rows were rewritten to lead with a role; a generic why is refused in each table (`shell_gate_test`, `fanout_lint_test`, `exemptions_test`) | **landed** |
+
+**The plan is complete.** Stages 1-5 are landed; what stays by design: one file per exception table, the coupling
+ratchet's own rules (ceilings, layers, splits) beside the engine, the Python and design-rules `Spec`s outside the diff.
+
+## 5. How to add
+
+**An exception table**
+1. Write the file `test/resources/<name>.tsv` in the one format `kind<TAB>key<TAB>added<TAB>role: why[<TAB>limit]`.
+2. In the tool that checks it, declare its `exemptions.Table` (path, trailers, `only_kinds`, `limited`, `reason`, `unlisted`)
+   and run `exemptions.refusals(TABLE, text, measured, ranges)`; a CLI that only checks rows uses `table_cli.main`.
+3. Register the `Table` in `scripts/design-rules/exception_tables.py` `TABLES`: the weekly report then lists its rows added
+   or loosened. (A baseline a trailer admits rows of, but that is no exception table, goes in `WATCHED`.)
+4. The weekly test (`weekly_exceptions_test.py`) proves a registered table is read; its own tool's test proves its rules.
+
+**A ratchet**
+1. Build its `baseline_ratchet.Spec` (title, baseline, trailers, `held`, `unadmitted`, `number`) and call `check` /
+   `update_saying_rises` from its report tool.
+2. Add a `Family` to `scripts/ci/ratchet_specs.py` `build()` (baseline, kinds, spec, and how its rows print and follow a move):
+   `scripts/ratchet-diff` then shows it, with a `--<family>-rows` flag when a measure writes its rows
+   (`ratchet_diff_cli.py` `MEASURES` names the measure; `ratchet_specs_test.py` checks the two agree).
+3. Give its trailers and kinds in `test/resources/` baseline header; the fall lock needs nothing more.
+
+Proposal for the owner (not done, as it changes behaviour): give the keeps and the fan-out allow table the specific
+why (`long_reason` → `specific_reason`). Six of today's seven keeps would fail it today and need their why rewritten to lead with a role
+of five words or fewer.

@@ -644,7 +644,7 @@ object Coupling {
   object Exemptions {
     /** `class`: one class past the fan-out limit by its role, an agent's exemption (the owner, 2026-11-19): its why names
      *  the role and the collaborators it needs (scripts/design-rules/coupling_exemptions.py lints it), listed weekly for the
-     *  owner to strike (`scripts/coupling-report --new-exemptions --since 7d`). */
+     *  owner to strike (`scripts/design-rules/weekly_exceptions.py --since 7d`). */
     val FanOutKinds: Set[String] = Set("root", "registry", "config", "class")
     /** `package`: one package past the distance limit by its role, an agent's exemption (the owner, 2026-11-20), held
      *  like a `class` row: its why names the role and why its D is right, listed weekly for the owner to strike. */

@@ -37,6 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib")]
 import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
+import ratchet_specs  # noqa: E402
 import rules_table  # noqa: E402
 import shell_measure  # noqa: E402
 import workflow_runs  # noqa: E402
@@ -44,10 +45,10 @@ from script_tests.select import script_tests_found  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 
-BASELINE = "test/resources/shell-baseline.tsv"
+BASELINE = ratchet_specs.SHELL_BASELINE  # registered with the ratchet diff (scripts/ci/ratchet_specs.py)
 KEEPS = "test/resources/shell-keeps.tsv"
 KEEP = "keep"
-KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
+KINDS = ratchet_specs.SHELL_KINDS
 SHELL_SHEBANG = re.compile(r"^#!.*[/ ](ba|da|k|z)?sh( |$)")
 TEST_PLACE = re.compile(r"(^|/)test_[^/]*$|(^|/)tests?/")
 NOT_MEASURED = re.compile(r"(^|/)(fixtures|node_modules)/|^android/gradlew$")

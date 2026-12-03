@@ -3,7 +3,7 @@
 scripts/ci/coupling_ratchet.py are fakes (the real ones run `sbt couplingReport` and the ratchet; CouplingSimulationSpec,
 ExemptionSlackSpec and coupling_ratchet_test.py hold their numbers): the report is printed, then the ratchet's check
 over the measured files decides the exit; --update records the rows and the reference sets and exits 0; --check-split
-hands its pieces to the ratchet's split-check alone; --new-exemptions runs no sbt; --simulate and --exemption-slack
+hands its pieces to the ratchet's split-check alone; --simulate and --exemption-slack
 each run their own task and print its markdown, the moves file's path handed on absolute; a failed or silent task, a
 missing moves file, a bad argument and another checkout are exit 2. Ported from coupling-report-test.sh case for case,
 plus the report, ratchet and usage paths; the same cases hold the shell tool and its Python rewrite (the copy takes
@@ -148,14 +148,6 @@ class CouplingReportTest(cli_harness.ToolCase):
                           (("--check-split", "a.X", "--update"), "--check-split <X> needs at least one piece")):
             done = self.report(*args)
             self.assertEqual((2, f"coupling-report: {why}\n"), (done.code, done.stderr), args)
-        self.assertEqual([], self.sbt_called())
-
-    def test_new_exemptions_runs_no_sbt(self) -> None:
-        done = self.report("--new-exemptions", "--since", "3d", RATCHET_EXIT="1")
-        self.assertEqual((1, "ratchet new-exemptions\n"), (done.code, done.stdout))
-        self.assertEqual([["new-exemptions", "--since", "3d"]], self.ratchet_called())
-        self.report("--new-exemptions")
-        self.assertEqual(["new-exemptions", "--since", "7d"], self.ratchet_called()[-1])
         self.assertEqual([], self.sbt_called())
 
     def test_simulate_prints_the_simulation_from_its_own_task(self) -> None:

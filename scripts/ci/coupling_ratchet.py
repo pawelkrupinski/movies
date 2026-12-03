@@ -82,9 +82,6 @@
 #       writes the baseline: the measured rows, each frozen distance row followed by its ceiling (THE CEILING) -- the
 #       least of the file's own, of every side of it git holds while it is unmerged, and the measured row + 0.02.
 #       What scripts/coupling-report --update writes.
-#   coupling_ratchet.py new-exemptions [--since 7d] [--rev REV]
-#       the exemption rows added since then on REV (default origin/main), each with its date, commit, why and trailer,
-#       and whether it is still there: the weekly list the owner strikes from (scripts/coupling-report --new-exemptions).
 #   coupling_ratchet.py refs --current <rows> --fanouts <file>
 #       each frozen class's reference set (its `fanout` row's targets), `<class><TAB><target>` a line: what
 #       scripts/coupling-report --update writes to test/resources/coupling-fanout-refs.tsv.
@@ -115,7 +112,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py and trailers.py beside it, tool_python in lib
 import baseline_ratchet  # noqa: E402
 import trailers  # noqa: E402
-from coupling_exemption_history import new_exemptions  # noqa: E402
 from coupling_growth import DISTANCE_CUT, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
@@ -410,9 +406,6 @@ def main(argv: List[str]) -> int:
     u.add_argument("--baseline", default=BASELINE_PATH)
     u.add_argument("--fanouts", default="")
     u.add_argument("--collaborators", default="")
-    n = sub.add_parser("new-exemptions")
-    n.add_argument("--since", default="7d")
-    n.add_argument("--rev", default="")
     r = sub.add_parser("refs")
     r.add_argument("--current", required=True)
     r.add_argument("--fanouts", required=True)
@@ -420,8 +413,6 @@ def main(argv: List[str]) -> int:
     try:
         if args.command == "update":
             return update_all(args.current, args.baseline, args.fanouts, args.collaborators)
-        if args.command == "new-exemptions":
-            return new_exemptions(args.since, args.rev)
         if args.command == "refs":
             return refs(args.current, args.fanouts)
         if args.command == "split-check":

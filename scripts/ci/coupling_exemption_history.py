@@ -1,18 +1,14 @@
 """The exemption rows commits added, and the trailer that admits them (AN AGENT'S ROW ADDED): the commit's own
 `Coupling: exempt <Class> — <reason>` trailer (the row's date and why are the one exception model's, linted by
-scripts/design-rules/coupling_exemptions.py); and the weekly list of the rows added since a day (`new-exemptions`) the
-owner strikes from."""
+scripts/design-rules/coupling_exemptions.py). The weekly list of the rows added is scripts/design-rules/weekly_exceptions.py's."""
 from __future__ import annotations
 
-import re
-import subprocess
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
 
 import trailers
 from coupling_exemption_table import exemption_columns
 from coupling_reasons import EXEMPT_TRAILER, REASON_SHAPE, reason_problems
 from coupling_rows import EXEMPTIONS_PATH
-from trailers import text_at as file_at
 import tool_git
 
 
@@ -60,41 +56,6 @@ def unadmitted_exemptions(rng: str) -> List[str]:
         for cols in added:
             out += row_problems(f"{sha[:9]} {subject}: {cols[0]} {cols[1]}", cols, values)
     return out
-
-
-def print_added(sha: str, present: Dict[Tuple[str, str], List[str]]) -> int:
-    """One commit's added exemption rows, each with its date, reason and trailer; how many there were."""
-    values = coupling_trailers(sha)
-    day, subject = tool_git.Git.here().text("log", "-1", "--format=%cs%x1f%s", sha).strip().split("\x1f", 1)
-    found = 0
-    for cols in rows_added(sha):
-        found += 1
-        kind, pattern, added, why, limit = cols[:5]
-        struck = "" if (kind, pattern) in present else " (struck since)"
-        print(f"- {added or day} {sha[:9]} `{kind}` **{pattern}**{struck} ({limit}): {why}")
-        print(f"  commit: {subject}")
-        reason = exempt_trailer(pattern, values)
-        print(f"  trailer: Coupling: exempt {pattern.rsplit('.', 1)[-1]} — {reason}" if reason is not None else "  trailer: none")
-    return found
-
-
-def new_exemptions(since: str, rev: str = "") -> int:
-    """The exemption rows added since `since` (`7d`, or anything `git log --since` reads) on `rev` (default origin/main,
-    else HEAD): each one's date, commit, reason and trailer, and whether it is still in the table -- the weekly list the
-    owner strikes from (`scripts/coupling-report --new-exemptions --since 7d`)."""
-    if not rev:
-        rev = "origin/main" if subprocess.run(["git", "rev-parse", "-q", "--verify", "origin/main"],
-                                              capture_output=True).returncode == 0 else "HEAD"
-    days = re.fullmatch(r"(\d+)d", since)
-    after = f"{days.group(1)} days ago" if days else since
-    shas = tool_git.Git.here().text("log", "--reverse", f"--since={after}", "--format=%H", rev, "--", EXEMPTIONS_PATH).split()
-    present = exemption_columns(file_at(rev, EXEMPTIONS_PATH))
-    print(f"# Coupling exemptions added since {since} (on {rev}, {EXEMPTIONS_PATH})\n")
-    found = sum(print_added(sha, present) for sha in shas)
-    if not found:
-        print("No exemption rows added.")
-    print(f"\nTo strike one: drop its row from {EXEMPTIONS_PATH} (no trailer needed) and cut the class below the limit.")
-    return 0
 
 
 def unadmitted_refused(rng: str, exemptions_path: str) -> bool:

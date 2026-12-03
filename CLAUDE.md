@@ -324,8 +324,9 @@ down to `models`, a generic helper to `tools`), or add an exemption row to `test
 SPECIFIC why naming its role and the collaborators it needs (`pipeline stage: clusters a family's members; needs the
 evidence, edges and solver it sequences` -- linted: 40+ characters besides the class name, no generic `complex` /
 `needed` / `for now`), its `added` date column, and `Coupling: exempt <Class> — <reason>` in the commit's FINAL trailer
-block; every fan-out row added (root, registry, config, class) is held so. `coupling-exemptions.yml` runs `scripts/coupling-report
---new-exemptions --since 7d` every Monday: the week's new rows (date, commit, reason, trailer) go to its summary and to an
+block; every fan-out row added (root, registry, config, class) is held so. `coupling-exemptions.yml` runs `scripts/design-rules/weekly_exceptions.py
+--since 7d` every Monday, ONE list over the registry of every exception table (`scripts/design-rules/exception_tables.py`; a new
+table is registered there) and the `Design:` escapes: the week's new rows (date, commit, trailer, row) go to its summary and to an
 owner-assigned issue, and he strikes any he does not accept. Its categories: the composition roots (`modules.*`, `diagnostics.*`), registries (venue
 rosters, scraper catalogues) and the foundation packages (`models`, `tools`, `settings`, `services.titles`: stable and
 concrete on purpose). Prefer cutting the dependency (a trait at the seam, the class
@@ -425,7 +426,7 @@ the same trailers); the design-lint rows (naming, effects, fan-out) are not extr
 declarative file can grow past, a file of at most 500 lines and no clone group of 50+ tokens, never exempt:
 `scripts/config-quality-report` (pure python3, pre-push `configquality`, trailers `Length:` / `Duplication:`;
 `test/resources/{nix,terraform,twirl}-quality-baseline.tsv`: Nix 8 files and 2 clone sets frozen, Terraform none, Twirl
-5 files and 14 clone sets). `scripts/ratchet-diff` and the Grafana code-quality series read all of them.
+5 files and 14 clone sets). `scripts/ratchet-diff` (through the ratchet registry, `scripts/ci/ratchet_specs.py`: a ratchet is registered there once) and the Grafana code-quality series read all of them.
 the Twirl templates' markup and inline `<script>`, the Gradle `.kts` (measured, not held), workflow `run:` blocks.
 **The naming lint** (`scripts/design-rules/naming_lint.py`, the same step and `pyquality` / `jsquality` for their languages; the owner's "names must match behaviour", 2026-11-19):
 two top-level types of one package named with the same words in another order (`PruneSweep` / `SweepPrune`) refuse the
@@ -440,7 +441,7 @@ module with an `adapter` row of `test/resources/design-rules.tsv` touches one (t
 `scripts/design-rules/`: the clock, a process and the environment one `effect <file>` row, files, storage and the
 network an `effect <file>:<kind>` row each counting its direct uses, frozen 2026-11-27 and only falling; a new direct use
 outside an adapter needs `Design: <why>`, and every `Design:` trailer is listed weekly with its reason and the rows it
-added, beside the coupling exemptions: `coupling-exemptions.yml`, `scripts/ci/design_trailers.py`). The Python seams
+added, in the same weekly list as the exemptions: `coupling-exemptions.yml`, `scripts/design-rules/weekly_exceptions.py`). The Python seams
 are `scripts/lib`'s `tool_files` (`Files`), `tool_state` (JSON/TSV state, `KeyValue` over SQLite), `tool_http`
 (`Http`; GitHub stays `tool_github`'s `gh`) and `tool_locks` (named cross-process locks), each one real
 and one in-memory implementation sharing the rules, held by one contract suite run against both. Migrate a function

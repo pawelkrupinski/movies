@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+# Purpose: The weekly exception report: every row added to an exception table and every `Design:` trailer of the week, one list (a report, never a gate)
+"""THE WEEKLY EXCEPTION REPORT (the owner, 2026-11-19 and 2026-11-30: agents may exempt a class or take a `Design:`
+escape on two conditions -- a specific reason, and the rows listed weekly so he can strike what he does not accept).
+ONE listing over the registry of exception tables (exception_tables.py), where the coupling exemptions' and the design
+trailers' listings were two:
+
+  scripts/design-rules/weekly_exceptions.py [--since 7d] [--rev REV]
+
+prints, as Markdown, each commit of REV (default origin/main, else HEAD) since `since` that adds a row to an exception
+table or whose final trailer block holds `Design:`: its date, sha and subject, the trailer values that admit it, and
+the rows it added (`+ <table>: <the row>`, marked `(struck since)` once the table no longer holds it). A `Design:` commit
+also lists the rows it added to the ratchet baselines that trailer admits (WATCHED). Exit 0 always."""
+from __future__ import annotations
+
+import os
+import sys
+from collections import Counter
+from typing import List, NamedTuple, Sequence, Set, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]
+import exception_tables  # noqa: E402
+import exemptions  # noqa: E402
+import fix_replay_exemptions  # noqa: E402  (its weekly command line)
+import tool_git  # noqa: E402
+import trailers  # noqa: E402
+
+ROWS_SHOWN = 20  # a commit freezing a whole measure adds hundreds: the first ones, then a count
+
+
+class Listed(NamedTuple):
+    day: str
+    sha: str
+    subject: str
+    trailer_lines: List[str]  # `<Trailer>: <value>` of each trailer that admits the commit
+    rows: List[str]           # `<table>: <row>[ (struck since)]` of each row it added
+
+
+def added_lines(before: str, after: str) -> List[str]:
+    """The rows (comments and blank lines aside) `after` holds more of than `before`, in `after`'s order."""
+    left = Counter(before.splitlines())
+    rows = []
+    for line in after.splitlines():
+        if left[line]:
+            left[line] -= 1
+        elif line.strip() and not line.startswith("#"):
+            rows.append(line)
+    return rows
+
+
+def keyed_additions(before: str, after: str, now: str) -> List[str]:
+    """The rows of `after` whose (kind, key) `before` lacked, or whose limit it raised (the two a trailer must admit), each
+    marked once `now` (the table at REV) lacks the key."""
+    old, current = exemptions.parse(before), exemptions.parse(now)
+    old_limits, new_limits = exemptions.limits(before), exemptions.limits(after)
+    keys = {key for key in exemptions.parse(after)
+            if key not in old or exemptions.loosened(old_limits.get(key), new_limits.get(key))}
+    return [line + ("" if tuple(line.split("\t")[:2]) in current else " (struck since)")
+            for line in added_lines(before, after) if tuple(line.split("\t")[:2]) in keys]
+
+
+def table_rows(sha: str, table: exemptions.Table, rev: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+    """The rows commit `sha` adds to `table` (all of them, in the commit creating it), as the report's lines."""
+    if table.path not in touched:
+        return []
+    before, after = trailers.text_at(f"{sha}^", table.path, repo), trailers.text_at(sha, table.path, repo)
+    if not after:
+        return []
+    return [f"{os.path.basename(table.path)}: {row}" for row in keyed_additions(before, after, trailers.text_at(rev, table.path, repo))]
+
+
+def watched_rows(sha: str, trailer: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+    return [f"{os.path.basename(path)}: {row}" for path in exception_tables.WATCHED.get(trailer, ()) if path in touched
+            for row in added_lines(trailers.text_at(f"{sha}^", path, repo), trailers.text_at(sha, path, repo))]
+
+
+def admitting(sha: str, trailer_names: Sequence[str], repo: tool_git.GitRepo) -> List[str]:
+    """`<Trailer>: <value>` for each of the commit's final-block trailers named."""
+    return [f"{name}: {'; '.join(v.strip() for v in repo.trailer_values(sha, name) if v.strip())}"
+            for name in trailer_names if " ".join(repo.trailer_values(sha, name)).strip()]
+
+
+def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> "Listed | None":
+    """`sha` as a Listed when it adds a row to an exception table or carries an escape trailer, else None."""
+    by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
+    escapes = [name for name in exception_tables.ESCAPE_TRAILERS if trailers.carries(sha, name, repo)]
+    if not escapes and not any(by_table.values()):
+        return None
+    names = list(dict.fromkeys(escapes + [name for t in exception_tables.TABLES if by_table[t.path] for name in t.trailers]))
+    rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
+    rows += [row for name in escapes for row in watched_rows(sha, name, repo, touched)]
+    return Listed(day, sha, repo.subject(sha), admitting(sha, names, repo), rows)
+
+
+def listing(found: List[Listed], since: str, rev: str) -> str:
+    lines = [f"# Exception rows and Design: trailers since {since} (on {rev})", ""]
+    for e in found:
+        lines.append(f"- {e.day} {e.sha[:9]} {e.subject}")
+        lines += [f"  {line}" for line in e.trailer_lines]
+        lines += [f"  + {row}" for row in e.rows[:ROWS_SHOWN]] or ["  (no table row added)"]
+        if len(e.rows) > ROWS_SHOWN:
+            lines.append(f"  ... and {len(e.rows) - ROWS_SHOWN} more row(s): git show {e.sha[:9]}")
+    if not found:
+        lines.append("No exception rows added and no `Design:` trailers.")
+    lines += ["", "Each is a row an agent excepted from a rule, or a new effect, mixed function or adapter row landed on its reason; "
+              "to strike one, drop its row (no trailer needed) and cut the code below the rule; a reason you do not accept: say so."]
+    return "\n".join(lines) + "\n"
+
+
+def commits_since(git: tool_git.Git, since: str, rev: str) -> List[Tuple[str, str, Set[str]]]:
+    """(sha, day, the paths it changed) of each commit of rev since `since` (`7d`, or anything `git log --since` reads), oldest first."""
+    out: List[Tuple[str, str, Set[str]]] = []
+    for line in git.lines("log", "--reverse", fix_replay_exemptions.git_since(since), "--format=%x01%H %cs", "--name-only", rev):
+        if line.startswith("\x01"):
+            sha, day = line[1:].split(" ", 1)
+            out.append((sha, day, set()))
+        elif line:
+            out[-1][2].add(line)
+    return out
+
+
+DOCSTRING = __doc__ or ""  # None under python -OO
+
+
+def main(argv: List[str]) -> int:
+    since, rev = fix_replay_exemptions.weekly_options(argv, DOCSTRING.splitlines()[0])
+    git, repo = tool_git.Git.here(), tool_git.SubprocessGitRepo.here()
+    found = [e for sha, day, touched in commits_since(git, since, rev) if (e := listed(sha, day, touched, rev, repo)) is not None]
+    sys.stdout.write(listing(found, since, rev))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

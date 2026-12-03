@@ -45,10 +45,6 @@ this checkout's kept sbt server (scripts/sbt-warm).
                                       use them all), reached-through one (used only beside another that hands it
                                       out), and the suggested cut with the fan-out it leaves; a class within the limit
                                       after it is a stale exemption (coupling-exemptions.yml reports them weekly)
-  scripts/coupling-report --new-exemptions [--since 7d]
-                                      the exemption rows added on origin/main since then (default 7 days), each with
-                                      its date, commit, reason and `Coupling: exempt` trailer, and whether it is still
-                                      there: the owner's weekly list to strike from (no sbt run)
 
 The pre-push hook's `coupling` check runs the same task and scripts/ci/coupling_ratchet.py over the pushed range.
 It measures its own checkout: run from inside another one, it refuses (scripts/own-checkout). Exit: the ratchet's
@@ -80,8 +76,6 @@ class Options:
     update: bool = False
     out: str = ""
     base: str = ""
-    new_exemptions: bool = False
-    since: str = "7d"
     simulate: str = ""
     slack: bool = False
     split: str = ""
@@ -115,8 +109,8 @@ def read_simulate(o: Options, argv: List[str], i: int) -> int:
     return i + 1
 
 
-FLAGS = {"--update": "update", "--new-exemptions": "new_exemptions", "--exemption-slack": "slack"}
-VALUES = {"--out": "out", "--base": "base", "--since": "since"}
+FLAGS = {"--update": "update", "--exemption-slack": "slack"}
+VALUES = {"--out": "out", "--base": "base"}
 
 
 def options(argv: List[str]) -> Optional[Options]:
@@ -234,10 +228,6 @@ def main() -> int:
         return 2
     if o is None:
         return 0
-    if o.new_exemptions:
-        sys.stdout.flush()
-        os.chdir(ROOT)
-        os.execvp("python3", ["python3", RATCHET, "new-exemptions", "--since", o.since])
     if o.out:
         return CouplingReport(o, env, runner, os.path.join(ROOT, o.out)).main()
     with tempfile.TemporaryDirectory(prefix=f"{TOOL}.", dir=env.get("TMPDIR") or None) as out:
