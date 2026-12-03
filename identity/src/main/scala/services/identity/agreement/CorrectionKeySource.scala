@@ -4,10 +4,11 @@ import services.identity.IdentityLookups
 import services.identity.measures.Listing
 import services.identity.vocabulary.{Answer, Question, VoterFamily}
 
-/** Where a model take's correction's reading reads its keys ([[CorrectionReading.read]]): the stage's shared ones, of
- *  `evidence` ([[KeySource]]), the cluster's candidates ([[CorrectionKeySource.Candidates]]), of `candidates`'
- *  ([[ClusterCandidates]]), and the families' verdicts on its listings ([[CorrectionKeySource.Verdict]]). */
-private[agreement] final class CorrectionKeySource(evidence: AgreementEvidence, candidates: AgreementCandidates) extends KeySource {
+/** Where a model take's correction's reading reads its keys ([[CorrectionReading.correctionOf]]): the stage's shared
+ *  ones, of `evidence` ([[KeySource]]), the cluster's candidates ([[CorrectionKeySource.Candidates]]), of `candidates`'
+ *  ([[ClusterCandidates]]), and the families' verdicts on its listings ([[CorrectionKeySource.Verdict]]). The take's own
+ *  keys besides are read of its [[CorrectionSource]]. */
+private[agreement] class CorrectionKeySource(evidence: AgreementEvidence, candidates: AgreementCandidates) extends KeySource {
   def answers: AgreementSnapshot  = evidence.answers
   def venues: IdentityLookups     = evidence.venues
   def tmdbReads: TmdbReadTracking = evidence.tmdbReads
@@ -28,8 +29,9 @@ private[agreement] object CorrectionKeySource {
     def readIn(source: CorrectionKeySource): ClusterCandidates.CandidateFilms = source.candidatesOf(cluster)
   }
   /** `family`'s verdict on `listings` ([[FamilyVerdicts.verdict]]), with the gaps it met and what it read: kept while what
-   *  its resolve read reads alike, else resolved again -- the orchestrator's reading, read of the families a round at once. */
-  final case class Verdict(listings: Seq[Listing], family: VoterFamily) extends HeldAnswers.SourcedKey[Noted[Answer[FamilyVerdict]], CorrectionKeySource] {
+   *  its resolve read reads alike, else resolved again -- the orchestrator's reading, read of the families a round at once,
+   *  and again after each round of an inline ask. */
+  final case class Verdict(listings: Seq[Listing], family: VoterFamily) extends HeldAnswers.AskedAgain[Noted[Answer[FamilyVerdict]], CorrectionKeySource] {
     // a reading reads one cluster's listings: held by their keys, hashed once
     override val hashCode: Int = (listings.map(_.key), family).##
     def readIn(source: CorrectionKeySource): Noted[Answer[FamilyVerdict]] = source.verdict(listings, family)

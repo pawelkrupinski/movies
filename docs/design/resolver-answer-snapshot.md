@@ -114,12 +114,19 @@ relay's undated records ask the memory (`Attempted`) and its listings' venue pag
 `CorrectionRecords` alone, made for each reading: functions of what it holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone, and `titledFilms` takes the search it
 reads by (the correction's held, the synopsis' tracked lookups). Eleven `mixed` rows fell (193 -> 182: the three of
 `PosterCorrection`, the two of `FamilyCorrection`, `CorrectionReading.correctionOf`, `FamilyVerdicts.noted`, and
-`AgreementCandidates.posterRead`, `posterDistances`, `filmDistances` and `titledFilms`), none rose. What is left, in order: (1) `ReadAfresh`
-and `AskedInline` fold into `CorrectionRounds.decided`: the reading's keys are read of `CorrectionKeySource`, a
-correction's of `CorrectionSource`, and the inline ask re-reads the whole reading (`CorrectionSource.askedInline`), so
-folding them needs the keys an inline ask can change -- the families' answers and verdicts, the memory's say -- read
-again after each of its rounds (keyed by the round, say), while the posters, TMDB's lookups and the candidates stay
-held; (2) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
+`AgreementCandidates.posterRead`, `posterDistances`, `filmDistances` and `titledFilms`), none rose. Its seventh step (2026-12-03): the inline asks are rounds of their decisions. A correction read afresh is read in
+`CorrectionRounds.decided`'s own rounds (`CorrectionReading.correctionOf` over its held answers; `ReadAfresh`, `AskedInline`,
+`Unasked` and `AllTried` are gone, `CorrectionSource` the reading's `CorrectionKeySource` too), and a cluster's verdict
+asks inline in `ClusterVerdicts.decided`'s (`FamiliesAskedInline` is gone), both through `InlineAsker.decided`: each round
+of the ask a key its orchestrator makes (`InlineAsker.Asked`, read of the decision's `InlineAsker.Source`: the asks made,
+what they asked refetched), then the reading read again over what an ask can change -- the keys marked
+`HeldAnswers.AskedAgain`: the families' answers (`FamilyKeys`) and verdicts (`ResolveKeys.Verdict`,
+`CorrectionKeySource.Verdict`) and the memory's say (`Attempted`, `Tried`), read as `HeldAnswers.AfterRound(key, round)`
+through `HeldAnswers.afterAsking(round)` -- while TMDB's and the venues' lookups, the posters, the finds and the
+candidates stay held, read once (before, the ask read the whole correction again of its source, each part's rounds over).
+A verdict asked inline is weighed over the answers as they stand after its last round. `InlineAsker.askedInline`'s loop is
+gone; a round of keys with no lookup among them makes no round of lookups (`HeldLookups.fetched`). What is left, in order:
+(1) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
 `uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
 decision's rounds -- their posters are keys now, but a take's distances still read its candidates
 (`ClusterCandidates.read`) and records (`recordIn(looked)`) inside the posters' rounds, which become keys as the
@@ -127,7 +134,7 @@ correction's are (`CorrectionKeySource.Candidates`, `HeldLookups.Record`); `Agre
 `UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`, which would hold a page's presence a round a listing:
 it needs a `fetch` of its own) and `AgreementCandidates.postersOf`'s films (the model input gate's look: `searchedFilms`
 over its own snapshot's lookups) are decided in rounds;
-(3) `FamilyLookups` and `HeldLookups` still hold a round each in two near-identical overrides (`fetch`, `prefetch`): no
+(2) `FamilyLookups` and `HeldLookups` still hold a round each in two near-identical overrides (`fetch`, `prefetch`): no
 fold found that is simpler than the two -- the shared rule is one line (a page's presence held before its round), and a
 mixin needs three hooks naming the keys; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
 off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and

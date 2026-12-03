@@ -51,11 +51,6 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
 
   /** Has `question` been attempted: the question memory's say ([[HeldAnswers.Attempted]]). */
   def attempted(question: Question): Boolean = held(HeldAnswers.Attempted(question))
-  /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? */
-  def allTried(questions: Iterable[Question]): Boolean = {
-    held.hold(questions.map(HeldAnswers.Tried(_)))
-    questions.forall(question => held(HeldAnswers.Tried(question)))
-  }
 
   /** The TMDB film a family's record names: its TMDB id, else the film TMDB finds by its IMDb id
    *  ([[HeldAnswers.Found]]) -- `Unknown` while that find is not answered yet, the IMDb id then noted in `finding`;

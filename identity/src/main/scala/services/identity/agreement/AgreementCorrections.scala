@@ -16,8 +16,8 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
                                                    inline: InlineAsker, decidedUnder: String,
                                                    listedOn: Option[VoterFamily]) {
 
-  /** The evidence against a take, read afresh ([[CorrectionKeys.ReadAfresh]]). */
-  private val reading = new CorrectionReading(evidence, candidates, listedOn)
+  /** The evidence against a take, read afresh ([[CorrectionReading.correctionOf]]). */
+  private val reading = new CorrectionReading(evidence.hasTmdb, listedOn)
 
   /** What a correction still waiting on an answer asks, by its stored id, at the digest of the take's listings it was
    *  read at: a take's posters, families' questions and finds while the backfill hashes them — none kept once its
@@ -45,9 +45,11 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
     // what the correction waited on was read at one shape of the take: another's is no wait of this one
     if (correctionWaits.get(key).exists(_.listings != digest)) correctionWaits -= key
     val take   = CorrectionRounds.ModelTake(key, digest, heldFor(key, digest, pass), correctionWaits.get(key), decidedUnder, pass.freshLeft)
-    val source = new CorrectionSource(evidence, reading, verdicts, inline, decision, listingOf, key, digest, pass)
-    applied(take, HeldAnswers.decided[CorrectionKey[?], CorrectionRounds.Outcome](_.readFrom(source))(CorrectionRounds.decided(_, take)), pass)
-      .fold(decision)(_.takenAs(decision))
+    val source = new CorrectionSource(evidence, candidates, verdicts, inline, decision, listingOf, key, digest, pass)
+    val families = source.families
+    val outcome  = HeldAnswers.rounds(KeySource.read(source))(
+      CorrectionRounds.decided(_, take, reading.correctionOf(_, source.model, source.cluster, families)))._1
+    applied(take, outcome, pass).fold(decision)(_.takenAs(decision))
   }
 
   /** `outcome`'s changes made, in the apply `pass`, the index and the waits — what the take waits on now noted in `pass`

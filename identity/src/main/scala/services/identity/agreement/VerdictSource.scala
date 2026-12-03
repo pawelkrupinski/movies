@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Answer, Dependency, Memo, Question, VoterFa
  *  orchestrator ([[ClusterVerdicts.verdictOf]]). */
 private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdicts: VerdictIndex, inline: InlineAsker,
                                              clusters: ClusterVerdicts, id: String, listings: Seq[Listing], digest: Long,
-                                             found: Option[StoredVerdict], pass: AgreementPass) extends KeySource {
+                                             found: Option[StoredVerdict], pass: AgreementPass) extends KeySource with InlineAsker.Source {
   private def now(read: Dependency): Option[Long] = evidence.digestNow(read, AgreementEvidence.listingIn(listings))
 
   def clean: ReceiptKeys.Cleaned = {
@@ -36,19 +36,14 @@ private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdic
   /** `family`'s verdict on the listings, with the gaps it met and what it read ([[AgreementEvidence.familyVerdict]]). */
   def verdict(family: VoterFamily): Noted[Answer[FamilyVerdict]] = evidence.notedVerdict(listings, family)
 
-  /** Every family's verdict, in the families' order: what an inline ask reads again. */
-  private def families: Noted[Seq[Answer[FamilyVerdict]]] = Noted.all(evidence.families.map(verdict))
-
   /** A cluster with a newly scraped listing: its families asked now, inline, so its first take reads their answers —
    *  and the questions those answers lead to (a search's hits' records), a round each, asking only what no round
-   *  before did, all within the one bound. Else such a question waited on the queue, and the take came at a later
-   *  apply none of its own inputs moved at, another cluster's ask having filed it (UK Rio's "Rocky Horror",
-   *  convergence #2473: the record of a hit Metacritic's search found). */
-  def askedInline(first: Noted[Seq[Answer[FamilyVerdict]]]): Noted[Seq[Answer[FamilyVerdict]]] = {
-    inline.asked += digest
-    pass.inline(id) = (pass.startedAt, first.asked)
-    inline.askedInline(first, first.asked)(() => families)(VerdictSource.stillAsking)
-  }
+   *  before did, all within the one bound ([[InlineAsker.asking]]: the round `count`, asking `next`; whether it was
+   *  made). Else such a question waited on the queue, and the take came at a later apply none of its own inputs moved
+   *  at, another cluster's ask having filed it (UK Rio's "Rocky Horror", convergence #2473: the record of a hit
+   *  Metacritic's search found). The shape noted as asked, with what the first round asks, as it is made. */
+  def askedInline(count: Int, next: Set[Question]): Boolean = asking.askedInline(count, next)
+  private lazy val asking = inline.asking { first => inline.asked += digest; pass.inline(id) = (pass.startedAt, first) }
 
   /** The evidence nodes the model's resolver reads of the listings through TMDB, as a fill weighs them
    *  ([[HeldLookups.knownRead]]): decided in rounds over TMDB's answers, each read once, with the receipt they noted. */
@@ -82,8 +77,4 @@ private[agreement] object VerdictSource {
     Noted(vote, reads = receipt.toMap)
   }
 
-  /** What an inline ask's next round asks after reading `now`, given everything `asked` so far: the gaps left, while a
-   *  family's verdict is one. */
-  def stillAsking(now: Noted[Seq[Answer[FamilyVerdict]]], asked: Set[Question]): Set[Question] =
-    if (now.value.contains(Answer.Unknown)) now.asked -- asked else Set.empty
 }

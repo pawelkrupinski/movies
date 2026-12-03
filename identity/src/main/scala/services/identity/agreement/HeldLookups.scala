@@ -119,8 +119,9 @@ private[agreement] object HeldLookups {
   /** A round's lookups (`keys`, among others) through TMDB fetched together ([[IdentityLookups.fetch]]: pages, then
    *  searches, then records, as a store's phases expect them -- the apply's answers then hold each, read once), and its
    *  searches, records and finds of IMDb ids ([[HeldAnswers.Found]]) noted among the apply's TMDB reads (its `tmdbReads`), as reading them outside a decision tracks them: what a source
-   *  does before it reads them one by one. The venues' pages are read as they are met, as the venues answer them. */
-  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = {
+   *  does before it reads them one by one. The venues' pages are read as they are met, as the venues answer them. A round
+   *  of none of these (a verdict's or a correction's own keys, the families') makes no round of lookups. */
+  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = if (keys.exists(Round.reads)) {
     val round = Round.of(keys)
     if (!round.tmdb.isEmpty) source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb)
     round.searches.foreach(source.tmdbReads.queried)
@@ -148,6 +149,11 @@ private[agreement] object HeldLookups {
   private[agreement] object Round {
     /** No lookup and no find: most rounds (a kept verdict's receipt checks), which make no round of questions. */
     private val Empty = Round(AnswerSource.Questions(), Nil, Nil)
+    /** Is `key` a lookup or a find a round of lookups reads? */
+    def reads(key: HeldAnswers.Key[?]): Boolean = key match {
+      case _: LookupKey[?] | _: HeldAnswers.Found => true
+      case _                                      => false
+    }
     def of(keys: Seq[HeldAnswers.Key[?]]): Round = {
       val lookups = keys.collect { case key: LookupKey[?] => key }
       val finds   = keys.collect { case HeldAnswers.Found(imdb) => imdb }

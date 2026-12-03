@@ -53,13 +53,11 @@ private[agreement] object ResolveKeys {
   /** Is the cluster met in this shape for the first time ([[ClusterVerdicts.newCluster]])? */
   case object NewShape extends VerdictKey[Boolean] { def readFrom(source: VerdictSource): Boolean = source.newShape }
   /** `family`'s verdict on the cluster's listings ([[FamilyVerdicts.verdict]]): kept while what its resolve read reads
-   *  alike, else resolved again -- the orchestrator's reading, read of the families a round at once. */
-  final case class Verdict(family: VoterFamily) extends VerdictKey[Noted[Answer[FamilyVerdict]]] {
+   *  alike, else resolved again -- the orchestrator's reading, read of the families a round at once, and again after each
+   *  round of an inline ask. */
+  final case class Verdict(family: VoterFamily) extends VerdictKey[Noted[Answer[FamilyVerdict]]]
+      with HeldAnswers.AskedAgain[Noted[Answer[FamilyVerdict]], VerdictSource] {
     def readFrom(source: VerdictSource): Noted[Answer[FamilyVerdict]] = source.verdict(family)
-  }
-  /** The families' verdicts once those `first` waits on were asked inline ([[InlineAsker.askedInline]]). */
-  final case class FamiliesAskedInline(first: Noted[Seq[Answer[FamilyVerdict]]]) extends VerdictKey[Noted[Seq[Answer[FamilyVerdict]]]] {
-    def readFrom(source: VerdictSource): Noted[Seq[Answer[FamilyVerdict]]] = source.askedInline(first)
   }
   /** What the year read by digests to now. */
   case object Year extends VerdictKey[Option[Long]] { def readFrom(source: VerdictSource): Option[Long] = source.year }

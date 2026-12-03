@@ -5,12 +5,18 @@ import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.{Dependency, Question}
 
 /** Where the model take `decision` (its correction stored under `key`, over listings digesting to `digest`) is read
- *  from: the stage's `evidence`, the correction's `reading`, the verdict index and the `inline` asks, in the apply `pass`. */
-private[agreement] final class CorrectionSource(evidence: AgreementEvidence, reading: CorrectionReading, verdicts: VerdictIndex,
+ *  from: the stage's `evidence` and the take's `candidates` ([[CorrectionKeySource]]), the verdict index and the `inline`
+ *  asks, in the apply `pass`. */
+private[agreement] final class CorrectionSource(evidence: AgreementEvidence, candidates: AgreementCandidates, verdicts: VerdictIndex,
                                                 inline: InlineAsker, decision: ResolverDecision,
-                                                listingOf: ListingKey => Option[Listing], key: String, digest: Long, pass: AgreementPass) {
+                                                listingOf: ListingKey => Option[Listing], key: String, digest: Long, pass: AgreementPass)
+    extends CorrectionKeySource(evidence, candidates) with InlineAsker.Source {
   // the take's listings sorted only to be read: a stored correction is checked by `digest` alone
   private lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
+
+  /** The take's film and cluster, as its reading reads them ([[CorrectionReading.correctionOf]]). */
+  def model: Int                         = decision.film.get
+  def cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(key, listings, digest)
 
   /** A TMDB lookup's filing read again and compared, as a verdict's is: when every TMDB search was filed under one id,
    *  any search filed anywhere reached every take that read one, and each was read afresh — 700 PL takes an apply, the
@@ -20,16 +26,10 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, rea
   def clean: Boolean =
     verdicts.clean(key, digest, pass.version, again = CorrectionSource.lookupsOnly(evidence.digestNow(_, AgreementEvidence.listingIn(listings))))
 
-  def tried(gaps: Set[Question]): Boolean                  = gaps.forall(evidence.tried)
-  def unasked(waits: Option[Set[Question]]): Set[Question] = CorrectionSource.unasked(waits, evidence.tried)
   /** A model take's correction the stage meets in this SHAPE (`digest`, [[StoredCorrection.digestOf]]) for the first
    *  time since it started — none held of that shape under any key, none asked inline — past its first pass: what the
    *  stage asks the families of inline ([[InlineAsker]]), as it does a new cluster's. */
   def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, correction = true).isDefined)
-
-  /** The take's correction read afresh, decided in rounds ([[CorrectionReading.read]]), with its receipt: every TMDB
-   *  record and search, family answer and poster it read and every question it asked, so a filing of one reads it again. */
-  def read(): CorrectionKeys.Read = reading.read(decision.film.get, AgreementEvidence.Cluster(key, listings, digest))
 
   /** A take of a newly met shape — a listing joined it, a scrape reshaped it: the families its correction waits on
    *  asked now, inline, as a new cluster's are, so its first take reads their answers — else it was served as the model
@@ -38,12 +38,10 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, rea
    *  did, all within the one bound -- as a new cluster's inline ask follows them ([[AgreementStage.InlineRounds]]). One
    *  round left them on the queue: UK Chichester's "The Ties That Bind Us" took 2008's film when its record was filed,
    *  its correction waiting on the wiki, IMDb, Rotten Tomatoes and Metacritic records the first round's searches
-   *  named, and was corrected rounds later (drift slice, seed 3). */
-  def askedInline(first: CorrectionKeys.Read, asking: Set[Question]): CorrectionKeys.Read = {
-    inline.asked += digest
-    pass.shapes += digest
-    inline.askedInline(first, asking)(() => read())((now, asked) => unasked(now.value._2).filterNot(asked))
-  }
+   *  named, and was corrected rounds later (drift slice, seed 3). The round `count`, asking `next`
+   *  ([[InlineAsker.asking]]): whether it was made; the shape noted as asked as the first is. */
+  def askedInline(count: Int, next: Set[Question]): Boolean = asking.askedInline(count, next)
+  private lazy val asking = inline.asking { _ => inline.asked += digest; pass.shapes += digest }
 }
 
 private[agreement] object CorrectionSource {

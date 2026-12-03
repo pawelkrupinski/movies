@@ -52,7 +52,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
     val (verdicts, gaps) = (read.value, read.asked)
     reads ++= read.reads
     asked ++= gaps
-    if (verdicts.contains(Answer.Unknown) && !records.allTried(gaps)) Answer.Unknown
+    if (verdicts.contains(Answer.Unknown) && !records.held.allTried(gaps)) Answer.Unknown
     else {
       val mapped = verdicts.flatMap(_.answered).flatMap(_.pick).filterNot(pick => uncounted.contains(pick.family))
         .map(pick => pick -> pickedFilm(pick, reached, asked))

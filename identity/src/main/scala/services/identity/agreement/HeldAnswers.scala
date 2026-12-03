@@ -19,15 +19,34 @@ import services.identity.vocabulary.{Answer, Question}
  * catalogue's), [[HeldAnswers.Found]] (TMDB's finds), and a cluster's verdict's and a model take's correction's own
  * ([[VerdictKey]], [[CorrectionKey]]), and TMDB's and the venues' lookups ([[HeldLookups]]).
  */
-final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any]) {
+final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any], asked: Int) {
   /** `key`'s answer as held; one not held yet ends the round. */
-  def apply[A](key: HeldAnswers.Key[A]): A = held.getOrElse(key, throw HeldAnswers.Unheld(Seq(key))).asInstanceOf[A]
+  def apply[A](key: HeldAnswers.Key[A]): A = {
+    val read = after(key)
+    held.getOrElse(read, throw HeldAnswers.Unheld(Seq(read))).asInstanceOf[A]
+  }
 
   /** Each of `keys` held: those not held yet end the round together, read in one round -- a round of questions the
    *  decision knows it reads before it reads any of them (a resolve's searches, then its records). */
   def hold(keys: Iterable[HeldAnswers.Key[?]]): Unit = {
-    val unheld = keys.iterator.filterNot(held.contains).distinct.toSeq
+    val unheld = (if (asked == 0) keys.iterator else keys.iterator.map(after)).filterNot(held.contains).distinct.toSeq
     if (unheld.nonEmpty) throw HeldAnswers.Unheld(unheld)
+  }
+
+  /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? */
+  def allTried(questions: Iterable[Question]): Boolean = {
+    hold(questions.map(HeldAnswers.Tried(_)))
+    questions.forall(question => apply(HeldAnswers.Tried(question)))
+  }
+
+  /** These answers as a decision reads them once an inline ask's round `round` was made ([[InlineAsker]]): what the
+   *  ask can change ([[HeldAnswers.AskedAgain]]) read again, the round's own, every other answer as held before. */
+  def afterAsking(round: Int): HeldAnswers = new HeldAnswers(held, round)
+
+  /** `key` as read after the inline ask's rounds made so far: the round's own when an ask can change it. */
+  private def after(key: HeldAnswers.Key[?]): HeldAnswers.Key[?] = key match {
+    case moving: HeldAnswers.AskedAgain[?, ?] if asked > 0 => HeldAnswers.AfterRound(moving, asked)
+    case _                                                 => key
   }
 }
 
@@ -38,6 +57,14 @@ object HeldAnswers {
   /** A question read of the source `S` of the decision reading it ([[readIn]]): a source that reads every such key
    *  answers a round of them without asking what each is. */
   trait SourcedKey[A, -S] extends Key[A] { def readIn(source: S): A }
+  /** A question whose answer an inline ask can change ([[InlineAsker]]): a family's answer, a family's verdict, the
+   *  question memory's say -- read again after each of its rounds ([[HeldAnswers.afterAsking]]). TMDB's and the venues'
+   *  lookups, the posters and a cluster's candidates are not: an ask asks the families alone. */
+  trait AskedAgain[A, -S] extends SourcedKey[A, S]
+  /** `key` read once the inline ask's round `round` was made: read of its source as `key` is, then. */
+  final case class AfterRound[A, -S](key: AskedAgain[A, S], round: Int) extends SourcedKey[A, S] {
+    def readIn(source: S): A = key.readIn(source)
+  }
   /** A question the apply's answers give ([[AgreementSnapshot]]). */
   trait SnapshotKey[A] extends SourcedKey[A, KeySource] {
     private[agreement] def readFrom(answers: AgreementSnapshot): A
@@ -50,11 +77,11 @@ object HeldAnswers {
   }
 
   /** Has `question` been attempted: the question memory's say ([[KeySource.wasAttempted]]). */
-  final case class Attempted(question: Question) extends SourcedKey[Boolean, KeySource] {
+  final case class Attempted(question: Question) extends AskedAgain[Boolean, KeySource] {
     def readIn(source: KeySource): Boolean = source.wasAttempted(question)
   }
   /** Has `question` been tried: answered, or attempted ([[KeySource.wasTried]], [[AgreementEvidence.tried]]). */
-  final case class Tried(question: Question) extends SourcedKey[Boolean, KeySource] {
+  final case class Tried(question: Question) extends AskedAgain[Boolean, KeySource] {
     def readIn(source: KeySource): Boolean = source.wasTried(question)
   }
 
@@ -77,5 +104,5 @@ object HeldAnswers {
   }
 
   private def attempt[R](decide: HeldAnswers => R, held: Map[Key[?], Any]): Either[Seq[Key[?]], R] =
-    try Right(decide(new HeldAnswers(held))) catch { case Unheld(keys) => Left(keys) }
+    try Right(decide(new HeldAnswers(held, asked = 0))) catch { case Unheld(keys) => Left(keys) }
 }

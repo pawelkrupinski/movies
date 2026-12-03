@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import services.identity.agreement.StageWaits.ClusterWait
-import services.identity.vocabulary.{Answer, Question, VoterFamily}
+import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
 
 /** The agreement decisions that change the stage's state -- a cluster's verdict ([[ClusterVerdicts.decided]]) and a
  *  model take's correction ([[CorrectionRounds.decided]]) -- decided in rounds over what they read: each read once
@@ -37,15 +37,17 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     read shouldBe Seq(ReceiptKeys.Unreached)
   }
 
-  "A cluster met in a new shape" should "have its families asked inline once, over every round its decision takes, and wait on what is left" in {
-    val first = Noted(Seq[Answer[FamilyVerdict]](Answer.Unknown), asked = Set(gap))
-    val (outcome, read) = rounds[VerdictKey[?], ClusterVerdicts.Outcome] {
-      case ResolveKeys.Verdict(VoterFamily.Filmweb) => Noted[Answer[FamilyVerdict]](Answer.Unknown, asked = Set(gap))
+  "A cluster met in a new shape" should "have its families asked inline once, over every round its decision takes, their verdicts read again after it, and wait on what is left" in {
+    val unknown = Noted[Answer[FamilyVerdict]](Answer.Unknown, asked = Set(gap))
+    val (outcome, read) = rounds[HeldAnswers.Key[?], ClusterVerdicts.Outcome] {
+      case ResolveKeys.Verdict(VoterFamily.Filmweb) => unknown
       case ResolveKeys.NewShape                   => true
-      case ResolveKeys.FamiliesAskedInline(`first`) => first
+      case InlineAsker.Asked(0, next) if next == Set(gap) => true
+      case HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1) => unknown   // asked, not answered
       case ResolveKeys.AllTried(gaps) if gaps == Set(gap) => false
     }(ClusterVerdicts.decided(_, cluster(), weighing))
-    read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, ResolveKeys.FamiliesAskedInline(first), ResolveKeys.AllTried(Set(gap)))
+    read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
+      HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), ResolveKeys.AllTried(Set(gap)))
     outcome shouldBe ClusterVerdicts.Outcome(None, ClusterVerdicts.Changes(asked = Set(gap), resolves = 1,
       waiting = Some(Some(ClusterWait(42L, Set(gap))))))
   }
@@ -57,7 +59,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val standing = StoredCorrection(Some(550), Some("switched"), waiting = false)
     val found    = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-then", correction = Some(standing))
     val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
-      CorrectionRounds.decided(_, take(Some(found), freshLeft = false)))
+      CorrectionRounds.decided(_, take(Some(found), freshLeft = false), _ => fail("not read afresh")))
     outcome shouldBe CorrectionRounds.Outcome(Some(standing), spendsFresh = true)
     read shouldBe empty
   }
@@ -67,11 +69,9 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val found    = StoredVerdict("correction|7", 42L, Map.empty, None, rules = "rules-then", correction = Some(standing))
     val afresh   = StoredCorrection(None, None, waiting = false)
     val first: CorrectionKeys.Read = Noted((afresh, None))
-    val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome] {
-      case CorrectionKeys.ReadAfresh        => first
-      case CorrectionKeys.Unasked(None) => Set.empty[Question]
-    }(CorrectionRounds.decided(_, take(Some(found), freshLeft = true)))
-    read shouldBe Seq(CorrectionKeys.ReadAfresh, CorrectionKeys.Unasked(None))
+    val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
+      CorrectionRounds.decided(_, take(Some(found), freshLeft = true), _ => first))
+    read shouldBe empty
     outcome shouldBe CorrectionRounds.Outcome(Some(afresh), spendsFresh = true, afresh = Some(CorrectionFiling(afresh, Map.empty, None)))
   }
 
@@ -105,5 +105,32 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     found.gaps shouldBe empty
     rounds shouldBe 2 * families.size
     tools.costs.PerformanceBudgets.AgreementProductionRounds.check(bytes)
+  }
+
+  // stage 4b's fold of the inline ask into the correction's own rounds: before, the ask read the whole correction again
+  // of its source -- TMDB's records, the posters, the candidates -- though an ask asks only the families
+  "A model take's correction met in a new shape" should "ask inline in its own rounds, reading again after each only what an ask can change" in {
+    val record  = HeldLookups.Record(Dependency.Via.Tmdb, 550)
+    val verdict = CorrectionKeySource.Verdict(Nil, VoterFamily.Filmweb)
+    // the reading: TMDB's record of the take, then Filmweb's verdict -- waiting on its search while that is unknown
+    def reading(held: HeldAnswers): CorrectionKeys.Read = {
+      held(record)
+      val waiting = held(verdict).value == Answer.Unknown
+      Noted((StoredCorrection(None, None, waiting), Option.when(waiting)(Set[Question](gap))))
+    }
+    val (outcome, read) = rounds[HeldAnswers.Key[?], CorrectionRounds.Outcome] {
+      case `record`                                                => Answer.Known(None)
+      case `verdict`                                               => Noted[Answer[FamilyVerdict]](Answer.Unknown)
+      case HeldAnswers.Tried(`gap`)                                => false
+      case CorrectionKeys.NewShape                                 => true
+      case InlineAsker.Asked(0, next) if next == Set(gap)          => true
+      case HeldAnswers.AfterRound(`verdict`, 1)                    => Noted[Answer[FamilyVerdict]](Answer.Unknown)
+      case HeldAnswers.AfterRound(HeldAnswers.Tried(`gap`), 1)     => true   // asked, not answered: nothing left to ask
+    }(CorrectionRounds.decided(_, take(None, freshLeft = true), reading))
+    // TMDB's record read once; the families' verdict and the memory's say read again after the round, the ask made once
+    read shouldBe Seq(record, verdict, HeldAnswers.Tried(gap), CorrectionKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
+      HeldAnswers.AfterRound(verdict, 1), HeldAnswers.AfterRound(HeldAnswers.Tried(gap), 1))
+    val waiting = StoredCorrection(None, None, waiting = true)
+    outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))))
   }
 }

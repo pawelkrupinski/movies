@@ -179,17 +179,25 @@ private[agreement] object ClusterVerdicts {
   }
 
   /** The cluster's verdict, the resolver asked again over every family's answers now — `None`, and the cluster kept
-   *  waiting on its questions, while one is a gap. A cluster met in a new shape has its families asked inline first
-   *  ([[ResolveKeys.FamiliesAskedInline]]). Settled once every question it waits on was attempted: the question
-   *  memory's to say, never the cluster's past. */
+   *  waiting on its questions, while one is a gap. A cluster met in a new shape has its families asked inline first, in
+   *  its own rounds ([[InlineAsker.decided]]), and is weighed over the answers as they stand after. Settled once every
+   *  question it waits on was attempted: the question memory's to say, never the cluster's past. */
   private def resolved(held: HeldAnswers, cluster: Cluster, weighing: Weighing, before: Changes): Outcome = {
-    val first    = familiesOf(held, weighing.families)
-    val read     = if (first.value.contains(Answer.Unknown) && held(ResolveKeys.NewShape)) held(ResolveKeys.FamiliesAskedInline(first)) else first
+    val first         = familiesOf(held, weighing.families)
+    val (read, after) =
+      if (first.value.contains(Answer.Unknown) && held(ResolveKeys.NewShape))
+        InlineAsker.decided(held, InlineAsker.Rounds(first, first.asked))(familiesOf(_, weighing.families), (_, now, asked) => stillAsking(now, asked))
+      else (first, held)
     val changes  = before.asking(read.asked).copy(resolves = 1)
     val unknown  = read.value.contains(Answer.Unknown)
-    if (unknown && !held(AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
-    else weighed(held, cluster, weighing, read, changes)
+    if (unknown && !after(AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
+    else weighed(after, cluster, weighing, read, changes)
   }
+
+  /** What an inline ask's next round asks after reading `now`, given everything `asked` so far: the gaps left, while a
+   *  family's verdict is one. */
+  private def stillAsking(now: Noted[Seq[Answer[FamilyVerdict]]], asked: Set[Question]): Set[Question] =
+    if (now.value.contains(Answer.Unknown)) now.asked -- asked else Set.empty
 
   /** Every family's verdict on the cluster, in the families' order, read in one round ([[ResolveKeys.Verdict]]): their
    *  values, and the gaps they met and what they read together. */
