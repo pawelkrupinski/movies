@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, CurzonClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -22,8 +22,9 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private val http           = egress.direct
   private val flicksFetch    = egress.flicks
   private val vueFetch       = egress.vue
-  private val odeonFetch     = egress.odeon
+  private val vistaFetch     = egress.vista
   private val odeonBearer    = egress.odeonBearer
+  private val curzonBearer   = egress.curzonBearer
   /** Picturehouse's one chain-wide schedule, fetched once for all its venues. */
   private val picturehouse   = new PicturehouseSchedule(http)
 
@@ -43,7 +44,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   // UK chain own-site clients, each venue's only source. Cineworld + Vue are Cloudflare-403'd from our
   // Fly datacenter IP (verified in prod 2026-07-27), so they egress residential:
   // Cineworld via `flicksFetch` (GET-only, per-venue sticky is fine), Vue via
-  // `vueFetch` (host-sticky, for its token cookie), Odeon via `odeonFetch`.
+  // `vueFetch` (host-sticky, for its token cookie), Odeon and Curzon via `vistaFetch`.
   // Showcase/Everyman still reach the origin directly, so they use `http`.
   private def chainScraper(feed: UkFeed.Chain, cinema: Cinema): CinemaScraper = feed match {
     case UkFeed.Cineworld(slug) => new CineworldClient(flicksFetch, CineworldClient.listing(flicksFetch, slug, cinema, today))
@@ -56,9 +57,12 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     // token harvest needs a browser, the data fetch needs only the bearer. The ocapi
     // host DOES sit behind Cloudflare though — it answered our Fly IP but 403s the
     // Hetzner egress the worker moved to on 2026-08-29 — so the data fetch goes over
-    // the residential `odeonFetch`, not direct `http`. A missing token, or a proxy
+    // the residential `vistaFetch`, not direct `http`. A missing token, or a proxy
     // that can't get through either, throws: the scrape fails and the venue keeps its last listing.
-    case UkFeed.Odeon(id) => new OdeonClient(odeonFetch, id, cinema, odeonBearer, today = today)
+    case UkFeed.Odeon(id) => new OdeonClient(vistaFetch, id, cinema, odeonBearer, today = today)
+    // Curzon's Vista ocapi (`digital-api.curzon.com`) is the same API behind the same Cloudflare, with its own token
+    // harvested from its own page (one harvester a chain): same route, same failure behaviour.
+    case UkFeed.Curzon(id) => new CurzonClient(vistaFetch, id, cinema, curzonBearer, today = today)
     // Picturehouse's own endpoint answered a direct fetch (2026-12-03), so it rides `http`; a challenge on our
     // egress throws: the scrape fails and the venue keeps its last listing.
     case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant)

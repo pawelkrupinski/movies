@@ -41,7 +41,17 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("cinesync", Seq("https://www.x.co.uk")) shouldBe UkFeed.Cinesync("https://www.x.co.uk")
     UkFeed.parse("scottCinemas", Seq("https://x.scottcinemas.co.uk")) shouldBe UkFeed.ScottCinemas("https://x.scottcinemas.co.uk")
     UkFeed.parse("wtwCinemas", Seq("https://wtwcinemas.co.uk/x")) shouldBe UkFeed.WtwCinemas("https://wtwcinemas.co.uk/x")
+    UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon("SOH1")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
+  }
+
+  "Every Curzon venue" should "name a site of Curzon's captured Vista ocapi roster, as a chain" in {
+    val roster = CurzonParser.parseSites(clients.tools.FixtureFile.read("test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/sites.json")).map(_.id)
+    val curzon = UkSourcesData.venues.collect { case UkVenueSources(_, feed: UkFeed.Curzon, _) => feed }
+    curzon should have size 14
+    curzon.map(_.id).distinct should have size 14
+    curzon.map(_.id).foreach(roster should contain (_))
+    all(curzon.map(_.chain)) shouldBe true
   }
 
   it should "refuse an unknown kind, or arguments its kind does not take" in {

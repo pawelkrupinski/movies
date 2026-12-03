@@ -1,7 +1,7 @@
 package services.cinemas.uk
 
-/** The Vista bearer [[OdeonClient]]'s ocapi calls carry: production's [[OdeonAuthHarvester]], or a fixed one. */
-trait OdeonBearer {
+/** The Vista bearer [[VistaClient]]'s ocapi calls carry: production's [[VistaAuthHarvester]], or a fixed one. */
+trait VistaBearer {
 
   /** The bearer to send, or `None` when there is none to be had (the client then throws, and the venue rides its
    *  flicks fallback). */
@@ -12,11 +12,11 @@ trait OdeonBearer {
   def refused(token: String): Unit
 }
 
-object OdeonBearer {
+object VistaBearer {
 
   /** A bearer that never changes (`None`: no bearer at all) — a fixture wiring's or a spec's. A refusal changes
    *  nothing: there is no other token to fetch. */
-  def fixed(bearer: Option[String]): OdeonBearer = new OdeonBearer {
+  def fixed(bearer: Option[String]): VistaBearer = new VistaBearer {
     def token(): Option[String]       = bearer
     def refused(token: String): Unit = ()
   }

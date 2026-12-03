@@ -577,8 +577,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     }
   }
 
-  it should "mint no Odeon token, which only Zyte's browser fetch can harvest" in {
-    new PaidKeyedWiring(new CountingLeaf).odeonAuthHarvester.token() shouldBe None
+  it should "mint no Vista token, which only Zyte's browser fetch can harvest" in {
+    val wiring = new PaidKeyedWiring(new CountingLeaf)
+    wiring.odeonAuthHarvester.token() shouldBe None
+    wiring.curzonAuthHarvester.token() shouldBe None
   }
 
   /** The production egress shape — a residential proxy AND a Zyte key — over a proxy that fails

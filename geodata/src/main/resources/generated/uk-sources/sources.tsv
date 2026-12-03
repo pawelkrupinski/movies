@@ -132,7 +132,7 @@ CineworldBasildon	cineworld	x06ur-cineworld-cinema-basildon	cineworld-basildon
 CineworldBraintree	cineworld	x06x3-cineworld-cinema-braintree	cineworld-braintree
 CineworldHarlowHarveyCentre	cineworld	x0x9g-cineworld-cinema-harlow-harvey-centre	cineworld-harlow-harvey-centre
 CineworldHarlowQueensgate	cineworld	x079n-cineworld-cinema-harlow-queensgate	cineworld-harlow-queensgate
-CurzonCinemaColchester	flicks	curzon-cinema-colchester	
+CurzonCinemaColchester	curzon	COL1	curzon-cinema-colchester
 ElectricPalaceHarwich	savoy	https://electricpalace.com/ElectricPalaceHarwich.dll/	electric-palace-harwich
 EmpireTheatreHalstead	savoy	https://empire-theatre.co.uk/EmpireTheatre.dll/	empire-theatre-halstead-park
 EverymanCinemaChelmsford	everyman	X0XMY	everyman-cinema-chelmsford
@@ -264,7 +264,7 @@ CinemarshTheMarshAcademy	flicks	cinemarsh-the-marsh-academy
 CineworldAshford	cineworld	x06wy-cineworld-cinema-ashford	cineworld-ashford
 CineworldDover	cineworld	x10r9-cineworld-cinema-dover	cineworld-dover
 CineworldRochester	cineworld	x079e-cineworld-cinema-rochester	cineworld-rochester
-CurzonCanterburyRiverside	flicks	curzon-canterbury-riverside	
+CurzonCanterburyRiverside	curzon	CAN2	curzon-canterbury-riverside
 EmpireCinemaSandwich	flicks	empire-cinema-sandwich	
 GulbenkianTheatre	flicks	gulbenkian-theatre-canterbury	
 KavanaghCinemaHerneBay	savoy	https://kavanaghcinema.com/KavanaghCinema.dll/	kavanagh-herne-bay
@@ -304,17 +304,17 @@ CineworldWoodGreen	cineworld	x06xs-cineworld-cinema-london-wood-green	cineworld-
 CineLumiereLondon	savoyBoxOffice	https://cinelumiere.savoysystems.co.uk/CineLumiere.dll/	cine-lumiere-london
 CloseUpFilmCentreShoreditch	flicks	close-up-film-centre-shoreditch	
 CrouchEndPicturehouse	picturehouse	024	crouch-end-picturehouse
-CurzonCinemaAldgate	flicks	curzon-cinema-aldgate	
-CurzonCinemaBloomsbury	flicks	curzon-cinema-bloomsbury	
-CurzonCinemaCamden	flicks	curzon-cinema-camden	
-CurzonCinemaHoxton	flicks	curzon-cinema-hoxton	
-CurzonCinemaKingston	flicks	curzon-cinema-kingston	
-CurzonCinemaMayfair	flicks	curzon-cinema-mayfair	
-CurzonCinemaRichmond	flicks	curzon-cinema-richmond	
+CurzonCinemaAldgate	curzon	ALD1	curzon-cinema-aldgate
+CurzonCinemaBloomsbury	curzon	BLO1	curzon-cinema-bloomsbury
+CurzonCinemaCamden	curzon	CAM1	curzon-cinema-camden
+CurzonCinemaHoxton	curzon	HOX1	curzon-cinema-hoxton
+CurzonCinemaKingston	curzon	KIN1	curzon-cinema-kingston
+CurzonCinemaMayfair	curzon	MAY1	curzon-cinema-mayfair
+CurzonCinemaRichmond	curzon	RIC1	curzon-cinema-richmond
 CurzonCinemaSeaContainersMondrian	flicks	curzon-cinema-sea-containers-mondrian	
-CurzonCinemaVictoria	flicks	curzon-cinema-victoria	
-CurzonSoho	flicks	curzon-soho	
-CurzonWimbledon	flicks	curzon-wimbledon	
+CurzonCinemaVictoria	curzon	VIC1	curzon-cinema-victoria
+CurzonSoho	curzon	SOH1	curzon-soho
+CurzonWimbledon	curzon	WIM1	curzon-wimbledon
 DavidLeanCinemaCroydon	flicks	david-lean-cinema-croydon	
 ElectricCinemaLondon	flicks	electric-cinema-london	
 ElectricCinemaWhiteCity	flicks	electric-cinema-white-city	
@@ -463,7 +463,7 @@ TownerEastbourneCinema	spektrix	townereastbourne	towner-eastbourne-cinema
 BuxtonCinemaPavilionArtsCentre	spektrix	buxtonoperahouse|Pavilion Arts Centre	buxton-cinema
 CinemacMacclesfield	flicks	cinemac-macclesfield	
 CineworldWarrington	cineworld	x12iv-cineworld-cinema-warrington	cineworld-warrington
-CurzonCinemaKnutsford	flicks	curzon-cinema-knutsford	
+CurzonCinemaKnutsford	curzon	KNU1	curzon-cinema-knutsford
 EverymanCinemaAltrincham	everyman	X11DP	everyman-cinema-altrincham
 OdeonCinemaCrewe	odeon	756	odeon-cinema-crewe
 OdeonCinemaNorthwichBaronsQuay	odeon	853	odeon-cinema-northwich
@@ -783,7 +783,7 @@ AbbeyCinemaAbingdon	flicks	abbey-cinema-abingdon
 CineworldDidcot	cineworld	x083o-cineworld-cinema-didcot	cineworld-didcot
 CineworldWitney	cineworld	x0fr6-cineworld-cinema-witney	cineworld-witney
 CornExchangeCinemaWallingford	flicks	corn-exchange-cinema-wallingford	
-CurzonCinemaOxford	flicks	curzon-cinema-oxford	
+CurzonCinemaOxford	curzon	OXF1	curzon-cinema-oxford
 PhoenixPicturehouseOxford	picturehouse	014	phoenix-picturehouse-oxford
 RegalPicturehouseHenley	picturehouse	011	regal-picturehouse-henley
 TheLightBanbury	glitterfish	https://banbury.thelight.co.uk	the-light-cinemas-banbury

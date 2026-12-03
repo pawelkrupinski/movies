@@ -31,6 +31,7 @@ PRIMARY_ARGS = {
     "showcase": ("id",),
     "everyman": ("id",),
     "odeon": ("id",),
+    "curzon": ("id",),
     "picturehouse": ("id",),
     "admitOnePanels": ("url",),
     "admitOneSchedule": ("url",),
@@ -53,7 +54,7 @@ PRIMARY_ARGS = {
 }
 # The chains whose own site is primary (`UkFeed.Chain`); every
 # other own-site primary is an independent's box office.
-CHAINS = frozenset({"cineworld", "vue", "showcase", "everyman", "odeon", "picturehouse"})
+CHAINS = frozenset({"cineworld", "vue", "showcase", "everyman", "odeon", "curzon", "picturehouse"})
 # A primary whose client is built for one venue and names it itself (`QuadDerbyClient`).
 FIXED_VENUE = {"quadDerby": "QuadDerby"}
 KEYS = ("object", "displayName", "pillName", "flicks", "primary", "seasonal", "note")

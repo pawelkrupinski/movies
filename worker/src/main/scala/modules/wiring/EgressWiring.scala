@@ -2,7 +2,7 @@ package modules.wiring
 
 import services.cinemas.common.ZyteFallback
 import services.cinemas.pl.MultikinoClient
-import services.cinemas.uk.OdeonAuthHarvester
+import services.cinemas.uk.{VistaAuthHarvester, VistaChain}
 import services.metrics.worker.PaidEgressMetrics
 import tools.{HttpFetch, HttpOutcomeRecorder, ProxyChain, ProxyProbe, ResidentialProxy, ResidentialProxyProbe, ResidentialShards, StickyShardHttpFetch}
 
@@ -169,8 +169,13 @@ trait EgressWiring { self: WorkerWiring =>
   // lives in the Cloudflare-gated www page; the ocapi DATA host is open). Lazy TTL
   // cache — ~2 browser fetches/day — so Odeon's ocapi pulls run over plain `http`.
   // No key (CI/local) → token() is None → Odeon venues ride the flicks fallback.
-  lazy val odeonAuthHarvester: OdeonAuthHarvester =
-    new OdeonAuthHarvester(() => OdeonAuthHarvester.zyteFetchPage(zyteApiKey, meter = zyteMeter), now = () => clock.millis())
+  lazy val odeonAuthHarvester: VistaAuthHarvester = vistaHarvester(VistaChain.Odeon)
+  // Curzon's own ~12h Vista JWT, harvested the same way from curzon.com (one Zyte browserHtml ~2x/day); its ocapi
+  // rides the same residential proxy route (`odeonFetch`, Cloudflare on `digital-api.curzon.com` too).
+  lazy val curzonAuthHarvester: VistaAuthHarvester = vistaHarvester(VistaChain.Curzon)
+
+  private def vistaHarvester(chain: VistaChain): VistaAuthHarvester =
+    new VistaAuthHarvester(chain, () => VistaAuthHarvester.zyteFetchPage(zyteApiKey, chain, meter = zyteMeter), now = () => clock.millis())
 }
 
 object EgressWiring {

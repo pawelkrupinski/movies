@@ -3,13 +3,13 @@ package clients.odeon
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
-import services.cinemas.uk.OdeonAuthHarvester
+import services.cinemas.uk.{VistaAuthHarvester, VistaChain}
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Base64
 import scala.concurrent.duration._
 
-class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
+class VistaAuthHarvesterSpec extends AnyFlatSpec with Matchers {
 
   /** A JWT whose payload carries `exp` (seconds) — header/signature are ignored. */
   private def jwt(expSeconds: Long): String = {
@@ -19,19 +19,19 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
 
   "extractToken" should "pull window.initialData.api.authToken out of page HTML" in {
     val html = """<script>window.initialData={"api":{"url":"https://vwc.odeon.co.uk","authToken":"abc.def.ghi"}};</script>"""
-    OdeonAuthHarvester.extractToken(html) shouldBe Some("abc.def.ghi")
+    VistaAuthHarvester.extractToken(html) shouldBe Some("abc.def.ghi")
   }
 
   it should "yield None when the token isn't present" in {
-    OdeonAuthHarvester.extractToken("<html>no token here</html>") shouldBe None
+    VistaAuthHarvester.extractToken("<html>no token here</html>") shouldBe None
   }
 
   "jwtExpiryMillis" should "decode the exp claim to epoch millis" in {
-    OdeonAuthHarvester.jwtExpiryMillis(jwt(1_900_000_000L)) shouldBe Some(1_900_000_000_000L)
+    VistaAuthHarvester.jwtExpiryMillis(jwt(1_900_000_000L)) shouldBe Some(1_900_000_000_000L)
   }
 
   it should "yield None for a malformed token" in {
-    OdeonAuthHarvester.jwtExpiryMillis("not-a-jwt") shouldBe None
+    VistaAuthHarvester.jwtExpiryMillis("not-a-jwt") shouldBe None
   }
 
   // The cache is the point: harvest once, then serve from memory until the token is
@@ -41,7 +41,7 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     var nowMs = 1_000_000_000_000L
     val expMs = nowMs + 12.hours.toMillis
-    val h = new OdeonAuthHarvester(
+    val h = new VistaAuthHarvester(VistaChain.Odeon,
       fetchPage = () => { calls += 1; Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") },
       now = () => nowMs, refreshMargin = 2.hours)
 
@@ -61,7 +61,7 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var nowMs = 1_000_000_000_000L
     val expMs = nowMs + 12.hours.toMillis
     var first = true
-    val h = new OdeonAuthHarvester(
+    val h = new VistaAuthHarvester(VistaChain.Odeon,
       fetchPage = () => {
         if (first) { first = false } else { fetching.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
         Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""")
@@ -84,12 +84,12 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
   it should "return None when the harvest fails, and not ask Zyte again until the cooldown has run out" in {
     var calls = 0
     var nowMs = 1_000_000_000_000L
-    val h = new OdeonAuthHarvester(fetchPage = () => { calls += 1; None }, now = () => nowMs)
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => { calls += 1; None }, now = () => nowMs)
     h.token() shouldBe None
     (1 to 50).foreach(_ => h.token() shouldBe None)
     calls shouldBe 1
 
-    nowMs += OdeonAuthHarvester.FailureCooldown.toMillis
+    nowMs += VistaAuthHarvester.FailureCooldown.toMillis
     h.token() shouldBe None
     calls shouldBe 2
   }
@@ -99,7 +99,7 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var nowMs = 1_000_000_000_000L
     val expMs = nowMs + 12.hours.toMillis
     var up    = true
-    val h = new OdeonAuthHarvester(
+    val h = new VistaAuthHarvester(VistaChain.Odeon,
       fetchPage = () => if (up) Some(s"""x"authToken":"${jwt(expMs / 1000)}"x""") else None,
       now = () => nowMs, refreshMargin = 2.hours)
     val first = h.token()
@@ -117,7 +117,7 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var calls  = 0
     val nowMs  = 1_000_000_000_000L
     val tokens = Iterator(jwt(nowMs / 1000 + 12 * 3600), jwt(nowMs / 1000 + 11 * 3600))
-    val h = new OdeonAuthHarvester(fetchPage = () => { calls += 1; Some(s"""x"authToken":"${tokens.next()}"x""") },
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => { calls += 1; Some(s"""x"authToken":"${tokens.next()}"x""") },
       now = () => nowMs)
     val revoked = h.token().get
     h.refused(revoked)
@@ -134,13 +134,13 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     var calls = 0
     var nowMs = 1_000_000_000_000L
     val token = jwt(nowMs / 1000 + 12 * 3600)
-    val h = new OdeonAuthHarvester(fetchPage = () => { calls += 1; Some(s"""x"authToken":"$token"x""") }, now = () => nowMs)
+    val h = new VistaAuthHarvester(VistaChain.Odeon, fetchPage = () => { calls += 1; Some(s"""x"authToken":"$token"x""") }, now = () => nowMs)
     h.token(); h.refused(token)
     h.token() shouldBe None
     (1 to 20).foreach { _ => h.refused(token); h.token() shouldBe None }
     calls shouldBe 2
 
-    nowMs += OdeonAuthHarvester.FailureCooldown.toMillis
+    nowMs += VistaAuthHarvester.FailureCooldown.toMillis
     h.token() shouldBe None
     calls shouldBe 3
   }
@@ -151,9 +151,9 @@ class OdeonAuthHarvesterSpec extends AnyFlatSpec with Matchers {
     val seen  = scala.collection.mutable.ListBuffer.empty[String]
     val meter: tools.HttpOutcomeRecorder = (o: String) => seen += o
 
-    OdeonAuthHarvester.meteredBrowserHtml(meter)(200 -> """{"browserHtml":"<html/>"}""") shouldBe Some("<html/>")
-    OdeonAuthHarvester.meteredBrowserHtml(meter)(401 -> "denied") shouldBe None
-    OdeonAuthHarvester.meteredBrowserHtml(meter)(throw new java.net.http.HttpTimeoutException("slow")) shouldBe None
+    VistaAuthHarvester.meteredBrowserHtml(meter)(200 -> """{"browserHtml":"<html/>"}""") shouldBe Some("<html/>")
+    VistaAuthHarvester.meteredBrowserHtml(meter)(401 -> "denied") shouldBe None
+    VistaAuthHarvester.meteredBrowserHtml(meter)(throw new java.net.http.HttpTimeoutException("slow")) shouldBe None
 
     seen.toList shouldBe List(tools.HttpOutcome.Success, tools.HttpOutcome.Http401, tools.HttpOutcome.Timeout)
   }

@@ -6,7 +6,7 @@ import models.Cinema
  *  `primary` in `data/uk/roster.json`, generated into [[UkSourcesData]]'s table. `UkScraperCatalog`
  *  builds each venue's scraper from it. */
 sealed trait UkFeed {
-  /** A chain's own site (Cineworld / Vue / Showcase / Everyman / Odeon / Picturehouse: a [[UkFeed.Chain]]), rather than an
+  /** A chain's own site (Cineworld / Vue / Showcase / Everyman / Odeon / Curzon / Picturehouse: a [[UkFeed.Chain]]), rather than an
    *  independent's box office or flicks.co.uk. */
   def chain: Boolean = false
 }
@@ -25,6 +25,8 @@ object UkFeed {
   final case class Showcase(id: String) extends Chain
   final case class Everyman(id: String) extends Chain
   final case class Odeon(id: String) extends Chain
+  /** A Curzon venue, by its Vista ocapi site id (`SOH1`) ([[CurzonClient]]). */
+  final case class Curzon(id: String) extends Chain
   /** A Picturehouse cinema, by Vista's cinema id on the chain's one schedule ([[PicturehouseClient]]). */
   final case class Picturehouse(id: String) extends Chain
   /** An Admit One venue site, by the URL of the page that carries its whole programme, read in the site's `layout`
@@ -92,6 +94,7 @@ object UkFeed {
     "showcase"       -> (Showcase(_)),
     "everyman"       -> (Everyman(_)),
     "odeon"          -> (Odeon(_)),
+    "curzon"         -> (Curzon(_)),
     "picturehouse"   -> (Picturehouse(_)),
     "admitOnePanels"   -> (AdmitOnePanels(_)),
     "admitOneSchedule" -> (AdmitOneSchedule(_)),

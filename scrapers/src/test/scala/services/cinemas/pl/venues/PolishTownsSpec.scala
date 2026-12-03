@@ -46,7 +46,7 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
     val zyte     = new FakeHttpFetch("zyte")
     val catalog = new PolishScraperCatalog(
       CinemaEgress(direct, multikino = direct, biletyna = biletyna, zyte = zyte, flicks = direct, vue = direct,
-        odeon = direct, odeonBearer = services.cinemas.uk.OdeonBearer.fixed(None)),
+        vista = direct, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
       VenueClock.fixedOn(LocalDate.of(2026, 6, 6)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
       titleNormalizer, OneTown.venues, services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
 
@@ -69,7 +69,7 @@ class KinoKijowWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val portal = new FakeHttpFetch("kino-kijow")
     val catalog = new PolishScraperCatalog(
       CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
-        odeon = portal, odeonBearer = services.cinemas.uk.OdeonBearer.fixed(None)),
+        vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
       VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
       titleNormalizer, MalopolskieVenues.KrakowVenues.venues,
       services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
@@ -104,7 +104,7 @@ class KinoSDKWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.Opt
     val portal = new FakeHttpFetch("kino-sdk-sanok-2026-11")
     val catalog = new PolishScraperCatalog(
       CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
-        odeon = portal, odeonBearer = services.cinemas.uk.OdeonBearer.fixed(None)),
+        vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
       VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
       titleNormalizer, PodkarpackieVenues.PrzemyslVenues.filmwebCatchment,
       services.cinemas.CinemaScraperCatalog.OnTheAskingThread)

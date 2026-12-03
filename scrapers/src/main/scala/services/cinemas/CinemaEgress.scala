@@ -3,7 +3,7 @@ package services.cinemas
 import java.time.Clock
 
 import services.cinemas.pl.MultikinoClient
-import services.cinemas.uk.OdeonBearer
+import services.cinemas.uk.VistaBearer
 import tools.{HttpFetch, ProxyChain, Stopwatch}
 
 /**
@@ -25,12 +25,12 @@ import tools.{HttpFetch, ProxyChain, Stopwatch}
  * @param vue       host-sticky residential egress for Vue/CinemaxX: their films API is Cloudflare-403'd
  *                  from our IP AND token-cookie-gated, so it needs a residential IP that STAYS the same
  *                  across the token POST + films GET — `flicks` is per-venue sticky, which would split them.
- * @param odeon     residential egress for Odeon's Vista ocapi backend, which 403s the Hetzner egress the
- *                  worker moved to on 2026-08-29. Its own route so an Odeon venue keeps its flicks
- *                  FALLBACK on the flicks route while its own-site primary rides this one.
+ * @param vista     residential egress for the Vista ocapi backends (Odeon's, which 403s the Hetzner egress the
+ *                  worker moved to on 2026-08-29, and Curzon's behind the same Cloudflare). Its own route so a
+ *                  Vista venue keeps its flicks FALLBACK on the flicks route while its own-site primary rides this one.
  * @param odeonBearer Odeon's short-lived Vista JWT (harvested via Zyte in production, see
- *                  [[services.cinemas.uk.OdeonAuthHarvester]]); without one an Odeon client throws, and
- *                  its venue falls back to flicks.
+ *                  [[services.cinemas.uk.VistaAuthHarvester]]); without one an Odeon client throws.
+ * @param curzonBearer Curzon's, harvested from its own page: one harvester and one token a chain.
  */
 final case class CinemaEgress(
   direct:         HttpFetch,
@@ -39,14 +39,15 @@ final case class CinemaEgress(
   zyte:           HttpFetch,
   flicks:         HttpFetch,
   vue:            HttpFetch,
-  odeon:          HttpFetch,
-  odeonBearer:    OdeonBearer
+  vista:          HttpFetch,
+  odeonBearer:    VistaBearer,
+  curzonBearer:   VistaBearer
 )
 
 object CinemaEgress {
 
-  /** Every route `http`, and no Odeon token: a fixture wiring's or a spec's. */
-  def direct(http: HttpFetch): CinemaEgress = CinemaEgress(http, http, http, http, http, http, http, OdeonBearer.fixed(None))
+  /** Every route `http`, and no Vista token: a fixture wiring's or a spec's. */
+  def direct(http: HttpFetch): CinemaEgress = CinemaEgress(http, http, http, http, http, http, http, VistaBearer.fixed(None), VistaBearer.fixed(None))
 
   /** A diagnostic's routes (`FilmwebDiff`, `RosterAudit`, specs): every paid route — Multikino's API,
    *  biletyna's venue pages, the venue behind `zyte` — is the residential proxy over `proxyShards`

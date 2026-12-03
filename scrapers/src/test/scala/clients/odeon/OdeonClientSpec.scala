@@ -7,7 +7,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.ScrapeHorizon
-import services.cinemas.uk.{OdeonBearer, OdeonClient, OdeonParser}
+import services.cinemas.uk.{VistaBearer, OdeonClient, OdeonParser}
 
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -120,7 +120,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // ── chunked scrape over the recorded corpus ───────────────────────────────
 
   private val fake  = new FakeHttpFetch("odeon")
-  private val token = OdeonBearer.fixed(Some("test-bearer"))
+  private val token = VistaBearer.fixed(Some("test-bearer"))
 
   private def client(today: LocalDate = date) =
     new OdeonClient(fake, siteId, cinema, token, today = today)
@@ -157,12 +157,12 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "planChunks" should "throw when no bearer token has been harvested" in {
     an[IllegalStateException] should be thrownBy
-      new OdeonClient(fake, siteId, cinema, OdeonBearer.fixed(None), today = date).planChunks()
+      new OdeonClient(fake, siteId, cinema, VistaBearer.fixed(None), today = date).planChunks()
   }
 
   "fetchChunk" should "throw when the harvested token is empty" in {
     an[IllegalStateException] should be thrownBy
-      new OdeonClient(fake, siteId, cinema, OdeonBearer.fixed(Some("")), today = date).fetchChunk("2026-07-27")
+      new OdeonClient(fake, siteId, cinema, VistaBearer.fixed(Some("")), today = date).fetchChunk("2026-07-27")
   }
 
   // ── a token revoked before its expiry ────────────────────────────────────
@@ -181,7 +181,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   /** A bearer serving `tokens` in turn, the next one only after the current one is refused. */
-  private final class RotatingBearer(tokens: String*) extends OdeonBearer {
+  private final class RotatingBearer(tokens: String*) extends VistaBearer {
     private var served = 0
     var refusals       = 0
     def token(): Option[String] = Some(tokens(served))

@@ -47,7 +47,7 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val posterEgressRoutes: Map[String, PosterDownload] =
     cinemaScraperCatalog.egressByHost.map { case (host, egress) => host -> remembered(egress) } +
       (java.net.URI.create(services.cinemas.pl.MultikinoClient.HomeUrl).getHost -> remembered(multikinoPosterFetch)) ++
-      services.cinemas.common.CinemaScraper.hostsOf(services.cinemas.uk.OdeonClient.ApiBase).map(_ -> remembered(odeonPosterFetch))
+      services.cinemas.common.CinemaScraper.hostsOf(services.cinemas.uk.VistaChain.Odeon.apiBase).map(_ -> remembered(odeonPosterFetch))
 
   /** A PAID poster route, a failure on it remembered rather than asked again by every render and backfill. */
   private def remembered(egress: tools.HttpFetch): PosterDownload =

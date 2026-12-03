@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -56,10 +56,11 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
                       flicks:     HttpFetch = http,
                       vue:        HttpFetch = http,
                       odeon:      HttpFetch = http,
-                      odeonToken: Option[String] = None): CinemaScraperCatalog =
+                      odeonToken: Option[String] = None,
+                      curzonToken: Option[String] = None): CinemaScraperCatalog =
     new CinemaScraperCatalog(
       CinemaEgress(direct, multikino = direct, biletyna = new FakeHttpFetch(biletyna), zyte = new FakeHttpFetch(zyte),
-        flicks = flicks, vue = vue, odeon = odeon, odeonBearer = services.cinemas.uk.OdeonBearer.fixed(odeonToken)),
+        flicks = flicks, vue = vue, vista = odeon, odeonBearer = services.cinemas.uk.VistaBearer.fixed(odeonToken), curzonBearer = services.cinemas.uk.VistaBearer.fixed(curzonToken)),
       venueClock = models.VenueClock.fixedOn(today),
       chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer, lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread
     )
@@ -362,10 +363,23 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 209
+    retired should have size 195
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
+  }
+
+  // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue
+  // here, and Clevedon and Sea Containers have no site in Curzon's own roster.
+  it should "read the Curzon venues off Curzon's Vista ocapi, as a chain no longer awaiting a source" in {
+    val curzon = catalog().all.collect { case client: CurzonClient => client }
+    curzon should have size 14
+    curzon.foreach(_.awaitingSource shouldBe false)
+    curzon.foreach(_.listingFeed shouldBe ListingFeed.Chain)
+    curzon.flatMap(_.scrapeHosts).toSet shouldBe Set("digital-api.curzon.com")
+    curzon.map(_.siteId).distinct should have size 14
+    val unmatched = Seq("CurzonCinemaClevedon", "CurzonCinemaSeaContainersMondrian").map(name => catalog().all.find(_.cinema == UkRoster(name)).value)
+    unmatched.foreach(_.awaitingSource shouldBe true)
   }
 
   // Seventeen of those venues run on the Glitterfish cinema-site platform and read their own site: The Light Cinemas
@@ -537,10 +551,10 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c = catalog()
     c.all.find(_.cinema == UkRoster("CineworldSheffield")).value shouldBe a [CineworldClient]
     c.flicksFallbackSlugs.get(UkRoster("CineworldSheffield")) shouldBe None
-    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 + Picturehouse 25 = 367 UK chain venues
+    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 + Picturehouse 25 + Curzon 14 = 381 UK chain venues
     // (Odeon was 102 until Basingstoke closed on 31 Aug 2026 — see OdeonVenueMapSpec).
     val ukCinemas = Country.UnitedKingdom.cities.flatMap(_.cinemas).toSet
-    c.all.count(s => s.listingFeed == ListingFeed.Chain && ukCinemas(s.cinema)) shouldBe 367
+    c.all.count(s => s.listingFeed == ListingFeed.Chain && ukCinemas(s.cinema)) shouldBe 381
     // The US chain venues reachable without Zyte keep flicks.us as their fallback:
     //   Alamo 39 + Landmark 26 + Showcase US 13 = 78 (Alamo Naples closed 9 Sep 2026).
     // AMC and Regal are NOT among them — see the US chain test below for why.
@@ -989,6 +1003,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
         .all.find(_.cinema == UkRoster("OdeonCinemaActon")).value.fetch()
     }
     seamChain(ex) should include ("SEAM:ODEON")
+  }
+
+  // Curzon's `digital-api.curzon.com` is the same Vista ocapi behind the same Cloudflare, so its venues ride the same
+  // residential seam; a token is supplied for the reason above.
+  it should "route Curzon through the Vista residential seam, not the shared http" in {
+    val ex = intercept[Exception] {
+      catalog(odeon = probe("CURZON"), curzonToken = Some("jwt"))
+        .all.find(_.cinema == UkRoster("CurzonSoho")).value.fetch()
+    }
+    seamChain(ex) should include ("SEAM:CURZON")
   }
 
   // KinoPort was moved onto Filmweb (id 1735) when a 2026-06 rebuild retired its

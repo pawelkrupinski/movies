@@ -180,10 +180,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/pl/KinoPromienClient.scala", "fetch",
       "val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(\"\"), day)") ->
       "one film's detail page: the listing is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); a failed detail loses only its film",
-    ("scrapers/src/main/scala/services/cinemas/uk/OdeonAuthHarvester.scala", "jwtExpiryMillis",
+    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
       "} catch { case NonFatal(_) => None }") ->
       "a JWT without a readable exp is treated as expired, so a fresh token is harvested",
-    ("scrapers/src/main/scala/services/cinemas/uk/OdeonAuthHarvester.scala", "meteredBrowserHtml",
+    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
       "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
     ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "sample",

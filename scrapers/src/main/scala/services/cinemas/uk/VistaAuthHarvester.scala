@@ -16,13 +16,13 @@ import services.cinemas.common.ZyteClient
 import tools.{EgressProviderException, HttpOutcome, HttpOutcomeRecorder}
 
 /**
- * Supplies [[OdeonClient]] with a short-lived Vista Bearer JWT.
+ * Supplies [[VistaClient]] with a short-lived Vista Bearer JWT, one harvester (and one token) a [[VistaChain]].
  *
- * Odeon's www site is Cloudflare-gated but embeds the token in its page HTML as
+ * Odeon's (and Curzon's) www site is Cloudflare-gated but embeds the token in its page HTML as
  * `window.initialData.api.authToken`; the Vista `ocapi` backend it authorises
  * (`vwc.odeon.co.uk`) needs no browser — only the bearer (it is Cloudflare-gated on
- * egress-IP reputation, which the residential proxy clears; see [[OdeonClient]]).
- * So we harvest the token by loading ONE Odeon page through Zyte's `browserHtml`
+ * egress-IP reputation, which the residential proxy clears; see [[VistaClient]]).
+ * So we harvest the token by loading ONE page of the chain through Zyte's `browserHtml`
  * mode (the only Zyte mode that clears the challenge and runs the page's JS), read
  * the JWT, and hand it to the client — the client then pulls all showtimes over
  * plain HTTP. The token is global to the
@@ -33,7 +33,7 @@ import tools.{EgressProviderException, HttpOutcome, HttpOutcomeRecorder}
  * re-harvests once under the lock. So one background scrape ~every 10h pays the
  * ~20s browser fetch; the rest read the cache. A harvest failure is not tried again for
  * `FailureCooldown`, serves the cached token while it is unexpired, and otherwise yields `None`, and
- * `OdeonClient` then throws → the venue rides its flicks fallback rather than
+ * `VistaClient` then throws → the venue rides its flicks fallback rather than
  * showing a false "nothing on". `fetchPage` is injected so the token logic is
  * tested without live Zyte (the fake just returns a captured page).
  *
@@ -46,12 +46,13 @@ import tools.{EgressProviderException, HttpOutcome, HttpOutcomeRecorder}
  * versus fetching the ocapi DATA through a browser (~150k calls/mo), which is
  * pointless since ocapi needs only the Bearer, not a browser.
  */
-class OdeonAuthHarvester(
+class VistaAuthHarvester(
+  chain:         VistaChain,
   fetchPage:     () => Option[String],
   now:           () => Long,
   refreshMargin: FiniteDuration = 2.hours
-) extends OdeonBearer with Logging {
-  import OdeonAuthHarvester._
+) extends VistaBearer with Logging {
+  import VistaAuthHarvester._
 
   // The harvested (token, exp epoch millis): one caller harvests at a time, the rest are answered from it -- no lock is held across the paid fetch.
   private val cached = new tools.concurrent.ExpiringSnapshot[(String, Long)]
@@ -74,7 +75,7 @@ class OdeonAuthHarvester(
   def refused(token: String): Unit =
     if (cached.peek.exists(_._1 == token)) {
       cached.clearIf(_._1 == token); refusedToken.set(Some(token))
-      logger.warn("Odeon refused the cached JWT before its expiry; the next token harvests a fresh one.")
+      logger.warn(s"${chain.name} refused the cached JWT before its expiry; the next token harvests a fresh one.")
     }
 
   private def harvest(at: Long): Option[(String, Long)] = {
@@ -86,23 +87,20 @@ class OdeonAuthHarvester(
     fresh match {
       case Some((_, exp)) =>
         failedUntil.set(Long.MinValue); refusedToken.set(None)
-        logger.info(s"Odeon JWT harvested; it expires at ${java.time.Instant.ofEpochMilli(exp)}.")
+        logger.info(s"${chain.name} JWT harvested; it expires at ${java.time.Instant.ofEpochMilli(exp)}.")
       case None =>
         failedUntil.set(at + FailureCooldown.toMillis)
-        logger.warn(s"Odeon JWT harvest failed; venues ride the flicks fallback (or the unexpired token) " +
+        logger.warn(s"${chain.name} JWT harvest failed; venues ride the flicks fallback (or the unexpired token) " +
           s"until the next try in ${FailureCooldown.toMinutes} min.")
     }
     fresh
   }
 }
 
-object OdeonAuthHarvester {
+object VistaAuthHarvester {
   /** How long a failed harvest waits before the next: each try is a paid Zyte browser fetch, and the failure on
    *  2026-11-04 was retried by every Odeon chunk that asked for a token — 131 tries in 16 minutes. */
   val FailureCooldown: FiniteDuration = 10.minutes
-
-  /** Any Odeon page carries the estate-wide token; the cinema index is small. */
-  val OdeonPageUrl = "https://www.odeon.co.uk/cinemas/"
 
   private val TokenRegex: Regex = """"authToken"\s*:\s*"([^"]+)"""".r
 
@@ -126,12 +124,12 @@ object OdeonAuthHarvester {
    *  (which [[ZyteClient]] uses and base64-encodes), `browserHtml` comes back as a
    *  plain UTF-8 string. `None` when no key is set or the call fails. Each call is a
    *  paid Zyte request, so its outcome goes to `meter` — the paid-egress counter. */
-  def zyteFetchPage(apiKey: Option[settings.ZyteApiKey], pageUrl: String = OdeonPageUrl,
+  def zyteFetchPage(apiKey: Option[settings.ZyteApiKey], chain: VistaChain,
                     meter: HttpOutcomeRecorder = HttpOutcomeRecorder.noop): Option[String] =
     apiKey.flatMap { key =>
       meteredBrowserHtml(meter) {
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build()
-        val body   = Json.obj("url" -> pageUrl, "browserHtml" -> true).toString
+        val body   = Json.obj("url" -> chain.tokenPageUrl, "browserHtml" -> true).toString
         val request = HttpRequest.newBuilder()
           .uri(URI.create(ZyteEndpoint))
           .header("Authorization", ZyteClient.basicAuth(key))
