@@ -218,8 +218,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${I}LiveProjectionIndex.scala#keys"         -> Name("a field of a Slot: the listings published at it"),
     s"${I}LiveProjectionIndex.scala#films"        -> Name("a field of a Slot: the stored films with a slot there"),
     s"${I}VenueSlots.scala#recorded"              -> Content("venue slot fingerprints"),
-    s"worker/src/main/scala/services/identityprojection/RecordedSlotFingerprints.scala#recorded" -> Content("venue slot fingerprints"),
-    s"worker/src/main/scala/services/identityprojection/ProjectionWrite.scala#lastUnwritten"    -> Pass("the films the last write left unwritten, replaced by each"),
     s"worker/src/main/scala/services/identitystaging/IdentityStagingPublisher.scala#published" -> Store("what the last publish left in the store, compared by value"),
     s"worker/src/main/scala/services/lookupfill/LookupGaps.scala#kinds"         -> Content("a counter per gap kind"),
     s"worker/src/main/scala/services/tmdb/IdentityHistoryReplay.scala#written" -> Store("a replay's own writes, by document id: it decides nothing, the replay is built per moment"),

@@ -168,15 +168,12 @@ final class IdentityProjection(
   private def projecting[A](body: => A): A =
     try runner.submit((() => body): java.util.concurrent.Callable[A]).get()
     catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
-  private var consecutiveShrinks = 0
-
-  /** That the last projection wrote everything it planned, and the FilmId map's size once it had. */
-  private final case class Last(counters: Int)
-  private var last: Option[Last] = None
+  /** What the last projection left for the next ([[ProjectionProgress]]): the writer thread's alone, moved by pure transitions. */
+  private val progress = new java.util.concurrent.atomic.AtomicReference(ProjectionProgress())
 
   /** What one projection read before resolving — the venues' listings and the stored films — and how it reports;
    *  `previous` is what the last projection left. */
-  private final class Run(val mode: IdentityProjection.Mode, val previous: Option[Last], val started: tools.Stopwatch.Started,
+  private final class Run(val mode: IdentityProjection.Mode, val previous: Option[ProjectionProgress.Last], val started: tools.Stopwatch.Started,
                           val phases: ProjectionPhases, val venues: Seq[(Cinema, Seq[ProjectedListing])],
                           val stored: Seq[StoredMovieRecord], val at: java.time.Instant) {
     val listed: Int = venues.iterator.map(_._2.size).sum
@@ -187,7 +184,6 @@ final class IdentityProjection(
     lazy val decided: Map[ListingKey, Listing] =
       venues.iterator.flatMap(_._2).map(projected => projected.listing.key -> projected.listing).toMap
   }
-  private var scopedSinceWhole = 0
   /** The model's resolution the last projection read, and what the agreement made of it: the live takes the staging
    *  publisher reads. Both are shared with the model and the stage, nothing copied. */
   private val lastTaken = new java.util.concurrent.atomic.AtomicReference[Option[IdentityProjection.Projected]](None)
@@ -199,13 +195,10 @@ final class IdentityProjection(
    *  what reading its inputs throws. */
   def tick(whole: Boolean = false): ProjectionTick = projecting {
     ProjectionTick.measured {
-      started = true
+      progress.updateAndGet(_.asked)
       project(if (whole) IdentityProjection.Mode.Reconcile else IdentityProjection.Mode.Periodic)
     }
   }
-
-  /** Whether a periodic projection has been asked for yet: until then, the boot's — of the whole corpus — waits its turn. */
-  private var started = false
 
   /** A projection of what moved since the last, run as the identity model takes this worker's scrapes in rather than on
    *  the period: its listings read only where this worker's own scrapes moved them ([[changedListings]]), and never the
@@ -213,8 +206,9 @@ final class IdentityProjection(
   def tickChanged(): Option[ProjectionTick] = projecting {
     // With nothing written to build on — a projection refused, failed or declined a write — the next one reads and
     // projects the whole corpus. Until the period has asked for its first, that is the boot's, which waits its turn.
-    if (last.isDefined) Some(project(IdentityProjection.Mode.Changed))
-    else Option.when(started)(project(IdentityProjection.Mode.Periodic))
+    val state = progress.get
+    if (state.last.isDefined) Some(project(IdentityProjection.Mode.Changed))
+    else Option.when(state.periodAsked)(project(IdentityProjection.Mode.Periodic))
   }
 
   /** Whether `tick` left nothing for another projection to do: not refused, every write taken, every written film's
@@ -240,26 +234,18 @@ final class IdentityProjection(
   private val triggers = new ProjectionTriggers
   /** The running projection's trigger ([[ProjectionTriggers.next]]), which its take-change lines name. */
   private var trigger = "deploy"
-  /** Whether the stored films hold this process's own takes: once a projection of it wrote all it planned (its first is of
-   *  the whole corpus). Until then a take moved on unchanged inputs is the code's ([[TakeCauses]]). */
-  private var ownTakes = false
-
   /** Note what asks for the projection the caller is about to request: a scrape the model took in, an answer filed, a
    *  stored film another writer moved. The next projection names it as its `trigger` ([[ProjectionTriggers.next]]). */
   def asked(trigger: IdentityProjection.Trigger): Unit = triggers.asked(trigger)
 
   private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant): ProjectionTick = {
     // Until this projection has written everything it planned, the next one projects the whole corpus.
-    val previous = last
-    last = None
+    val previous = progress.getAndUpdate(_.begun).last
     val started  = tools.Stopwatch.start()
     val phases   = new ProjectionPhases
-    val venues   = phases("listings")(if (mode.readsChanged) changedListings() else listings())
+    val venues   = phases("listings")(mode.listingsFrom(changedListings, listings)())
     val run      = new Run(mode, previous, started, phases, venues, phases("snapshot")(cache.snapshot()), at)
-    mapping.load() match {
-      case Left(why)       => refuse(run, IdentityProjectionMetrics.Refusal.UnreadableMap, why)
-      case Right(counters) => resolveAndProject(run, counters)
-    }
+    mapping.load().fold(why => refuse(run, IdentityProjectionMetrics.Refusal.UnreadableMap, why), resolveAndProject(run, _))
   }
 
   /** A refusal: counted, logged, and nothing written. */
@@ -267,7 +253,7 @@ final class IdentityProjection(
                      resolution: Option[Resolution] = None, keep: Boolean = false): ProjectionTick = {
     metrics.refused(reason)
     // A refusal writes nothing, so what the last projection left is still what the stored films are of.
-    if (keep) last = run.previous
+    progress.updateAndGet(_.refused(keep, run.previous))
     logger.warn(s"identity projection refused (${reason.label}): $why; the stored films keep serving (${run.phases.render})")
     ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), run.phases.all)
   }
@@ -299,9 +285,9 @@ final class IdentityProjection(
     if (run.previous.isEmpty) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
       building = run.previous.exists(_.counters == counters.size), phases, at)
-    val reconciling = run.mode.reconciles(scopedSinceWhole, scopedBetweenWhole)
-    val reconcile   = scoped.moved.isDefined && reconciling
-    val drafted     = drafter.drafted(scoped.moved.filterNot(_ => reconcile).getOrElse(ProjectionScope.Whole), scoped.freed,
+    val reconciling = run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole)
+    val reconcile   = scoped.reconciles(reconciling)
+    val drafted     = drafter.drafted(scoped.draftScope(reconcile), scoped.freed,
       scoped.listings, scoped.index, run.mode.periodic, phases, at)
     IdentityProjection.Planned(resolution, at, scoped, reconciling, reconcile, drafted)
   }
@@ -309,21 +295,31 @@ final class IdentityProjection(
   /** The planned projection, held back by the shrink guard or written. */
   private def projectResolution(run: Run, counters: FilmIdCounters,
                                 p: IdentityProjection.Planned): ProjectionTick = {
-    import p.drafted.scope
-    val scopeStored = if (scope.whole) run.stored else run.stored.filter(s => scope.films(s.id.value))
-    run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored, LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored)) match {
-      case Some(why) if consecutiveShrinks < ProjectionGuard.Grace =>
-        consecutiveShrinks += 1
-        scoping.carry(p.scoped.updated)
-        drafter.discard()
-        refuse(run, IdentityProjectionMetrics.Refusal.Shrink, s"$why (refusal $consecutiveShrinks of ${ProjectionGuard.Grace})",
-          Some(p.resolution), keep = true)
-      case shrink =>
-        shrink.foreach(why => logger.warn(s"identity projection: $why — held ${ProjectionGuard.Grace} projections, now written"))
-        consecutiveShrinks = 0
-        writePlanned(run, counters, p, scopeStored)
-          .copy(slotsReused = p.drafted.slots._1, slotsBuilt = p.drafted.slots._2, slotMisses = p.drafted.slotMisses, scoped = !scope.whole)
+    val scope       = p.drafted.scope
+    val scopeStored = IdentityProjection.storedIn(scope, run.stored)
+    val verdict     = ShrinkVerdict.of(run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored,
+      LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored)), progress.get.consecutiveShrinks, ProjectionGuard.Grace)
+    verdict match {
+      case ShrinkVerdict.Hold(why, refusal) => heldBack(run, p, why, refusal)
+      case ShrinkVerdict.Write(warned)      => written(run, counters, p, scopeStored, warned)
     }
+  }
+
+  /** The guard held the projection back as the `refusal`-th in a row: what moved under it is still to project. */
+  private def heldBack(run: Run, p: IdentityProjection.Planned, why: String, refusal: Int): ProjectionTick = {
+    progress.updateAndGet(_.shrunk)
+    scoping.carry(p.scoped.updated)
+    drafter.discard()
+    refuse(run, IdentityProjectionMetrics.Refusal.Shrink, s"$why (refusal $refusal of ${ProjectionGuard.Grace})", Some(p.resolution), keep = true)
+  }
+
+  /** The projection the guard let through (`warned`: the refusal its grace let by), written. */
+  private def written(run: Run, counters: FilmIdCounters, p: IdentityProjection.Planned, scopeStored: Seq[StoredMovieRecord],
+                      warned: Option[String]): ProjectionTick = {
+    warned.foreach(why => logger.warn(s"identity projection: $why — held ${ProjectionGuard.Grace} projections, now written"))
+    progress.updateAndGet(_.unshrunk)
+    writePlanned(run, counters, p, scopeStored)
+      .copy(slotsReused = p.drafted.slots._1, slotsBuilt = p.drafted.slots._2, slotMisses = p.drafted.slotMisses, scoped = !p.drafted.scope.whole)
   }
 
   /** Write the planned projection, then hand on its suspect takes, check its drift, and — once every write was taken —
@@ -335,26 +331,27 @@ final class IdentityProjection(
     val tick  = writer(p.resolution, p.scoped.index, p.drafted.detailed, plan, run.stored, run.listed, films, run.started, run.phases, patch = !scope.whole,
       movedElsewhere = p.scoped.movedElsewhere, at = run.at)
     metrics.projected(films, run.listed, plan.regroupings, run.started.seconds)
+    val after = AfterWrite.of(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, tick.declined)
     // the corpus's suspect takes, of a projection of the whole of it once written — what is served, never what the
     // guard held back — handed to a count of its own, off this projection's path: never a reason to stop one
-    if (scope.whole && run.mode.periodic) Try(suspects(p.resolution, run.read)).failed.foreach(e =>
+    if (after.handsSuspects) Try(suspects(p.resolution, run.read)).failed.foreach(e =>
       logger.warn("identity projection: handing the suspect takes to their count failed", e))
-    if (p.reconciling) metrics.reconciled(measured = p.reconcile)
-    if (p.reconcile) p.scoped.moved.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored))
+    after.reconciled.foreach(measured => metrics.reconciled(measured))
+    if (after.checksDrift) p.scoped.moved.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored))
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
-    val written = writer.written(tick.changed)
-    takeReports(scoping.written(written, plan.retired, run.at), p.resolution, run.stored, written, scoping.live, trigger, ownTakes,
-      fresh = run.previous.isEmpty)
-    if (tick.declined == 0) {
-      ownTakes = true
-      scoping.committed()
-      drafter.commit(whole = scope.whole)
-      last = Some(Last(counters.size + plan.counterAdditions.size))
-      // The hour between two reconciles is counted in periodic projections; one run on scrapes counts none.
-      scopedSinceWhole = if (scope.whole) 0 else if (run.mode.periodic) scopedSinceWhole + 1 else scopedSinceWhole
-    }
+    val wrote = writer.written(tick.changed)
+    takeReports(scoping.written(wrote, plan.retired, run.at), p.resolution, run.stored, wrote, scoping.live, trigger, progress.get.ownTakes,
+      fresh = run.previous.isEmpty, at = run.at.toEpochMilli)
+    if (after.commits) committed(run, counters.size + plan.counterAdditions.size, scope.whole)
     tick
+  }
+
+  /** Every write was taken: the next projection builds on what was written, and nothing is carried to it. */
+  private def committed(run: Run, counters: Int, whole: Boolean): Unit = {
+    progress.updateAndGet(_.committed(whole, run.mode.periodic, counters))
+    scoping.committed()
+    drafter.commit(whole = whole)
   }
 
   /** [[tick]] — the boot's first projection, of the whole corpus — for a caller that must keep running whatever one
@@ -411,6 +408,10 @@ object IdentityProjection {
     case FilmChange extends Trigger("film-change")
   }
 
+  /** The stored films of `stored` that `scope` holds: all of them when it is the whole corpus. */
+  private[services] def storedIn(scope: ProjectionScope, stored: Seq[StoredMovieRecord]): Seq[StoredMovieRecord] =
+    if (scope.whole) stored else stored.filter(s => scope.films(s.id.value))
+
   /** What a projection is run as, and so what it reads and does besides projecting. */
   private[services] enum Mode(val label: String) {
     /** The period's projection (and an operator's settle): of what moved, and every [[ScopedBetweenWhole]]-th of the whole
@@ -423,6 +424,8 @@ object IdentityProjection {
 
     /** Whether its listings are read only where this worker's own scrapes moved them. */
     def readsChanged: Boolean = this == Changed
+    /** The read of its listings: where this worker's own scrapes moved them (`changed`) or all of them (`whole`). */
+    def listingsFrom[A](changed: () => A, whole: () => A): () => A = if (readsChanged) changed else whole
     /** Whether it is one of the period's — the reconcile's included: it records the slot fingerprints, hands a written
      *  projection of the whole corpus's takes to the suspect count, and counts towards the next reconcile. */
     def periodic: Boolean = this != Changed

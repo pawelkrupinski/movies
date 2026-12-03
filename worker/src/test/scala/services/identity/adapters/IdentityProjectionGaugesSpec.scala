@@ -24,7 +24,7 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     val reversals = new TakeReversals(clock)
     rounds.map { case (changes, basis) =>
       clock.advanceSeconds(6)
-      reversals.note(changes, k => Some(ResolverDecision(Seq(k), None, 0.9, basis, Nil)()))
+      reversals.note(changes, k => Some(ResolverDecision(Seq(k), None, 0.9, basis, Nil)()), clock.millis())
     }
   }
   private val OwnMatch = ResolverDecision.Basis.OwnMatch

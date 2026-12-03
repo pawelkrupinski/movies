@@ -74,14 +74,15 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       drift       = new services.identityprojection.ProjectionDrift(titleNormalizer, metrics, logger),
       takeReports = new services.identityprojection.ProjectionTakeReports(metrics,
         changeFeed = { val projections = new java.util.concurrent.atomic.AtomicLong
-          changes => {
+          val feed = (changes: Seq[services.identity.TakeChange], at: Long) => {
             takeChangesTold(changes)
-            val (projection, at) = (projections.incrementAndGet(), clock.millis())
+            val projection = projections.incrementAndGet()
             identityStagingEvents.offer(changes.map(services.identity.staging.StagingEvent.Changed(_, projection, at)))
-          } },
+          }
+          feed },
         takeLines   = new services.identity.TakeChangeLines(country, configuration.commit,
           listing => titleNormalizer.firedRules(listing.cinema, listing.rawTitle), takeReads),
-        takeHistory = new services.tmdb.TakeHistory(identityHistory, takeReads, clock, configuration.commit.value),
+        takeHistory = new services.tmdb.TakeHistory(identityHistory, takeReads, configuration.commit.value),
         reversals   = new services.identity.TakeReversals(clock, seed = identityReversalsHeld()), logger = logger),
       metrics     = metrics,
       clock       = clock,

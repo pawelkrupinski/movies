@@ -90,9 +90,9 @@ private[identity] final class ProjectionWorld(
     drift = new services.identityprojection.ProjectionDrift(normalizer, metrics, logger),
     // as the worker's: each take kept as the projection moves it (AsyncIdentityHistory writes takes before it returns),
     // the reversal count seeded from them at construction
-    takeReports = new services.identityprojection.ProjectionTakeReports(metrics, _ => (),
+    takeReports = new services.identityprojection.ProjectionTakeReports(metrics, (_, _) => (),
       new TakeChangeLines(Country.Poland, settings.CommitSha("0e41a4812")),
-      new services.tmdb.TakeHistory(history, _ => Nil, clock, "0e41a4812"),
+      new services.tmdb.TakeHistory(history, _ => Nil, "0e41a4812"),
       new TakeReversals(clock, seed = services.tmdb.TakeHistory.reversalsHeld(history, clock.millis())), logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,

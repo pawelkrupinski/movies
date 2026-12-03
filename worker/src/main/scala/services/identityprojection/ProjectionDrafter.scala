@@ -36,9 +36,7 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
     val slotCounts = slotMemo.endTick(retainUnseen = !scope.whole)
     if (periodic) phases("fingerprints")(fingerprints.record(slotMemo))
     val misses = slotMemo.lastMisses()
-    phases.note(s"venue slots reused ${slotCounts._1}, built ${slotCounts._2} " +
-      s"(rows moved ${misses._1}, priors moved ${misses._2}, new ${misses._3})")
-    if (!scope.whole) phases.note(s"scope ${scope.films.size} stored films, ${scope.clusters.size} clusters, ${scope.listings.size} listings")
+    ProjectionDrafter.slotNotes(slotCounts, misses, scope).foreach(phases.note)
     (slotCounts, misses)
   }
 
@@ -64,9 +62,10 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
       val detailed = phases("details")(draft.withDrafts(ProjectionDrafter.detailed(draft.drafts, details)))
       // a fresh id never one a film stored in `index` holds
       val plan     = phases("finish")(FilmKeys.finish(detailed, normalizer, index.storedById.valuesIterator.map(_.id).toSet))
-      (if (scope.whole) None else ProjectionScope.widened(index, scope, plan.films.map(_.key), freed, normalizer)) match {
-        case Some(wider) => loop(wider)
-        case None        => (scope, draft, detailed, plan)
+      val wider    = ProjectionDrafter.widerScope(index, scope, plan, freed, normalizer)
+      wider match {
+        case Some(next) => loop(next)
+        case None       => (scope, draft, detailed, plan)
       }
     }
     val (scope, draft, detailed, plan) = loop(start)
@@ -76,6 +75,18 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
 }
 
 object ProjectionDrafter extends play.api.Logging {
+  /** The scope the drafts of `scope` that made `plan` call for: wider, closed over every stored film outside it that holds
+   *  a key of the plan's films, or none when it is the whole corpus or none is left outside. */
+  private[services] def widerScope(index: ProjectionIndex, scope: ProjectionScope, plan: ProjectionPlan, freed: Set[String],
+                                   normalizer: TitleNormalizer): Option[ProjectionScope] =
+    if (scope.whole) None else ProjectionScope.widened(index, scope, plan.films.map(_.key), freed, normalizer)
+
+  /** What a projection's slot memo reused and built, said as the notes its log line carries: the venue slots by cause and,
+   *  of a scope short of the whole corpus, what it holds. */
+  private[services] def slotNotes(counts: (Int, Int), misses: (Int, Int, Int), scope: ProjectionScope): Seq[String] =
+    s"venue slots reused ${counts._1}, built ${counts._2} (rows moved ${misses._1}, priors moved ${misses._2}, new ${misses._3})" +:
+      Option.unless(scope.whole)(s"scope ${scope.films.size} stored films, ${scope.clusters.size} clusters, ${scope.listings.size} listings").toSeq
+
   /** One projection's drafts: the scope they ended on, the draft (what the guard reads), the draft with its films' TMDB
    *  details (what the write completes), the plan, and the venue slots reused and built and the misses by cause. */
   final case class Drafted(scope: ProjectionScope, draft: ProjectionDraft, detailed: ProjectionDraft, plan: ProjectionPlan,

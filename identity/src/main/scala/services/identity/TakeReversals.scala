@@ -54,10 +54,10 @@ final class TakeReversals(clock: Clock, horizon: FiniteDuration = TakeReversals.
 
   /** Notes one written projection's changes (none when it moved no take) and returns those that reverse the listing's last
    *  film change. Only a match change ([[TakeChange.moved]]) that moves the TMDB film is one. `decision`: the decision now
-   *  holding a listing, if any — its stage ([[DecidedBy.stage]]) and its listings. */
-  def note(changes: Seq[TakeChange], decision: ListingKey => Option[ResolverDecision]): Seq[Reversal] = {
+   *  holding a listing, if any — its stage ([[DecidedBy.stage]]) and its listings. `now`: the projection's one read of the
+   *  clock, in epoch millis. */
+  def note(changes: Seq[TakeChange], decision: ListingKey => Option[ResolverDecision], now: Long): Seq[Reversal] = {
     projection += 1
-    val now = clock.millis()
     forget(now)
     changes.filter(c => c.moved && c.before != c.after).flatMap { change =>
       val last = Option(held.remove(change.listing))

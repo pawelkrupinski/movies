@@ -34,37 +34,35 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
                              judgements: TakeJudgements.Index = TakeJudgements.Index.Empty, reportWrong: Int => Unit = _ => ()) extends Logging {
 
   /** The decisions and listings (their hashes) last counted over: a count of the same is the same. */
-  private var countedOver = Option.empty[(Int, Int)]
-  private val counting = new OffThreadCount[(Resolution, Seq[Listing])]("identity suspect takes", logger, runner, pressed)(
-    { case (resolution, listings) =>
-      val over = (resolution.decisions.##, listings.##)
-      if (!countedOver.contains(over)) { apply(resolution, listings); countedOver = Some(over) }
-    })
+  private val countedOver = new java.util.concurrent.atomic.AtomicReference(Option.empty[(Int, Int)])
+  private val counting = new OffThreadCount[(Resolution, Seq[Listing])]("identity suspect takes", logger, runner, pressed)(countOnce.tupled)
 
   /** Count `resolution`'s suspect takes among `listings` on `runner`, once it is free. */
   def submit(resolution: Resolution, listings: Seq[Listing]): Unit = counting.submit((resolution, listings))
 
-  /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
-  def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
-    val agreed = resolution.decisions.iterator.flatMap(_.film).filterNot(resolution.films.contains).distinct.toSeq
-    val held   = if (agreed.isEmpty) Map.empty[Int, Film] else records(agreed)
-    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get)
-    val year   = LocalDate.ofInstant(clock.instant(), zone).getYear
-    val judged = corpus.takes.map(take => take -> judgements.verdict(take.listing.venue, take.listing.rawTitle, SuspectTakeCount.idsOf(take)))
-    val verdictOf = judged.iterator.map { case (take, v) => (take.listing.venue, take.listing.rawTitle, take.film) -> v }.toMap
-    val unjudged = SuspectTakes.suspected(corpus.takes, year, corpus.billings).filter { case (take, _) =>
-      verdictOf.get((take.listing.venue, take.listing.rawTitle, take.film)).flatten.isEmpty }
-    val counts   = SuspectTakeCount.bySignal(unjudged.map { case (take, found) => (take.listing.rawTitle, take.film) -> found })
-    val wrong    = judged.collect { case (take, Some(false)) => take }
-    val wrongBillings = wrong.map(take => (take.listing.rawTitle, take.film)).distinct.size
-    report(counts)
-    reportWrong(wrongBillings)
-    logged(counts, wrongBillings, unjudged, wrong)
+  /** Count what is not the same as the last count was of: then remember what it was of. */
+  private def countOnce(resolution: Resolution, listings: Seq[Listing]): Unit = {
+    val over = SuspectTakeCount.over(resolution, listings)
+    if (SuspectTakeCount.fresh(countedOver.get, over)) { apply(resolution, listings); countedOver.set(Some(over)) }
   }
 
+  /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
+  def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
+    val held   = recordsOf(SuspectTakeCount.agreedFilms(resolution))
+    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get)
+    val year   = LocalDate.ofInstant(clock.instant(), zone).getYear
+    val counted = SuspectTakeCount.counted(corpus, year, judgements)
+    report(counted.counts)
+    reportWrong(counted.wrongBillings)
+    logged(counted)
+  }
+
+  /** The records of the agreed films `agreed` (none to ask for: none read). */
+  private def recordsOf(agreed: Seq[Int]): Map[Int, Film] = if (agreed.isEmpty) Map.empty else records(agreed)
+
   /** The count's log lines: the suspect billings by signal and those judged wrong, then each named. */
-  private def logged(counts: Map[SuspectTakes.Signal, Int], wrongBillings: Int, unjudged: Seq[(SuspectTakes.Take, Seq[SuspectTakes.Suspicion])],
-                     wrong: Seq[SuspectTakes.Take]): Unit = {
+  private def logged(counted: SuspectTakeCount.Counted): Unit = {
+    import counted.{counts, unjudged, wrong, wrongBillings}
     val bySignal = SuspectTakes.Signal.values.toSeq.map(signal => signal -> counts.getOrElse(signal, 0))
     val total    = bySignal.map(_._2).sum
     tools.LogFields.info(logger.underlyingLogger, s"identity suspect takes: counted $total suspect billing(s) " +
@@ -79,6 +77,32 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
 }
 
 object SuspectTakeCount {
+  /** One count: the suspect billings by signal (`counts`), the takes no judgement judges and what suspects each (`unjudged`), the
+   *  takes judged wrong and how many billings they are (`wrongBillings`). */
+  final case class Counted(counts: Map[SuspectTakes.Signal, Int], unjudged: Seq[(SuspectTakes.Take, Seq[SuspectTakes.Suspicion])],
+                           wrong: Seq[SuspectTakes.Take], wrongBillings: Int)
+
+  /** The films `resolution` decided that the model itself did not: agreed by other film databases, whose records are read apart. */
+  def agreedFilms(resolution: Resolution): Seq[Int] = resolution.decisions.iterator.flatMap(_.film).filterNot(resolution.films.contains).distinct.toSeq
+
+  /** What a count is of: the hashes of the decisions and of the listings. */
+  def over(resolution: Resolution, listings: Seq[Listing]): (Int, Int) = (resolution.decisions.##, listings.##)
+
+  /** Whether a count over `over` is one to make, `last` having been counted over (none yet: it is). */
+  def fresh(last: Option[(Int, Int)], over: (Int, Int)): Boolean = !last.contains(over)
+
+  /** The corpus counted in the screening `year`: each take's judgement (`judgements`), the billings still suspected among the
+   *  unjudged, those judged wrong. */
+  def counted(corpus: SuspectTakes.Corpus, year: Int, judgements: TakeJudgements.Index): Counted = {
+    val judged = corpus.takes.map(take => take -> judgements.verdict(take.listing.venue, take.listing.rawTitle, idsOf(take)))
+    val verdictOf = judged.iterator.map { case (take, v) => (take.listing.venue, take.listing.rawTitle, take.film) -> v }.toMap
+    val unjudged = SuspectTakes.suspected(corpus.takes, year, corpus.billings).filter { case (take, _) =>
+      verdictOf.get((take.listing.venue, take.listing.rawTitle, take.film)).flatten.isEmpty }
+    val wrong = judged.collect { case (take, Some(false)) => take }
+    Counted(bySignal(unjudged.map { case (take, found) => (take.listing.rawTitle, take.film) -> found }), unjudged, wrong,
+      wrong.map(take => (take.listing.rawTitle, take.film)).distinct.size)
+  }
+
   /** How many billings of each kind (unjudged suspects, judged wrong) the billings log line names. */
   val Named = 50
 

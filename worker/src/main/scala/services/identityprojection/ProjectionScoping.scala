@@ -57,25 +57,33 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
 
   /** The listings whose venue page moved since the last projection took them ([[pagesMoved]]): each one's slot is built
    *  from the page as it is read now. Taken before the draft reads a page, so a page moving after is the next one's. */
-  private def pageChanges(venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes = {
-    val moved = pagesMoved().map(_.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap)
-    if (moved.exists(_.isEmpty)) ProjectionScope.Changes.none
+  private def pageChanges(venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes =
+    ProjectionScoping.pageChanges(pagesMoved(), venues)
+}
+
+object ProjectionScoping {
+  /** The listings of `venues` whose page `moved` (`None`: the feed no longer holds every filing since, so any page may have
+   *  moved), as changes; none when the feed holds filings and none moved. */
+  def pageChanges(moved: Option[Seq[(Cinema, String)]], venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes = {
+    val byCinema = moved.map(_.groupMap(_._1)(_._2).view.mapValues(_.toSet).toMap)
+    if (byCinema.exists(_.isEmpty)) ProjectionScope.Changes.none
     else ProjectionScope.Changes(venues.iterator.flatMap { case (cinema, listings) =>
-      // the feed no longer holding every filing since: any page may have moved
-      val pages = moved.fold(Option[String => Boolean](_ => true))(_.get(cinema))
+      val pages = byCinema.fold(Option[String => Boolean](_ => true))(_.get(cinema))
       pages.fold(Iterator.empty[ListingKey])(onPage => listings.iterator.map(_.listing.key).filter {
         case ListingKey.Native(_, page, _) => onPage(page)
         case _                             => false
       })
     }.toSet, Set.empty)
   }
-}
 
-object ProjectionScoping {
   /** One projection's scope: what the index moved (`updated`), the index, the changes it builds on (none: the whole corpus
    *  is projected) and the scope they close over. */
   final case class Scoped(updated: ProjectionScope.Changes, index: ProjectionIndex, changes: Option[ProjectionScope.Changes],
                           moved: Option[ProjectionScope]) {
+    /** Whether the projection reconciles with a scope to measure its drift against: it `reconciling`, and the changes closed over one. */
+    def reconciles(reconciling: Boolean): Boolean = moved.isDefined && reconciling
+    /** The scope to draft: the whole corpus when it `reconcile`s, else what the changes reach (the whole corpus when none). */
+    def draftScope(reconcile: Boolean): ProjectionScope = moved.filterNot(_ => reconcile).getOrElse(ProjectionScope.Whole)
     /** The film keys the changes freed. */
     def freed: Set[String] = changes.fold(Set.empty[String])(_.keys)
     /** The listings the changes name. */

@@ -30,7 +30,7 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
     val store   = new TmdbStore(docs, clock, history = history, build = "b1")
     val normalizer = new TmdbNormalizer(store, failures = new KeptFailures(history, clock, "b1"))
     val lines   = new TakeChangeLines(Country.Poland, settings.CommitSha("b1"), reads = TakeReads.of(language))
-    val takes   = new TakeHistory(history, TakeReads.of(language), clock, "b1")
+    val takes   = new TakeHistory(history, TakeReads.of(language), "b1")
     def later(): Unit = clock.advance(java.time.Duration.ofMinutes(1))
     /** The projection moving `key` from `before` to `after`, its decision holding `members`. */
     def moved(key: ListingKey, before: Int, after: Int, basis: ResolverDecision.Basis, was: ResolverDecision.Basis, members: Seq[Listing]): Unit = {
@@ -38,7 +38,7 @@ class TakeExplanationSpec extends AnyFlatSpec with Matchers {
       val take     = TakeChange(key, Some(s"film-$before"), Some(before), Some(after), Some(was), Some(basis), cause = Some(TakeChange.Cause.Evidence))
       val line     = lines.of(take, Some("Lalka"), Some(s"film-$after" -> "Lalka"), Some(decision), members.find(_.key == key),
         Some(TakeChange.Prior(was, 0.9, Some("before"))), Some("scrape"))
-      takes.kept(Seq((take, line, Some(decision))), k => members.find(_.key == k))
+      takes.kept(Seq((take, line, Some(decision))), k => members.find(_.key == k), clock.millis())
     }
   }
 

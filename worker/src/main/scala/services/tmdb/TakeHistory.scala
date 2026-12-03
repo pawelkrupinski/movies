@@ -14,14 +14,15 @@ import services.identity.vocabulary.VoterFamily
  * cause, the trigger, the build), the decision's MEMBERS, and the answers its listings' questions are filed under
  * ([[TakeReads]]). What [[TakeExplanation]] answers "why did this listing change film then" from, the history alone.
  */
-final class TakeHistory(history: IdentityHistory, reads: Listing => Seq[String], clock: java.time.Clock, build: String) {
-  /** `takes`, each the take change's line, the decision now holding the listing and the listings by key. */
-  def kept(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing]): Unit =
-    if (takes.nonEmpty) history.append(TakeHistory.entries(takes, listingOf, reads, clock.millis(), build))
+final class TakeHistory(history: IdentityHistory, reads: Listing => Seq[String], build: String) {
+  /** `takes`, each the take change's line, the decision now holding the listing and the listings by key, kept at `at` (epoch
+   *  millis: the projection's one read of the clock). */
+  def kept(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing], at: Long): Unit =
+    if (takes.nonEmpty) history.append(TakeHistory.entries(takes, listingOf, reads, at, build))
 }
 
 object TakeHistory {
-  val Discard: TakeHistory = new TakeHistory(IdentityHistory.Discard, _ => Nil, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), "")
+  val Discard: TakeHistory = new TakeHistory(IdentityHistory.Discard, _ => Nil, "")
 
   /** The history entries of `takes` at `at`: each its line's fields, its decision's members, and the answers they read. */
   def entries(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing],

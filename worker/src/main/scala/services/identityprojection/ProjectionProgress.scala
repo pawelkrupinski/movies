@@ -1,0 +1,60 @@
+package services.identityprojection
+
+/** What one projection leaves for the next ([[IdentityProjection]]), as a value its pure transitions move: the shrinks the guard
+ *  has held back in a row, the scoped periodic projections run since the whole corpus's, whether the stored films hold this
+ *  process's own takes, what the last projection wrote to build on (none: the next reads and projects the whole corpus) and
+ *  whether the period has asked for its first projection. Held by the projection's one writer in an atomic cell. */
+private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 0, scopedSinceWhole: Int = 0, ownTakes: Boolean = false,
+                                                      last: Option[ProjectionProgress.Last] = None, periodAsked: Boolean = false) {
+  /** A projection begins: until it has written everything it planned, there is nothing to build on. */
+  def begun: ProjectionProgress = copy(last = None)
+
+  /** The period asked for a projection. */
+  def asked: ProjectionProgress = copy(periodAsked = true)
+
+  /** A refusal wrote nothing: with `keep`, what the last projection left (`previous`) is still what the stored films are of. */
+  def refused(keep: Boolean, previous: Option[ProjectionProgress.Last]): ProjectionProgress = if (keep) copy(last = previous) else this
+
+  /** The guard held a shrink back. */
+  def shrunk: ProjectionProgress = copy(consecutiveShrinks = consecutiveShrinks + 1)
+
+  /** The projection was written, whatever the guard had held before. */
+  def unshrunk: ProjectionProgress = copy(consecutiveShrinks = 0)
+
+  /** Every write was taken: the next projection builds on `counters` FilmId counters; the hour between two reconciles is
+   *  counted in periodic projections of a scope, one run on scrapes counts none. */
+  def committed(whole: Boolean, periodic: Boolean, counters: Int): ProjectionProgress =
+    copy(ownTakes = true, last = Some(ProjectionProgress.Last(counters)),
+      scopedSinceWhole = if (whole) 0 else if (periodic) scopedSinceWhole + 1 else scopedSinceWhole)
+}
+
+private[services] object ProjectionProgress {
+  /** That the last projection wrote everything it planned, and the FilmId map's size once it had. */
+  final case class Last(counters: Int)
+}
+
+/** What the shrink guard's answer means for a projection: held back as the `refusal`-th in a row, or written (`warned`: the
+ *  refusal the grace let through). */
+private[services] enum ShrinkVerdict {
+  case Hold(why: String, refusal: Int)
+  case Write(warned: Option[String])
+}
+
+private[services] object ShrinkVerdict {
+  /** The verdict on the guard's `refusal` (none: nothing shrinks), `held` shrinks already held back and `grace` the most held. */
+  def of(refusal: Option[String], held: Int, grace: Int): ShrinkVerdict = refusal match {
+    case Some(why) if held < grace => Hold(why, held + 1)
+    case other                     => Write(other)
+  }
+}
+
+/** What a written projection goes on to do, decided from its scope and its write's answer. */
+private[services] final case class AfterWrite(handsSuspects: Boolean, reconciled: Option[Boolean], checksDrift: Boolean, commits: Boolean)
+
+private[services] object AfterWrite {
+  /** Of a projection of the whole corpus (`whole`) run on the period (`periodic`) that `reconciling` (with a scope to measure
+   *  its drift against: `reconcile`) and left `declined` films unwritten: its suspect takes are counted, a reconcile reported
+   *  (`reconciled`: measured or not) and its drift checked, and what the next builds on moved only when none was declined. */
+  def of(whole: Boolean, periodic: Boolean, reconciling: Boolean, reconcile: Boolean, declined: Int): AfterWrite =
+    AfterWrite(whole && periodic, Option.when(reconciling)(reconcile), reconcile, declined == 0)
+}
