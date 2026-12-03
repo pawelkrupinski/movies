@@ -72,6 +72,11 @@ def logic_whys(collaborators_text: str, types: List[str]) -> Dict[str, str]:
     return out
 
 
+def risen_fanouts(current: Mapping[Tuple[str, str], int], baseline: Mapping[Tuple[str, str], int]) -> List[str]:
+    """The classes whose fan-out row is new or rose past the baseline's."""
+    return [key for (kind, key), value in current.items() if kind == "fanout" and value > baseline.get((kind, key), -1)]
+
+
 def flip_causes(to_collaborator: List[str], whys: Mapping[str, str], risen: Sequence[str], targets: Mapping[str, Set[str]]) -> List[str]:
     """For each type that flipped from data to collaborator through its logic: the fan-out rows that rose and reference it, so
     a rise is named for its cause (the data type that gained a method), not only for the classes that rose."""

@@ -14,7 +14,6 @@ no key twice) and the measure's verdict.
   data_tables.py check --current <rows> [--range A..B ...]    exit 1 when the tables do not hold"""
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
@@ -76,25 +75,16 @@ def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequen
 def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> bool:
     """The data tables held; says each problem, or how many are declared."""
     text = files.read_text_or(DATA_TABLES, "")
-    found = problems(text, current, ranges)
-    if found:
-        print(f"THE DATA TABLES of {DATA_TABLES} do not hold:")
-        print("\n".join(f"  - {p}" for p in found))
-        print("  A table is a member val of an object built only of literals, names, constructors and collections: move"
-              " the logic out of it (a val or def of its own beside it), or drop its row and split it.")
-        return False
-    print(f"data tables: {len(exemptions.parse(text))} declared, every one read as data")
-    return True
-
-
-def measured_option(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--current", required=True)
+    return table_cli.verdict(
+        f"THE DATA TABLES of {DATA_TABLES} do not hold:", problems(text, current, ranges),
+        "A table is a member val of an object built only of literals, names, constructors and collections: move"
+        " the logic out of it (a val or def of its own beside it), or drop its row and split it.",
+        f"data tables: {len(exemptions.parse(text))} declared, every one read as data")
 
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.main("data_tables", __doc__ or "", argv, files,
-                          lambda held, args: check(held, exemptions.measured_rows(held.read_text(args.current)), args.range),
-                          measured_option)
+    return table_cli.measured_main("data_tables", __doc__ or "", argv, files,
+                                   lambda held, rows, ranges: check(held, exemptions.measured_rows(rows), ranges))
 
 
 if __name__ == "__main__":

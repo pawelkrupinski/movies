@@ -14,7 +14,6 @@ row (fixed, or gone) stale until struck. The weekly report lists each row added;
   mixed_keeps.py check --current <rows> [--range A..B ...]    exit 1 when the keeps do not hold"""
 from __future__ import annotations
 
-import argparse
 import os
 import sys
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
@@ -55,24 +54,15 @@ def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequen
 
 def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> bool:
     text = files.read_text_or(KEEPS, "")
-    found = problems(text, current, ranges)
-    if found:
-        print(f"THE MIXED KEEPS of {KEEPS} do not hold:")
-        print("\n".join(f"  - {p}" for p in found))
-        print("  A kept mixed row says why it is thin dispatch; a keep of a method that is no longer a mixed row is struck.")
-        return False
-    print(f"mixed keeps: {len(exemptions.parse(text))} kept, each with its reason")
-    return True
-
-
-def measured_option(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--current", required=True)
+    return table_cli.verdict(
+        f"THE MIXED KEEPS of {KEEPS} do not hold:", problems(text, current, ranges),
+        "A kept mixed row says why it is thin dispatch; a keep of a method that is no longer a mixed row is struck.",
+        f"mixed keeps: {len(exemptions.parse(text))} kept, each with its reason")
 
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.main("mixed_keeps", __doc__ or "", argv, files,
-                          lambda held, args: check(held, exemptions.measured_rows(held.read_text(args.current)), args.range),
-                          measured_option)
+    return table_cli.measured_main("mixed_keeps", __doc__ or "", argv, files,
+                                   lambda held, rows, ranges: check(held, exemptions.measured_rows(rows), ranges))
 
 
 if __name__ == "__main__":

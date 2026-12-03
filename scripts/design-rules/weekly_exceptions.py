@@ -113,6 +113,14 @@ def trailer_names(escapes: List[str], by_table: Dict[str, List[str]]) -> List[st
     return list(dict.fromkeys(escapes + [name for t in exception_tables.TABLES if by_table[t.path] for name in t.trailers]))
 
 
+def listed_rows(sha: str, by_table: Dict[str, List[str]], escapes: List[str], adapters: List[str], repo: tool_git.GitRepo,
+                touched: Set[str]) -> List[str]:
+    """Every row a commit is listed for: each table's, the escape trailers' watched baselines', then its adapter rows (once)."""
+    rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
+    rows += [row for name in escapes for row in watched_rows(sha, name, repo, touched)]
+    return rows + [row for row in adapters if row not in rows]
+
+
 def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> "Listed | None":
     """`sha` as a Listed when it adds a row to an exception table or carries an escape trailer, else None."""
     by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
@@ -120,9 +128,7 @@ def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRe
     adapters = adapter_rows(sha, repo, touched)
     if not escapes and not adapters and not any(by_table.values()):
         return None
-    rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
-    rows += [row for name in escapes for row in watched_rows(sha, name, repo, touched)]
-    rows += [row for row in adapters if row not in rows]
+    rows = listed_rows(sha, by_table, escapes, adapters, repo, touched)
     lines = admitting(sha, trailer_names(escapes, by_table), repo)
     if adapters:
         lines.append(f"adapter reason (commit message): {reason_of(sha, repo) or 'none given'}")

@@ -118,7 +118,7 @@ from coupling_rows import (BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_P
                            REFS_PATH, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
 from coupling_splits import SPLIT_RULE, SplitExplanation, default_base, resolve, snapshot, split_claims, split_credit  # noqa: E402
-from coupling_verdicts import check_verdicts, update_all  # noqa: E402
+from coupling_verdicts import check_verdicts, risen_fanouts, update_all  # noqa: E402
 from coupling_violations import violations  # noqa: E402
 from trailers import text_at as file_at  # noqa: E402
 
@@ -271,8 +271,7 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
         print(f"  no rename credit: {r}")
     for rng in ranges:
         failed |= check_range(rng, baseline, fanouts, renamed, layers_path)
-    risen = [key for (kind, key), value in current.items() if kind == "fanout" and value > baseline.get((kind, key), -1)]
-    failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen)
+    failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen_fanouts(current, baseline))
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",
                                              falls(current, baseline))
     if not failed:

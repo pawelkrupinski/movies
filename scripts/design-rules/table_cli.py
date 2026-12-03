@@ -29,3 +29,22 @@ def main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Fi
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"{name}: {e}", file=sys.stderr)
         return 2
+
+
+def verdict(title: str, found: Sequence[str], hint: str, held: str) -> bool:
+    """Say a table's check: each problem under `title` and the `hint` (False), or the `held` line (True)."""
+    if found:
+        print(title)
+        print("\n".join(f"  - {p}" for p in found))
+        print(f"  {hint}")
+        return False
+    print(held)
+    return True
+
+
+def measured_main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Files],
+                  check: Callable[[tool_files.Files, str, Sequence[str]], bool]) -> int:
+    """`main` of a check judged against the measure's rows: `<tool> check --current <rows> [--range A..B ...]`, `check` taking
+    the files, the rows' text and the ranges."""
+    return main(name, doc, argv, files, lambda held, args: check(held, held.read_text(args.current), args.range),
+                lambda parser: parser.add_argument("--current", required=True))
