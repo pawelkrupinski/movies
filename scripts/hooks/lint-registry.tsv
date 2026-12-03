@@ -279,6 +279,7 @@ scrapers:clients.kinoteka.KinotekaClientSpec	test/resources/fixtures/kinoteka/ki
 scrapers:clients.muranow.MuranowClientSpec	test/resources/fixtures/kino-muranow/kinomuranow.pl/film/* test/resources/fixtures/kino-muranow/kinomuranow.pl/repertuar.html
 scrapers:clients.nowe_horyzonty.NoweHoryzontyClientSpec	test/resources/fixtures/nowe-horyzonty/www.kinonh.pl/*
 scrapers:clients.odeon.OdeonClientSpec	test/resources/fixtures/odeon/vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/*
+scrapers:clients.picturehouse.PicturehouseClientSpec	test/resources/fixtures/picturehouse/www.picturehouses.com/api/*
 scrapers:clients.rialto.RialtoGenreSpec	test/resources/fixtures/rialto-genre-unknown/romeo-i-julia.html test/resources/fixtures/rialto/www.kinorialto.poznan.pl/wydarzenie
 scrapers:clients.savoy.SavoyClientSpec	test/resources/fixtures/savoy-captures/phoenixcinema-whatson-2026-10-13.html test/resources/fixtures/savoy/savoycorby.co.uk/SavoyCorby.dll/WhatsOn test/resources/fixtures/savoy/theritzcinema.co.uk/TheRitzWorkington.dll/WhatsOn test/resources/fixtures/savoy/www.phoenixcinema.co.uk/PhoenixCinemaLondon.dll/WhatsOn
 scrapers:clients.showcase.EverymanCatalogueTitleSpec	test/resources/fixtures/everyman/catalogue-unclosed-anniversary-paren.json
@@ -290,6 +291,7 @@ scrapers:clients.webedia.WebediaShowtimesClientSpec	test/resources/fixtures/webe
 scrapers:clients.webedia.WebediaSpainShowtimesClientSpec	test/resources/fixtures/webedia-es/theater-E0291-venue-page.html test/resources/fixtures/webedia-es/theater-E0986-venue-page.html test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0291/d-2026-09-02/p-1.json test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0382/d-2026-09-05/p-1.json
 scrapers:services.cinemas.MsiScraperProductionFixtureSpec	test/resources/fixtures/msi-production/bilety.zamek.szczecin.pl/MSI/mvc/pl.8781cb26
 scrapers:services.cinemas.OdeonVenueMapSpec	docs/venue-maps/ODEON-VENUE-MAP.tsv
+scrapers:services.cinemas.PicturehouseVenueMapSpec	docs/venue-maps/PICTUREHOUSE-VENUE-MAP.tsv
 scrapers:services.cinemas.common.FlicksFilmPageSlimSpec	test/resources/fixtures/flicks/www.flicks.co.uk/movie/* test/resources/fixtures/flicks/www.flicks.us/movie/*
 scrapers:services.cinemas.common.FlicksPageParserVersionSpec	test/resources/fixtures/flicks/www.flicks.co.uk/cinema/sessions/*
 scrapers:services.cinemas.common.ScraperParseSpec	test/resources/fixtures/kinoteka/kinoteka.pl/film/audiencja-kinoteka-kultury-i-sztuki
