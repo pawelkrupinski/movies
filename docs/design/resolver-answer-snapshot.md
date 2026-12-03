@@ -127,7 +127,12 @@ what they asked refetched), then the reading read again over what an ask can cha
 through `HeldAnswers.afterAsking(round)` -- while TMDB's and the venues' lookups, the posters, the finds and the
 candidates stay held, read once (before, the ask read the whole correction again of its source, each part's rounds over).
 A verdict asked inline is weighed over the answers as they stand after its last round. `InlineAsker.askedInline`'s loop is
-gone; a round of keys with no lookup among them makes no round of lookups (`HeldLookups.fetched`). What is left, in order:
+gone; a round of keys with no lookup among them makes no round of lookups (`HeldLookups.fetched`). A correction read
+afresh is filed as one value made of its read (`CorrectionFiling.of`), an inline ask's unasked families read by
+`CorrectionKeys.unasked`, a family's key one shape (`HeldAnswers.AskedAgainSnapshotKey`): the rounds under the data
+limits, `ClusterVerdicts`' fan-out 12 -> 11. Measured over the DE mirror (`AgreementSearchFilingCost`, medians of 30
+ticks, two runs each, 2026-12-03): a quiet tick 23.2 / 23.7 MB, a search filed 21.2 / 21.7 MB, against
+main's (8324692722) 23.1 / 23.2 and 21.2 / 21.3 MB: no growth past the runs' noise. What is left, in order:
 (1) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
 `uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
 decision's rounds -- their posters are keys now, but a take's distances still read its candidates
