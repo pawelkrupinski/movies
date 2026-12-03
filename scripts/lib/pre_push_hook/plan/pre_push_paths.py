@@ -108,12 +108,12 @@ COUPLING = re.compile(
     rf"^({MODULES}/src/main/.*\.(scala|java)|build\.sbt|coupling\.sbt|project/[^/]*\.scala|"
     r"test/resources/coupling-(baseline|layers|exemptions|fanout-refs|collaborators)\.tsv|"
     r"scripts/ci/coupling_(ratchet|rows|violations|growth|exemption_table|exemption_history|reasons|renames|splits|"
-    r"verdicts)\.py|scripts/design-rules/(coupling_exemptions|exemptions)\.py)$")
+    r"verdicts)\.py|scripts/design-rules/(coupling_exemptions|exemptions|table_cli)\.py)$")
 QUALITY = re.compile(
     rf"^({MODULES}/src/main/.*\.scala|quality/src/main/.*|project/(Dependencies|MixedEffects|ClassReferences|CouplingAnalysis)\.scala|"
     r"coupling\.sbt|test/resources/(complexity|length|duplication|scala-mixed)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"
-    r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables)\.py|"
+    r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables|table_cli)\.py|"
     r"scripts/lib/rules_table\.py|test/resources/design-(rules|baseline|exemptions)\.tsv)$")
 JS_QUALITY = re.compile(
     r"^(web/src/main/assets/js/.*|infra/version-dashboard/src/.*|test/resources/js-quality-baseline\.tsv|"

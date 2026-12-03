@@ -16,15 +16,12 @@ coupling has: an AGENT'S ROW ADDED (a fan-out or `package` row) carries the comm
   coupling_exemptions.py check [--range A..B ...]    exit 1 when the table does not hold"""
 from __future__ import annotations
 
-import argparse
 import os
-import subprocess
 import sys
 from typing import List, Optional, Sequence
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.dirname(HERE)
-sys.path[:0] = [HERE, *(os.path.join(SCRIPTS, sibling) for sibling in ("ci", "lib"))]  # the engine and the seams beside the rules
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
+import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import coupling_exemption_history  # noqa: E402
 import exemptions  # noqa: E402
 import trailers  # noqa: E402
@@ -65,16 +62,7 @@ def check(files: tool_files.Files, ranges: Sequence[str]) -> bool:
 
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check"])
-    parser.add_argument("--range", action="append", default=[])
-    args = parser.parse_args(argv)
-    files = files or tool_files.Files.here()
-    try:
-        return 0 if check(files, args.range) else 1
-    except (OSError, ValueError, subprocess.CalledProcessError) as e:
-        print(f"coupling_exemptions: {e}", file=sys.stderr)
-        return 2
+    return table_cli.main("coupling_exemptions", __doc__ or "", argv, files, lambda held, args: check(held, args.range))
 
 
 if __name__ == "__main__":

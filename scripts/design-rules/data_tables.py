@@ -16,13 +16,11 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 import sys
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.dirname(HERE)
-sys.path[:0] = [HERE, *(os.path.join(SCRIPTS, sibling) for sibling in ("ci", "lib"))]  # the engine and the seams beside the rules
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
+import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
 from seams import tool_files  # noqa: E402
 
@@ -90,18 +88,9 @@ def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ran
 
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check"])
-    parser.add_argument("--current", required=True)
-    parser.add_argument("--range", action="append", default=[])
-    args = parser.parse_args(argv)
-    files = files or tool_files.Files.here()
-    try:
-        current = exemptions.measured_rows(files.read_text(args.current))
-        return 0 if check(files, current, args.range) else 1
-    except (OSError, ValueError, subprocess.CalledProcessError) as e:
-        print(f"data_tables: {e}", file=sys.stderr)
-        return 2
+    return table_cli.main("data_tables", __doc__ or "", argv, files,
+                          lambda held, args: check(held, exemptions.measured_rows(held.read_text(args.current)), args.range),
+                          lambda parser: parser.add_argument("--current", required=True))
 
 
 if __name__ == "__main__":

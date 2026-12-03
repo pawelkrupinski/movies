@@ -73,7 +73,7 @@ BY_PATTERN = (
              "scripts/design-rules/naming_lint.py", "scripts/design-rules/naming.py",
              "scripts/design-rules/scala_names.py", "scripts/design-rules/extractors.py",
              "scripts/design-rules/design_check.py", "scripts/design-rules/model.py",
-             "scripts/design-rules/exemptions.py", "scripts/design-rules/coupling_exemptions.py", "scripts/lib/rules_table.py", "test/resources/design-rules.tsv",
+             "scripts/design-rules/exemptions.py", "scripts/design-rules/coupling_exemptions.py", "scripts/design-rules/table_cli.py", "scripts/lib/rules_table.py", "test/resources/design-rules.tsv",
              "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
              "geodata/src/main/resources/generated/*", "scripts/*.sh", ".github/*.sh", ".github/*.yml",
              ".github/*.yaml", "infra/*.sh", "infra/*.yml", "infra/*.yaml")),
