@@ -1,7 +1,7 @@
 package services.lookupfill
 
 import java.util.concurrent.{ConcurrentHashMap, ExecutorService}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicIntegerArray}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicIntegerArray, AtomicReference}
 
 import scala.jdk.CollectionConverters.*
 
@@ -38,15 +38,15 @@ final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoClo
   val deferred = new AtomicInteger()
   // each host's reads this round: answered, failed, deferred
   private val byHost = new ConcurrentHashMap[String, AtomicIntegerArray]()
-  @volatile private var failure: Option[Throwable] = None
+  private val failure = new AtomicReference[Option[Throwable]](None)
   private def count(host: String, outcome: Int): Unit = byHost.computeIfAbsent(host, _ => new AtomicIntegerArray(3)).incrementAndGet(outcome)
 
   /** A read of `host` answered — a 404/410 too: the host's answer. */
   def answeredBy(host: String): Unit = { answered.incrementAndGet(); count(host, 0) }
   /** A read of `host` failed with `e`. */
-  def failedAt(host: String, e: Throwable): Unit = { failed.incrementAndGet(); count(host, 1); failure = Some(e) }
+  def failedAt(host: String, e: Throwable): Unit = { failed.incrementAndGet(); count(host, 1); failure.set(Some(e)) }
   /** The round's latest failed read, what names the host a failed question's read went to. */
-  def lastFailure: Option[Throwable] = failure
+  def lastFailure: Option[Throwable] = failure.get
   /** How each host's wanted reads came out this round: (answered, failed, deferred). */
   def hosts: Map[String, (Int, Int, Int)] = byHost.asScala.map { (host, c) => host -> (c.get(0), c.get(1), c.get(2)) }.toMap
 
@@ -192,20 +192,21 @@ final class LookupFill(
 ) extends Logging {
   // When the last round began: a round's allowance is the rate over the time since, never more than a `window` —
   // rounds run as the model finds gaps (`EventTrigger`), not only once a window, and must not ask more for it.
-  @volatile private var lastRound: Option[java.time.Instant] = None
+  private val lastRound = new AtomicReference[Option[java.time.Instant]](None)
 
   private val running = new AtomicBoolean(false)
-  @volatile private var current: Option[IdentityLookupFillRate] = None
+  private val current = new AtomicReference[Option[IdentityLookupFillRate]](None)
 
   /** The rate the next round runs at: the configured one, less any back-off still in force. */
-  def effectiveRate: IdentityLookupFillRate = current.filter(_.perMinute < rate.perMinute).getOrElse(rate)
+  def effectiveRate: IdentityLookupFillRate = LookupFill.effective(current.get, rate)
 
   /** One round at `now`, the unit's one clock read: its gaps, memory, renewals and tick completion all take it. */
   def round(now: java.time.Instant): LookupFillRound = {
-    val at     = effectiveRate
-    val span   = lastRound.fold(window.value)(was => FiniteDuration(java.time.Duration.between(was, now).toMillis.max(0L),
-      java.util.concurrent.TimeUnit.MILLISECONDS).min(window.value))
-    lastRound  = Some(now)
+    // the configuration and the window, each read once for the round
+    val configured = rate
+    val every      = window.value
+    val at         = LookupFill.effective(current.get, configured)
+    val span       = LookupFill.span(lastRound.getAndSet(Some(now)), now, every)
     // Each ask but the first on a turn of the round's pace; the turns end with the round, however it ends.
     val budget = chain.budget(at.allowanceOver(span), at.pace)
     try {
@@ -222,11 +223,11 @@ final class LookupFill(
       ledger.remember(outcomes, budget, now)
       renew(lookups, client, budget, now)
       ledger.roundEnded(budget, now)
-      current = Some(if (budget.paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(rate.perMinute)))
+      current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
       val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
         budget.backedOff, at)
       metrics.round(r)
-      ticks.completed(LookupFill.Tick, window.value, now)
+      ticks.completed(LookupFill.Tick, every, now)
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
         s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r
@@ -240,8 +241,8 @@ final class LookupFill(
   private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget, now: java.time.Instant): Unit =
     tools.HttpPath.within(tools.HttpPath.Refresh)(renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
       case Question.Candidate(query) => lookups.candidates(query)
-      case Question.FilmRecord(id)   => try client.filmAnswers(id) catch { case NonFatal(_) => () }
-      case Question.Person(id)       => try client.personDirectorCredits(id) catch { case NonFatal(_) => () }
+      case Question.FilmRecord(id)   => LookupFill.quietly(client.filmAnswers(id))
+      case Question.Person(id)       => LookupFill.quietly(client.personDirectorCredits(id))
       case _                         => ()
     })
 
@@ -250,18 +251,36 @@ final class LookupFill(
    *  uncaught exception Sentry reports as FATAL on every restart. */
   def start(): Unit =
     if (running.compareAndSet(false, true))
-      executor.execute { () =>
-        try round(clock.instant()) catch {
-          case _: InterruptedException => Thread.currentThread().interrupt()
-          case NonFatal(e)             => logger.warn("identity lookup fill: round failed", e)
-        }
-        finally running.set(false)
-      }
+      executor.execute(() => try roundGuarded() finally running.set(false))
+
+  private def roundGuarded(): Unit =
+    try round(clock.instant()) catch roundFailure
+
+  private val roundFailure: PartialFunction[Throwable, Unit] = {
+    case _: InterruptedException => Thread.currentThread().interrupt()
+    case NonFatal(e)             => logger.warn("identity lookup fill: round failed", e)
+  }
 }
 
 object LookupFill {
   /** The fill's tick: armed by its schedule ([[LookupFillSchedule]]), completed by each round that ran to its end. */
   val Tick = "identity-lookup-refresh"
+
+  /** The rate the next round runs at: the `configured` one, less any back-off (`current`) still in force. */
+  private[lookupfill] def effective(current: Option[IdentityLookupFillRate], configured: IdentityLookupFillRate): IdentityLookupFillRate =
+    current.filter(_.perMinute < configured.perMinute).getOrElse(configured)
+
+  /** The time a round's allowance is over: since the last round began, never more than a `window`. */
+  private[lookupfill] def span(last: Option[java.time.Instant], now: java.time.Instant, window: FiniteDuration): FiniteDuration =
+    last.fold(window)(was => FiniteDuration(java.time.Duration.between(was, now).toMillis.max(0L),
+      java.util.concurrent.TimeUnit.MILLISECONDS).min(window))
+
+  /** The back-off carried to the next round: half the rate after an overload of the paced host, else doubled back up to `configured`. */
+  private[lookupfill] def next(at: IdentityLookupFillRate, configured: IdentityLookupFillRate, paceOverloaded: Boolean): IdentityLookupFillRate =
+    if (paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(configured.perMinute))
+
+  /** A renewal's read whose failure says nothing: asked again next time. */
+  private[lookupfill] def quietly[A](read: => A): Unit = try { read; () } catch { case NonFatal(_) => () }
 
   /** What one asked gap came to in a round. */
   private[services] sealed trait Asked

@@ -1,19 +1,15 @@
 package services.lookupfill
 
 import services.tmdb.{FailureHistory, TmdbKind, TmdbStore}
-import java.net.{URI, URLDecoder}
-import java.nio.charset.StandardCharsets
-
 import scala.util.control.NonFatal
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
-import clients.{TmdbJson, TmdbResponses}
+import clients.TmdbJson
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
-import services.enrichment.ImdbClient
 import services.identity.measures.*
 import services.identity.vocabulary.{PopularityBucket, ProseWords}
-import tools.{ForwardingHttpFetch, HttpFetch, HttpStatusException}
+import tools.{ForwardingHttpFetch, HttpFetch}
 
 /**
  * Each identity response, as it arrives, into [[TmdbStore]]'s normalized documents — read through
@@ -32,85 +28,16 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
   import TmdbStore.Partial
 
   def filed(method: String, url: String, outcome: Try[String]): Unit =
-    try { failures.kept(url, outcome); normalize(method, url, outcome) }
+    try { failures.kept(url, outcome); TmdbFilings.ofGet(method, url, outcome, bodies.parse).foreach(_.into(store)) }
     catch { case NonFatal(e) => logger.warn(s"identity store: $method ${tools.RedactedUrl(url)} not normalized: $e") }
 
-  /** A POST's answer: IMDb's titles of one title (`ImdbClient.titlesOf`), or its identity record
-   *  (`ImdbClient.identityRecord`). A 404 is IMDb having no such title — no titles, no record — as the client reads
-   *  it; any other POST, and any other failure, files nothing. */
+  /** A POST's answer, filed as [[TmdbFilings.ofPost]] decides; the failure it went without kept in the history. */
   def filedPost(url: String, body: String, outcome: Try[String]): Unit =
-    try if (url == ImdbClient.Endpoint) {
-      failures.kept(s"$url ${ImdbClient.titlesQueryId(body).orElse(ImdbClient.identityRecordId(body)).getOrElse("")}", outcome)
-      outcome match {
-        case Success(answer) =>
-          ImdbClient.titlesQueryId(body).foreach(id => store.imdbTitles(TmdbStore.imdbTitlesId(id), ImdbClient.titlesIn(bodies.parse(answer))))
-          // a reply without GraphQL data is a failed read, not IMDb saying it has no such title
-          ImdbClient.identityRecordId(body).map(_ -> bodies.parse(answer)).filter { case (_, js) => (js \ "data").toOption.isDefined }
-            .foreach { case (id, js) => store.imdbRecord(TmdbStore.imdbRecordId(id), ImdbClient.identityRecordIn(js)) }
-        case Failure(e) if tools.ReadOutcome.isAbsent(e) =>
-          ImdbClient.titlesQueryId(body).foreach(id => store.imdbTitles(TmdbStore.imdbTitlesId(id), Nil))
-          ImdbClient.identityRecordId(body).foreach(id => store.imdbRecord(TmdbStore.imdbRecordId(id), None))
-        case Failure(_) => ()
-      }
+    try {
+      TmdbFilings.postFailureKey(url, body).foreach(failures.kept(_, outcome))
+      TmdbFilings.ofPost(url, body, outcome, bodies.parse).foreach(_.into(store))
     }
     catch { case NonFatal(e) => logger.warn(s"identity store: POST ${tools.RedactedUrl(url)} not normalized: $e") }
-
-  private def normalize(method: String, url: String, outcome: Try[String]): Unit = if (method == "GET") {
-    val uri    = new URI(url)
-    val params = paramsOf(uri)
-    val path   = Option(uri.getPath).getOrElse("").split('/').filter(_.nonEmpty).toSeq
-    val body   = outcome match {
-      case Success(b)                                          => Some(Right(b))
-      case Failure(e: HttpStatusException) if e.code == 404    => Some(Left(404))
-      case Failure(_)                                          => None
-    }
-    if (Option(uri.getHost).getOrElse("") == "api.themoviedb.org") tmdbFiled(path, params, body)
-    else if (url.startsWith(ImdbClient.SuggestionBase))
-      body.foreach(answer => store.suggestions(TmdbStore.suggestionsId(url), answer.fold(_ => ImdbClient.Suggested(Nil, Nil), b => ImdbClient.suggestedIn(Json.parse(b)))))
-  }
-
-  /** `uri`'s query parameters, decoded. */
-  private def paramsOf(uri: URI): Map[String, String] =
-    Option(uri.getRawQuery).toSeq.flatMap(_.split('&')).flatMap { pair =>
-      pair.split("=", 2) match {
-        case Array(k, v) => Some(k -> URLDecoder.decode(v, StandardCharsets.UTF_8))
-        case Array(k)    => Some(k -> "")
-        case _           => None
-      }
-    }.toMap
-
-  /** A TMDB answer at `path` with `params` filed as the identity reads it: a title search, a person's search or credits, a
-   *  film's partial record, an IMDb id's find -- a 404 (`Left`) filed as none where none is an answer. */
-  private def tmdbFiled(path: Seq[String], params: Map[String, String], body: Option[Either[Int, String]]): Unit = (path, body) match {
-    case (Seq("3", "search", "movie"), Some(Right(b))) => titleSearchFiled(params, b)
-    case (Seq("3", "search", "person"), Some(Right(b))) =>
-      params.get("query").foreach(query => store.people(TmdbStore.personSearchId(query), TmdbResponses.personCandidates(b)))
-    case (Seq("3", "person", id, "movie_credits"), Some(answer)) if id.forall(_.isDigit) =>
-      val b = answer.getOrElse("""{"crew":[]}""")
-      store.person(id.toInt, TmdbResponses.creditsIn(b, "Directing").map(TmdbIdentityLookups.hitOf), TmdbResponses.creditsIn(b, "Writing").map(TmdbIdentityLookups.hitOf))
-    case (Seq("3", "movie", id), Some(answer)) if id.forall(_.isDigit) => filmFiled(id.toInt, params, answer)
-    case (Seq("3", "find", imdbId), Some(Right(b))) if params.get("external_source").contains("imdb_id") =>
-      store.question(TmdbStore.findId(imdbId), TmdbResponses.findMovieResults(b).map(TmdbIdentityLookups.hitOf))
-    case _ => ()
-  }
-
-  /** A title search filed by its query and language -- one narrowed by a year is no title search the identity reads. */
-  private def titleSearchFiled(params: Map[String, String], body: String): Unit =
-    if (!params.contains("year"))
-      params.get("query").zip(params.get("language")).foreach { case (query, language) =>
-        store.question(TmdbStore.titleSearchId(language, query), TmdbResponses.rankedResults(body).map(TmdbIdentityLookups.hitOf))
-      }
-
-  /** A film's record filed as the partial its `append_to_response` names: the local one (with credits), or the English
-   *  one (alternative titles in en-US); none else. */
-  private def filmFiled(id: Int, params: Map[String, String], answer: Either[Int, String]): Unit = {
-    val append = params.getOrElse("append_to_response", "")
-    val partial =
-      if (append.split(',').contains("credits")) Some(Partial.Local)
-      else if (append == "alternative_titles" && params.get("language").contains("en-US")) Some(Partial.English)
-      else None
-    partial.foreach(p => store.filmPartial(id, p, answer.fold(_ => Json.obj("crew" -> JsArray()), b => TmdbNormalizer.minimal(bodies.parse(b)))))
-  }
 
   /** Files the responses of film `id`'s record its store does not hold as TMDB's absent ones -- as a 404 files them -- for
    *  a record whose read kept failing ([[QuestionPolicies.RecordGiveUpFailures]]): the model then reads it filed, never

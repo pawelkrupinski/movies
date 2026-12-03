@@ -40,22 +40,32 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, enrichers: S
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = venueDetails.detail(listing)
 
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
-    case CandidateQuery.Title(text)    =>
-      // TMDB's OWN order: a film's rank in it is the `search.rank` measure, fitted on that order.
-      answered(tmdb.searchAsRanked(text).getOrElse(throw new IllegalStateException("no TMDB key")).map(TmdbIdentityLookups.hitOf))
-    case CandidateQuery.Director(name)    => directed(name)
-    case CandidateQuery.TitleCredit(title) =>
-      // the director IMDb suggests for the very title, named whole by its closing bracket — his films, as a credit's walk
-      suggested(title).flatMap(s => TitleCredit.named(title, s.directors).fold[Answer[Seq[Hit]]](Answer.Known(Nil))(directed))
-    case CandidateQuery.Imdb(title)       =>
-      suggestedMovies(title).flatMap(movies =>
-        answered(ImdbClient.suggested(movies).flatMap(tmdb.findByImdbId).map(TmdbIdentityLookups.hitOf).distinctBy(_.tmdbId)))
-    case CandidateQuery.ImdbTitled(title) =>
-      suggestedMovies(title).flatMap(movies => answered {
-        val found = ImdbClient.titled(title, movies, id => Some(imdb.titlesOf(id))).getOrElse(Nil).map(tt => tt -> tmdb.findByImdbId(tt).take(1).toSeq.map(TmdbIdentityLookups.hitOf))
-        TmdbIdentityLookups.titledHits(found.map(_._2), TmdbIdentityLookups.fallbackHits(found.collect { case (tt, Nil) => tt }, movies))
-      })
+    case CandidateQuery.Title(text)        => titled(text)
+    case CandidateQuery.Director(name)     => directed(name)
+    case CandidateQuery.TitleCredit(title) => creditedDirector(title)
+    case CandidateQuery.Imdb(title)        => imdbSuggested(title)
+    case CandidateQuery.ImdbTitled(title)  => imdbListed(title)
   }
+
+  /** TMDB's OWN order: a film's rank in it is the `search.rank` measure, fitted on that order. */
+  private def titled(text: String): Answer[Seq[Hit]] =
+    answered(tmdb.searchAsRanked(text).getOrElse(throw new IllegalStateException("no TMDB key")).map(TmdbIdentityLookups.hitOf))
+
+  /** The director IMDb suggests for the very title, named whole by its closing bracket -- his films, as a credit's walk. */
+  private def creditedDirector(title: String): Answer[Seq[Hit]] =
+    suggested(title).flatMap(s => TitleCredit.named(title, s.directors).fold[Answer[Seq[Hit]]](Answer.Known(Nil))(directed))
+
+  /** The films IMDb suggests for the title, each found in TMDB by its IMDb id. */
+  private def imdbSuggested(title: String): Answer[Seq[Hit]] =
+    suggestedMovies(title).flatMap(movies =>
+      answered(ImdbClient.suggested(movies).flatMap(tmdb.findByImdbId).map(TmdbIdentityLookups.hitOf).distinctBy(_.tmdbId)))
+
+  /** The films IMDb lists under the title, each found in TMDB by its IMDb id, the ones TMDB lacks as fallbacks. */
+  private def imdbListed(title: String): Answer[Seq[Hit]] =
+    suggestedMovies(title).flatMap(movies => answered {
+      val found = ImdbClient.titled(title, movies, id => Some(imdb.titlesOf(id))).getOrElse(Nil).map(tt => tt -> tmdb.findByImdbId(tt).take(1).toSeq.map(TmdbIdentityLookups.hitOf))
+      TmdbIdentityLookups.titledHits(found.map(_._2), TmdbIdentityLookups.fallbackHits(found.collect { case (tt, Nil) => tt }, movies))
+    })
 
   // A title's IMDb suggestions answer three questions — the films IMDb suggests (`Imdb`), those it lists under the title
   // (`ImdbTitled`) and the director its closing bracket credits (`TitleCredit`) — which a prefetch asks side by side:
@@ -64,14 +74,9 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, enrichers: S
   // what was not is remembered per question, by `QuestionMemory`. Unless `oneReadPerTitle`: a lookup fill's round, made
   // for the round alone, asks a title's questions one after another and owes one ask per question — its reads serve
   // every question of the round.
-  private val reading = new java.util.concurrent.ConcurrentHashMap[String, java.util.concurrent.CompletableFuture[Answer[ImdbClient.Suggested]]]()
-  private def suggested(title: String): Answer[ImdbClient.Suggested] = {
-    val mine    = new java.util.concurrent.CompletableFuture[Answer[ImdbClient.Suggested]]()
-    val running = reading.putIfAbsent(title, mine)
-    if (running ne null) running.join()
-    else try { val read = answered(imdb.suggestionsFor(title)); mine.complete(read); read }
-    finally { mine.complete(Answer.Unknown); if (!oneReadPerTitle) reading.remove(title, mine) }   // a read that threw: Unknown to its waiters
-  }
+  // `Unknown` to the waiters of a read that threw.
+  private val reading = new tools.concurrent.KeyedFlight[String, Answer[ImdbClient.Suggested]](Answer.Unknown, keepAnswers = oneReadPerTitle)
+  private def suggested(title: String): Answer[ImdbClient.Suggested] = reading.once(title)(answered(imdb.suggestionsFor(title)))
   private def suggestedMovies(title: String): Answer[Seq[ImdbClient.Suggestion]] = suggested(title).map(_.movies)
 
   /** Every person the name could mean, each with what they directed — or, with no directing credit, wrote (a venue may

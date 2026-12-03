@@ -2,7 +2,7 @@ package services.lookupfill
 
 import play.api.Logging
 import services.identity.*
-import services.identity.measures.{Listing, ResolverDecision}
+import services.identity.measures.{Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.tasks.{BulkRefreshResult, RefreshableSource, RefreshableSources}
 import tools.{HttpFetch, HttpPath}
@@ -35,26 +35,38 @@ final class TmdbFilmRefresh(fetch: HttpFetch, lookupsOver: HttpFetch => Identity
   def refresh(keys: Seq[String]): BulkRefreshResult = refreshFilms(keys.flatMap(_.toIntOption)).result
 
   def refreshFilms(films: Seq[Int]): Refreshed = HttpPath.within(HttpPath.Refresh) {
-    val lookups = lookupsOver(fetch)
-    val records = films.distinct.map(film => film -> lookups.film(film))
-    val titles  = records.flatMap {
-      case (_, Answer.Known(Some(record))) => (record.title +: (record.originalTitle.toSeq ++ record.alternativeTitles)).map(fold)
-      case _                               => Nil
-    }.filter(_.nonEmpty).toSet
-    val ids     = films.toSet
-    val held    = families()
-    val reached = held.getOrElse(Nil).filter(family => family.films.exists(ids) || family.titles.exists(title => titles(fold(title))) ||
-      family.queries.exists { case CandidateQuery.Title(text) => titles(fold(text)); case _ => false })
-    val queries = reached.flatMap(_.queries).distinct.sortBy(_.sortKey)
-    val asked   = queries.map(lookups.candidates)
-    val result  = Refreshed(films.distinct.size, records.count(_._2.isAnswered), held.isDefined, reached.size, queries.size,
+    val lookups  = lookupsOver(fetch)
+    val distinct = films.distinct
+    val records  = distinct.map(lookups.film)
+    val held     = families()
+    val reach    = Reach.decide(distinct, records, held, fold)
+    val asked    = reach.queries.map(lookups.candidates)
+    val result   = Refreshed(distinct.size, records.count(_.isAnswered), held.isDefined, reach.families, reach.queries.size,
       asked.count(_.isAnswered))
-    logger.info(s"identity: TMDB films ${films.distinct.mkString(",")} refreshed — ${result.message}")
+    logger.info(s"identity: TMDB films ${distinct.mkString(",")} refreshed — ${result.message}")
     result
   }
 }
 
 object TmdbFilmRefresh {
+  /** What a refresh asks again, decided from the films' fetched records and the families the model holds. */
+  final case class Reach(families: Int, queries: Seq[CandidateQuery])
+
+  object Reach {
+    /** The families `films` reach (one of their films, or a title the records carry, folded by `fold`), and those families'
+     *  questions, each once in sort order. */
+    def decide(films: Seq[Int], records: Seq[Answer[Option[Film]]], held: Option[Seq[Family]], fold: String => String): Reach = {
+      val titles = records.flatMap {
+        case Answer.Known(Some(record)) => (record.title +: (record.originalTitle.toSeq ++ record.alternativeTitles)).map(fold)
+        case _                          => Nil
+      }.filter(_.nonEmpty).toSet
+      val ids     = films.toSet
+      val reached = held.getOrElse(Nil).filter(family => family.films.exists(ids) || family.titles.exists(title => titles(fold(title))) ||
+        family.queries.exists { case CandidateQuery.Title(text) => titles(fold(text)); case _ => false })
+      Reach(reached.size, reached.flatMap(_.queries).distinct.sortBy(_.sortKey))
+    }
+  }
+
   /** The lookups a production refresh asks through: TMDB (by `tmdb`, over the refresh's fetch) and IMDb live, no venue
    *  detail pages, each title read once per refresh. */
   def liveLookups(tmdb: HttpFetch => clients.TmdbClient): HttpFetch => IdentityLookups =
