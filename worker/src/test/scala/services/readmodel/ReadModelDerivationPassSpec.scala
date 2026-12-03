@@ -130,7 +130,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
 
   "a row that cannot be read during the pass" should "keep the old marker, so the next sweep runs the pass again" in {
     val repository = new UnreadableByIdMovieRepository(titleNormalizer = titleNormalizer)
-    repository.failing = false
+    repository.failing.set(false)
     val rm         = derivedByOldCode(repository)
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val (boot, sweeper, pass) = booted(repository, rm, marker)
@@ -141,14 +141,14 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     def slice(): Unit = tools.ScheduledTick.recorded("read-model-derivation-pass", scala.concurrent.duration.Duration(1, "minute"),
       play.api.Logger(getClass), ticks)(pass.advance())
     sweeper.pruneOrphans()
-    repository.failing = true
+    repository.failing.set(true)
     (1 to 48).foreach(_ => slice())
     withClue("a pass that could not read every row has not re-projected the corpus: ") {
       marker.current shouldBe Some("an-older-derivation")
     }
     ticks.completedRuns.size should be < 48
 
-    repository.failing = false
+    repository.failing.set(false)
     sweeper.pruneOrphans()
     val before = ticks.completedRuns.size
     (1 to 48).foreach(_ => slice())
@@ -296,14 +296,14 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
 
   "a pass that could not read a row" should "stop recording progress, so a restart re-reads from the slice that missed it" in {
     val repository = new UnreadableByIdMovieRepository(titleNormalizer = titleNormalizer)
-    repository.failing = false
+    repository.failing.set(false)
     val rm         = derivedByOldCode(repository)
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
     sweeper.pruneOrphans()
     val firstSliceWithARow = repository.findAll().map(row => SweptProjection.contentSliceOf(row.id)).min
 
-    repository.failing = true
+    repository.failing.set(true)
     (1 to 48).foreach(_ => pass.advance())
 
     marker.currentProgress.map(_.nextSlice).getOrElse(0) should be <= firstSliceWithARow

@@ -23,13 +23,13 @@ class FilmPageUrlsSpec extends AnyFlatSpec with Matchers {
   it should "throw, not come back empty, when the read model could not be read" in {
     Seq(false, true).foreach { screeningsReadable =>
       val readModel = new services.readmodel.UnreadableReadModelRepository
-      readModel.failingReads = false
+      readModel.failingReads.set(false)
       val rig   = new Rig(readModel = readModel)
       val movie = film()
       readModel.upsertMovie(movie); readModel.upsertScreening(screening(movie._id))
       val pages = new FilmPageUrls(readModel, Country.default, rig.clock)
-      readModel.failingReads = true
-      readModel.screeningsReadable = screeningsReadable   // true: only web_movies (the slugs) is unreadable
+      readModel.failingReads.set(true)
+      readModel.screeningsReadable.set(screeningsReadable)   // true: only web_movies (the slugs) is unreadable
       withClue(s"screeningsReadable=$screeningsReadable: ") {
         an[Exception] should be thrownBy pages(movie._id)
       }

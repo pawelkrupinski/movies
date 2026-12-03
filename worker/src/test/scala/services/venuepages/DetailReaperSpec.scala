@@ -350,7 +350,7 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val r     = reaper(cacheWith(Some("http://kinoapollo/dune")), queue, new InMemoryFreshnessStore)
     r.tick() shouldBe Enqueued(added = 0, failed = 1)
     r.tick().run shouldBe tools.TickRun.Incomplete
-    queue.failing = false
+    queue.failing.set(false)
     r.tick() shouldBe Enqueued(added = 1, failed = 0)
   }
 }

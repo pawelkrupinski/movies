@@ -281,7 +281,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(movie("belle|2021"))
     val rm = started(repository)
 
-    repository.failingReads = true
+    repository.failingReads.set(true)
     repository.failMovieStream()
     repository.upsertMovie(movie("during|2026"))
     rm.coldRetryTick()                 // reopened, but its read failed
@@ -321,8 +321,8 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = started(repository)
     repository.openCursors()
 
-    repository.failingReads = true
-    repository.failingCheckpoint = true
+    repository.failingReads.set(true)
+    repository.failingCheckpoint.set(true)
     repository.failMovieStream()
     repository.upsertMovie(movie("during|2026"))
     rm.coldRetryTick()                              // a reopen into the outage
@@ -377,7 +377,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.dying = true
     repository.failMovieStream()
     (1 to 10).foreach(_ => rm.coldRetryTick())   // reopened on ticks 1, 3 and 7: the next waits 7 more
-    repository.failingCheckpoint = true           // Mongo down altogether: not even a `hello` answers
+    repository.failingCheckpoint.set(true)           // Mongo down altogether: not even a `hello` answers
     checkpointsTried.set(0)
     (1 to 10).foreach(_ => rm.coldRetryTick())   // the backoff runs out into the outage
     checkpointsTried.get() should be >= 1
@@ -400,7 +400,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.healReads()
     val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
     rm.start()
-    repository.failingCheckpoint = true
+    repository.failingCheckpoint.set(true)
     repository.failMovieStream()
 
     def checkpointWarnings(ticks: Int): Seq[String] =
@@ -429,7 +429,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.start()
 
     def outage(ticks: Int): Seq[String] = {
-      repository.failingCheckpoint = true
+      repository.failingCheckpoint.set(true)
       repository.failMovieStream()
       _root_.tools.LogCapture.thisThread(classOf[ReadModelStreams].getName) {
         (1 to ticks).foreach { _ =>
@@ -440,7 +440,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     }
 
     outage(5) should have size 1
-    repository.failingCheckpoint = false
+    repository.failingCheckpoint.set(false)
     rm.coldRetryTick()
     rm.streamsLive shouldBe true
     rm.coldRetryTick()                         // a tick that finds them live, as the next one would
@@ -795,7 +795,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(movie("belle|2021"))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
-    repository.failingReads = true
+    repository.failingReads.set(true)
     rm.reload()
     rm.hydrated shouldBe true
   }

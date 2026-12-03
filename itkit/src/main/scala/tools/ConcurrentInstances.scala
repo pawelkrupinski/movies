@@ -113,14 +113,11 @@ object ConcurrentInstances {
     val barrier  = new CyclicBarrier(ops.size)
     val outcomes = Array.fill[Either[Throwable, A]](ops.size)(Left(new IllegalStateException(s"did not finish within $joinTimeout")))
     val threads = ops.zip(delays).zipWithIndex.map { case ((op, delay), i) =>
-      val thread = new Thread(() => {
+      Thread.ofPlatform().daemon().name(s"race-${round.fold(0)(_.number)}-$i").start(() => {
         barrier.await()
         if (delay > 0) LockSupport.parkNanos(delay)
         outcomes(i) = AnyThrowable.captured(op())   // a fatal error too: the race's caller reports it
-      }, s"race-${round.fold(0)(_.number)}-$i")
-      thread.setDaemon(true)
-      thread.start()
-      thread
+      })
     }
     val deadline = System.nanoTime() + joinTimeout.toNanos
     threads.foreach(t => t.join(math.max(1L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()))))

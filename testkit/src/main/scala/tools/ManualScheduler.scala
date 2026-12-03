@@ -1,6 +1,7 @@
 package tools
 
 import java.time.Duration
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong}
 import java.util.concurrent.{AbstractExecutorService, Callable, Delayed, RejectedExecutionException, ScheduledExecutorService, ScheduledFuture, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
@@ -11,22 +12,24 @@ import scala.jdk.CollectionConverters.*
  *  period re-arms from the moment the run is due, which a stepped clock makes the same for both);
  *  after `shutdown` it refuses, as a real scheduler does. */
 final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService with ScheduledExecutorService {
-  private final class Task(@volatile var dueMillis: Long, val sequence: Long, periodMillis: Option[Long], run: Runnable)
+  private final class Task(initialDue: Long, val sequence: Long, periodMillis: Option[Long], run: Runnable)
       extends ScheduledFuture[Unit] {
-    @volatile private var progress = 0 // 0 waiting, 1 done, 2 cancelled
+    private val due      = new AtomicLong(initialDue)
+    private val phase    = new AtomicInteger(0) // 0 waiting, 1 done, 2 cancelled
+    def dueMillis: Long  = due.get
     /** Runs the task; true when it is periodic and must be re-armed. */
-    def fire(): Boolean = progress == 0 && {
+    def fire(): Boolean = phase.get == 0 && {
       run.run()
       periodMillis match {
-        case Some(period) if progress == 0 => dueMillis += period; true
-        case _                             => if (progress == 0) progress = 1; false
+        case Some(period) if phase.get == 0 => due.addAndGet(period); true
+        case _                              => phase.compareAndSet(0, 1); false
       }
     }
     def getDelay(unit: TimeUnit): Long = unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
     def compareTo(other: Delayed): Int = java.lang.Long.compare(getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS))
-    def cancel(mayInterrupt: Boolean): Boolean = if (progress == 0) { progress = 2; true } else false
-    def isCancelled: Boolean = progress == 2
-    def isDone: Boolean      = progress != 0
+    def cancel(mayInterrupt: Boolean): Boolean = phase.compareAndSet(0, 2)
+    def isCancelled: Boolean = phase.get == 2
+    def isDone: Boolean      = phase.get != 0
     def get(): Unit = ()
     def get(timeout: Long, unit: TimeUnit): Unit = ()
   }
@@ -34,7 +37,7 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   // Concurrent structures, no monitor: a task is claimed by `remove` (true for one caller only).
   private val tasks    = new java.util.concurrent.CopyOnWriteArrayList[Task]
   private val sequence = new java.util.concurrent.atomic.AtomicLong(0L)
-  @volatile private var stopped = false
+  private val stopped = new AtomicBoolean(false)
 
   /** Move the clock by `by`, running every task that falls due on the way, in due order. */
   def advance(by: Duration): Unit = {
@@ -66,10 +69,10 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
       case None      => None
     }
 
-  private def rearm(task: Task): Unit = if (!stopped) tasks.add(task)
+  private def rearm(task: Task): Unit = if (!stopped.get) { tasks.add(task); () }
 
   private def add(delayMillis: Long, period: Option[Long], command: Runnable): ScheduledFuture[?] = {
-    if (stopped) throw new RejectedExecutionException("shut down")
+    if (stopped.get) throw new RejectedExecutionException("shut down")
     val task = new Task(clock.millis() + delayMillis, sequence.incrementAndGet(), period, command)
     tasks.add(task)
     task
@@ -85,10 +88,10 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   override def schedule[V](callable: Callable[V], delay: Long, unit: TimeUnit): ScheduledFuture[V] =
     throw new UnsupportedOperationException("ManualScheduler runs Runnables only")
   override def execute(command: Runnable): Unit = { schedule(command, 0L, TimeUnit.MILLISECONDS); () }
-  override def shutdown(): Unit = stopped = true
+  override def shutdown(): Unit = stopped.set(true)
   /** As a real scheduler's: what was still waiting is discarded, never run. */
-  override def shutdownNow(): java.util.List[Runnable] = { stopped = true; tasks.clear(); java.util.List.of() }
-  override def isShutdown: Boolean   = stopped
-  override def isTerminated: Boolean = stopped
+  override def shutdownNow(): java.util.List[Runnable] = { stopped.set(true); tasks.clear(); java.util.List.of() }
+  override def isShutdown: Boolean   = stopped.get
+  override def isTerminated: Boolean = stopped.get
   override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
 }

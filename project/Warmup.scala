@@ -23,7 +23,7 @@ import scala.util.Try
 object Warmup {
   def apply(): PlayRunHook = new PlayRunHook {
     override def afterStarted(): Unit = {
-      val t = new Thread(() => {
+      Thread.ofPlatform().daemon().name("play-eager-warmup").start(() => {
         // Give the listener a moment to be fully ready (small race
         // against the `Listening for HTTP` log line).
         Thread.sleep(500)
@@ -34,9 +34,8 @@ object Warmup {
           conn.getInputStream.close()
         }
         ()
-      }, "play-eager-warmup")
-      t.setDaemon(true)
-      t.start()
+      })
+      ()
     }
   }
 }

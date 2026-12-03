@@ -1,5 +1,7 @@
 package services.readmodel
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 import models.{CityScreening, ResolvedMovie}
 import tools.contracts.FailsOnPurpose
 
@@ -17,22 +19,22 @@ import tools.contracts.FailsOnPurpose
  * only the reads, and then restore them with [[healReads]].
  */
 class UnreadableReadModelRepository extends InMemoryReadModelRepository with FailsOnPurpose {
-  @volatile var failingReads: Boolean = true
+  val failingReads = new AtomicBoolean(true)
 
   /** Fail only the `web_movies` reads, leaving `web_screenings` readable — the one-sided
    *  outage a caller combining the two must still notice. */
-  @volatile var screeningsReadable: Boolean = false
+  val screeningsReadable = new AtomicBoolean(false)
 
   /** Fail the stream checkpoint too — Mongo's `hello` gets no further than its reads do. Off by
    *  default, so a spec can fail the reads alone, as a Mongo that answers a `hello` but times out a
    *  long scan does. */
-  @volatile var failingCheckpoint: Boolean = false
+  val failingCheckpoint = new AtomicBoolean(false)
 
   /** Let the reads (and the checkpoint) see the store again — a recovered Mongo. */
-  def healReads(): Unit = { failingReads = false; failingCheckpoint = false }
+  def healReads(): Unit = { failingReads.set(false); failingCheckpoint.set(false) }
 
-  private def moviesFail     = failingReads
-  private def screeningsFail = failingReads && !screeningsReadable
+  private def moviesFail     = failingReads.get
+  private def screeningsFail = failingReads.get && !screeningsReadable.get
 
   private def unreadable(what: String) = new java.io.IOException(s"$what unreadable on purpose")
   private def failed(what: String) = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(unreadable(what)))
@@ -57,7 +59,7 @@ class UnreadableReadModelRepository extends InMemoryReadModelRepository with Fai
   override def findAllScreeningRefsChecked(): tools.ReadOutcome[Seq[ScreeningRef]] =
     if (screeningsFail) failed("web_screenings") else super.findAllScreeningRefsChecked()
   override def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
-    if (failingCheckpoint) failed("stream checkpoint") else super.streamCheckpoint()
+    if (failingCheckpoint.get) failed("stream checkpoint") else super.streamCheckpoint()
   // A card is read from both collections, and the Mongo store fails the read when either fails.
   override def findCard(id: String): tools.ReadOutcome[StoredCard] =
     if (moviesFail) failed("web_movies") else if (screeningsFail) failed("web_screenings") else super.findCard(id)

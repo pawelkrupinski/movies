@@ -208,7 +208,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
       reaper.start()
       rig.advanceTo(t0.plusSeconds(45 + 60 * 60))   // the boot sweep, the deadline, then the hourly sweep: all failing
       rig.ticks.completedRuns shouldBe empty
-      queue.failing = false
+      queue.failing.set(false)
       rig.advanceTo(t0.plusSeconds(45 + 2 * 60 * 60)) // the next hourly sweep reduces the abandoned run
       rig.ticks.completedRuns.map(_._1) shouldBe Seq("chunk-scrape-reaper")
       reaper.stop()

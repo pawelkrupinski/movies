@@ -75,16 +75,16 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   it should "keep its hold, not drop it, when its row cannot be read as the hold runs out" in {
     val unreadable = new services.movies.UnreadableByIdMovieRepository(titleNormalizer = titleNormalizer)
-    unreadable.failing = false
+    unreadable.failing.set(false)
     new Setup(unreadable) {
       val id = upsert(7.5)
       clock.setTo(T0.plusSeconds(120))
-      unreadable.failing = true
+      unreadable.failing.set(true)
       // Unread is not gone: the task must fail (and retry), not forget the card.
       an[IllegalStateException] should be thrownBy projector.releaseExpiredHolds()
       published(id) shouldBe None
 
-      unreadable.failing = false
+      unreadable.failing.set(false)
       projector.releaseExpiredHolds()
       published(id).map(_.shareCardPending) shouldBe Some(true)
     }

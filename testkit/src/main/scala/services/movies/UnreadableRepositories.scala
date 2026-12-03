@@ -1,5 +1,7 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.{MovieRecord, Showtime, SourceData, ListingKey}
 import services.titles.TitleNormalizer
@@ -120,13 +122,13 @@ class UnreadableByIdMovieRepository(seed: Seq[(String, Option[Int], MovieRecord)
                                     keyReadsFail: Boolean = true,
                                     titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(seed, normalizer = titleNormalizer) with FailsOnPurpose {
-  @volatile var failing: Boolean = true
+  val failing = new AtomicBoolean(true)
   override def findByIdChecked(id: FilmId)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-    if (failing) UnreadableRepositories.failed else super.findByIdChecked(id)
+    if (failing.get) UnreadableRepositories.failed else super.findByIdChecked(id)
   /** `keyReadsFail = false` fails only the by-ID read: the key lookup answers, and a
    *  caller then asks whether a candidate id is free — the read that must not pass. */
   override def findByKeyChecked(key: CacheKey)(using services.evidence.LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-    if (failing && keyReadsFail) UnreadableRepositories.failed else super.findByKeyChecked(key)
+    if (failing.get && keyReadsFail) UnreadableRepositories.failed else super.findByKeyChecked(key)
 }
 
 /** A [[MovieRepository]] whose whole-record `upsert` is DECLINED while `declining` — what
@@ -135,9 +137,9 @@ class UnreadableByIdMovieRepository(seed: Seq[(String, Option[Int], MovieRecord)
  *  operation is real. */
 class IdentityHeldMovieRepository(titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(normalizer = titleNormalizer) with FailsOnPurpose {
-  @volatile var declining: Boolean = true
+  val declining = new AtomicBoolean(true)
   override def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
-    if (declining) WriteOutcome.IdentityHeld else super.upsert(film, key, e)
+    if (declining.get) WriteOutcome.IdentityHeld else super.upsert(film, key, e)
 }
 
 /** The exception a write THROWS in the doubles below — the 2026-09-24 incident's shape, a
@@ -155,22 +157,22 @@ class ThrowingUpsertMovieRepository(metrics: RepositoryWriteMetrics,
                                     slots: Option[SlotsRepository] = None,
                                     titleNormalizer: TitleNormalizer)
   extends InMemoryMovieRepository(screenings = screenings, slots = slots, normalizer = titleNormalizer) with FailsOnPurpose {
-  @volatile var failing: Boolean = true
+  val failing = new AtomicBoolean(true)
   private val log = play.api.Logger(getClass)
   override def upsert(film: FilmId, key: CacheKey, e: MovieRecord): WriteOutcome =
     RepositoryWrite.attempt(MovieRepository.Collection, "upsert", s"upsert(${key.cleanTitle})", metrics, log) {
-      if (failing) throw SimulatedCodecFailure() else super.upsert(film, key, e)
+      if (failing.get) throw SimulatedCodecFailure() else super.upsert(film, key, e)
     }
 }
 
 /** A [[SlotsRepository]] whose per-slot and whole-film writes THROW while `failing`, through
  *  [[RepositoryWrite]] like `MongoSlotsRepository`'s. */
 class ThrowingSlotsRepository(metrics: RepositoryWriteMetrics) extends InMemorySlotsRepository(tools.SpecClock.Pinned) with FailsOnPurpose {
-  @volatile var failing: Boolean = true
+  val failing = new AtomicBoolean(true)
   private val log = play.api.Logger(getClass)
   private def write(op: String)(body: => WriteOutcome): WriteOutcome =
     RepositoryWrite.attempt(SlotsRepository.Collection, op, s"slots.$op", metrics, log) {
-      if (failing) throw SimulatedCodecFailure() else body
+      if (failing.get) throw SimulatedCodecFailure() else body
     }
   override def replaceFilm(filmId: String, slots: Map[String, SourceData],
                            stored: Option[Map[String, SourceData]] = None): WriteOutcome =

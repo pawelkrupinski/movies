@@ -84,11 +84,11 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "not end its sweep on an unread web_movies — the next prune pass sweeps again" in {
     val readModel = new services.readmodel.UnreadableReadModelRepository
-    readModel.failingReads = false
+    readModel.failingReads.set(false)
     val rig = new Rig(readModel = readModel)
     seed(rig, 3)
-    readModel.failingReads = true
-    readModel.screeningsReadable = true               // only web_movies is unreadable
+    readModel.failingReads.set(true)
+    readModel.screeningsReadable.set(true)               // only web_movies is unreadable
     val backfill = backfillOn(rig)
     prunePass(backfill)
     waiting(rig) shouldBe 0

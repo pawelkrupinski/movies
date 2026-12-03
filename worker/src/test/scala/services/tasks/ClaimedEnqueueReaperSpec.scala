@@ -58,7 +58,7 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
       reaper.start()
       scheduler.advance(java.time.Duration.ZERO)
       ticks.completedRuns shouldBe empty   // the enqueue failed: not a completed run
-      queue.failing = false
+      queue.failing.set(false)
       scheduler.advance(java.time.Duration.ofHours(1))
       ticks.completedRuns should have size 1
       reaper.stop()

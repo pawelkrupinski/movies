@@ -211,7 +211,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val walk = reaperOver(cache, queue, new InMemoryFreshnessStore)
     walk.tick(t0) shouldBe Enqueued(added = 0, failed = 4)
     walk.tick(t0).run shouldBe tools.TickRun.Incomplete
-    queue.failing = false
+    queue.failing.set(false)
     walk.tick(t0).run shouldBe tools.TickRun.Completed
   }
 }

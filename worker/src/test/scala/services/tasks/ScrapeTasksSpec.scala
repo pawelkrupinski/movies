@@ -943,13 +943,13 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "not complete when a spread slice could not enqueue" in {
     val scrapers  = Seq(Multikino, KinoApollo, KinoMuza).map(c => new StubCinemaScraper(c, movieAt(c)))
     val queue     = new FailingEnqueueTaskQueue
-    queue.failing = false
+    queue.failing.set(false)
     val ticks     = new tools.RecordingTickRecorder
     val deferred  = scala.collection.mutable.ArrayBuffer[Runnable]()
     val reaper    = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
       enqueueSpread = settings.ScrapeEnqueueSpreadSlices(3), clock = _root_.tools.SpecClock.Pinned, ticks = ticks, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"), scheduleSlice = Some((_, task) => { deferred += task; () }))
     reaper.tickIfClaimed(_root_.tools.SpecClock.Pinned.instant())
-    queue.failing = true
+    queue.failing.set(true)
     tools.LogCapture.capture(classOf[ScrapeTick].getName)(deferred.foreach(_.run()))
     ticks.completedRuns shouldBe empty
   }
@@ -975,7 +975,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     ticks.completedRuns shouldBe empty
     reaper(queue, NeverClaimScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 0
     ticks.completedRuns should have size 1   // another replica's window: a no-op, completed
-    queue.failing = false
+    queue.failing.set(false)
     reaper(queue).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 2
     ticks.completedRuns should have size 2
   }

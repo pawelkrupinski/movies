@@ -2,6 +2,7 @@ package tools
 
 import java.net.{InetSocketAddress, ServerSocket, Socket}
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A byte pipe from a local port to `host:targetPort` that a spec can cut and restore — Mongo going
@@ -13,17 +14,17 @@ import java.util.concurrent.ConcurrentHashMap
  * server selection. [[restore]] answers again. One thread pair per connection, daemon threads.
  */
 final class TcpForwarder private (server: ServerSocket, host: String, targetPort: Int) extends AutoCloseable {
-  @volatile private var severed = false
+  private val severed = new AtomicBoolean(false)
   private val open = ConcurrentHashMap.newKeySet[Socket]()
 
   /** The local port to dial. */
   def port: Int = server.getLocalPort
 
   /** Drop every connection and refuse new ones until [[restore]]. */
-  def sever(): Unit = { severed = true; open.forEach(socket => closeQuietly(socket)); open.clear() }
+  def sever(): Unit = { severed.set(true); open.forEach(socket => closeQuietly(socket)); open.clear() }
 
   /** Answer again. */
-  def restore(): Unit = severed = false
+  def restore(): Unit = severed.set(false)
 
   override def close(): Unit = { closeQuietly(server); sever() }
 
@@ -31,7 +32,7 @@ final class TcpForwarder private (server: ServerSocket, host: String, targetPort
     TcpForwarder.daemon("tcp-forwarder-accept") {
       try while (true) {
         val client = server.accept()
-        if (severed) closeQuietly(client)
+        if (severed.get) closeQuietly(client)
         else {
           val upstream = new Socket(host, targetPort)
           open.add(client); open.add(upstream)
@@ -62,6 +63,7 @@ object TcpForwarder {
   }
 
   private def daemon(name: String)(body: => Unit): Unit = {
-    val thread = new Thread(() => body, name); thread.setDaemon(true); thread.start()
+    Thread.ofPlatform().daemon().name(name).start(() => body)
+    ()
   }
 }

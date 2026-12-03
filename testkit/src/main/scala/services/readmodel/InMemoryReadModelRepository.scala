@@ -1,6 +1,6 @@
 package services.readmodel
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 import scala.collection.mutable
 
@@ -47,15 +47,15 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   val findAllMoviesCalls     = new AtomicInteger(0)
   val findAllScreeningsCalls = new AtomicInteger(0)
 
-  @volatile private var movieWatcher:     Option[(ResolvedMovie => Unit, String => Unit)]  = None
-  @volatile private var screeningWatcher: Option[(CityScreening => Unit, String => Unit)]   = None
+  private val movieWatcher     = new AtomicReference[Option[(ResolvedMovie => Unit, String => Unit)]](None)
+  private val screeningWatcher = new AtomicReference[Option[(CityScreening => Unit, String => Unit)]](None)
   private val movieStreamLive     = new AtomicBoolean(false)
   private val screeningStreamLive = new AtomicBoolean(false)
 
   /** Simulate the change stream terminally ending, as Mongo's does when an outage outlasts the
    *  driver's one resume: it reports `live == false` and delivers nothing more. */
-  def failMovieStream():     Unit = { movieStreamLive.set(false); movieWatcher = None }
-  def failScreeningStream(): Unit = { screeningStreamLive.set(false); screeningWatcher = None }
+  def failMovieStream():     Unit = { movieStreamLive.set(false); movieWatcher.set(None) }
+  def failScreeningStream(): Unit = { screeningStreamLive.set(false); screeningWatcher.set(None) }
   /** How many watches were opened, per collection — a consumer re-opening a dead stream opens another. */
   val movieWatchesOpened     = new AtomicInteger(0)
   val screeningWatchesOpened = new AtomicInteger(0)
@@ -95,23 +95,23 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   def upsertMovie(written: ResolvedMovie): Unit = {
     val m = storedMovie(written)
     serial.run { moviesStore.put(m._id, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id, deleted = false) }
-    movieWatcher.foreach { case (onUpsert, _) => onUpsert(m) }
+    movieWatcher.get.foreach { case (onUpsert, _) => onUpsert(m) }
   }
 
   def deleteMovie(id: String): Unit = {
     serial.run { moviesStore.remove(id); movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
-    movieWatcher.foreach { case (_, onDelete) => onDelete(id) }
+    movieWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def upsertScreening(written: CityScreening): Unit = {
     val s = storedScreening(written)
     serial.run { screeningsStore.put(s._id, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id, deleted = false) }
-    screeningWatcher.foreach { case (onUpsert, _) => onUpsert(s) }
+    screeningWatcher.get.foreach { case (onUpsert, _) => onUpsert(s) }
   }
 
   def deleteScreening(id: String): Unit = {
     serial.run { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
-    screeningWatcher.foreach { case (_, onDelete) => onDelete(id) }
+    screeningWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
@@ -120,9 +120,9 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
     movieWatchesOpened.incrementAndGet()
     replay(from, movies = true, moviesStore, onUpsert, onDelete)
-    movieWatcher = Some((onUpsert, onDelete))
+    movieWatcher.set(Some((onUpsert, onDelete)))
     movieStreamLive.set(true)
-    Some(subscription(movieStreamLive, { movieWatcher = None }))
+    Some(subscription(movieStreamLive, { movieWatcher.set(None) }))
   }
 
   def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
@@ -130,9 +130,9 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
     // Served rows, as the Mongo stream's server-side projection delivers them.
     val onServedUpsert = (row: CityScreening) => onUpsert(ServedScreening(row))
     replay(from, movies = false, screeningsStore, onServedUpsert, onDelete)
-    screeningWatcher = Some((onServedUpsert, onDelete))
+    screeningWatcher.set(Some((onServedUpsert, onDelete)))
     screeningStreamLive.set(true)
-    Some(subscription(screeningStreamLive, { screeningWatcher = None }))
+    Some(subscription(screeningStreamLive, { screeningWatcher.set(None) }))
   }
 
   /** Deliver one collection's writes since `from`, each upsert as the document stands now. */

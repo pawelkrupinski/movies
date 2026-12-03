@@ -17,9 +17,8 @@ object DedicatedThreads extends ExecutionContext {
   private val started = new AtomicInteger(0)
 
   def execute(task: Runnable): Unit = {
-    val thread = new Thread(task, s"dedicated-test-thread-${started.incrementAndGet()}")
-    thread.setDaemon(true)
-    thread.start()
+    Thread.ofPlatform().daemon().name(s"dedicated-test-thread-${started.incrementAndGet()}").start(task)
+    ()
   }
 
   def reportFailure(cause: Throwable): Unit = cause.printStackTrace()

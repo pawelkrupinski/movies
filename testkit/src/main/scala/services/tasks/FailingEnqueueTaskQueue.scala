@@ -1,6 +1,7 @@
 package services.tasks
 
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.duration.FiniteDuration
 
@@ -11,10 +12,10 @@ import tools.contracts.FailsOnPurpose
  *  gives a write Mongo could not take — and otherwise land on the in-memory store, so a spec can fail a periodic
  *  enqueuer's writes and then let them through. */
 class FailingEnqueueTaskQueue extends InMemoryTaskQueue with FailsOnPurpose {
-  @volatile var failing: Boolean = true
+  val failing = new AtomicBoolean(true)
 
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant,
                        notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
-    if (failing) EnqueueResult.Failed("task queue unwritable")
+    if (failing.get) EnqueueResult.Failed("task queue unwritable")
     else super.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
 }

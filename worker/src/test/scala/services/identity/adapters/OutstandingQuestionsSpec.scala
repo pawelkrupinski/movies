@@ -59,7 +59,7 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
     val reaper = new OutstandingQuestions(() => Set(lost), memory, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), clock)
     reaper.reask() shouldBe OutstandingQuestions.Reasked(1, services.tasks.Enqueued(added = 0, failed = 1))
     reaper.reask().enqueued.run shouldBe tools.TickRun.Incomplete
-    queue.failing = false
+    queue.failing.set(false)
     reaper.reask().enqueued.run shouldBe tools.TickRun.Completed
   }
 }

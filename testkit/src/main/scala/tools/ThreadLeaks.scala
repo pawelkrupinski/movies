@@ -1,5 +1,7 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicReference
+
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
@@ -13,11 +15,10 @@ object ThreadLeaks {
    *  `pool-47-thread-1` failed WorkerWiringLifecycleSpec on main (run 37169457102). Throws what `body` throws. */
   def of(body: => Unit, grace: FiniteDuration = 5.seconds): Seq[String] = {
     val group   = new ThreadGroup("thread-leaks")
-    var failure = Option.empty[Throwable]
-    val runner  = new Thread(group, () => failure = AnyThrowable.captured(body).left.toOption, "thread-leaks-body")
-    runner.start()
+    val failure = new AtomicReference(Option.empty[Throwable])
+    val runner  = Thread.ofPlatform().group(group).name("thread-leaks-body").start(() => failure.set(AnyThrowable.captured(body).left.toOption))
     runner.join()
-    failure.foreach(throw _)
+    failure.get.foreach(throw _)
     val started = Thread.getAllStackTraces.keySet.asScala.toSeq
       .filter(t => !t.isDaemon && t != runner && Option(t.getThreadGroup).exists(g => g == group || group.parentOf(g)))
     started.foreach(_.join(grace.toMillis))
