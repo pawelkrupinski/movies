@@ -59,9 +59,6 @@ private[readmodel] object ScreeningRowWrites {
    *  remembers of the card afterwards. */
   final case class Changes(upserts: Seq[CityScreening], deletes: Seq[String], memory: Map[String, WrittenScreening])
 
-  /** The writes taking a card from what was `previous`ly written to `next`: a rebuilt row is written only when its
-   *  hash moved; a row not rebuilt keeps its remembered output (`plan` only skips a venue whose entry vouches for
-   *  its row); a venue no longer planned is deleted. */
   /** What a venue-only apply writes: the memo rows it leaves, and the screenings whose document moved. */
   final case class VenuesApplied(updated: Seq[(String, WrittenScreening)], upserts: Seq[CityScreening])
 
@@ -84,6 +81,9 @@ private[readmodel] object ScreeningRowWrites {
     VenuesApplied(updated, upserts.result())
   }
 
+  /** The writes taking a card from what was `previous`ly written to `next`: a rebuilt row is written only when its
+   *  hash moved; a row not rebuilt keeps its remembered output (`plan` only skips a venue whose entry vouches for
+   *  its row); a venue no longer planned is deleted. */
   def changesOf(previous: Map[String, WrittenScreening], next: Seq[PlannedScreening]): Changes = {
     val upserts = Seq.newBuilder[CityScreening]
     val memory = next.map { planned =>
