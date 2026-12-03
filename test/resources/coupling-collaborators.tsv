@@ -1675,7 +1675,7 @@ services.identity.agreement.RecordingAnswers	collaborator
 services.identity.agreement.RelayCorrection	collaborator
 services.identity.agreement.ResolveKeys	data
 services.identity.agreement.SameFilm	collaborator
-services.identity.agreement.SearchFilingShadow	collaborator
+services.identity.agreement.SearchFilings	collaborator
 services.identity.agreement.Showing	data
 services.identity.agreement.SourceHit	data
 services.identity.agreement.SourceRecord	data

@@ -2,8 +2,8 @@ package services.agreementasks
 
 import io.prometheus.metrics.core.metrics.{Counter, Gauge, Histogram}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import services.identity.agreement.{AgreementStage, SearchFilingShadow}
-import services.identity.vocabulary.{CandidateQuery, Dependency, VoterFamily}
+import services.identity.agreement.AgreementStage
+import services.identity.vocabulary.VoterFamily
 
 /**
  * The identity agreement's series (`agreement.AgreementStage`, `AgreementQuestions`) — the no-matches ≥3 other film
@@ -27,11 +27,8 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, VoterFamily}
  *    pass's wall time: what it costs a projection (a quiet tick resolves none);
  *  - `kinowo_worker_identity_agreement_validated_total{result}` — kept verdicts the stage's full validation read again
  *    (`read`), and of them those the dirty index called standing whose receipt had moved (`drifted`: ZERO IS THE HEALTHY
- *    READING, the proof the index equals full validation; `services.identity.vocabulary.Memo`);
- *  - `kinowo_worker_identity_agreement_search_filings_total{result}` — kept receipts the re-read every TMDB search's
- *    filing sets off found moved, by whether each search's own filings would have read them again (`reached`) or not
- *    (`missed`: ZERO IS THE HEALTHY READING, a week of it in every country the switch's precondition;
- *    `agreement.SearchFilingShadow`, docs/design/search-filing-ids.md). Each miss is logged with its receipt and search;
+ *    READING, the proof the index equals full validation -- a route per-search filings miss among it;
+ *    `services.identity.vocabulary.Memo`, docs/design/search-filing-ids.md);
  *  - `kinowo_worker_identity_agreement_enqueued_total{family,result}` — questions put on the task queue (`added`, or
  *    `duplicate`: one already queued);
  *  - `kinowo_worker_identity_agreement_answers_total{family,outcome}` — questions asked: answered, nothing (filed as no
@@ -77,25 +74,6 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
     .help("Kept agreement verdicts the stage's full validation read again (read), and those of them the dirty index called standing whose receipt had moved (drifted). Drifted must stay 0.")
     .labelNames("country", "result").register(registry)
 
-  private val searchFilingsTotal: Counter = Counter.builder()
-    .name("kinowo_worker_identity_agreement_search_filings_total")
-    .help("Kept agreement receipts the shared search filing's re-read found moved, by whether per-search filings would have read them again (reached) or not (missed). Missed must stay 0.")
-    .labelNames("country", "result").register(registry)
-
-  /** The shadow of per-search filing ids' counts for `country` ([[SearchFilingShadow]]), each miss logged by `log`. */
-  def searchFilings(country: String, log: String => Unit): SearchFilingShadow.Sink = {
-    val reachedSeries = searchFilingsTotal.labelValues(country, "reached")
-    val missedSeries  = searchFilingsTotal.labelValues(country, "missed")
-    new SearchFilingShadow.Sink {
-      def reached(): Unit = reachedSeries.inc()
-      def missed(receipt: String, query: CandidateQuery, at: Long): Unit = {
-        missedSeries.inc()
-        log(s"[$country] agreement search filings: MISSED receipt $receipt, its search ${Dependency.searchId(query)} moved and was filed by no " +
-          s"document since version $at (docs/design/search-filing-ids.md, stage 1)")
-      }
-    }
-  }
-
   private val daysUnreadTotal: Counter = Counter.builder()
     .name("kinowo_worker_identity_relay_days_unread_total")
     .help("Lean listing reads whose stage relays' screening days could not be read: those relays' days are unknown, and the broadcast take waits, until a next read.")
@@ -132,7 +110,6 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
     (families :+ CorrectionPoster).foreach(open.labelValues(country, _))
     resolves.labelValues(country); seconds.labelValues(country)
     Seq("read", "drifted").foreach(validated.labelValues(country, _))
-    Seq("reached", "missed").foreach(searchFilingsTotal.labelValues(country, _))
   }
 
   def stage(country: String): AgreementStage.Metrics = {

@@ -36,17 +36,17 @@ trait AgreementWiring { self: WorkerWiring =>
       staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
     familyAnswerStore.awaitedBy(question => stage.wanted.contains(question))
     familyAnswerStore.readBy(stage.reads)
-    familyAnswerStore.searchFiledBy(agreementSearchFilings.filing(services.tmdb.FamilyAnswerStore.searchFilingsOf(_, _, stage.reads)))
+    familyAnswerStore.searchFiledBy(services.tmdb.FamilyAnswerStore.searchFilingsOf(_, agreementSearchFilings.searchesReading, stage.reads))
     stage
   }
-  /** The live stage's own index of which TMDB store documents each search it asks read, and over it the shadow of
-   *  per-search filing ids (docs/design/search-filing-ids.md, stage 1): counted beside the shared id, deciding nothing.
-   *  A search a stored receipt names is asked once through the store alone to fill the index (never live), and filed. */
-  lazy val agreementSearchFilings: services.identity.agreement.SearchFilingShadow = {
+  /** The live stage's own index of which TMDB store documents each search it asks read: each document's filing files the
+   *  searches that read it, each by its own id (docs/design/search-filing-ids.md). A search a stored receipt names is
+   *  asked once through the store alone to fill the index (never live), and filed. */
+  lazy val agreementSearchFilings: services.identity.agreement.SearchFilings = {
     val reads  = new services.identity.vocabulary.ObservationReads
     val stored = new services.identity.AskedSearches(storedLookups(reads), reads)
-    new services.identity.agreement.SearchFilingShadow(reads, prime = query => { val _ = stored.candidates(query) },
-      file = familyAnswerStore.fileSearch, workerMetrics.identityAgreement.searchFilings(country.code, logger.warn(_)))
+    new services.identity.agreement.SearchFilings(reads, prime = query => { val _ = stored.candidates(query) },
+      file = familyAnswerStore.fileSearch)
   }
   /** The agreement's questions queued as tasks, those inside the wait a failed ask left them held back. */
   private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question], now: java.time.Instant): services.tasks.Enqueued =
@@ -79,7 +79,7 @@ trait AgreementWiring { self: WorkerWiring =>
                         askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
                         keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
-                        searchFilings: Option[services.identity.agreement.SearchFilingShadow] = None)
+                        searchFilings: Option[services.identity.agreement.SearchFilings] = None)
       : services.identity.agreement.AgreementStage =
     services.identity.agreement.AgreementStageComposition(
       services.identity.agreement.AgreementStageComposition.Sources(
@@ -87,8 +87,8 @@ trait AgreementWiring { self: WorkerWiring =>
         venuePages = venueDetailLookups(),
         // the fill's resolve of a cluster alone asks what the model's whole-corpus resolve never did: read as the model
         // reads (the store, else live), never from the store alone, where those questions were gaps nothing asked
-        // the live stage's searches asked into its shadow's index of what each read
-        tmdb = searchFilings.fold(cutoverLookups())(shadow => new services.identity.AskedSearches(cutoverLookups(shadow.reads), shadow.reads)),
+        // the live stage's searches asked into its index of what each read
+        tmdb = searchFilings.fold(cutoverLookups())(index => new services.identity.AskedSearches(cutoverLookups(index.reads), index.reads)),
         tmdbOf = imdbId => identityTmdbStore.foundFirst(imdbId).toAnswer, stored = stored, clock = stageClock,
         normalizer = titleNormalizer, identities = AgreementWiring.identities(country.code),
         listedOn = filmwebProgrammes.flatMap(_ => AgreementWiring.listedOn(country.code)),

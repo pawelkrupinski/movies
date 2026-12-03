@@ -77,7 +77,10 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
   def tmdbOf(imdb: String): Answer[Option[Int]] = found(imdb).fold(answering.find(imdb))(Answer.Known(_))
   def stage(lookups: IdentityLookups, verdicts: services.identity.agreement.AgreementVerdicts, budgets: Boolean,
             keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
-            askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never): AgreementStage =
+            askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
+            /** What the stage reads its answers' changes from: the store's own, or over them the index of per-search
+             *  filings a harness stage routes its searches' filings by (`IdentityDrift.Worker`). */
+            changes: AnswerChanges = store): AgreementStage =
     AgreementStageComposition(AgreementStageComposition.Sources(answering.families.map(f => f -> store.answers(f)).toMap,
       venuePages = lookups, tmdb = lookups, tmdbOf = tmdbOf, stored = verdicts, clock = clock, normalizer = answering.normalizer,
       // the wiring's agreement policy by name: it moved from IdentityProjectionWiring to AgreementWiring (2026-11-20),
@@ -85,7 +88,7 @@ class StageAnswers(answering: StageAnswers.Sources, docs: StageAnswers.Documents
       identities = services.identity.OlderRefs.call(services.identity.OlderRefs.projectionWiring, "identities", answering.country.code)
         .get.asInstanceOf[Seq[VoterFamily]],
       listedOn = services.identity.OlderRefs.call(services.identity.OlderRefs.projectionWiring, "listedOn", answering.country.code)
-        .get.asInstanceOf[Option[VoterFamily]], changes = store, posters = posters,
+        .get.asInstanceOf[Option[VoterFamily]], changes = changes, posters = posters,
       catalogue = catalogue.answers, attempted = attempted, givenUp = givenUp, attemptsMarked = Some(() => marks.get), keys = keys),
       AgreementStageComposition.Effects(askNow = askNow), overrides = if (budgets) Set.empty else Set(AgreementStageComposition.Override.Unbudgeted))
   /** The family questions the stage's last apply left open, none given up as unreachable. */

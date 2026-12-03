@@ -2,7 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.agreement.{SearchFilingShadow, VerdictIndex}
+import services.identity.agreement.{SearchFilings, VerdictIndex}
 
 import scala.collection.mutable
 import scala.util.Random
@@ -101,38 +101,44 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
 
   /** One random history of TMDB searches, each reading store documents (docs/design/search-filing-ids.md, 2.2): its
    *  ROOT (two searches share each, as an IMDb title's suggestions are shared) and the HITS its root lists now, so what
-   *  lies below a search moves with its root. Receipts name searches; a document filed names the searches that read it
-   *  ([[SearchFilingShadow.searchesReading]]), and a pass reads again ONLY the receipts a search they name was filed for
-   *  since their check — the per-search filings deciding, as stage 2 will. A restart now and then starts a new index,
-   *  the receipts trusted as stored and their searches asked once and filed ([[SearchFilingShadow.primed]]); the process
-   *  before it may have filed a document its last pass never read (prod, 2026-12-01/02: six such receipts). */
+   *  lies below a search moves with its root. Receipts name searches; a document filed files, by its own id
+   *  ([[Dependency.filing]]), each search that read it ([[SearchFilings.searchesReading]]) a receipt names, and a pass
+   *  reads again ONLY the receipts a filing since their check names ([[Memo.clean]]). A restart now and then starts a
+   *  new index, the receipts trusted as stored and their searches asked once and filed ([[SearchFilings.primed]]); the
+   *  process before it may have filed a document its last pass never read (prod, 2026-12-01/02: six such receipts). */
   private final class SearchHistory(seed: Long) {
     val random   = new Random(seed)
     val searches = IndexedSeq.tabulate(6)(i => CandidateQuery.Title(s"s$i"))
     val values   = mutable.Map.from((0 until 3).map(i => s"root:$i" -> 0) ++ (0 until 6).map(i => s"hit:$i" -> 0))
     var version  = 0L
+    /** Every filing, by the version that holds it. */
+    private val filings = mutable.ArrayBuffer.empty[(Long, String)]
     private def rootOf(i: Int) = s"root:${i % 3}"
     private def hitsOf(i: Int) = Seq((values(rootOf(i)) + i) % 6, (values(rootOf(i)) + 2 * i) % 6).distinct.map(h => s"hit:$h")
     private def documentsOf(i: Int) = rootOf(i) +: hitsOf(i)
     /** The search's answer as it reads now: a digest of every document it reads. */
     def answer(query: CandidateQuery): Long = documentsOf(searches.indexOf(query)).map(d => s"$d=${values(d)}").mkString(",").##.toLong
     var reads: ObservationReads = null
-    var shadow: SearchFilingShadow = null
+    var index: SearchFilings = null
     var memo: Memo[String, Entry] = null
     /** Is the next pass the first since a boot? */
     var first = false
     /** `query` asked through the index: its answer, each document it read filed under it. */
     def ask(query: CandidateQuery): Long = reads.asking(Question.Candidate(query)) { documentsOf(searches.indexOf(query)).foreach(reads.read); answer(query) }
-    private def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
+    def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
     private def tell(filing: String)(each: CandidateQuery => Unit): Unit = Dependency.searchOf(filing).foreach(each)
+    /** `ids` filed: the next version holds them. */
+    def file(ids: Iterable[String]): Unit = { version += 1; ids.foreach(id => filings += version -> id) }
+    def filedSince(at: Long): Option[Set[String]] = Some(filings.iterator.collect { case (v, id) if v > at => id }.toSet)
+    /** A document filed as the family store files it: each search a receipt names that read it, by its own id. */
+    def fileDocument(document: String): Unit =
+      file(index.searchesReading(document).map(Dependency.searchId).filter(memo.reads))
     /** A worker's boot: a new index, the receipts kept as stored and trusted at the version. */
     def boot(kept: Seq[(String, Entry)]): Unit = {
       reads = new ObservationReads
       first = true
-      // a search filed itself (SearchFilingShadow.primed): at the version before it, as any document's filing
-      shadow = new SearchFilingShadow(reads, query => { val _ = ask(query) }, query => shadow.filed(Seq(query), version), new SearchFilingShadow.Sink {
-        def reached(): Unit = (); def missed(receipt: String, query: CandidateQuery, at: Long): Unit = () })
-      memo = new Memo[String, Entry](_.reads, _.readsTmdb, VerdictIndex.pushed, held = tell(_)(shadow.held), released = tell(_)(shadow.released))
+      index = new SearchFilings(reads, query => { val _ = ask(query) }, query => file(Seq(Dependency.searchId(query))))
+      memo = new Memo[String, Entry](_.reads, _.readsTmdb, VerdictIndex.pushed, held = tell(_)(index.held), released = tell(_)(index.released))
       kept.foreach { case (key, entry) => memo.put(key, entry); memo.check(key, 0L, version) }
     }
     boot(Nil)
@@ -150,27 +156,31 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
         if (random.nextBoolean()) { val moved = values.keys.toSeq.sorted.apply(random.nextInt(values.size)); values(moved) += 1 }
         boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
       }
-      shadow.primed(first)
+      memo.newPass()
+      index.primed(first)
       first = false
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
       if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)
-      shadow.filed(shadow.searchesReading(document).filter(query => memo.reads(Dependency.searchId(query))), version)
-      version += 1
+      fileDocument(document)
+      // as the stage's dirty index reads it: each search filed since read again, the first that moved deciding it again whole
+      val stands: (Dependency, Long) => Boolean = {
+        case (Dependency.Lookup(_, _, Question.Candidate(query)), digest) => digest == answer(query)
+        case _                                                            => true
+      }
       val wrong = memo.keys.toSeq.sorted.flatMap { key =>
         val entry = memo.get(key).get
-        val at    = memo.checked(key).fold(version)(_._2)
-        val named = entry.reads.keys.collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSeq
-        val missed = named.filter(query => entry.reads(search(query)) != answer(query) && !shadow.reached(query, at))
-        // as the stage's dirty index reads it: each search filed since read again, the first that moved deciding it again whole
-        val filed = named.filter(shadow.reached(_, at))
-        if (filed.nonEmpty) {
-          if (!filed.forall(query => entry.reads(search(query)) == ask(query))) memo.put(key, Entry(named.map(query => search(query) -> ask(query)).toMap))
+        if (memo.clean(key, 0L, version, filedSince, stands)) {
+          entry.reads.collectFirst { case (Dependency.Lookup(_, _, Question.Candidate(query)), digest) if digest != answer(query) =>
+            s"$key read $query, whose answer moved with $document, yet no filing of its own reached it" }
+        } else {
+          val named = entry.reads.keys.collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSeq
+          memo.put(key, Entry(named.map(query => search(query) -> ask(query)).toMap))
           memo.check(key, 0L, version)
+          None
         }
-        missed.headOption.map(query => s"$key read $query, whose answer moved with $document, yet no filing of its own reached it")
       }.headOption
       if (random.nextInt(6) == 0) record(s"e${random.nextInt(12)}")
-      shadow.pruned(query => memo.reads(Dependency.searchId(query)))
+      index.pruned(query => memo.reads(Dependency.searchId(query)))
       wrong
     }
   }
@@ -183,20 +193,20 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     failures shouldBe empty
   }
 
-  they should "reach no receipt that names only another search, the converse the shared id never kept" in {
+  they should "read again no receipt that names only another search: a search's filing is its own" in {
     val history = new SearchHistory(1L)
     history.memo.keys.toSeq.foreach(history.memo.remove)
     val (a, b) = (history.searches(0), history.searches(1))   // different roots: s0 reads root:0, s1 root:1
-    history.memo.put("names-b", Entry(Map(Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(b)) -> history.ask(b))))
-    history.memo.check("names-b", 0L, history.version)
-    val _ = history.ask(a)
-    val atB = history.version
+    history.memo.put("names-a", Entry(Map(history.search(a) -> history.ask(a))))
+    history.memo.put("names-b", Entry(Map(history.search(b) -> history.ask(b))))
+    Seq("names-a", "names-b").foreach(history.memo.check(_, 0L, history.version))
+    val at = history.version
     history.values("root:0") += 1
-    history.shadow.filed(history.shadow.searchesReading("root:0"), history.version)
-    history.version += 1
-    history.shadow.reached(a, atB) shouldBe true
-    history.shadow.reached(b, atB) shouldBe false
-    // and the shared id, filed as any search is, reaches it all the same
-    history.memo.reads(Dependency.QueryFiled) shouldBe true
+    history.fileDocument("root:0")
+    val reread = mutable.ArrayBuffer.empty[Dependency]
+    Seq("names-a", "names-b").map(history.memo.clean(_, 0L, history.version, history.filedSince, (read, _) => { reread += read; false })) shouldBe
+      Seq(false, true)
+    reread.toSeq shouldBe Seq(history.search(a))
+    history.filedSince(at) shouldBe Some(Set(Dependency.searchId(a)))
   }
 }

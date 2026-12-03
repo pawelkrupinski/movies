@@ -619,8 +619,8 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   // One dependency index (docs/design/identity-no-drift.md): a filing reaches the verdicts that read what it files, and of
   // those only the ones whose recorded digest of it moved are decided — by value, never because the receipt names it. A
-  // filing that moved nothing re-reads that one answer, not the whole receipt: every TMDB search is filed under one id
-  // (QueryFiled), so any search filed anywhere read every DE verdict's receipt whole (~1.5 GB an apply, 2026-10-27).
+  // filing that moved nothing re-reads that one answer, not the whole receipt: every TMDB search was filed under one id
+  // then, so any search filed anywhere read every DE verdict's receipt whole (~1.5 GB an apply, 2026-10-27).
   it should "stand on a filing of what it read that moved nothing, reading that alone again, and be decided again once it moves" in {
     val passes = scala.collection.mutable.ArrayBuffer.empty[AgreementStage.Applied]
     var reads  = 0

@@ -59,7 +59,7 @@ module-edge	web->identity	42
 module-edge	worker->base	99
 module-edge	worker->common	1804
 module-edge	worker->http	184
-module-edge	worker->identity	561
+module-edge	worker->identity	558
 module-edge	worker->scrapers	148
 ce	clients	3
 ce	controllers	25

@@ -163,8 +163,8 @@ private[agreement] object ClusterVerdicts {
    *  the full validation's turn, read again whole though the index calls it standing, a drift decided again. */
   private def stands(held: HeldAnswers, cluster: Cluster): (Boolean, Changes) = {
     // a filing of what it read is compared by value, that answer alone read again: one that moved nothing leaves it
-    // standing — every TMDB search is filed under one id (QueryFiled), so any search filed anywhere read every verdict
-    // that read one whole (DE 2026-10-27: ~4 s, 1.5 GB an apply)
+    // standing — when every TMDB search was filed under one id, any search filed anywhere read every verdict that read
+    // one whole (DE 2026-10-27: ~4 s, 1.5 GB an apply); each search has its own since (docs/design/search-filing-ids.md)
     val cleaned = held(ReceiptKeys.Clean)
     // read again because an answer was filed: a stale one among its reads is asked again too — a quiet tick reads none
     val stale   = if (cleaned.clean && cleaned.reread) held(ReceiptKeys.Stale) else Set.empty[Question]

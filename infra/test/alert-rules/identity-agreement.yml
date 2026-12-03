@@ -8,8 +8,8 @@
 # a worker restart, and stays quiet for PL, whose held listings are taken in within minutes, a restart's NaN seed
 # included, and for ES, whose oldest is taken in at the bound itself. IdentityInputGateWaitsLong fires for DE taking five
 # listings in at the bound within the hour, across a restart's counter reset, and stays quiet for UK's two.
-# IdentityAgreementSearchFilingMissed and IdentityAgreementValidationDrifted fire for DE's one miss (one drift), across a
-# restart's reset, and stay quiet for UK, whose counters only ever read 0, and once the hour has passed.
+# IdentityAgreementValidationDrifted fires for DE's one drift, across a restart's reset, and stays quiet for UK, whose
+# counter only ever reads 0, and once the hour has passed.
 rule_files:
   - ../../nix/files/monitoring/rules/identity-agreement.rules
 
@@ -99,16 +99,10 @@ tests:
       - eval_time: 79m
         alertname: IdentityInputGateWaitsLong
         exp_alerts: []
-  # DE's worker restarts at minute 10 (its counters seeded at 0 again), then counts one miss and one drift at minute 20;
-  # UK's stay 0 throughout. An hour after DE's, quiet again.
+  # DE's worker restarts at minute 10 (its counters seeded at 0 again), then counts one drift at minute 20; UK's stays 0
+  # throughout. An hour after DE's, quiet again.
   - interval: 1m
     input_series:
-      - series: 'kinowo_worker_identity_agreement_search_filings_total{job="kinowo-worker",instance="kinowo-worker-de",country="de",result="missed"}'
-        values: '2x10 stale _x2 0x7 1x80'
-      - series: 'kinowo_worker_identity_agreement_search_filings_total{job="kinowo-worker",instance="kinowo-worker-de",country="de",result="reached"}'
-        values: '0+5x100'
-      - series: 'kinowo_worker_identity_agreement_search_filings_total{job="kinowo-worker",instance="kinowo-worker-uk",country="uk",result="missed"}'
-        values: '0x100'
       - series: 'kinowo_worker_identity_agreement_validated_total{job="kinowo-worker",instance="kinowo-worker-de",country="de",result="drifted"}'
         values: '3x10 stale _x2 0x7 1x80'
       - series: 'kinowo_worker_identity_agreement_validated_total{job="kinowo-worker",instance="kinowo-worker-de",country="de",result="read"}'
@@ -116,19 +110,6 @@ tests:
       - series: 'kinowo_worker_identity_agreement_validated_total{job="kinowo-worker",instance="kinowo-worker-uk",country="uk",result="drifted"}'
         values: '0x100'
     alert_rule_test:
-      - eval_time: 18m
-        alertname: IdentityAgreementSearchFilingMissed
-        exp_alerts: []
-      - eval_time: 30m
-        alertname: IdentityAgreementSearchFilingMissed
-        exp_alerts:
-          - exp_labels: { domain: identity, severity: warning, country: de }
-            exp_annotations:
-              summary: "de: 1 moved agreement receipts no per-search filing reached in the last hour"
-              description: "The shadow of per-search filing ids (SearchFilingShadow) counted a kept receipt whose search moved with no filing of its own reaching it. Each miss is a worker line `agreement search filings: MISSED receipt <id>, its search <search id> ... since version <n>` (VictoriaLogs `country:<cc> \"search filings: MISSED\"`): find which store document moved the search (identity_history on the mirror, its build and time against the pod's start) and why its filing named no search. Classes seen and fixed: docs/design/search-filing-ids.md, \"The shadow's misses\"."
-      - eval_time: 95m
-        alertname: IdentityAgreementSearchFilingMissed
-        exp_alerts: []
       - eval_time: 18m
         alertname: IdentityAgreementValidationDrifted
         exp_alerts: []
@@ -138,7 +119,7 @@ tests:
           - exp_labels: { domain: identity, severity: warning, country: de }
             exp_annotations:
               summary: "de: full validation found 1 kept agreement verdicts drifted in the last hour"
-              description: "The agreement stage's full validation read again kept verdicts the dirty index called standing and found their receipts moved: an answer changed with no filing reaching the verdict. The verdicts were decided again; the route is the bug. Look for the answer kind in the receipts (identity_agreements on the mirror) and how its store files it (FamilyAnswerStore.agreementKeyOf); docs/design/identity-no-drift.md."
+              description: "The agreement stage's full validation read again kept verdicts the dirty index called standing and found their receipts moved: an answer changed with no filing reaching the verdict. The verdicts were decided again; the route is the bug. Look for the answer kind in the receipts (identity_agreements on the mirror) and how its store files it (FamilyAnswerStore.agreementKeyOf; a TMDB search's documents by the searches that read them, FamilyAnswerStore.searchFilingsOf); docs/design/identity-no-drift.md, docs/design/search-filing-ids.md."
       - eval_time: 95m
         alertname: IdentityAgreementValidationDrifted
         exp_alerts: []

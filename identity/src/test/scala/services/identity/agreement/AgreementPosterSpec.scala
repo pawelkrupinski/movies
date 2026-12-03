@@ -47,10 +47,11 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val only1968 = new FilmTable(Seq(FilmTable.F(1002, "Lalka", 1968, "Wojciech Has", 159)), normalizer)
     var now: FilmTable = only1968
     val filed  = scala.collection.mutable.Set.empty[String]
+    val asked  = scala.collection.mutable.Set.empty[services.identity.vocabulary.CandidateQuery]
     val lookups = new services.identity.IdentityLookups {
       def hasDetail(l: Listing): Boolean = now.hasDetail(l)
       def detail(l: Listing) = now.detail(l)
-      def candidates(q: services.identity.vocabulary.CandidateQuery) = now.candidates(q)
+      def candidates(q: services.identity.vocabulary.CandidateQuery) = { asked += q; now.candidates(q) }
       def film(id: Int) = now.film(id)
     }
     val posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
@@ -60,8 +61,11 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val running = stageOver()
     running.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
     now = table
-    filed += services.identity.vocabulary.Dependency.QueryFiled
-    running.reads(services.identity.vocabulary.Dependency.QueryFiled) shouldBe true
+    // each search the stage read filed by its own id, as the family store files a search's documents
+    val searches = asked.toSet.map(services.identity.vocabulary.Dependency.searchId)
+    searches should not be empty
+    filed ++= searches
+    all(searches.map(running.reads)) shouldBe true
     val whole = stageOver().apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 2).decisions.head
     (whole.film, whole.basis) shouldBe ((Some(1001), ResolverDecision.Basis.Poster))
     running.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 2).decisions.head.film shouldBe whole.film

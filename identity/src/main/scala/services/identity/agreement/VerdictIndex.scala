@@ -10,13 +10,13 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
  * — and beside them the same verdicts by their listings' digest, a model take's correction apart from a cluster's: what a
  * verdict is FOUND by, its key only naming it ([[heldFor]]). Loaded from `sources`' stored verdicts as it is made.
  *
- * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads, and the shadow of
- * per-search filing ids they carry (docs/design/search-filing-ids.md, stage 1), told which searches the kept receipts
- * come to name and leave, and of every receipt [[clean]] finds moved.
+ * `sources`' changes: the answers filed since a version, which a kept verdict's [[clean]] reads, and the index of
+ * per-search filings they carry (docs/design/search-filing-ids.md), told which searches the kept receipts come to name
+ * and leave.
  */
 private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
-  /** The shadow of per-search filing ids its changes carry, if any. */
-  private def searchFilings: Option[SearchFilingShadow] = sources.changes.searchFilings
+  /** The index of per-search filings its changes carry, if any. */
+  private def searchFilings: Option[SearchFilings] = sources.changes.searchFilings
   /** The verdicts kept, by their cluster's key: the stored ones read as the index is made -- the stage's boot, its read
    *  of them before any apply decides or any filing asks what they read ([[reads]]). Before, the first decision or
    *  reader to touch one read the store from inside it. */
@@ -41,13 +41,13 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** Does a verdict kept read the TMDB record or search a filing under `filing` comes as? */
   def reads(filing: String): Boolean = memo.reads(filing)
   /** An apply's pass begins: the filings met in the last one forgotten ([[Memo.newPass]]), and every search a receipt
-   *  came to name that the shadow's index never saw asked asked once and filed -- on the stage's `first` apply, every
-   *  search a stored receipt names filed ([[SearchFilingShadow.primed]]). */
+   *  came to name that the search index never saw asked asked once and filed -- on the stage's `first` apply, every
+   *  search a stored receipt names filed ([[SearchFilings.primed]]). */
   def newPass(first: Boolean): Unit = { memo.newPass(); searchFilings.foreach(_.primed(first)) }
   /** An apply ends: the searches no receipt names and no take read any more (`unread`: the last apply's takes read them,
-   *  this one's did not) dropped from the shadow's index unless a kept verdict or this apply `reads` it, by its id ([[SearchFilingShadow.pruned]]). */
+   *  this one's did not) dropped from the search index unless a kept verdict or this apply `reads` it, by its id ([[SearchFilings.pruned]]). */
   def searchesPruned(unread: Iterable[CandidateQuery], reads: String => Boolean): Unit =
-    searchFilings.foreach { shadow => shadow.unread(unread); shadow.pruned(query => reads(Dependency.searchId(query))) }
+    searchFilings.foreach { index => index.unread(unread); index.pruned(query => reads(Dependency.searchId(query))) }
   /** The verdicts that read a dependency of `kind` as it no longer reads `now`, unchecked: how many ([[Memo.moved]]). */
   def moved(kind: Dependency => Boolean, now: Dependency => Option[Long]): Int = memo.moved(kind, now)
   /** The verdicts that read another year than `evidence` reads now, unchecked: how many ([[Dependency.Year]]). */
@@ -75,20 +75,11 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** Does `id`'s verdict stand at `version` over the listings digesting to `digest`: none of its reads filed since it was
    *  checked, or each filed one read `again` alike ([[Memo.clean]])? */
   def clean(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): Boolean =
-    memo.clean(id, digest, version, sources.changes.changedSince, shadowed(id, digest, version, again))
+    memo.clean(id, digest, version, sources.changes.changedSince, again)
 
-  /** `again`, each read it finds moved told to the shadow of per-search filings ([[SearchFilingShadow.watching]]) with
-   *  the version `id`'s verdict was checked at, when it was checked before `version`. */
-  private def shadowed(id: String, digest: Long, version: Long, again: (Dependency, Long) => Boolean): (Dependency, Long) => Boolean =
-    (for {
-      shadow  <- searchFilings
-      at      <- VerdictIndex.checkedBefore(memo.checked(id), digest, version)
-      verdict <- memo.get(id)
-    } yield shadow.watching(id, at, verdict.reads, sources.changes.changedSince(at), again)).getOrElse(again)
-
-  /** The filing `filing`'s search, if it is one's own id, handed to the shadow by `tell`. */
-  private def searched(filing: String)(tell: SearchFilingShadow => CandidateQuery => Unit): Unit =
-    if (filing.startsWith(Dependency.SearchPrefix)) searchFilings.foreach(shadow => Dependency.searchOf(filing).foreach(tell(shadow)))
+  /** The filing `filing`'s search, if it is one's own id, handed to the search index by `tell`. */
+  private def searched(filing: String)(tell: SearchFilings => CandidateQuery => Unit): Unit =
+    if (filing.startsWith(Dependency.SearchPrefix)) searchFilings.foreach(index => Dependency.searchOf(filing).foreach(tell(index)))
 
   /** The verdict held of a cluster (or, `correction`, of a model take's correction) whose listings digest to `digest`,
    *  under whichever key it was filed. */
@@ -140,10 +131,6 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 }
 
 private[identity] object VerdictIndex {
-  /** The version a verdict was checked at (`checked`: its stamp and version), when checked under `digest` before
-   *  `version`: what the dirty index reads again from. */
-  def checkedBefore(checked: Option[(Long, Long)], digest: Long, version: Long): Option[Long] =
-    checked.collect { case (was, at) if was == digest && at != version => at }
   /** The answers' version a process starts at: what was filed before it -- this worker's own filings, which cannot move
    *  while it is down -- every stored verdict read, but for its predecessor's last filings, which its last apply never
    *  read (the first apply files every stored receipt's searches for them: [[newPass]]); what was filed since, not

@@ -382,6 +382,19 @@ object IdentityDrift {
     changed.queries.toSeq.map(q => TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, q))).sorted ++
       changed.films.toSeq.sorted.map(f => TmdbStore.keyOf(TmdbKind.Film, f.toString))
 
+  /** `inner`, each TMDB search asked inside `reads`' asking of it, reading the store documents the replay's fill files it
+   *  by ([[filingKeys]]): its root, and each hit's film -- as the worker's store lookups read them into the live stage's
+   *  index (`AskedSearches` over `StoredTmdbLookups`), so a filing of either names the searches that read it
+   *  ([[agreement.SearchFilings.searchesReading]]). */
+  final class SearchReads(inner: IdentityLookups, reads: vocabulary.ObservationReads, language: String) extends ForwardingIdentityLookups(inner) {
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = reads.asking(Question.Candidate(query)) {
+      val answer = inner.candidates(query)
+      reads.read(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query)))
+      answer.answered.foreach(_.foreach(hit => reads.read(TmdbStore.keyOf(TmdbKind.Film, hit.tmdbId.toString))))
+      answer
+    }
+  }
+
   /** The family answers filed so far: a [[Share]] of the capture's family questions not filed until [[release]]d (a
    *  poster's hash or a catalogue answer is never held — the recording cannot hash it again as prod did). */
   final class GatedDocuments(inner: TmdbDocuments, share: Share) extends TmdbDocuments {
@@ -539,11 +552,18 @@ object IdentityDrift {
       regionThreads = RegionThreads, takeUpThreads = RegionThreads)
     var model: IncrementalResolver = newModel()
     /** A stage wired to the answer feed as the worker wires the live one (AgreementWiring.agreementStage): the
-     *  TMDB finds and records it waits on, and the records and searches it read, move its answers' version when filed. */
+     *  TMDB finds and records it waits on, and the records and searches it read, move its answers' version when filed --
+     *  each search by its own id, through an index of its own of what each search read ([[SearchReads]]), made anew with
+     *  the stage as a worker's process makes it at a deploy. */
     private def newStage() = {
-      val made = answers.stage(gate, verdicts, budgets = true, keys, askNow = answers.inline(releaseFamily))
+      val language = reads.country.language.getLanguage
+      val index    = new vocabulary.ObservationReads
+      val indexed  = new SearchReads(gate, index, language)
+      val searched = new agreement.SearchFilings(index, query => { val _ = indexed.candidates(query) }, answers.store.fileSearch)
+      val made = answers.stage(indexed, verdicts, budgets = true, keys, askNow = answers.inline(releaseFamily), changes = searched.over(answers.store))
       answers.store.awaitedBy(question => made.wanted.contains(question))
       answers.store.readBy(made.reads)
+      answers.store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, searched.searchesReading, made.reads))
       made
     }
     var stage: AgreementStage = newStage()

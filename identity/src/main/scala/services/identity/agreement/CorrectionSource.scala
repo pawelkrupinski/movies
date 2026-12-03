@@ -14,10 +14,11 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, rea
   // the take's listings sorted only to be read: a stored correction is checked by `digest` alone
   private lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
 
-  /** A TMDB lookup's filing read again and compared, as a verdict's is: every TMDB search is filed under one id
-   *  (QueryFiled), so any search filed anywhere reached every take that read one, and each was read afresh — 700 PL
-   *  takes an apply, the budget never caught up (the drift replay timing out, run 1641). A family's answer, a poster or
-   *  a question asked that was filed decides it again. */
+  /** A TMDB lookup's filing read again and compared, as a verdict's is: when every TMDB search was filed under one id,
+   *  any search filed anywhere reached every take that read one, and each was read afresh — 700 PL takes an apply, the
+   *  budget never caught up (the drift replay timing out, run 1641); each search has its own filing since
+   *  (docs/design/search-filing-ids.md). A family's answer, a poster or a question asked that was filed decides it
+   *  again. */
   def clean: Boolean =
     verdicts.clean(key, digest, pass.version, again = CorrectionSource.lookupsOnly(evidence.digestNow(_, AgreementEvidence.listingIn(listings))))
 

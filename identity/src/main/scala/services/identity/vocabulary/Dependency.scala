@@ -30,13 +30,14 @@ enum Dependency {
   case Unparsed(id: String)
 
   /** The id a filing of what this dependency reads comes on the answers' changes as: a family's answer and a question
-   *  asked by the question's own id ([[Question.id]]), a TMDB record (by any lookup of it) as its record's id, any TMDB
-   *  search as [[Dependency.QueryFiled]]. What nothing files is named by its encoding, which no filing matches. */
+   *  asked by the question's own id ([[Question.id]]), a TMDB record (by any lookup of it) as its record's id, a TMDB
+   *  search as its own ([[Dependency.searchId]], whichever lookups read it: docs/design/search-filing-ids.md). What nothing
+   *  files is named by its encoding, which no filing matches. */
   def filing: String = this match {
     case Answer(question) => question.id.get
     case Asked(question)  => question.id.getOrElse(Dependency.encode(this))
     case Lookup(_, _, Question.FilmRecord(film)) => Question.Record(film).id.get
-    case Lookup(_, _, Question.Candidate(_))     => Dependency.QueryFiled
+    case Lookup(_, _, Question.Candidate(query)) => Dependency.searchId(query)
     case _                                       => Dependency.encode(this)
   }
 
@@ -75,21 +76,8 @@ object Dependency {
   /** What a read of a question none answered digests to: an answer filed no longer matches it. */
   val Unanswered: Long = digest(services.identity.vocabulary.Answer.Unknown)
 
-  /** What any TMDB search is filed as among the answers' changes: one id for all — a receipt that read any search is read
-   *  again on a search's filing. */
-  val QueryFiled = "tmdb|query"
-
-  /** The id a filing of `read` comes as once each TMDB search has its own (docs/design/search-filing-ids.md): a search's
-   *  [[searchId]], whichever lookups it went through; None for any other read. Until the switch (its stage 2) a search
-   *  is filed as [[QueryFiled]] ([[Dependency.filing]]), and this id is what the shadow of per-search filings counts by
-   *  (`agreement.SearchFilingShadow`). Kept here, not on the enum: a decision more there makes every reader of a
-   *  dependency count it as a collaborator. */
-  def searchFilingOf(read: Dependency): Option[String] = read match {
-    case Lookup(_, _, Question.Candidate(query)) => Some(searchId(query))
-    case _                                       => None
-  }
   /** A search's own filing id: its question as a receipt names a TMDB lookup of it (`tmdb|candidates|<queryId>`) —
-   *  [[searchFilingOf]]'s, the same whichever lookups read it. */
+   *  [[Dependency.filing]]'s, the same whichever lookups read it. */
   def searchId(query: CandidateQuery): String = SearchPrefix + queryId(query)
   /** What every [[searchId]] begins with. */
   val SearchPrefix: String = s"${Via.Tmdb.label}|candidates|"

@@ -1,9 +1,10 @@
 # A filing id per TMDB search (design, 2026-11-30)
 
-Status: STAGE 1 (measure and shadow) LANDED 2026-12-01: the shadow counts on every worker. Its 11 misses were two
-routes the shared filing lacked, fixed 2026-12-02. Stage 2 waits on the replay of section 4a being clean in all five
-countries, not on a week of prod (section 5). The owner decided on 2026-11-30 to give each TMDB search its own filing id in place of the shared
-`QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
+Status: STAGE 2 (the switch) DONE 2026-12-03: each TMDB search is filed under its own id; `QueryFiled` and the shadow
+are gone. Stage 1 (measure and shadow) landed 2026-12-01; its 11 misses were two routes the shared filing lacked, fixed
+2026-12-02. The switch went on the replay of section 4a, clean in all five countries before it and again over the
+switched code, not on a week of prod (section 5). What watches prod now: section 4, item 6. The owner decided on
+2026-11-30 to give each TMDB search its own filing id in place of the shared `QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
 problem, the design, the expected saving, how equivalence is proved, and the rollout.
 
 ## 1. The problem
@@ -144,7 +145,7 @@ NOT read at the first apply. The stage's first apply TRUSTS every verdict stored
 is read, and the index would never learn what its searches read: a film below one filed later would reach no search.
 So the index is PRIMED: every search a kept receipt comes to name (`Memo`'s `held` callback, the first receipt naming
 its id) that the index never saw asked is asked once, through the store's lookups alone (never live), at the next
-apply's start (`SearchFilingShadow.primed`) -- at a boot, every stored receipt's, about one tick's re-read today. The
+apply's start (`SearchFilings.primed`) -- at a boot, every stored receipt's, about one tick's re-read today. The
 restart spec (`AgreementCorrectionSpec`, "after a restart") restores a correction, files a search document before the
 first apply and a film below it after, and counts it reached; `DependencyIndexSpec`'s per-search property restarts at
 random. A filing before the first apply is read by neither the shared id nor per-search ids: the trusted check is at a
@@ -154,7 +155,7 @@ version that already holds it -- as for every other filing a boot's trust covers
 id leaves `Memo`. That is the `readers` count reaching zero, which already happens in `Memo.counted` (`Memo` counts each
 search's own id beside the shared one from stage 1 on); its `released` callback, and the searches the last apply's takes
 read that this one's did not (`TmdbReadTracking.publish`), are dropped at the apply's end unless still read
-(`SearchFilingShadow.pruned`). The index therefore holds at most the searches that kept receipts or the last apply
+(`SearchFilings.pruned`). The index therefore holds at most the searches that kept receipts or the last apply
 name. `Memo.put` counts the new receipt before releasing the one it replaces, so a search both name is never dropped
 between them.
 
@@ -224,11 +225,13 @@ cheapest first:
    converse, which is the point of the change: a search filed that no receipt names re-reads none. The commit gate's
    fail-before test is that converse. Today filing search A re-reads a receipt naming only search B; after the change
    it does not.
-2. **Shadow before switch** (stage 1). With `QueryFiled` still deciding, every apply also computes the per-search
-   filings and counts MISSES: receipts that today's global re-read found MOVED and that the per-search filings would
-   not have reached. It is the soundness check on prod's own filings, including the routes this design has not listed.
-   Stage 2's precondition is no longer a week of it reading zero, but the replay of 4a, which reaches the same
-   evidence in minutes. The shadow and its alert stay on after the switch as monitoring.
+2. **Shadow before switch** (stage 1). With `QueryFiled` still deciding, every apply also computed the per-search
+   filings and counted MISSES: receipts that the global re-read found MOVED and that the per-search filings would not
+   have reached. It was the soundness check on prod's own filings, including the routes this design had not listed.
+   Stage 2's precondition was no longer a week of it reading zero, but the replay of 4a, which reaches the same
+   evidence in minutes. After the switch no shared re-read is left to compare against, so the shadow, its counter
+   (`kinowo_worker_identity_agreement_search_filings_total`), its alert (`IdentityAgreementSearchFilingMissed`) and its
+   dashboard panel were removed with it; item 6 watches instead.
 3. **The what-if over all five countries** (`scripts/identity-what-if`, whole-corpus, the base vs the switch): no take
    moves. Its verdict is published, and with it the stamp carry (2.5).
 4. **The drift seeds** (`takes-drift-1|2`, `drift-gate-seeds.tsv`) at head and base. A cost change adds no flip.
@@ -238,7 +241,10 @@ cheapest first:
 5. **Convergence on main** after landing, as for every identity change. The `identity` area's local tests run in the
    landing check.
 6. **In prod: full validation stays.** `pass.validating()` re-reads verdicts whole on its budget, and its drift count
-   (`Memo.verified`) must read zero. This is the standing alarm for a missed route after stage 2.
+   (`Memo.verified`, `kinowo_worker_identity_agreement_validated_total{result="drifted"}`) must read zero; the
+   `IdentityAgreementValidationDrifted` alert fires on any rise in an hour. This is the standing alarm for a missed
+   route after stage 2. It reads cluster verdicts only, never corrections, so the replay of 4a (re-runnable in
+   minutes over any window) is the check for a route a correction reads.
 
 Risks:
 
@@ -266,17 +272,21 @@ each country:
 What one run does:
 
 - Rewinds the mirror `--hours` back (`MirrorWorld.at`: each answer as `identity_history` says it stood then).
-- Builds the live stage as the worker does (`ShadowedAgreementStage`, shared with `AgreementSearchFilingCost`), loads
+- Builds the live stage as the worker does (`LiveAgreementStage`, shared with `AgreementSearchFilingCost`), loads
   prod's kept verdicts, and settles it.
 - Writes each TMDB and family answer entry since then, in order, and announces it as its store would, with an apply
   every `--tick-seconds`.
-- Ends with one more search filing, so the shared id re-reads every kept receipt.
+- Before the switch it ended with one more search filing, so the shared id re-read every kept receipt: the shared
+  filing re-read every receipt's searches on each search filing, so it was the oracle, and the shadow counted each moved
+  receipt as reached by its search's own filing, or MISSED.
+- Since the switch (2026-12-03) the oracle reads, outside the stage's index (the store's lookups untracked), what every
+  search a kept receipt names answers before and after each tick's writes. A search whose answer moved is REACHED when
+  the tick's filings name its own id, else MISSED: a route from a document to the searches that read it that the index
+  lacks. It no longer needs the shared id, and it sees corrections, which full validation does not read.
 
-The shared filing re-reads every receipt's searches on each search filing, so it is the oracle. The shadow counts each
-moved receipt as reached by its search's own filing, or MISSED. The tool prints `CLEAN` or `MISSED` (runMain fails on
-a miss). A run takes about a minute a country.
+The tool prints `CLEAN` or `MISSED` (runMain fails on a miss). A run takes a few minutes a country.
 
-**Verdict, 2026-12-02, 24 h, 30 s ticks, with the fix of "The shadow's misses":**
+**Verdict, 2026-12-02, 24 h, 30 s ticks, with the fix of "The shadow's misses" (the shadow's oracle):**
 
 | | pl | us | uk | de | es |
 |---|---:|---:|---:|---:|---:|
@@ -300,7 +310,21 @@ catches what prod's shadow caught.
 - **Its window.** It covers only what the window's history holds. A rarer route needs a longer `--hours`, which is
   cheap.
 
-Prod's shadow counter and the `IdentityAgreementSearchFilingMissed` alert keep watching what the replay cannot see.
+**Verdict over the switched code, 2026-12-03, 24 h, 30 s ticks (the reading oracle):**
+
+| | pl | us | uk | de | es |
+|---|---:|---:|---:|---:|---:|
+| answers replayed | 4,173 | 4,813 | 3,563 | 9,770 | 1,354 |
+| applies | 433 | 361 | 418 | 807 | 130 |
+| searches the kept receipts name | 6,282 | 2,078 | 7,322 | 7,270 | 179 |
+| moved searches, reached by their own filing | 65 | 64 | 158 | 114 | 9 |
+| **missed** | **0** | **0** | **0** | **0** | **0** |
+
+**It is sensitive.** With the route from a document below a search removed (a hit's film or a person filing no
+search), the same 24 h miss 76 searches in UK and 44 in DE.
+
+Before the switch, prod's shadow counter watched what the replay cannot see; since, full validation's drift count and
+its alert do (section 4, item 6).
 
 ## 5. Staged rollout
 
@@ -312,18 +336,21 @@ Prod's shadow counter and the `IdentityAgreementSearchFilingMissed` alert keep w
    - Deploy, then watch MISSES and heap. The 11 misses of the first 36 hours were root-caused and fixed (2026-12-02;
      "The shadow's misses").
    - Run the replay of 4a in all five countries until it is clean: this precondition replaces the week's wait.
-2. **Switch.**
-   - `Dependency.filing` for a `Candidate` becomes its search id.
-   - `FamilyAnswerStore.agreementKeyOf` routes documents through the index; `TmdbReadTracking` keeps a set of
-     searches.
-   - Delete `QueryFiled`. Extend `DependencyIndexSpec`; add the allocation budget row from the probe's after-figure.
-   - Run the what-if over all five countries, then the stamp carry or the bump.
+2. **Switch** (DONE 2026-12-03).
+   - `Dependency.filing` for a `Candidate` is its search id; `Memo` counts that one id.
+   - `FamilyAnswerStore`'s view files a TMDB document under the own id of each search that read it
+     (`searchFilingsOf` over the index, `SearchFilings`); `agreementKeyOf` no longer names searches;
+     `TmdbReadTracking` answers by its set of searches alone.
+   - `QueryFiled` deleted. `DependencyIndexSpec`'s property now decides by `Memo.clean` over the per-search filings,
+     with its converse (a filing re-reads no receipt naming only another search).
+   - The drift harness routes its fill's filings through an index of its own, as the worker does
+     (`IdentityDrift.SearchReads`; `IdentityDriftSpec`'s capture case holds it to the worker's stored lookups).
+   - The what-if over all five countries; then the stamp carry or the bump.
    - Deploy and compare the agreement phase's s/day and GB/day against today's 7,400 s and 932 GB.
-3. **Clean up.**
-   - Drop the shadow counter.
-   - Rewrite the comments that cite `QueryFiled` (`ClusterVerdicts.stands`, `AgreementCorrections`,
-     `FamilyAnswerStore.agreementKeyOf`).
-   - Update `identity-no-drift.md`'s "One dependency index" pull paragraph, which still cites the shared id.
+3. **Clean up** (done with the switch).
+   - The shadow, its counter, alert and panel dropped (section 4, item 2); the index kept as `SearchFilings`.
+   - The comments that cited `QueryFiled` rewritten (`ClusterVerdicts.stands`, `CorrectionSource.clean`,
+     `FamilyAnswerStore.agreementKeyOf`), and `identity-no-drift.md`'s "One dependency index" pull paragraph.
 
 ## The shadow's misses (2026-12-01/02)
 

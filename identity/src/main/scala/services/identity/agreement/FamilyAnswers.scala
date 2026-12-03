@@ -44,9 +44,9 @@ trait FamilyAnswers {
  *  `None` when that is not known — the stage then reads a verdict's answers again to tell. */
 trait AnswerChanges {
   def changedSince(version: Long): Option[Set[String]]
-  /** The shadow of per-search filing ids counted beside these changes ([[SearchFilingShadow.over]]): the live stage's
-   *  alone (docs/design/search-filing-ids.md, stage 1). */
-  def searchFilings: Option[SearchFilingShadow] = None
+  /** The index of per-search filings these changes are routed by ([[SearchFilings.over]]): a stage whose searches'
+   *  filings reach it (docs/design/search-filing-ids.md). */
+  def searchFilings: Option[SearchFilings] = None
 }
 object AnswerChanges { val Unknown: AnswerChanges = _ => None }
 

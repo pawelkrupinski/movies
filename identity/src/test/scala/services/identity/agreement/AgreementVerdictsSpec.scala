@@ -167,7 +167,11 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   "a dependency's filing" should "be the id its answer is filed under on the answers' changes" in {
     read("imdb|title|Klondike").filing shouldBe "imdb|title|Klondike"
     Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Cast, Question.FilmRecord(7)).filing shouldBe AgreementStage.recordReadId(7)
-    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe Dependency.QueryFiled
+    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
+      Dependency.searchId(services.identity.vocabulary.CandidateQuery.Title("x"))
+    // whichever lookups read it: one search, one filing
+    Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
+      "tmdb|candidates|t:x"
     Dependency.Asked(Question.Find("tt1")).filing shouldBe Question.Find("tt1").id.get
   }
 }

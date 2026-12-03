@@ -233,8 +233,9 @@ object LateInputs {
         case Input.Record(id)                       => record(id)
         case Input.Cast(id)                         => record(id)
         case Input.Overview(id)                     => record(id)
-        case Input.NewFilm(id)                      => record(id) ++ Option.when(read(services.identity.vocabulary.Dependency.QueryFiled))(services.identity.vocabulary.Dependency.QueryFiled)
-        case Input.Search(_)                        => Option.when(read(services.identity.vocabulary.Dependency.QueryFiled))(services.identity.vocabulary.Dependency.QueryFiled)
+        // a new film moves every search asked that lists it; each is filed by its own id, as the family store files it
+        case Input.NewFilm(id)                      => record(id) ++ askedQueries.toSeq.map(services.identity.vocabulary.Dependency.searchId).filter(read)
+        case Input.Search(q)                        => Option(services.identity.vocabulary.Dependency.searchId(q)).filter(read)
         case Input.Agreement(q)                     => q.id
         case Input.Page(_)                          => None
       }

@@ -90,29 +90,11 @@ groups:
             the questions are in identity_family_answers and the AskQuestion tasks. Look for the family, host or
             poster that stopped answering.
 
-      # A KEPT RECEIPT MOVED THAT PER-SEARCH FILINGS WOULD NOT HAVE READ AGAIN (docs/design/search-filing-ids.md). The
-      # shadow of per-search filing ids counts every receipt the shared search filing's re-read found moved as reached by
-      # its own search's filing or MISSED; one miss is a route the per-search filings lack, which after the switch
-      # (stage 2) is a verdict standing on an answer that moved. Must stay 0: any rise in the hour fires. The counter is
-      # seeded at 0 per country at boot, so `increase` sees a restart's first miss; it bridges a restart's reset.
-      - alert: IdentityAgreementSearchFilingMissed
-        expr: sum by (country) (increase(kinowo_worker_identity_agreement_search_filings_total{result="missed"}[1h])) > 0
-        labels:
-          severity: warning
-          domain: identity
-        annotations:
-          summary: "{{ $labels.country }}: {{ $value | printf \"%.0f\" }} moved agreement receipts no per-search filing reached in the last hour"
-          description: >-
-            The shadow of per-search filing ids (SearchFilingShadow) counted a kept receipt whose search moved with no
-            filing of its own reaching it. Each miss is a worker line `agreement search filings: MISSED receipt <id>,
-            its search <search id> ... since version <n>` (VictoriaLogs `country:<cc> "search filings: MISSED"`): find
-            which store document moved the search (identity_history on the mirror, its build and time against the
-            pod's start) and why its filing named no search. Classes seen and fixed: docs/design/search-filing-ids.md,
-            "The shadow's misses".
-
       # THE DIRTY INDEX CALLED A RECEIPT STANDING THAT HAD MOVED. Full validation re-reads kept verdicts whole on its budget
       # (Memo.verified); a `drifted` one stood on an answer that moved unannounced -- a filing route the index lacks
-      # (docs/design/identity-no-drift.md). Must stay 0: any rise in the hour fires, a restart's reset bridged.
+      # (docs/design/identity-no-drift.md), a document below a search that files none of the searches reading it among
+      # them (per-search filings, docs/design/search-filing-ids.md). Must stay 0: any rise in the hour fires, a
+      # restart's reset bridged.
       - alert: IdentityAgreementValidationDrifted
         expr: sum by (country) (increase(kinowo_worker_identity_agreement_validated_total{result="drifted"}[1h])) > 0
         labels:
@@ -124,7 +106,8 @@ groups:
             The agreement stage's full validation read again kept verdicts the dirty index called standing and found
             their receipts moved: an answer changed with no filing reaching the verdict. The verdicts were decided
             again; the route is the bug. Look for the answer kind in the receipts (identity_agreements on the mirror)
-            and how its store files it (FamilyAnswerStore.agreementKeyOf); docs/design/identity-no-drift.md.
+            and how its store files it (FamilyAnswerStore.agreementKeyOf; a TMDB search's documents by the searches that
+            read them, FamilyAnswerStore.searchFilingsOf); docs/design/identity-no-drift.md, docs/design/search-filing-ids.md.
 
       # THE KEPT LISTINGS OUTNUMBER THE BILLED ONES. A departed listing stays an input while a billed one relates to it by
       # title (ListingRetention), up to the retention window: measured 2026-11-07, DE kept 830 more listings per day of

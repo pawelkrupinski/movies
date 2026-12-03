@@ -163,7 +163,7 @@ object PerformanceBudgets {
    *  model's decision. The ceiling sits between the two, past a laptop's spread. */
   val AgreementStandingClusters = ceiling("agreement apply over 150 standing clusters", limit = kb(15 * 150))
 
-  /** `SearchFilingShadowSpec`: the heap the agreement stage's index of what each TMDB search read holds
+  /** `SearchFilingsSpec`: the heap the agreement stage's index of what each TMDB search read holds
    *  (docs/design/search-filing-ids.md, section 3, the memory-budget rule) at the largest country's size: UK's ~40k
    *  (document, search) pairs, 7,000 searches each reading its root and five of 10,000 films. Held by what BUILDING it
    *  allocates on the spec's thread, an upper bound of what it holds that no other spec in the JVM moves: 11.96 MB

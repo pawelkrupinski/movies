@@ -43,11 +43,9 @@ final class TmdbReadTracking {
     unread
   }
 
-  /** Did the last published apply read what a filing under `id` comes as — any search ([[Dependency.QueryFiled]]), that
-   *  one search ([[Dependency.searchId]]), a find ([[AgreementStage.FindPrefix]]) or a record's day
-   *  ([[AgreementStage.recordReadId]])? */
+  /** Did the last published apply read what a filing under `id` comes as — a search ([[Dependency.searchId]]), a find
+   *  ([[AgreementStage.FindPrefix]]) or a record's day ([[AgreementStage.recordReadId]])? */
   def reads(id: String): Boolean = id match {
-    case Dependency.QueryFiled => !queriedNow.isEmpty
     case _ if id.startsWith(Dependency.SearchPrefix) => Dependency.searchOf(id).exists(queriedNow.contains)
     case _ if id.startsWith(AgreementStage.FindPrefix) => findsNow.contains(id)
     case _ => AgreementStage.recordOf(id).exists(film => recordsNow.contains(film))

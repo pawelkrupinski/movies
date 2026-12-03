@@ -14,24 +14,22 @@ import tools.CommandLine
  * phase's tick, in process, over the LOCAL prod mirror (`mongodb://127.0.0.1:28017`, read-only; run
  * `scripts/local-mirror/freshness <cc>` first). The country's corpus as the mirror holds it now ([[MirrorWorld]]), each
  * store document read once and kept as the worker's document cache keeps it; the model's whole resolution of it; prod's
- * kept verdicts and family answers; the live stage as the worker builds it -- budgeted, its TMDB searches asked into the
- * shadow's index ([[SearchFilingShadow]]) -- applied until its backlog is read. Then `--ticks` ticks of each kind, each
- * handing three decisions over as new objects (a re-scrape's), medians of allocation (this thread) and wall time:
+ * kept verdicts and family answers; the live stage as the worker builds it -- budgeted, its TMDB searches asked into its
+ * index of what each read ([[services.identity.agreement.SearchFilings]]) -- applied until its backlog is read. Then
+ * `--ticks` ticks of each kind, each handing three decisions over as new objects (a re-scrape's), medians of allocation
+ * (this thread) and wall time:
  *  - `quiet`: the version moved by a family answer filed that no verdict reads;
- *  - `search filed`: the version moved by a TMDB search filed that no verdict reads -- under the shared id
- *    ([[services.identity.vocabulary.Dependency.QueryFiled]]) every kept receipt's searches are read again.
- * Prints the shadow's counts (moved receipts its per-search filings reached / missed) and the size of its index. The
- * BEFORE figure of stage 2's switch is this run's `search filed` line; the switch is measured again on the same harness.
- * `--no-shadow` builds the stage as it was before stage 1 (searches asked untracked, no shadow): the shadow's own cost.
- * Nothing is written anywhere: the mirror is read through a layer that keeps every write in memory.
+ *  - `search filed`: a TMDB search filed that no verdict reads -- before stage 2's switch every kept receipt's searches
+ *    were read again (the shared id; DE 90 MB, 104 ms), now it is filed by its own id, which no receipt names.
+ * Prints the size of the index. Nothing is written anywhere: the mirror is read through a layer that keeps every write in
+ * memory.
  *
  *   scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de [--ticks 30]"
  */
 object AgreementSearchFilingCost {
 
   val commandLine: CommandLine = CommandLine("AgreementSearchFilingCost", "Measures what a TMDB search filed costs the agreement stage's tick.",
-    CommandLine.Value("country", "cc", "the mirror's country (required)"), CommandLine.Value("ticks", "n", "ticks of each kind", default = Some("30")),
-    CommandLine.Flag("no-shadow", "the stage as it was before the shadow: searches asked untracked, nothing counted"))
+    CommandLine.Value("country", "cc", "the mirror's country (required)"), CommandLine.Value("ticks", "n", "ticks of each kind", default = Some("30")))
 
   def main(args: Array[String]): Unit = {
     val parsed  = commandLine.parseOrExit(args)
@@ -41,13 +39,13 @@ object AgreementSearchFilingCost {
     val client  = MongoClient("mongodb://127.0.0.1:28017/?directConnection=true")
     // the program's one wall clock: the mirror's moment it measures
     val clock   = java.time.Clock.systemUTC()
-    try measure(client, country, ticks, clock, shadowed = !parsed.flag("no-shadow")) finally client.close()
+    try measure(client, country, ticks, clock) finally client.close()
   }
 
-  private def measure(client: MongoClient, country: Country, ticks: Int, clock: java.time.Clock, shadowed: Boolean): Unit = {
+  private def measure(client: MongoClient, country: Country, ticks: Int, clock: java.time.Clock): Unit = {
     val db       = client.getDatabase(settings.MongoMirror.databaseFor(country.mongoDb))
     val world    = MirrorWorld.at(db, country, clock.instant(), TitleNormalizer.forCountry(country))
-    val live     = new ShadowedAgreementStage(db, country, world, shadowed)
+    val live     = new LiveAgreementStage(db, country, world)
     println(f"[$country] ${world.listings.size} listings, ${live.resolution.decisions.size} decisions resolved in ${live.resolvedSeconds}%.0f s")
     val settling = tools.Stopwatch.start()
     val applies  = live.settled()
@@ -74,9 +72,7 @@ object AgreementSearchFilingCost {
       println(f"cost\t$country\t$kind\talloc ${median(measured.map(_._1)) / 1e6}%.1f MB\twall ${median(measured.map(_._2)) / 1e6}%.0f ms\t(medians of $ticks ticks)")
     tick(n => families.noteFiled(FamilyAnswerStore.questionId(VoterFamily.values.head, s"warm|$n")))   // warm-up
     report("quiet", tick(n => families.noteFiled(FamilyAnswerStore.questionId(VoterFamily.values.head, s"cost|$n"))))
-    val before = (live.reached.get, live.missed.get)
     report("search filed", tick(n => feed.publish(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.titleSearchId(country.language.toLanguageTag, s"search filing cost $n")))))
-    val after = (live.reached.get, live.missed.get)
-    println(s"shadow\t$country\treached ${after._1 - before._1}\tmissed ${after._2 - before._2}\tindex ${live.reads.keys} documents")
+    println(s"index\t$country\t${live.reads.keys} documents")
   }
 }

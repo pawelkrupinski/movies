@@ -483,9 +483,10 @@ This works two ways:
 - **Pull.** `clean` reads the feed's filings since an entry's check, and re-reads only the dependencies they name,
   comparing each by value (`again`). A filing that changed nothing leaves the entry standing at the cost of that one
   read. Only a moved one sends it to be decided again. Before this, a verdict one filing named was read again whole
-  (`stands`). Every TMDB search is filed under one id (`QueryFiled`), so any search filed anywhere re-read every DE
-  verdict that read a search, at ~4 s and 1.5 GB an apply (2026-10-27). Corrections already compared their TMDB
-  lookups this way (run 1641).
+  (`stands`). Every TMDB search was then filed under one id, so any search filed anywhere re-read every DE verdict
+  that read a search, at ~4 s and 1.5 GB an apply (2026-10-27). Corrections already compared their TMDB lookups this
+  way (run 1641). Since 2026-12-03 each search is filed under its own id, routed from the store documents it read
+  (`agreement.SearchFilings`; design/search-filing-ids.md), so a filing re-reads only the receipts naming its search.
 - **Push.** `moved(kind, now)` is for the inputs no store files: the year and attempts. It walks the index's
   dependencies of that kind, reads each once, and unchecks the readers whose digest moved.
 

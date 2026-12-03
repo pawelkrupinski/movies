@@ -171,7 +171,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   }
 
   /** The apply ends: the families' verdicts it did not read again dropped, and the searches no receipt names and no take
-   *  read any more (`unread`: the last apply's takes read them, this one's did not) dropped from the shadow's index. */
+   *  read any more (`unread`: the last apply's takes read them, this one's did not) dropped from the search index. */
   def closed(unread: Iterable[services.identity.vocabulary.CandidateQuery]): Unit = {
     evidence.applied()
     evidence.answersAfresh()   // the apply's answers dropped with it

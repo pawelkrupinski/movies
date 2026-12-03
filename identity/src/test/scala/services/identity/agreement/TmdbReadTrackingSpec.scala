@@ -14,9 +14,9 @@ class TmdbReadTrackingSpec extends AnyFlatSpec with Matchers {
     val reads = new TmdbReadTracking
     reads.begin()
     reads.record(438631); reads.find("tt16315948"); reads.queried(lalka)
-    Seq(AgreementStage.recordReadId(438631), find, Dependency.QueryFiled).map(reads.reads) shouldBe Seq(false, false, false)
+    Seq(AgreementStage.recordReadId(438631), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(false, false, false)
     reads.publish()
-    Seq(AgreementStage.recordReadId(438631), find, Dependency.QueryFiled).map(reads.reads) shouldBe Seq(true, true, true)
+    Seq(AgreementStage.recordReadId(438631), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(true, true, true)
     Seq(AgreementStage.recordReadId(913760), AgreementStage.FindPrefix + "tt0000001").map(reads.reads) shouldBe Seq(false, false)
   }
 
@@ -27,7 +27,7 @@ class TmdbReadTrackingSpec extends AnyFlatSpec with Matchers {
     reads.reads(AgreementStage.recordReadId(438631)) shouldBe true   // the next apply under way: the last one's stand
     reads.record(913760)
     reads.publish()
-    Seq(AgreementStage.recordReadId(438631), AgreementStage.recordReadId(913760), Dependency.QueryFiled).map(reads.reads) shouldBe
+    Seq(AgreementStage.recordReadId(438631), AgreementStage.recordReadId(913760), Dependency.searchId(lalka)).map(reads.reads) shouldBe
       Seq(false, true, false)
   }
 
@@ -40,6 +40,6 @@ class TmdbReadTrackingSpec extends AnyFlatSpec with Matchers {
       Seq(true, true, false)
     reads.begin(); reads.queried(lalka)
     reads.publish().toSet shouldBe Set(akira)
-    Seq(Dependency.searchId(lalka), Dependency.searchId(akira), Dependency.QueryFiled).map(reads.reads) shouldBe Seq(true, false, true)
+    Seq(Dependency.searchId(lalka), Dependency.searchId(akira)).map(reads.reads) shouldBe Seq(true, false)
   }
 }

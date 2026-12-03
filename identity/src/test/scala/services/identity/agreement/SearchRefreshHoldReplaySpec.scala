@@ -90,12 +90,14 @@ object SearchRefreshHoldReplaySpec {
     private val blindGame = FilmTable.F(BlindGame, "Blind Game", 2025, "John Roe", 90)
     private var table     = new FilmTable(if (searchRefreshed) Seq(game, blindGame) else Seq(game), normalizer)
     private val filed     = mutable.Set.empty[String]
+    /** The searches the stage asked: a refresh files each by its own id, as the family store files a search's documents. */
+    private val asked     = mutable.Set.empty[services.identity.vocabulary.CandidateQuery]
     private val films     = mutable.Map[Int, Seq[PosterHash]](Game -> Seq(PosterHash(0L)))   // the venue's poster near no candidate: no vote, no veto
     var version = 1L
     private val lookups = new IdentityLookups {
       def hasDetail(l: Listing): Boolean = false
       def detail(l: Listing) = table.detail(l)
-      def candidates(q: services.identity.vocabulary.CandidateQuery) = table.candidates(q)
+      def candidates(q: services.identity.vocabulary.CandidateQuery) = { asked += q; table.candidates(q) }
       def film(id: Int) = table.film(id)
     }
     private val posters: PosterAnswers = new PosterAnswers {
@@ -120,7 +122,7 @@ object SearchRefreshHoldReplaySpec {
       stage.apply(lastModel, key => listings.find(_.key == key), version).decisions.head
     }
     def outcome(decision: ResolverDecision): TakeOutcome = stage.waits.outcomeOf(decision)
-    def refreshSearch(): Unit = { table = new FilmTable(Seq(game, blindGame), normalizer); filed += Dependency.QueryFiled }
+    def refreshSearch(): Unit = { table = new FilmTable(Seq(game, blindGame), normalizer); filed ++= asked.map(Dependency.searchId) }
     def filePoster(): Unit = { films(BlindGame) = Seq(PosterHash(-1L)); filed += s"poster:$BlindGame" }
   }
 }

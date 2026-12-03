@@ -1,6 +1,6 @@
 package scripts
 
-import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
+import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind, TmdbStore, TmdbStoreWrites}
 import clients.tools.ConstantHttpFetch
 import org.bson.{BsonArray, BsonDocument, BsonInt64}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -180,9 +180,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "the replay's fill" should "announce its TMDB filings as the worker's TMDB store does: the stage's version moves for a search it read or a record it waits on" in {
-    import services.identity.vocabulary.{Dependency, Question}
-    val store   = new FamilyAnswerStore(new InMemoryTmdbDocuments, new MutableClock(Instant.parse("2026-10-30T12:00:00Z")))
-    val keys    = IdentityDrift.filingKeys(AnswersChanged(Set(CandidateQuery.Title("Swan Lake")), Set(1702782)), "en")
+    import services.identity.vocabulary.{Dependency, ObservationReads, Question}
+    val swanLake = CandidateQuery.Title("Swan Lake")
+    val store    = new FamilyAnswerStore(new InMemoryTmdbDocuments, new MutableClock(Instant.parse("2026-10-30T12:00:00Z")))
+    val keys     = IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set(1702782)), "en")
     keys.size shouldBe 2
     all(keys.map(TmdbStore.isKey)) shouldBe true
     // nothing read nor waited on: a take-up's thousands of filings move no version
@@ -190,11 +191,64 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     keys.foreach(store.noteFiled)
     store.version shouldBe before
     // UK Swan Lake, seed 3: the stage read Halstead's searches blind, and kept that read while its version stood -- the
-    // fill filed them unannounced, and the broadcast take waited for a deploy's fresh stage
-    store.readBy(_ == Dependency.QueryFiled)
+    // fill filed them unannounced, and the broadcast take waited for a deploy's fresh stage. The search read through the
+    // replay's index is filed by its own id; the record waited on by its own
+    val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
+    new IdentityDrift.SearchReads(swanLakeLookups(), index.reads, "en").candidates(swanLake)
+    store.readBy(_ == Dependency.searchId(swanLake))
+    store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, _ == Dependency.searchId(swanLake)))
     store.awaitedBy(_ == Question.Record(1702782))
     keys.foreach(store.noteFiled)
-    store.version shouldBe before + 2
+    // the hit's film names its record and, a document below the search, the search again
+    store.version shouldBe before + 3
+    store.changedSince(before) shouldBe Some(Set(Dependency.searchId(swanLake), Question.Record(1702782).id.get))
+  }
+
+  // the capture-replay case of the drift-harness rule (docs/design/identity-no-drift.md): the replay's index of what its
+  // searches read routes each filing of its fill to the searches the worker's own index routes it to -- the search's root
+  // document and a hit's film, through the TMDB store's documents and its stored lookups (AgreementWiring)
+  it should "file each search by its own id exactly as the worker's stored lookups and index file it, its root and its hit's film" in {
+    import services.identity.vocabulary.{Dependency, ObservationReads}
+    val (swanLake, giselle) = (CandidateQuery.Title("Swan Lake"), CandidateQuery.Title("Giselle"))
+    val read = Set(Dependency.searchId(swanLake), Dependency.searchId(giselle))
+    val clock = new MutableClock(Instant.parse("2026-10-30T12:00:00Z"))
+    def wired(store: FamilyAnswerStore, lookups: ObservationReads => IdentityLookups): Unit = {
+      val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
+      val asked = lookups(index.reads)
+      Seq(swanLake, giselle).foreach(asked.candidates)
+      store.readBy(read); store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, read))
+    }
+    // the worker: its TMDB store's documents, each search asked through its stored lookups into the stage's index
+    val docs   = new InMemoryTmdbDocuments
+    val feed   = new services.tmdb.FiledAnswerFeed
+    val tmdb   = new TmdbStore(docs, clock, feed)
+    val worker = new FamilyAnswerStore(docs, clock, feed)
+    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"), Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0)))
+    TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Giselle"), Seq(Hit(1702790, "Giselle", None, Some(2025), 1.0)))
+    Seq(1702782, 1702790).foreach(TmdbStoreWrites.film(tmdb, _, 2025))
+    wired(worker, reads => new services.identity.AskedSearches(
+      new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads), reads))
+    // the replay: the recording's answers, each search asked through the harness's own reads
+    val replay = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
+    wired(replay, reads => new IdentityDrift.SearchReads(swanLakeLookups(), reads, "en"))
+    def filed(store: FamilyAnswerStore)(file: => Unit): Option[Set[String]] = { val at = store.version; file; store.changedSince(at) }
+    // its root filed again (a film more found), then the hit's film moved
+    filed(worker)(TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"),
+      Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0), Hit(1702783, "Swan Lake", None, Some(2026), 1.0)))) shouldBe
+      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set.empty), "en").foreach(replay.noteFiled))
+    filed(worker)(TmdbStoreWrites.film(tmdb, 1702790, 2026)) shouldBe
+      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(1702790)), "en").foreach(replay.noteFiled))
+    filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(1702790)), "en").foreach(replay.noteFiled)) shouldBe
+      Some(Set(Dependency.searchId(giselle)))
+  }
+
+  /** The recording's TMDB answers for "Swan Lake" and "Giselle": one hit each. */
+  private def swanLakeLookups(): IdentityLookups = new ForwardingIdentityLookups(services.identity.UnansweredTmdbLookups) {
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
+      case CandidateQuery.Title("Swan Lake") => Answer.Known(Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0)))
+      case CandidateQuery.Title("Giselle")   => Answer.Known(Seq(Hit(1702790, "Giselle", None, Some(2025), 1.0)))
+      case _                                 => Answer.Unknown
+    }
   }
 
   "a listing's inputs" should "move with its model cluster's members, and at a step that moved listings with the model's take of it" in {

@@ -46,7 +46,7 @@ class ObservationReads {
   }
 
   /** The store read `key` for the question this thread is asking, if any. Every store read of a model passes here, so
-   *  it builds no closure or option of its own, and a key its question already read files nothing (`SearchFilingShadowSpec`'s
+   *  it builds no closure or option of its own, and a key its question already read files nothing (`SearchFilingsSpec`'s
    *  heap budget): only a key new to the question is filed, its entries swapped by compute. */
   def read(key: String): Unit = {
     val question = asking.get
