@@ -1120,7 +1120,6 @@ mixed	scripts/ios_release.py:run_logged	4
 mixed	scripts/js_quality_report.py:ensure_tools	6
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	6
-mixed	scripts/land_precheck.py:Precheck.lints	6
 mixed	scripts/land_precheck.py:Precheck.rebase	5
 mixed	scripts/land_precheck.py:Precheck.rules	4
 mixed	scripts/land_precheck.py:precheck	3

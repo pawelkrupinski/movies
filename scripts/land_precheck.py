@@ -204,25 +204,39 @@ class Precheck:
         self.report("rules", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
                     "" if code == 0 else text)
 
+    def plan_of(self, mode: str, names: str, env: Mapping[str, str]) -> str:
+        """What the hook's plan mode selects for the changed paths `names`."""
+        return self.runner.capture(tool_process.Command(["scripts/hooks/pre-push", mode], env, input=names,
+                                                        stderr_through=True)).stdout.strip()
+
+    def plans_of(self, modes: Sequence[str], names: str, env: Mapping[str, str]) -> str:
+        """What the hook's plan `modes` select for the changed paths `names`, together."""
+        return "".join([self.plan_of(mode, names, env) for mode in modes])
+
+    def changed_names(self, base_sha: str, head_sha: str) -> str:
+        """The paths the change touches, a line each."""
+        return self.git.out("diff", "--name-only", "--no-renames", f"{base_sha}...{head_sha}") or ""
+
+    def judged(self, step: str, code: int, text: str, since: float) -> None:
+        """An sbt step's verdict: PASS, UNCHECKED when its bound ran out or sbt never came up, else FAIL with the
+        failure's own lines."""
+        if code == 0:
+            self.report(step, "PASS", since)
+        elif code in BOUND_ENDED or sbt_never_ran(text):
+            self.report(step, "UNCHECKED", since, text)
+        else:
+            self.report(step, "FAIL", since, failure_lines(text))
+
     def ratchets(self, base_sha: str, head_sha: str) -> None:
-        """The coupling and quality ratchets alone, when the pushed paths select them, in the checkout's kept server."""
+        """The coupling and quality ratchets alone, when the pushed paths select them, in the checkout's kept sbt server."""
         since = machine.monotonic()
-        names = self.git.out("diff", "--name-only", "--no-renames", f"{base_sha}...{head_sha}") or ""
-        selected = [self.runner.capture(tool_process.Command(["scripts/hooks/pre-push", mode], self.env, input=names,
-                                                             stderr_through=True)).stdout.strip()
-                    for mode in ("--coupling-plan", "--quality-plan")]
-        if not any(selected):
+        if not self.plans_of(("--coupling-plan", "--quality-plan"), self.changed_names(base_sha, head_sha), self.env):
             return self.report("ratchets", "SKIP", since)
         env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": "sbt", "PREPUSH_RATCHETS_ONLY": "1",
                "KINOWO_GOV_CLASS": self.env.get("KINOWO_GOV_CLASS", "check")}
         code, text = self.logged("ratchets", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
                                  self.bound("PRECHECK_RATCHET_SECONDS", "180"))
-        if code == 0:
-            self.report("ratchets", "PASS", since)
-        elif code in BOUND_ENDED or sbt_never_ran(text):
-            self.report("ratchets", "UNCHECKED", since, text)
-        else:
-            self.report("ratchets", "FAIL", since, failure_lines(text))
+        self.judged("ratchets", code, text, since)
 
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
@@ -242,21 +256,14 @@ class Precheck:
         """The registry's selection for the pushed paths, in the checkout's kept sbt server."""
         since = machine.monotonic()
         env = self.with_gitops()
-        names = self.git.out("diff", "--name-only", "--no-renames", f"{base_sha}...{head_sha}") or ""
-        planned = self.runner.capture(tool_process.Command(["scripts/hooks/pre-push", "--lint-plan"], env, input=names,
-                                                           stderr_through=True))
-        if not planned.stdout.strip():
+        planned = self.plan_of("--lint-plan", self.changed_names(base_sha, head_sha), env)
+        if not planned:
             return self.report("lints", "SKIP", since)
         # a landing check's JVM to the governor, which evicts an idle kept server for it (scripts/jvm-gate)
         env["KINOWO_GOV_CLASS"] = env.get("KINOWO_GOV_CLASS", "check")
-        code, text = self.logged("lints", ["scripts/sbt-warm", lint_command(planned.stdout)], env,
+        code, text = self.logged("lints", ["scripts/sbt-warm", lint_command(planned)], env,
                                  self.bound("PRECHECK_LINT_SECONDS", "300"))
-        if code == 0:
-            self.report("lints", "PASS", since)
-        elif code in BOUND_ENDED or sbt_never_ran(text):
-            self.report("lints", "UNCHECKED", since, text)
-        else:
-            self.report("lints", "FAIL", since, failure_lines(text))
+        self.judged("lints", code, text, since)
 
     def finish(self) -> int:
         took = self.seconds(self.started)
