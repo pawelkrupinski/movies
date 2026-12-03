@@ -80,7 +80,8 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val ticks = new TickRecorder {
       def started(tick: String, interval: FiniteDuration, firstRunIn: FiniteDuration): Unit =
         events.add(s"started $tick every ${interval.toMillis}ms, first in ${firstRunIn.toMillis}ms")
-      def completed(tick: String, interval: FiniteDuration): Unit = events.add(s"completed $tick every ${interval.toMillis}ms")
+      def completed(tick: String, interval: FiniteDuration, at: Instant): Unit = events.add(s"completed $tick every ${interval.toMillis}ms")
+      def now(): Instant = clock.instant()
     }
     val runs = new AtomicInteger
     val task = new ClaimedPeriodicTask("recorded-job", () => { if (runs.incrementAndGet() == 2) throw new IllegalStateException("boom"); TickRun.Completed },

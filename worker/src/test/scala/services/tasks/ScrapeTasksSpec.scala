@@ -802,7 +802,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val queue   = new InMemoryTaskQueue
     val reaper  = ScrapeReapers(Seq(scraper), queue, new InMemoryFreshnessStore,
       runStore = NeverClaimScheduledRunStore, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    reaper.tickIfClaimed() shouldBe 0
+    reaper.tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 0
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
@@ -811,7 +811,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val queue   = new InMemoryTaskQueue
     val reaper  = ScrapeReapers(Seq(scraper), queue, new InMemoryFreshnessStore,
       runStore = new InMemoryScheduledRunStore, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    reaper.tickIfClaimed() shouldBe 1
+    reaper.tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 1
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
@@ -948,10 +948,19 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val deferred  = scala.collection.mutable.ArrayBuffer[Runnable]()
     val reaper    = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
       enqueueSpread = settings.ScrapeEnqueueSpreadSlices(3), clock = _root_.tools.SpecClock.Pinned, ticks = ticks, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"), scheduleSlice = Some((_, task) => { deferred += task; () }))
-    reaper.tickIfClaimed()
+    reaper.tickIfClaimed(_root_.tools.SpecClock.Pinned.instant())
     queue.failing = true
     tools.LogCapture.capture(classOf[ScrapeTick].getName)(deferred.foreach(_.run()))
     ticks.completedRuns shouldBe empty
+  }
+
+  it should "stamp a completed tick with the instant it was run at, not a read of its own" in {
+    val ticks  = new tools.RecordingTickRecorder
+    val at     = _root_.tools.SpecClock.Pinned.instant().plusSeconds(90)
+    val reaper = ScrapeReapers(Seq(Multikino).map(c => new StubCinemaScraper(c, movieAt(c))), new InMemoryTaskQueue, new InMemoryFreshnessStore,
+      runStore = NeverClaimScheduledRunStore, clock = _root_.tools.SpecClock.Pinned, ticks = ticks, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    reaper.tickIfClaimed(at)
+    ticks.completedAt shouldBe Seq(at)
   }
 
   it should "not complete when its waiting count is unreadable or its enqueues fail, and complete a lost claim" in {
@@ -961,13 +970,13 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     def reaper(q: TaskQueue, runStore: services.schedule.ScheduledRunStore = new InMemoryScheduledRunStore) =
       ScrapeReapers(scrapers, q, new InMemoryFreshnessStore, maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
         runStore = runStore, clock = _root_.tools.SpecClock.Pinned, ticks = ticks, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    reaper(new FailingReadTaskQueue).tickIfClaimed() shouldBe 0
-    reaper(queue).tickIfClaimed() shouldBe 0
+    reaper(new FailingReadTaskQueue).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 0
+    reaper(queue).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 0
     ticks.completedRuns shouldBe empty
-    reaper(queue, NeverClaimScheduledRunStore).tickIfClaimed() shouldBe 0
+    reaper(queue, NeverClaimScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 0
     ticks.completedRuns should have size 1   // another replica's window: a no-op, completed
     queue.failing = false
-    reaper(queue).tickIfClaimed() shouldBe 2
+    reaper(queue).tickIfClaimed(_root_.tools.SpecClock.Pinned.instant()) shouldBe 2
     ticks.completedRuns should have size 2
   }
 }

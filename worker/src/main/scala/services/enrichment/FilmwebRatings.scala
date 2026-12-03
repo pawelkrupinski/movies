@@ -43,7 +43,7 @@ final class FilmwebRatings(
    *  directors → rating). */
   def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Double]] = {
     val film = films.of(key, row)
-    (if (row.tmdbId.isEmpty && row.filmwebUrl.isEmpty) findWithoutTmdb(film) else findWithTmdbHints(film))
+    (if (FilmwebRatings.searchesWithoutTmdb(row)) findWithoutTmdb(film) else findWithTmdbHints(film))
       .map(info => Found.Whole(info.url, FilmwebPages.page(info)))
   }
 
@@ -59,10 +59,16 @@ final class FilmwebRatings(
    *  as a URL alone, and a rating-only read never fills its content -- PL "Flow" (2024) showed no original title,
    *  genres or plot, which the same page found by a title search first had stored. */
   def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
-    if (films.of(key, row).otherFilmsYear(FilmwebClient.yearInUrl(url), FilmwebPages.credit(row)))
-      PageRead.Denied(s"URL names ${FilmwebClient.yearInUrl(url).getOrElse("?")}")
-    else if (!FilmwebPages.hasSlot(row)) filmweb.detailsFor(url).fold(PageRead.Scored(None))(info => PageRead.Read(FilmwebPages.page(info)))
-    else walkRead(key, row, url)
+    urlDenial(key, row, url).fold(readUndenied(key, row, url))(PageRead.Denied(_))
+
+  /** Why the URL's own year says it is a DIFFERENT film's, when it does. */
+  private def urlDenial(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): Option[String] =
+    Option.when(films.of(key, row).otherFilmsYear(FilmwebClient.yearInUrl(url), FilmwebPages.credit(row)))(
+      s"URL names ${FilmwebClient.yearInUrl(url).getOrElse("?")}")
+
+  private def readUndenied(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
+    if (FilmwebPages.hasSlot(row)) walkRead(key, row, url)
+    else filmweb.detailsFor(url).fold(PageRead.Scored(None))(info => PageRead.Read(FilmwebPages.page(info)))
 
   /** The walk reads the rating alone, one request a row. */
   override def walkRead(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
@@ -116,4 +122,10 @@ final class FilmwebRatings(
     }
     cachedUrl.map(url => fresh.orElse(filmweb.detailsFor(url)).getOrElse(FilmwebClient.FilmwebInfo(url, filmweb.ratingFor(url))))
   }
+}
+
+object FilmwebRatings {
+  /** A row with no TMDB id and no Filmweb page yet is a film TMDB has no record of: it is searched under its stripped
+   *  cinema titles, a page taken only when it agrees with what the cinemas publish; any other row is found by its hints. */
+  def searchesWithoutTmdb(row: MovieRecord): Boolean = row.tmdbId.isEmpty && row.filmwebUrl.isEmpty
 }

@@ -1,5 +1,7 @@
 package tools
 
+import java.time.Instant
+
 import scala.concurrent.duration.FiniteDuration
 import scala.util.control.NonFatal
 
@@ -22,13 +24,13 @@ object ScheduledTick {
     try { tick; () }
     catch { case NonFatal(e) => logger.warn(s"$name tick failed: $e", e) }
 
-  /** [[logged]], and `ticks.completed(name, interval)` when the run returned rather than threw — and did not return
-   *  [[TickRun.Incomplete]]. */
+  /** [[logged]], and `ticks.completed(name, interval, at)` when the run returned rather than threw — and did not return
+   *  [[TickRun.Incomplete]]. The run carries no instant of its own, so `at` is the recorder's [[TickRecorder.now]], read once, where the run ended. */
   def recorded[A](name: String, interval: => FiniteDuration, logger: Logger, ticks: TickRecorder)(tick: => A): Unit =
     try {
       tick match {
         case TickRun.Incomplete => ()
-        case _                  => ticks.completed(name, interval)
+        case _                  => ticks.completed(name, interval, ticks.now())
       }
     }
     catch { case NonFatal(e) => logger.warn(s"$name tick failed: $e", e) }
@@ -50,26 +52,32 @@ object TickRun {
 
 /**
  * Where a periodic loop says it is alive: `started` once its schedule is armed, its first run due
- * `firstRunIn` from now; `completed` after every run that returned. `interval` is how often the
+ * `firstRunIn` from now; `completed` after every run that returned, stamped `at` (the run's one clock read, taken by the caller). `interval` is how often the
  * loop means to run, so one alert can hold every loop to a few of its OWN periods. Neither call may
  * throw.
  */
 trait TickRecorder {
   def started(tick: String, interval: FiniteDuration, firstRunIn: FiniteDuration): Unit
-  def completed(tick: String, interval: FiniteDuration): Unit
+  def completed(tick: String, interval: FiniteDuration, at: Instant): Unit
+  /** The instant a completion is stamped with when its run holds none of its own ([[ScheduledTick.recorded]], whose runs are
+   *  by-name bodies): the recorder's one clock, read once a completion. A tick that reads the clock itself passes that
+   *  instant to `completed` instead and never calls this. */
+  def now(): Instant
 }
 
 object TickRecorder {
   /** Records nothing: for a spec, a tool, or a dev-only loop no alert watches. */
   val Unrecorded: TickRecorder = new TickRecorder {
     def started(tick: String, interval: FiniteDuration, firstRunIn: FiniteDuration): Unit = ()
-    def completed(tick: String, interval: FiniteDuration): Unit = ()
+    def completed(tick: String, interval: FiniteDuration, at: Instant): Unit = ()
+    def now(): Instant = Instant.EPOCH
   }
 
   /** `ticks`' `started` only: for a schedule that merely hands its run elsewhere (an executor), whose work reports its
    *  own completion. Recorded at the hand-off, a run that hangs or fails every time would never go stale. */
   def completedByTheWork(ticks: TickRecorder): TickRecorder = new TickRecorder {
     def started(tick: String, interval: FiniteDuration, firstRunIn: FiniteDuration): Unit = ticks.started(tick, interval, firstRunIn)
-    def completed(tick: String, interval: FiniteDuration): Unit = ()
+    def completed(tick: String, interval: FiniteDuration, at: Instant): Unit = ()
+    def now(): Instant = Instant.EPOCH   // its `completed` discards the stamp: no clock to read for it
   }
 }

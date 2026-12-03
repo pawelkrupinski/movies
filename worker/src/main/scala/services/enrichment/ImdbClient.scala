@@ -133,16 +133,9 @@ class ImdbClient(http: HttpFetch) {
    *  are checked for a director overlap via `disambiguateByDirector`. */
   def findId(title: String, year: Option[Int]): Option[String] = findId(title, year, Set.empty)
 
-  def findId(title: String, year: Option[Int], directors: Set[String]): Option[String] = {
+  def findId(title: String, year: Option[Int], directors: Set[String]): Option[String] =
     if (title.trim.isEmpty) None
-    else {
-      suggestions(title).flatMap { js =>
-        bestSuggestion(js, title, year).orElse(
-          if (directors.nonEmpty) disambiguateByDirector(js, directors) else None
-        )
-      }
-    }
-  }
+    else suggestions(title).flatMap(js => bestSuggestion(js, title, year).orElse(disambiguateByDirector(js, directors)))
 
   /** The IMDb ids of the first [[ImdbClient.SuggestedMovies]] films IMDb's suggestion endpoint suggests for
    *  `title`, in IMDb's order — whatever title it DISPLAYS them under: it matches a query against a film's
@@ -192,10 +185,9 @@ class ImdbClient(http: HttpFetch) {
    *  Returns None when 0 or multiple candidates match — never guesses.
    *  Requires director data on the IMDb side; skips candidates with empty director
    *  lists so an undocumented entry doesn't accidentally match. */
-  private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[String] = {
-    val read = suggested(movieSuggestions(js)).map(id => id -> details(id))
-    ImdbClient.soleDirectorMatch(read, directors)
-  }
+  private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[String] =
+    if (directors.isEmpty) None
+    else ImdbClient.soleDirectorMatch(suggested(movieSuggestions(js)).map(id => id -> details(id)), directors)
 
   /** Parse the IMDb suggestion JSON. See `findId` for the matching rules.
    *  Public for testability — the parsing has enough corner cases (non-tt

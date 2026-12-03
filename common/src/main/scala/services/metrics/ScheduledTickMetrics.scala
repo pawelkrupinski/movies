@@ -36,13 +36,16 @@ final class ScheduledTickMetrics private (registry: PrometheusRegistry, lastSucc
     .labelNames("country", "tick")
     .register(registry)
 
+  /** `started` stamps the schedule's arming (its one clock read, `clock`'s); `completed` stamps the instant the caller read. */
   def forCountry(country: String, clock: Clock): TickRecorder = new TickRecorder {
-    def started(tick: String, every: FiniteDuration, firstRunIn: FiniteDuration): Unit = stamp(tick, every, firstRunIn)
-    def completed(tick: String, every: FiniteDuration): Unit = stamp(tick, every, scala.concurrent.duration.Duration.Zero)
+    def started(tick: String, every: FiniteDuration, firstRunIn: FiniteDuration): Unit =
+      stamp(tick, every, clock.millis() + firstRunIn.toMillis)
+    def completed(tick: String, every: FiniteDuration, at: java.time.Instant): Unit = stamp(tick, every, at.toEpochMilli)
+    def now(): java.time.Instant = clock.instant()
 
-    private def stamp(tick: String, every: FiniteDuration, ahead: FiniteDuration): Unit = {
+    private def stamp(tick: String, every: FiniteDuration, lastSuccessMillis: Long): Unit = {
       interval.labelValues(country, tick).set(every.toMillis / 1000.0)
-      lastSuccess.labelValues(country, tick).set((clock.millis() + ahead.toMillis) / 1000.0)
+      lastSuccess.labelValues(country, tick).set(lastSuccessMillis / 1000.0)
     }
   }
 }

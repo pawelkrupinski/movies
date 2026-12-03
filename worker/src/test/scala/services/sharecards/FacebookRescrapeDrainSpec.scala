@@ -63,7 +63,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     }
     /** Every worker ticks every [[TickEvery]] for `span`. */
     def run(span: FiniteDuration): Unit =
-      (1L to span.toMillis / TickEvery.toMillis).foreach { _ => drains.values.foreach(_.tick()); clock.advance(java.time.Duration.ofMillis(TickEvery.toMillis)) }
+      (1L to span.toMillis / TickEvery.toMillis).foreach { _ => drains.values.foreach(_.tick(clock.instant())); clock.advance(java.time.Duration.ofMillis(TickEvery.toMillis)) }
   }
 
   "A burst of pages across the fleet" should "be sent one request per slot, whichever country sends it" in {
@@ -82,7 +82,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.request("us", "film")
     fleet.clock.movingEachReadBy(java.time.Duration.ofSeconds(1))
     val before = fleet.clock.readCount
-    fleet.drains("us").tick()
+    fleet.drains("us").tick(fleet.clock.instant())
     fleet.graph.sent should have size 1
     fleet.clock.readCount - before shouldBe 2  // the tick's own, and the recording graph's stamp of the one request it sent
   }
@@ -104,7 +104,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 3)
     fleet.request("us", "film"); fleet.request("us", "film")
     fleet.store.waiting.map(_.key) shouldBe Seq("film|us|film")
-    fleet.drains("us").tick()                          // expanded, and the first page sent
+    fleet.drains("us").tick(fleet.clock.instant())                          // expanded, and the first page sent
     fleet.request("us", "film")                        // a later change asks again: two of its pages still wait
     fleet.run(5.minutes)
     // The page already sent goes again (it shows the older card); the two that waited go once.
@@ -205,7 +205,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 1)
     fleet.request("us", "film")
     fleet.clock.advanceSeconds(1)
-    fleet.drains("us").tick()                          // film expanded, page sent and done
+    fleet.drains("us").tick(fleet.clock.instant())                          // film expanded, page sent and done
     fleet.graph.sent.size shouldBe 1
     fleet.request("us", "other")
     val store = fleet.store
@@ -230,7 +230,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     // A tick whose film pages could not be read caught that and completed facebook-rescrape-drain all the same, so a
     // read model unreadable for hours never went stale. It is not a completed run now.
     val ticks = new _root_.tools.RecordingTickRecorder
-    def tick(): Unit = _root_.tools.ScheduledTick.recorded("facebook-rescrape-drain", TickEvery, play.api.Logger(getClass), ticks)(drain.tick())
+    def tick(): Unit = _root_.tools.ScheduledTick.recorded("facebook-rescrape-drain", TickEvery, play.api.Logger(getClass), ticks)(drain.tick(clock.instant()))
     tick()
     store.waiting.map(_.key) shouldBe Seq("film|us|film")
     graph.sent shouldBe empty
@@ -252,7 +252,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
       _ => { reads += 1; throw new IllegalStateException("read-model card unreadable") }, new InMemoryFacebookFetches, "us", ShareCardMetrics.noop, clock)
     new FacebookRescrapeQueue(store, "us").request("film", clock.instant())
     (1 to MaxAttempts + 3).foreach { attempt =>
-      drain.tick()
+      drain.tick(clock.instant())
       clock.advance(java.time.Duration.ofMillis(backoff(attempt).toMillis + Lease.toMillis))
     }
     reads shouldBe MaxAttempts
@@ -338,7 +338,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 1, usage = () => Some(AppUsage(UsageCeiling)), store = refusing)
     fleet.request("us", "film")
     (1L to (Lease + 1.minute).toMillis / TickEvery.toMillis).foreach { _ =>
-      Try(fleet.drains("us").tick()); fleet.clock.advance(java.time.Duration.ofMillis(TickEvery.toMillis))
+      Try(fleet.drains("us").tick(fleet.clock.instant())); fleet.clock.advance(java.time.Duration.ofMillis(TickEvery.toMillis))
     }
     fleet.graph.sent.size shouldBe 1
     fleet.store.waiting shouldBe empty
@@ -348,7 +348,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 4)
     fleet.request("us", "film")
     fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page("https://us.showtimes.cc/never/city1", previewed = false), T0)))
-    fleet.drains("us").tick()
+    fleet.drains("us").tick(fleet.clock.instant())
     fleet.series.rescrapesWaitingFor("us") shouldBe 4.0
   }
 }

@@ -3,6 +3,7 @@ package services.enrichment
 import scala.util.{Failure, Success}
 
 import models.{CacheKey, MovieRecord}
+import tools.ReadOutcome
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -91,5 +92,25 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
     OMDbClient.soleCorroborated(Seq(matching, candidate("tt2", Set("Other"), 2024)), Some(2024), Set("Jane Campion")) shouldBe Some("tt1")
     OMDbClient.soleCorroborated(Seq(matching, candidate("tt3", Set("Jane Campion"), 2024)), Some(2024), Set("Jane Campion")) shouldBe None
     OMDbClient.soleCorroborated(Seq(candidate("tt4", Set("Jane Campion"), 1990)), Some(2024), Set("Jane Campion")) shouldBe None
+  }
+
+  "FilmwebRatings.searchesWithoutTmdb" should "hold only for a row with neither a TMDB id nor a Filmweb page" in {
+    FilmwebRatings.searchesWithoutTmdb(MovieRecord()) shouldBe true
+    FilmwebRatings.searchesWithoutTmdb(MovieRecord(tmdbId = Some(1))) shouldBe false
+    FilmwebRatings.searchesWithoutTmdb(MovieRecord(filmwebUrl = Some("https://www.filmweb.pl/film/X-2024-1"))) shouldBe false
+  }
+
+  "ImdbSearch.dataOf" should "answer a GraphQL answer's data, and call one without it an unexpected body" in {
+    import play.api.libs.json.Json
+    ImdbSearch.dataOf(Json.obj("data" -> Json.obj("mainSearch" -> Json.obj()))) shouldBe ReadOutcome.Answered(Json.obj("mainSearch" -> Json.obj()))
+    ImdbSearch.dataOf(Json.obj("errors" -> Json.arr())) shouldBe a[ReadOutcome.Failed]
+  }
+
+  "WikidataClient.filmsAmong" should "keep the searched items whose entity is a film, in search order, at most `limit`" in {
+    import play.api.libs.json.{JsValue, Json}
+    def withImdb(id: String): JsValue = Json.obj("claims" -> Json.obj("P345" -> Json.arr(Json.obj("mainsnak" -> Json.obj("datavalue" -> Json.obj("value" -> id))))))
+    val items = Map("Q1" -> withImdb("tt1"), "Q2" -> Json.obj("claims" -> Json.obj()), "Q3" -> withImdb("tt3"), "Q4" -> withImdb("tt4"))
+    val found = Seq("Q1" -> "One", "Q2" -> "Two", "Q3" -> "Three", "Q4" -> "Four", "Q5" -> "unread")
+    WikidataClient.filmsAmong(found, items, limit = 2) shouldBe Seq("Q1" -> "One", "Q3" -> "Three")
   }
 }

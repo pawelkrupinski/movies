@@ -127,8 +127,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
     val found = Seq(language, "en").distinct.flatMap { lang =>
       entitySearch(s"$ActionBase?action=wbsearchentities&search=${quote(text)}&language=$lang&uselang=$lang&type=item&limit=15&format=json")
     }.distinctBy(_._1)
-    val items = itemsOf(found.map(_._1), Seq("claims"))
-    found.filter { case (id, _) => items.get(id).exists(isFilm) }.take(limit)
+    WikidataClient.filmsAmong(found, itemsOf(found.map(_._1), Seq("claims")), limit)
   }
 
   /** The items crediting as director (P57) the first two people an entity search in `language` finds for `name`. */
@@ -324,6 +323,10 @@ object WikidataClient {
         Option(directors).filter(_.nonEmpty), Option(countries).filter(_.nonEmpty)), crossIds)
     }
   }
+
+  /** The first `limit` of the searched `found` items (id, label) whose entity in `items` is a film ([[isFilm]]). */
+  def filmsAmong(found: Seq[(String, String)], items: collection.Map[String, JsValue], limit: Int): Seq[(String, String)] =
+    found.filter { case (id, _) => items.get(id).exists(isFilm) }.take(limit)
 
   /** A film item: one naming a film class, or stating an IMDb title or TMDB movie id — never one only a non-film class
    *  (a novel, a person, a series) names. */

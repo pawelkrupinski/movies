@@ -29,9 +29,9 @@ class ScheduledTickMetricsSpec extends AnyFlatSpec with Matchers {
     ExpositionSamples.sample(armed, Interval, Labels) shouldBe Some(60.0)
 
     clock.advance(java.time.Duration.ofMinutes(7))
-    ticks.completed("scrape-reaper", 2.minutes)
+    ticks.completed("scrape-reaper", 2.minutes, clock.instant().minusSeconds(60))
     val ran = PrometheusExposition.render(metrics.registry)
-    ExpositionSamples.sample(ran, LastSuccess, Labels) shouldBe Some(armedAt + 420)
+    ExpositionSamples.sample(ran, LastSuccess, Labels) shouldBe Some(armedAt + 360) // the instant it is told, never a read of its own
     ExpositionSamples.sample(ran, Interval, Labels) shouldBe Some(120.0) // an /admin/config flip, read afresh
   }
 }

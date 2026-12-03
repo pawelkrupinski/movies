@@ -88,15 +88,15 @@ class ScrapeReaper(
       logger.info("ScrapeReaper: freshness mirror still hydrating; holding scrape ticks (no cold re-scrape).")
     // The schedule records only that it started: the tick's work completes it ([[ScrapeTick]]).
     scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, interval.value, logger,
-      TickRecorder.completedByTheWork(ticks))(tickIfClaimed()), initialDelay.value.toMillis, interval.value.toMillis, TimeUnit.MILLISECONDS)
+      TickRecorder.completedByTheWork(ticks))(tickIfClaimed(clock.instant())), initialDelay.value.toMillis, interval.value.toMillis, TimeUnit.MILLISECONDS)
   }
 
   /** Tick only if this machine wins the current minute's occurrence claim —
    *  otherwise another machine is enqueuing this window's stale cinemas, so
    *  skip (a no-op, which completes). Returns the number enqueued (0 when the claim was lost). */
-  private[tasks] def tickIfClaimed(): Int = {
-    val key = OccurrenceKey.at("scrape", clock.millis(), interval.value, 0.seconds)
-    if (runStore.claim(key)) tick() else { scrapeTick.skipped(); 0 }
+  private[tasks] def tickIfClaimed(now: Instant): Int = {
+    val key = OccurrenceKey.at("scrape", now.toEpochMilli, interval.value, 0.seconds)
+    if (runStore.claim(key)) tick(now) else { scrapeTick.skipped(now); 0 }
   }
 
   /** One tick's work ([[ScrapeTick]]). Package-private so tests can drive it directly — bypasses the occurrence claim. */

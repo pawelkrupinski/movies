@@ -41,20 +41,20 @@ class ScrapeTick(
 ) extends Logging {
 
   /** A tick that had no work to do (another replica claimed it): reported completed. */
-  def skipped(): Unit = complete(TickRun.Completed)
+  def skipped(now: Instant): Unit = complete(TickRun.Completed, now)
 
-  /** A tick's work ended as `run`: reported when it completed. */
-  private def complete(run: TickRun): Unit =
-    if (run == TickRun.Completed) ticks.completed(ScrapeTick.Name, interval)
+  /** A tick's work ended as `run`: reported when it completed, stamped with the tick's own `now`. */
+  private def complete(run: TickRun, now: Instant): Unit =
+    if (run == TickRun.Completed) ticks.completed(ScrapeTick.Name, interval, now)
 
   /** The slices of one spread tick still to end, and whether every one ended complete: the last to end completes the
    *  tick, unless one could not enqueue. A slice dropped on shutdown never ends, and the tick never completes. */
-  private final class SpreadTick(slices: Int) {
+  private final class SpreadTick(slices: Int, now: Instant) {
     private val left       = new AtomicInteger(slices)
     private val incomplete = new AtomicBoolean(false)
     def ended(run: TickRun): Unit = {
       if (run == TickRun.Incomplete) incomplete.set(true)
-      if (left.decrementAndGet() == 0) complete(TickRun.completedWhen(!incomplete.get))
+      if (left.decrementAndGet() == 0) complete(TickRun.completedWhen(!incomplete.get), now)
     }
   }
 
@@ -64,7 +64,7 @@ class ScrapeTick(
   def run(now: Instant): Int = enqueuer.outstanding() match {
     case scala.util.Failure(exception) =>
       logger.warn(s"ScrapeReaper: waiting count unreadable (${exception.getMessage}) — admitting nothing this tick.")
-      complete(TickRun.Incomplete)
+      complete(TickRun.Incomplete, now)
       0
     case scala.util.Success(outstanding) => admit(now, outstanding)
   }
@@ -73,14 +73,14 @@ class ScrapeTick(
   private def admit(now: Instant, outstanding: Int): Int = {
     val room = admission.room(outstanding)
     if (enqueueSpread.value <= 1) enqueueAll(due.at(now), now, room, outstanding)
-    else enqueueSpreadOut(admission.admissible(due.at(now).take(admission.rampedCap(now)), room))
+    else enqueueSpreadOut(admission.admissible(due.at(now).take(admission.rampedCap(now)), room), now)
   }
 
   /** Un-spread healthy path (the default): enqueue the whole capped batch now. */
   private def enqueueAll(due: Vector[(String, String)], now: Instant, room: ScrapeAdmission.Room, outstanding: Int): Int = {
     val enqueued = enqueuer.enqueueUpTo(due, admission.rampedCap(now), room)
     if (enqueued.added > 0) logger.info(s"ScrapeReaper enqueued ${enqueued.added} stale cinema(s) ($outstanding scrape task(s) already waiting).")
-    complete(enqueued.run)
+    complete(enqueued.run, now)
     enqueued.added
   }
 
@@ -90,9 +90,9 @@ class ScrapeTick(
    *  double-enqueue. Returns only what was enqueued SYNCHRONOUSLY (slice 0),
    *  matching the un-spread contract for the first-of-batch. The tick completes when its
    *  last slice has enqueued, not when it handed the slices off ([[SpreadTick]]). */
-  private def enqueueSpreadOut(batch: Vector[(String, String)]): Int = {
+  private def enqueueSpreadOut(batch: Vector[(String, String)], now: Instant): Int = {
     val plan   = planSlices(batch, enqueueSpread.value)
-    val spread = new SpreadTick(plan.size)
+    val spread = new SpreadTick(plan.size, now)
     val enqueuedNow = plan.headOption.fold(Enqueued.Zero) { case (_, first) => enqueuer.enqueueUpTo(first, first.size, admission.unbounded) }
     plan.drop(1).foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
     spread.ended(enqueuedNow.run)

@@ -227,7 +227,7 @@ final class LookupFill(
       val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
         budget.backedOff, at)
       metrics.round(r)
-      ticks.completed(LookupFill.Tick, window.value)
+      ticks.completed(LookupFill.Tick, window.value, now)
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
         s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r

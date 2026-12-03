@@ -28,17 +28,18 @@ final class ImdbSearch(http: HttpFetch) {
 
   /** A GraphQL answer's `data` object, whatever it holds; a body that is not GraphQL's `{"data":…}` throws. */
   private def graphQlData(query: String): Option[JsObject] =
-    HttpRead.postJsonObject(http, ImdbClient.Endpoint, query) { js =>
-      (js \ "data").asOpt[JsObject] match {
-        case Some(data) => ReadOutcome.Answered(data)
-        case None       => ReadOutcome.unexpectedBody(ImdbClient.Endpoint, "no GraphQL data", js.toString)
-      }
-    }.toOptionOrThrow
+    HttpRead.postJsonObject(http, ImdbClient.Endpoint, query)(dataOf).toOptionOrThrow
 
   private def mainSearch(query: String): Option[JsObject] = graphQlData(query).filter(data => (data \ "mainSearch").asOpt[JsObject].isDefined)
 }
 
 object ImdbSearch {
+  /** A GraphQL answer's `data` object: an answer without one is an unexpected body. */
+  def dataOf(js: JsObject): ReadOutcome[JsObject] = (js \ "data").asOpt[JsObject] match {
+    case Some(data) => ReadOutcome.Answered(data)
+    case None       => ReadOutcome.unexpectedBody(ImdbClient.Endpoint, "no GraphQL data", js.toString)
+  }
+
   /** One title IMDb's own search found: its id, display title, year and IMDb's type for it ("movie", "short", …). */
   final case class SearchedTitle(id: String, title: String, year: Option[Int], titleType: String)
 

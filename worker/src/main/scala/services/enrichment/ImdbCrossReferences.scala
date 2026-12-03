@@ -23,29 +23,8 @@ final class ImdbCrossReferences(
   def rungs(query: ImdbIdQuery): Seq[() => Option[String]] = {
     val titles = query.crossReferenceTitles
     Seq(
-      // Wikidata fallback: ONE claims call cross-references via the Filmweb
-      // entity id (P5032) and yields every film-database id at once. Only fires
-      // when the filmwebUrl is a real entity page (not a search redirect) and a
-      // WikidataClient has been wired.
-      // Only the imdbId is taken. The claims also name RT and Metacritic pages, but those
-      // links belong to their rating tasks (`RottenTomatoesRatings`, `MetascoreRatings`):
-      // written here they raced a task resolving the same row, and whichever read the row
-      // first decided what was fetched — Wikidata's stale "m/1016356-pippi_longstocking"
-      // (a 404) in some PL convergence runs and not others.
-      () => for {
-        client    <- wikidata
-        url       <- query.filmwebUrl
-        filmwebId <- WikidataClient.filmwebEntityId(url)
-        ids       <- client.findIdsByFilmwebId(filmwebId)
-        imdbId    <- ids.imdbId
-      } yield imdbId,
-      // Letterboxd backstop — when the row already has a tmdbId, its Letterboxd
-      // film page echoes the imdbId (echo-checked against the queried tmdbId).
-      () => for {
-        resolver <- letterboxdIdResolver
-        tmdbId   <- query.tmdbId
-        imdbId   <- resolver.resolveImdbId(tmdbId)
-      } yield imdbId,
+      () => viaFilmwebEntity(query),
+      () => viaLetterboxd(query),
       // OMDb backstop — the English DB that covers much of the long tail TMDB's
       // IMDb cross-references miss (Indian/Malayalam/festival titles). title+year+director
       // corroborated (see OMDbClient) so a fuzzy hit can't bind a wrong film.
@@ -66,4 +45,26 @@ final class ImdbCrossReferences(
       () => cinemeta.flatMap(_.findImdbId(titles, query.year))
     )
   }
+
+  // Wikidata fallback: ONE claims call cross-references via the Filmweb
+  // entity id (P5032) and yields every film-database id at once. Only fires
+  // when the filmwebUrl is a real entity page (not a search redirect) and a
+  // WikidataClient has been wired.
+  // Only the imdbId is taken. The claims also name RT and Metacritic pages, but those
+  // links belong to their rating tasks (`RottenTomatoesRatings`, `MetascoreRatings`):
+  // written here they raced a task resolving the same row, and whichever read the row
+  // first decided what was fetched — Wikidata's stale "m/1016356-pippi_longstocking"
+  // (a 404) in some PL convergence runs and not others.
+  private def viaFilmwebEntity(query: ImdbIdQuery): Option[String] =
+    for {
+      client <- wikidata
+      id     <- query.filmwebUrl.flatMap(WikidataClient.filmwebEntityId)
+      ids    <- client.findIdsByFilmwebId(id)
+      imdbId <- ids.imdbId
+    } yield imdbId
+
+  // Letterboxd backstop — when the row already has a tmdbId, its Letterboxd
+  // film page echoes the imdbId (echo-checked against the queried tmdbId).
+  private def viaLetterboxd(query: ImdbIdQuery): Option[String] =
+    letterboxdIdResolver.zip(query.tmdbId).flatMap((resolver, tmdbId) => resolver.resolveImdbId(tmdbId))
 }

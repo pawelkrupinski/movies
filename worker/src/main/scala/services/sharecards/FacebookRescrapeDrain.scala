@@ -26,8 +26,7 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
   /** One drain tick: [[tools.TickRun.Incomplete]] when a film's pages could not be read (that film deferred or dropped,
    *  logged) — a drain whose reads fail every tick must go stale. Facebook's own answers (refused, rate-limited) are its
    *  word on a page, and the holds they bring are waits: they complete. */
-  def tick(): tools.TickRun = {
-    val now      = clock.instant()   // the tick's one read: its claims, pages and slot are judged by it
+  def tick(now: java.time.Instant): tools.TickRun = {
     val expanded = expansion.expandDue(now)
     sender.sendDue(now)
     expanded
@@ -48,14 +47,18 @@ class FacebookRescrapeDrain(expansion: RescrapeFilmExpansion, sender: RescrapePa
 
   private def schedule(s: ScheduledExecutorService): Unit = {
     ticks.started("facebook-rescrape-drain", TickEvery, TickEvery)
-    s.scheduleWithFixedDelay(() => Try(tick()) match {
-      case Success(tools.TickRun.Completed)  => ticks.completed("facebook-rescrape-drain", TickEvery)
+    s.scheduleWithFixedDelay(() => runAt(clock.instant()), TickEvery.toMillis, TickEvery.toMillis, TimeUnit.MILLISECONDS)
+    ()
+  }
+
+  /** One scheduled tick at `now`, the tick's one read: its claims, pages and slot are judged by it, and its completion is stamped with it. */
+  private def runAt(now: java.time.Instant): Unit =
+    Try(tick(now)) match {
+      case Success(tools.TickRun.Completed)  => ticks.completed("facebook-rescrape-drain", TickEvery, now)
       case Success(tools.TickRun.Incomplete) => ()   // a film's pages unreadable: logged by the tick
       case Failure(e) => failures.admit().foreach(suppressed => logger.warn(
         s"share card: re-scrape drain failed (${e.getClass.getSimpleName}: ${e.getMessage}); $suppressed more since the last report"))
-    }, TickEvery.toMillis, TickEvery.toMillis, TimeUnit.MILLISECONDS)
-    ()
-  }
+    }
 
   def stop(): Unit = scheduler.getAndSet(None).foreach(_.shutdownNow())
 }

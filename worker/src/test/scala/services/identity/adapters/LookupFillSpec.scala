@@ -195,6 +195,16 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     memory.due(gaps, started.plus(java.time.Duration.ofHours(25))) shouldBe gaps
   }
 
+  // Its completion is stamped with that same instant (`ticks.completed(.., at)`), not a read of its own by the recorder.
+  it should "stamp its completed tick with the instant its round read once" in {
+    val started = TestWiring.FixedInstant
+    val moving  = new tools.MutableClock(started).movingEachReadBy(java.time.Duration.ofDays(1))
+    val ticks   = new tools.RecordingTickRecorder
+    val service = new AnyMethodByUrlHttpFetch(url => throw new HttpStatusException(404, "GET", url, None))
+    fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Absent")), Set.empty), fillClock = moving, ticks = ticks).round()
+    ticks.completedAt shouldBe Seq(started)
+  }
+
   // A read that FAILED taught nothing about the film. One that failed without overloading (a 403, an
   // error body) was remembered like TMDB's "nothing here" and held back a day; one that overloaded
   // (a 503) was not remembered at all and asked again every round. Both now wait a short backoff.

@@ -56,15 +56,19 @@ final class RottenTomatoesRatings(
   def read(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Int] = {
     val fetched = rt.pageFor(url)
     val film    = films.of(key, row)
-    val deniedBy = fetched.flatMap { page =>
-      if (film.otherFilmsYear(page.year, page.directors)) Some(s"page names ${page.year.getOrElse("?")}")
-      // An UNDATED page is no evidence on year, and RT leaves many undated — so the year guard waved through
-      // /m/sacrifice (Umberto Lenzi's 1972 "Sacrifice!") for Romain Gavras's 2026 "Sacrifice" ("Bogaci i martwi").
-      // Its credit is not silent.
-      else if (film.deniedBy(page.directors))
-        Some(s"page credits ${page.directors.mkString(", ")}")
-      else None
-    }
-    deniedBy.fold(PageRead.Scored(fetched.flatMap(_.score)))(PageRead.Denied(_))
+    fetched.flatMap(denial(film, _)).fold(PageRead.Scored(fetched.flatMap(_.score)))(PageRead.Denied(_))
   }
+
+  /** Why `page` is a different film's: its year, else its credit. */
+  private def denial(film: RatingSiteFilms.Film, page: RottenTomatoesClient.Page): Option[String] =
+    yearDenial(film, page).orElse(creditDenial(film, page))
+
+  private def yearDenial(film: RatingSiteFilms.Film, page: RottenTomatoesClient.Page): Option[String] =
+    Option.when(film.otherFilmsYear(page.year, page.directors))(s"page names ${page.year.getOrElse("?")}")
+
+  // An UNDATED page is no evidence on year, and RT leaves many undated — so the year guard waved through
+  // /m/sacrifice (Umberto Lenzi's 1972 "Sacrifice!") for Romain Gavras's 2026 "Sacrifice" ("Bogaci i martwi").
+  // Its credit is not silent.
+  private def creditDenial(film: RatingSiteFilms.Film, page: RottenTomatoesClient.Page): Option[String] =
+    Option.when(film.deniedBy(page.directors))(s"page credits ${page.directors.mkString(", ")}")
 }
