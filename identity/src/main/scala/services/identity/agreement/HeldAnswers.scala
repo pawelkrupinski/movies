@@ -3,7 +3,7 @@ package services.identity.agreement
 import scala.annotation.tailrec
 import scala.util.control.ControlThrowable
 
-import services.identity.vocabulary.Answer
+import services.identity.vocabulary.{Answer, Question}
 
 /**
  * ONE DECISION'S ANSWERS, GATHERED IN ROUNDS BEFORE IT DECIDES (docs/design/resolver-answer-snapshot.md, stage 4b): a
@@ -47,6 +47,15 @@ object HeldAnswers {
   /** The TMDB film TMDB finds by IMDb id `imdb`. */
   final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {
     private[agreement] def readFrom(answers: AgreementSnapshot): Answer[Option[Int]] = answers.tmdbOf(imdb)
+  }
+
+  /** Has `question` been attempted: the question memory's say ([[KeySource.wasAttempted]]). */
+  final case class Attempted(question: Question) extends SourcedKey[Boolean, KeySource] {
+    def readIn(source: KeySource): Boolean = source.wasAttempted(question)
+  }
+  /** Has `question` been tried: answered, or attempted ([[KeySource.wasTried]], [[AgreementEvidence.tried]]). */
+  final case class Tried(question: Question) extends SourcedKey[Boolean, KeySource] {
+    def readIn(source: KeySource): Boolean = source.wasTried(question)
   }
 
   /** A read of `keys` before they were held: the round ends, and its orchestrator reads them, in this order. */

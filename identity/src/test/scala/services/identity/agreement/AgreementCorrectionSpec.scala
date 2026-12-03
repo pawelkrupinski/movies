@@ -54,18 +54,22 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   it should "be read afresh in a few rounds over TMDB's records and searches as keys, each read once, its receipt what it read" in {
     val pipeline = stage(takingHas, hasPoster).pipeline
-    val reading  = new CorrectionReading(pipeline.evidence, pipeline.candidates, listedOn = None)
+    val reading  = new CorrectionReading(new CorrectionKeySource(pipeline.evidence, pipeline.candidates), pipeline.evidence.hasTmdb, listedOn = None)
     val source   = new CorrectionKeySource(pipeline.evidence, pipeline.candidates)
     val rounds   = scala.collection.mutable.ArrayBuffer.empty[Seq[HeldAnswers.Key[?]]]
     val (read, holding) = HeldAnswers.rounds[HeldAnswers.SourcedKey[?, CorrectionKeySource], CorrectionKeys.Read] { keys =>
       rounds += keys
       KeySource.read(source)(keys)
-    }(reading.correctionOf(_, 1001, AgreementEvidence.Cluster("lalka", Seq(listing), 7L)))
+    }(reading.correctionOf(_, 1001, AgreementEvidence.Cluster("lalka", Seq(listing), 7L), source.families))
     read.value._1.film shouldBe Some(1002)
-    // each question read once, the records and searches each part reads together read in one round: the take's record
-    // (as the venues' and TMDB's lookups hold it), its titles' searches, the record of the film they find
+    // each question read once, the records, searches, posters and families each part reads together read in one round:
+    // the take's record (as the venues' and TMDB's lookups hold it), the venue's poster and the take's (with their
+    // freshness and the question memory's say), its titles' searches, the record of the film they find, that film's
+    // poster, then every family's verdict -- what the correction reads is all keys, none read of the apply directly
     rounds.flatten.distinct shouldBe rounds.flatten
-    rounds.map(_.size) shouldBe Seq(2, 2, 2)
+    rounds.map(_.size) shouldBe Seq(2, 6, 2, 2, 3, 5)
+    rounds(1).collect { case key: PosterKeys.PosterKey[?] => key } should contain allOf (PosterKeys.Venue(venuePoster), PosterKeys.Film(1001))
+    rounds.last.collect { case CorrectionKeySource.Verdict(_, family) => family }.toSet shouldBe takingHas.keySet
     // its receipt names exactly the lookups it read: those it held and its candidates' own
     val candidates = holding.values.collect { case films: ClusterCandidates.CandidateFilms => films.reads.keySet }.flatten.toSet
     val lookups    = holding.keySet.collect { case key: HeldLookups.NotedKey[?] => key.dependency.get }

@@ -28,17 +28,13 @@ private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdic
 
   def answered(gaps: Set[Question]): Boolean = gaps.forall(evidence.answered)
   def tried(gaps: Set[Question]): Boolean    = gaps.forall(evidence.tried)
-  def attempted(question: Question): Boolean = evidence.attempted(question)
+  def wasAttempted(question: Question): Boolean = evidence.attempted(question)
+  def wasTried(question: Question): Boolean     = evidence.tried(question)
   def newShape: Boolean                      = clusters.newCluster(digest)
   def year: Option[Long]                     = evidence.readNow(Dependency.Year)
 
   /** `family`'s verdict on the listings, with the gaps it met and what it read ([[AgreementEvidence.familyVerdict]]). */
-  def verdict(family: VoterFamily): Noted[Answer[FamilyVerdict]] = {
-    val gaps  = mutable.Set.empty[Question]
-    val reads = mutable.Map.empty[Dependency, Long]
-    val verdict = evidence.familyVerdict(listings, family, gaps, reads)
-    Noted(verdict, gaps.toSet, reads.toMap)
-  }
+  def verdict(family: VoterFamily): Noted[Answer[FamilyVerdict]] = evidence.notedVerdict(listings, family)
 
   /** Every family's verdict, in the families' order: what an inline ask reads again. */
   private def families: Noted[Seq[Answer[FamilyVerdict]]] = Noted.all(evidence.families.map(verdict))

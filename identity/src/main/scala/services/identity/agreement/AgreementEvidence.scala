@@ -95,11 +95,11 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]]): its families' verdicts
    *  over it alone, then the posters `posters` reads (its venue poster, the films its searches find) -- one unit of work,
    *  read through a snapshot of its own, never the apply's under way. */
-  def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], services.identity.vocabulary.PosterAnswers, Option[IdentityLookups]) => Unit): Set[Question] = {
+  def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], AgreementSnapshot, Option[IdentityLookups]) => Unit): Set[Question] = {
     val gaps    = mutable.Set.empty[Question]
     val alone   = snapshot()
     verdictsOf(Seq(listing), gaps, mutable.Map.empty, alone)
-    posters(listing, gaps, alone.posters, lookedIn(alone))
+    posters(listing, gaps, alone, lookedIn(alone))
     gaps.toSet
   }
 
@@ -165,6 +165,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** As the apply's [[answers]] hold it. */
   def tried(gap: Question): Boolean = tried(gap, answers)
 
+  def wasAttempted(question: Question): Boolean = attempted(question)
+  def wasTried(question: Question): Boolean     = tried(question)
+
   /** [[Agreement.settledBy]] this stage's `attempted`. */
   def settled[A](question: Question, answer: Answer[A]): Answer[A] = Agreement.settledBy(attempted)(question, answer)
 
@@ -188,6 +191,15 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  noted in `reads`, each gap in `gaps`. */
   def familyVerdict(listings: Seq[Listing], family: VoterFamily, gaps: mutable.Set[Question], reads: mutable.Map[Dependency, Long]): Answer[FamilyVerdict] =
     familyVerdicts.verdict(listings, answers.families(family), gaps, reads)
+
+  /** `family`'s verdict on `listings` ([[familyVerdict]]), with the gaps it met and what it read: what a decision's
+   *  source reads of a family's verdict key ([[ResolveKeys.Verdict]], [[CorrectionKeySource.Verdict]]). */
+  def notedVerdict(listings: Seq[Listing], family: VoterFamily): Noted[Answer[FamilyVerdict]] = {
+    val gaps  = mutable.Set.empty[Question]
+    val reads = mutable.Map.empty[Dependency, Long]
+    val verdict = familyVerdict(listings, family, gaps, reads)
+    Noted(verdict, gaps.toSet, reads.toMap)
+  }
 
   /** Every family's verdict on `listings`, in the families' order — each question read noted in `reads`, each gap in
    *  `gaps`. */

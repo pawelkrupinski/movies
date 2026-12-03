@@ -16,7 +16,7 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   def castOf(film: Int): Option[Seq[String]]        = tmdb.castOf(film).answered.flatten
   /** The listing as the model measures it, its venue's page read: what the broadcast join reads. */
   def measured(listing: Listing): MeasuredListing   = Evidence.of(listing, page(listing)).measured
-  def attempted(question: Question): Boolean        = held(ResolveKeys.Attempted(question))
+  def attempted(question: Question): Boolean        = held(HeldAnswers.Attempted(question))
   /** The house productions the `families`' searches of the `listings`' titles find ([[AgreementCandidates.productionsIn]]),
    *  `Unknown` while a question not answered on the way is not attempted yet; each gap noted in `asked`. */
   def productions(listings: Seq[Listing], families: Seq[VoterFamily], asked: mutable.Set[Question]): Answer[Seq[Film]] = {

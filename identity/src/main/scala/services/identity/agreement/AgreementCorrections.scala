@@ -17,7 +17,7 @@ private[agreement] final class AgreementCorrections(evidence: AgreementEvidence,
                                                    listedOn: Option[VoterFamily]) {
 
   /** The evidence against a take, read afresh ([[CorrectionKeys.ReadAfresh]]). */
-  private val reading = new CorrectionReading(evidence, candidates, listedOn)
+  private val reading = new CorrectionReading(new CorrectionKeySource(evidence, candidates), evidence.hasTmdb, listedOn)
 
   /** What a correction still waiting on an answer asks, by its stored id, at the digest of the take's listings it was
    *  read at: a take's posters, families' questions and finds while the backfill hashes them — none kept once its

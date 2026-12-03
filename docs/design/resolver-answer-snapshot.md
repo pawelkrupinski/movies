@@ -94,16 +94,28 @@ thread-local receipt (`AgreementEvidence.receipting`, `noted`, `notedKept`, `ven
 `VerdictSource.nodesOf`; `KeySource.read` is the one round reader of `VerdictSource` and `CorrectionKeySource`, and
 `KeySource.lookups` the one choice of lookups by `via`. Two `mixed` rows fell (`CorrectionRecords.named`,
 `FamilyCorrection.pickedFilm`; 274 -> 272), `AgreementCandidates.titledFilms` 4 -> 3, `AgreementCandidates.candidatesOf`
-(5) moved as `ClusterCandidates.read` (4), and `AgreementCandidates`' fan-out 19 -> 18. What is left, in order: (1) the correction's
-other parts -- the posters (`PosterCorrection`, `posterRead`, `posterDistances`, `filmDistances`: posters as
-`SnapshotKey`s read through `KeySource.answers`; a `PosterAnswers` over held keys would not do, as any call through that
-interface reaches the store by the measure's virtual dispatch), the programmes (`ProgrammeCorrection`, its `listedOn`
-answers as `FamilyKeys`) and the families (`FamilyCorrection.decided`, `familiesAgainst`, `pickedFilm` over
-`ResolveKeys.Verdict`-style keys) -- still read the apply's snapshot directly inside the reading's rounds (each round
-reads them again from the snapshot's memo); once they are keys too, `ReadAfresh` and `AskedInline` fold into
-`CorrectionRounds.decided` as the verdict's families did, the inline ask re-reading only the families' keys; the
-relay's `waitsOn` and the reading's `tried` read the question memory directly (a key like `ResolveKeys.Attempted`);
-(2) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
+(5) moved as `ClusterCandidates.read` (4), and `AgreementCandidates`' fan-out 19 -> 18. Its sixth step (2026-12-03): the
+correction's other parts read keys too, so a reading reads nothing of the apply but through its rounds. The posters are
+`PosterKeys` (a venue's hash, a film's, whether one was given up on or is fresh, read of the apply's answers) beside the
+question memory's say (`HeldAnswers.Attempted`, and `Tried`: answered or attempted, read of any `KeySource` -- the
+verdict's `ResolveKeys.Attempted` folded into it); `PosterKeys.hold` holds a round of posters with what reading each
+reads beside it, so the correction's posters take two rounds, not one a poster. `posterRead`, `posterDistances` and
+`filmDistances` are pure functions of `AgreementCandidates`' companion over a `PosterKeys.Held`, the record of a film
+read by a function (`recordOf`): a take's distances and the model input gate's posters are decided over their own
+snapshot's poster keys (`PosterKeys.decided`), the take's candidates and records still read through the tracked lookups
+inside those rounds. The programmes read the listings site's `FamilyKeys` (`ProgrammeCorrection`: the venues'
+programmes held in one round, the records their showings name in the next, what `VenueListings` read noted as a family's
+verdict notes it, `FamilyVerdicts.notedAs`); the families' verdicts are a key each (`CorrectionKeySource.Verdict`, read
+of `AgreementEvidence.notedVerdict`, which `VerdictSource.verdict` reads too), TMDB's finds of the IMDb ids their picks
+take `HeldAnswers.Found` (tracked among the apply's reads in `HeldLookups.fetched`, as its searches and records are); the
+relay's undated records ask the memory (`Attempted`) and its listings' venue pages are held (`CorrectionRecords.pageOf`).
+`PosterCorrection`, `ProgrammeCorrection`, `FamilyCorrection` and `RelayCorrection` are objects, functions of what a
+reading holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone. What is left, in order: (1) `ReadAfresh`
+and `AskedInline` fold into `CorrectionRounds.decided`: the reading's keys are read of `CorrectionKeySource`, a
+correction's of `CorrectionSource`, and the inline ask re-reads the whole reading (`CorrectionSource.askedInline`), so
+folding them needs the keys an inline ask can change -- the families' answers and verdicts, the memory's say -- read
+again after each of its rounds (keyed by the round, say), while the posters, TMDB's lookups and the candidates stay
+held; (2) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
 `uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
 decision's rounds -- `AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind
 `CatalogueBlind`, which would hold a page's presence a round a listing: it needs a `fetch` of its own) and

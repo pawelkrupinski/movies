@@ -118,13 +118,14 @@ private[agreement] object HeldLookups {
 
   /** A round's lookups (`keys`, among others) through TMDB fetched together ([[IdentityLookups.fetch]]: pages, then
    *  searches, then records, as a store's phases expect them -- the apply's answers then hold each, read once), and its
-   *  searches and records noted among the apply's TMDB reads (its `tmdbReads`), as reading them outside a decision tracks them: what a source
+   *  searches, records and finds of IMDb ids ([[HeldAnswers.Found]]) noted among the apply's TMDB reads (its `tmdbReads`), as reading them outside a decision tracks them: what a source
    *  does before it reads them one by one. The venues' pages are read as they are met, as the venues answer them. */
   def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = {
     val round = Round.of(keys)
     if (!round.tmdb.isEmpty) source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb)
     round.searches.foreach(source.tmdbReads.queried)
     round.records.foreach(source.tmdbReads.record)
+    keys.foreach { case HeldAnswers.Found(imdb) => source.tmdbReads.find(imdb); case _ => () }
   }
 
   /** What `read` comes to over TMDB's lookups as `held` holds them ([[HeldLookups]]) -- none while a page, search or

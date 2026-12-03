@@ -84,9 +84,14 @@ private[agreement] object FamilyVerdicts {
    *  not, so an answer filed where none was reads the verdict again as one that moved does — and among the questions
    *  `asked` when a gap, or read and stale (asked again). */
   private[agreement] def noted(answers: FamilyAnswers, question: String, digest: Long, unknown: Boolean, asked: mutable.Set[Question],
-                               reads: mutable.Map[Dependency, Long]): Unit = {
-    reads(Dependency.Answer(Question.Family(answers.family, question))) = digest
-    if (unknown || !answers.fresh(question)) asked += Question.Family(answers.family, question)
+                               reads: mutable.Map[Dependency, Long]): Unit =
+    notedAs(answers.family, question, digest, unknown || !answers.fresh(question), asked, reads)
+
+  /** [[noted]], of `family`'s answer to `question`: among the questions `asked` where `asking` (a gap, or read and stale). */
+  private[agreement] def notedAs(family: VoterFamily, question: String, digest: Long, asking: Boolean, asked: mutable.Set[Question],
+                                 reads: mutable.Map[Dependency, Long]): Unit = {
+    reads(Dependency.Answer(Question.Family(family, question))) = digest
+    if (asking) asked += Question.Family(family, question)
   }
 
   /** How many applies a verdict no apply used is kept for. */

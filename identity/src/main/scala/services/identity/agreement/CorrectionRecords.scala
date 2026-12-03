@@ -3,7 +3,7 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, Dependency}
+import services.identity.vocabulary.{Answer, Dependency, Question}
 
 /** TMDB's records and searches as one reading of a model take's correction reads them ([[CorrectionReading]]): each kind
  *  of evidence against the take — the relay, the posters, the families — names its films by TMDB id, and reads their
@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Answer, Dependency}
  *  ([[HeldLookups]]; TMDB's none where the stage reads no TMDB, `readsTmdb`), the candidates a key of the correction's
  *  reading ([[CorrectionKeySource.Candidates]]) -- each noted in `receipt` as reading it afresh notes it. Whether a read met
  *  an answer not given yet ([[blind]]): the correction that met one is read again rather than kept. */
-private[agreement] final class CorrectionRecords(held: HeldAnswers, readsTmdb: Boolean, receipt: mutable.Map[Dependency, Long]) {
+private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmdb: Boolean, receipt: mutable.Map[Dependency, Long]) {
   private val venues = new HeldLookups(held, Dependency.Via.Venues, receipt)
   /** TMDB's lookups as the reading holds them: none where the stage reads no TMDB. */
   val tmdb: Option[HeldLookups] = Option.when(readsTmdb)(new HeldLookups(held, Dependency.Via.Tmdb, receipt))
@@ -39,6 +39,31 @@ private[agreement] final class CorrectionRecords(held: HeldAnswers, readsTmdb: B
     hold(Seq(id))
     venues.film(id).answered.flatten.orElse(tmdb.flatMap(_.film(id).answered.flatten))
   }
+
+  /** TMDB's record of `id` as TMDB's lookups hold it alone: none where the stage reads no TMDB. */
+  def tmdbRecord(id: Int): Option[Film] = tmdb.flatMap(_.record(id).answered.flatten)
+
+  /** `listing`'s venue page as the venues' lookups hold it, in no receipt -- all of `listings`' held in one round. */
+  def pageOf(listings: Seq[Listing])(listing: Listing): Option[services.identity.vocabulary.DetailFacts] = {
+    held.hold(listings.map(HeldLookups.Page(Dependency.Via.Venues, _)))
+    held(HeldLookups.Page(Dependency.Via.Venues, listing)).answered.flatten
+  }
+
+  /** Has `question` been attempted: the question memory's say ([[HeldAnswers.Attempted]]). */
+  def attempted(question: Question): Boolean = held(HeldAnswers.Attempted(question))
+  /** Has each of `questions` been tried ([[HeldAnswers.Tried]]), all read in one round? */
+  def allTried(questions: Iterable[Question]): Boolean = {
+    held.hold(questions.map(HeldAnswers.Tried(_)))
+    questions.forall(question => held(HeldAnswers.Tried(question)))
+  }
+
+  /** The TMDB film a family's record names: its TMDB id, else the film TMDB finds by its IMDb id
+   *  ([[HeldAnswers.Found]]) -- `Unknown` while that find is not answered yet, the IMDb id then noted in `finding`;
+   *  `Failed` once it was attempted and not answered ([[Agreement.tmdbFound]]). */
+  def tmdbFilmOf(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
+    tmdbId.fold(imdb.fold[Answer[Option[Int]]](Answer.Known(None)) { id =>
+      Agreement.tmdbFound(found => held(HeldAnswers.Found(found)), id, finding, attempted)
+    })(film => Answer.Known(Some(film)))
 
   /** TMDB's record of `id` ([[record]]) — one not answered yet met [[blind]]. */
   def named(id: Int): Option[Film] = {

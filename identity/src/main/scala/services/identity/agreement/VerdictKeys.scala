@@ -68,8 +68,4 @@ private[agreement] object ResolveKeys {
   case object Nodes extends VerdictKey[Noted[Option[Seq[services.identity.IdentityResolver.NodeEvidence]]]] {
     def readFrom(source: VerdictSource): Noted[Option[Seq[services.identity.IdentityResolver.NodeEvidence]]] = source.nodes
   }
-  /** Has `question` been attempted ([[AgreementEvidence.attempted]]): the question memory's say. */
-  final case class Attempted(question: Question) extends VerdictKey[Boolean] {
-    def readFrom(source: VerdictSource): Boolean = source.attempted(question)
-  }
 }

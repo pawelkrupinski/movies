@@ -5,7 +5,7 @@ import scala.collection.mutable
 import services.identity.IdentityLookups
 import services.identity.measures.MeasuredListing
 import services.identity.measures.{Evidence, FallbackIds, Listing, ListingShape, PosterEvidence}
-import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, PosterAnswers, PosterHash, PosterQuestion, Question, VoterFamily}
+import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, PosterHash, PosterQuestion, Question, VoterFamily}
 
 /** The TMDB films a cluster's own evidence reaches, as the stage's takes and corrections read them: its candidates, its
  *  titles' searches and picks, the venue posters' distances to them, and the records and productions the broadcast
@@ -34,20 +34,6 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def broadcastOf(listings: Seq[Listing], records: Seq[(Int, services.identity.measures.Film)], asked: mutable.Set[Question],
                                      undated: Int => Boolean): Either[Seq[Int], Option[Broadcast.Taken]] =
     Broadcast.take(listings, measured, records, () => productionsOf(listings, asked, receipt = None))(undated)
-
-  /** The broadcast join of a relay a MODEL take is corrected by ([[RelayCorrection]]) over the `records` its evidence
-   *  reaches: no film database's productions read, a record of the billed work stored with its year alone read again
-   *  ([[undatedOf]], through `tmdb`) before the day decides — what it waits on noted in `asked`; none while TMDB is not read. */
-  private[agreement] def relayTakeOf(listings: Seq[Listing], records: Seq[(Int, services.identity.measures.Film)],
-                                     asked: mutable.Set[Question], tmdb: Option[IdentityLookups]): Option[Broadcast.Taken] =
-    tmdb.flatMap(lookups => Broadcast.take(listings, measured, records)(undatedOf(lookups)).left.map(asked ++= _.map(Question.Record(_))).toOption.flatten)
-
-  /** Why a relay's take of `taken` is not the production its venues screen ([[Broadcast.superseded]]), its listings
-   *  measured as they bill it, no venue page read; `others`, the other records its titles find, read only once the rest
-   *  holds. */
-  private[agreement] def supersededBy(listings: Seq[Listing], taken: services.identity.measures.Film,
-                                      others: => Seq[(Int, services.identity.measures.Film)]): Option[String] =
-    Broadcast.superseded(listings, listing => Evidence.of(listing, None).measured, taken, others)
 
   /** The candidates of a relay whose listings link a listings site's catalogue entry as their page, read as the venues
    *  bill them — the entry's facts left out: Flicks links an encore to an old season's page, whose year denies the
@@ -80,65 +66,38 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  dating none: one read, never a loop. */
   private[agreement] def waitsOn(film: Int): Boolean = !evidence.attempted(Question.Record(film))
 
-  /** `answer`, `hashes`' to the poster `question`, the question noted in `asked` while it is `Unknown` or stale: a stale
-   *  answer is read, and asked again; one attempted and not answered is read as `absent` ([[settled]], then
-   *  [[Answer.failedAs]]). */
-  private[agreement] def posterRead[A](question: PosterQuestion, answer: Answer[A], absent: => A, hashes: PosterAnswers,
-                            asked: mutable.Set[Question]): Answer[A] = {
-    if (answer == Answer.Unknown || !hashes.fresh(question)) asked += Question.Poster(question)
-    settled(Question.Poster(question), answer).failedAs(absent)
-  }
-
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]], [[AgreementEvidence.questionsOf]]):
    *  its families' over it alone, then its posters ([[postersOf]]). */
   private[agreement] def questionsOf(listing: Listing): Set[Question] = evidence.questionsOf(listing, postersOf)
 
   /** The posters `listing` ALONE leads the stage to ask while they are not hashed, noted in `asked`: its venue poster,
-   *  then those of the films its own searches find ([[AgreementPipeline.questionsOf]]). None of the films while a search
-   *  is unanswered: the search is a question already, and the posters its answer leads to are asked once it is
-   *  (ModelInputGate's askLedTo); the id and digest key only the cluster's cache, unread. */
-  private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question], hashes: PosterAnswers, tmdb: Option[IdentityLookups]): Unit =
-    posterDistances(tmdb)("", 0L, Seq(listing), Seq(listing).filter(PosterEvidence.shows), also = None, asked,
-      candidates = (_, _, alone) => tmdb.flatMap(searchedFilms(alone, _)).getOrElse(Nil), hashes = hashes)
+   *  then those of the films its own searches find ([[AgreementPipeline.questionsOf]]), as `alone` holds them. None of
+   *  the films while a search is unanswered: the search is a question already, and the posters its answer leads to are
+   *  asked once it is (ModelInputGate's askLedTo); the id and digest key only the cluster's cache, unread. */
+  private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question], alone: AgreementSnapshot, tmdb: Option[IdentityLookups]): Unit =
+    asked ++= PosterKeys.decided(alone, evidence.attempted) { posters =>
+      val asking = mutable.Set.empty[Question]
+      AgreementCandidates.posterDistances(evidence.hasTmdb, recordIn(tmdb), posters)("", 0L, Seq(listing), Seq(listing).filter(PosterEvidence.shows),
+        also = None, asking, candidates = (_, _, alone) => tmdb.flatMap(searchedFilms(alone, _)).getOrElse(Nil))
+      asking
+    }
 
   /** The nearest each of the cluster's candidates (and `also`, the film the families agree on) comes to each of its
-   *  venue posters — none where no listing shows one; `Unknown`, each poster not hashed yet noted in `asked`, while one
-   *  is not. A candidate numbering another edition than a listing showing a poster is not compared
-   *  ([[PosterEvidence.editionsApart]]), its record read through `tmdb`. */
+   *  venue posters ([[AgreementCandidates.posterDistances]]), the posters read in rounds of their own as the apply's
+   *  answers hold them ([[PosterKeys.decided]]), the candidates' records through TMDB's lookups as the apply reads them. */
   private[agreement] def lookedPosterDistances(id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing], also: Option[Int],
-                              asked: mutable.Set[Question], hashes: PosterAnswers): Answer[Seq[Map[Int, Option[Int]]]] =
-    posterDistances(looked)(id, digest, listings, showing, also, asked, candidatesOf, hashes)
-
-  /** [[lookedPosterDistances]], the candidates' records read through `tmdb` and the candidates `candidates` names. */
-  private[agreement] def posterDistances(tmdb: Option[IdentityLookups])(id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing],
-                              also: Option[Int], asked: mutable.Set[Question], candidates: (String, Long, Seq[Listing]) => Seq[Int],
-                              hashes: PosterAnswers): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val urls = PosterEvidence.urlsShown(showing)
-    if (urls.isEmpty || !evidence.hasTmdb) Answer.Known(Nil)
-    else {
-      val venue = urls.map(url => url -> posterRead(PosterQuestion.Venue(url), hashes.venue(url), None, hashes, asked))
-      if (venue.exists(_._2 == Answer.Unknown)) Answer.Unknown
-      else {
-        val shown: Seq[PosterHash] = venue.flatMap(_._2.answered.flatten)
-        if (shown.isEmpty) Answer.Known(Nil)
-        else filmDistances(id, digest, listings, showing, also, shown, asked, candidates, hashes, tmdb)
-      }
+                              asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = {
+    val (distances, asking) = PosterKeys.decided(evidence.answers, evidence.attempted) { posters =>
+      val asking = mutable.Set.empty[Question]
+      (AgreementCandidates.posterDistances(evidence.hasTmdb, recordIn(looked), posters)(id, digest, listings, showing, also, asking, candidatesOf), asking)
     }
+    asked ++= asking
+    distances
   }
 
-  /** The nearest each candidate of the cluster (and `also`) comes to each venue poster `shown` — a candidate numbering
-   *  another edition than a listing showing a poster left out; `Unknown`, each poster not hashed yet noted in `asked`,
-   *  while one is not. */
-  private def filmDistances(id: String, digest: Long, listings: Seq[Listing], shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash],
-                            asked: mutable.Set[Question], candidates: (String, Long, Seq[Listing]) => Seq[Int],
-                            hashes: PosterAnswers, tmdb: Option[IdentityLookups]): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val showing = shows.filter(_.poster.isDefined)
-    def apart(film: Int) = tmdb.flatMap(_.film(film).answered.flatten).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
-    val films  = (candidates(id, digest, listings).filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
-    val filmHashes = films.map(film => film -> posterRead(PosterQuestion.Film(film), hashes.film(film), Nil, hashes, asked))
-    if (filmHashes.exists(_._2 == Answer.Unknown)) Answer.Unknown
-    else Answer.Known(shown.map(poster => filmHashes.map { case (film, answer) => film -> PosterEvidence.nearest(Seq(poster), answer.answered.getOrElse(Nil)) }.toMap))
-  }
+  /** A TMDB record as `tmdb` reads it, none without TMDB. */
+  private def recordIn(tmdb: Option[IdentityLookups]): Int => Option[services.identity.measures.Film] =
+    film => tmdb.flatMap(_.film(film).answered.flatten)
 
   /** The TMDB films the listings' own evidence reaches, none denied and no fallback id — None while a search they ask
    *  has no answer. */
@@ -164,6 +123,51 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
 }
 
 private[agreement] object AgreementCandidates {
+  /** `answer`, `posters`' to the poster `question`, the question noted in `asked` while it is `Unknown` or stale: a
+   *  stale answer is read, and asked again; one attempted and not answered is read as `absent` (the settle rule, then
+   *  [[Answer.failedAs]]). */
+  def posterRead[A](question: PosterQuestion, answer: Answer[A], absent: => A, posters: PosterKeys.Held, asked: mutable.Set[Question]): Answer[A] = {
+    if (answer == Answer.Unknown || !posters.fresh(question)) asked += Question.Poster(question)
+    posters.settled(Question.Poster(question), answer).failedAs(absent)
+  }
+
+  /** The nearest each of the cluster's candidates (named by `candidates`) and `also`, the film the families agree on,
+   *  comes to each of its venue posters -- none where no listing shows one, or there is no TMDB (`hasTmdb`); `Unknown`,
+   *  each poster not hashed yet noted in `asked`, while one is not. Read over the `posters` a decision holds, each round
+   *  of them held at once ([[PosterKeys.hold]]). A candidate numbering another edition than a listing showing a poster is
+   *  not compared ([[PosterEvidence.editionsApart]]), its record read by `recordOf`. */
+  def posterDistances(hasTmdb: Boolean, recordOf: Int => Option[services.identity.measures.Film], posters: PosterKeys.Held)(
+      id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing], also: Option[Int], asked: mutable.Set[Question],
+      candidates: (String, Long, Seq[Listing]) => Seq[Int]): Answer[Seq[Map[Int, Option[Int]]]] = {
+    val urls = PosterEvidence.urlsShown(showing)
+    if (urls.isEmpty || !hasTmdb) Answer.Known(Nil)
+    else {
+      PosterKeys.hold(posters, urls.map(PosterQuestion.Venue(_)))
+      val venue = urls.map(url => url -> posterRead(PosterQuestion.Venue(url), posters.venue(url), None, posters, asked))
+      if (venue.exists(_._2 == Answer.Unknown)) Answer.Unknown
+      else {
+        val shown: Seq[PosterHash] = venue.flatMap(_._2.answered.flatten)
+        if (shown.isEmpty) Answer.Known(Nil)
+        else filmDistances(id, digest, listings, showing, also, shown, asked, candidates, posters, recordOf)
+      }
+    }
+  }
+
+  /** The nearest each candidate of the cluster `id` (at `digest`) and `also` come to each venue poster `shown`
+   *  -- a candidate numbering another edition than a listing showing a poster left out; `Unknown`, each poster not hashed
+   *  yet noted in `asked`, while one is not. */
+  private def filmDistances(id: String, digest: Long, listings: Seq[Listing], shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash],
+                            asked: mutable.Set[Question], candidates: (String, Long, Seq[Listing]) => Seq[Int], posters: PosterKeys.Held,
+                            recordOf: Int => Option[services.identity.measures.Film]): Answer[Seq[Map[Int, Option[Int]]]] = {
+    val showing = shows.filter(_.poster.isDefined)
+    def apart(film: Int) = recordOf(film).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
+    val films  = (candidates(id, digest, listings).filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
+    PosterKeys.hold(posters, films.map(PosterQuestion.Film(_)))
+    val filmHashes = films.map(film => film -> posterRead(PosterQuestion.Film(film), posters.film(film), Nil, posters, asked))
+    if (filmHashes.exists(_._2 == Answer.Unknown)) Answer.Unknown
+    else Answer.Known(shown.map(poster => filmHashes.map { case (film, answer) => film -> PosterEvidence.nearest(Seq(poster), answer.answered.getOrElse(Nil)) }.toMap))
+  }
+
   /** The TMDB films the `listings`' own title searches find through `lookups` ([[titleQueries]]) — the candidates a
    *  poster may name against a model take, read off the answers the model already holds without scoring them again: a
    *  resolver pass per take cost a cold projection 10 GB of allocation over the five corpora (2026-10-06). None while

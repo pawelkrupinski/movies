@@ -53,8 +53,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
     takeWaits -= id
     // the venue posters' distances to the cluster's candidates and to the film the families agree on, read through the
     // apply's memo, as a correction's are: each poster decoded once an apply, not once a take
-    val distances: AgreementTakes.Distances = also => candidates.lookedPosterDistances(id, digest, listings, showing, also, asking,
-      hashes = evidence.posters)
+    val distances: AgreementTakes.Distances = also => candidates.lookedPosterDistances(id, digest, listings, showing, also, asking)
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
     val took = verdict.fold(decision)(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pieceOf(v), pass))
     pass.asked ++= asking

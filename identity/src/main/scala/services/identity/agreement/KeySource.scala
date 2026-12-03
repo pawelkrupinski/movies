@@ -1,7 +1,7 @@
 package services.identity.agreement
 
 import services.identity.IdentityLookups
-import services.identity.vocabulary.Dependency
+import services.identity.vocabulary.{Dependency, Question}
 
 /** What a decision's source reads the keys shared by every decision of the stage of ([[HeldAnswers.SourcedKey]]): the
  *  apply's answers ([[HeldAnswers.SnapshotKey]]), the venues' pages ([[FamilyResolveKeys.PageKey]]), and TMDB's and the
@@ -10,6 +10,10 @@ private[agreement] trait KeySource {
   def answers: AgreementSnapshot
   def venues: IdentityLookups
   def tmdbReads: TmdbReadTracking
+  /** Has `question` been attempted ([[AgreementEvidence.attempted]]): the question memory's say. */
+  def wasAttempted(question: Question): Boolean
+  /** Has `question` been tried: answered, or attempted ([[AgreementEvidence.tried]], as the apply's answers hold it). */
+  def wasTried(question: Question): Boolean
   /** The lookups `via` names: TMDB's as the apply's answers hold them, or the venues'. */
   final def lookups(via: Dependency.Via): IdentityLookups =
     if (via == Dependency.Via.Tmdb) answers.tmdb.getOrElse(venues) else venues
