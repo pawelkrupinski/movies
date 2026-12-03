@@ -23,7 +23,7 @@ import services.identity.vocabulary.{Answer, CatalogueId, Question, ScreeningDay
 class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   private val clock = new MutableClock(Instant.parse("2026-10-04T00:00:00Z"))
   private def world() = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
-  private def newMemory() = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+  private def newMemory() = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
 
   /** A family answering every title, or failing every ask with `failure`. */
   private final class Answering(val family: VoterFamily, failure: Option[Throwable] = None) extends FamilySource {
@@ -43,8 +43,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val open  = Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Family(VoterFamily.RottenTomatoes, "record|klondike_2022"),
       Question.Find("tt16315948"))
     val asked = newMemory()
-    AgreementQuestions.enqueue(queue, open, asked, clock)
-    AgreementQuestions.enqueue(queue, open, asked, clock)
+    AgreementQuestions.enqueue(queue, open, asked, clock.instant())
+    AgreementQuestions.enqueue(queue, open, asked, clock.instant())
     queue.monitor().counts.values.sum shouldBe 3
   }
 
@@ -53,15 +53,15 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     // and held the listing for hours (prod, 2026-11-06)
     val queue    = new InMemoryTaskQueue
     val klondike = Set[Question](Question.Family(VoterFamily.Imdb, "title|Klondike"))
-    AgreementQuestions.enqueue(queue, klondike, newMemory(), clock)
+    AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant())
-    AgreementQuestions.enqueue(queue, klondike, newMemory(), clock, claimAhead = scala.concurrent.duration.Duration.Zero)
+    AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant(), claimAhead = scala.concurrent.duration.Duration.Zero)
     queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   it should "be claimed after every other task, one enqueued after them included" in {
     val queue = new InMemoryTaskQueue
-    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock)
+    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant().plusSeconds(60))
     queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
     queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
@@ -153,17 +153,39 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val handler = asker(store, Map(VoterFamily.Metacritic -> metacritic), memory = remembered)
     handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
     handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Skipped                      // inside its wait: not asked
-    AgreementQuestions.enqueue(queue, Set(dune), remembered, clock)
+    AgreementQuestions.enqueue(queue, Set(dune), remembered, clock.instant())
     queue.monitor().counts.values.sum shouldBe 0                                                      // nor queued
     asked.get shouldBe 1
     remembered.outcome(dune).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some("www.metacritic.com"))
     clock.advanceMillis(QuestionPolicies.FirstFailureWait.toMillis + 1)
-    AgreementQuestions.enqueue(queue, Set(dune), remembered, clock)
+    AgreementQuestions.enqueue(queue, Set(dune), remembered, clock.instant())
     queue.monitor().counts.values.sum shouldBe 1
     fails = false
     handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
     store.answers(VoterFamily.Metacritic).titled("Dune").answered.map(_.size) shouldBe Some(1)
     remembered.outcome(dune) shouldBe Some(QuestionMemory.Outcome.Answered)
+  }
+
+  // Read once (CLAUDE.md): a task is one unit of work, its due check and the marker of its failure one instant. With a clock
+  // moving a day on every read, a task reading twice would mark the failure a day after it checked the wait.
+  it should "read the clock once a task: the wait it checks and the failure it marks are one instant" in {
+    val started = clock.instant()
+    val moving  = new MutableClock(started).movingEachReadBy(java.time.Duration.ofDays(1))
+    val dune    = Question.Family(VoterFamily.Metacritic, "title|Dune")
+    val failing = new FamilySource {
+      val family: VoterFamily = VoterFamily.Metacritic
+      def titled(text: String): Seq[SourceHit]     = throw new HttpStatusException(503, "GET", "https://www.metacritic.com/search/x", None)
+      def directedBy(name: String): Seq[SourceHit] = Nil
+      def record(id: String): Option[SourceRecord] = None
+    }
+    val memory  = newMemory()
+    val handler = AgreementAskers.over(world(), moving)(sources = Map(VoterFamily.Metacritic -> failing), memory = memory)
+    val before  = moving.readCount
+    handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
+    moving.readCount - before shouldBe 1
+    val expected = newMemory()
+    expected.failed(Seq(dune), started, Some("www.metacritic.com"))
+    memory.outcome(dune) shouldBe expected.outcome(dune)
   }
 
   "the agreement's questions" should "report each enqueue's result and each question's outcome" in {
@@ -174,8 +196,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
       def asked(family: String, outcome: String): Unit   = { outcomes += family -> outcome; () }
     }
     val queue = new InMemoryTaskQueue
-    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Find("tt1")), newMemory(), clock, metrics)
-    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock, metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Find("tt1")), newMemory(), clock.instant(), metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant(), metrics)
     enqueues.toSeq shouldBe Seq("imdb" -> true, "tmdb-find" -> true, "imdb" -> false)
     val store = world()
     val handler = asker(store, Map(VoterFamily.Imdb -> new Answering(VoterFamily.Imdb),
@@ -207,8 +229,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
       def enqueued(family: String, added: Boolean): Unit = { enqueues += family -> added; () }
       def asked(family: String, outcome: String): Unit   = { enqueues += family -> (outcome == AgreementQuestionMetrics.Answered); () }
     }
-    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock, metrics)
-    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock, metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
     queue.monitor().counts.values.sum shouldBe 1
     val task = queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant()).get
     val reread = scala.collection.mutable.Buffer.empty[Int]; val projections = new AtomicInteger

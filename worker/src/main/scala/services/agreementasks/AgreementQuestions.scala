@@ -1,7 +1,7 @@
 package services.agreementasks
 
 import services.tmdb.{FamilyAnswerStore, QuestionMemory}
-import java.time.Clock
+import java.time.Instant
 
 import services.identity.*
 import services.identity.vocabulary.VoterFamily
@@ -33,19 +33,19 @@ object AgreementQuestions {
    *  [[TaskType.AskQuestion]] task — one question each, catalogue ids a batch each ([[tasks]]) — its ids its payload and,
    *  after `agreement|`, its dedup key: one already queued is not queued again. Claimed after every other task
    *  ([[Behind]]; a listing the model's input gate holds asks its own at `claimAhead` 0, [[AgreementReadiness]]) and counted under the question's label ([[labelOf]]). What the enqueues came to: how many tasks
-   *  were added, and how many the queue could not answer. */
-  def enqueue(queue: TaskQueue, questions: Set[Question], memory: QuestionMemory, clock: Clock,
+   *  were added, and how many the queue could not answer. `now` is the caller's one read of the clock for the enqueue. */
+  def enqueue(queue: TaskQueue, questions: Set[Question], memory: QuestionMemory, now: Instant,
               metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent,
               claimAhead: scala.concurrent.duration.FiniteDuration = -Behind): Enqueued =
-    tasks(memory.due(questions.filter(_.kind.system == QuestionSystem.Agreement))).foldLeft(Enqueued.Zero) { (sum, asked) =>
+    tasks(memory.due(questions.filter(_.kind.system == QuestionSystem.Agreement), now)).foldLeft(Enqueued.Zero) { (sum, asked) =>
       val payload = payloadOf(asked)
       val key     = s"agreement|${payload(QuestionsKey)}"
-      val queued  = queue.enqueue(TaskType.AskQuestion, key, payload, submittedAt = clock.instant(), claimAhead = claimAhead)
+      val queued  = queue.enqueue(TaskType.AskQuestion, key, payload, submittedAt = now, claimAhead = claimAhead)
       // an ask ahead of the agreement's own, its question already queued behind them: the queued task moved up to this
       // ask's place -- else it kept its place 7 days behind, and a listing the model's input gate held on it waited for an
       // idle queue (prod, 2026-11-06: held 1.6-2.8 h)
       if (queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)
-        queue.raise(key, clock.instant().minusMillis(claimAhead.toMillis))
+        queue.raise(key, now.minusMillis(claimAhead.toMillis))
       val result  = Enqueued.of(queued)
       metrics.enqueued(labelOf(asked.head), result.added > 0)
       sum + result

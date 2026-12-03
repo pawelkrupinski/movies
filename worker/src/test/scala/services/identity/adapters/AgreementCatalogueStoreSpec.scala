@@ -90,9 +90,9 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val queue = new InMemoryTaskQueue
     val questions = (1 to AgreementCatalogueQuestions.Batch + 1).map(i => CatalogueQuestion.Id(CatalogueId("webedia", i.toString))).toSet[CatalogueQuestion] +
       CatalogueQuestion.Id(CatalogueId("letterboxd", "x")) + CatalogueQuestion.Page(empire)
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
-    AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock)
-    AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock.instant())
+    AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock.instant())
     queue.monitor().counts.values.sum shouldBe 4
   }
 

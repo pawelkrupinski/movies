@@ -30,7 +30,7 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  * its backoff it is not asked live again — the model reads it as the gap it is, and the paced fill asks
  * it when it is due. A newly scraped film's questions, never asked, are asked at once.
  */
-final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, asks: LiveAsks = LiveAsks.Always)
+final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, clock: java.time.Clock, asks: LiveAsks = LiveAsks.Always)
     extends ForwardingIdentityLookups(stored) {
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
     storedFirst(Question.Candidate(query), stored.candidates(query), live.candidates(query))
@@ -55,13 +55,14 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, a
    *  against the host its read went to ([[LiveAsks.LiveRead.failedHost]]: an IMDb suggestion's is IMDb's), whose recovery releases it. */
   private def storedFirst[A](question: Question, fromStore: => Answer[A], asked: => Answer[A]): Answer[A] =
     unlessGivenUp(question, fromStore.orElse {
-      if (!asks.due(question)) Answer.Unknown
+      val now = clock.instant() // the one instant of this question's due check and of what it leaves in the memory
+      if (!asks.due(question, now)) Answer.Unknown
       else {
         val live   = LiveAsks.read(asked)
         val answer = fromStore.orElse(live.answer)
         if (!answer.isAnswered) {
           val failed = live.failed
-          asks.unanswered(question, failed, if (failed) live.failedHost else None)
+          asks.unanswered(question, failed, if (failed) live.failedHost else None, now)
         }
         answer
       }
@@ -76,11 +77,11 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, a
 
 /** Which of the model's gaps it asks live, and what it remembers of those left unanswered. */
 trait LiveAsks {
-  /** Is `question` asked live now — never asked, or past its backoff? */
-  def due(question: Question): Boolean
+  /** Is `question` asked live at `now` — never asked, or past its backoff? */
+  def due(question: Question, now: java.time.Instant): Boolean
   /** `question` was asked live and left unanswered: a durable non-answer, or a read that `failed` — against `host`, when
    *  known. */
-  def unanswered(question: Question, failed: Boolean, host: Option[String]): Unit
+  def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit
   /** Has `question` been asked and given up on: its last asks failed its kind's give-up count in a row? Never for one
    *  never attempted. */
   def givenUp(question: Question): Boolean
@@ -90,16 +91,16 @@ object LiveAsks {
 
   /** Every gap asked live, nothing remembered: what the model did before step 3, and a replay's lookups. */
   val Always: LiveAsks = new LiveAsks {
-    def due(question: Question): Boolean                       = true
-    def unanswered(question: Question, failed: Boolean, host: Option[String]): Unit = ()
+    def due(question: Question, now: java.time.Instant): Boolean                       = true
+    def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit = ()
     def givenUp(question: Question): Boolean = false
   }
 
   /** The one memory ([[QuestionMemory]]): one backoff for a gap, whoever asked it. */
   def remembered(memory: QuestionMemory): LiveAsks = new LiveAsks {
-    def due(question: Question): Boolean = memory.due(Set(question)).nonEmpty
-    def unanswered(question: Question, failed: Boolean, host: Option[String]): Unit =
-      if (failed) { memory.failed(Seq(question), host); () } else memory.unanswered(Seq(question))
+    def due(question: Question, now: java.time.Instant): Boolean = memory.due(Set(question), now).nonEmpty
+    def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit =
+      if (failed) { memory.failed(Seq(question), now, host); () } else memory.unanswered(Seq(question), now)
     def givenUp(question: Question): Boolean = memory.failedPastGiveUp(question)
   }
 

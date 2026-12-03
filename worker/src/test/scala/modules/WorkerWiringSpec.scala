@@ -674,11 +674,11 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     // the host's; a server error would count once for the page)
     tools.RetryingHttpFetch.Attempts should be >= services.tmdb.QuestionMemory.MinOutageReads
     a[java.net.http.HttpTimeoutException] should be thrownBy wiring.enrichmentFetch.get(s"https://$host/lalka")
-    wiring.identityQuestionMemory.failed(Seq(question), Some(host))
-    wiring.identityQuestionMemory.due(Set[Question](question)) shouldBe empty
+    wiring.identityQuestionMemory.failed(Seq(question), wiring.clock.instant(), Some(host))
+    wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe empty
     down = false
     wiring.enrichmentFetch.get(s"https://$host/lalka") shouldBe "{}"
-    wiring.identityQuestionMemory.due(Set[Question](question)) shouldBe Set(question)
+    wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe Set(question)
     wiring.stop()
   }
 }

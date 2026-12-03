@@ -101,7 +101,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   lazy val identityRenewals: services.tmdb.QuestionRenewals =
     new services.tmdb.QuestionRenewals(identityTmdbStore, identityTmdbLayer.backend, country.language.toLanguageTag,
       questions = () => identityModel.peek(WorkerWiring.IdentityModelPeek).fold(Seq.empty[(Set[services.identity.vocabulary.CandidateQuery], Boolean)])(_.questions),
-      liveKeys = () => identityModel.peek(WorkerWiring.IdentityModelPeek).map(_ => identityReads.trackedKeys), clock)
+      liveKeys = () => identityModel.peek(WorkerWiring.IdentityModelPeek).map(_ => identityReads.trackedKeys))
   // The model is the country's identity: the intake's accepted listings, answered from the model's
   // store and asked live on a gap (`cutoverLookups`).
   lazy val identityModel: services.identitymodel.IdentityModelService = {
@@ -165,14 +165,14 @@ trait IdentityModelWiring { self: WorkerWiring =>
   def cutoverLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.identity.IdentityLookups = {
     val counted = new services.lookupfill.LiveAsks.Counted(identityLookupFetch)
     new services.lookupfill.StoredFirstLookups(storedLookups(reads),
-      new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil),
+      new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil), clock,
       services.lookupfill.LiveAsks.remembered(identityQuestionMemory))
   }
 
   /** What was asked and left unanswered, and when it is due again: one memory for the fill, the model's live asks and
    *  the agreement's questions ([[services.tmdb.QuestionMemory]]). */
   lazy val identityQuestionMemory: services.tmdb.QuestionMemory =
-    new services.tmdb.QuestionMemory(identityTmdbDocuments, country.language.toLanguageTag, clock)
+    new services.tmdb.QuestionMemory(identityTmdbDocuments, country.language.toLanguageTag)
 
   /** `venue_pages`: every venue detail page read, written once by page (`VenuePageReader`). */
   lazy val venuePageStore: services.venuepages.VenuePageStore =
@@ -225,7 +225,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       questions   = () => identityModel.peek(WorkerWiring.IdentityModelPeek).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
       chain       = new services.lookupfill.LookupFillChain(tmdbClientOver, enrichmentFetch, identityTmdbNormalizer, lookupFillTurns),
       ledger      = new services.lookupfill.LookupFillLedger(identityQuestionMemory, identityTmdbNormalizer.recordAbsent),
-      renewals    = () => identityRenewals.due(),
+      renewals    = identityRenewals.due,
       rate        = configuration.identityLookupFillRate(WorkerWiring.DefaultLookupFillRate),
       window      = identityLookupFillInterval,
       metrics     = workerMetrics.identityLookupFill.lookupsForCountry(country.code),

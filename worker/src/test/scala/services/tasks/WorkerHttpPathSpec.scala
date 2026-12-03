@@ -57,8 +57,8 @@ class WorkerHttpPathSpec extends AnyFlatSpec with Matchers {
     val normalized = new TmdbNormalizer(store)
     new LookupFill(() => gaps, new LookupFillChain(wire.tmdbOver, wire.fetch, normalized, tools.Turns.Unpaced), IdentityLookupFillRate(600),
       IdentityLookupFillInterval(30.minutes), _ => (), DaemonExecutors.directExecutor(),
-      () => refreshes.map(services.identity.vocabulary.Question.Candidate(_)),
-      new LookupFillLedger(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock), normalized.recordAbsent), clock,
+      _ => refreshes.map(services.identity.vocabulary.Question.Candidate(_)),
+      new LookupFillLedger(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"), normalized.recordAbsent), clock,
       tools.TickRecorder.Unrecorded)
   }
 
@@ -100,7 +100,7 @@ class WorkerHttpPathSpec extends AnyFlatSpec with Matchers {
   "The identity model's stored-first lookups" should "ask what the store lacks on the `live` path" in {
     val wire = new Wire
     val live = new TmdbIdentityLookups(wire.tmdb, new ImdbClient(wire.fetch), Nil)
-    new StoredFirstLookups(UnansweredTmdbLookups, live).candidates(CandidateQuery.Title("Take-up film"))
+    new StoredFirstLookups(UnansweredTmdbLookups, live, clock).candidates(CandidateQuery.Title("Take-up film"))
     wire.paths shouldBe Set(HttpPath.Live)
   }
 

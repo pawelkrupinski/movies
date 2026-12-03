@@ -26,7 +26,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
   }
   private val hit = SourceHit("tt16315948", "Klondike", None, Some(2022))
   private def asks(store: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], pool: java.util.concurrent.ExecutorService,
-                   filed: () => Unit = () => (), memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", SpecClock.Pinned),
+                   filed: () => Unit = () => (), memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"),
                    stopwatch: _root_.tools.Stopwatch = _root_.tools.SpecStopwatch.Frozen,
                    metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) =
     new InlineFamilyAsks(AgreementAskers.over(store, SpecClock.Pinned)(sources = sources, filed = filed, memory = memory), pool, stopwatch, metrics)
@@ -94,7 +94,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
 
   it should "remember a failed ask, as the queue's asker does, and not ask it inline again inside its wait" in {
     val store  = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", SpecClock.Pinned)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val pool   = Executors.newFixedThreadPool(1)
     val asked  = new AtomicInteger()
     val klondike = Question.Family(VoterFamily.Imdb, "title|Klondike")
@@ -103,7 +103,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
     down(Set(klondike), 5.seconds)
     down(Set(klondike), 5.seconds)
     store.wanted(FamilyAnswerStore.questionId(VoterFamily.Imdb, "title|Klondike")) shouldBe true
-    (asked.get, memory.due(Set[Question](klondike))) shouldBe ((1, Set.empty))
+    (asked.get, memory.due(Set[Question](klondike), SpecClock.Pinned.instant())) shouldBe ((1, Set.empty))
     pool.shutdown()
   }
 }

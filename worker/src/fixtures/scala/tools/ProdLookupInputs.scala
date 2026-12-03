@@ -61,8 +61,8 @@ object ProdLookupInputs {
               country: Country, clock: Clock, reads: ObservationReads = ObservationReads.Untracked): IdentityLookups = {
     val language = country.language.toLanguageTag
     val details  = new VenueDetailLookups(VenuePageDetails.of(enrichers, new VenuePageIndex(CapturedVenuePages.store(pages)), ObservationReads.Untracked))
-    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, reads), live,
-      LiveAsks.remembered(new QuestionMemory(docs, language, clock)))
+    new StoredFirstLookups(new StoredTmdbLookups(new TmdbStore(docs, clock), language, details, reads), live, clock,
+      LiveAsks.remembered(new QuestionMemory(docs, language)))
   }
 
   /** What prod's model reads of `database` (prod's country database, read-only) to resolve `byCinema` and the listings

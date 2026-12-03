@@ -28,10 +28,10 @@ object AgreementAskers {
       mapping: CatalogueMapping = _ => unasked("catalogue id"),
       pages: CatalogueLinkReader = new CatalogueLinkReader(Nil),
       filed: () => Unit = () => (),
-      memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock),
+      memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"),
       metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent): AgreementAsker =
     new AgreementAsker(families, sources, find, reread, new AgreementPosterQuestions(posters, hashing),
-      new AgreementCatalogueQuestions(catalogue, mapping, pages), filed, memory, metrics)
+      new AgreementCatalogueQuestions(catalogue, mapping, pages), filed, memory, clock, metrics)
 
   /** The task asking `questions`, as [[AgreementQuestions.enqueue]] queues it, on its `attempts`th attempt. */
   def task(questions: Question*)(attempts: Int = 1): Task = {

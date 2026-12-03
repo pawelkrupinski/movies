@@ -25,12 +25,10 @@ final class TaskDispatch(handlers: Seq[TaskHandler], settlement: TaskSettlement,
 
   // `Try` lets an InterruptedException through (it is not NonFatal): the stop's interrupt reaching a handler
   // lands in `run`, and its task is handed back rather than left leased.
-  private def runHandler(task: Task, workerId: String, stopping: => Boolean): PollResult = byType.get(task.taskType) match {
-    case None => settlement.noHandler(task, workerId)
-    case Some(h) =>
-      val handled = stopwatch.timed(Try(tools.HttpPath.within(TaskDispatch.httpPathOf(task.taskType))(h.handle(task))))
-      settlement.settle(task, workerId, handled.value, handled.millis, stopping)
-  }
+  private def runHandler(task: Task, workerId: String, stopping: => Boolean): PollResult =
+    settlement.settle(task, workerId,
+      byType.get(task.taskType).map(h => stopwatch.timed(Try(tools.HttpPath.within(TaskDispatch.httpPathOf(task.taskType))(h.handle(task))))),
+      stopping)
 }
 
 object TaskDispatch {

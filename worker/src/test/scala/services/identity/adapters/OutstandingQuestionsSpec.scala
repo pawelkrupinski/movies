@@ -20,15 +20,15 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
 
   "the outstanding questions" should "be the open ones never attempted, and those failed past their retry, asked again" in {
     val clock  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
-    memory.answered(Seq(answered)); memory.unanswered(Seq(absent)); memory.failed(Seq(failed))
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    memory.answered(Seq(answered), clock.instant()); memory.unanswered(Seq(absent), clock.instant()); memory.failed(Seq(failed), clock.instant())
     var open  = Set[Question](lost, answered, absent, failed, Question.FilmRecord(7))   // a model question is not the reaper's
     val asked = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
-    val reaper = new OutstandingQuestions(() => open, memory, q => { asked += q; services.tasks.Enqueued(1, 0) }, clock)
+    val reaper = new OutstandingQuestions(() => open, memory, (q, _) => { asked += q; services.tasks.Enqueued(1, 0) }, clock)
     reaper.reask().outstanding shouldBe 1
     asked.toSeq shouldBe Seq(Set(lost))                       // the failed find still inside its 5-minute wait
     clock.advance(Duration.ofMinutes(5))
-    reaper.outstanding() shouldBe Set(lost, failed)           // past its retry: asked again too
+    reaper.outstanding(clock.instant()) shouldBe Set(lost, failed)           // past its retry: asked again too
     open = Set.empty
     asked.clear()
     reaper.reask().outstanding shouldBe 0                                 // a quiet tick asks nothing
@@ -37,12 +37,12 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
 
   it should "queue again a question whose task was lost, and one still queued not twice" in {
     val clock  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     var queue  = new services.tasks.InMemoryTaskQueue
-    val reaper = new OutstandingQuestions(() => Set(lost), memory, AgreementQuestions.enqueue(queue, _, memory, clock), clock)
+    val reaper = new OutstandingQuestions(() => Set(lost), memory, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), clock)
     def queued() = Iterator.continually(queue.claim("w", scala.concurrent.duration.Duration(1, "minute"), clock.instant())).takeWhile(_.isDefined)
       .flatten.toSeq.flatMap(AgreementQuestions.questionsOf)
-    AgreementQuestions.enqueue(queue, Set(lost), memory, clock)
+    AgreementQuestions.enqueue(queue, Set(lost), memory, clock.instant())
     reaper.reask()
     queued() shouldBe Seq(lost)                               // still queued: not queued twice
     queue = new services.tasks.InMemoryTaskQueue              // the queue wiped, its task lost: nothing attempted — asked again
@@ -54,9 +54,9 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
   // (EnqueueResult.Failed) completed the tick, and the question held its cluster with no alert to say so.
   it should "say a re-ask whose enqueue failed did not complete" in {
     val clock  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val queue  = new services.tasks.FailingEnqueueTaskQueue
-    val reaper = new OutstandingQuestions(() => Set(lost), memory, AgreementQuestions.enqueue(queue, _, memory, clock), clock)
+    val reaper = new OutstandingQuestions(() => Set(lost), memory, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), clock)
     reaper.reask() shouldBe OutstandingQuestions.Reasked(1, services.tasks.Enqueued(added = 0, failed = 1))
     reaper.reask().enqueued.run shouldBe tools.TickRun.Incomplete
     queue.failing = false

@@ -335,7 +335,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = { asked.incrementAndGet(); schamoni(w); w.lookups.candidates(q) }
       def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
     }
-    val lookups = new StoredFirstLookups(w.lookups, live)
+    val lookups = new StoredFirstLookups(w.lookups, live, w.clock)
     lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
     lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
     asked.get shouldBe 1
@@ -410,7 +410,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  take-up decided on raw popularity and its first drain on the bucket, so every boot resolved twice, on two inputs. */
   "a gap the model asks live" should "be answered as the store holds what that ask filed" in {
     val w       = new World
-    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4))
+    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4), w.clock)
     lookups.candidates(CandidateQuery.Title("Lalka")).answered.map(_.map(_.popularity)) shouldBe
       Some(Seq(PopularityBucket.rounded(12.4), PopularityBucket.rounded(3.5)))
   }
@@ -429,7 +429,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     var model  = Option.empty[IncrementalResolver]
     val service = new IdentityModelService(
       () => { val m = new IncrementalResolver(new TrackedLookups(new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4)), reads, Some(java.util.concurrent.Executors.newFixedThreadPool(2))),
+        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock), reads, Some(java.util.concurrent.Executors.newFixedThreadPool(2))),
         titles, IdentityCalibration.resolver); model = Some(m); m },
       reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
     w.store.onChanged(service.filed)   // as WorkerWiring wires the model
@@ -571,7 +571,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val recorded = FixtureFile.resource("fixtures/tmdb/movie_1703624_met_samson_pl.json")
     w.store.filmPartial(met, TmdbStore.Partial.Local, minimalOf(recorded).as[play.api.libs.json.JsObject] + ("release_date" -> play.api.libs.json.JsString("2026")))
     w.store.filmPartial(met, TmdbStore.Partial.English, minimalOf(s"""{"id":$met,"title":"The Metropolitan Opera 2026/27: Samson et Dalila","release_date":"2026-12-05","alternative_titles":{"titles":[]}}"""))
-    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4))
+    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4), w.clock)
     lookups.releaseDay(met) shouldBe Answer.Unknown
     w.store.filmPartial(met, TmdbStore.Partial.Local, minimalOf(recorded))
     lookups.releaseDay(met) shouldBe w.lookups.releaseDay(met)

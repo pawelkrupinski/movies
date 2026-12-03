@@ -6,6 +6,7 @@ import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
 import services.tasks.WorkerTaskMetrics.Outcome
+import tools.Stopwatch
 
 /**
  * What a task the pool ran comes to on the queue, from what its handler answered: completed (Done,
@@ -27,16 +28,10 @@ final class TaskSettlement(
 ) extends Logging {
   import TaskWorker.PollResult
 
-  /** Settle `task`, which `workerId` ran in `millis` to `outcome`; `stopping` when the pool is shutting down. */
-  def settle(task: Task, workerId: String, outcome: Try[HandlerOutcome], millis: Long, stopping: Boolean): PollResult =
-    carryOut(task, workerId, TaskSettlement.decide(task, outcome, stopping, maxAttempts, clock.instant()), millis)
-
-  /** No handler wired here (e.g. mid-deploy) — return it, held off for `NoHandlerBackoff`, so a node
-   *  that has the handler can take it rather than tombstoning unfinished work. Never claimable at
-   *  once: as the oldest waiting row it would be every claim's next, and starve the queue. */
-  def noHandler(task: Task, workerId: String): PollResult =
-    carryOut(task, workerId, TaskSettlement.Settled.Release(Some(s"no handler for ${task.taskType.name}"),
-      Some(clock.instant().plusMillis(TaskWorker.NoHandlerBackoff.toMillis)), refundAttempt = true, Outcome.NoHandler), 0L)
+  /** Settle `task`, which `workerId` ran to `handled` (its outcome and how long it took; none when no handler is wired
+   *  here, [[TaskSettlement.noHandler]]); `stopping` when the pool is shutting down. The clock is read once, for either. */
+  def settle(task: Task, workerId: String, handled: Option[Stopwatch.Timed[Try[HandlerOutcome]]], stopping: Boolean): PollResult =
+    carryOut(task, workerId, TaskSettlement.decided(task, handled.map(_.value), stopping, maxAttempts, clock.instant()), handled.fold(0L)(_.millis))
 
   /** A task its worker stopped holding: back to waiting, claimable at once, the attempt `claim` charged given back. */
   def handBack(task: Task, workerId: String, handleMillis: Long): PollResult =
@@ -68,6 +63,17 @@ final class TaskSettlement(
 
 object TaskSettlement {
   import HandlerOutcome._
+
+  /** What a task comes to: [[decide]] on what its handler did, or [[noHandler]] when none is wired here (`handled` none). */
+  def decided(task: Task, handled: Option[Try[HandlerOutcome]], stopping: Boolean, maxAttempts: TaskWorker.MaxAttempts, now: Instant): Settled =
+    handled.fold[Settled](noHandler(task, now))(decide(task, _, stopping, maxAttempts, now))
+
+  /** No handler wired here (e.g. mid-deploy) — return it, held off for `NoHandlerBackoff`, so a node
+   *  that has the handler can take it rather than tombstoning unfinished work. Never claimable at
+   *  once: as the oldest waiting row it would be every claim's next, and starve the queue. */
+  def noHandler(task: Task, now: Instant): Settled.Release =
+    Settled.Release(Some(s"no handler for ${task.taskType.name}"), Some(now.plusMillis(TaskWorker.NoHandlerBackoff.toMillis)),
+      refundAttempt = true, Outcome.NoHandler)
 
   /** What a task comes to on the queue: completed, or released back to waiting; `outcome` is the observer's, `warnings`
    *  the lines logged for it. */

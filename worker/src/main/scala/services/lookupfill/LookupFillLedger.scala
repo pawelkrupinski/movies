@@ -1,5 +1,7 @@
 package services.lookupfill
 
+import java.time.Instant
+
 import services.agreementasks.AgreementQuestions
 import services.tmdb.{QuestionMemory, QuestionPolicies}
 import play.api.Logging
@@ -12,8 +14,9 @@ import services.identity.vocabulary.{Answer, AnswersChanged, Question}
  *  record absent, as a 404 is (`TmdbNormalizer.recordAbsent`): one whose reads keep failing while its host answers
  *  others. */
 final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) extends Logging {
-  /** Of the questions the identity model found unanswered, and the records it lacks, the ones due to be asked. */
-  def due(gaps: AnswersChanged): AnswersChanged = memory.due(gaps)
+  /** Of the questions the identity model found unanswered, and the records it lacks, the ones due to be asked at `now`
+   *  (the round's one read of the clock, as in [[remember]] and [[roundEnded]]). */
+  def due(gaps: AnswersChanged, now: Instant): AnswersChanged = memory.due(gaps, now)
 
   /** What one ask of the round over `budget` came to, and the host a failed read went to. Asked and still unanswered —
    *  not deferred for want of budget — is remembered: a durable non-answer is asked again a day later, one whose read
@@ -31,13 +34,13 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
 
   /** What the round's asks came to, into the question memory: the unanswered remembered, a run of failures ended by an
    *  answer, each failure marked against its host -- and a record whose reads keep failing filed absent. */
-  def remember(outcomes: Seq[(Question, (LookupFill.Asked, Option[String]))], budget: LookupFillBudget): Unit = {
+  def remember(outcomes: Seq[(Question, (LookupFill.Asked, Option[String]))], budget: LookupFillBudget, now: Instant): Unit = {
     val round = LookupFillLedger.Round.of(outcomes)
-    memory.unanswered(round.unanswered)
+    memory.unanswered(round.unanswered, now)
     // an answer ends a run of failures: else a record that failed seven rounds, then answered, was given up on at its
     // next failed read a month on (QuestionPolicies.RecordGiveUpFailures counts failures IN A ROW)
-    memory.answered(LookupFillLedger.failing(memory.outcomes(round.answered)))
-    val failures = round.failedByHost.toSeq.flatMap((host, failed) => LookupFillLedger.counted(host, memory.failed(failed, host)))
+    memory.answered(LookupFillLedger.failing(memory.outcomes(round.answered)), now)
+    val failures = round.failedByHost.toSeq.flatMap((host, failed) => LookupFillLedger.counted(host, memory.failed(failed, now, host)))
     LookupFillLedger.givenUp(failures, budget.hosts).foreach { case (id, times) =>
       logger.warn(s"identity lookup fill: film $id's record failed $times reads in a row; filed absent")
       fileAbsent(id)
@@ -45,8 +48,8 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
   }
 
   /** Each host's round over `budget`, on its own: one host down says nothing of another's health. */
-  def roundEnded(budget: LookupFillBudget): Unit =
-    budget.hosts.foreach { case (host, (answered, failed, deferred)) => memory.roundEnded(answered, failed, deferred, host) }
+  def roundEnded(budget: LookupFillBudget, now: Instant): Unit =
+    budget.hosts.foreach { case (host, (answered, failed, deferred)) => memory.roundEnded(answered, failed, deferred, now, host) }
 }
 
 object LookupFillLedger {

@@ -24,7 +24,7 @@ import services.identity.measures.PosterEvidence
  *  the queue. */
 class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private def asker(store: PosterAnswerStore, hashing: PosterHashing, filed: () => Unit = () => (),
-                    memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)) =
+                    memory: QuestionMemory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")) =
     AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)(posters = store, hashing = hashing, filed = filed,
       memory = memory)
   private def venueTask(attempts: Int = 1) = AgreementAskers.task(Question.Poster(PosterQuestion.Venue(patria)))(attempts)
@@ -170,9 +170,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   "a poster to hash" should "go on the queue once, however often the stage meets it" in {
     val queue = new InMemoryTaskQueue
     val posters = Set[PosterQuestion](PosterQuestion.Venue(patria), PosterQuestion.Film(95269))
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
-    AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock)
-    AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
+    AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
     queue.monitor().counts.values.sum shouldBe 2
   }
 
@@ -212,7 +212,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // a failed read taken for data, the poster evidence for Binti, Fritzi and the rest gone with it
   it should "be filed as unread when the origin refuses it, asked again a week on, and asked again minutes on when the failure may pass" in {
     val store  = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val task   = venueTask()
     asker(store, hashing(new Recorded(Some(PosterFailure.Timeout))), memory = memory).handle(task) shouldBe HandlerOutcome.Done
     store.venue(patria) shouldBe Answer.Unknown
@@ -243,7 +243,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // times and more, and the correction waiting on one never decided
   it should "be given up on once its fetch has failed the policy's attempts in a row, filed as unread and remembered so" in {
     val store    = new PosterAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock)
-    val memory   = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory   = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val download = new Recorded(Some(PosterFailure.Timeout))
     val timeouts = asker(store, hashing(download), memory = memory)
     // each failure waited out before the next ask: one asked inside its wait is not asked
@@ -254,10 +254,10 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     (store.venue(patria), store.unread(PosterQuestion.Venue(patria))) shouldBe ((Answer.Known(None), true))
     // hashed again sooner than a read poster: the host may answer again
     store.wanted(PosterQuestion.Venue(patria)) shouldBe false
-    memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria)))) shouldBe empty
+    memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria))), clock.instant()) shouldBe empty
     clock.advanceSeconds(QuestionPolicies.PosterUnreadAge.toSeconds + 1)
     store.wanted(PosterQuestion.Venue(patria)) shouldBe true
-    memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria)))) should not be empty
+    memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria))), clock.instant()) should not be empty
   }
   // A turned-away ask (its host's breaker open, or the fleet's pace refusing it) counted as a failed attempt: a flapping
   // poster host, HostRecovery releasing the wait each time its breaker closed, spent the poster's eight attempts in
@@ -269,18 +269,18 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val store    = new PosterAnswerStore(new FamilyAnswerStore(docs, clock), clock)
     val question = Question.Poster(PosterQuestion.Venue(patria))
     val blocked  = new PosterDownload { def fetch(url: String) = throw new tools.CircuitOpenException("kinopatria.com", 60000L) }
-    val memory   = new QuestionMemory(docs, "pl-PL", clock)
+    val memory   = new QuestionMemory(docs, "pl-PL")
     val flapping = asker(store, hashing(blocked), memory = memory)
     (1 to 3 * QuestionPolicies.PosterGiveUpAttempts).foreach { _ =>
       flapping.handle(venueTask()) shouldBe HandlerOutcome.Done
-      memory.recovered("kinopatria.com")   // its breaker closes: HostRecovery releases the wait at once
+      memory.recovered("kinopatria.com", clock.instant())   // its breaker closes: HostRecovery releases the wait at once
       clock.advanceSeconds(60)
     }
     store.venue(patria) shouldBe Answer.Unknown
     memory.givenUp(question) shouldBe false
     // killed (no shutdown hook); a new worker over the same stores, the host still blocked a day after the first turn-away
     clock.advanceSeconds(QuestionPolicies.TurnAwayGiveUp.toSeconds - 24 * 60)
-    val restarted = new QuestionMemory(docs, "pl-PL", clock)
+    val restarted = new QuestionMemory(docs, "pl-PL")
     asker(store, hashing(blocked), memory = restarted).handle(venueTask()) shouldBe HandlerOutcome.Done
     (store.venue(patria), store.unread(PosterQuestion.Venue(patria))) shouldBe ((Answer.Known(None), true))
     restarted.givenUp(question) shouldBe true

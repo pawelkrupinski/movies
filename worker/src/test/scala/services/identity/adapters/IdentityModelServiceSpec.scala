@@ -876,12 +876,12 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
    *  memory's record of each ask, a poster a question until it is filed (hashed, or known gone), and the queue -- which
    *  queues only what is past the wait a failed ask left it ([[AgreementQuestions.enqueue]]) -- recorded. */
   private final class PosterAsks(clock: java.time.Clock) {
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     var filed  = Set.empty[String]
     val queued = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val readiness = new AgreementReadiness(
       listing => listing.poster.filterNot(filed).map(url => Question.Poster(PosterQuestion.Venue(url))).toSet,
-      memory.admits, questions => { val due = memory.due(questions); if (due.nonEmpty) queued += due }, retrying = memory.attempted)
+      memory.admits, questions => { val due = memory.due(questions, clock.instant()); if (due.nonEmpty) queued += due }, retrying = memory.attempted)
   }
 
   /** `world` gating on [[PosterAsks]], its clock movable, and Multikino's "Lalka" taken in with no poster, then re-published
@@ -912,7 +912,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val (world, service, asks, clock) = republishedWithPoster(poster)
     multikinoPoster(service) shouldBe None                                       // held on the poster
     asks.queued.toSeq shouldBe Seq(Set(venuePoster(poster)))
-    asks.memory.failed(Seq(venuePoster(poster)))                                 // its fetch failed (a 5xx, a timeout)
+    asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant())                                 // its fetch failed (a 5xx, a timeout)
     service.drain()
     multikinoPoster(service) shouldBe None                                       // still held: the version it holds stands
     world.pendingStore.read().map(_.key) shouldBe Seq(service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.key)
@@ -923,7 +923,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     // its backoff over: asked again -- at each drain until the retry's outcome is filed (a woken drain may run one more)
     asks.queued.size should be >= 2
     asks.queued.toSet shouldBe Set(Set(venuePoster(poster)))
-    asks.filed = Set(poster); asks.memory.answered(Seq(venuePoster(poster)))     // the retry hashed it
+    asks.filed = Set(poster); asks.memory.answered(Seq(venuePoster(poster)), world.clock.instant())     // the retry hashed it
     service.drain()
     multikinoPoster(service) shouldBe Some(poster)                               // taken in on the filing
     world.pendingStore.read() shouldBe empty
@@ -941,10 +941,10 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val poster = "https://example.org/first-poster.jpg"
     world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)).copy(posterUrl = Some(poster))))
     service.drain()
-    asks.memory.failed(Seq(venuePoster(poster)))
+    asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant())
     service.drain()
     world.pendingStore.read().map(_.key.rawTitle) shouldBe Seq("Lalka")          // held, shown on its own at most
-    asks.filed = Set(poster); asks.memory.answered(Seq(venuePoster(poster)))
+    asks.filed = Set(poster); asks.memory.answered(Seq(venuePoster(poster)), world.clock.instant())
     service.drain()
     world.pendingStore.read() shouldBe empty
     multikinoPoster(service) shouldBe Some(poster)
@@ -953,7 +953,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   it should "take a listing held on a poster that keeps failing in at the bound, and count it" in {
     val poster = "https://example.org/flaky.jpg"
     val (world, service, asks, clock) = republishedWithPoster(poster)
-    asks.memory.failed(Seq(venuePoster(poster)))
+    asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant())
     service.drain()
     multikinoPoster(service) shouldBe None
     clock.advance(ModelInputGate.MaxHold.plusSeconds(1))
@@ -969,9 +969,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       val (world, service, asks, _) = republishedWithPoster(poster)
       outcome match {
         // its link fetches nothing (a 404), the origin refused it, no decoder reads it: answered, filed with no hash
-        case "filed unread" => asks.memory.answered(Seq(venuePoster(poster)))
+        case "filed unread" => asks.memory.answered(Seq(venuePoster(poster)), world.clock.instant())
         // failed its give-up count in a row
-        case _ => (1 to QuestionPolicies.PosterGiveUpAttempts).foreach(_ => asks.memory.failed(Seq(venuePoster(poster))))
+        case _ => (1 to QuestionPolicies.PosterGiveUpAttempts).foreach(_ => asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant()))
       }
       service.drain()
       multikinoPoster(service) shouldBe Some(poster)

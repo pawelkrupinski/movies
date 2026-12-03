@@ -182,7 +182,7 @@ final class LookupFill(
   window:      => settings.IdentityLookupFillInterval,
   metrics:     LookupFillMetrics,
   executor:    ExecutorService,
-  renewals:    () => Seq[Question],
+  renewals:    java.time.Instant => Seq[Question],
   // What the fill keeps of its questions: which gaps are due, and what each round's asks came to.
   ledger:      LookupFillLedger,
   clock:       java.time.Clock,
@@ -216,13 +216,13 @@ final class LookupFill(
       // Exactly the questions the identity model found unanswered, and the records it lacks — never
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
-      val asked = ledger.due(questions())
+      val asked = ledger.due(questions(), now)
       val outcomes = tools.HttpPath.within(tools.HttpPath.Fill)(
         asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
           asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id))))
-      ledger.remember(outcomes, budget)
-      renew(lookups, client, budget)
-      ledger.roundEnded(budget)
+      ledger.remember(outcomes, budget, now)
+      renew(lookups, client, budget, now)
+      ledger.roundEnded(budget, now)
       current = Some(if (budget.paceOverloaded) at.halved else IdentityLookupFillRate((at.perMinute * 2).min(rate.perMinute)))
       val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
         budget.backedOff, at)
@@ -235,8 +235,8 @@ final class LookupFill(
   }
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
-  private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget): Unit =
-    tools.HttpPath.within(tools.HttpPath.Refresh)(renewals().iterator.takeWhile(_ => budget.remaining > 0).foreach {
+  private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget, now: java.time.Instant): Unit =
+    tools.HttpPath.within(tools.HttpPath.Refresh)(renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
       case Question.Candidate(query) => lookups.candidates(query)
       case Question.FilmRecord(id)   => try client.filmAnswers(id) catch { case NonFatal(_) => () }
       case Question.Person(id)       => try client.personDirectorCredits(id) catch { case NonFatal(_) => () }

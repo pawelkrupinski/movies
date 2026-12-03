@@ -23,7 +23,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  move its answers' version as the TMDB store files them, whoever asked: the agreement's asker or the model's fill. */
   lazy val agreementStage: services.identity.agreement.AgreementStage = {
     val stage = newAgreementStage(agreementVerdicts, clock,
-      ask = questions => { enqueueAgreementQuestions(questions); () },
+      ask = questions => { enqueueAgreementQuestions(questions, clock.instant()); () },
       metrics = {
         // the stage's series, and its previous takes standing beside the input gate's held listings: one bound, one alert
         val stage = workerMetrics.identityAgreement.stage(country.code); val standing = workerMetrics.identityModel.standing(country.code)
@@ -49,14 +49,14 @@ trait AgreementWiring { self: WorkerWiring =>
       file = familyAnswerStore.fileSearch, workerMetrics.identityAgreement.searchFilings(country.code, logger.warn(_)))
   }
   /** The agreement's questions queued as tasks, those inside the wait a failed ask left them held back. */
-  private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question]): services.tasks.Enqueued =
-    services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, clock, agreementQuestionMetrics)
+  private def enqueueAgreementQuestions(questions: Set[services.identity.vocabulary.Question], now: java.time.Instant): services.tasks.Enqueued =
+    services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, now, agreementQuestionMetrics)
   /** The model's input gate (docs/design/identity-structural-fixes.md, fix 1): a listing's version is taken in once the
    *  questions its own facts put to the families were each attempted once (a poster: hashed, known gone or given up on, a
    *  failed one asked again on its backoff), asked ahead of the agreement's own. */
   lazy val identityListingReadiness: services.identity.ListingReadiness =
     new services.agreementasks.AgreementReadiness(listing => agreementStage.questionsOf(listing), identityQuestionMemory.admits,
-      questions => { services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, clock,
+      questions => { services.agreementasks.AgreementQuestions.enqueue(taskQueue, questions, identityQuestionMemory, clock.instant(),
         agreementQuestionMetrics, claimAhead = scala.concurrent.duration.Duration.Zero); () },
       retrying = identityQuestionMemory.attempted)
   /** The questions the live stage waits on that a lost task left unattempted, or that failed and are due again, queued
@@ -159,13 +159,13 @@ trait AgreementWiring { self: WorkerWiring =>
         identityProjectionTrigger.request(services.identity.vocabulary.EventTrigger.Answer)
         // a listing the model's input gate holds on this question is taken in at the model's next drain (fix 1)
         identityModel.wake()
-      }, identityQuestionMemory, agreementQuestionMetrics)
+      }, identityQuestionMemory, clock, agreementQuestionMetrics)
   /** Asks again at once the questions that failed against an enrichment host that is back: the open agreement questions
    *  queued, and a fill round for the model's gaps ([[services.tmdb.HostRecovery]]). */
   lazy val identityHostRecovery: services.tmdb.HostRecovery =
     new services.tmdb.HostRecovery(identityQuestionMemory, () => agreementStage.wanted,
-      askAgain = questions => { enqueueAgreementQuestions(questions); () },
-      fill = () => identityFillTrigger.request())
+      askAgain = (questions, now) => { enqueueAgreementQuestions(questions, now); () },
+      fill = () => identityFillTrigger.request(), clock)
   /** What the enrichment chain's host breakers tell the identity questions: a host back is handed to
    *  [[identityHostRecovery]] on a thread of its own, off the request that brought the news. */
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =

@@ -1,5 +1,7 @@
 package services.tmdb
 
+import java.time.{Clock, Instant}
+
 import play.api.Logging
 import services.identity.vocabulary.Question
 import tools.HostCircuitBreakerHttpFetch.Transition
@@ -22,8 +24,8 @@ import tools.HostCircuitBreakerHttpFetch.Transition
  * Nothing here sends a request: the queue and the fill ask at their own pace, through the same 429 gate, breaker and
  * fleet pace as before, so a host that flaps re-queues its questions at most once per breaker cooldown, each queued once.
  */
-final class HostRecovery(memory: QuestionMemory, open: () => Set[Question], askAgain: Set[Question] => Unit, fill: () => Unit,
-                         report: String => Unit = HostRecovery.log) {
+final class HostRecovery(memory: QuestionMemory, open: () => Set[Question], askAgain: (Set[Question], Instant) => Unit, fill: () => Unit,
+                         clock: Clock, report: String => Unit = HostRecovery.log) {
 
   /** A host's breaker changed state: a host back is [[recovered]], any other transition nothing. */
   def heard(host: String, transition: Transition): Unit = if (HostRecovery.recovers(transition)) { recovered(host); () }
@@ -31,8 +33,9 @@ final class HostRecovery(memory: QuestionMemory, open: () => Set[Question], askA
   /** `host` is back: its failures released and the open questions that failed against it queued again — those queued. */
   def recovered(host: String): Set[Question] = {
     val again = memory.failedAgainst(host, open())
-    memory.recovered(host)
-    if (again.nonEmpty) askAgain(again)
+    val now   = clock.instant()
+    memory.recovered(host, now)
+    if (again.nonEmpty) askAgain(again, now)
     fill()
     report(s"$host back: ${again.size} questions asked again")
     again

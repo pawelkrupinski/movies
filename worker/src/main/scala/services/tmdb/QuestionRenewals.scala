@@ -1,6 +1,6 @@
 package services.tmdb
 
-import java.time.Clock
+import java.time.Instant
 
 import play.api.Logging
 import services.identity.*
@@ -29,7 +29,7 @@ import services.identity.vocabulary.{CandidateQuery, Question}
  * `questions`: each family's questions, and whether every decision in it is settled ([[QuestionRenewals.of]]).
  */
 final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention, language: String,
-                             questions: () => Seq[(Set[CandidateQuery], Boolean)], liveKeys: () => Option[Set[String]], clock: Clock,
+                             questions: () => Seq[(Set[CandidateQuery], Boolean)], liveKeys: () => Option[Set[String]],
                              perRound: Int = QuestionRenewals.PerRound)
     extends Logging {
   import QuestionRenewals._
@@ -39,10 +39,11 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   @volatile private var pending   = Vector.empty[Question]
   @volatile private var scannedAt = Option.empty[Long]
 
-  /** What this round should ask again: the aged questions, then the round's share of aged records and people. A scan of
-   *  the records that throws is tried again the next round, the questions still asked. */
-  def due(): Seq[Question] = {
-    val now     = clock.millis()
+  /** What this round should ask again at `now` (the round's one read of the clock): the aged questions, then the round's
+   *  share of aged records and people. A scan of the records that throws is tried again the next round, the questions
+   *  still asked. */
+  def due(at: Instant): Seq[Question] = {
+    val now     = at.toEpochMilli
     val queries = aged(questions(), now)
     val records =
       try agedRecords(now)

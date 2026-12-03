@@ -344,6 +344,21 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
+  // Read once (CLAUDE.md): a task's settlement reads the clock once, handled or not: the two answers of a clock moving a
+  // day on every read would put the retry a day away from the backoff it is decided on.
+  it should "read the clock once settling a task, whether a handler ran it or none is wired" in {
+    for (handlers <- Seq(Seq(new RecordingHandler(McRating, HandlerOutcome.Reschedule(Some("later")))), Seq.empty)) {
+      val moving = new tools.MutableClock(t0).movingEachReadBy(java.time.Duration.ofDays(1))
+      val q      = new InMemoryTaskQueue
+      q.enqueue(McRating, "mc|x", submittedAt = t0)
+      val dispatch = new TaskDispatch(handlers, new TaskSettlement(q, clock = moving), tools.SpecStopwatch.Frozen)
+      val task   = q.claim("w0", 5.minutes, t0).get
+      val before = moving.readCount
+      dispatch.run(task, "w0", stopping = false) shouldBe PollResult.Returned
+      moving.readCount - before shouldBe 1
+    }
+  }
+
   // A queued task nothing here handles (a type whose handler was deleted, or one wired only in
   // another country) used to go back claimable at once: as the oldest row it was the next claim
   // again, every claim, and starved the tasks queued behind it (PL's leftover ResolveImdbId, 22,570

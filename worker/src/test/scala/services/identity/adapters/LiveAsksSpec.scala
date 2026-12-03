@@ -33,23 +33,38 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
 
   "the model's live asks" should "ask a new question at once, then leave one left unanswered to the fill for a day" in {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val live    = new Live(Answer.Unknown)
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory))
     lookups.candidates(lalka) shouldBe Answer.Unknown
     lookups.candidates(lalka) shouldBe Answer.Unknown
     live.asked shouldBe 1                                                     // asked once, then the gap it is
-    memory.due(AnswersChanged(Set(lalka), Set.empty)) shouldBe AnswersChanged.Empty
+    memory.due(AnswersChanged(Set(lalka), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(Duration.ofHours(25))
     lookups.candidates(lalka)
     live.asked shouldBe 2
   }
 
+  // Read once (CLAUDE.md): a live ask is one unit of work, the wait it checks and the non-answer it marks one instant. With a
+  // clock moving a day on every read, a second read would mark the question a day late, and it would still be held at 25 h.
+  it should "read the clock once a question, the wait it checks and the non-answer it marks one instant" in {
+    val started = Instant.parse("2026-10-24T12:00:00Z")
+    val moving  = new MutableClock(started).movingEachReadBy(Duration.ofDays(1))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), moving, LiveAsks.remembered(memory))
+    val before  = moving.readCount
+    lookups.candidates(lalka) shouldBe Answer.Unknown
+    moving.readCount - before shouldBe 1
+    val gaps = AnswersChanged(Set(lalka), Set.empty)
+    memory.due(gaps, started.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
+    memory.due(gaps, started.plus(Duration.ofHours(25))) shouldBe gaps
+  }
+
   it should "remember a read that failed on the failure backoff, minutes not a day" in {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val live    = new Live(Answer.Unknown, fail = true)
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory))
     lookups.candidates(lalka)
     lookups.candidates(lalka)
     live.asked shouldBe 1
@@ -61,13 +76,13 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
   it should "answer Failed for a gap its kind has given up on, Unknown while its retries last" in {
     // docs/design/identity-structural-fixes.md fix 4b: given up (failed its give-up count in a row) is decided on, never awaited
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), LiveAsks.remembered(memory))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), clock, LiveAsks.remembered(memory))
     val question = Question.Candidate(lalka)
     val giveUp   = QuestionPolicies.giveUpFailures(question.kind)
-    (1 until giveUp).foreach(_ => memory.failed(Seq(question)))
+    (1 until giveUp).foreach(_ => memory.failed(Seq(question), clock.instant()))
     lookups.candidates(lalka) shouldBe Answer.Unknown
-    memory.failed(Seq(question))
+    memory.failed(Seq(question), clock.instant())
     lookups.candidates(lalka) shouldBe Answer.Failed
   }
 
@@ -75,10 +90,10 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val docs     = new InMemoryTmdbDocuments
     val answered = new Live(Answer.Known(Nil))
-    new StoredFirstLookups(UnansweredTmdbLookups, answered, LiveAsks.remembered(new QuestionMemory(docs, "pl-PL", clock))).candidates(lalka) shouldBe Answer.Known(Nil)
+    new StoredFirstLookups(UnansweredTmdbLookups, answered, clock, LiveAsks.remembered(new QuestionMemory(docs, "pl-PL"))).candidates(lalka) shouldBe Answer.Known(Nil)
     docs.size(TmdbKind.Marker) shouldBe 0
     val always = new Live(Answer.Unknown)
-    val plain  = new StoredFirstLookups(UnansweredTmdbLookups, always)
+    val plain  = new StoredFirstLookups(UnansweredTmdbLookups, always, clock)
     plain.candidates(lalka); plain.candidates(lalka)
     always.asked shouldBe 2
   }
@@ -87,16 +102,16 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
   // TMDB's. A timeout names no host; the request's own does.
   it should "mark a failed read against the host it went to, which releases it on recovering" in {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val imdb    = "v3.sg.media-imdb.com"
     val query   = CandidateQuery.Imdb("Lalka")
     val live    = new Live(Answer.Unknown, fail = true, failing = s"https://$imdb/suggestion/l/lalka.json")
-    new StoredFirstLookups(UnansweredTmdbLookups, live, LiveAsks.remembered(memory)).candidates(query)
+    new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory)).candidates(query)
     memory.outcome(Question.Candidate(query)).collect { case f: QuestionMemory.Outcome.Failed => f.host } shouldBe Some(Some(imdb))
     clock.advance(Duration.ofSeconds(30))
-    memory.recovered(QuestionMemory.TmdbHost)
-    memory.due(Set[Question](Question.Candidate(query))) shouldBe empty      // TMDB back says nothing of IMDb
-    memory.recovered(imdb)
-    memory.due(Set[Question](Question.Candidate(query))) shouldBe Set(Question.Candidate(query))
+    memory.recovered(QuestionMemory.TmdbHost, clock.instant())
+    memory.due(Set[Question](Question.Candidate(query)), clock.instant()) shouldBe empty      // TMDB back says nothing of IMDb
+    memory.recovered(imdb, clock.instant())
+    memory.due(Set[Question](Question.Candidate(query)), clock.instant()) shouldBe Set(Question.Candidate(query))
   }
 }

@@ -39,7 +39,7 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   it should "leave a gap prod's question memory holds back a gap, never asking the recording" in {
     val held = new ProdLookupInputs.Held(prod)
-    new QuestionMemory(held, language, clock).unanswered(Seq(Question.Candidate(CandidateQuery.Title("Neu"))))
+    new QuestionMemory(held, language).unanswered(Seq(Question.Candidate(CandidateQuery.Title("Neu"))), clock.instant())
     val live = new KnownSearchesLookups(Map(CandidateQuery.Title("Neu") -> Seq(Hit(5, "Neu", None, None, 1.0))))
     lookupsOver(held, live).candidates(CandidateQuery.Title("Neu")) shouldBe Answer.Unknown
     live.asked.get shouldBe 0

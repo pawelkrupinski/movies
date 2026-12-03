@@ -20,6 +20,15 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
   private def decide(outcome: scala.util.Try[HandlerOutcome], attempts: Int = 1, stopping: Boolean = false) =
     TaskSettlement.decide(task(attempts), outcome, stopping, maxAttempts, now)
 
+  "A task no handler is wired for" should "go back to waiting, held off, its attempt given back" in {
+    TaskSettlement.decided(task(1), None, stopping = false, maxAttempts, now) shouldBe
+      Settled.Release(Some("no handler for ScrapeChunk"), Some(now.plusMillis(TaskWorker.NoHandlerBackoff.toMillis)), refundAttempt = true, Outcome.NoHandler)
+  }
+
+  it should "be settled as its handler's outcome when one is wired" in {
+    TaskSettlement.decided(task(1), Some(Success(Done)), stopping = false, maxAttempts, now) shouldBe decide(Success(Done))
+  }
+
   "A success" should "complete the task and fire the chain hook, even while stopping" in {
     decide(Success(Done)) shouldBe Settled.Complete(Outcome.Done, chained = true)
     decide(Success(Skipped), stopping = true) shouldBe Settled.Complete(Outcome.Skipped, chained = true)

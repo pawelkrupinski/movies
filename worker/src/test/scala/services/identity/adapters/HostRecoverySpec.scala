@@ -26,18 +26,18 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
 
   private class World {
     val clock  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val queue  = new InMemoryTaskQueue
     var open: Set[Question] = Set(imdb, wiki)
     var fills  = 0
     val said   = scala.collection.mutable.Buffer.empty[String]
-    val recovery = new HostRecovery(memory, () => open, AgreementQuestions.enqueue(queue, _, memory, clock), () => fills += 1,
+    val recovery = new HostRecovery(memory, () => open, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), () => fills += 1, clock,
       line => { said += line; () })
     def queued: Long = queue.monitor().counts.values.sum
     /** Each open question asked and failed against its host, as the asker records it. */
     def failedAgainstHosts(): Unit = {
-      memory.failed(Seq(imdb), AgreementQuestions.hostOf(new HttpStatusException(503, "GET", imdbUrl, None)))
-      memory.failed(Seq(wiki), Some(wikiHost))
+      memory.failed(Seq(imdb), clock.instant(), AgreementQuestions.hostOf(new HttpStatusException(503, "GET", imdbUrl, None)))
+      memory.failed(Seq(wiki), clock.instant(), Some(wikiHost))
     }
   }
 
@@ -50,11 +50,11 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   "a host back" should "queue again, at once, the open questions whose last ask failed against it, and ask for a fill round" in {
     val world = new World
     world.failedAgainstHosts()
-    world.memory.due(world.open) shouldBe empty                            // inside their failure wait
+    world.memory.due(world.open, world.clock.instant()) shouldBe empty                            // inside their failure wait
     world.clock.advance(Duration.ofSeconds(90))
     world.recovery.recovered(imdbHost) shouldBe Set(imdb)
     world.queued shouldBe 1
-    world.memory.due(world.open) shouldBe Set(imdb)                        // Wikidata's failure still waits
+    world.memory.due(world.open, world.clock.instant()) shouldBe Set(imdb)                        // Wikidata's failure still waits
     world.fills shouldBe 1
     world.said.toSeq shouldBe Seq(s"$imdbHost back: 1 questions asked again")
   }
@@ -118,7 +118,18 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     timeout.respond = _ => "{}"
     breaker.get(imdbUrl) shouldBe "{}"                                     // answered after 3 failures in a row: back
     world.queued shouldBe 1
-    world.memory.due(Set[Question](imdb)) shouldBe Set(imdb)
+    world.memory.due(Set[Question](imdb), world.clock.instant()) shouldBe Set(imdb)
+  }
+
+  // Read once (CLAUDE.md): a recovery is one unit of work, the marker it writes and the questions it queues one instant.
+  "a host's recovery" should "read the clock once" in {
+    val world = new World
+    world.failedAgainstHosts()
+    world.clock.movingEachReadBy(Duration.ofDays(1))
+    val before = world.clock.readCount
+    world.recovery.recovered(imdbHost) shouldBe Set(imdb)
+    world.clock.readCount - before shouldBe 1
+    world.queued shouldBe 1
   }
 
   "the host of a failed ask" should "be the one its failure names, through any wrapping, else the one it requested" in {

@@ -71,19 +71,19 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
         FamilyAnswerStore.ageOf(FamilyAnswerStore.questionId(VoterFamily.Imdb, question)) shouldBe renewedAfter(kind).head
       }
     // a failed agreement question held back the table's first failure wait; a poster given up on its retry
-    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val (find, poster) = (Question.Find("tt1"), Question.Poster(PosterQuestion.Film(7)))
-    memory.failed(Seq(find)); memory.unanswered(Seq(poster))
+    memory.failed(Seq(find), clock.instant()); memory.unanswered(Seq(poster), clock.instant())
     val NonAnswer.EmptyFiled(firstFailure, _) = QuestionPolicies.of(QuestionKind.Find).nonAnswer: @unchecked
     val NonAnswer.GivenUp(_, _, _, retry)     = QuestionPolicies.of(QuestionKind.Poster).nonAnswer: @unchecked
     clock.advanceMillis(firstFailure.toMillis - 1)
-    memory.due(Set[Question](find)) shouldBe empty
+    memory.due(Set[Question](find), clock.instant()) shouldBe empty
     clock.advanceMillis(2)
-    memory.due(Set[Question](find)) shouldBe Set(find)
+    memory.due(Set[Question](find), clock.instant()) shouldBe Set(find)
     clock.advanceMillis(retry.toMillis - firstFailure.toMillis - 2)
-    memory.due(Set[Question](poster)) shouldBe empty
+    memory.due(Set[Question](poster), clock.instant()) shouldBe empty
     clock.advanceMillis(2)
-    memory.due(Set[Question](poster)) shouldBe Set(poster)
+    memory.due(Set[Question](poster), clock.instant()) shouldBe Set(poster)
     // the sweep keeps an unread answer as long as the table says
     val Sweep.Unread(keepUnread) = QuestionPolicies.of(QuestionKind.Title).swept: @unchecked
     val docs = new InMemoryTmdbDocuments
@@ -114,7 +114,7 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     open.filter(_.kind.system == QuestionSystem.Agreement).size shouldBe 8
     val queue = new services.tasks.InMemoryTaskQueue
     val clock = tools.SpecClock.Pinned
-    AgreementQuestions.enqueue(queue, open, new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock), clock)
+    AgreementQuestions.enqueue(queue, open, new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"), clock.instant())
     val tasks = Iterator.continually(queue.claim("w", 1.minute, clock.instant())).takeWhile(_.isDefined).flatten.toSeq
     def asking(id: String) = (TaskType.AskQuestion, s"agreement|$id", Map("questions" -> id))
     tasks.map(task => (task.taskType, task.dedupKey, task.payload)).toSet shouldBe Set(

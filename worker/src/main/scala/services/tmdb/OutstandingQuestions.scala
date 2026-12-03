@@ -1,6 +1,6 @@
 package services.tmdb
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 
 import services.identity.vocabulary.{Question, QuestionSystem}
 
@@ -12,16 +12,15 @@ import services.identity.vocabulary.{Question, QuestionSystem}
  * hands them to `ask` again (`AgreementQuestions.enqueue`, which queues none already queued). Run by a periodic task
  * ([[OutstandingQuestions.Interval]]); a quiet tick, nothing open, reads nothing.
  */
-final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemory, ask: Set[Question] => services.tasks.Enqueued,
+final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemory, ask: (Set[Question], Instant) => services.tasks.Enqueued,
                                  clock: Clock) {
 
-  /** The open questions never attempted, or failed and due again. */
-  def outstanding(): Set[Question] = {
+  /** The open questions never attempted, or failed and due again at `now`. */
+  def outstanding(now: Instant): Set[Question] = {
     val asked = open().filter(_.kind.system == QuestionSystem.Agreement)
     if (asked.isEmpty) Set.empty
     else {
       val known = memory.outcomes(asked)
-      val now   = clock.instant()
       asked.filter(question => known.get(question).forall {
         case QuestionMemory.Outcome.Failed(_, nextRetryAt, _) => !nextRetryAt.isAfter(now)
         case _                                               => false
@@ -31,8 +30,9 @@ final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemo
 
   /** Asks the outstanding questions again: how many there were, and what their enqueues came to. */
   def reask(): OutstandingQuestions.Reasked = {
-    val lost = outstanding()
-    OutstandingQuestions.Reasked(lost.size, if (lost.nonEmpty) ask(lost) else services.tasks.Enqueued.Zero)
+    val now  = clock.instant()
+    val lost = outstanding(now)
+    OutstandingQuestions.Reasked(lost.size, if (lost.nonEmpty) ask(lost, now) else services.tasks.Enqueued.Zero)
   }
 }
 

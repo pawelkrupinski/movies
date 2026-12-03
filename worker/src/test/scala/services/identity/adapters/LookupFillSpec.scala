@@ -52,7 +52,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
 
   private def fill(store: TmdbStore, service: HttpFetch, rate: Int = 600, sleeps: mutable.Buffer[Long] = mutable.Buffer.empty,
                    rounds: mutable.Buffer[LookupFillRound] = mutable.Buffer.empty,
-                   renewals: () => Seq[Question] = () => Nil,
+                   renewals: java.time.Instant => Seq[Question] = _ => Nil,
                    gaps: TmdbStore => AnswersChanged = modelGaps, memory: Option[QuestionMemory] = None,
                    fillClock: java.time.Clock = Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC),
                    ticks: TickRecorder = TickRecorder.Unrecorded,
@@ -62,7 +62,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       service, normalized, LookupFillSpec.recordedTurns(sleeps)), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
       executor, renewals,
       // a memory of its own unless the test shares one: nothing remembered, every gap due
-      new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", fillClock)), normalized.recordAbsent),
+      new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")), normalized.recordAbsent),
       fillClock, ticks)
   }
 
@@ -82,7 +82,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val service = new Service
     val aged    = (1 to 1000).map(i => CandidateQuery.Title(s"Aged film $i"))
     val round = fill(tmdb, service, rate = 60,
-      renewals = () => aged.map(Question.Candidate(_)),
+      renewals = _ => aged.map(Question.Candidate(_)),
       gaps = _ => AnswersChanged.Empty).round()
     service.requests.map(u => java.net.URLDecoder.decode(u, "UTF-8")).count(_.contains("query=Aged film")) shouldBe round.asked
     round.asked should (be > 0 and be <= IdentityLookupFillRate(60).allowanceOver(IdentityLookupFillInterval(30.minutes).value))
@@ -96,8 +96,8 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     held.put(TmdbKind.Film, Seq("11" -> stamp))
     held.put(TmdbKind.Person, Seq("22" -> stamp))
     val read = Set(TmdbStore.keyOf(TmdbKind.Film, "11"), TmdbStore.keyOf(TmdbKind.Person, "22"))
-    val renewals = new QuestionRenewals(store(), held, "pl-PL", () => Nil, () => Some(read), clock)
-    fill(store(), service, gaps = _ => AnswersChanged.Empty, renewals = () => renewals.due()).round()
+    val renewals = new QuestionRenewals(store(), held, "pl-PL", () => Nil, () => Some(read))
+    fill(store(), service, gaps = _ => AnswersChanged.Empty, renewals = renewals.due).round()
     service.requests.count(_.contains("/movie/11?")) shouldBe 2   // the record's two responses
     service.requests.count(_.contains("/person/22/")) shouldBe 1
   }
@@ -178,12 +178,29 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     f.effectiveRate shouldBe IdentityLookupFillRate(600)
   }
 
+  // Read once (CLAUDE.md): a round is one unit of work: the gaps it finds due, the non-answers and failures it remembers, the
+  // hosts' rounds it ends and the renewals it asks are read at one instant. With a clock moving a day on every read, a
+  // second read would mark the gap a day late, and it would still be held at 25 h.
+  it should "read the clock once a round, whatever its memory marks" in {
+    val started = TestWiring.FixedInstant
+    val moving  = new tools.MutableClock(started).movingEachReadBy(java.time.Duration.ofDays(1))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val absent  = CandidateQuery.Title("Absent")
+    val service = new AnyMethodByUrlHttpFetch(url => throw new HttpStatusException(404, "GET", url, None))
+    val before  = moving.readCount
+    fill(store(), service, gaps = _ => AnswersChanged(Set(absent), Set.empty), memory = Some(memory), fillClock = moving).round()
+    moving.readCount - before shouldBe 1
+    val gaps = AnswersChanged(Set(absent), Set.empty)
+    memory.due(gaps, started.plus(java.time.Duration.ofHours(23))) shouldBe AnswersChanged.Empty
+    memory.due(gaps, started.plus(java.time.Duration.ofHours(25))) shouldBe gaps
+  }
+
   // A read that FAILED taught nothing about the film. One that failed without overloading (a 403, an
   // error body) was remembered like TMDB's "nothing here" and held back a day; one that overloaded
   // (a 503) was not remembered at all and asked again every round. Both now wait a short backoff.
   it should "remember a question whose read failed for minutes, and one TMDB answered 404 for a day" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val Seq(absent, refused, failing) = Seq("Absent", "Refused", "Failing").map(CandidateQuery.Title(_))
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (url.contains("Failing")) throw new HttpStatusException(503, "GET", url, None)
@@ -196,16 +213,16 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val asked = AnswersChanged(Set(absent, refused, failing), Set.empty)
 
     clock.advance(java.time.Duration.ofMinutes(1))
-    memory.due(asked) shouldBe AnswersChanged.Empty                   // each remembered: not asked every round
+    memory.due(asked, clock.instant()) shouldBe AnswersChanged.Empty                   // each remembered: not asked every round
     clock.advance(java.time.Duration.ofMinutes(5))
-    memory.due(asked) shouldBe AnswersChanged(Set(refused, failing), Set.empty)   // the failures, minutes later
+    memory.due(asked, clock.instant()) shouldBe AnswersChanged(Set(refused, failing), Set.empty)   // the failures, minutes later
   }
 
   // The model's failures are marked against the host their read went to, and each host's round is its own: IMDb down
   // while TMDB answers is IMDb's outage, and IMDb answering again releases the IMDb-backed questions that failed in it.
   it should "mark a failed read against its host, and release that host's failures when its own reads recover" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val imdb    = "v3.sg.media-imdb.com"
     @volatile var imdbDown = true
     val service = new AnyMethodByUrlHttpFetch(url =>
@@ -216,11 +233,11 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     fill(store(), service, gaps = _ => AnswersChanged(down.toSet + CandidateQuery.Title("Answered"), Set.empty), memory = Some(memory)).round()
     memory.outcome(Question.Candidate(down.head)).collect { case f: QuestionMemory.Outcome.Failed => f.host } shouldBe Some(Some(imdb))
     // the first failed (the rest deferred behind IMDb's back-off: IMDb's outage) and is held, though TMDB answered
-    memory.due(AnswersChanged(Set(down.head), Set.empty)) shouldBe AnswersChanged.Empty
+    memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(java.time.Duration.ofMinutes(1))
     imdbDown = false
     fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Imdb("Up")), Set.empty), memory = Some(memory)).round()
-    memory.due(AnswersChanged(Set(down.head), Set.empty)) shouldBe AnswersChanged(Set(down.head), Set.empty)  // IMDb is back
+    memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged(Set(down.head), Set.empty)  // IMDb is back
   }
 
   "a background round" should "end quietly when the worker's shutdown interrupts it, leaving the interrupt set, not escape as uncaught" in {
@@ -315,7 +332,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
   // would hold its listings provisional for good. A run of failed reads while TMDB answers the rest files it absent, as a 404.
   it should "file a film's record absent once its read has failed as many rounds in a row as the policy allows" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
     val search  = CandidateQuery.Title("Answered")
     val service = new AnyMethodByUrlHttpFetch(url =>
@@ -334,7 +351,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
 
   it should "not give a record up in rounds where its host answered nothing, an outage" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
     val service = new FailingHttpFetch(500)
     (1 to QuestionPolicies.RecordGiveUpFailures + 2).foreach { _ =>
@@ -348,7 +365,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
   // replaced a response TMDB had answered with "absent".
   it should "count a record's failures again from none once a read answers it" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     var failing = true
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (failing && url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
@@ -361,12 +378,12 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     failing = false
     round()                                                              // answered: the run of failures is over
-    memory.failed(Seq(Question.FilmRecord(77))) shouldBe Map(Question.FilmRecord(77) -> 1)
+    memory.failed(Seq(Question.FilmRecord(77)), clock.instant()) shouldBe Map(Question.FilmRecord(77) -> 1)
   }
 
   it should "keep the response of a record that answered when it gives up on the one that kept failing" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
-    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", clock)
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (url.contains("/movie/77?") && url.contains("language=en-US")) throw new HttpStatusException(500, "GET", url, None)

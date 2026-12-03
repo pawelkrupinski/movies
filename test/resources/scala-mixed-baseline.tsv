@@ -99,11 +99,6 @@ mixed	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refr
 mixed	web/src/main/scala/controllers/FilmDeepLinks.scala:FilmDeepLinks.readModelFallback	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
 mixed	web/src/main/scala/controllers/ReviewCardsPage.scala:ReviewCardsPage.render	3
-mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.ask	7
-mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.ask#2	8
-mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.askFamily	4
-mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.asking	3
-mixed	worker/src/main/scala/services/agreementasks/AgreementAsker.scala:AgreementAsker.givenUpPosters	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:CatalogueAnswerStore.wanted	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogueQuestions.scala:AgreementCatalogueQuestions.file#2	4
@@ -187,9 +182,6 @@ mixed	worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala:Ven
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	6
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.round	3
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start	4
-mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.releaseDay	4
-mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.storedFirst	4
-mixed	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.unlessGivenUp	3
 mixed	worker/src/main/scala/services/lookupfill/TmdbFilmRefresh.scala:TmdbFilmRefresh.refreshFilms	5
 mixed	worker/src/main/scala/services/lookupfill/TmdbIdentityLookups.scala:TmdbIdentityLookups.candidates	7
 mixed	worker/src/main/scala/services/lookupfill/TmdbIdentityLookups.scala:TmdbIdentityLookups.suggested	3
@@ -305,15 +297,10 @@ clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEvent
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
-clock-reads	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.storeWhole	2
 clock-reads	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	2
 clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.apply	3
-clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start#task	5
-clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.candidates	2
-clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.cast	2
-clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.overview	2
-clock-reads	worker/src/main/scala/services/lookupfill/ModelLookups.scala:StoredFirstLookups.releaseDay	2
+clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start#task	2
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	3
 clock-reads	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached.bootHydrate	2
@@ -321,7 +308,6 @@ clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.r
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut#task	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	2
-clock-reads	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
 clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	4

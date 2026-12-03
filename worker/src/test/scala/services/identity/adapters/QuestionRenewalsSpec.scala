@@ -31,12 +31,12 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
     val store      = new TmdbStore(docs, clock)
     val normalizer = new TmdbNormalizer(store)
     var families   = Seq.empty[(Set[CandidateQuery], Boolean)]
-    val renewals   = new QuestionRenewals(store, records, language, () => families, () => read, clock, perRound)
+    val renewals   = new QuestionRenewals(store, records, language, () => families, () => read, perRound)
     var woken      = 0
     store.onChanged(_ => woken += 1)
     def asked(query: String): Unit = normalizer.filed("GET", search(query), Success(body))
     def later(days: Double): Unit = clock.advance(Duration.ofMinutes((days * 24 * 60).toLong))
-    def due(of: (Set[CandidateQuery], Boolean)*): Seq[Question] = { families = of; renewals.due() }
+    def due(of: (Set[CandidateQuery], Boolean)*): Seq[Question] = { families = of; renewals.due(clock.instant()) }
   }
 
   private val (lalka, rosa, hamlet) = (CandidateQuery.Title("Lalka"), CandidateQuery.Title("Róża"), CandidateQuery.Title("Hamlet"))
