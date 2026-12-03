@@ -138,7 +138,6 @@ clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:Caffe
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	2
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
-clock-reads	worker/src/main/scala/services/tmdb/HostRecovery.scala:HostRecovery.heard	2
 clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2
 repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5

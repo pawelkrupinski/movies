@@ -83,6 +83,18 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     task("port") shouldBe Some("")
   }
 
+  "a lazy val" should "be read as an effect only when it runs a lambda, never when it only builds one for a production class" in {
+    sites.filter(s => s.method.contains("useBuilt") || s.method.contains("useMixed")) shouldBe empty
+    sites.find(_.line == marked("trait lazy built")).map(_.method) should not be empty
+    sites.find(_.line == marked("lazy built")).map(_.method) should not be empty
+    sites.find(_.line == marked("lazy ran read")).map(_.method) shouldBe Some(s"$fixture.Lazily#useRan")
+  }
+
+  "a call of a collaborator's pure method" should "be no site although the collaborator does IO in another method" in {
+    sites.filter(_.method.contains("Reducing")) shouldBe empty
+    sites.find(_.line == marked("collaborator's own IO")).map(_.method) shouldBe Some(s"$fixture.FileScraping#fetch")
+  }
+
   "an eager argument" should "stay charged to its caller" in {
     sites.find(_.line == marked("eager")).map(_.method) shouldBe Some(s"$fixture.Eager$$#at")
   }

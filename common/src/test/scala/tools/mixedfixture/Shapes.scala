@@ -119,3 +119,31 @@ final class Probing(root: Path) {
     || Files.isDirectory(path) // site: operand beside field
   def computed(path: Path): Boolean = Files.isDirectory(path.resolve("a")) // site: operand computed
 }
+
+/** A lazy val that only BUILDS a lambda it hands to a production class runs none: reading the val is no site, though the
+ *  lambda's own line is one. A lazy val that RUNS its lambda (a library combinator) is read as an effect. */
+final class Kept(val ask: Instant => Unit)
+final class Lazily(clock: Clock) {
+  lazy val built: Kept = new Kept(_ => clock.instant()) // site: lazy built
+  lazy val ran: Seq[Instant] = Seq(1).map(_ => clock.instant()) // site: lazy ran
+  def useBuilt(): Kept = built
+  def useRan(): Seq[Instant] = ran // site: lazy ran read
+}
+
+/** A collaborator that does IO in one method and computes in another: a call of the pure one is no site (only the
+ *  called method's own reach is charged, never the class's). */
+final class FileScraping(path: Path) {
+  def fetch(): Boolean = Files.exists(path) // site: collaborator's own IO
+  def reduce(parts: Seq[Int]): Int = if (parts.isEmpty) 0 else parts.sum
+}
+object Reducing {
+  def reduced(scraping: FileScraping, parts: Seq[Int]): Int = if (parts.size > 1) scraping.reduce(parts) else 0
+}
+
+/** The same in a trait (a wiring mixin): the trait holds the lazy val's body, the class the once-only machinery. */
+trait LazilyMixed {
+  def clock: Clock
+  lazy val mixed: Kept = new Kept(_ => clock.instant()) // site: trait lazy built
+  def useMixed(): Kept = mixed
+}
+final class LazilyWired(val clock: Clock) extends LazilyMixed

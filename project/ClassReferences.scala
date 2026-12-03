@@ -47,12 +47,32 @@ object ClassReferences {
    *  or `java.util.concurrent.Callable` (what a scheduler or executor is handed), by name. `thunks`: the lambda methods its body builds as a
    *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated.
    *  `operands`: for a call of `sites` (its `(owner#name, line)`), what its receiver and arguments read, [[Operands]]'s text
-   *  (absent when nothing is resolved). */
+   *  (absent when nothing is resolved). `handedTo`: each lambda the body builds (by name) -> the first later call taking a value of
+   *  the lambda's functional type (`owner#name`), the one it is handed to ([[HandedTo]]). */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
                           branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil, tasks: Seq[String] = Nil,
-                          operands: Map[(String, Int), String] = Map.empty) {
+                          operands: Map[(String, Int), String] = Map.empty, handedTo: Map[String, String] = Map.empty) {
     /** The first and last source line its body is on (0 and 0 without a line table). */
     def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
+  }
+  /** The call each lambda a method builds is handed to: the first call after the `invokedynamic` building it whose descriptor
+   *  takes the lambda's functional interface. Approximate by order, never by data flow; `owner#name` as a call is named. */
+  object HandedTo {
+    private val JavaFunction = "Lscala/runtime/function/J(?:Procedure|Function)(\\d+);".r
+    /** A Unit-returning or specialised lambda is built as a `JProcedureN` / `JFunctionN`, which a call takes as `scala.FunctionN`. */
+    private def scalaFunction(interface: String): String = interface match {
+      case JavaFunction(arity) => s"Lscala/Function$arity;"
+      case other => other
+    }
+    def of(indys: Seq[(Int, String, Int)], calls: Seq[(String, Int, String)], bodies: Map[Int, String]): Map[String, String] = {
+      indys.flatMap { case (bootstrap, descriptor, at) =>
+        val interface = scalaFunction(descriptor.substring(descriptor.indexOf(')') + 1))
+        for {
+          body <- bodies.get(bootstrap)
+          (callee, _, _) <- calls.sortBy(_._2).find { case (_, pc, taken) => pc > at && taken.takeWhile(_ != ')').contains(interface) }
+        } yield body -> callee
+      }.toMap
+    }
   }
   object Shape {
     val empty: Shape = Shape("java.lang.Object", Nil, isInterface = false, isAbstract = false, Nil, Set.empty, Set.empty)
@@ -99,7 +119,9 @@ object ClassReferences {
     var methodSize = 0
     // the invokedynamics of the method being read (bootstrap index, call site descriptor), and each bootstrap method's
     // lambda body (read after the methods: the BootstrapMethods attribute is the class's)
-    var methodIndys = scala.collection.mutable.ArrayBuffer.empty[(Int, String)]
+    var methodIndys = scala.collection.mutable.ArrayBuffer.empty[(Int, String, Int)]
+    // every call of the method being read with its code offset and descriptor, in order (what takes a lambda it builds)
+    var methodCallDescriptors = scala.collection.mutable.ArrayBuffer.empty[(String, Int, String)]
     val bootstrapBodies = scala.collection.mutable.Map.empty[Int, String]
     // the instruction being read (its code offset), each call's offset, and the line table's (offset, line) entries
     var pc = 0
@@ -130,6 +152,7 @@ object ClassReferences {
         else {
           val named: String = className(first(index)) + "#" + memberName(index)
           call(named)
+          if (methodCalls != null) methodCallDescriptors += ((named, pc, utf8(second(second(index)))))
           if (utf8(second(second(index))).startsWith("()")) call(named + "()") // a call taking no argument, told apart
         }
         classEntry(first(index)); constant(second(index))
@@ -137,7 +160,7 @@ object ClassReferences {
       case 16 => signature(first(index))
       case 15 => constant(first(index))
       case 17 | 18 =>
-        if (tags(index) == 18 && methodIndys != null) methodIndys += ((first(index), utf8(second(second(index)))))
+        if (tags(index) == 18 && methodIndys != null) methodIndys += ((first(index), utf8(second(second(index))), pc))
         constant(second(index))
       case _ => ()
     }
@@ -214,7 +237,7 @@ object ClassReferences {
       val types: Seq[String] = (Signatures.types(utf8(descriptor)) ++ generic).map(_.replace('/', '.')).distinct
       Field(fieldName, (flags & 0x0008) != 0, (flags & 0x0010) != 0, types)
     }
-    val thunkBootstraps = scala.collection.mutable.ArrayBuffer.empty[scala.collection.mutable.ArrayBuffer[(Int, String)]]
+    val thunkBootstraps = scala.collection.mutable.ArrayBuffer.empty[(scala.collection.mutable.ArrayBuffer[(Int, String, Int)], scala.collection.mutable.ArrayBuffer[(String, Int, String)])]
     val read: Seq[Method] = (0 until in.readUnsignedShort()).map { _ =>
       val flags: Int = in.readUnsignedShort()
       val name: String = utf8(in.readUnsignedShort())
@@ -222,8 +245,8 @@ object ClassReferences {
       val descriptor: Int = in.readUnsignedShort()
       methodUses = scala.collection.mutable.Set.empty[String]
       methodCalls = scala.collection.mutable.Set.empty[String]
-      methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear(); methodIndys = scala.collection.mutable.ArrayBuffer.empty
-      thunkBootstraps += methodIndys
+      methodBranches = 0; methodSize = 0; callOffsets.clear(); lineTable.clear(); methodIndys = scala.collection.mutable.ArrayBuffer.empty; methodCallDescriptors = scala.collection.mutable.ArrayBuffer.empty
+      thunkBootstraps += ((methodIndys, methodCallDescriptors))
       // the mirror's signature and body are the compiler's, not the source's: read past them
       muted = isMirrorOrdinal(name, utf8(descriptor))
       signature(descriptor); attributes(code = false)
@@ -234,10 +257,11 @@ object ClassReferences {
       method
     }
     attributes(code = false)
-    val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, indys) =>
+    val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, (indys, callDescriptors)) =>
       def bodiesOf(returned: String*): Seq[String] =
-        indys.collect { case (bootstrap, descriptor) if returned.exists(r => descriptor.endsWith(s")L$r;")) && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq
-      m.copy(thunks = bodiesOf("scala/Function0"), tasks = bodiesOf("java/lang/Runnable", "java/util/concurrent/Callable"))
+        indys.collect { case (bootstrap, descriptor, _) if returned.exists(r => descriptor.endsWith(s")L$r;")) && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq
+      m.copy(thunks = bodiesOf("scala/Function0"), tasks = bodiesOf("java/lang/Runnable", "java/util/concurrent/Callable"),
+        handedTo = HandedTo.of(indys.toSeq, callDescriptors.toSeq, bootstrapBodies.toMap))
     }
     val name: String = className(self)
     val shape = Shape(if (superIndex > 0) className(superIndex) else "", interfaces, (access & 0x0200) != 0, (access & 0x0400) != 0,

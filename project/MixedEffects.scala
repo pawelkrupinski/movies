@@ -231,17 +231,33 @@ object MixedEffects {
     private def applies(owner: String, name: String): Boolean =
       methods(owner)(name).exists(_.calls.exists(c => c == "scala.Function0#apply" || c == "scala.Function0#apply()"))
 
+    /** A lazy val's initializer: a class's `x$lzyINITn`, or a trait's `x` that a subtype's `x$lzyINITn` runs (the trait holds
+     *  the body, its implementors the once-only machinery). */
+    private def isLazyInit(owner: String, method: ClassReferences.Method): Boolean =
+      method.name.contains("$lzyINIT") || classes(owner).shape.isInterface && lazyInitNames(owner).contains(method.name)
+    private def lazyInitNames(owner: String): Set[String] = lazyMemo.getOrElseUpdate(owner,
+      closure(owner, subtypes).flatMap(c => methods(c).keys).collect { case name if name.contains("$lzyINIT") => name.substring(0, name.indexOf("$lzyINIT")) }.toSet)
+    private val lazyMemo = scala.collection.mutable.Map.empty[String, Set[String]]
+
+    /** The lambdas a LAZY VAL's initializer hands to a production method or constructor (`new Stage(ask = ...)`): the built
+     *  object keeps them, the initializer runs none, so they are not its code -- reading the val is no effect. A lambda handed
+     *  to a library combinator (`map`, `foreach`) runs at once and stays the initializer's. */
+    def keptLambdas(owner: String, method: ClassReferences.Method): Set[String] =
+      if (!isLazyInit(owner, method)) Set.empty
+      else method.handedTo.collect { case (lambda, callee) if classes.contains(callee.takeWhile(_ != '#')) => lambda }.toSet
+
     /** A method's lambdas and the by-name or local bodies the compiler lifted into its class (`run$$anonfun$1`, and a
      *  bare `$anonfun$1` on its lines): its own code, but the thunks it hands to production code. */
     def lifted(owner: String, method: ClassReferences.Method): Seq[String] = {
       val handedOn = deferredIn(owner)
+      val keptHere = keptLambdas(owner, method)
       val (first, last) = method.lines
       // a default argument's getter only builds its lambda: it runs nothing
       if (method.name.contains("$default$")) return Nil
       methods(owner).values.flatten.toSeq.filter { m =>
         isLambda(m.name) && m.name != method.name && (m.name.startsWith(method.name + "$$anonfun$") ||
           m.name.startsWith("$anonfun$") && !isLambda(method.name) && first > 0 && m.lines._1 >= first && m.lines._1 <= last)
-      }.filterNot(m => handedOn(m.name)).map(m => s"$owner#${m.name}").distinct
+      }.filterNot(m => handedOn(m.name) || keptHere.exists(k => m.name == k || m.name.startsWith(k + "$$anonfun$"))).map(m => s"$owner#${m.name}").distinct
     }
   }
 
@@ -249,7 +265,11 @@ object MixedEffects {
    *  production method it calls on the way. */
   private def reaching(index: Index, io: String => Boolean = isIo): Map[String, String] = {
     val calls: Map[String, Seq[String]] = index.classes.toSeq.flatMap { case (owner, c) =>
-      c.shape.methods.groupBy(_.name).map { case (name, ms) => s"$owner#$name" -> (ms.flatMap(_.calls) ++ ms.flatMap(index.lifted(owner, _))).distinct }
+      c.shape.methods.groupBy(_.name).map { case (name, ms) =>
+        // a lambda a lazy val's initializer only hands on is named by its call (the indy's method handle) too: not its to run
+        val keptCalls = ms.flatMap(m => index.keptLambdas(owner, m)).map(l => s"$owner#$l").toSet
+        s"$owner#$name" -> (ms.flatMap(_.calls).filterNot(keptCalls) ++ ms.flatMap(index.lifted(owner, _))).distinct
+      }
     }.toMap
     val reach = scala.collection.mutable.Map.empty[String, String]
     calls.foreach { case (m, cs) => cs.find(io).foreach(call => reach(m) = call) }
