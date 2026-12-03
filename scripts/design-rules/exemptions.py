@@ -18,6 +18,7 @@ stale), the reason lint, and whether a measured key with no row is refused (the 
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -96,6 +97,29 @@ def specific_reason(key: str, why: str) -> List[str]:
     """THE SPECIFIC WHY (coupling_reasons.py): `<role>: <what it does, and why>`, 40+ characters and 6+ words besides the
     key's name (its last `:` or `/` segment), no generic phrase."""
     return coupling_reasons.reason_problems(key.rsplit(":", 1)[-1].rsplit("/", 1)[-1], why)
+
+
+DATA_TABLE_SHAPE = ("`<what the table holds>: <what reads it, and why it is hand-written>`, e.g. `per-host HTTP policies:"
+                    " each host's pace and timeouts, with the incident behind each value beside it`")
+
+
+def data_table_reason(key: str, why: str) -> List[str]:
+    """THE DATA TABLE'S WHY (quality-data-tables.tsv): leads with what the table holds (`<what>: ...`), then the specific
+    why's size (40+ characters and 6+ words besides the member's name) and no generic phrase."""
+    text = why.strip()
+    out: List[str] = []
+    if not text.partition(":")[1] or not text.partition(":")[0].strip():
+        out.append(f"lead with what the table holds: {DATA_TABLE_SHAPE}")
+    member = key.rpartition(":")[2]
+    rest = text
+    for name in sorted({member, member.rsplit(".", 1)[-1]}, key=len, reverse=True):
+        rest = rest.replace(name, " ")
+    if len(rest.strip()) < coupling_reasons.REASON_MIN_CHARS or len(rest.split()) < coupling_reasons.REASON_MIN_WORDS:
+        out.append(f"too short: {coupling_reasons.REASON_MIN_CHARS}+ characters and {coupling_reasons.REASON_MIN_WORDS}+"
+                   " words besides the member's name")
+    lowered = text.lower()
+    return out + [f"`{phrase}` is generic: say what the table holds and what reads it"
+                  for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)]
 
 
 def long_reason(minimum: int) -> Reason:

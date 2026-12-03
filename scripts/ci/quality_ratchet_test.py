@@ -408,7 +408,7 @@ class QualityRatchetTest(ScratchRepositoryCase):
 
     def test_a_table_row_without_a_date_or_a_specific_why_fails(self):
         self.declare((self.TABLE, "today", self.WHY))
-        self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), "no `added` date")
+        self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), "is no YYYY-MM-DD date")
         self.declare((self.TABLE, "2026-11-22", "T.rows: is needed"))
         self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), "too short", "`needed` is generic")
         self.declare((self.TABLE, "2026-11-22", "a big table of rows the fetcher reads at every request it makes"))
@@ -416,11 +416,20 @@ class QualityRatchetTest(ScratchRepositoryCase):
 
     def test_a_malformed_table_row_fails(self):
         self.commit({DATA_TABLES: f"tabel\t{self.TABLE}\t2026-11-22\t{self.WHY}\n"}, "a typo")
+        self.assert_fails(rows(), f"tabel {self.TABLE}: not a table row")
+
+    def test_a_table_row_of_the_wrong_shape_or_declared_twice_fails(self):
+        self.commit({DATA_TABLES: f"table\t{self.TABLE}\t2026-11-22\n"}, "no why column")
         self.assert_fails(rows(), "not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`")
+        self.commit({DATA_TABLES: f"table\tT.rows\t2026-11-22\t{self.WHY}\n"}, "no path")
+        self.assert_fails(rows(), "not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`")
+        row = f"table\t{self.TABLE}\t2026-11-22\t{self.WHY}\n"
+        self.commit({DATA_TABLES: row + row}, "twice")
+        self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), f"{self.TABLE} declared twice")
 
     def test_a_table_added_needs_the_length_trailer(self):
         head = self.declare((self.TABLE, "2026-11-22", self.WHY), message="declare a table\n\nComplexity: not this one")
-        self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), f"data table {self.TABLE} added", rng=f"{self.base}..{head}")
+        self.assert_fails(rows(f"data-table\t{self.TABLE}\t300"), "no `Length:` trailer", rng=f"{self.base}..{head}")
         start = self.declare()
         head = self.declare((self.TABLE, "2026-11-22", self.WHY))
         self.assert_passes(rows(f"data-table\t{self.TABLE}\t300"), rng=f"{start}..{head}")

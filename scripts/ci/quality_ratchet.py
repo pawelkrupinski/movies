@@ -18,8 +18,9 @@
 # literals that the length ratchet does not hold. The measure writes `data-table<TAB>key<TAB>lines` for each declared
 # table it read as data (a member val of an object of literals, constructors and collections: no def, branch, lambda or
 # block) and `not-data-table<TAB>key<TAB>line` for one it did not (the line logic sits on; 0: no such member). Every
-# declared table must be read as data, every row's why is linted (as the coupling exemptions': specific, no generic
-# phrase) with its `added` date, and a row added lands only in a commit carrying `Length: <why>`.
+# declared table must be read as data, and the file is a presence table of the one exception model (exemptions.Table: each
+# row's `added` date, a why leading with what the table holds and no generic phrase, and a row added only in a commit
+# carrying `Length: <why>`).
 #
 # A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments. The measure
 # writes a row for each key past its kind's limit. A key with a baseline row may not rise past it; a key without one
@@ -43,20 +44,29 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Mapping, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
+HERE = os.path.dirname(os.path.abspath(__file__))
+# baseline_ratchet.py and trailers.py beside it, under `python3 -I` too; the one exception model (exemptions.py) lives
+# beside the design rules, or beside the tool in a copy (quality-ratchet-mutation-test.sh)
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "design-rules")]
 import baseline_ratchet  # noqa: E402
-import trailers  # noqa: E402
-from trailers import text_at as file_at  # noqa: E402
-from coupling_reasons import GENERIC_REASONS, ISO_DATE  # noqa: E402
-from coupling_rows import Rows, of_kind, parse  # noqa: E402  (the Scala ratchets' integer rows, the coupling ratchet's too)
+import exemptions  # noqa: E402
+from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
+
+
+def integer(text: str) -> float:
+    """A Scala ratchet's value: a whole number (anything else is an error naming the row), as the engine's float."""
+    return float(int(text))
+
+
+RENAME_NOTE = ("  (A moved source keeps its rows only when git sees a rename -- `git mv`, the content mostly unchanged --"
+               " and no value rises in the move.)")
 
 
 @dataclass(frozen=True)
@@ -72,9 +82,9 @@ class Ratchet:
     def spec(self) -> baseline_ratchet.Spec:
         """The ratchet as the engine's spec: its kinds under its trailer, every row held."""
         return baseline_ratchet.Spec(
-            title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header, hint=self.hint,
-            update_command=UPDATE_COMMAND, held_rows="rows past a limit", trailers={self.trailer: self.kinds},
-            held=lambda _: True)
+            title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
+            hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
+            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -132,92 +142,55 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 
 
 DATA_TABLES = "test/resources/quality-data-tables.tsv"
-DATA_TABLE_TRAILER = "Length"
-TABLE_REASON_MIN_CHARS, TABLE_REASON_MIN_WORDS = 40, 6
-TABLE_REASON_SHAPE = ("`<what the table holds>: <what reads it, and why it is hand-written>`, e.g. `per-host HTTP policies:"
-                      " each host's pace and timeouts, with the incident behind each value beside it`")
+DATA_TABLE_KIND = "table"
+# the hand-written tables the length ratchet does not hold: a presence table (a row admits its key whole; the measure's
+# own "read as data" verdict, table_violations, is its staleness), a row added under `Length:`, its why leading with
+# what the table holds
+DATA_TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (DATA_TABLE_KIND,)}, limited=False,
+                              reason=exemptions.data_table_reason)
 
 
-def _table_row(n: int, line: str, rows: Dict[str, List[str]]) -> Tuple[Optional[List[str]], List[str]]:
-    """The columns of one data-table row (None when malformed) and what is wrong with it."""
-    cols = line.split("\t")
-    where = f"{DATA_TABLES}:{n}"
-    if len(cols) != 4 or cols[0] != "table" or ":" not in cols[1]:
-        return None, [f"{where}: not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`: {line!r}"]
-    problems = []
-    if cols[1] in rows:
-        problems.append(f"{where}: {cols[1]} declared twice")
-    if not ISO_DATE.match(cols[2]):
-        problems.append(f"{where}: no `added` date (the third column, YYYY-MM-DD: the day it is added)")
-    return cols, problems + [f"{where}: {cols[1]}'s why: {p}" for p in table_reason_problems(cols[1], cols[3])]
-
-
-def declared_tables(text: str) -> Tuple[Dict[str, List[str]], List[str]]:
-    """The data-table file's rows, key -> columns, and what is wrong with each malformed one (its columns, its `added`
-    date, its why)."""
-    rows: Dict[str, List[str]] = {}
-    problems: List[str] = []
+def shape_problems(text: str) -> List[str]:
+    """What is wrong with a data-table row's SHAPE (the engine reads its date, why, kind and trailer): not four
+    columns, a key that is no `<path>:<Owner.member>`, a key declared twice."""
+    out: List[str] = []
+    seen: set[str] = set()
     for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
-        cols, found = _table_row(n, line, rows)
-        problems += found
-        if cols:
-            rows[cols[1]] = cols
-    return rows, problems
-
-
-def table_reason_problems(key: str, why: str) -> List[str]:
-    """Why `why` is no SPECIFIC reason for a data table: it leads with what the table holds, says 40+ characters and 6+
-    words besides the member's name, and no generic phrase."""
-    text = why.strip()
-    out = []
-    held, sep, _ = text.partition(":")
-    if not sep or not held.strip():
-        out.append(f"lead with what the table holds: {TABLE_REASON_SHAPE}")
-    member = key.rpartition(":")[2]
-    rest = text
-    for name in sorted({member, member.rsplit(".", 1)[-1]}, key=len, reverse=True):
-        rest = rest.replace(name, " ")
-    if len(rest.strip()) < TABLE_REASON_MIN_CHARS or len(rest.split()) < TABLE_REASON_MIN_WORDS:
-        out.append(f"too short: {TABLE_REASON_MIN_CHARS}+ characters and {TABLE_REASON_MIN_WORDS}+ words besides the member's name")
-    lowered = text.lower()
-    out += [f"`{phrase}` is generic: say what the table holds and what reads it" for rx, phrase in GENERIC_REASONS
-            if re.search(rx, lowered)]
+        cols = line.split("\t")
+        if len(cols) != 4 or ":" not in cols[1]:
+            out.append(f"{DATA_TABLES}:{n}: not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`: {line!r}")
+        elif cols[1] in seen:
+            out.append(f"{DATA_TABLES}:{n}: {cols[1]} declared twice")
+        seen.add(cols[1])
     return out
 
 
-def table_violations(current: Rows, declared: Dict[str, List[str]]) -> List[str]:
+def of_kind(rows: Mapping[Tuple[str, str], float], kind: str) -> Dict[str, float]:
+    return {key: value for (k, key), value in rows.items() if k == kind}
+
+
+def table_violations(current: Rows, declared: List[str]) -> List[str]:
     """Each declared table the measure did not read as data, one sentence each."""
     data, not_data = of_kind(current, "data-table"), of_kind(current, "not-data-table")
     out = []
     for key in sorted(declared):
         if key in data:
             continue
-        line = not_data.get(key, 0)
+        line = int(not_data.get(key, 0))
         out.append(f"{key}: line {line} holds a def, branch, lambda or block -- logic, not data" if line
                    else f"{key}: no member val of an object by that name")
     return out
 
 
-def tables_added(old: str, new: str) -> List[str]:
-    """The data tables `new` declares that `old` does not: each loosens the length ratchet."""
-    before = declared_tables(old)[0]
-    return [f"data table {key} added" for key in sorted(declared_tables(new)[0]) if key not in before]
-
-
 def check_tables(current: Rows, ranges: List[str]) -> bool:
     """The data tables held: each row well formed, each table read as data, each row added under its trailer."""
-    text = open(DATA_TABLES).read() if os.path.exists(DATA_TABLES) else ""
-    declared, problems = declared_tables(text)
+    text = exemptions.text_of(".", DATA_TABLES)
+    declared = sorted(key for kind, key in exemptions.parse(text) if kind == DATA_TABLE_KIND)
+    problems = shape_problems(text)
+    problems += exemptions.refusals(DATA_TABLE, text, {(DATA_TABLE_KIND, key): 1.0 for key in declared}, ranges)
     problems += table_violations(current, declared)
-    for rng in ranges:
-        old = file_at(rng.split("..")[0], DATA_TABLES)
-        added = tables_added(old, text)
-        refused = trailers.unjustified_rises(rng, DATA_TABLES, DATA_TABLE_TRAILER, tables_added) if added else []
-        if refused:
-            problems.append(f"{'; '.join(added)} in {rng}, with no `{DATA_TABLE_TRAILER}: <why>` trailer on the commit"
-                            f" adding it: {'; '.join(refused)}")
     if problems:
         print(f"THE DATA TABLES of {DATA_TABLES} do not hold:")
         for p in problems:
@@ -227,85 +200,6 @@ def check_tables(current: Rows, ranges: List[str]) -> bool:
         return False
     print(f"data tables: {len(declared)} declared, every one read as data")
     return True
-
-
-# Renames -- git's rename detection followed to a key's source -- and the rows' violations, growth and falls are
-# baseline_ratchet's, which the Python and JS/TS ratchets share: every Scala row is held (no path is reported only).
-from baseline_ratchet import Renames  # noqa: E402
-
-
-def violations(ratchet: Ratchet, current: Rows, baseline: Rows, renames: Renames) -> List[str]:
-    """The measured rows past the baseline, one sentence each."""
-    return baseline_ratchet.violations(ratchet.spec, _floats(current), _floats(baseline), renames)
-
-
-def growth(ratchet: Ratchet, old: Rows, new: Rows, renames: Renames) -> List[str]:
-    """How the baseline grew from `old` to `new`: a limit raised, a row added past the old limit or raised."""
-    return baseline_ratchet.growth(ratchet.spec, ratchet.kinds, _floats(old), _floats(new), renames)
-
-
-def falls(ratchet: Ratchet, current: Rows, baseline: Rows) -> List[str]:
-    """The baseline rows the measured code is below (or no longer past the limit): falls `update` would record."""
-    return baseline_ratchet.falls(ratchet.spec, _floats(current), _floats(baseline))
-
-
-def _floats(rows: Rows) -> baseline_ratchet.Rows:
-    """The integer rows as the engine's (an int is a float to it: `show` prints it unchanged)."""
-    return {key: float(value) for key, value in rows.items()}
-
-
-def _print_violations(ratchet: Ratchet, found: List[str]) -> None:
-    print(f"{ratchet.name.upper()} GREW past {ratchet.baseline}:")
-    for v in found:
-        print(f"  - {v}")
-    print(f"  {ratchet.hint}")
-    print("  (A moved source keeps its rows only when git sees a rename -- `git mv`, the content mostly unchanged --"
-          " and no value rises in the move.)")
-
-
-def _range_grew_unjustified(ratchet: Ratchet, rng: str, baseline: Rows, renames: Renames) -> bool:
-    """Whether the baseline grew in `rng` in a commit without the ratchet's trailer (said, with the rises)."""
-    old = file_at(rng.split("..")[0], ratchet.baseline)
-    grown = growth(ratchet, parse(old), baseline, renames) if old else []
-    unjustified = trailers.unjustified_rises(rng, ratchet.baseline, ratchet.trailer, lambda a, b: growth(
-        ratchet, parse(a), parse(b), renames)) if grown else []
-    if not unjustified:
-        return False
-    print(f"THE {ratchet.name.upper()} BASELINE GREW in {rng} with no `{ratchet.trailer}: <why>` trailer on the"
-          " commit changing it:")
-    for g in grown:
-        print(f"  - {g}")
-    print(f"  Each rise needs the trailer on the commit making it, not on another commit of the push; without one:")
-    for u in unjustified:
-        print(f"  - {u}")
-    trailers.print_misplaced(rng, ratchet.trailer, ratchet.baseline)
-    return True
-
-
-def _read_baseline(path: str) -> Rows:
-    with open(path) as f:
-        return parse(f.read())
-
-
-def check_one(ratchet: Ratchet, current: Rows, ranges: List[str], renames: Renames) -> bool:
-    baseline = _read_baseline(ratchet.baseline)
-    found = violations(ratchet, current, baseline, renames)
-    if found:
-        _print_violations(ratchet, found)
-    grew = [_range_grew_unjustified(ratchet, rng, baseline, renames) for rng in ranges]
-    fell = baseline_ratchet.refused_falls(ratchet.name.upper(), ratchet.baseline, UPDATE_COMMAND,
-                                          falls(ratchet, current, baseline))
-    failed = bool(found) or any(grew) or fell
-    if not failed:
-        rows = sum(len(of_kind(current, kind)) for kind in ratchet.kinds)
-        print(f"{ratchet.name}: within {ratchet.baseline} ({rows} rows past a limit)")
-    return not failed
-
-
-def update_one(ratchet: Ratchet, current: Rows) -> None:
-    with open(ratchet.baseline, "w") as f:
-        f.write(baseline_ratchet.baseline_text(ratchet.spec, _floats(current)))
-    print(f"{ratchet.name}: wrote {ratchet.baseline} -- a rise is committed with a `{ratchet.trailer}: <why>` trailer")
 
 
 def _parse_args(argv: List[str]) -> argparse.Namespace:
@@ -320,42 +214,21 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _read_current(path: str) -> Rows:
-    with open(path) as f:
-        return parse(f.read())
-
-
 def _check_chosen(chosen: List[Ratchet], current: Rows, ranges: List[str]) -> int:
-    """Each chosen ratchet checked (the length one's data tables too): 0 when all hold, else 1."""
-    renames = Renames()
-    results = [check_one(ratchet, current, ranges, renames) for ratchet in chosen]
+    """Each chosen ratchet checked by the engine (the length one's data tables too): 0 when all hold, else 1."""
+    results = [baseline_ratchet.check(ratchet.spec, current, ranges) for ratchet in chosen]
     if RATCHETS["length"] in chosen:
         results.append(check_tables(current, ranges))
     return 0 if all(results) else 1
 
 
 def _run(args: argparse.Namespace) -> int:
-    current = _read_current(args.current)
+    with open(args.current) as f:
+        current = baseline_ratchet.parse_rows(f.read(), integer)
     chosen = [RATCHETS[name] for name in (args.ratchet or sorted(RATCHETS))]
     if args.command == "update":
-        return update_chosen(chosen, current)
+        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, current) for ratchet in chosen]))
     return _check_chosen(chosen, current, args.range)
-
-
-def update_rises(ratchet: Ratchet, current: Rows) -> List[str]:
-    """What `update_one` would record past the baseline's rows now (a missing baseline: none)."""
-    try:
-        return growth(ratchet, _read_baseline(ratchet.baseline), current, Renames())
-    except FileNotFoundError:
-        return []
-
-
-def update_chosen(chosen: List[Ratchet], current: Rows) -> int:
-    """Each chosen baseline written; 1 when any took a rise (each said), else 0."""
-    rises = [(ratchet, update_rises(ratchet, current)) for ratchet in chosen]
-    for ratchet in chosen:
-        update_one(ratchet, current)
-    return int(any([baseline_ratchet.say_rises(r.name, r.baseline, found) for r, found in rises]))
 
 
 def main(argv: List[str]) -> int:

@@ -47,6 +47,8 @@ import js_quality_ratchet  # noqa: E402
 import mobile_quality_ratchet  # noqa: E402
 import quality_ratchet  # noqa: E402
 import tool_git  # noqa: E402
+import trailers  # noqa: E402
+from coupling_rows import parse as scala_rows  # noqa: E402  (the Scala ratchets' integer rows)
 
 COUPLING = coupling_ratchet.BASELINE_PATH
 # metric -> (baseline file, ratchet family); the order the tables print in
@@ -66,7 +68,7 @@ METRICS: List[Tuple[str, str, str]] = [
      for kind in ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")]
 PREFIXED = ("js", "swift", "kotlin", "nix", "terraform", "twirl", "sync")  # printed `<family> <kind>` (`js cognitive`): apart from the Scala rows of one kind
 PATH_KEYED = ("quality", "swift", "kotlin", "shell", "nix", "terraform", "twirl", "sync")  # rows keyed by source path: a renamed source's move credit
-SCALA = ("quality", "coupling")  # integer rows (quality_ratchet.parse); the others' are the engine's (baseline_ratchet)
+SCALA = ("quality", "coupling")  # integer rows (scala_rows); the others' are the engine's (baseline_ratchet)
 LIMIT_ZERO = ("copies", "cycle-edge", "sync-use", "lock-use", "volatile-use", "sleep-use", "thread-new")  # every row of these is over the limit (a clone group, a cycle edge)
 
 Row = Tuple[str, str, Optional[int], Optional[int], str]  # metric, key, before, after, mark
@@ -151,15 +153,15 @@ def diff_metric(metric: str, family: str, before: Dict[str, int], after: Dict[st
 
 
 def rows_at(ref: str, path: str, family: str = ""):
-    parse = quality_ratchet.parse if family in SCALA or not family else baseline_ratchet.parse
-    return parse(quality_ratchet.file_at(ref, path))
+    parse = scala_rows if family in SCALA or not family else baseline_ratchet.parse
+    return parse(trailers.text_at(ref, path))
 
 
 def measured_rows(texts: Dict[str, str], production: Callable[[], Tuple[str, ...]]) -> Dict[str, Dict[Tuple[str, str], Any]]:
     """{family: the rows of the measure's text for it}; the JS measure's rows of tests and scripts (outside `production`'s
     paths) are reported, never frozen."""
     measured: Dict[str, Dict[Tuple[str, str], Any]] = {
-        family: (quality_ratchet.parse if family in SCALA else baseline_ratchet.parse)(text)
+        family: (scala_rows if family in SCALA else baseline_ratchet.parse)(text)
         for family, text in texts.items() if family != "js"}
     if "js" in texts:
         paths = production()

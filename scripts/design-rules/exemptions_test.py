@@ -104,6 +104,28 @@ class PresenceTableTest(unittest.TestCase):
         self.assertEqual([], exemptions.refusals(PRESENCE, row("keep", "scripts/big", why="w" * 40), {("keep", "scripts/big"): 1.0}))
 
 
+class DataTableReasonTest(unittest.TestCase):
+    KEY = "a/src/main/scala/T.scala:T.rows"
+    TABLE = exemptions.Table("t/tables.tsv", trailers={"Length": ("table",)}, limited=False, reason=exemptions.data_table_reason)
+    GOOD = "per-host policies: each scraped host's pace and timeouts, read by the fetcher at every request"
+
+    def lint(self, why: str) -> list[str]:
+        return exemptions.refusals(self.TABLE, row("table", self.KEY, why=why), {("table", self.KEY): 1.0})
+
+    def test_a_why_leading_with_what_the_table_holds_passes(self) -> None:
+        self.assertEqual([], self.lint(self.GOOD))
+
+    def test_a_why_with_no_lead_is_refused(self) -> None:
+        self.assertEqual(1, len([p for p in self.lint("a big table of rows the fetcher reads at every request it makes") if "lead with what" in p]))
+
+    def test_a_short_or_generic_why_is_refused(self) -> None:
+        self.assertTrue(any("too short" in p for p in self.lint("T.rows: is needed")))
+        self.assertTrue(any("`needed` is generic" in p for p in self.lint(self.GOOD + ", which is needed")))
+
+    def test_the_members_name_counts_for_nothing(self) -> None:
+        self.assertTrue(any("too short" in p for p in self.lint("rows: T.rows T.rows T.rows T.rows T.rows T.rows T.rows")))
+
+
 class TrailerTest(unittest.TestCase):
     def refused(self, before: str, after: str, trailer: str = "") -> list[str]:
         with repo() as root:

@@ -168,5 +168,19 @@ class UnadmittedKindTest(unittest.TestCase):
         self.assertEqual(self.baseline(1, 1), written)
 
 
+class NumberTest(unittest.TestCase):
+    """`Spec.number` reads the baseline's values: the Scala ratchets' are whole numbers, anything else an error."""
+    WHOLE = baseline_ratchet.Spec("T", "t", "t.tsv", "", "", "t update", "rows", {"Design": ("k",)}, lambda _: True,
+                                  number=lambda text: float(int(text)))
+
+    def test_the_default_reads_a_fraction(self) -> None:
+        self.assertEqual({("k", "a"): 1.5}, baseline_ratchet.Spec("T", "t", "t.tsv", "", "", "u", "rows", {}, lambda _: True).read("k\ta\t1.5\n"))
+
+    def test_a_whole_number_spec_reads_integers_and_refuses_a_fraction(self) -> None:
+        self.assertEqual({("k", "a"): 2.0}, self.WHOLE.read("k\ta\t2\n"))
+        with self.assertRaises(ValueError):
+            self.WHOLE.read("k\ta\t1.5\n")
+
+
 if __name__ == "__main__":
     unittest.main()

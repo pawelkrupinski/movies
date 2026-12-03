@@ -29,9 +29,11 @@ mutants=(
   'trailers.py: any trailer counts @@ repository(repo).trailer_values(sha, key) @@ [v for _k, v in repository(repo).trailers(sha)]'
   'trailers.py: any commit of the range justifies a rise @@ if own and not carries(sha, key, repo) @@ if own and not any(carries(s, key, repo) for s in changed)'
   'trailers.py: a step is judged against the range'"'"'s base @@ return rose(text_at(f"{sha}^", path, repo), @@ return rose(text_at("HEAD~1000", path, repo),'
-  'growth is judged on another ratchet'"'"'s trailer @@ trailers.unjustified_rises(rng, ratchet.baseline, ratchet.trailer, @@ trailers.unjustified_rises(rng, ratchet.baseline, "Complexity",'
-  'growth never fails @@ if not unjustified: @@ if True:'
-  'violations never fail @@ failed = bool(found) or any(grew) @@ failed = any(grew)'
+  'baseline_ratchet.py: growth is judged on another ratchet'"'"'s trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose'
+  'baseline_ratchet.py: growth never fails @@         if unjustified:
+            found = True @@         if False:
+            found = True'
+  'baseline_ratchet.py: violations never fail @@ violations(spec, current, baseline, renames), spec.hint), @@ [], spec.hint),'
   'baseline_ratchet.py: a move needs no departure @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if moved_key(old, renames) == key and was >= value), None)'
   'baseline_ratchet.py: a move may grow @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and moved_key(old, renames) == key), None)'
   'baseline_ratchet.py: a same-named source is a move @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and old.rsplit("/", 1)[-1] == key.rsplit("/", 1)[-1] and was >= value), None)'
@@ -43,13 +45,13 @@ mutants=(
   'a declared table holding logic passes @@         if key in data:
             continue @@         if True:
             continue'
-  'a table row'"'"'s why is not linted @@ return cols, problems + [f"{where}: {cols[1]}'"'"'s why: {p}" for p in table_reason_problems(cols[1], cols[3])] @@ return cols, problems'
-  'a table row needs no date @@ if not ISO_DATE.match(cols[2]): @@ if False:'
-  'a generic why passes @@ out += [f"`{phrase}` is generic: say what the table holds and what reads it" for rx, phrase in GENERIC_REASONS @@ out += [f"`{phrase}` is generic: say what the table holds and what reads it" for rx, phrase in ()'
-  'a malformed table row is skipped @@ return None, [f"{where}: not `table<TAB> @@ return None, [] and [f"{where}: not `table<TAB>'
-  'a table added needs no trailer @@         if refused:
-            problems.append @@         if False:
-            problems.append'
+  'exemptions.py: a table row'"'"'s why is not linted @@ out += [f"{kind} {key}: {p}" for p in reason(key, why)] @@ out += []'
+  'exemptions.py: a table row needs no date @@ if not coupling_reasons.ISO_DATE.match(added): @@ if False:'
+  'exemptions.py: a generic why passes @@ for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)] @@ for rx, phrase in () if re.search(rx, lowered)]'
+  'exemptions.py: a table row of another kind passes @@ for kind, key in sorted(rows) if kind not in table.kinds] @@ for kind, key in sorted(rows) if False]'
+  'a malformed table row is skipped @@ if len(cols) != 4 or ":" not in cols[1]: @@ if False:'
+  'a table row declared twice passes @@ elif cols[1] in seen: @@ elif False:'
+  'exemptions.py: a table added needs no trailer @@ out += [f"{u} (no `{trailer}:` trailer)" @@ out += [] and [f"{u} (no `{trailer}:` trailer)"'
   'the data tables never fail @@     if problems:
         print(f"THE DATA TABLES @@     if False:
         print(f"THE DATA TABLES'
@@ -64,10 +66,11 @@ for m in "${mutants[@]}"; do
   mkdir -p "$work/mutants/$i"
   # the tool and the modules it imports, side by side
   cp "$tool" "$REPO_ROOT/scripts/ci/trailers.py" "$REPO_ROOT/scripts/ci/coupling_reasons.py" \
-     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$REPO_ROOT/scripts/ci/coupling_rows.py" "$work/mutants/$i/"
+     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$REPO_ROOT/scripts/design-rules/exemptions.py" "$work/mutants/$i/"
   target="$work/mutants/$i/quality_ratchet.py"
   case "$name" in
     "trailers.py: "*) target="$work/mutants/$i/trailers.py" ;;
+    "exemptions.py: "*) target="$work/mutants/$i/exemptions.py" ;; # the one exception model: a table's row lint and trailer rule
     "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine: violations, growth, limits, the rename credit
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'
