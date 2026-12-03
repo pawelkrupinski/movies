@@ -1870,13 +1870,15 @@ services.lookupfill.LookupFillLedger	collaborator
 services.lookupfill.LookupFillLiveFetch	collaborator
 services.lookupfill.LookupFillMetrics	collaborator
 services.lookupfill.LookupFillRound	data
-services.lookupfill.LookupFillSchedule	data
+services.lookupfill.LookupFillSchedule	collaborator
 services.lookupfill.LookupGap	data
 services.lookupfill.LookupGaps	collaborator
 services.lookupfill.NormalizingHttpFetch	collaborator
 services.lookupfill.StoredFirstLookups	collaborator
 services.lookupfill.StoredTmdbLookups	collaborator
 services.lookupfill.TmdbChangesSweep	collaborator
+services.lookupfill.TmdbFiling	data
+services.lookupfill.TmdbFilings	collaborator
 services.lookupfill.TmdbFilmRefresh	collaborator
 services.lookupfill.TmdbIdentityLookups	collaborator
 services.lookupfill.TmdbIdentityReads	data
@@ -2040,6 +2042,7 @@ services.readmodel.BootRow	data
 services.readmodel.CardHash	data
 services.readmodel.CardProjection	collaborator
 services.readmodel.CardStore	collaborator
+services.readmodel.CatchUpTally	data
 services.readmodel.CityScreeningFields	collaborator
 services.readmodel.ColdRetryTick	data
 services.readmodel.ContinuingSteps	collaborator
@@ -2578,11 +2581,13 @@ settings.ZyteApiKey	data
 tools.AbsentReason	collaborator
 tools.AdaptiveParallel	collaborator
 tools.AddressFailover	collaborator
+tools.AddressOrder	data
 tools.AllBackendsFailedException	collaborator
 tools.AnswerLadder	data
 tools.AnyThrowable	data
 tools.AppliedPrefix	collaborator
 tools.AsciiUrl	data
+tools.BestEffort	data
 tools.BoundedCache	data
 tools.BoundedParallel	collaborator
 tools.BsonRoundTrip	collaborator
@@ -2623,6 +2628,7 @@ tools.FetchedPage	data
 tools.FleetHostPace	collaborator
 tools.FormEncoding	collaborator
 tools.ForwardingHttpFetch	collaborator
+tools.FutureAwait	data
 tools.GetOnlyHttpFetch	collaborator
 tools.GuardedWrite	data
 tools.Gunzip	data
@@ -2663,6 +2669,7 @@ tools.KeyedStore	collaborator
 tools.KeysetScan	collaborator
 tools.LatinScript	data
 tools.LegFailures	data
+tools.LiteralAddress	collaborator
 tools.LogFields	collaborator
 tools.LogThrottle	collaborator
 tools.LookupQuery	data
@@ -2776,5 +2783,6 @@ tools.concurrent.AtomicState	data
 tools.concurrent.BackgroundRefreshed	data
 tools.concurrent.ExpiringSnapshot	data
 tools.concurrent.InFlightRead	data
+tools.concurrent.KeyedFlight	data
 tools.concurrent.KeyedSerial	data
 tools.concurrent.SerialRunner	data

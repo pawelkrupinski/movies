@@ -56,7 +56,7 @@ module-edge	web->common	649
 module-edge	web->geodata	1
 module-edge	web->http	20
 module-edge	web->identity	42
-module-edge	worker->base	99
+module-edge	worker->base	103
 module-edge	worker->common	1805
 module-edge	worker->http	184
 module-edge	worker->identity	559
@@ -95,7 +95,7 @@ ce	services.identitymodel	9
 ce	services.identityprojection	10
 ce	services.identitystaging	8
 ce	services.identityvenuepages	13
-ce	services.lookupfill	13
+ce	services.lookupfill	14
 ce	services.metrics	6
 ce	services.movies	7
 ce	services.readmodel	8
@@ -187,7 +187,7 @@ fanout	services.movies.MovieChangeStream	14
 fanout	services.readmodel.WebReadModel	10
 fanout	services.tmdb.FamilyAnswerStore	12
 datafanout	models.City	62
-datafanout	modules.wiring.IdentityModelWiring	18
+datafanout	modules.wiring.IdentityModelWiring	17
 datafanout	modules.wiring.ScrapeWiring	23
 datafanout	modules.wiring.ShareCardWiring	19
 datafanout	modules.wiring.WorkerWiring	18
