@@ -24,6 +24,8 @@ final case class ProjectionTick(resolution: Option[Resolution], plan: Option[Pro
                                 scoped: Boolean = false, changed: Seq[ProjectedFilm] = Nil, backlog: Boolean = false,
                                 allocatedBytes: Long = 0) {
   def wroteNothing: Boolean = written == 0 && retired == 0
+  /** Whether a film it wrote names a TMDB film whose details are still to come. */
+  def awaitsDetails: Boolean = changed.exists(film => ProjectionWrite.awaitsDetails(film.record))
   /** Whether projecting again would find nothing to do: it was taken, wrote nothing, and its agreement read every model
    *  take (`backlog`: some were left to a later projection's budget). A refused one wrote nothing too, but a model not
    *  ready yet (a boot whose resolve ran past its budget) has every film still to write. */
@@ -58,6 +60,9 @@ private[services] final class ProjectionPhases {
 
   /** A fact about the projection the log line carries beside its phases. */
   def note(text: String): Unit = notes :+= text
+
+  /** Report the phase that ran last, if any, as `mode`'s agreement phase. */
+  def reportLastAgreement(metrics: IdentityProjectionMetrics, mode: String): Unit = done.lastOption.foreach(metrics.agreementPhase(mode, _))
 
   def all: Seq[ProjectionPhase] = done
   def render: String            = (all.map(_.render) ++ notes).mkString(", ")
@@ -173,7 +178,7 @@ final class IdentityProjection(
 
   /** What one projection read before resolving — the venues' listings and the stored films — and how it reports;
    *  `previous` is what the last projection left. */
-  private final class Run(val mode: IdentityProjection.Mode, val previous: Option[ProjectionProgress.Last], val started: tools.Stopwatch.Started,
+  private final class Run(val mode: IdentityProjection.Mode, val previous: ProjectionProgress, val started: tools.Stopwatch.Started,
                           val phases: ProjectionPhases, val venues: Seq[(Cinema, Seq[ProjectedListing])],
                           val stored: Seq[StoredMovieRecord], val at: java.time.Instant) {
     val listed: Int = venues.iterator.map(_._2.size).sum
@@ -217,7 +222,7 @@ final class IdentityProjection(
    *  — no five-minute period does. */
   def settled(tick: ProjectionTick): Boolean =
     tick.refused.isEmpty && tick.declined == 0 && !tick.backlog &&
-      !tick.changed.exists(film => ProjectionWrite.awaitsDetails(film.record))
+      !tick.awaitsDetails
 
   /** One projection, every line it logs on this thread carrying its id (`projection_id`, the clock's instant at its start),
    *  mode and trigger ([[ProjectionTriggers.next]]) — what ties a tick's take changes, summary and warnings together in VictoriaLogs. */
@@ -240,7 +245,7 @@ final class IdentityProjection(
 
   private def projectNow(mode: IdentityProjection.Mode, at: java.time.Instant): ProjectionTick = {
     // Until this projection has written everything it planned, the next one projects the whole corpus.
-    val previous = progress.getAndUpdate(_.begun).last
+    val previous = progress.getAndUpdate(_.begun)
     val started  = tools.Stopwatch.start()
     val phases   = new ProjectionPhases
     val venues   = phases("listings")(mode.listingsFrom(changedListings, listings)())
@@ -276,15 +281,15 @@ final class IdentityProjection(
     val phases = run.phases
     // what a venue re-published with a poster, days or names the model's decisions do not move with — unknown
     // to a projection with nothing to build on, whose index is read afresh
-    val republished = run.previous.map(_ => scoping.republished(run.byVenue))
+    val republished = Option.when(run.previous.hasBuiltOn)(scoping.republished(run.byVenue))
     val resolution  = phases("agreement")(agreement(modelResolution, key => run.decided.get(key), republished))
-    phases.all.lastOption.foreach(metrics.agreementPhase(run.mode.label, _))
+    phases.reportLastAgreement(metrics, run.mode.label)
     lastTaken.set(Some(IdentityProjection.Projected(modelResolution, resolution, { val venues = run.venues
       () => venues.iterator.flatMap(_._2).map(_.listing) })))
     val at          = run.at
-    if (run.previous.isEmpty) { scoping.reset(); drafter.forget() }
+    if (!run.previous.hasBuiltOn) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
-      building = run.previous.exists(_.counters == counters.size), phases, at)
+      building = run.previous.buildsOn(counters.size), phases, at)
     val reconciling = run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole)
     val reconcile   = scoped.reconciles(reconciling)
     val drafted     = drafter.drafted(scoped.draftScope(reconcile), scoped.freed,
@@ -329,7 +334,7 @@ final class IdentityProjection(
       movedElsewhere = p.scoped.movedElsewhere, at = run.at)
     metrics.projected(films, run.listed, plan.regroupings, run.started.seconds)
     val wrote = writer.written(tick.changed)
-    AfterWrite.of(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, tick.declined).run(
+    progress.get.afterWrite(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, tick.declined)(
       // the corpus's suspect takes, of a projection of the whole of it once written — what is served, never what the
       // guard held back — handed to a count of its own, off this projection's path: never a reason to stop one
       suspects   = Try(suspects(p.resolution, run.read)).failed.foreach(e =>
@@ -339,7 +344,7 @@ final class IdentityProjection(
       // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
       // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
       told       = takeReports(scoping.written(wrote, plan.retired, run.at), p.resolution, run.stored, wrote, scoping.live, trigger,
-        progress.get.ownTakes, fresh = run.previous.isEmpty, at = run.at.toEpochMilli),
+        progress.get.ownTakes, fresh = !run.previous.hasBuiltOn, at = run.at.toEpochMilli),
       commit     = committed(run, counters.size + plan.counterAdditions.size, scope.whole))
     tick
   }

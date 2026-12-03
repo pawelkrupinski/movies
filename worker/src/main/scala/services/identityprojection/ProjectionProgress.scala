@@ -13,7 +13,19 @@ private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 
   def asked: ProjectionProgress = copy(periodAsked = true)
 
   /** A refusal wrote nothing: with `keep`, what the last projection left (`previous`) is still what the stored films are of. */
-  def refused(keep: Boolean, previous: Option[ProjectionProgress.Last]): ProjectionProgress = if (keep) copy(last = previous) else this
+  def refused(keep: Boolean, previous: ProjectionProgress): ProjectionProgress = if (keep) copy(last = previous.last) else this
+
+  /** Whether the last projection wrote everything it planned: the next builds on it. */
+  def hasBuiltOn: Boolean = last.isDefined
+
+  /** Whether the last projection wrote everything it planned and left a FilmId map of `counters` counters. */
+  def buildsOn(counters: Int): Boolean = last.exists(_.counters == counters)
+
+  /** What a projection of the whole corpus or a scope goes on to do once written ([[AfterWrite.run]]), decided from its scope
+   *  and what the store declined. */
+  def afterWrite(whole: Boolean, periodic: Boolean, reconciling: Boolean, reconcile: Boolean, declined: Int)(
+    suspects: => Unit, reconciled: Boolean => Unit, drift: => Unit, told: => Unit, commit: => Unit): Unit =
+    AfterWrite.of(whole, periodic, reconciling, reconcile, declined).run(suspects, reconciled, drift, told, commit)
 
   /** What the shrink guard's `refusal` (none: nothing shrinks) makes of the projection, `grace` the most shrinks held back in a
    *  row: `held` (the refusal and its number in the row) or `written` (the refusal the grace let through, if any). */

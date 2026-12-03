@@ -1816,6 +1816,7 @@ services.identity.vocabulary.StoredSlots	data
 services.identity.vocabulary.TitleDecorations	collaborator
 services.identity.vocabulary.VenueNames	collaborator
 services.identity.vocabulary.VoterFamily	data
+services.identitymodel.Holding	collaborator
 services.identitymodel.IdentityModelGauges	collaborator
 services.identitymodel.IdentityModelMetrics	collaborator
 services.identitymodel.IdentityModelService	collaborator
@@ -1824,6 +1825,7 @@ services.identitymodel.ModelBatch	data
 services.identitymodel.ModelInputGate	collaborator
 services.identitymodel.ModelSnapshot	data
 services.identitymodel.ModelSnapshots	collaborator
+services.identityprojection.AfterWrite	data
 services.identityprojection.IdentityProjection	collaborator
 services.identityprojection.IdentityProjectionGauges	collaborator
 services.identityprojection.IdentityProjectionMetrics	collaborator
@@ -1834,6 +1836,7 @@ services.identityprojection.ProjectionDrafter	collaborator
 services.identityprojection.ProjectionDrift	collaborator
 services.identityprojection.ProjectionPhase	data
 services.identityprojection.ProjectionPhases	collaborator
+services.identityprojection.ProjectionProgress	data
 services.identityprojection.ProjectionScoping	collaborator
 services.identityprojection.ProjectionTakeReports	collaborator
 services.identityprojection.ProjectionTick	data
@@ -1841,6 +1844,7 @@ services.identityprojection.ProjectionTriggers	collaborator
 services.identityprojection.ProjectionWrite	collaborator
 services.identityprojection.RecordedSlotFingerprints	collaborator
 services.identityprojection.RuleFiringCount	collaborator
+services.identityprojection.ShrinkVerdict	data
 services.identityprojection.SuspectTakeCount	collaborator
 services.identitystaging.IdentityStagingPublisher	collaborator
 services.identitystaging.IdentityTakeMetrics	collaborator

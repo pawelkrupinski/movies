@@ -29,7 +29,6 @@ mixed	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refr
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	3
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	5
-mixed	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals.note	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.filmDistances	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterDistances	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.posterRead	3
@@ -86,19 +85,6 @@ mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.sc
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.store	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.take	5
 mixed	worker/src/main/scala/services/facebook/FacebookGraph.scala:HttpFacebookGraph.scrape	3
-mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.planned	3
-mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.projectNow	4
-mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.projectResolution	5
-mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.writePlanned	8
-mixed	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.apply	4
-mixed	worker/src/main/scala/services/identityprojection/ProjectionDrafter.scala:ProjectionDrafter.drafted	4
-mixed	worker/src/main/scala/services/identityprojection/ProjectionDrafter.scala:ProjectionDrafter.slotReport	3
-mixed	worker/src/main/scala/services/identityprojection/ProjectionScoping.scala:ProjectionScoping.pageChanges	4
-mixed	worker/src/main/scala/services/identityprojection/ProjectionTakeReports.scala:ProjectionTakeReports.reported	4
-mixed	worker/src/main/scala/services/identityprojection/ProjectionWrite.scala:ProjectionWrite.apply	8
-mixed	worker/src/main/scala/services/identityprojection/RecordedSlotFingerprints.scala:RecordedSlotFingerprints.record	4
-mixed	worker/src/main/scala/services/identityprojection/SuspectTakeCount.scala:SuspectTakeCount.apply	6
-mixed	worker/src/main/scala/services/identityprojection/SuspectTakeCount.scala:SuspectTakeCount.counting	3
 mixed	worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala:VenuePageIndex.settle	3
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	6
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.round	3
@@ -156,8 +142,7 @@ clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSign
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
 clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.storeWhole	2
-clock-reads	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	2
-clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.apply	3
+clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.write	2
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
