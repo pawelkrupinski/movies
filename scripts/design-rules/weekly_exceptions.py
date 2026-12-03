@@ -19,13 +19,14 @@ from collections import Counter
 from typing import Dict, List, NamedTuple, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
-import table_cli  # noqa: E402,F401  (puts the engine and the seams on the path)
+import table_cli  # noqa: E402  (importing it puts the engine and the seams on the path)
 import exception_tables  # noqa: E402
 import exemptions  # noqa: E402
 import fix_replay_exemptions  # noqa: E402  (its weekly command line)
 import tool_git  # noqa: E402
 import trailers  # noqa: E402
 
+SCRIPTS = table_cli.SCRIPTS  # table_cli is imported for the path it sets up; this is the name that keeps the import read
 ROWS_SHOWN = 20  # a commit freezing a whole measure adds hundreds: the first ones, then a count
 
 
@@ -40,7 +41,7 @@ class Listed(NamedTuple):
 def added_lines(before: str, after: str) -> List[str]:
     """The rows (comments and blank lines aside) `after` holds more of than `before`, in `after`'s order."""
     left = Counter(before.splitlines())
-    rows = []
+    rows: List[str] = []
     for line in after.splitlines():
         if left[line]:
             left[line] -= 1
