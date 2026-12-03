@@ -8,7 +8,7 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from identity_what_if_cli_bisect import minute_now
 from identity_what_if_cli_context import Context, Exit, lines_of, write
@@ -69,6 +69,8 @@ class Country:
         self.ctx, self.change, self.sides, self.key, self.mirror = ctx, change, sides, key, mirror
         self.compile, self.verdicts = compile_, verdicts
         self.cc = ""
+        self.moved = 0
+        self.ran: List[Tuple[str, int]] = []  # (country, takes moved) of every country finished, in order
 
     def clock(self) -> float:
         return float(f"{self.ctx.clock():.1f}")
@@ -100,6 +102,7 @@ class Country:
         self.mirror.linger()
         head_seconds = self.since(head_started)
         rc = self.diff(base_dir, head_dir)
+        self.ran.append((cc, self.moved))
         self.verdicts.recorded(cc, rc, whole)
         self.summary(selected, base_dir, head_dir)
         print(f"  snapshot {snapshot}; answers {self.change.answers}; wall: base {base_seconds}s "
@@ -165,7 +168,8 @@ class Country:
                 "--tsv", os.path.join(out, f"takes-diff-{cc}.tsv"), *(["--verify"] if o.verify else []),
                 *(["--json"] if o.json else [])]
         rc = self.ctx.runner.run(tool_process.Command(self.ctx.what_if_py(args), self.ctx.env))
-        moved = rows_moved([os.path.join(out, f"takes-diff-{cc}.tsv"), os.path.join(out, f"final-diff-{cc}.tsv")])
+        moved = self.moved = rows_moved([os.path.join(out, f"takes-diff-{cc}.tsv"),
+                                         os.path.join(out, f"final-diff-{cc}.tsv")])
         if self.change.same_code and moved > 0:
             # the base side is dropped whether kept or not: one of the two read other inputs, and a kept one is the suspect
             shutil.rmtree(base_dir, ignore_errors=True)

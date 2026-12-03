@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Mapping
 
 TOOL = "identity-what-if"
+COUNTRIES = ("pl", "us", "uk", "de", "es")
 
 
 class Usage(Exception):
@@ -43,12 +44,13 @@ class Options:
     listing: str = ""
     since: str = ""
     recording: str = ""
+    countries: str = ""  # --countries' raw value: a comma list
     ccs: List[str] = field(default_factory=lambda: [])
 
 
 VALUED = {"--base": "base", "--head": "head", "--at": "at", "--max-age": "max_age", "--threads": "threads",
           "--out": "out", "--judgements": "judgements", "--answers-dir": "answers_dir", "--listing": "listing",
-          "--since": "since", "--recording": "recording"}
+          "--since": "since", "--recording": "recording", "--countries": "countries"}
 SWITCHES: Dict[str, Dict[str, object]] = {
     "--all": {"all": "1"}, "--selection": {"all": "0"}, "--verify": {"verify": True}, "--json": {"json": True},
     "--offline": {"answers": "offline"}, "--model-only": {"final": False}, "--no-serve": {"serve": False}}
@@ -59,9 +61,29 @@ def parse(argv: List[str], env: Mapping[str, str]) -> Options:
     i = 0
     while i < len(argv):
         i += take(o, argv, i)
-    if not o.ccs:
-        raise Usage("name a country (pl de uk es us)")
+    o.ccs = countries_named(o.ccs, o.countries)
     return o
+
+
+def countries_named(positional_args: List[str], flag: str) -> List[str]:
+    """Every country named, however spelled -- words (`pl us`), a comma list (`pl,us`), `--countries pl,us`, or a mix --
+    in order. Anything unreadable is refused: an empty element, an unknown country, one named twice (2026-12-03: a
+    `pl,us,uk,de,es` list was run as ONE country called that, never as five)."""
+    words = list(positional_args) + ([flag] if flag else [])
+    if not words:
+        raise Usage(f"name a country ({' '.join(COUNTRIES)})")
+    named: List[str] = []
+    for word in words:
+        for part in word.split(","):
+            cc = part.strip().lower()
+            if not cc:
+                raise Usage(f"empty country in {word!r}: name each country once (pl,us or pl us)")
+            if cc not in COUNTRIES:
+                raise Usage(f"unknown country {cc} (in {word!r}); known: {' '.join(COUNTRIES)}")
+            if cc in named:
+                raise Usage(f"country {cc} named twice")
+            named.append(cc)
+    return named
 
 
 def take(o: Options, argv: List[str], i: int) -> int:
@@ -89,5 +111,5 @@ def positional(o: Options, argv: List[str], i: int) -> int:
         raise Help()
     if arg.startswith("-"):
         raise Usage(f"unknown argument {arg}", usage=True)
-    o.ccs.append(arg.lower())
+    o.ccs.append(arg)
     return 1

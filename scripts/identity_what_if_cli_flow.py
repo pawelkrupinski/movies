@@ -50,11 +50,21 @@ class WhatIf:
         verdicts = Verdicts(self.ctx, head, base, out)
         change = self.change(base, head, head_label, out, answers, answer_args)
         country = Country(self.ctx, change, sides, key, self.mirror, self.compile, verdicts)
+        self.ctx.log(f"countries: {' '.join(o.ccs)}")
         status = 0
-        for cc in o.ccs:
-            rc = country.run(cc)
-            status = rc if rc != 0 else status
+        try:
+            for cc in o.ccs:
+                rc = country.run(cc)
+                status = rc if rc != 0 else status
+        finally:
+            self.summarise(o.ccs, country.ran)
         return status
+
+    def summarise(self, named: List[str], ran: List[Tuple[str, int]]) -> None:
+        """One line a country named: ran, with its takes moved, or NOT RUN -- so a reader sees every country did."""
+        done = dict(ran)
+        for cc in named:
+            print(f"SUMMARY {cc}: " + (f"ran, {done[cc]} take(s) moved" if cc in done else "NOT RUN"), flush=True)
 
     def recording(self) -> None:
         """A CI recording, replayed by CI's own two tools (scripts/identity-measure-local): the measure's numbers."""

@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import unittest
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_what_if_cli_fixture import GENERATION, WhatIfCase  # noqa: E402
@@ -37,6 +38,49 @@ class BisectTest(WhatIfCase):
         done = self.bisect("c0", "c3", AT, "--since", SINCE)
         self.assertEqual(0, done.code, done.output)
         self.assertIn("CORPUS: the corpus moved it between", done.stdout)
+
+
+class CountriesTest(WhatIfCase):
+    """Every spelling of the country list runs EVERY country named; what it cannot read it refuses (2026-12-03: a
+    five-country what-if was reported to have run `pl` alone)."""
+
+    def assert_ran(self, done: Any, ccs: str, *names: str) -> None:
+        self.assertEqual(0, done.code, done.output)
+        self.assertIn(f"countries: {ccs}", done.stderr + done.stdout)
+        for cc in names:
+            self.assertRegex(done.stdout, rf"(?m)^SUMMARY {cc}: ran, 0 take\(s\) moved", done.output)
+        self.assertEqual(len(names), done.stdout.count("SUMMARY "), done.output)
+        self.assertEqual(len(names), self.calls().count("java-start base"), self.calls())
+
+    def test_space_separated_countries_all_run(self) -> None:
+        self.assert_ran(self.what_if("c0", "c1", "2026-11-07T10:00:00Z", countries=("de", "uk")), "de uk", "de", "uk")
+
+    def test_a_comma_list_runs_every_country(self) -> None:
+        self.assert_ran(self.what_if("c0", "c1", "2026-11-07T11:00:00Z", countries=("de,uk",)), "de uk", "de", "uk")
+
+    def test_the_countries_flag_runs_every_country(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-07T12:00:00Z", "--countries", "de,uk", countries=())
+        self.assert_ran(done, "de uk", "de", "uk")
+
+    def test_commas_and_spaces_and_case_mix(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-07T13:00:00Z", countries=("DE,uk", "es"))
+        self.assert_ran(done, "de uk es", "de", "uk", "es")
+
+    def test_an_unknown_country_is_refused_before_anything_runs(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-07T14:00:00Z", countries=("de", "xx"))
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("unknown country xx", done.stderr)
+        self.assertEqual("", self.calls())
+
+    def test_a_country_named_twice_is_refused(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-07T15:00:00Z", countries=("de,uk", "de"))
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("country de named twice", done.stderr)
+
+    def test_an_empty_element_is_refused(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-07T16:00:00Z", countries=("de,,uk",))
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("empty country", done.stderr)
 
 
 class MainPathTest(WhatIfCase):

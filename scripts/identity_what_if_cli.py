@@ -12,6 +12,9 @@ served take beside each.
   scripts/identity-what-if --stop-served
                            [--threads N] [--out DIR] [--judgements F] [--json] cc...
 
+  cc...          the countries (pl us uk de es): words, a comma list (`pl,us`), or --countries pl,us, any mix; every one
+                 named runs, the list is printed up front and a `SUMMARY <cc>: ...` line each ends the run. An unknown,
+                 empty or repeated country is refused (exit 2), never narrowed to one.
   --base REF     the code the change is measured against (default origin/main)
   --head REF|.   the change: a commit, or `.` (default) for this checkout's code with its uncommitted edits
   --at ISO       the mirror moment both sides resolve (default: the newest snapshot the base already resolved within
