@@ -201,7 +201,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala#held"   -> Content("by the store document's id, a TMDB id or a question; released around every prefetch"),
     s"worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala#films"  -> Content("by TMDB id, released with held"),
     s"worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala#hits"   -> Content("by TMDB id, released with held"),
-    s"worker/src/main/scala/services/lookupfill/TmdbIdentityLookups.scala#reading" -> Content("single-flight by title, removed when the read completes"),
     s"worker/src/main/scala/services/tmdb/TmdbStore.scala#byKind"         -> Store("InMemoryTmdbDocuments' rows"),
     s"worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala#pending"   -> Name("the pages to read again, removed as each is read"),
     s"worker/src/main/scala/services/lookupfill/LookupFill.scala#overloaded"    -> Pass(PerRound),
