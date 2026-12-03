@@ -1300,6 +1300,9 @@ services.cinemas.uk.OdeonAuthHarvester	collaborator
 services.cinemas.uk.OdeonBearer	collaborator
 services.cinemas.uk.OdeonClient	collaborator
 services.cinemas.uk.OdeonParser	collaborator
+services.cinemas.uk.PicturehouseClient	collaborator
+services.cinemas.uk.PicturehouseParser	collaborator
+services.cinemas.uk.PicturehouseSchedule	collaborator
 services.cinemas.uk.QuadDerbyClient	collaborator
 services.cinemas.uk.SavoyClient	collaborator
 services.cinemas.uk.SpektrixClient	collaborator
@@ -1672,6 +1675,8 @@ services.identity.agreement.MongoAgreementKeys	collaborator
 services.identity.agreement.MongoAgreementVerdicts	collaborator
 services.identity.agreement.Noted	data
 services.identity.agreement.PosterCorrection	collaborator
+services.identity.agreement.PosterKeys	data
+services.identity.agreement.PosterReading	collaborator
 services.identity.agreement.PosterVoteTake	collaborator
 services.identity.agreement.ProgrammeCorrection	collaborator
 services.identity.agreement.QuestionHandOver	collaborator

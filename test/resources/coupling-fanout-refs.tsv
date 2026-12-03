@@ -453,6 +453,7 @@ services.identity.agreement.AgreementCandidates	services.identity.agreement.Broa
 services.identity.agreement.AgreementCandidates	services.identity.agreement.CatalogueBlind
 services.identity.agreement.AgreementCandidates	services.identity.agreement.ClusterCandidates
 services.identity.agreement.AgreementCandidates	services.identity.agreement.FamilyAnswers
+services.identity.agreement.AgreementCandidates	services.identity.agreement.PosterReading
 services.identity.agreement.AgreementCandidates	services.identity.measures.Film
 services.identity.agreement.AgreementCandidates	services.identity.measures.IdentityMeasures
 services.identity.agreement.AgreementCandidates	services.identity.measures.Listing
@@ -462,7 +463,6 @@ services.identity.agreement.AgreementCandidates	services.identity.measures.Poste
 services.identity.agreement.AgreementCandidates	services.identity.measures.SourceReliability
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Answer
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Dependency
-services.identity.agreement.AgreementCandidates	services.identity.vocabulary.PosterAnswers
 services.identity.agreement.AgreementCandidates	services.identity.vocabulary.Question
 services.identity.agreement.AgreementEvidence	models.ListingKey
 services.identity.agreement.AgreementEvidence	services.identity.ForwardingIdentityLookups
@@ -536,7 +536,6 @@ services.identity.agreement.AgreementTakes	services.identity.agreement.VenueText
 services.identity.agreement.AgreementTakes	services.identity.measures.Listing
 services.identity.agreement.AgreementTakes	services.identity.measures.ResolverDecision
 services.identity.agreement.AgreementTakes	services.identity.vocabulary.Answer
-services.identity.agreement.AgreementTakes	services.identity.vocabulary.PosterAnswers
 services.identity.agreement.AgreementTakes	services.identity.vocabulary.Question
 services.identity.agreement.Broadcast	services.identity.measures.FactRelations
 services.identity.agreement.Broadcast	services.identity.measures.Film

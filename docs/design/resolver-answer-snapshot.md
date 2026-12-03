@@ -98,19 +98,20 @@ thread-local receipt (`AgreementEvidence.receipting`, `noted`, `notedKept`, `ven
 correction's other parts read keys too, so a reading reads nothing of the apply but through its rounds. The posters are
 `PosterKeys` (a venue's hash, a film's, whether one was given up on or is fresh, read of the apply's answers) beside the
 question memory's say (`HeldAnswers.Attempted`, and `Tried`: answered or attempted, read of any `KeySource` -- the
-verdict's `ResolveKeys.Attempted` folded into it); `PosterKeys.hold` holds a round of posters with what reading each
-reads beside it, so the correction's posters take two rounds, not one a poster. `posterRead`, `posterDistances` and
-`filmDistances` are pure functions of `AgreementCandidates`' companion over a `PosterKeys.Held`, the record of a film
-read by a function (`recordOf`): a take's distances and the model input gate's posters are decided over their own
-snapshot's poster keys (`PosterKeys.decided`), the take's candidates and records still read through the tracked lookups
+verdict's `ResolveKeys.Attempted` folded into it); a `PosterReading` reads them as held -- a poster by the settle rule
+(`read`), a cluster's venue posters' distances to its films (`distances`, the record of a film read by a function,
+`recordOf`) -- and holds a round of posters with what reading each reads beside it (`hold`), so the correction's
+posters take two rounds, not one a poster (`AgreementCandidates`' `posterRead`, `posterDistances` and `filmDistances`
+moved there): a take's distances and the model input gate's posters are decided over their own snapshot's poster keys
+(`PosterReading.decided`), the take's candidates and records still read through the tracked lookups
 inside those rounds; a unit of work besides the apply reads them of its own snapshot (`AgreementEvidence.over`). The programmes read the listings site's `FamilyKeys` (`ProgrammeCorrection`: the venues'
 programmes held in one round, the records their showings name in the next, what `VenueListings` read noted as a family's
 verdict notes it, `FamilyVerdicts.notedAs`); the families' verdicts are a key each (`CorrectionKeySource.Verdict`, read
 of `AgreementEvidence.notedVerdict`, which `VerdictSource.verdict` reads too), TMDB's finds of the IMDb ids their picks
 take `HeldAnswers.Found` (tracked among the apply's reads in `HeldLookups.fetched`, as its searches and records are); the
 relay's undated records ask the memory (`Attempted`) and its listings' venue pages are held (`CorrectionRecords.pageOf`).
-`PosterCorrection`, `ProgrammeCorrection`, `FamilyCorrection` and `RelayCorrection` are objects, functions of what a
-reading holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone, and `titledFilms` takes the search it
+`PosterCorrection`, `ProgrammeCorrection`, `FamilyCorrection` and `RelayCorrection` read over the reading's
+`CorrectionRecords` alone, made for each reading: functions of what it holds; `AgreementCandidates.relayTakeOf` and `supersededBy` are gone, and `titledFilms` takes the search it
 reads by (the correction's held, the synopsis' tracked lookups). Eleven `mixed` rows fell (193 -> 182: the three of
 `PosterCorrection`, the two of `FamilyCorrection`, `CorrectionReading.correctionOf`, `FamilyVerdicts.noted`, and
 `AgreementCandidates.posterRead`, `posterDistances`, `filmDistances` and `titledFilms`), none rose. What is left, in order: (1) `ReadAfresh`

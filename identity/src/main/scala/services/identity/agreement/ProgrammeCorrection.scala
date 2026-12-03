@@ -10,11 +10,11 @@ import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
  *  (the reading's [[CorrectionRecords.contradicts]]). Read over what the reading holds: the listings site's family's
  *  answers as keys of the apply's answers ([[FamilyKeys]]), each read noted in the correction's receipt as a family's
  *  verdict notes it. */
-private[agreement] object ProgrammeCorrection {
+private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
 
   /** The record the venues' programmes on `listedOn`'s site (none where the apply holds no such family) list against the
    *  take `model` — asked only of a take a poster `questioned`: a few venues' a day. */
-  def listed(digested: AgreementEvidence.Cluster, model: Int, records: CorrectionRecords, listedOn: Option[VoterFamily], questioned: Boolean,
+  def listed(digested: AgreementEvidence.Cluster, model: Int, listedOn: Option[VoterFamily], questioned: Boolean,
              reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[SourceRecord] =
     records.source(model).flatMap { modelRecord =>
       val listed = listedOn.filter(_ => questioned).fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, reads, asked))

@@ -10,8 +10,10 @@ import services.identity.vocabulary.{Dependency, Question, VoterFamily}
  *  name by its TMDB record ([[CorrectionRecords]]). Decided in rounds over what a reading holds ([[HeldAnswers]]): TMDB's
  *  and the venues' lookups, the posters, the listings site's programmes, the families' verdicts, TMDB's finds, the
  *  question memory's say and the cluster's candidates, each a key read of `source` ([[CorrectionKeySource]]) once; what
- *  it read noted in the receipt [[AgreementCorrections]] files it with. */
-private[agreement] final class CorrectionReading(source: CorrectionKeySource, readsTmdb: Boolean, listedOn: Option[VoterFamily]) {
+ *  it read noted in the receipt [[AgreementCorrections]] files it with. Each part reads over the reading's records. */
+private[agreement] final class CorrectionReading(evidence: AgreementEvidence, candidates: AgreementCandidates, listedOn: Option[VoterFamily]) {
+  /** Where a reading's keys are read. */
+  private val source = new CorrectionKeySource(evidence, candidates)
 
   /** The evidence against the take `model` of the cluster `digested` read afresh ([[correctionOf]]), decided in rounds,
    *  each key read of its source once ([[KeySource.read]]), over the families the apply holds. */
@@ -26,7 +28,7 @@ private[agreement] final class CorrectionReading(source: CorrectionKeySource, re
    *  receipt: a function of what `held` holds ([[CorrectionRecords]]). */
   def correctionOf(held: HeldAnswers, model: Int, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val records = new CorrectionRecords(held, readsTmdb, receipt)
+    val records = new CorrectionRecords(held, evidence.hasTmdb, receipt)
     val reads   = mutable.Map.empty[Dependency, Long]
     val asked   = mutable.Set.empty[Question]
     // a search or a record TMDB has not answered yet decides nothing: the correction is read again, not kept as final —
@@ -34,7 +36,7 @@ private[agreement] final class CorrectionReading(source: CorrectionKeySource, re
     // listings moved or a deploy read it again (UK Chichester's "The Ties That Bind Us", identity-slice --drift on 573)
     val outcome =
       if (!records.known(model)) None
-      else RelayCorrection.against(digested, model, records, asked).orElse(againstTake(digested, model, records, families, reads, asked))
+      else new RelayCorrection(records).against(digested, model, asked).orElse(againstTake(digested, model, records, families, reads, asked))
     // asked on every pass, the attempted ones too; waiting only on what was not attempted yet (the settle rule)
     val waits = Option.when(asked.nonEmpty)(asked.toSet)
     // in the receipt: what it read, and each question asked, read again when its answer is filed
@@ -47,8 +49,8 @@ private[agreement] final class CorrectionReading(source: CorrectionKeySource, re
    *  candidate, (e) the venues' programmes and (b) the families — the last two asked only of a take a poster questions. */
   private def againstTake(digested: AgreementEvidence.Cluster, model: Int, records: CorrectionRecords, families: Seq[VoterFamily],
                           reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] = {
-    val (vetoed, questioned) = PosterCorrection.against(digested, model, records, reads, asked)
-    val programme = ProgrammeCorrection.listed(digested, model, records, listedOn.filter(families.contains), questioned, reads, asked)
-    FamilyCorrection.decided(digested, model, records, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), reads, asked)
+    val (vetoed, questioned) = new PosterCorrection(records).against(digested, model, reads, asked)
+    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(families.contains), questioned, reads, asked)
+    new FamilyCorrection(records).decided(digested, model, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), reads, asked)
   }
 }
