@@ -553,7 +553,6 @@ services.identity.agreement.ClusterVerdicts	services.identity.agreement.Agreemen
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementEvidence
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementPass
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.AgreementTakes
-services.identity.agreement.ClusterVerdicts	services.identity.agreement.InlineAsker
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.VerdictIndex
 services.identity.agreement.ClusterVerdicts	services.identity.agreement.VerdictSource
 services.identity.agreement.ClusterVerdicts	services.identity.measures.Listing
