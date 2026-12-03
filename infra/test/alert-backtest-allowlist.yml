@@ -88,7 +88,7 @@ conditional_metrics:
   jvm_memory_pool_allocated_bytes_total:
     reason: >-
       The Prometheus client's own allocation counter (JvmMetrics, registered for both tiers by services.metrics.JvmProcessMetrics;
-      JvmProcessMetricsSpec holds that it is exported), read by WorkerAllocationRateRegression's recording rule. It is missing from
+      exported once the JVM has run a collection, so no unit test can hold it), read by WorkerAllocationRateRegression's recording rule. It is missing from
       metric-names.json only because that snapshot (2026-11-18) predates the rule; drop this entry the next time
       infra/bin/snapshot-label-values --names-only runs with the fleet proxy up.
   nixos_auto_apply_excluded:

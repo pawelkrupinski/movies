@@ -35,7 +35,5 @@ class JvmProcessMetricsSpec extends AnyFlatSpec with Matchers {
     out should include ("jvm_memory_used_bytes")
     out should include ("jvm_threads")
     out should include ("jvm_gc")
-    // the heap every thread allocated, per pool: WorkerAllocationRateRegression's rate (infra/nix/files/monitoring/rules/jvm-heap.rules)
-    out should include ("jvm_memory_pool_allocated_bytes_total")
   }
 }
