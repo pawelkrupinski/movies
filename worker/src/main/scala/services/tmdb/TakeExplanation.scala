@@ -35,27 +35,54 @@ object TakeExplanation {
    *  history keeps no take of it. */
   def explain(reader: IdentityHistoryReader, listing: String, at: Long): Option[Explained] = {
     val takes = reader.of(HistoryEntry.Take, Seq(listing)).sortBy(_.at)
-    takes.filter(_.at <= at).lastOption.orElse(takes.find(_.at > at)).map { take =>
-      val previous = takes.filter(_.at < take.at).lastOption
-      val now      = membersOf(take)
-      val before   = previous.fold(now)(membersOf)
-      val films    = (Seq(take) ++ previous).flatMap(_.after).flatMap(d => Seq("tmdb_before", "tmdb_after", "runner_up_tmdb", "previous_runner_up_tmdb")
-        .flatMap(name => Option(d.get(name)).map(shown))).distinct
-      val reads    = (Seq(take) ++ previous).flatMap(readsOf).distinct
-      val from     = previous.fold(take.at - Window)(_.at)
-      val answers  = reads.groupMap(_._1)(_._2).toSeq.flatMap { case (kind, ids) => reader.of(kind, ids) } ++
-        reader.of(HistoryEntry.answer(TmdbKind.Film), films)
-      // the films the questions' answers named, in the window: a candidate's record moving is a deciding input too
-      val named    = answers.flatMap(e => e.before.toSeq ++ e.after).flatMap(d => Option(d.get("ids")).toSeq)
-        .flatMap(_.asArray.getValues.asScala.map(_.asNumber.intValue.toString)).distinct.filterNot(films.contains)
-      val listings = reader.of(HistoryEntry.Listing, (now ++ before).distinct)
-      val titles   = (now ++ before).flatMap(k => models.ListingKey.parse(k).map(_.rawTitle)).distinct
-      val failures = reader.since(Seq(HistoryEntry.Failure), from).filter(e => (films ++ named).exists(id => e.id.contains(s"/movie/$id")) ||
-        titles.exists(t => e.id.contains(java.net.URLEncoder.encode(t, "UTF-8"))))
-      val inputs   = (answers ++ reader.of(HistoryEntry.answer(TmdbKind.Film), named) ++ listings ++ failures)
-        .filter(e => e.at > from && e.at <= take.at).distinctBy(e => (e.kind, e.id, e.at)).sortBy(_.at)
-      Explained(listing, take, previous, now.diff(before), before.diff(now), inputs)
+    chosen(takes, at).map(Scope.apply.tupled).map { scope =>
+      val take     = scope.take
+      val previous = scope.previous
+      val answers  = scope.answerReads.flatMap(reader.of.tupled)
+      val named    = scope.named(answers)
+      val answered = reader.of(HistoryEntry.answer(TmdbKind.Film), named)
+      val listings = reader.of(HistoryEntry.Listing, scope.listingKeys)
+      val failures = scope.failuresAbout(reader.since(Seq(HistoryEntry.Failure), scope.from), named)
+      Explained(listing, take, previous, scope.joined, scope.left, scope.inputs(answers ++ answered ++ listings ++ failures))
     }
+  }
+
+  /** The take of a listing at `at` among its `takes` (oldest first) — the last one at or before it, else the first after
+   *  it — and the take before that one. */
+  private[tmdb] def chosen(takes: Seq[HistoryEntry], at: Long): Option[(HistoryEntry, Option[HistoryEntry])] =
+    takes.filter(_.at <= at).lastOption.orElse(takes.find(_.at > at)).map(take => take -> takes.filter(_.at < take.at).lastOption)
+
+  /** What reading one take and the one before it asks the history, and how each answer narrows the next ask. */
+  private final case class Scope(take: HistoryEntry, previous: Option[HistoryEntry]) {
+    private val both   = Seq(take) ++ previous
+    private val now    = membersOf(take)
+    private val before = previous.fold(now)(membersOf)
+    private val films  = both.flatMap(_.after).flatMap(d => Seq("tmdb_before", "tmdb_after", "runner_up_tmdb", "previous_runner_up_tmdb")
+      .flatMap(name => Option(d.get(name)).map(shown))).distinct
+    private val titles = (now ++ before).flatMap(k => models.ListingKey.parse(k).map(_.rawTitle)).distinct
+
+    val from: Long = previous.fold(take.at - Window)(_.at)
+    def joined: Seq[String] = now.diff(before)
+    def left: Seq[String]   = before.diff(now)
+    def listingKeys: Seq[String] = (now ++ before).distinct
+
+    /** The answers read: the questions' (history kind, ids) the takes read, then the films the takes name. */
+    def answerReads: Seq[(String, Seq[String])] =
+      both.flatMap(readsOf).distinct.groupMap(_._1)(_._2).toSeq :+ (HistoryEntry.answer(TmdbKind.Film) -> films)
+
+    /** The films the questions' answers named, in the window: a candidate's record moving is a deciding input too. */
+    def named(answers: Seq[HistoryEntry]): Seq[String] =
+      answers.flatMap(e => e.before.toSeq ++ e.after).flatMap(d => Option(d.get("ids")).toSeq)
+        .flatMap(_.asArray.getValues.asScala.map(_.asNumber.intValue.toString)).distinct.filterNot(films.contains)
+
+    /** The `failures` that concern a film of the takes or a named one, or a title of the decision's listings. */
+    def failuresAbout(failures: Seq[HistoryEntry], named: Seq[String]): Seq[HistoryEntry] =
+      failures.filter(e => (films ++ named).exists(id => e.id.contains(s"/movie/$id")) ||
+        titles.exists(t => e.id.contains(java.net.URLEncoder.encode(t, "UTF-8"))))
+
+    /** Every input that moved between the takes, once, oldest first. */
+    def inputs(read: Seq[HistoryEntry]): Seq[HistoryEntry] =
+      read.filter(e => e.at > from && e.at <= take.at).distinctBy(e => (e.kind, e.id, e.at)).sortBy(_.at)
   }
 
   /** How far back a take with none before it is explained from. */

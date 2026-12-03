@@ -20,11 +20,7 @@ final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemo
     val asked = open().filter(_.kind.system == QuestionSystem.Agreement)
     if (asked.isEmpty) Set.empty
     else {
-      val known = memory.outcomes(asked)
-      asked.filter(question => known.get(question).forall {
-        case QuestionMemory.Outcome.Failed(_, nextRetryAt, _) => !nextRetryAt.isAfter(now)
-        case _                                               => false
-      })
+      OutstandingQuestions.lost(asked, memory.outcomes(asked), now)
     }
   }
 
@@ -37,6 +33,13 @@ final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemo
 }
 
 object OutstandingQuestions {
+  /** Of `asked`, those `known` (their outcomes) holds none of, or a failure due again at `now`. */
+  def lost(asked: Set[Question], known: Map[Question, QuestionMemory.Outcome], now: Instant): Set[Question] =
+    asked.filter(question => known.get(question).forall {
+      case QuestionMemory.Outcome.Failed(_, nextRetryAt, _) => !nextRetryAt.isAfter(now)
+      case _                                               => false
+    })
+
   /** One [[OutstandingQuestions.reask]]: `outstanding` questions found, `enqueued` what asking them came to — a run
    *  whose enqueue failed is not a completed one ([[services.tasks.Enqueued.run]]). */
   final case class Reasked(outstanding: Int, enqueued: services.tasks.Enqueued)

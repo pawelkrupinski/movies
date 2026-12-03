@@ -28,18 +28,17 @@ final class CoalescedTmdbDocuments(inner: TmdbDocuments, maxBatch: Int = Coalesc
     extends ForwardingTmdbDocuments(inner) {
   import CoalescedTmdbDocuments.Coalescer
 
-  private val reads = TmdbKind.values.map(kind => kind -> new Coalescer[Seq[String], Map[String, BsonDocument]](maxBatch)({ asked =>
-    val found = inner.get(kind, asked.flatten.distinct)
-    // A document two callers asked for is each one's own copy: a caller edits what it is given.
-    val shared = asked.flatMap(_.distinct).groupBy(identity).collect { case (id, askers) if askers.sizeIs > 1 => id }.toSet
-    asked.map(ids => Success(ids.flatMap(id => found.get(id).map(d => id -> (if (shared(id)) d.clone() else d))).toMap))
-  })).toMap
+  private val reads = TmdbKind.values.map(kind => kind -> new Coalescer[Seq[String], Map[String, BsonDocument]](maxBatch)(readBatch(kind, _))).toMap
 
-  private val writes = TmdbKind.values.map(kind => kind -> new Coalescer[Seq[(String, BsonDocument)], Unit](maxBatch)({ batch =>
-    val ids = batch.flatMap(_.map(_._1))
-    if (ids.distinct.sizeIs == ids.size && Try(inner.put(kind, batch.flatten)).isSuccess) batch.map(_ => Success(()))
+  private val writes = TmdbKind.values.map(kind => kind -> new Coalescer[Seq[(String, BsonDocument)], Unit](maxBatch)(writeBatch(kind, _))).toMap
+
+  private def readBatch(kind: TmdbKind, asked: Seq[Seq[String]]): Seq[Try[Map[String, BsonDocument]]] =
+    CoalescedTmdbDocuments.answered(asked, inner.get(kind, asked.flatten.distinct))
+
+  /** The whole batch as one write when it may go as one; else, or when that fails, each request by itself. */
+  private def writeBatch(kind: TmdbKind, batch: Seq[Seq[(String, BsonDocument)]]): Seq[Try[Unit]] =
+    if (CoalescedTmdbDocuments.asOneWrite(batch).exists(docs => Try(inner.put(kind, docs)).isSuccess)) batch.map(_ => Success(()))
     else batch.map(docs => Try(inner.put(kind, docs)))
-  })).toMap
 
   // The batched whole-document read and write; every answer read is the inner store's own (ForwardingTmdbDocuments).
   override def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = if (ids.isEmpty) Map.empty else reads(kind)(ids)
@@ -57,6 +56,19 @@ object CoalescedTmdbDocuments {
   val InFlight = 8
   /** How soon a caller whose request no batch has taken yet looks again for a free slot. */
   private val Recheck = 2L
+
+  /** Each of `asked`'s callers' documents among the `found`: one two callers asked for is each one's own copy, a caller
+   *  edits what it is given. */
+  private[services] def answered(asked: Seq[Seq[String]], found: Map[String, BsonDocument]): Seq[Try[Map[String, BsonDocument]]] = {
+    val shared = asked.flatMap(_.distinct).groupBy(identity).collect { case (id, askers) if askers.sizeIs > 1 => id }.toSet
+    asked.map(ids => Success(ids.flatMap(id => found.get(id).map(d => id -> (if (shared(id)) d.clone() else d))).toMap))
+  }
+
+  /** A batch's requests as one write, in order — unless two of them write one id, whose order one write would not keep. */
+  private[services] def asOneWrite(batch: Seq[Seq[(String, BsonDocument)]]): Option[Seq[(String, BsonDocument)]] = {
+    val ids = batch.flatMap(_.map(_._1))
+    Option.when(ids.distinct.sizeIs == ids.size)(batch.flatten)
+  }
 
   /** Concurrent `run`s of single requests as one `run` of many: `run` answers a batch with one
    *  outcome per request, in order, or throws for the whole batch. A caller that finds a slot free runs

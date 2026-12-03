@@ -202,34 +202,20 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
     val distinct = ids.distinct
     val moved = writes.run(distinct.map(keyOf(kind, _))) {
       val now     = clock.millis()
-      val before  = docs.get(kind, distinct)
-      val written = distinct.flatMap(id => rewritten(id, before.get(id), renew, now)(change))
-      if (written.nonEmpty) docs.put(kind, written.map { case (id, d, _) => id -> d })
+      val before  = docs.get(kind, distinct)                          // read
+      val written = rewrites(distinct, before, renew, now)(change)    // decide
+      if (written.nonEmpty) docs.put(kind, documentsOf(written))      // write
       historyOfMoved(kind, written, before, now)
-      written.collect { case (id, _, true) => id }
+      movedIds(written)
     }
     moved.foreach(id => feed.publish(keyOf(kind, id)))
-  }
-
-  /** Document `id` (`was`, when the store holds it) as [[updateAll]] writes it, `now`, and whether its value moved:
-   *  `change`d and stamped changed when its value moved, else only re-stamped when `renew` and due, else not written. */
-  private def rewritten(id: String, was: Option[BsonDocument], renew: Boolean, now: Long)(
-      change: (String, Option[BsonDocument]) => BsonDocument): Option[(String, BsonDocument, Boolean)] = {
-    def value = was.map(unstamped)
-    val after = change(id, value)   // `change` may edit what it is given: compare with a fresh copy
-    if (!value.contains(after)) Some((id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), true))
-    else was.filter(d => renew && fetchedAt(d).forall(_ < now - RenewEvery.toMillis))
-      .map(d => (id, d.clone().append(FetchedAt, BsonInt64(now)), false))
   }
 
   /** Each value of `written` that moved into the history, before and after — read already, no read of its own; the
    *  history's writer is a queue (AsyncIdentityHistory), so this never waits on it. */
   private def historyOfMoved(kind: TmdbKind, written: Seq[(String, BsonDocument, Boolean)], before: Map[String, BsonDocument],
                              now: Long): Unit =
-    if (history ne IdentityHistory.Discard) history.append(written.collect { case (id, d, true) =>
-      HistoryEntry(HistoryEntry.answer(kind), id, now, before.get(id).map(HistoryTmdbDocuments.valueOf(kind, _)),
-        Some(HistoryTmdbDocuments.valueOf(kind, d)), build)
-    })
+    if (history ne IdentityHistory.Discard) history.append(movedEntries(kind, written, before, now, build))
 
   /** A title search's (or find's) films, in its order, each hit's fields kept on its film. */
   private[services] def question(id: String, films: Seq[Hit]): Unit = {
@@ -269,19 +255,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   /** One of a film's two record responses — `Partial.Local` or `Partial.English` — as the minimal
    *  document `TmdbFilmRecord` reads; the record is re-parsed once both are known. */
   private[services] def filmPartial(id: Int, partial: Partial, minimal: JsValue): Unit =
-    update(TmdbKind.Film, id.toString) { before =>
-      val d = before.getOrElse(new BsonDocument())
-      d.put(partial.field, bsonOf(minimal))
-      (Option(d.get(Partial.Local.field)), Option(d.get(Partial.English.field))) match {
-        case (Some(local), Some(english)) =>
-          val record = TmdbFilmRecord.parse(Seq(jsonOf(local), jsonOf(english))).map(_._1)
-          d.put("record", IdentityAnswerBson.film(record))
-          // A film with a record is read from it alone; a hit's fields only stand in until then.
-          if (record.isDefined) d.remove("hit")
-        case _ => d.remove("record")
-      }
-      d
-    }
+    update(TmdbKind.Film, id.toString)(withPartial(_, partial, minimal))
 
   /** A search or credit naming films: it files a hit where no record is held, and never renews a film it
    *  only named — it did not fetch the film's record, and renewing each named film once it was a day old
@@ -346,6 +320,49 @@ object TmdbStore {
   def filmHit(id: Int, film: BsonDocument): Option[Hit] =
     Option(film.get("record")).filter(_.isDocument).map(record => IdentityAnswerBson.hitOf(id, record.asDocument, PopularityBucket.rounded(0.0)))
       .orElse(Option(film.get("hit")).map(h => hitOf(id, h.asDocument)))
+
+  /** What [[TmdbStore]] writes of each of `ids` (`before`: the documents it held), `now`, and whether its value moved: the
+   *  `change`d document, stamped changed, when its value moved, else only re-stamped when `renew` and due, else nothing. */
+  private[tmdb] def rewrites(ids: Seq[String], before: Map[String, BsonDocument], renew: Boolean, now: Long)(
+      change: (String, Option[BsonDocument]) => BsonDocument): Seq[(String, BsonDocument, Boolean)] =
+    ids.flatMap(id => rewritten(id, before.get(id), renew, now)(change))
+
+  /** Document `id` (`was`, when the store holds it) as [[rewrites]] writes it. */
+  private def rewritten(id: String, was: Option[BsonDocument], renew: Boolean, now: Long)(
+      change: (String, Option[BsonDocument]) => BsonDocument): Option[(String, BsonDocument, Boolean)] = {
+    def value = was.map(unstamped)
+    val after = change(id, value)   // `change` may edit what it is given: compare with a fresh copy
+    if (!value.contains(after)) Some((id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), true))
+    else was.filter(d => renew && fetchedAt(d).forall(_ < now - RenewEvery.toMillis))
+      .map(d => (id, d.clone().append(FetchedAt, BsonInt64(now)), false))
+  }
+
+  private[tmdb] def documentsOf(written: Seq[(String, BsonDocument, Boolean)]): Seq[(String, BsonDocument)] = written.map(w => w._1 -> w._2)
+  private[tmdb] def movedIds(written: Seq[(String, BsonDocument, Boolean)]): Seq[String] = written.filter(_._3).map(_._1)
+
+  /** The history entries of the values of `written` that moved: before (from `before`) and after. */
+  private[tmdb] def movedEntries(kind: TmdbKind, written: Seq[(String, BsonDocument, Boolean)], before: Map[String, BsonDocument], now: Long,
+                           build: String): Seq[HistoryEntry] =
+    written.collect { case (id, d, true) =>
+      HistoryEntry(HistoryEntry.answer(kind), id, now, before.get(id).map(HistoryTmdbDocuments.valueOf(kind, _)),
+        Some(HistoryTmdbDocuments.valueOf(kind, d)), build)
+    }
+
+  /** A film's document (`before`, when held) with one of its two record responses set; the record is re-parsed once both
+   *  are known. */
+  private[tmdb] def withPartial(before: Option[BsonDocument], partial: Partial, minimal: JsValue): BsonDocument = {
+    val d = before.getOrElse(new BsonDocument())
+    d.put(partial.field, bsonOf(minimal))
+    (Option(d.get(Partial.Local.field)), Option(d.get(Partial.English.field))) match {
+      case (Some(local), Some(english)) =>
+        val record = TmdbFilmRecord.parse(Seq(jsonOf(local), jsonOf(english))).map(_._1)
+        d.put("record", IdentityAnswerBson.film(record))
+        // A film with a record is read from it alone; a hit's fields only stand in until then.
+        if (record.isDefined) d.remove("hit")
+      case _ => d.remove("record")
+    }
+    d
+  }
 
   /** The key a document is announced and tracked under (`ObservationReads`). */
   def keyOf(kind: TmdbKind, id: String): String = s"${kind.collection}:$id"

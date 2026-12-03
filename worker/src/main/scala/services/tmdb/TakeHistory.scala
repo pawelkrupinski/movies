@@ -17,20 +17,22 @@ import services.identity.vocabulary.VoterFamily
 final class TakeHistory(history: IdentityHistory, reads: Listing => Seq[String], clock: java.time.Clock, build: String) {
   /** `takes`, each the take change's line, the decision now holding the listing and the listings by key. */
   def kept(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing]): Unit =
-    if (takes.nonEmpty) {
-      val at = clock.millis()
-      history.append(takes.map { case (take, line, decision) =>
-        val members = decision.fold(Seq(take.listing))(_.members)
-        val d = TakeHistory.fieldsDoc(line.fields)
-          .append("members", new BsonArray(members.map(k => new BsonString(ListingKey.serialised(k))).asJava))
-          .append("reads", new BsonArray(members.flatMap(listingOf).flatMap(reads).distinct.sorted.map(new BsonString(_)).asJava))
-        HistoryEntry(HistoryEntry.Take, ListingKey.serialised(take.listing), at, None, Some(d), build)
-      })
-    }
+    if (takes.nonEmpty) history.append(TakeHistory.entries(takes, listingOf, reads, clock.millis(), build))
 }
 
 object TakeHistory {
   val Discard: TakeHistory = new TakeHistory(IdentityHistory.Discard, _ => Nil, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC), "")
+
+  /** The history entries of `takes` at `at`: each its line's fields, its decision's members, and the answers they read. */
+  def entries(takes: Seq[(TakeChange, TakeChangeLines.Line, Option[ResolverDecision])], listingOf: ListingKey => Option[Listing],
+              reads: Listing => Seq[String], at: Long, build: String): Seq[HistoryEntry] =
+    takes.map { case (take, line, decision) =>
+      val members = decision.fold(Seq(take.listing))(_.members)
+      val d = fieldsDoc(line.fields)
+        .append("members", new BsonArray(members.map(k => new BsonString(ListingKey.serialised(k))).asJava))
+        .append("reads", new BsonArray(members.flatMap(listingOf).flatMap(reads).distinct.sorted.map(new BsonString(_)).asJava))
+      HistoryEntry(HistoryEntry.Take, ListingKey.serialised(take.listing), at, None, Some(d), build)
+    }
 
   /** What [[TakeReversals]] held at `now` (epoch millis) of each listing's last film change, read back off the take
    *  history (`history`, at boot) over [[TakeReversals.Horizon]]: the latest entry of each listing whose TMDB film moved,

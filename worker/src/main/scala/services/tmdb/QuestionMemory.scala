@@ -99,16 +99,9 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
 
   /** What the memory knows of each of `questions`' last ask, read at once: those it holds none of left out. */
   def outcomes(questions: Set[Question]): Map[Question, QuestionMemory.Outcome] = {
-    val ids = questions.iterator.flatMap(question => markerOf(question).map(question -> _)).toSeq
+    val ids  = questions.iterator.flatMap(question => markerOf(question).map(question -> _)).toSeq
     val held = if (ids.isEmpty) Map.empty[String, BsonDocument] else markers(ids)
-    ids.flatMap { case (question, marker) => held.get(marker).map(doc => question -> outcomeOf(doc)) }.toMap
-  }
-
-  private def outcomeOf(doc: BsonDocument): QuestionMemory.Outcome = failureWaitOf(doc) match {
-    case Some(wait) =>
-      Outcome.Failed(failuresOf(doc), Instant.ofEpochMilli(TmdbStore.fetchedAt(doc).getOrElse(0L) + wait), stringOf(doc.get(HostField)))
-    case None if isAnswered(doc) => Outcome.Answered
-    case None                    => Outcome.Absent
+    QuestionMemory.outcomesOf(ids, held)
   }
 
   /** Has `question` been asked and come to an answer, a durable non-answer or a failure — not merely queued? */
@@ -123,29 +116,17 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
    *  admitted at once, so a broken link holds no re-publish. Every other kind admits on its first attempt, a failure or a
    *  turn-away included (the owner, 2026-11-07): held while a source is broken, every new version of its listings would
    *  stall until it came back. */
-  def admits(question: Question): Boolean = outcome(question) match {
-    case Some(failed: Outcome.Failed) if question.kind == QuestionKind.Poster => pastGiveUp(question, failed)
-    case known                                                                 => known.isDefined
-  }
+  def admits(question: Question): Boolean = QuestionMemory.admitted(question, outcome(question))
 
   /** Given up on, as the settle rule reads it (`AgreementStage.givenUp`): anything but a failure still inside its
    *  retries -- failed fewer than its kind's [[QuestionPolicies.giveUpFailures]] times in a row, asked again on its
    *  backoff -- which leaves a take settled past it Pending. Answered, durably unanswered, given up on, or held nothing of
    *  (never attempted: the stage waits on that one as unattempted, not by this). */
-  def givenUp(question: Question): Boolean = outcome(question) match {
-    case Some(failed: Outcome.Failed) => pastGiveUp(question, failed)
-    case _                            => true
-  }
+  def givenUp(question: Question): Boolean = QuestionMemory.givenUp(question, outcome(question))
 
   /** Failed its kind's give-up count in a row ([[QuestionPolicies.giveUpFailures]]): what the model's stored-first lookups
    *  read as [[Answer.Failed]] (fix 4b) -- a durable non-answer is the store's to file, never read so. */
-  def failedPastGiveUp(question: Question): Boolean = outcome(question) match {
-    case Some(failed: Outcome.Failed) => pastGiveUp(question, failed)
-    case _                            => false
-  }
-
-  private def pastGiveUp(question: Question, failed: Outcome.Failed): Boolean =
-    failed.attempts >= QuestionPolicies.giveUpFailures(question.kind)
+  def failedPastGiveUp(question: Question): Boolean = QuestionMemory.failedPastGiveUp(question, outcome(question))
 
   /** The questions whose ask failed just now — asked again on their kind's failure backoff — and how many times in a
    *  row each has failed now (counted since the last answer or durable non-answer). `host`: where the failing request
@@ -213,7 +194,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
   private def recoveries(hosts: Set[String]): Map[String, Long] = {
     val ids  = hosts.map(host => host -> healthMarker(host)).toMap
     val held = if (ids.isEmpty) Map.empty[String, BsonDocument] else markers(ids.values.toSeq.map(Health -> _))
-    ids.flatMap { case (host, marker) => held.get(marker).flatMap(doc => BsonFields.int64(doc.get(RecoveredAt))).map(host -> _) }
+    QuestionMemory.recoveredAt(ids, held)
   }
 
   /** These markers as held: the markers' own collection's, else a model question's one still in `tmdb_queries` from
@@ -258,6 +239,42 @@ object QuestionMemory {
   /** The markers of model questions not held in the markers' own collection: still to look for in `tmdb_queries`. */
   private[tmdb] def unheldModelMarkers(ids: Seq[(Question, String)], held: Map[String, BsonDocument]): Seq[String] =
     ids.collect { case (question, marker) if question.kind.asksTheModel && !held.contains(marker) => marker }
+
+  /** What each question's held marker says of its last ask: those with none left out. */
+  private[tmdb] def outcomesOf(ids: Seq[(Question, String)], held: Map[String, BsonDocument]): Map[Question, Outcome] =
+    ids.flatMap { case (question, marker) => held.get(marker).map(doc => question -> outcomeOf(doc)) }.toMap
+
+  private def outcomeOf(doc: BsonDocument): Outcome = failureWaitOf(doc) match {
+    case Some(wait) =>
+      Outcome.Failed(failuresOf(doc), Instant.ofEpochMilli(TmdbStore.fetchedAt(doc).getOrElse(0L) + wait), stringOf(doc.get(HostField)))
+    case None if isAnswered(doc) => Outcome.Answered
+    case None                    => Outcome.Absent
+  }
+
+  /** [[QuestionMemory.admits]] of a question whose last ask is `outcome`. */
+  private[tmdb] def admitted(question: Question, outcome: Option[Outcome]): Boolean = outcome match {
+    case Some(failed: Outcome.Failed) if question.kind == QuestionKind.Poster => pastGiveUp(question, failed)
+    case known                                                                 => known.isDefined
+  }
+
+  /** [[QuestionMemory.givenUp]] of a question whose last ask is `outcome`. */
+  private[tmdb] def givenUp(question: Question, outcome: Option[Outcome]): Boolean = outcome match {
+    case Some(failed: Outcome.Failed) => pastGiveUp(question, failed)
+    case _                            => true
+  }
+
+  /** [[QuestionMemory.failedPastGiveUp]] of a question whose last ask is `outcome`. */
+  private[tmdb] def failedPastGiveUp(question: Question, outcome: Option[Outcome]): Boolean = outcome match {
+    case Some(failed: Outcome.Failed) => pastGiveUp(question, failed)
+    case _                            => false
+  }
+
+  private def pastGiveUp(question: Question, failed: Outcome.Failed): Boolean =
+    failed.attempts >= QuestionPolicies.giveUpFailures(question.kind)
+
+  /** When each host in `ids` (host -> health marker) recovered, of the held markers. */
+  private[tmdb] def recoveredAt(ids: Map[String, String], held: Map[String, BsonDocument]): Map[String, Long] =
+    ids.flatMap { case (host, marker) => held.get(marker).flatMap(doc => BsonFields.int64(doc.get(RecoveredAt))).map(host -> _) }
 
   private[tmdb] def policyOf(question: Question): QuestionPolicies.NonAnswer = QuestionPolicies.of(question.kind).nonAnswer
   private[tmdb] def failureWaitOf(doc: BsonDocument): Option[Long]          = BsonFields.int64(doc.get(FailureWait))

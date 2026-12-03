@@ -73,11 +73,13 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
     val wanted = ids.distinct
     val kept   = hits.getAllPresent(wanted.asJava).asScala
     val (fromAnswers, missed) = heldAnswers(TmdbKind.Film, wanted.filterNot(kept.contains))
-    val derived = fromAnswers.flatMap { case (id, d) => TmdbStore.filmHit(id.toInt, d).map(id -> _) }
-    val read = if (missed.isEmpty) Map.empty[String, Hit] else
-      unraced(missed.map(Key(TmdbKind.Film, _)))(inner.filmHits(missed))((id, hit) => hits.put(id, hit.fold(Absent)(encodeHit)))
-    derived ++ read ++ kept.collect { case (id, bytes) if bytes.nonEmpty => id -> decodeHit(id.toInt, bytes) }
+    CachedTmdbDocuments.hitsOf(kept.toMap, fromAnswers, readHits(missed))
   }
+
+  /** The hits of `missed` films, asked of the backend and kept unless a write of them raced the read. */
+  private def readHits(missed: Seq[String]): Map[String, Hit] =
+    if (missed.isEmpty) Map.empty
+    else unraced(missed.map(Key(TmdbKind.Film, _)))(inner.filmHits(missed))((id, hit) => hits.put(id, hit.fold(Absent)(encodeHit)))
 
   /** What the cache holds of `ids`' answers — decoded, absent ones left out — and the ids it holds nothing of. */
   private def heldAnswers(kind: TmdbKind, ids: Seq[String]): (Map[String, BsonDocument], Seq[String]) = {
@@ -136,6 +138,13 @@ object CachedTmdbDocuments {
   private val Codec         = new BsonDocumentCodec()
 
   private final case class Key(kind: TmdbKind, id: String)
+
+  /** The hits of every film asked: those derived from the answers the cache holds, the `read` ones, and the `kept` ones
+   *  (encoded, empty for a film holding none) decoded. */
+  private[tmdb] def hitsOf(kept: Map[String, Array[Byte]], fromAnswers: Map[String, BsonDocument], read: Map[String, Hit]): Map[String, Hit] = {
+    val derived = fromAnswers.flatMap { case (id, d) => TmdbStore.filmHit(id.toInt, d).map(id -> _) }
+    derived ++ read ++ kept.collect { case (id, bytes) if bytes.nonEmpty => id -> decodeHit(id.toInt, bytes) }
+  }
 
   private def encode(d: BsonDocument): Array[Byte] = {
     val out = new BasicOutputBuffer()

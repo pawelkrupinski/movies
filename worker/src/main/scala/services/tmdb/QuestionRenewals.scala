@@ -79,11 +79,8 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   }
 
   private def scan(now: Long): Vector[Question] = liveKeys().fold(Vector.empty[Question]) { live =>
-    def aged(kind: TmdbKind)(of: Int => Question) =
-      documents.fetchedBefore(kind, now - QuestionPolicies.ModelRecordAge.toMillis).collect {
-        case (id, at) if live.contains(TmdbStore.keyOf(kind, id)) && id.toIntOption.isDefined => at -> of(id.toInt)
-      }
-    (aged(TmdbKind.Film)(Question.FilmRecord(_)) ++ aged(TmdbKind.Person)(Question.Person(_))).sortBy(_._1).map(_._2).toVector
+    val cutoff = now - QuestionPolicies.ModelRecordAge.toMillis
+    QuestionRenewals.renewable(live, documents.fetchedBefore(TmdbKind.Film, cutoff), documents.fetchedBefore(TmdbKind.Person, cutoff))
   }
 }
 
@@ -99,6 +96,15 @@ object QuestionRenewals {
   val PerRound: Int = 50
   /** How often the store is scanned for records and people that have aged, at most. */
   val ScanEvery: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(6, java.util.concurrent.TimeUnit.HOURS)
+
+  /** The records (`films`) and people the model reads (`live`), each held past its age (id and stamp, as the store scans
+   *  them), oldest first. */
+  def renewable(live: Set[String], films: Seq[(String, Long)], people: Seq[(String, Long)]): Vector[Question] = {
+    def aged(kind: TmdbKind, held: Seq[(String, Long)])(of: Int => Question) = held.collect {
+      case (id, at) if live.contains(TmdbStore.keyOf(kind, id)) && id.toIntOption.isDefined => at -> of(id.toInt)
+    }
+    (aged(TmdbKind.Film, films)(Question.FilmRecord(_)) ++ aged(TmdbKind.Person, people)(Question.Person(_))).sortBy(_._1).map(_._2).toVector
+  }
 
   /** Each query's settledness: a question of any unsettled family is unsettled. */
   def settledOf(families: Seq[(Set[CandidateQuery], Boolean)]): Map[CandidateQuery, Boolean] =
