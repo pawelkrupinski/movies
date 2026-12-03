@@ -72,7 +72,7 @@ object StampedRows {
         .projection(org.mongodb.scala.model.Projections.include(field))
         .sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), ScanPageTimeout)
     )(_.foreach(d => stampOf(d).foreach(at => found += idOf(d) -> at)))
-    complete.rowsOrThrow(found.result(), s"${collection.namespace.getCollectionName}: retention scan incomplete")
+    tools.ScanOutcome.rowsOrThrow(complete)(found.result(), s"${collection.namespace.getCollectionName}: retention scan incomplete")
   }
 
   private val ScanPageTimeout = 30.seconds

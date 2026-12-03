@@ -6,9 +6,9 @@ import org.scalatest.matchers.should.Matchers
 class ScanOutcomeSpec extends AnyFlatSpec with Matchers {
 
   "ScanOutcome.rowsOrThrow" should "give the rows of a complete scan and throw the context over the cause of a short one" in {
-    ScanOutcome.Complete.rowsOrThrow(Seq(1), "scan") shouldBe Seq(1)
+    ScanOutcome.rowsOrThrow(ScanOutcome.Complete)(Seq(1), "scan") shouldBe Seq(1)
     val cause  = new RuntimeException("short")
-    val thrown = the[IllegalStateException] thrownBy ScanOutcome.Incomplete(cause).rowsOrThrow(Seq(1), "scan")
+    val thrown = the[IllegalStateException] thrownBy ScanOutcome.rowsOrThrow(ScanOutcome.Incomplete(cause))(Seq(1), "scan")
     thrown.getMessage shouldBe "scan"
     thrown.getCause shouldBe cause
   }
