@@ -75,19 +75,17 @@ object RetiredVenueRows {
   def venueOf(rowId: String): String =
     VenueRoster.venueOf(SlotKeyed.slotKeyOf(rowId))
 
-  def sweep(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
-            now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows =
-    if (roster.isEmpty) {
-      logger.warn("Retired-venue rows: the roster is EMPTY — refusing to treat any venue as retired.")
-      none
-    } else (stampsOf(screenings, "screenings"), stampsOf(slots, "movie_slots")) match {
-      case (Some(screeningIds), Some(slotIds)) => sweepRead(screenings, slots, screeningIds, slotIds, roster, now.minusMillis(grace.toMillis))
-      case _                                   => none
-    }
+  /** What a sweep does with the row ids both stores answered: nothing, a refusal (logged), or these rows deleted. */
+  enum Plan {
+    case Nothing
+    case Refused(retired: Set[String], stored: Int)
+    case Delete(screeningRows: Set[String], slotRows: Set[String])
+  }
 
-  private def sweepRead(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows],
-                        screeningIds: Map[String, Instant], slotIds: Map[String, Instant],
-                        roster: Set[String], cutoff: Instant): RetiredVenueRows = {
+  /** PURE: which rows of the two stores' `(row id -> last write)` a retired venue may be swept from, by rules 3 and
+   *  4 and 6 of the class doc (rule 5, an unread store, is [[sweep]]'s). */
+  def plan(screeningIds: Map[String, Instant], slotIds: Map[String, Instant], roster: Set[String],
+           cutoff: Instant): Plan = {
     val stored  = (screeningIds.keySet ++ slotIds.keySet).map(venueOf)
     val retired = stored -- roster
     // A row is as fresh as its freshest twin: `screenings` and `movie_slots` share row ids, and
@@ -95,26 +93,58 @@ object RetiredVenueRows {
     // recently rewritten screenings twins left twinless with 200 future showtimes).
     val freshest = (screeningIds.toSeq ++ slotIds.toSeq).groupMapReduce(_._1)(_._2)((a, b) => if (a.isAfter(b)) a else b)
     def sweepable(id: String): Boolean = retired(venueOf(id)) && freshest(id).isBefore(cutoff)
-    if (retired.isEmpty) none
-    else if (retired.size > stored.size * MaxRetiredShare) {
-      logger.warn(s"Retired-venue rows: the roster would retire ${retired.size} of the ${stored.size} venue(s) the side " +
+    if (retired.isEmpty) Plan.Nothing
+    else if (retired.size > stored.size * MaxRetiredShare) Plan.Refused(retired, stored.size)
+    else Plan.Delete(screeningIds.keySet.filter(sweepable), slotIds.keySet.filter(sweepable))
+  }
+
+  def sweep(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
+            now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows =
+    if (roster.isEmpty) emptyRoster()
+    else sweepStores(screenings, slots, roster, now.minusMillis(grace.toMillis))
+
+  private def emptyRoster(): RetiredVenueRows = {
+    logger.warn("Retired-venue rows: the roster is EMPTY — refusing to treat any venue as retired.")
+    none
+  }
+
+  private def sweepStores(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
+                          cutoff: Instant): RetiredVenueRows =
+    (stampsOf(screenings, "screenings"), stampsOf(slots, "movie_slots")) match {
+      case (Some(screeningIds), Some(slotIds)) => carryOut(screenings, slots, plan(screeningIds, slotIds, roster, cutoff))
+      case _                                   => none
+    }
+
+  private def carryOut(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], plan: Plan): RetiredVenueRows =
+    plan match {
+      case Plan.Delete(screeningRows, slotRows) => deleteRows(screenings, slots, screeningRows, slotRows)
+      case other                                => logRefusal(other); none
+    }
+
+  private def logRefusal(plan: Plan): Unit = plan match {
+    case Plan.Refused(retired, stored) =>
+      logger.warn(s"Retired-venue rows: the roster would retire ${retired.size} of the $stored venue(s) the side " +
         s"collections hold (over ${(MaxRetiredShare * 100).round}%) — refusing, a roster that short is more likely " +
         s"half-loaded than pruned. Venues: ${retired.toSeq.sorted.take(20).mkString(", ")}")
-      none
-    } else deleteRows(screenings, slots, screeningIds.keySet.filter(sweepable), slotIds.keySet.filter(sweepable))
+    case _ => ()
   }
 
   /** Delete `screeningRows` and `slotRows` from their stores, and audit what went. */
   private def deleteRows(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows],
                          screeningRows: Set[String], slotRows: Set[String]): RetiredVenueRows = {
-    val screeningsDeleted = if (screeningRows.isEmpty) 0L else screenings.fold(0L)(_.deleteRows(screeningRows))
-    val slotsDeleted      = if (slotRows.isEmpty) 0L else slots.fold(0L)(_.deleteRows(slotRows))
-    if (screeningsDeleted + slotsDeleted == 0) none
-    else {
-      val perVenue = (screeningRows.toSeq ++ slotRows.toSeq).groupMapReduce(venueOf)(_ => 1L)(_ + _)
-      RemovalAudit.retiredVenueRowsRemoved("side-rows.retiredVenues", screeningsDeleted, slotsDeleted, perVenue)
-      RetiredVenueRows(screeningsDeleted, slotsDeleted, perVenue)
-    }
+    val screeningsDeleted = deleteFrom(screenings, screeningRows)
+    val slotsDeleted      = deleteFrom(slots, slotRows)
+    val perVenue          = (screeningRows.toSeq ++ slotRows.toSeq).groupMapReduce(venueOf)(_ => 1L)(_ + _)
+    val removed           = RetiredVenueRows(screeningsDeleted, slotsDeleted, perVenue)
+    if (removed.rows == 0) none else audited(removed)
+  }
+
+  private def deleteFrom(store: Option[SlotKeyedRows], rows: Set[String]): Long =
+    store.filter(_ => rows.nonEmpty).fold(0L)(_.deleteRows(rows))
+
+  private def audited(removed: RetiredVenueRows): RetiredVenueRows = {
+    RemovalAudit.retiredVenueRowsRemoved("side-rows.retiredVenues", removed.screenings, removed.slots, removed.venues)
+    removed
   }
 
   /** A store's row ids with their last write — empty when the store is not wired — or None

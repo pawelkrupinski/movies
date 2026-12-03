@@ -21,21 +21,21 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
    *  the write back until the write's own event re-read the film. That event still comes,
    *  so skipping the older read loses nothing. */
   private[services] def applyUpsert(r: StoredMovieRecord, mark: Long): Unit = {
-    val key = keyOf(r)
-    val applied = writeFence.ifUndisturbed(r.id.value, mark) {
-      // A retitle arriving from another writer: the id's previous key entry is stale.
-      corpusIndex.keyOf(r.id).filter(_ != key).foreach(evict)
-      val held   = get(key)
-      val cached = held.fold(residentShape.of(r.record))(residentShape.keeping(_, r.record))
-      // The echo of a write this cache made reads back what it holds already — kept as the very object, not replaced by
-      // a copy that every reader then compares slot by slot and that lives, until the film's next write, long enough to
-      // be promoted (worker-us).
-      if (!(held.exists(_ eq cached) && corpusIndex.idOf(key).contains(r.id))) store(key, cached, r.id)
-      // ...and it is not another writer's change.
-      if (!held.exists(LeanRecords.equal(_, cached))) changed(r.id)
-    }
+    val key     = keyOf(r)
+    val applied = writeFence.ifUndisturbed(r.id.value, mark)(storeUpsert(key, r))
     if (applied) touch()
     else logger.debug(s"MovieCache: skipped a change-stream read of '${key.cleanTitle}' taken before this cache's own write of it.")
+  }
+
+  /** Read what the cache holds of `key`, decide ([[CorpusStreamApplies.upsertChange]]), then store and announce it. */
+  private def storeUpsert(key: CacheKey, r: StoredMovieRecord): Unit = {
+    // A retitle arriving from another writer: the id's previous key entry is stale.
+    corpusIndex.keyOf(r.id).filter(_ != key).foreach(evict)
+    val held   = get(key)
+    val cached = held.fold(residentShape.of(r.record))(residentShape.keeping(_, r.record))
+    val change = CorpusStreamApplies.upsertChange(held, cached, corpusIndex.idOf(key).contains(r.id))
+    if (change.store) store(key, cached, r.id)
+    if (change.announce) changed(r.id)
   }
 
   /** Apply a change confined to some venues' showtimes from those venues alone: their slots
@@ -44,22 +44,18 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
    *  venue holds other slots than the resident ones (a slot came or went), and the caller hands
    *  over the whole film instead. Fenced like [[applyUpsert]]. */
   private[services] def applyVenueSlots(venues: VenueSlots, mark: Long): VenueVerdict = {
-    import ChangeStreamMetrics.VenueDecline as Why
-    corpusIndex.keyOf(venues.filmId).flatMap(key => get(key).map(key -> _)) match {
-      case None => VenueVerdict.Declined(Why.CacheNotResident)
-      case Some((_, resident)) if !holdsSameSlots(resident, venues) => VenueVerdict.Declined(Why.CacheSlotsDiffer)
-      case Some((key, resident)) =>
-        if (writeFence.ifUndisturbed(venues.filmId.value, mark)(storeVenueSlots(key, resident, venues))) touch()
-        VenueVerdict.Applied
-    }
+    val resident = corpusIndex.keyOf(venues.filmId).flatMap(key => get(key).map(key -> _))
+    CorpusStreamApplies.declinedVenueSlots(resident.map(_._2), venues)
+      .fold(applied(resident, venues, mark))(VenueVerdict.Declined(_))
   }
 
-  /** The venues' slots replace the resident ones whole, read as a whole-film read reads them, so
-   *  the row stored is that read's exactly when the venues hold the same slots it does. */
-  private def holdsSameSlots(resident: MovieRecord, venues: VenueSlots): Boolean =
-    venues.atCinemas.forall { case (cinema, slots) =>
-      resident.data.keysIterator.collect { case s @ models.CinemaShowing(`cinema`, _) => s }.toSet == slots.map(_._1).toSet
-    }
+  private def applied(resident: Option[(CacheKey, MovieRecord)], venues: VenueSlots, mark: Long): VenueVerdict = {
+    resident.foreach((key, row) => storeFenced(key, row, venues, mark))
+    VenueVerdict.Applied
+  }
+
+  private def storeFenced(key: CacheKey, resident: MovieRecord, venues: VenueSlots, mark: Long): Unit =
+    if (writeFence.ifUndisturbed(venues.filmId.value, mark)(storeVenueSlots(key, resident, venues))) touch()
 
   /** Only the venues' slots are stripped again, not the whole row as `forCache` would: a
    *  one-venue change to a wide film stripped thousands of slots — 4% of the US worker's CPU
@@ -93,4 +89,35 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
         changed(id)
       }
   }
+}
+
+private[movies] object CorpusStreamApplies {
+  import ChangeStreamMetrics.VenueDecline as Why
+
+  /** What an upsert read does to the resident row: `store` it (not when it is the very object held, filed under this id),
+   *  and `announce` it as another writer's change (not when it equals the held one). The echo of a write this cache made
+   *  reads back what it holds already — kept as the very object, not replaced by a copy that every reader then compares
+   *  slot by slot and that lives, until the film's next write, long enough to be promoted (worker-us). */
+  final case class UpsertChange(store: Boolean, announce: Boolean)
+
+  def upsertChange(held: Option[MovieRecord], cached: MovieRecord, idHeldUnderKey: Boolean): UpsertChange =
+    UpsertChange(
+      store    = !(held.exists(_ eq cached) && idHeldUnderKey),
+      announce = !held.exists(LeanRecords.equal(_, cached)))
+
+  /** Why a venue-slots change cannot be applied to the `resident` row (None: it can): the film is not resident, or a
+   *  venue holds other slots than the resident ones (a slot came or went). The venues' slots replace the resident ones
+   *  whole, read as a whole-film read reads them, so the row stored is that read's exactly when the venues hold the
+   *  same slots it does. */
+  def declinedVenueSlots(resident: Option[MovieRecord], venues: VenueSlots): Option[String] =
+    resident match {
+      case None                                  => Some(Why.CacheNotResident)
+      case Some(row) if !holdsSameSlots(row, venues) => Some(Why.CacheSlotsDiffer)
+      case Some(_)                               => None
+    }
+
+  private def holdsSameSlots(resident: MovieRecord, venues: VenueSlots): Boolean =
+    venues.atCinemas.forall { case (cinema, slots) =>
+      resident.data.keysIterator.collect { case s @ models.CinemaShowing(`cinema`, _) => s }.toSet == slots.map(_._1).toSet
+    }
 }

@@ -22,13 +22,16 @@ final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, ann
   def read(enricher: DetailEnricher, page: String): VenuePageRead = {
     val outcome = tools.HttpPath.within(tools.HttpPath.VenuePage)(enricher.fetchDetail(page))
     val key     = VenuePageKey(enricher.detailGroup, page)
-    val filed   = VenuePage.answered(key, outcome, clock.instant()).exists { answer =>
-      store.put(answer) && { schedule.answered(answer, clock.instant()); true }
-    }
+    val now     = clock.instant() // the read's one reading of the time (CLAUDE.md, "Read once")
+    val filed   = VenuePage.answered(key, outcome, now).exists(file(_, now))
     // After the stamps, so a reader of the store sees the answer this announces.
     if (filed) announce(VenueDetailRead(key.detailGroup, page))
     VenuePageRead(outcome, filed)
   }
+
+  /** File the answer, and only then schedule on it; whether it was filed. */
+  private def file(answer: VenuePage, now: java.time.Instant): Boolean =
+    store.put(answer) && { schedule.answered(answer, now); true }
 }
 
 /** What reading a page did: what the venue answered, and whether `venue_pages` holds that answer now. */

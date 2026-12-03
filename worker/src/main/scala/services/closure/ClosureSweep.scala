@@ -34,14 +34,18 @@ class ClosureSweep(candidates: () => Seq[ClosureCandidate], drops: ClosureDrops,
   def sweep(): tools.TickRun = {
     val now    = clock.instant()
     val byName = candidates().map(c => c.name -> c).toMap
-    drops.read(byName, now) match {
-      case None =>
-        logger.warn("Closure sweep skipped: the scrape archive could not be read in full.")
-        tools.TickRun.Incomplete
-      case Some((dropped, pagedGone)) =>
-        settle(byName, dropped, pagedGone, now)
-        tools.TickRun.Completed
-    }
+    drops.read(byName, now).fold(skipped())(read => settled(byName, read, now))
+  }
+
+  private def skipped(): tools.TickRun = {
+    logger.warn("Closure sweep skipped: the scrape archive could not be read in full.")
+    tools.TickRun.Incomplete
+  }
+
+  private def settled(byName: Map[String, ClosureCandidate], read: (Map[String, Either[String, SourceDrop]], Set[String]),
+                      now: Instant): tools.TickRun = {
+    settle(byName, read._1, read._2, now)
+    tools.TickRun.Completed
   }
 
   /** `pagedGone`: the venues whose current page-gone spell the gone-venue alert has already paged. */
@@ -49,12 +53,10 @@ class ClosureSweep(candidates: () => Seq[ClosureCandidate], drops: ClosureDrops,
                      now: Instant): Unit = {
     val raised = RaisedClosures.of(ledger, now)
     (raised.names -- byName.keySet).foreach(ledger.withdraw)
-    val verdicts = byName.map { case (name, candidate) =>
-      name -> VenueClosure.judge(drops.getOrElse(name, Left("no scrape on record")), checks.signals(candidate, _))
-    }
-    retirement.retire(verdicts.toSeq.flatMap { case (name, verdict) =>
-      ruled(name, verdict, raised, pagedGone).map { case (drop, signals) => (byName(name), drop, signals) }
-    }, raised)
+    val verdicts = byName.map((name, candidate) =>
+      name -> VenueClosure.judge(drops.getOrElse(name, Left("no scrape on record")), checks.signals(candidate, _)))
+    retirement.retire(verdicts.toSeq.flatMap((name, verdict) =>
+      ruled(name, verdict, raised, pagedGone).map((drop, signals) => (byName(name), drop, signals))), raised)
   }
 
   /** Carry out one venue's [[ClosureRuling]]: withdraw it, record (and page) a coverage gap, or hand back the evidence

@@ -12,11 +12,16 @@ final class RecordedPageReader(reader: VenuePageReader, uptime: UptimeRecorder) 
   def read(enricher: DetailEnricher, page: String, label: String): VenuePageRead = {
     val read    = reader.read(enricher, page)
     val service = enricher.enrichmentServiceOverride.getOrElse(EnrichmentUptimeService.forCinema(enricher.cinema.displayName))
-    read.outcome match {
-      case DetailFetchOutcome.Fetched(_)  => uptime.recordSuccess(service)
-      case DetailFetchOutcome.Failed      => uptime.recordFailure(service, s"detail fetch returned nothing for $label")
-      case DetailFetchOutcome.Gone(code)  => uptime.recordFailure(service, s"detail page gone (HTTP $code) for $label")
-    }
+    RecordedPageReader.failureOf(read.outcome, label).fold(uptime.recordSuccess(service))(uptime.recordFailure(service, _))
     read
+  }
+}
+
+object RecordedPageReader {
+  /** What the uptime hears of a read: None for a success, else the failure's wording. */
+  def failureOf(outcome: DetailFetchOutcome, label: String): Option[String] = outcome match {
+    case DetailFetchOutcome.Fetched(_) => None
+    case DetailFetchOutcome.Failed     => Some(s"detail fetch returned nothing for $label")
+    case DetailFetchOutcome.Gone(code) => Some(s"detail page gone (HTTP $code) for $label")
   }
 }

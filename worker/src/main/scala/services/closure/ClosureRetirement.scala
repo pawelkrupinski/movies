@@ -11,12 +11,16 @@ final class ClosureRetirement(ledger: ClosureLedger, sendAlert: String => Unit, 
                               checks: VenueChecks) {
 
   def retire(closed: Seq[(ClosureCandidate, SourceDrop, Seq[VenueSignal])], raised: RaisedClosures): Unit = {
-    val asked = closed.map { case (candidate, drop, signals) =>
-      val evidence = ClosureEvidence.line(drop, signals)
-      (candidate, evidence, dispatch.flatMap(_ => checks.retirement(candidate, drop, evidence)))
-    }
-    asked.foreach { case (candidate, evidence, request) => if (request.isEmpty) retireByHand(candidate, evidence, raised) }
-    asked.flatMap(_._3).groupBy(_.directory).foreach { case (directory, requests) => requestRetirement(directory, requests, raised) }
+    val plan = ClosureRetirement.planOf(closed.map(asked))
+    plan.byHand.foreach(retireByHand(_, _, raised))
+    plan.requests.foreach(requestRetirement(_, _, raised))
+  }
+
+  /** A closed venue with its evidence and the retirement request its checks make for it (none: off the roster, or no dispatch). */
+  private def asked(closed: (ClosureCandidate, SourceDrop, Seq[VenueSignal])): (ClosureCandidate, String, Option[RetirementRequest]) = {
+    val (candidate, drop, signals) = closed
+    val evidence = ClosureEvidence.line(drop, signals)
+    (candidate, evidence, dispatch.flatMap(_ => checks.retirement(candidate, drop, evidence)))
   }
 
   /** A closed venue no retirement can be requested for (off the roster, or no dispatch wired): page it, then record it
@@ -35,11 +39,27 @@ final class ClosureRetirement(ledger: ClosureLedger, sendAlert: String => Unit, 
         sendAlert(s"🪦 ${requests.map(_.name).mkString(", ")} look closed, but the retirement request failed (${e.getMessage}); retrying tomorrow.")
       case Success(_) =>
         requests.foreach { request =>
-          val requested =
-            if (raised.overdue(request.name)) "retirement PR requested again (close any older one still open)" else "retirement PR requested"
-          sendAlert(s"${raised.closedLead(request.name)} — $requested. ${request.evidence}")
+          sendAlert(ClosureRetirement.requestedPage(request, raised))
           ledger.closed(request.name, raised.now, request.evidence)
         }
     }
+  }
+}
+
+object ClosureRetirement {
+  /** Where each closed venue goes: paged to be retired by hand (no request could be made), or asked for per roster directory. */
+  final case class Plan(byHand: Seq[(ClosureCandidate, String)], requests: Map[RosterDirectory, Seq[RetirementRequest]])
+
+  /** PURE: the `asked` venues (candidate, evidence, the request made for it if any) split by hand / by directory. */
+  def planOf(asked: Seq[(ClosureCandidate, String, Option[RetirementRequest])]): Plan =
+    Plan(
+      byHand   = asked.collect { case (candidate, evidence, None) => (candidate, evidence) },
+      requests = asked.flatMap(_._3).groupBy(_.directory))
+
+  /** The page for a venue whose retirement was just requested; a request for one still overdue says so. */
+  def requestedPage(request: RetirementRequest, raised: RaisedClosures): String = {
+    val requested =
+      if (raised.overdue(request.name)) "retirement PR requested again (close any older one still open)" else "retirement PR requested"
+    s"${raised.closedLead(request.name)} — $requested. ${request.evidence}"
   }
 }

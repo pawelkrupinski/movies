@@ -1,6 +1,6 @@
 package services.venuepages
 
-import models.{CacheKey, SourceData}
+import models.{CacheKey, MovieRecord, Source, SourceData}
 import services.evidence.LatestTitleYear
 import services.cinemas.common.{DetailEnricher, FilmDetail}
 import services.movies.{MovieCache, ScreeningTokens}
@@ -23,12 +23,12 @@ class DetailRowLanding(
   def land(payload: Map[String, String], enricher: DetailEnricher, ref: String, before: LandedPages.Before,
            read: FilmDetail)(using LatestTitleYear): Unit = {
     val detail = landed.asSlotHolds(read)
-    val title  = payload.getOrElse(EnrichDetailsTasks.TitleKey, "")
-    val year   = payload.get(EnrichDetailsTasks.YearKey).filter(_.nonEmpty).flatMap(_.toIntOption)
+    val asked  = DetailRowLanding.AskedRow.of(payload)
     // The row the task was asked for, by its stored key; a task queued before the key rode
     // along (one deploy's worth) falls back to the title and year.
-    val rowKey  = payload.get(EnrichDetailsTasks.RowKey).fold(cache.keyOf(title, year))(CacheKey.stored(title, _))
-    val targets = DetailTargets.of(enricher, cache.get(rowKey), cache.normalizer, title, ref)
+    val rowKey  = asked.storedKey.fold(cache.keyOf(asked.title, asked.year))(CacheKey.stored(asked.title, _))
+    val prior   = cache.get(rowKey) // the row before the write, read once: the targets' and the retrigger's "before"
+    val targets = DetailTargets.of(enricher, prior, cache.normalizer, asked.title, ref)
     val changed = landed.authoritative(before, detail)
     // Merge into the target slot(s), creating one if absent: a chain's network
     // source has no slot from a listing scrape, so it must be added here;
@@ -37,14 +37,34 @@ class DetailRowLanding(
     // re-keyed between enqueue and pickup — and then the page is not landed, so its next read still overrules.
     // Nor is it landed when no slot names the page (`targets` empty): the row is there, but nothing took the
     // read, and recording it as taken would make the change look landed once a slot names the page again.
-    val prior = cache.get(rowKey)
-    val onRow = targets.nonEmpty && cache.putSlotsIfPresent(rowKey, targets)((_, held) =>
+    if (mergeSlots(rowKey, targets, detail, changed)) {
+      retriggerChanged(rowKey, prior)
+      // Landed against what the rows took alone.
+      landed.taken(before, read)
+    }
+  }
+
+  /** Merge the page into the `targets` slots of the row; whether it was there to take them (no slot names the page: no). */
+  private def mergeSlots(rowKey: CacheKey, targets: Seq[Source], detail: FilmDetail, changed: FilmDetail): Boolean =
+    targets.nonEmpty && cache.putSlotsIfPresent(rowKey, targets)((_, held) =>
       detail.mergeInto(changed.refreshInto(held.getOrElse(SourceData()), screeningTokens), screeningTokens))
-    // A detail page brings facts the rating sites search by (a director, an original title: MergeRetrigger), so what it
-    // changed is asked again, as a merge's is -- Verify scrape recording #26's "Afrykanska Przygoda" was asked of Filmweb
-    // before Cinema City's network page brought "Ben Stassen", missed, and only the next day's pass asked again.
-    if (onRow) for (before <- prior; after <- cache.get(rowKey)) cache.retriggerAfterEnrichment(rowKey, before, after)
-    // Landed against what the rows took alone.
-    if (onRow) landed.taken(before, read)
+
+  /** A detail page brings facts the rating sites search by (a director, an original title: MergeRetrigger), so what it
+   *  changed is asked again, as a merge's is -- Verify scrape recording #26's "Afrykanska Przygoda" was asked of Filmweb
+   *  before Cinema City's network page brought "Ben Stassen", missed, and only the next day's pass asked again. The row
+   *  is read again here on purpose: after the write, to compare with `prior`, the row before it. */
+  private def retriggerChanged(rowKey: CacheKey, prior: Option[MovieRecord])(using LatestTitleYear): Unit =
+    for (was <- prior; after <- cache.get(rowKey)) cache.retriggerAfterEnrichment(rowKey, was, after)
+}
+
+object DetailRowLanding {
+  /** What the task's payload names of its row: the title and year, and the stored key when it rode along. */
+  final case class AskedRow(title: String, year: Option[Int], storedKey: Option[String])
+
+  object AskedRow {
+    def of(payload: Map[String, String]): AskedRow = AskedRow(
+      title     = payload.getOrElse(EnrichDetailsTasks.TitleKey, ""),
+      year      = payload.get(EnrichDetailsTasks.YearKey).filter(_.nonEmpty).flatMap(_.toIntOption),
+      storedKey = payload.get(EnrichDetailsTasks.RowKey))
   }
 }

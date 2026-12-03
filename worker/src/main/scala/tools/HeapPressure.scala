@@ -18,8 +18,11 @@ object HeapPressure {
     val max = Runtime.getRuntime.maxMemory
     val held = ManagementFactory.getMemoryPoolMXBeans.asScala.iterator.filter(_.getType == MemoryType.HEAP)
       .flatMap(pool => Option(pool.getCollectionUsage)).map(_.getUsed).sum
-    if (max <= 0 || max == Long.MaxValue) 0.0 else held.toDouble / max
+    shareOf(held, max)
   }
+
+  /** The share of the heap `held`, 0 when the JVM states no ceiling. */
+  def shareOf(held: Long, max: Long): Double = if (max <= 0 || max == Long.MaxValue) 0.0 else held.toDouble / max
 
   /** Whether the heap held at least `threshold` of its maximum after its last collection. */
   def pressed(threshold: Double = Threshold): Boolean = heldAfterCollection() >= threshold

@@ -69,9 +69,13 @@ class DetailReaper(
     val now      = Instant.ofEpochMilli(nowMillis)
     given LatestTitleYear = LatestTitleYear.at(now) // the tick's one read of the time (CLAUDE.md, "Read once")
     val enqueued = Enqueued.upTo(maxEnqueuePerTick.value, cache.entries.iterator)((row, room) => enqueueDue(row, now, room))
+    logTick(enqueued)
+    enqueued
+  }
+
+  private def logTick(enqueued: Enqueued): Unit = {
     if (enqueued.added > 0) logger.info(s"DetailReaper enqueued ${enqueued.added} due detail(s).")
     if (enqueued.failed > 0) logger.warn(s"DetailReaper: ${enqueued.failed} detail enqueue(s) failed this tick.")
-    enqueued
   }
 
   /** The row's now-due detail asks enqueued, up to `room`. Driven off the row's OWN venues, not the whole enricher

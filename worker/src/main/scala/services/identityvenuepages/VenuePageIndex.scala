@@ -54,9 +54,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // the whole store: the pages past it stay gaps only until the next settle scans again, which
     // reports every answer it moved — a page the model found a gap is re-asked then.
     val before = state.get()
-    if (before.scanned) (read.keySet ++ before.answers.keySet).foreach { key =>
-      if (read.get(key) != before.answers.get(key)) changed(keyOf(key._1, key._2))
-    }
+    before.movedBy(read).foreach(key => changed(keyOf(key._1, key._2)))
     state.set(Held(read, scanned = true, complete = reachedEnd.isComplete))
   }
 
@@ -65,15 +63,16 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // Each page is un-noted only as it is read: a read that throws (a Mongo timeout) leaves it and
     // every page after it noted for the next settle, instead of dropping their announcements. One
     // announced again while it is read stays noted, to be read once more.
-    pending.asScala.toSeq.foreach { case key @ (group, page) =>
-      pending.remove(key)
-      val now = try pages.get(VenuePageKey(group, page)).map(answerOf)
-                catch { case scala.util.control.NonFatal(e) => pending.add(key); throw e }
-      val held = state.get()
-      if (now != held.answers.get(key)) {
-        state.set(held.copy(answers = now.fold(held.answers - key)(a => held.answers + (key -> a))))
-        changed(keyOf(group, page))
-      }
+    pending.asScala.toSeq.foreach(rereadOne)
+  }
+
+  private def rereadOne(key: (String, String)): Unit = {
+    pending.remove(key)
+    val now = try pages.get(VenuePageKey(key._1, key._2)).map(answerOf)
+              catch { case scala.util.control.NonFatal(e) => pending.add(key); throw e }
+    state.get().reconciled(key, now).foreach { next =>
+      state.set(next)
+      changed(keyOf(key._1, key._2))
     }
   }
 
@@ -84,7 +83,15 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 }
 
 object VenuePageIndex {
-  private final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean)
+  private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean) {
+    /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */
+    def movedBy(read: Map[(String, String), Option[FilmDetail]]): Set[(String, String)] =
+      if (!scanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
+
+    /** This index with `key`'s answer now read as `now` (None: the page is gone), or None when it already holds it. */
+    def reconciled(key: (String, String), now: Option[Option[FilmDetail]]): Option[Held] =
+      Option.when(now != answers.get(key))(copy(answers = now.fold(answers - key)(a => answers + (key -> a))))
+  }
 
   /** The key a read of `page` for `detailGroup` files with the model's reads, and a `VenueDetailRead`
    *  re-asks: the same string on both sides is all the model needs. */
