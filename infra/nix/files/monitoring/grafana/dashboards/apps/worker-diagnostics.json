@@ -690,7 +690,7 @@
     {
       "id": 91,
       "title": "Worker JVM — heap allocated per second (30-minute rate), by country, against its 7-day median",
-      "description": "`jvm_memory_pool_allocated_bytes_total{job=\"kinowo-worker\"}`, summed over the pools: what every worker thread allocated, as a 30-minute rate (`kinowo:worker_jvm_allocation_rate_bytes:30m`), a 6-hour rate (`...:6h`), and the median of the 6-hour rate's last seven days, which `WorkerAllocationRateRegression` compares it with (twice it, held half an hour, above 20 MB/s). A step up here with no more work done is a copy per unit of work (the agreement stage's apply went 26 -> 105 MB on 2026-12-03); the identity agreement panel beside it says whether it is that stage.",
+      "description": "`jvm_memory_pool_allocated_bytes_total{job=\"kinowo-worker\"}`, summed over the pools: what every worker thread allocated, as a 30-minute rate, a 6-hour rate (`kinowo:worker_jvm_allocation_rate_bytes:6h`), and the median of the 6-hour rate's last seven days, which `WorkerAllocationRateRegression` compares it with (twice it, held half an hour, above 20 MB/s). A step up here with no more work done is a copy per unit of work (the agreement stage's apply went 26 -> 105 MB on 2026-12-03); the identity agreement panel beside it says whether it is that stage.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -736,7 +736,7 @@
             "type": "prometheus",
             "uid": "local-prometheus"
           },
-          "expr": "kinowo:worker_jvm_allocation_rate_bytes:30m{country=~\"$country\"}",
+          "expr": "sum by (country) (rate(jvm_memory_pool_allocated_bytes_total{job=\"kinowo-worker\",country=~\"$country\"}[30m]))",
           "legendFormat": "{{country}} 30m rate"
         },
         {

@@ -577,22 +577,16 @@ groups:
   #
   # `jvm_memory_pool_allocated_bytes_total` is the Prometheus client's own counter (JvmMetrics, registered for both tiers by
   # services.metrics.JvmProcessMetrics, summed over its pools it is the heap the JVM allocated, counted at each collection),
-  # so a worker's rate over 30 minutes is every thread's allocation -- the identity projections, the scrapes, the enrichment
-  # -- and a copy per verdict shows in it long before the heap or the pause share move. Recorded per country over 30 minutes,
+  # so a worker's rate is every thread's allocation -- the identity projections, the scrapes, the enrichment
+  # -- and a copy per verdict shows in it long before the heap or the pause share move. Recorded per country over six hours,
   # so the alert reads its own 7-day median of it (`quantile_over_time` over the recording: a rate cannot be taken over a week
   # of counters at each evaluation).
   - name: jvm-allocation-recorded
     rules:
       # The workers' alone: the counter is the web tier's too, so it is joined to the worker targets (the start time is the one
       # series every worker target has), read through `last_over_time` so a restart's gap does not open one in the recording.
-      - record: kinowo:worker_jvm_allocation_rate_bytes:30m
-        expr: >-
-          sum by (country) (
-            rate(jvm_memory_pool_allocated_bytes_total[30m])
-              and on (instance) last_over_time(process_start_time_seconds{job="kinowo-worker"}[15m])
-          )
-      # The same over six hours: what the alert judges. A 30-minute rate swings 2x with the time of day (PL's afternoon
-      # scrapes, 2026-11-19..12-01) and with the boots of a deploy day; six hours hold the day's shape still enough.
+      # Over six hours: a 30-minute rate swings 2x with the time of day (PL's afternoon scrapes, 2026-11-19..12-01) and with
+      # the boots of a deploy day; six hours hold the day's shape still enough to compare with the week.
       - record: kinowo:worker_jvm_allocation_rate_bytes:6h
         expr: >-
           sum by (country) (
