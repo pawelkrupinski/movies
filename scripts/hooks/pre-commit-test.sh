@@ -18,7 +18,8 @@ scratch_repo "$root" -b main
 echo a > "$root/a.txt"; scratch_git "$root" add -A; scratch_git "$root" commit -qm base
 scratch_git "$root" worktree add -q -b feature "$wt"
 mkdir -p "$root/scripts/hooks" "$wt/scripts/hooks"
-cp "$REPO_ROOT/scripts/hooks/pre-commit" "$root/scripts/hooks/"; cp "$REPO_ROOT/scripts/hooks/pre-commit" "$wt/scripts/hooks/"
+cp "$REPO_ROOT/scripts/hooks/pre-commit" "$REPO_ROOT/scripts/hooks/amend-guard" "$root/scripts/hooks/"
+cp "$REPO_ROOT/scripts/hooks/pre-commit" "$REPO_ROOT/scripts/hooks/amend-guard" "$wt/scripts/hooks/"
 printf 'scripts/\n' >> "$root/.git/info/exclude" # the hook copies themselves stay out of the commits below
 scratch_git "$root" config core.hooksPath scripts/hooks
 

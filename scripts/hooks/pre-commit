@@ -8,10 +8,8 @@
 # Bypass (a person, on purpose): ALLOW_ROOT_COMMIT=1 git commit ..., or git commit --no-verify.
 set -euo pipefail
 
-# AMEND GUARD: scripts/hooks/amend-guard refuses `--amend` of a commit the landing queue holds or origin has.
-case " $(ps -o args= -p "$PPID" 2>/dev/null || true) " in
-  *" --amend"*) guard="$(git rev-parse --show-toplevel)/scripts/hooks/amend-guard"; [ ! -x "$guard" ] || "$guard" ;;
-esac
+# AMEND GUARD: scripts/hooks/amend-guard refuses `--amend` of a commit the landing queue holds or origin has (a no-op otherwise).
+"$(dirname "$0")/amend-guard" "$PPID"
 [ -n "${ALLOW_ROOT_COMMIT:-}" ] && exit 0
 git_dir="$(cd "$(git rev-parse --git-dir)" && pwd -P)"
 common_dir="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"

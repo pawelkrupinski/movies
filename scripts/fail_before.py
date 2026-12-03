@@ -182,14 +182,14 @@ def proven_path(env: Mapping[str, str]) -> str:
     return env.get("KINOWO_FAIL_BEFORE_PROVEN") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before-proven.tsv")
 
 
-def proven_commits(files: tool_files.Files, path: str) -> Set[str]:
+def proven_commits(files: tool_files.Disk, path: str) -> Set[str]:
     try:
         return set(files.read(path).decode().split())
     except FileNotFoundError:
         return set()
 
 
-def record_proven(files: tool_files.Files, path: str, sha: str) -> None:
+def record_proven(files: tool_files.Disk, path: str, sha: str) -> None:
     files.make_directories(os.path.dirname(path))
     files.append(path, f"{sha}\n".encode())
 

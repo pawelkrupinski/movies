@@ -13,8 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from harness import cli_harness  # noqa: E402
 from seams import tool_files  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fail_before  # noqa: E402
+import fail_before  # noqa: E402  (this directory, first on sys.path when the test runs as a script)
 
 TOOL = cli_harness.tool_path("scripts/lane_handback_check.py", "scripts/lane-handback-check")
 GH = '''

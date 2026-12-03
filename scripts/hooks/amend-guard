@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Purpose: Amend guard: refuses `git commit --amend` of a commit already handed to the landing queue or on origin
 # AMEND GUARD (the owner, 2026-12-03: lanes amended commits agentctl already holds or origin already has), run by
-# scripts/hooks/pre-commit only when its parent `git commit` carries --amend. What detects an amend (tried on a scratch
+# scripts/hooks/pre-commit, acting only when its parent `git commit` carries --amend. What detects an amend (tried on a scratch
 # repository): GIT_REFLOG_ACTION is empty inside hooks; prepare-commit-msg's `commit` source says amend only without
 # -m (`--amend -m x` is source `message`), so it misses the common case; the parent process's argv (`ps -o args=
-# -p $PPID`) always carries `--amend`, which is what pre-commit reads, ~10 ms, once per commit.
+# -p <git's pid>`, which pre-commit hands on as $1) always carries `--amend`, which is what pre-commit reads, ~10 ms, once per commit.
 #
 # Refused when (a) origin/main or any origin/land/* branch already holds HEAD, or (b) `agentctl land status` lists an
 # entry at it. A commit neither queued nor pushed amends freely. agentctl missing or slow (15 s, where `timeout` exists):
 # only (a) is judged. Bypass on purpose: KINOWO_ALLOW_AMEND=1 git commit --amend.
 set -euo pipefail
 
+case " $(ps -o args= -p "${1:?the git commit pid (pre-commit passes its \$PPID)}" 2>/dev/null || true) " in *" --amend"*) ;; *) exit 0 ;; esac
 [ -n "${KINOWO_ALLOW_AMEND:-}" ] && exit 0
 head="$(git rev-parse -q --verify HEAD)" || exit 0
 

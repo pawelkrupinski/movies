@@ -34,8 +34,7 @@ from vcs import tool_github  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fail_before  # noqa: E402
+import fail_before  # noqa: E402  (this directory: the script's own, first on sys.path)
 
 PRODUCTION = re.compile(r"(^|/)src/main/|^build\.sbt$|^project/")
 TEST_SIDE = re.compile(r"(^|/)src/(test|it|page)/|_test\.py$|-test\.sh$|^test/resources/")
@@ -55,7 +54,7 @@ class Lane:
 class Evidence:
     """The ports every check reads through; nothing here decides."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files, lane: Lane,
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Disk, lane: Lane,
                  repo: tool_git.GitRepo, gh: tool_github.GitHub) -> None:
         self.runner, self.env, self.files, self.lane, self.repo, self.gh = runner, env, files, lane, repo, gh
 
