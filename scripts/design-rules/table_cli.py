@@ -7,12 +7,13 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Callable, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(HERE)
 sys.path[:0] = [HERE, *(os.path.join(SCRIPTS, sibling) for sibling in ("ci", "lib"))]  # the engine and the seams beside the rules
 from seams import tool_files  # noqa: E402
+import exemptions  # noqa: E402
 
 
 def main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Files],
@@ -31,20 +32,25 @@ def main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Fi
         return 2
 
 
-def verdict(title: str, found: Sequence[str], hint: str, held: str) -> bool:
-    """Say a table's check: each problem under `title` and the `hint` (False), or the `held` line (True)."""
-    if found:
-        print(title)
-        print("\n".join(f"  - {p}" for p in found))
-        print(f"  {hint}")
-        return False
-    print(held)
-    return True
+Rows = Mapping[Tuple[str, str], float]
 
 
-def measured_main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Files],
-                  check: Callable[[tool_files.Files, str, Sequence[str]], bool]) -> int:
-    """`main` of a check judged against the measure's rows: `<tool> check --current <rows> [--range A..B ...]`, `check` taking
-    the files, the rows' text and the ranges."""
-    return main(name, doc, argv, files, lambda held, args: check(held, held.read_text(args.current), args.range),
-                lambda parser: parser.add_argument("--current", required=True))
+def measured_main(name: str, doc: str, argv: Sequence[str], files: Optional[tool_files.Files], path: str, title: str, hint: str,
+                  problems: Callable[[str, Rows, Sequence[str]], List[str]], held: Callable[[str], str]) -> int:
+    """`main` of a table's check judged against the measure's rows: `<tool> check --current <rows> [--range A..B ...]`. It reads
+    the table at `path`, says each of `problems(text, rows, ranges)` under `title` and `hint`, or `held(text)`."""
+    def check(files: tool_files.Files, args: argparse.Namespace) -> bool:
+        text = files.read_text_or(path, "")
+        found = problems(text, exemptions.measured_rows(files.read_text(args.current)), args.range)
+        if found:
+            print(title)
+            print("\n".join(f"  - {p}" for p in found))
+            print(f"  {hint}")
+        else:
+            print(held(text))
+        return not found
+
+    def option(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--current", required=True)
+
+    return main(name, doc, argv, files, check, option)

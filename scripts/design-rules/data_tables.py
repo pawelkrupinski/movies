@@ -72,19 +72,11 @@ def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequen
     return found + table_violations(current, declared)
 
 
-def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> bool:
-    """The data tables held; says each problem, or how many are declared."""
-    text = files.read_text_or(DATA_TABLES, "")
-    return table_cli.verdict(
-        f"THE DATA TABLES of {DATA_TABLES} do not hold:", problems(text, current, ranges),
-        "A table is a member val of an object built only of literals, names, constructors and collections: move"
-        " the logic out of it (a val or def of its own beside it), or drop its row and split it.",
-        f"data tables: {len(exemptions.parse(text))} declared, every one read as data")
-
-
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.measured_main("data_tables", __doc__ or "", argv, files,
-                                   lambda held, rows, ranges: check(held, exemptions.measured_rows(rows), ranges))
+    return table_cli.measured_main("data_tables", __doc__ or "", argv, files, DATA_TABLES,
+                                   f"THE DATA TABLES of {DATA_TABLES} do not hold:",
+                                   "A table is a member val of an object built only of literals, names, constructors and collections: move the logic out of it (a val or def of its own beside it), or drop its row and split it.",
+                                   problems, lambda text: f"data tables: {len(exemptions.parse(text))} declared, every one read as data")
 
 
 if __name__ == "__main__":

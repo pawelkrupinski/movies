@@ -52,17 +52,11 @@ def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequen
     return shape_problems(text) + exemptions.refusals(TABLE, text, mixed, ranges)
 
 
-def check(files: tool_files.Files, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> bool:
-    text = files.read_text_or(KEEPS, "")
-    return table_cli.verdict(
-        f"THE MIXED KEEPS of {KEEPS} do not hold:", problems(text, current, ranges),
-        "A kept mixed row says why it is thin dispatch; a keep of a method that is no longer a mixed row is struck.",
-        f"mixed keeps: {len(exemptions.parse(text))} kept, each with its reason")
-
-
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.measured_main("mixed_keeps", __doc__ or "", argv, files,
-                                   lambda held, rows, ranges: check(held, exemptions.measured_rows(rows), ranges))
+    return table_cli.measured_main("mixed_keeps", __doc__ or "", argv, files, KEEPS,
+                                   f"THE MIXED KEEPS of {KEEPS} do not hold:",
+                                   "A kept mixed row says why it is thin dispatch; a keep of a method that is no longer a mixed row is struck.",
+                                   problems, lambda text: f"mixed keeps: {len(exemptions.parse(text))} kept, each with its reason")
 
 
 if __name__ == "__main__":
