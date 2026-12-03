@@ -16,6 +16,9 @@
   # answers everyone with one read-only ServiceAccount, and VictoriaLogs has no notion of a user, so
   # its bound is the `/select`-only path list. See roles/public-proxy.nix for why nothing else here
   # is published at all.
+  # Read by Caddy per request (`{file.<path>}`), so only caddy may read it; a rotated value needs no reload.
+  sops.secrets."agentctl-vl/token" = { owner = "caddy"; mode = "0400"; };
+
   fleet.publicProxy = {
     enable = true;
     acmeEmail = "pawel@bitcashier.io";
@@ -101,8 +104,9 @@
       # (roles/victoria-logs.nix says so at length, and until this vhost the bind address was the
       # whole of its access control), so the proxy supplies the login and publishes ONLY `/select`,
       # which is vmui and the LogsQL query API.
-      # `/insert`, `/delete`, `/internal`, `/metrics` and the flags page answer 404 here; the
-      # password guards a surface that can read logs, not one that can write or erase them.
+      # `/delete`, `/internal`, `/metrics` and the flags page answer 404 here, and so does `/insert`
+      # to a signed-in person: the login guards a surface that can read logs, not one that can write
+      # or erase them. The one write is the bearer-token door below (POST /insert/jsonline only).
       #
       # The Grafana datasource is unchanged and still the everyday path; this is for VictoriaLogs'
       # own UI -- its query builder, field stats and hit histograms -- without an ssh tunnel.
@@ -114,6 +118,19 @@
         requireGoogleLogin = true;
         pathUpstreams."/select" =
           "${config.fleet.victoriaLogs.listenAddress}:${toString config.fleet.victoriaLogs.port}";
+        # THE ONE WRITE DOOR, for agentctl's shipper (2026-12-04, owner's option 2): POST /insert/jsonline
+        # behind a static bearer token, nothing else. Before it, agentctl posted only through an already-open
+        # ssh ControlMaster (every fresh ssh is a Touch ID prompt, so none was ever opened by a tool), shipping
+        # stopped whenever no master was up, and 3,176 events sat unshipped on 2026-12-03. The token is the
+        # vault's AGENTCTL_VL_TOKEN (movies) and this host's sops `agentctl-vl/token`; the same holder can
+        # insert log lines and can neither read nor delete any (`/select` still asks Google, `/delete` is
+        # unpublished). Caps: 8 MB a request (a 1000-event batch is ~300 KB) and 4 concurrent inserts.
+        bearerGatedRequests = [{
+          method = "POST";
+          path = "/insert/jsonline";
+          upstream = "${config.fleet.victoriaLogs.listenAddress}:${toString config.fleet.victoriaLogs.port}";
+          tokenFile = config.sops.secrets."agentctl-vl/token".path;
+        }];
         # The store's own `/` is a bare index of links, most of them to paths this vhost 404s.
         extraConfig = "redir / /select/vmui/";
       };

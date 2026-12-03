@@ -148,6 +148,52 @@
             example = [{ method = "POST"; path = "/ci/otlp/v1/metrics"; upstream = "10.20.0.11:9090"; upstreamPath = "/api/v1/otlp/v1/metrics"; authUri = "/api/org"; }];
           };
 
+          bearerGatedRequests = lib.mkOption {
+            type = lib.types.listOf (lib.types.submodule {
+              options = {
+                method = lib.mkOption { type = lib.types.str; description = "HTTP method, e.g. \"POST\"."; };
+                path = lib.mkOption { type = lib.types.str; description = "Exact public request path -- not a prefix."; };
+                upstream = lib.mkOption { type = lib.types.str; description = "host:port the admitted request is proxied to, at the same path."; };
+                tokenFile = lib.mkOption {
+                  type = lib.types.str;
+                  description = ''
+                    Path on the host of a file holding the one accepted bearer token, exactly, no trailing
+                    newline (a sops-nix secret, owned by caddy). Read by Caddy on every request, so a rotated
+                    secret needs no reload.
+                  '';
+                };
+                maxBodyBytes = lib.mkOption {
+                  type = lib.types.str;
+                  default = "8MB";
+                  description = "Request body cap (Caddy `request_body max_size`): a larger body is a 413, never read to the end.";
+                };
+                maxConnections = lib.mkOption {
+                  type = lib.types.ints.positive;
+                  default = 4;
+                  description = ''
+                    Concurrent connections to the upstream (`max_conns_per_host`): the rate bound. Caddy core has
+                    no request-rate limiter (that is a third-party plugin), so what is bounded is how many
+                    inserts run at once; the rest answer 503 and a shipper retries.
+                  '';
+                };
+              };
+            });
+            default = [ ];
+            description = ''
+              Method+path pairs that bypass the Google-login gate and are admitted by ONE static bearer
+              token, straight to a store with no authentication of its own -- the write-only door.
+
+              EXISTS FOR A WRITER WITH NO BROWSER AND NO ssh: agentctl ships its check records and queue
+              segments to VictoriaLogs' `/insert/jsonline` over HTTPS with `Authorization: Bearer <token>`.
+              Only the exact method+path is published, so the token buys INSERTING and nothing else: a
+              read, a delete or any other path on this vhost still asks Google, and the store's own
+              `/delete` and `/select` are never reachable through the token.
+
+              A missing, empty or wrong `Authorization` is a 401 before the body is read.
+            '';
+            example = [{ method = "POST"; path = "/insert/jsonline"; upstream = "10.20.0.11:9428"; tokenFile = "/run/secrets/ingest/token"; }];
+          };
+
           pathUpstreams = lib.mkOption {
             type = lib.types.attrsOf lib.types.str;
             default = { };

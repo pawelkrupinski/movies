@@ -31,7 +31,8 @@
 # print.
 #
 # THE ONE PUBLIC DOOR is `logs.kinowo.net` in hosts/monitoring-1/default.nix: Caddy in front with
-# its own login, publishing `/select` (vmui and the query API) and nothing else. It is the reverse
+# its own login, publishing `/select` (vmui and the query API) and, since 2026-12-04, one bearer-token
+# write door (POST `/insert/jsonline`, for agentctl's shipper) and nothing else. It is the reverse
 # proxy upstream recommends, and it changes nothing about the bind address above.
 #
 # ------------------------------------------------------------------------------------------------

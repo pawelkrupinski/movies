@@ -168,11 +168,35 @@ done
 
 echo "==> rendering logs.kinowo.net's vhost out of monitoring-1"
 logs_port=8898
+vl_stub_port=4184
 logs_vhost="$(nix "${nix_flags[@]}" eval --raw \
   "$infra/nix#nixosConfigurations.monitoring-1.config.services.caddy.virtualHosts.\"logs.kinowo.net\".extraConfig" 2>"$work/eval.err")"
 if [ -z "$logs_vhost" ]; then
   echo "  FAILED could not evaluate the vhost:"; sed 's/^/    /' "$work/eval.err" | tail -5; exit 1
 fi
+
+# THE WRITE DOOR: the rendered vhost reads its bearer token from `{file.<sops path>}`. The path is
+# asserted (so a change that stops naming a token file fails here), then pointed at a scratch file
+# holding a known token, and the store behind it is a stub that answers only the insert path.
+ingest_token="test-token-$$"
+ingest_token_file="$work/agentctl-vl-token"
+printf '%s' "$ingest_token" > "$ingest_token_file"
+case "$logs_vhost" in
+  *"{file./run/secrets/agentctl-vl/token}"*) echo "  ok  the insert door reads its token from the sops secret, not from the config" ;;
+  *) echo "  FAILED logs.kinowo.net names no {file./run/secrets/agentctl-vl/token} bearer check"; failed=1 ;;
+esac
+case "$logs_vhost" in
+  *"$ingest_token"*) echo "  FAILED the token is in the rendered config"; failed=1 ;;
+  *) echo "  ok  ...and the rendered config holds no token value" ;;
+esac
+logs_vhost="${logs_vhost//\{file.\/run\/secrets\/agentctl-vl\/token\}/\{file.$ingest_token_file\}}"
+logs_vhost="${logs_vhost//10.20.0.11:9428/127.0.0.1:$vl_stub_port}"
+vl_stub_site='
+handle /insert/jsonline {
+  respond "INSERTED" 200
+}
+respond 502
+'
 
 # grafana.kinowo.net, FOR ITS TWO DOORS THAT ARE NOT GOOGLE'S: the deploy marker's exempt
 # `/api/annotations`, and CI's token-gated metrics path into Prometheus. Grafana and Prometheus are
@@ -270,6 +294,7 @@ respond 404
   echo ":$grafana_stub_port {"; echo "$grafana_stub_site"; echo "}"
   echo ":$grafana_late_port {"; echo "$grafana_late_vhost"; echo "}"
   echo ":$prometheus_stub_port {"; echo "$prometheus_stub_site"; echo "}"
+  echo ":$vl_stub_port {"; echo "$vl_stub_site"; echo "}"
   echo ":$stub_port {"; echo "$stub_site"; echo "}"; } > "$work/Caddyfile"
 
 "${caddy_cmd[@]}" run --config "$work/Caddyfile" --adapter caddyfile >"$work/caddy.log" 2>&1 &
@@ -477,6 +502,35 @@ logs_check 404 in "/insert/jsonline"          "ingest is NOT published, even sig
 logs_check 404 in "/delete/run_task"          "deletion is NOT published, even signed in"
 logs_check 404 in "/metrics"                  "the store's own metrics stay private"
 logs_check 404 in "/internal/force_flush"     "...and its internal endpoints"
+
+# THE WRITE DOOR (agentctl's shipper): one bearer token, one method, one path. Each case is a way it
+# could be quietly wrong -- open to everyone, open to an empty token (an unreadable file reads empty),
+# publishing more than insert, or reading the body of an unauthenticated caller.
+echo "==> the insert door: a bearer token buys POST /insert/jsonline and nothing else"
+ingest_check() { # <expected "status body"> <method> <path> <what it proves> [curl args...]
+  local want="$1" method="$2" path="$3" why="$4" got; shift 4
+  got="$(curl -s -o "$work/ingest.body" -w '%{http_code}' -X "$method" "$@" "http://127.0.0.1:$logs_port$path")"
+  got="$got $(cat "$work/ingest.body" 2>/dev/null)"
+  if [ "${got% }" = "$want" ]; then printf '  ok  %s\n' "$why"
+  else printf '  FAILED %s\n         %s %s -> %s, wanted %s\n' "$why" "$method" "$path" "$got" "$want"; failed=1; fi
+}
+ingest_check "200 INSERTED" POST "/insert/jsonline?_stream_fields=source" "the right token inserts, with no Google session" \
+  -H "Authorization: Bearer $ingest_token" --data-binary '{"_msg":"x"}'
+ingest_check "401 unauthorized" POST "/insert/jsonline" "no Authorization is refused" --data-binary '{"_msg":"x"}'
+ingest_check "401 unauthorized" POST "/insert/jsonline" "a wrong token is refused" -H "Authorization: Bearer nope" --data-binary '{"_msg":"x"}'
+ingest_check "401 unauthorized" POST "/insert/jsonline" "an EMPTY bearer is refused (an unreadable token file must admit nobody)" \
+  -H "Authorization: Bearer " --data-binary '{"_msg":"x"}'
+ingest_check "401 unauthorized" POST "/insert/jsonline" "the token with a suffix is refused" -H "Authorization: Bearer ${ingest_token}x" --data-binary '{"_msg":"x"}'
+ingest_check "401 unauthorized" POST "/insert/jsonline" "a Google session does not substitute for the token" \
+  -H "X-Test-Session: yes" --data-binary '{"_msg":"x"}'
+ingest_check "302" GET "/insert/jsonline" "the right token on another METHOD asks Google" -H "Authorization: Bearer $ingest_token"
+ingest_check "302" POST "/select/logsql/query" "the token does not read: the query path asks Google" -H "Authorization: Bearer $ingest_token"
+ingest_check "302" POST "/delete/run_task" "...and does not delete" -H "Authorization: Bearer $ingest_token"
+ingest_check "302" POST "/insert/loki/api/v1/push" "...and no other insert path is published" -H "Authorization: Bearer $ingest_token"
+head -c 9000000 /dev/zero > "$work/big.body"
+got="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $ingest_token" --data-binary "@$work/big.body" "http://127.0.0.1:$logs_port/insert/jsonline")"
+if [ "$got" = "413" ]; then echo "  ok  a 9 MB body is refused (413), over the 8 MB cap"
+else echo "  FAILED a 9 MB body answered $got, wanted 413"; failed=1; fi
 
 echo "==> where the bare paths go, once you are through the door"
 loc="$(curl -s -o /dev/null -D - -H "X-Test-Session: yes" "http://127.0.0.1:$logs_port/" | tr -d '\r' | awk -F': ' '/^[Ll]ocation/{print $2}')"

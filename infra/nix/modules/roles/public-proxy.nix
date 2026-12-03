@@ -105,6 +105,14 @@ in
         fleet.publicProxy.vhosts."${host}" sets `tokenGatedRequests`, which needs both
         `requireGoogleLogin` and `upstream` (the service asked to vouch for the credential).
       '';
+    }) cfg.vhosts
+    ++ lib.mapAttrsToList (host: v: {
+      # A bearer-gated path is a hole in the Google door, so there must be a door to bypass.
+      assertion = v.bearerGatedRequests == [ ] || v.requireGoogleLogin;
+      message = ''
+        fleet.publicProxy.vhosts."${host}" sets `bearerGatedRequests`, which needs `requireGoogleLogin`
+        (a vhost with no login gate has nothing for a token door to be the exception to).
+      '';
     }) cfg.vhosts;
 
     security.acme = {
@@ -207,9 +215,44 @@ in
             }
           '') v.tokenGatedRequests);
 
+          # ONE `handle` PER BEARER-GATED METHOD+PATH, emitted with the exemptions and for the same reason
+          # (a matching `handle` is terminal, so it must be written ahead of `forward_auth`). `route` keeps
+          # the written order, which is the whole rule: refuse a bad token FIRST (401, body unread), then
+          # cap the body, then proxy with a bounded number of upstream connections.
+          #
+          # THE TOKEN IS COMPARED AGAINST `{file.<path>}`, read at request time, so it is never in the
+          # Caddyfile or the nix store. An unreadable file reads as empty, and an empty token must admit
+          # nobody: Go trims a header value's trailing space, so `Authorization: Bearer ` arrives as
+          # `Bearer` and cannot equal `Bearer ` -- test_public_proxy.sh pins it.
+          bearerGatedBlock = lib.concatStrings (lib.imap0 (i: e: ''
+            @bearerGated${toString i} {
+              method ${e.method}
+              path ${e.path}
+            }
+            handle @bearerGated${toString i} {
+              route {
+                @badBearer${toString i} {
+                  not header Authorization "Bearer {file.${e.tokenFile}}"
+                }
+                respond @badBearer${toString i} "unauthorized" 401
+                request_body {
+                  max_size ${e.maxBodyBytes}
+                }
+                reverse_proxy ${e.upstream} {
+                  header_up -X-Auth-Request-Email
+                  header_up -X-Auth-Request-User
+                  transport http {
+                    max_conns_per_host ${toString e.maxConnections}
+                  }
+                }
+              }
+            }
+          '') v.bearerGatedRequests);
+
           googleLoginBlock = lib.optionalString v.requireGoogleLogin ''
             ${ssoExemptBlock}
             ${tokenGatedBlock}
+            ${bearerGatedBlock}
             handle ${googleSso.proxyPrefix}/* {
               reverse_proxy ${googleSso.listenAddress}
             }
