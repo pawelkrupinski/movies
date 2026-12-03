@@ -34,18 +34,17 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
    *  out of the task. Except a card on disk asked for AFTER these inputs (another replica's newer render, see
    *  `ShareCardStore`), or a newer ask this process took while drawing: that is supersession, and ends the render. */
   private final class CardDrawing(next: ShareCardInputs, existing: Option[String], first: Boolean, commit: Commit) {
-    import ShareCardMetrics.Outcome
+    /** The render's outcome under `mode`, and the card version on disk after it: the first step of
+     *  [[ShareCardDrawing.plan]] that draws, else the plan's own answer. */
+    def drawn(mode: RenderMode): (String, Option[String]) = {
+      val plan = ShareCardDrawing.plan(existing, mode, existing.exists(next.isPosterless), next.posterUrls.isEmpty)
+      plan.steps.iterator.flatMap { case (step, outcome) => attempt(step).map(version => (outcome, Some(version))) }
+        .nextOption().getOrElse(plan.failed)
+    }
 
-    /** The render's outcome under `mode`, and the card version on disk after it. */
-    def drawn(mode: RenderMode): (String, Option[String]) = existing match {
-      case Some(version) if mode == RenderMode.PosterRetry && next.isPosterless(version) =>
-        withPoster(retry = true).fold((Outcome.Existing, Some(version)))(drawn => (Outcome.Rendered, Some(drawn)))
-      case Some(version)                   => (Outcome.Existing, Some(version))
-      case None if next.posterUrls.isEmpty =>
-        posterless().fold((Outcome.Failed, Option.empty[String]))(drawn => (Outcome.Rendered, Some(drawn)))
-      case None =>
-        withPoster(retry = false).map(drawn => (Outcome.Rendered, Some(drawn))).getOrElse(
-          posterless().fold((Outcome.Failed, Option.empty[String]))(drawn => (Outcome.RenderedNoPoster, Some(drawn))))
+    private def attempt(step: ShareCardDrawing.Step): Option[String] = step match {
+      case ShareCardDrawing.Step.Poster(retry) => withPoster(retry)
+      case ShareCardDrawing.Step.Whole         => posterless()
     }
 
     private def drawing(draw: => Option[String]): Option[String] =
@@ -102,5 +101,29 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
     val image = OgCardRenderer.renderImage(next.title, next.subtitle, next.badges, None, next.host, next.director, next.synopsis)
     metrics.renderPath(ShareCardMetrics.Path.Full)
     writeCard(next, image, next.version(None), first, commit)
+  }
+}
+
+object ShareCardDrawing {
+  import ShareCardMetrics.Outcome
+
+  /** One way of drawing a card: on a poster (a retry of a card drawn without one, or not), or whole without one. */
+  enum Step { case Poster(retry: Boolean); case Whole }
+
+  /** What a render does: the `steps` to try in order, each with the outcome it reports when it draws, and the outcome
+   *  and card version when none does (nothing to draw, or every step failed). */
+  final case class Plan(steps: List[(Step, String)], failed: (String, Option[String]))
+
+  /** The plan for a render under `mode`, `existing` the card current for its inputs, `posterless` whether that card
+   *  was drawn without its poster, `noPosterUrls` whether the film lists no poster at all. */
+  def plan(existing: Option[String], mode: RenderMode, posterless: Boolean, noPosterUrls: Boolean): Plan = {
+    val failed = (Outcome.Failed, Option.empty[String])
+    existing match {
+      case Some(version) if mode == RenderMode.PosterRetry && posterless =>
+        Plan(List(Step.Poster(retry = true) -> Outcome.Rendered), (Outcome.Existing, Some(version)))
+      case Some(version)        => Plan(Nil, (Outcome.Existing, Some(version)))
+      case None if noPosterUrls => Plan(List(Step.Whole -> Outcome.Rendered), failed)
+      case None                 => Plan(List(Step.Poster(retry = false) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), failed)
+    }
   }
 }

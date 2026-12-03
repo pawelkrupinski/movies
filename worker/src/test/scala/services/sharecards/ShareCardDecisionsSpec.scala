@@ -1,0 +1,99 @@
+package services.sharecards
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.OptionValues
+import org.scalatest.matchers.should.Matchers
+
+import ShareCardBackfill.Trigger
+import ShareCardMetrics.{CityOutcome, Outcome}
+import ShareCardDrawing.Step
+import services.events.TaskFinished
+import services.readmodel.ShareCardRef
+import services.tasks.HandlerOutcome
+import services.tasktypes.TaskType
+
+/** The pure decisions of the share-card package, each away from the effects it used to be mixed with. */
+class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues {
+  private def inputs(id: String = "a") = ShareCardInputs(id, "pl", id, None, Nil, Seq("p"), None, None, None, None, None, None, "h")
+
+  "A render's plan" should "keep a card that exists, retry the poster of a posterless one only in the retry mode" in {
+    import RenderMode.*
+    ShareCardDrawing.plan(Some("v"), Ordinary, posterless = true, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
+    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = false, noPosterUrls = false).steps shouldBe Nil
+    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = true, noPosterUrls = false) shouldBe
+      ShareCardDrawing.Plan(List(Step.Poster(retry = true) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
+  }
+
+  it should "draw a missing card on its poster then without one, or whole when the film lists no poster" in {
+    ShareCardDrawing.plan(None, RenderMode.Ordinary, posterless = false, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(
+      List(Step.Poster(retry = false) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
+    ShareCardDrawing.plan(None, RenderMode.FirstCard, posterless = false, noPosterUrls = true) shouldBe
+      ShareCardDrawing.Plan(List(Step.Whole -> Outcome.Rendered), (Outcome.Failed, None))
+  }
+
+  "A render task's outcome" should "reschedule a failed card until its attempts run out, skip a superseded one" in {
+    RenderShareCardHandler.outcomeOf(Outcome.Failed, 1, 3) shouldBe a[HandlerOutcome.Reschedule]
+    RenderShareCardHandler.outcomeOf(Outcome.Failed, 3, 3) shouldBe HandlerOutcome.Done
+    RenderShareCardHandler.outcomeOf(Outcome.Superseded, 1, 3) shouldBe HandlerOutcome.Skipped
+    RenderShareCardHandler.outcomeOf(Outcome.Rendered, 1, 3) shouldBe HandlerOutcome.Done
+  }
+
+  "A city render task's outcome" should "reschedule a failure within its attempts, skip a city it was not given" in {
+    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Failed), 2, 3) shouldBe a[HandlerOutcome.Reschedule]
+    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Failed), 3, 3) shouldBe HandlerOutcome.Done
+    RenderCityCardHandler.outcomeOf(Some(CityOutcome.Refused), 1, 3) shouldBe HandlerOutcome.Done
+    RenderCityCardHandler.outcomeOf(None, 1, 3) shouldBe HandlerOutcome.Skipped
+  }
+
+  "A city card that threw" should "end refused for want of room, failed otherwise, and be warned about only then" in {
+    val city = models.City.all.head
+    CityCardWriter.failure(new NoRoomForShareCard("city", "full")) shouldBe CityOutcome.Refused
+    CityCardWriter.failure(new java.io.IOException("disk")) shouldBe CityOutcome.Failed
+    CityCardWriter.complaint(city, new NoRoomForShareCard("city", "full")) shouldBe None
+    CityCardWriter.complaint(city, new java.io.IOException("disk")).value should include("could not be drawn: IOException: disk")
+  }
+
+  "A finished render's follow-up" should "re-project when the card is the render's own, release a first card's hold otherwise" in {
+    val in      = inputs()
+    val current = in.version(None)
+    ShareCardFollowUp.after(Some(current), in, RenderMode.Ordinary, superseded = fail("asked")) shouldBe ShareCardFollowUp.Next.Refresh
+    ShareCardFollowUp.after(None, in, RenderMode.FirstCard, superseded = false) shouldBe ShareCardFollowUp.Next.ReleaseHold
+    ShareCardFollowUp.after(None, in, RenderMode.FirstCard, superseded = true) shouldBe ShareCardFollowUp.Next.Nothing
+    ShareCardFollowUp.after(Some("other"), in, RenderMode.Ordinary, superseded = fail("asked")) shouldBe ShareCardFollowUp.Next.Nothing
+  }
+
+  "The backfill's trigger" should "read a prune's mode and a render's film, and ignore other events" in {
+    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget))) shouldBe
+      Some(Trigger.Prune(daily = false))
+    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(daily = true))
+    ShareCardBackfill.trigger(TaskFinished(TaskType.RenderShareCard, "t", Map.empty)) shouldBe None
+  }
+
+  "The poster cache" should "name the candidate whose key the file carries, and count a load only when it went to the origin" in {
+    ShareCardPosters.cachedUrl(Some(ShareCardPosters.key("u2")), Seq("u1", "u2")) shouldBe Some("u2")
+    ShareCardPosters.cachedUrl(Some("x"), Seq("u1")) shouldBe None
+    ShareCardPosters.cachedUrl(None, Seq("u1")) shouldBe None
+    ShareCardPosters.loadResult(hit = true, anyCandidate = true, loaded = true) shouldBe None
+    ShareCardPosters.loadResult(hit = false, anyCandidate = false, loaded = false) shouldBe None
+    ShareCardPosters.loadResult(hit = false, anyCandidate = true, loaded = false) shouldBe Some(false)
+  }
+
+  "The first working rendition" should "stop at the first success, else give the last reason" in {
+    var pulled = 0
+    def attempts(results: Either[String, Int]*) = results.iterator.map { r => pulled += 1; r }
+    ShareCardPosters.firstWorking(attempts(Left("a"), Right(2), Right(3))) shouldBe Right(2)
+    pulled shouldBe 2
+    ShareCardPosters.firstWorking(attempts(Left("a"), Left("b"))) shouldBe Left("b")
+    ShareCardPosters.firstWorking(Iterator.empty[Either[String, Int]]) shouldBe Left(PosterFailure.DecodeError)
+  }
+
+  "The live films" should "be complete only when both reads answered, tokens those on screen" in {
+    val refs = Seq(ShareCardRef("a", Some("v")), ShareCardRef("b", None))
+    val films = LiveShareCards.films(Some(refs), Some(LiveShareCards.withCards(refs)))
+    films.screened shouldBe Set("a")
+    films.complete shouldBe true
+    films.tokens shouldBe Set(ShareCardFile.token("a"))
+    LiveShareCards.films(Some(refs), None).complete shouldBe false
+    LiveShareCards.films(None, Some(Set("a"))) shouldBe LiveShareCards.Films(Seq.empty, Set("a"), complete = false, tokens = Set.empty)
+  }
+}

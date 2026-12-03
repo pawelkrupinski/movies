@@ -30,11 +30,9 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
         store.touch(path, now)
         CityOutcome.Rendered
       }
-    }.recover {
-      case _: NoRoomForShareCard => CityOutcome.Refused
-      case e: Exception =>
-        logger.warn(s"city card: ${city.slug} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}")
-        CityOutcome.Failed
+    }.recover { case e: Exception =>
+      CityCardWriter.complaint(city, e).foreach(line => logger.warn(line))
+      CityCardWriter.failure(e)
     }.get
     logger.info(s"city card: ${city.slug} $outcome — ${posters.size} posters")
     metrics.cityRender(outcome)
@@ -49,6 +47,16 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
 }
 
 object CityCardWriter {
+  /** What a draw that threw ends as: refused when the directory has no room for the card, else failed. */
+  private[sharecards] def failure(e: Exception): String = e match {
+    case _: NoRoomForShareCard => ShareCardMetrics.CityOutcome.Refused
+    case _                     => ShareCardMetrics.CityOutcome.Failed
+  }
+
+  /** The warning a draw that threw is logged with: none for a refusal, which the room's own counter reports. */
+  private[sharecards] def complaint(city: City, e: Exception): Option[String] =
+    Option.unless(e.isInstanceOf[NoRoomForShareCard])(s"city card: ${city.slug} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}")
+
   /** Bumped when the card's look changes, so every card re-renders at its next phase. */
   val TemplateVersion: Int = 1
 }

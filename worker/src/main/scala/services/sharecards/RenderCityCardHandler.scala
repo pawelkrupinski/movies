@@ -8,9 +8,14 @@ import services.tasktypes.TaskType
 class RenderCityCardHandler(service: CityCardService, maxAttempts: Int = 3) extends TaskHandler {
   val taskType: TaskType = TaskType.RenderCityCard
   def handle(task: Task): HandlerOutcome =
-    task.payload.get(CityCardService.CityKey).flatMap(service.renderIfDue) match {
-      case Some(ShareCardMetrics.CityOutcome.Failed) if task.attempts < maxAttempts => HandlerOutcome.Reschedule(Some("the city card could not be drawn"))
-      case Some(_) => HandlerOutcome.Done
-      case None    => HandlerOutcome.Skipped
-    }
+    RenderCityCardHandler.outcomeOf(task.payload.get(CityCardService.CityKey).flatMap(service.renderIfDue), task.attempts, maxAttempts)
+}
+
+object RenderCityCardHandler {
+  /** What the task does with a render's `outcome` (None: no city to render) on its `attempts`-th try. */
+  def outcomeOf(outcome: Option[String], attempts: Int, maxAttempts: Int): HandlerOutcome = outcome match {
+    case Some(ShareCardMetrics.CityOutcome.Failed) if attempts < maxAttempts => HandlerOutcome.Reschedule(Some("the city card could not be drawn"))
+    case Some(_) => HandlerOutcome.Done
+    case None    => HandlerOutcome.Skipped
+  }
 }

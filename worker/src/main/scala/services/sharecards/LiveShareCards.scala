@@ -9,18 +9,26 @@ final class LiveShareCards(reader: ReadModelReader) {
    *  collection — so only the daily prune (`daily`) pays for it. The budget pass protects every film with a
    *  card instead. */
   def read(daily: Boolean): LiveShareCards.Films = {
-    val refsRead = reader.findAllShareCardRefsChecked().answered
-    val refs     = refsRead.getOrElse(Seq.empty)
+    val refsRead     = reader.findAllShareCardRefsChecked().answered
     val screenedRead =
       if (daily) reader.findAllScreeningRefsChecked().answered.map(_.iterator.map(_.filmId).toSet)
-      else Some(refs.iterator.filter(_.shareCard.nonEmpty).map(_.filmId).toSet)
-    val screened = screenedRead.getOrElse(Set.empty[String])
-    LiveShareCards.Films(refs, screened, refsRead.isDefined && screenedRead.isDefined,
-      refs.iterator.filter(ref => screened(ref.filmId)).map(ref => ShareCardFile.token(ref.filmId)).toSet)
+      else refsRead.map(LiveShareCards.withCards)
+    LiveShareCards.films(refsRead, screenedRead)
   }
 }
 
 object LiveShareCards {
   /** The read model's card refs, the films on screen, whether both read complete, and the live films' card tokens. */
   final case class Films(refs: Seq[ShareCardRef], screened: Set[String], complete: Boolean, tokens: Set[String])
+
+  /** The films whose document points at a card: what the budget pass protects, in place of the films on screen. */
+  private[sharecards] def withCards(refs: Seq[ShareCardRef]): Set[String] = refs.iterator.filter(_.shareCard.nonEmpty).map(_.filmId).toSet
+
+  /** The live films from what the two reads answered (None: that read failed or was incomplete). */
+  private[sharecards] def films(refsRead: Option[Seq[ShareCardRef]], screenedRead: Option[Set[String]]): Films = {
+    val refs     = refsRead.getOrElse(Seq.empty)
+    val screened = screenedRead.getOrElse(Set.empty[String])
+    Films(refs, screened, refsRead.isDefined && screenedRead.isDefined,
+      refs.iterator.filter(ref => screened(ref.filmId)).map(ref => ShareCardFile.token(ref.filmId)).toSet)
+  }
 }

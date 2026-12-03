@@ -150,8 +150,7 @@ class ShareCardBackfill(
       movies     <- reader.findAllMoviesChecked()
     } yield (screenings, movies)
     read.answered.fold(logger.warn(s"share cards backfill: read-model read ${read.explain} — sweep skipped, retried at the next prune pass.")) { (screenings, movies) =>
-      val screened = screenings.iterator.map(_.filmId).toSet
-      val onScreen = movies.filter(movie => screened(movie._id))
+      val onScreen = ShareCardBackfill.onScreen(screenings.map(_.filmId), movies)
       val kept = ShareCardBackfill.retained(onScreen.map(movie => movie._id -> service.inputs(movie)), tracked, departed, sweptAt)
       val disk = kept.map { case (id, film) => id -> ShareCardBackfill.Disk.of(film.inputs, service.existing(film.inputs)) }
       val plan = ShareCardBackfill.sweepOf(onScreen.map(_._id), kept, disk)
@@ -188,11 +187,22 @@ object ShareCardBackfill {
 
   /** What drives the backfill, on the task framework's completion event. By name: the backfill is
    *  built at the first event, not when the wiring subscribes. */
-  def onTaskFinished(backfill: => ShareCardBackfill): PartialFunction[DomainEvent, Unit] = {
+  def onTaskFinished(backfill: => ShareCardBackfill): PartialFunction[DomainEvent, Unit] =
+    Function.unlift(trigger).andThen {
+      case Trigger.Prune(daily)    => backfill.afterPrune(daily)
+      case Trigger.Render(filmId)  => backfill.afterRender(filmId)
+    }
+
+  /** What a finished prune pass or render asks of the backfill. */
+  enum Trigger { case Prune(daily: Boolean); case Render(filmId: String) }
+
+  /** The backfill's trigger for a task completion, if it is one. */
+  def trigger(event: DomainEvent): Option[Trigger] = event match {
     case TaskFinished(TaskType.PruneShareCards, _, payload) =>
-      backfill.afterPrune(daily = !payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget))
+      Some(Trigger.Prune(daily = !payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget)))
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
-      ShareCardInputs.fromPayload(payload).foreach(inputs => backfill.afterRender(inputs.filmId))
+      ShareCardInputs.fromPayload(payload).map(inputs => Trigger.Render(inputs.filmId))
+    case _ => None
   }
 
   /** A film's card inputs, and when they were read. */
@@ -202,6 +212,12 @@ object ShareCardBackfill {
   private[sharecards] final case class Disk(covered: Boolean, posterless: Boolean)
   private[sharecards] object Disk {
     def of(inputs: ShareCardInputs, existing: Option[String]): Disk = Disk(existing.isDefined, existing.exists(inputs.isPosterless))
+  }
+
+  /** The `movies` whose film is among the `screened` ones. */
+  private[sharecards] def onScreen(screened: Seq[String], movies: Seq[ResolvedMovie]): Seq[ResolvedMovie] = {
+    val ids = screened.toSet
+    movies.filter(movie => ids(movie._id))
   }
 
   /** What a sweep leaves to ask for: the tracked films with no card, those of them on screen in the sweep's order, and

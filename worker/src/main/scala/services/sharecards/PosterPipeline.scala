@@ -399,19 +399,17 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
 
   /** The first usable candidate — its URL, which the card's version hashes, and its slot image — or
    *  None when none can be had. `retry` marks the re-try of a card drawn without its poster. */
-  def load(filmId: String, candidates: Seq[String], retry: Boolean = false): Option[(String, BufferedImage)] =
-    cached(filmId, candidates) match {
-      case hit @ Some(_) => metrics.posterCache(hit = true); hit
-      case None =>
-        metrics.posterCache(hit = false)
-        val loaded = candidates.iterator.flatMap(url => fetchAndCache(filmId, url).map(url -> _)).nextOption()
-        if (candidates.nonEmpty) metrics.posterLoad(ok = loaded.isDefined, retry)
-        loaded
-    }
+  def load(filmId: String, candidates: Seq[String], retry: Boolean = false): Option[(String, BufferedImage)] = {
+    val hit    = cached(filmId, candidates)
+    val loaded = hit.orElse(candidates.iterator.flatMap(url => fetchAndCache(filmId, url).map(url -> _)).nextOption())
+    metrics.posterCache(hit = hit.isDefined)
+    ShareCardPosters.loadResult(hit.isDefined, candidates.nonEmpty, loaded.isDefined).foreach(ok => metrics.posterLoad(ok, retry))
+    loaded
+  }
 
   private def cached(filmId: String, candidates: Seq[String]): Option[(String, BufferedImage)] = {
     val path = store.posterPath(filmId)
-    store.version(path).flatMap(key => candidates.find(ShareCardPosters.key(_) == key))
+    ShareCardPosters.cachedUrl(store.version(path), candidates)
       .flatMap(url => Try(Option(ImageIO.read(path.toFile))).toOption.flatten.map(url -> _))
   }
 
@@ -426,10 +424,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
         finally Files.deleteIfExists(file)
       }
     }
-    // The first rendition that worked, else the last one's reason.
-    var outcome: Either[String, (BufferedImage, Array[Byte])] = Left(PosterFailure.DecodeError)
-    while (attempts.hasNext && outcome.isLeft) outcome = attempts.next()
-    outcome match {
+    ShareCardPosters.firstWorking(attempts) match {
       case Right((image, bytes)) =>
         metrics.posterFetch(PosterFailure.None)
         cache(filmId, url, bytes)
@@ -460,6 +455,26 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
 }
 
 object ShareCardPosters {
+  /** The cached poster's URL: the first of `candidates` whose key is the `version` the poster file carries. */
+  private[sharecards] def cachedUrl(version: Option[String], candidates: Seq[String]): Option[String] =
+    version.flatMap(key => candidates.find(ShareCardPosters.key(_) == key))
+
+  /** Whether a load counts as a success (Some(true)), a failure (Some(false)) or nothing at all (None: a cache hit, or
+   *  a film with no candidate to try). */
+  private[sharecards] def loadResult(hit: Boolean, anyCandidate: Boolean, loaded: Boolean): Option[Boolean] =
+    Option.when(!hit && anyCandidate)(loaded)
+
+  /** The first of the lazily made `attempts` that worked, else the last one's reason (a decode error when there is none).
+   *  Stops pulling at the first success. */
+  @scala.annotation.tailrec
+  private[sharecards] def firstWorking[A](attempts: Iterator[Either[String, A]],
+                                          last: Either[String, A] = Left(PosterFailure.DecodeError)): Either[String, A] =
+    if (!attempts.hasNext) last
+    else attempts.next() match {
+      case worked @ Right(_) => worked
+      case failed            => firstWorking(attempts, failed)
+    }
+
   /** A poster's key: 16 hex characters of the SHA-256 of its URL. */
   def key(url: String): String = tools.Digest.sha256Hex(url).take(16)
 }

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import scala.util.chaining.*
+
 import services.events.{DomainEvent, TaskFinished}
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
 import services.tasktypes.TaskType
@@ -11,12 +13,18 @@ class RenderShareCardHandler(service: ShareCardService, maxAttempts: Int = 3) ex
   def handle(task: Task): HandlerOutcome =
     ShareCardInputs.fromPayload(task.payload).fold[HandlerOutcome](HandlerOutcome.Skipped) { inputs =>
       service.renderIfLatest(inputs, ShareCardService.reasons(task.payload), RenderMode.fromPayload(task.payload),
-        askedAt = task.payload.get(ShareCardService.AskedAtKey).flatMap(_.toLongOption).map(java.time.Instant.ofEpochMilli)) match {
-        case ShareCardMetrics.Outcome.Failed if task.attempts < maxAttempts => HandlerOutcome.Reschedule(Some("the card could not be drawn"))
-        case ShareCardMetrics.Outcome.Superseded => HandlerOutcome.Skipped
-        case _ => HandlerOutcome.Done
-      }
+        askedAt = task.payload.get(ShareCardService.AskedAtKey).flatMap(_.toLongOption).map(java.time.Instant.ofEpochMilli)
+      ).pipe(RenderShareCardHandler.outcomeOf(_, task.attempts, maxAttempts))
     }
+}
+
+object RenderShareCardHandler {
+  /** What the task does with a render's `outcome` on its `attempts`-th try. */
+  def outcomeOf(outcome: String, attempts: Int, maxAttempts: Int): HandlerOutcome = outcome match {
+    case ShareCardMetrics.Outcome.Failed if attempts < maxAttempts => HandlerOutcome.Reschedule(Some("the card could not be drawn"))
+    case ShareCardMetrics.Outcome.Superseded                       => HandlerOutcome.Skipped
+    case _                                                         => HandlerOutcome.Done
+  }
 }
 
 /** `PruneShareCards`: the daily prune, or (`mode=budget`) the budget alone. */
@@ -52,8 +60,23 @@ class ShareCardFollowUp(store: ShareCardStore, superseded: ShareCardInputs => Bo
   def onTaskFinished: PartialFunction[DomainEvent, Unit] = {
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
       ShareCardInputs.fromPayload(payload).foreach { inputs =>
-        if (store.version(store.cardPath(inputs.filmId)).exists(inputs.acceptableVersions.contains)) refresh(inputs.filmId)
-        else if (RenderMode.fromPayload(payload) == RenderMode.FirstCard && !superseded(inputs)) releaseHold(inputs.filmId)
+        ShareCardFollowUp.after(store.version(store.cardPath(inputs.filmId)), inputs, RenderMode.fromPayload(payload), superseded(inputs)) match {
+          case ShareCardFollowUp.Next.Refresh     => refresh(inputs.filmId)
+          case ShareCardFollowUp.Next.ReleaseHold => releaseHold(inputs.filmId)
+          case ShareCardFollowUp.Next.Nothing     => ()
+        }
       }
   }
+}
+
+object ShareCardFollowUp {
+  enum Next { case Refresh, ReleaseHold, Nothing }
+
+  /** What a finished render of `inputs` sets off, given `onDisk`, the version of the film's card now: a card of the
+   *  render's own inputs re-projects the film; otherwise a first card that could not be made ends its hold, unless
+   *  a newer request `superseded` it. */
+  def after(onDisk: Option[String], inputs: ShareCardInputs, mode: RenderMode, superseded: => Boolean): Next =
+    if (onDisk.exists(inputs.acceptableVersions.contains)) Next.Refresh
+    else if (mode == RenderMode.FirstCard && !superseded) Next.ReleaseHold
+    else Next.Nothing
 }
