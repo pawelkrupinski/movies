@@ -292,6 +292,7 @@ scrapers:clients.webedia.WebediaShowtimesClientSpec	test/resources/fixtures/webe
 scrapers:clients.webedia.WebediaSpainShowtimesClientSpec	test/resources/fixtures/webedia-es/theater-E0291-venue-page.html test/resources/fixtures/webedia-es/theater-E0986-venue-page.html test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0291/d-2026-09-02/p-1.json test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0382/d-2026-09-05/p-1.json
 scrapers:services.cinemas.MsiScraperProductionFixtureSpec	test/resources/fixtures/msi-production/bilety.zamek.szczecin.pl/MSI/mvc/pl.8781cb26
 scrapers:services.cinemas.OdeonVenueMapSpec	docs/venue-maps/ODEON-VENUE-MAP.tsv
+scrapers:services.cinemas.uk.UkSourcesDataSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/sites.json
 scrapers:services.cinemas.PicturehouseVenueMapSpec	docs/venue-maps/PICTUREHOUSE-VENUE-MAP.tsv
 scrapers:services.cinemas.common.FlicksFilmPageSlimSpec	test/resources/fixtures/flicks/www.flicks.co.uk/movie/* test/resources/fixtures/flicks/www.flicks.us/movie/*
 scrapers:services.cinemas.common.FlicksPageParserVersionSpec	test/resources/fixtures/flicks/www.flicks.co.uk/cinema/sessions/*
