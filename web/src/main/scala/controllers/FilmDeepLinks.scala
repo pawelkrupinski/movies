@@ -107,19 +107,23 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
   private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String,
                                 namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
     resolved.map { movie =>
-      namesake match {
-        case Some(live) =>
-          logger.warn(s"film deep-link resolved to a film with no live ${city.slug} schedule while a namesake plays there " +
-            s"(rekey or identity split): $reference filmId=${movie._id} namesake=${live.resolved._id}")
-        case None =>
-          logger.info(s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: " +
-            s"$reference filmId=${movie._id}")
-      }
+      val note = FilmDeepLinks.fallbackNote(city, reference, movie._id, namesake.map(_.resolved._id))
+      if (note.fault) logger.warn(note.message) else logger.info(note.message)
       schedules.filmSchedule(movie, cinemaFilmUrls = Seq.empty, showings = Seq.empty, city, schedules.nowIn(city).toLocalDate)
     }
 }
 
 object FilmDeepLinks {
+  /** What serving a film with no live schedule says: a `fault` (WARN) when a namesake plays in the city, else traffic (INFO). */
+  final case class FallbackNote(fault: Boolean, message: String)
+
+  def fallbackNote(city: City, reference: String, filmId: String, namesakeId: Option[String]): FallbackNote =
+    namesakeId.fold(FallbackNote(fault = false,
+      s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: $reference filmId=$filmId"))(live =>
+      FallbackNote(fault = true,
+        s"film deep-link resolved to a film with no live ${city.slug} schedule while a namesake plays there " +
+          s"(rekey or identity split): $reference filmId=$filmId namesake=$live"))
+
   private val PercentEscape = "%[0-9A-Fa-f]{2}".r
 
   /** Does the string still contain an unresolved `%XX` escape? Used to spot a

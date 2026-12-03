@@ -46,7 +46,7 @@ trait ReviewWiring { self: Wiring =>
     new ReviewQueueController(controllerComponents, environmentMode, new ReviewQueues(reviewReads, reviewLabels, clock), reviewCardsPage)
   lazy val agentJudgedController: AgentJudgedController = new AgentJudgedController(controllerComponents, environmentMode,
     new AgentJudgedTakes(reviewAnswers, reviewLabels, agentJudgedCards), reviewReads, agentJudgedCards, reviewCardsPage)
-  private lazy val agentJudgedCards = new AgentJudgedCards(reviewTmdbPosters)
+  private lazy val agentJudgedCards = new AgentJudgedCards(new controllers.TmdbFilmNames(reviewTmdbPosters))
   lazy val reviewListingController: ReviewListingController =
     new ReviewListingController(controllerComponents, environmentMode, reviewListingReads, reviewLabels, reviewNotices)
   lazy val tmdbPosterController: TmdbPosterController = new TmdbPosterController(controllerComponents, environmentMode, reviewTmdbPosters)

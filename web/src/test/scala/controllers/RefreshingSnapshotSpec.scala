@@ -43,7 +43,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
   private val Start = Instant.parse("2026-10-03T12:00:00Z")
 
   private def snapshotOf(read: GatedRead, clock: Clock, newest: Option[Instant] = None, store: SnapshotStore = SnapshotStore.none) =
-    new RefreshingSnapshot[Int]("spec", () => read(), () => newest, refreshAfter = 15.seconds, clock, store)
+    new RefreshingSnapshot[Int]("spec", () => read(), () => newest, refreshAfter = 15.seconds, clock, tools.SpecStopwatch.Frozen, store)
 
   /** What a previous app run left behind. */
   private class MapStore extends SnapshotStore {
@@ -134,37 +134,18 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
   // re-read already running then published and cleared its marker, and only then did the get reach
   // refresh -- it started a SECOND read for the same staleness, whose 2 replaced the 1 the case waited
   // for. The clock the get's staleness check reads is where it is held, so that window is stepped exactly.
-  it should "start no second read for a staleness the read in flight has answered meanwhile" in {
-    final class SignallingStore extends MapStore {
-      val firstSaved = new CountDownLatch(1)
-      override def save[A](key: String, snapshot: DebugSnapshot[A]): Unit = { super.save(key, snapshot); firstSaved.countDown() }
-    }
-    val store = new SignallingStore
-    store.saved("spec") = DebugSnapshot(41, None, Some(Start.minusSeconds(3600)))
-    val read      = new GatedRead
-    read.gate     = new CountDownLatch(1)
-    val submitted = new AtomicInteger(0)
-    val counting  = new ExecutionContext {
-      def execute(task: Runnable): Unit = { submitted.incrementAndGet(); tools.DedicatedThreads.execute(task) }
-      def reportFailure(cause: Throwable): Unit = tools.DedicatedThreads.reportFailure(cause)
-    }
-    val before    = new AtomicInteger(-1)
+  it should "read the clock once per get, whether it serves, re-reads or waits" in {
+    val read  = new GatedRead
     val clock = new MutableClock(Start)
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, store)(
-      using counting)
-    answeredWhileHeld(read)(snapshot.get()).value shouldBe 41           // the restored 41 is stale: one read starts
-
-    tools.Answered.at("a stale get that reaches refresh after the read landed") {
-      clock.onNextReadBy(Thread.currentThread) {                          // the get's staleness check
-        read.gate.countDown()                                             // the read in flight finishes...
-        store.firstSaved.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)   // ...publishes, clears, saves
-        before.set(submitted.get())
-      }
-      snapshot.get()
-    }.value shouldBe 41
-    before.get() should be >= 0                                         // the hold ran
-    withClue("tasks submitted by the second get after the read landed (a second read):")(submitted.get() - before.get() shouldBe 0)
-    snapshot.get().value shouldBe 1
+    val snapshot = snapshotOf(read, clock)
+    snapshot.get()
+    clock.readCount shouldBe 1                 // the cold get: one read stamps the snapshot
+    snapshot.get()
+    clock.readCount shouldBe 2                 // a young one: one read to judge it
+    clock.advanceSeconds(16)
+    val before = clock.readCount
+    snapshot.get()
+    clock.readCount - before shouldBe 1        // a stale one: judged and its re-read stamped by that same read
   }
 
   it should "store every read, stamped with when it was taken" in {
@@ -181,7 +162,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val read     = new GatedRead
     val clock    = new MutableClock(Start)
     val steps    = new tools.ManualScheduler(clock)
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock)(
+    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, tools.SpecStopwatch.Frozen)(
       using ExecutionContext.fromExecutor(steps))
     snapshot.refreshIfOlderThan(60.seconds)
     steps.runUntil(read.reads.get() == 1)   // the read's own task has run; its callbacks have not
@@ -202,7 +183,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
         if (refusals.getAndDecrement() > 0) throw new java.util.concurrent.RejectedExecutionException("busy") else task.run()
       def reportFailure(cause: Throwable): Unit = ()
     }
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, new MutableClock(Start))(
+    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, new MutableClock(Start), tools.SpecStopwatch.Frozen)(
       using refusing)
     an[java.util.concurrent.RejectedExecutionException] should be thrownBy snapshot.get()
     snapshot.get().value shouldBe 1
@@ -220,7 +201,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
       def execute(task: Runnable): Unit = tasks += task
       def reportFailure(cause: Throwable): Unit = throw cause
     }
-    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, store)(using queued)
+    val snapshot = new RefreshingSnapshot[Int]("spec", () => read(), () => None, refreshAfter = 15.seconds, clock, tools.SpecStopwatch.Frozen, store)(using queued)
     snapshot.refreshIfOlderThan(60.seconds)
     tasks.remove(0).run()                                    // the first read; its save callback now queued
     val firstSave = tasks.toSeq; tasks.clear()
@@ -277,35 +258,4 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     savedAt.toArray.toSeq shouldBe Seq(1, 2)
     first.value // keep the compiler honest about the unused future
   }
-}
-
-class InFlightReadSpec extends AnyFlatSpec with Matchers {
-
-  private given ExecutionContext = tools.DedicatedThreads
-
-  // A claim answered by a read that landed meanwhile (RefreshingSnapshot's skip) was published before it
-  // was answered: an ask that lost the claim in that window joined it, and once waited for good.
-  "InFlightRead" should "complete an ask that joined a claim answered without a read" in {
-    val inFlight  = new InFlightRead[Int]
-    val claimHeld = new CountDownLatch(1)
-    val joined    = new CountDownLatch(1)
-    val claimer   = scala.concurrent.Future(inFlight.joinOrClaim { release =>
-      claimHeld.countDown()                                          // the claim is won and published...
-      joined.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)  // ...held until an ask has joined it
-      release()
-      scala.concurrent.Future.successful(7)
-    }).flatten
-    claimHeld.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-    val joiner = inFlight.joinOrClaim(_ => scala.concurrent.Future.successful(-1))   // a claim of its own would answer -1
-    joined.countDown()
-    scala.concurrent.Await.result(joiner, SpecTimeouts.Io) shouldBe 7
-    scala.concurrent.Await.result(claimer, SpecTimeouts.Io) shouldBe 7
-  }
-
-  it should "let the next ask claim once the answer is in" in {
-    val inFlight = new InFlightRead[Int]
-    scala.concurrent.Await.result(inFlight.joinOrClaim { release => release(); scala.concurrent.Future.successful(1) }, SpecTimeouts.Io) shouldBe 1
-    scala.concurrent.Await.result(inFlight.joinOrClaim(_ => scala.concurrent.Future.successful(2)), SpecTimeouts.Io) shouldBe 2
-  }
-
 }

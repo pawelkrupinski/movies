@@ -3,13 +3,15 @@ package controllers
 import java.io.{InputStream, ObjectInputStream, ObjectOutputStream, ObjectStreamClass}
 import java.nio.file.{Files, Path, StandardCopyOption}
 import java.time.{Clock, Duration as JDuration, Instant}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, ExecutionContext, Future, Promise}
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Try, Using}
 
 import play.api.Logging
+import tools.Stopwatch
+import tools.concurrent.BackgroundRefreshed
 
 /** One `/debug` read: the value, the newest `updatedAt` the mirror held when it was
  *  read, and WHEN it was read — `None` for a read made for this very request. The
@@ -122,41 +124,48 @@ final class RefreshingSnapshot[A](
   freshness:    MirrorFreshness,
   refreshAfter: FiniteDuration,
   clock:        Clock,
+  stopwatch:    Stopwatch,
   store:        SnapshotStore = SnapshotStore.none,
 )(using ec: ExecutionContext) extends Logging {
 
-  private val current  = new AtomicReference[Option[DebugSnapshot[A]]](None)
-  private val inFlight = new InFlightRead[DebugSnapshot[A]]
+  // The 70 s sits above the reads' own 60 s timeouts, so an inner timeout fires (and logs) first.
+  private val held     = new BackgroundRefreshed[DebugSnapshot[A]](70.seconds, saveIfNewest, reReadFailed)
   private val restored = new AtomicBoolean(false)
 
   def get(): DebugSnapshot[A] = {
+    val now = clock.instant()
     restore()
-    val seen = current.get()
-    seen match {
-      case Some(snapshot) =>
-        if (olderThan(snapshot, refreshAfter)) refresh(seen)
-        snapshot
-      // The 70 s sits above the reads' own 60 s timeouts, so an inner timeout fires (and logs) first.
-      case None => Await.result(refresh(seen), 70.seconds)
-    }
+    held.get(olderThan(_, refreshAfter, now))(readAt(now))
   }
 
   /** Start a re-read unless the snapshot is younger than `threshold`; completes when
    *  that re-read does (at once when none was needed), so a caller warming several
    *  snapshots can do them one at a time rather than all contending at once. */
   def refreshIfOlderThan(threshold: FiniteDuration): Future[Unit] = {
+    val now = clock.instant()
     restore()
-    val seen = current.get()
-    if (seen.forall(olderThan(_, threshold))) refresh(seen).map(_ => ()).recover { case _ => () }
-    else Future.unit
+    held.refreshIf(olderThan(_, threshold, now))(readAt(now))
   }
 
   private def restore(): Unit =
-    if (restored.compareAndSet(false, true))
-      store.load[A](label).foreach(snapshot => current.compareAndSet(None, Some(snapshot)))
+    if (restored.compareAndSet(false, true)) store.load[A](label).foreach(held.seed)
 
-  private def olderThan(snapshot: DebugSnapshot[A], threshold: FiniteDuration): Boolean =
-    snapshot.takenAt.forall(at => JDuration.between(at, clock.instant()).toMillis >= threshold.toMillis)
+  private def olderThan(snapshot: DebugSnapshot[A], threshold: FiniteDuration, now: Instant): Boolean =
+    snapshot.takenAt.forall(at => JDuration.between(at, now).toMillis >= threshold.toMillis)
+
+  /** One read of the data, stamped `takenAt` (the unit of work's single clock read, not later than the read itself: the
+   *  badge may overstate the data's age by that, never understate it). The mirror's newest stamp is read BEFORE the data
+   *  for the same reason. */
+  private def readAt(takenAt: Instant): DebugSnapshot[A] = {
+    val newest = freshness.newestUpdate()
+    val timed  = stopwatch.timed(read())
+    logger.info(s"$label: read in ${timed.millis} ms")
+    DebugSnapshot(timed.value, newest, Some(takenAt))
+  }
+
+  private def reReadFailed(exception: Throwable): Unit =
+    logger.warn(s"$label: re-read failed, keeping the previous snapshot: " +
+      s"${exception.getClass.getSimpleName}: ${exception.getMessage}")
 
   // When the snapshot last stored was taken. The in-flight marker is cleared before a read's save
   // callback runs, so the next read can finish and save first; without this the older save landed
@@ -166,71 +175,11 @@ final class RefreshingSnapshot[A](
   // The one writer of the stored file: saves take turns on it, in the order asked, and no lock is held across the write.
   private val saves = new tools.concurrent.SerialRunner
 
+  // Stored after the waiting caller is released, not on its time.
   private def saveIfNewest(snapshot: DebugSnapshot[A]): Unit = saves.run {
     if (lastSaved.forall(saved => snapshot.takenAt.exists(_.isAfter(saved)))) {
       store.save(label, snapshot)
       lastSaved = snapshot.takenAt
     }
-  }
-
-  /** Re-read for a caller that judged `seen` (what [[current]] held when it looked) stale. */
-  private def refresh(seen: Option[DebugSnapshot[A]]): Future[DebugSnapshot[A]] =
-    inFlight.joinOrClaim { release =>
-      val now = current.get()
-      // A read that landed after the caller looked has answered its staleness already: another now read
-      // twice for one stale snapshot (Order independence #46, RefreshingSnapshotSpec). `now` is never
-      // None once `seen` was not: a snapshot is only ever replaced.
-      if (now ne seen) { release(); Future.successful(now.get) }
-      else {
-        val reread = Future {
-          // Over before the future completes, on the read's own thread: a callback queued after
-          // completion left a window in which a stale ask joined the FINISHED read and started none.
-          try {
-            // Read the mirror's newest stamp and the clock BEFORE the data: the badge may
-            // then overstate the data's age by the read's duration, but never understate it.
-            val newest   = freshness.newestUpdate()
-            val started  = clock.instant()
-            val snapshot = DebugSnapshot(read(), newest, Some(started))
-            // Published before the future completes, so a caller woken by it already sees it.
-            current.set(Some(snapshot))
-            logger.info(s"$label: read in ${JDuration.between(started, clock.instant()).toMillis} ms")
-            snapshot
-          } finally release()
-        }
-        reread.onComplete {
-          // Stored after the waiting caller is released, not on its time.
-          case Success(snapshot)  => saveIfNewest(snapshot)
-          case Failure(exception) =>
-            logger.warn(s"$label: re-read failed, keeping the previous snapshot: " +
-              s"${exception.getClass.getSimpleName}: ${exception.getMessage}")
-        }
-        reread
-      }
-    }
-}
-
-/**
- * The one re-read a [[RefreshingSnapshot]] has in flight. An ask joins it, or claims the slot and
- * answers with what `claimed` gives; the claim is published the moment it is won, so an ask that
- * lost it may have joined already, and it completes with `claimed`'s answer whatever that is (a
- * claim answered by a read that landed meanwhile once orphaned its joiners for good: a cold get
- * waited its 70 s, the Dev warm-up ticker's Await timed out and every later tick with it).
- *
- * `claimed` gets `release`, which frees the slot: called before its answer completes, so an ask
- * woken by that answer can claim the next read. The slot is freed on completion too, for an answer
- * that never ran the code calling `release` (a read the executor refused).
- */
-private[controllers] final class InFlightRead[A] {
-  private val slot = new AtomicReference[Option[Future[A]]](None)
-
-  def joinOrClaim(claimed: (() => Unit) => Future[A]): Future[A] = {
-    val promise = Promise[A]()
-    val marker  = Some(promise.future)
-    if (slot.compareAndSet(None, marker)) {
-      val release = () => { slot.compareAndSet(marker, None); () }
-      promise.completeWith(Try(claimed(release)).fold(Future.failed, identity))
-      promise.future.onComplete(_ => release())(using ExecutionContext.parasitic)
-      promise.future
-    } else slot.get().getOrElse(joinOrClaim(claimed))
   }
 }

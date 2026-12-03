@@ -65,6 +65,7 @@ controllers.FilmCardFragments	collaborator
 controllers.FilmDeepLinks	collaborator
 controllers.FilmFormat	data
 controllers.FilmHref	data
+controllers.FilmNames	collaborator
 controllers.FilmPageAnswer	data
 controllers.FilmPageController	collaborator
 controllers.FilmPageMeta	data
@@ -85,7 +86,6 @@ controllers.IdentityStagingJson	data
 controllers.ImageEventController	collaborator
 controllers.ImageLoadBeacon	collaborator
 controllers.ImageOriginRoster	collaborator
-controllers.InFlightRead	collaborator
 controllers.JsLocale	collaborator
 controllers.LandingController	collaborator
 controllers.LanguageNames	collaborator
@@ -158,6 +158,7 @@ controllers.StructuredData	collaborator
 controllers.SupportController	data
 controllers.TaskRunController	collaborator
 controllers.TasksController	collaborator
+controllers.TmdbFilmNames	collaborator
 controllers.TmdbPosterController	collaborator
 controllers.TruncationTolerantHttpErrorHandler	collaborator
 controllers.TuneController	collaborator
@@ -2764,6 +2765,8 @@ tools.VersionedWrite	data
 tools.WhenFull	collaborator
 tools.Whitespace	data
 tools.concurrent.AtomicState	data
+tools.concurrent.BackgroundRefreshed	data
 tools.concurrent.ExpiringSnapshot	data
+tools.concurrent.InFlightRead	data
 tools.concurrent.KeyedSerial	data
 tools.concurrent.SerialRunner	data

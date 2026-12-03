@@ -91,12 +91,7 @@ mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperC
 mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
 mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
 mixed	scrapers/src/main/scala/tools/ParallelDetailFetch.scala:ParallelDetailFetch.timed	5
-mixed	web/src/main/scala/controllers/AgentJudgedCards.scala:AgentJudgedCards.nameFilms	3
-mixed	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.get	4
-mixed	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	4
-mixed	web/src/main/scala/controllers/FilmDeepLinks.scala:FilmDeepLinks.readModelFallback	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
-mixed	web/src/main/scala/controllers/ReviewCardsPage.scala:ReviewCardsPage.render	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:CatalogueAnswerStore.wanted	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogueQuestions.scala:AgreementCatalogueQuestions.file#2	4
@@ -275,7 +270,6 @@ clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPla
 clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
 clock-reads	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	3
-clock-reads	web/src/main/scala/controllers/DebugSnapshot.scala:RefreshingSnapshot.refresh	2
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2

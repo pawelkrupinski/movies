@@ -68,7 +68,7 @@ trait DebugWiring { self: Wiring =>
     else SnapshotStore.none
   private def debugSnapshot[A](label: String, freshness: controllers.MirrorFreshness)(read: => A): RefreshingSnapshot[A] =
     new RefreshingSnapshot(label, () => read, freshness, refreshAfter = scala.concurrent.duration.DurationInt(15).seconds, clock,
-      debugSnapshotStore)(using debugSnapshotPool)
+      stopwatch, debugSnapshotStore)(using debugSnapshotPool)
 
   private lazy val bootDebugListing = debugSnapshot(s"/debug listing ${country.code}", mirrorFreshnessOf(movieMirrorConnection))(
     CorpusListing.read(movieListingReader, movieRepository.normalizer)(using services.evidence.LatestTitleYear.of(clock)))

@@ -1,25 +1,16 @@
 package controllers
 
-import scala.concurrent.duration.Duration
-import scala.concurrent.{Await, ExecutionContext, Future, blocking}
-
 import models.Country
-import services.review.{DigestItem, LabelRow, ReviewCard, ReviewCluster, ReviewDigest, TmdbPosterLookup}
+import services.review.{DigestItem, LabelRow, ReviewCard, ReviewCluster, ReviewDigest}
 
 /** The Agent-judged tab's cards: each take awaiting the user's word ([[ReviewDigest.pending]]) as the cluster of its
- *  listing, its film named as TMDB names it where the row files no title (asked live through `tmdbPosters`; none
- *  without a TMDB key), and each card dressed with the take, the billing's other judgements, the judge-cards evidence
- *  and the film judged. */
-final class AgentJudgedCards(tmdbPosters: Option[TmdbPosterLookup]) {
+ *  listing, its film named as TMDB names it where the row files no title (asked through `filmNames`), and each card
+ *  dressed with the take, the billing's other judgements, the judge-cards evidence and the film judged. */
+final class AgentJudgedCards(filmNames: FilmNames) {
 
-  /** A film the row files no title for, named as TMDB names it in the country's language, the films asked side by side. */
-  def nameFilms(pending: Seq[DigestItem]): Seq[DigestItem] = {
-    val looked = tmdbPosters.fold(Map.empty[(Int, String), String])(lookup =>
-      AgentJudgedCards.unnamed(pending).map { case key @ (id, cc) =>
-        key -> Future(blocking(lookup.film(id, AgentJudgedCards.languageOf(cc))))(using ExecutionContext.global)
-      }.flatMap { case (key, film) => Await.result(film, Duration.Inf).flatMap(_.describe).map(key -> _) }.toMap)
-    AgentJudgedCards.named(pending, looked)
-  }
+  /** A film the row files no title for, named as TMDB names it in the country's language. */
+  def nameFilms(pending: Seq[DigestItem]): Seq[DigestItem] =
+    AgentJudgedCards.named(pending, filmNames.of(AgentJudgedCards.unnamed(pending)))
 
   /** A digest card: the take awaiting the user, the billing's other judgements, its judge-cards evidence and its film. */
   def dressed(clusters: Seq[(ReviewCluster, DigestItem)], labels: Seq[LabelRow], cards: String): ReviewCard => ReviewCard = {

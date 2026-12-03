@@ -32,8 +32,7 @@ final class MutableClock(start: Instant) extends Clock {
   @volatile private var movesEachRead: Duration = Duration.ZERO
 
   /** Run `action` inside the next read `thread` makes, before it gets its answer: a spec holds a caller
-   *  exactly between two of its steps (RefreshingSnapshotSpec: a staleness judged, its refresh not yet
-   *  reached) without a timing. Once, then cleared. */
+   *  exactly between two of its steps (RatingRunCensusSpec) without a timing. Once, then cleared. */
   def onNextReadBy(thread: Thread)(action: => Unit): Unit = beforeRead = Some((thread, () => action))
   @volatile private var beforeRead: Option[(Thread, () => Unit)] = None
   override def getZone: ZoneId            = ZoneOffset.UTC

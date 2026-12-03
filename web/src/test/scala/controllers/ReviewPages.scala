@@ -17,7 +17,7 @@ final class ReviewPages(cc: ControllerComponents, environment: Mode, sources: Ma
   private val labels = new ReviewLabels(labelsPath)
   private val cards  = new ReviewCardsPage(answers, reads, notices)
   val queues      = new ReviewQueueController(cc, environment, new ReviewQueues(reads, labels, clock), cards)
-  val agentJudgedPages = { val judged = new AgentJudgedCards(tmdbPosters); new AgentJudgedController(cc, environment, new AgentJudgedTakes(answers, labels, judged), reads, judged, cards) }
+  val agentJudgedPages = { val judged = new AgentJudgedCards(new TmdbFilmNames(tmdbPosters)); new AgentJudgedController(cc, environment, new AgentJudgedTakes(answers, labels, judged), reads, judged, cards) }
   val listings    = new ReviewListingController(cc, environment, listingReads, labels, notices)
   val posters     = new TmdbPosterController(cc, environment, tmdbPosters)
 

@@ -52,4 +52,41 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     AgentJudgedCards.languageOf(models.Country.all.head.code) shouldBe models.Country.all.head.language
     AgentJudgedCards.named(Nil, Map.empty) shouldBe Nil
   }
+
+  it should "title only the films the names answer for, asking for each unnamed film once" in {
+    val cc      = models.Country.all.head.code
+    val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(7), None, None, "2026-10-23", "")
+    val asked   = scala.collection.mutable.Buffer.empty[Seq[(Int, String)]]
+    val names   = new FilmNames { def of(films: Seq[(Int, String)]) = { asked += films; Map((7, cc) -> "Seven (1995)") } }
+    val cards   = new AgentJudgedCards(names)
+    cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).map(_.filmTitle) shouldBe Seq(Some("Seven (1995)"), Some("Seven (1995)"))
+    asked.toSeq shouldBe Seq(Seq((7, cc)))
+    new AgentJudgedCards(new TmdbFilmNames(None)).nameFilms(Seq(unnamed)) shouldBe Seq(unnamed)
+  }
+
+  "the review page's choice" should "hide the answered clusters unless asked, list the first `limit`, and count both" in {
+    import models.ListingKey
+    import services.review.ReviewCluster
+    def cluster(title: String) = ReviewCluster(models.Country.Germany, Seq(ListingKey.Native("Muza", s"https://muza/$title", title)), None, 0.2,
+      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil, fallback = false, Nil)
+    val (a, b, c) = (cluster("a"), cluster("b"), cluster("c"))
+    val selected  = Seq(a, b, c).map(_ -> None)
+    val answered  = Set(a.id)
+    val hidden    = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = false, limit = 1)
+    hidden.shown.map(_._1) shouldBe Seq(b)
+    (hidden.open, hidden.answeredHidden, hidden.answered) shouldBe ((2, 1, 1))
+    val all = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = true, limit = 5)
+    all.shown.map(_._1) shouldBe Seq(a, b, c)
+    (all.open, all.answeredHidden, all.answered) shouldBe ((3, 0, 1))
+  }
+
+  "a deep-link fallback's note" should "warn, naming the namesake, when one plays in the city, and only inform for an ended run" in {
+    val city = models.City.all.head
+    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", None)
+    ended.fault shouldBe false
+    ended.message shouldBe s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: slug='x' filmId=f1"
+    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", Some("f2"))
+    split.fault shouldBe true
+    split.message should (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
+  }
 }
