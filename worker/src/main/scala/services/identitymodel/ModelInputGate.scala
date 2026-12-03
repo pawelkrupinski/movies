@@ -5,7 +5,6 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.control.NonFatal
 
 import models.ListingKey
 import play.api.Logging
@@ -210,11 +209,9 @@ final class ModelInputGate(
 
   /** `write` sent to the store: whether it went through; a failure is logged, never the drain's. */
   private def attempt(write: Holding.Write): Boolean =
-    try { store.update(write.rows, write.gone); true }
-    catch { case NonFatal(e) =>
-      logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e")
-      false
-    }
+    scala.util.Try(store.update(write.rows, write.gone)).fold(
+      e => { logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e"); false },
+      _ => true)
 }
 
 object ModelInputGate {
