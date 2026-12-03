@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import AbstractSet, Dict, List, Optional, Tuple
 
+import baseline_ratchet
+
 from coupling_rows import (DISTANCE_CAP, DISTANCE_SPLIT_TOLERANCE, FROZEN, PRESENCE, VALUED, Layers, Rows, ceilings,
                            layer_of, limits, moved, of_kind, refrozen, remeasured_only)
 
@@ -41,9 +43,8 @@ def falls(current: Rows, baseline: Rows) -> List[str]:
     out = [f"{kind} {key} gone" for kind in PRESENCE
            for key in sorted(set(of_kind(baseline, kind)) - set(of_kind(current, kind)))]
     for kind in VALUED:
-        cur = of_kind(current, kind)
-        out += [f"{kind} {key} {value} -> {cur.get(key, 0 if kind == 'ce' else 'below the limit')}"
-                for key, value in sorted(of_kind(baseline, kind).items()) if cur.get(key, 0) < value]
+        out += [f"{kind} {key} {value} -> {now if now is not None else 0 if kind == 'ce' else 'below the limit'}"
+                for key, value, now in baseline_ratchet.fallen_rows(of_kind(baseline, kind), of_kind(current, kind))]
     return out
 
 

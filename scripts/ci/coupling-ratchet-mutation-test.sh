@@ -50,11 +50,6 @@ mutants=(
   'an absent measure row re-freezes every range @@ and key not in MEASURES) @@ and True)'
   'every change re-freezes @@ return any((("limit", key) not in old and key not in MEASURES) or old_lim.get(key) != new_lim.get(key) @@ return True or any((("limit", key) not in old and key not in MEASURES) or old_lim.get(key) != new_lim.get(key)'
   'admitted frozen rows never fail @@ return bool(frozen) @@ return False'
-  'an added exemption is no loosening @@         if key not in old:
-            out.append(f"{key[0]} {key[1]} ({value}) added") @@         if False:
-            out.append(f"{key[0]} {key[1]} ({value}) added")'
-  'a changed exemption limit is no loosening @@ elif old[key] != value: @@ elif False:'
-  'a loosened exemption table never fails @@ rise_refused(rng, EXEMPTIONS_PATH, @@ False and rise_refused(rng, EXEMPTIONS_PATH,'
   'the trailer is not read @@ return trailers.unjustified_rises(rng, path, "Coupling", rose, net_grew=net_grew) @@ return []'
   'growth never fails @@ rise_refused(rng, BASELINE_PATH, @@ False and rise_refused(rng, BASELINE_PATH,'
   'a data bag or a data fan-out is no frozen kind @@ ,
@@ -70,7 +65,6 @@ mutants=(
   'a sub-package lifted by a new row is no loosening @@ named = [p for p in rows if pkg == p or pkg.startswith(p + ".")] @@ named = [p for p in rows if pkg == p]'
   'a loosened layer table never fails @@ rise_refused(rng, LAYERS_PATH, @@ False and rise_refused(rng, LAYERS_PATH,'
   'the layer table judged by the baseline'"'"'s commits @@ rise_refused(rng, LAYERS_PATH, @@ rise_refused(rng, BASELINE_PATH,'
-  'the exemption table judged by the baseline'"'"'s commits @@ rise_refused(rng, EXEMPTIONS_PATH, @@ rise_refused(rng, BASELINE_PATH,'
   'a split piece is never admitted @@ or (kind == "fanout" and key in split) or @@ or False or'
   'a split claim needs no frozen original @@ if original is None:
             refused.append @@ if original is None:
@@ -114,17 +108,6 @@ mutants=(
   'any commit is a pure move @@ self._pure[sha] = done.returncode == 0 @@ self._pure[sha] = True'
   'a renamed package takes a fresh ceiling @@ elif old_name is not None and @@ elif False and'
   'a split claim of a rename is judged as a split @@ return bool(targets) and len(named) == 1 @@ return False and len(named) == 1'
-  'any why admits an exemption row @@ out = [f"{where}: its why ({why!r}): {p}" for p in reason_problems(pattern, why)] @@ out = []'
-  'a generic why passes @@ for rx, phrase in GENERIC_REASONS if re.search(rx, lowered)] @@ for rx, phrase in GENERIC_REASONS if False]'
-  'a short why passes @@ elif len(rest.strip()) < REASON_MIN_CHARS or len(rest.split()) < REASON_MIN_WORDS: @@ elif False:'
-  'the class name alone passes @@ if not re.sub(r"[\W_]+", "", rest): @@ if False:'
-  'a why without its role passes @@ if not sep or not role.strip() or len(role.split()) > ROLE_MAX_WORDS: @@ if False:'
-  'an exemption row needs no date @@ if len(cols) < 6 or not ISO_DATE.match(cols[5]): @@ if False:'
-  'an exemption row needs no exempt trailer @@     if reason is None:
-        out.append @@     if False:
-        out.append'
-  'the trailer reason is not linted @@ out += [f"{where}: its trailer'"'"'s reason ({reason!r}): {p}" for p in reason_problems(pattern, reason)] @@ pass'
-  'an unadmitted exemption never fails @@ return bool(unadmitted) @@ return False'
 )
 
 mkdir -p "$work/mutants/lib/processes"

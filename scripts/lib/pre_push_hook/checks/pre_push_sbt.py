@@ -184,10 +184,13 @@ def ratchet(c: Check, what: str, rows: str, argv: List[str]) -> bool:
 
 
 def coupling_ratchet(c: Check) -> bool:
-    return ratchet(c, "coupling: sbt couplingReport", c.tmp("coupling.rows"), [
-        "python3", "scripts/ci/coupling_ratchet.py", "check", "--current", c.tmp("coupling.rows"), "--edges",
-        c.tmp("coupling.edges"), "--fanouts", c.tmp("coupling.fanouts"), "--collaborators",
-        c.tmp("coupling.collaborators")])
+    if not ratchet(c, "coupling: sbt couplingReport", c.tmp("coupling.rows"), [
+            "python3", "scripts/ci/coupling_ratchet.py", "check", "--current", c.tmp("coupling.rows"), "--edges",
+            c.tmp("coupling.edges"), "--fanouts", c.tmp("coupling.fanouts"), "--collaborators",
+            c.tmp("coupling.collaborators")]):
+        return False
+    # the exemption table, in the one exception model: its rows' dates and whys, a row added or loosened under its trailer
+    return c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR) == 0
 
 
 def quality_ratchet(c: Check) -> bool:

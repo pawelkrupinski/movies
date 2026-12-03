@@ -61,7 +61,7 @@ class CouplingSimulationSpec extends AnyFlatSpec with Matchers {
   }
 
   "the report" should "show each changed package, the baseline rows that change, the cycles after and the affected fan-outs" in {
-    val exemptions = Exemptions(Seq(Exemption("class", "services.movies.Reading", "exempt", "o", "a reading")))
+    val exemptions = Exemptions(Seq(Exemption("class", "services.movies.Reading", "exempt", "2026-12-03", "a reading")))
     val report = CouplingSimulation.report(graph, table, exemptions,
       moves("services.movies.Reading\tservices.evidence", "rank\t0\tservices.evidence\tthe evidence"))
     report should include("1 classes moved, 0 folded into another, 1 layer-table rows added.")

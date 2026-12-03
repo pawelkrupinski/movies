@@ -5,8 +5,7 @@ limit), a class newly past the fan-out limit or a large package newly past the d
 row admits one, never --update), a frozen fan-out or distance row rising, any package edge into a higher layer or, inside an ordered
 layer, a higher rank (naming the direction allowed), and a package without its layer or rank; a baseline grown in a
 range passes only when a commit changing it carries `Coupling: <why>`, and so does a layer table loosened in a range (an
-`allow` row added, a package given another layer or rank) and an exemption table loosened (a row added, a limit
-changed); falls pass and are said; a frozen class split honestly (`Coupling: split of <X>`, the pieces taking over X's
+`allow` row added, a package given another layer or rank); falls pass and are said; a frozen class split honestly (`Coupling: split of <X>`, the pieces taking over X's
 code, each below X's row, the union of what they and X's remainder reference within X's frozen reference set) freezes
 its pieces, and lets the distance row of a package holding X, a piece or a class they use rise by 0.02 at most;
 nothing else does.
@@ -30,8 +29,8 @@ EXEMPTIONS = "test/resources/coupling-exemptions.tsv"
 REFS = "test/resources/coupling-fanout-refs.tsv"
 VERDICTS = "test/resources/coupling-collaborators.tsv"
 
-EXEMPTION_ROWS = """# kind\tpattern\tlimit|exempt\towner\twhy
-root\tmodules.*\texempt\tcoupling\tthe composition roots
+EXEMPTION_ROWS = """# kind\tpattern\tadded\twhy\tlimit
+root\tmodules.*\t2026-11-18\tcomposition root: every collaboration is wired here, so its fan-out is the application's size\texempt
 """
 
 LAYER_ROWS = """# a comment
@@ -255,34 +254,6 @@ class CouplingRatchetTest(RatchetHarness):
         head = self.commit({BASELINE: grown}, "record it\n\nCoupling: no trailer admits it")
         self.assert_fails(grown, "fanout services.movies.MovieService raised 35 -> 36", rng=f"{mid}..{head}")
 
-    def test_an_exemption_row_added_without_a_trailer_fails(self):
-        head = self.commit({EXEMPTIONS: EXEMPTION_ROWS + "registry\tworker.Wiring\texempt\tworker\ta table\n"}, "exempt it")
-        self.assert_fails(ROWS, "THE EXEMPTION TABLE LOOSENED", "registry worker.Wiring (exempt) added", rng=f"{self.base}..{head}")
-
-    def test_an_exemption_row_added_with_a_trailer_passes(self):
-        why = "venue table: one row a venue, each naming the scraper class that reads it"
-        head = self.commit({EXEMPTIONS: EXEMPTION_ROWS + f"registry\tworker.Wiring\texempt\tworker\t{why}\t2026-11-19\n"},
-                           f"exempt it\n\nCoupling: exempt Wiring — {why}")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
-    def test_an_exemption_trailer_folded_onto_a_continuation_line_passes(self):
-        # git reads an indented continuation line as part of the trailer's value; the ratchet must read it whole
-        why = "venue table: one row a venue, each naming the scraper class that reads it"
-        folded = why.replace(" each naming", "\n each naming")
-        head = self.commit({EXEMPTIONS: EXEMPTION_ROWS + f"registry\tworker.Wiring\texempt\tworker\t{why}\t2026-11-19\n"},
-                           f"exempt it\n\nCoupling: exempt Wiring — {folded}")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
-    def test_an_exemption_limit_raised_without_a_trailer_fails(self):
-        first = self.commit({EXEMPTIONS: EXEMPTION_ROWS + "config\tsettings.Config\t40\tcoupling\tthe root\n"},
-                            "limit it\n\nCoupling: the typed-config root")
-        head = self.commit({EXEMPTIONS: EXEMPTION_ROWS + "config\tsettings.Config\t60\tcoupling\tthe root\n"}, "raise it")
-        self.assert_fails(ROWS, "config settings.Config changed 40 -> 60", rng=f"{first}..{head}")
-
-    def test_an_exemption_row_dropped_needs_no_trailer(self):
-        head = self.commit({EXEMPTIONS: "# empty\n"}, "no roots exempt")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
     def test_an_upward_layer_edge_fails_whatever_the_baseline_says(self):
         violation = "layer-violation\tmodels->services.movies\t2"
         self.commit({BASELINE: rows(violation)}, "a baseline that recorded the violation")
@@ -364,13 +335,6 @@ class CouplingRatchetTest(RatchetHarness):
         head = self.commit({LAYERS: own + "allow\tmodels->controllers\tthe models read it\n"}, "change B: allow more")
         self.assert_fails(ROWS, "THE LAYER TABLE LOOSENED",
                           f"{head[:9]} change B: allow more: allow models->controllers added", rng=f"{self.base}..{head}")
-
-    def test_a_batch_where_only_the_other_commit_carries_the_trailer_fails_for_the_exemption_table(self):
-        own = EXEMPTION_ROWS + "registry\tworker.Wiring\texempt\tworker\ta table\n"
-        self.commit({EXEMPTIONS: own}, "change A: exempt it\n\nCoupling: a venue table, one row a venue")
-        head = self.commit({EXEMPTIONS: own + "registry\tweb.Wiring\texempt\tweb\ta table\n"}, "change B: exempt more")
-        self.assert_fails(ROWS, "THE EXEMPTION TABLE LOOSENED",
-                          f"{head[:9]} change B: exempt more: registry web.Wiring (exempt) added", rng=f"{self.base}..{head}")
 
     def test_an_empty_trailer_does_not_count(self):
         grown = rows("ce\tmodels\t14", drop=("ce\tmodels",))
@@ -681,71 +645,6 @@ BUNDLES_WHY = "metric bundles: each registers its own Prometheus series and no c
 
 def package_row(why: str = BUNDLES_WHY, added: str = "\t2026-11-20") -> str:
     return f"package\tservices.metrics\texempt\tcoupling\t{why}{added}\n"
-
-
-class ExemptionAdmissionTest(RatchetHarness):
-    def exempt(self, row: str, message: str) -> str:
-        return self.commit({EXEMPTIONS: EXEMPTION_ROWS + row}, message)
-
-    def test_a_row_with_a_specific_reason_and_its_trailer_passes(self):
-        head = self.exempt(class_row(), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
-    def test_the_trailer_may_name_the_class_in_full_and_use_two_hyphens(self):
-        head = self.exempt(class_row(), f"Clustering exempt\n\nCoupling: exempt {STAGE} -- {STAGE_WHY}")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
-    def test_a_generic_reason_fails(self):
-        why = "resolver class: it is complex and all of its collaborators are needed here"
-        head = self.exempt(class_row(why), f"Clustering exempt\n\nCoupling: exempt Clustering — {why}")
-        self.assert_fails(ROWS, "AN EXEMPTION ROW IS NOT ADMITTED", "`complex` is generic", "`needed` is generic",
-                          rng=f"{self.base}..{head}")
-
-    def test_the_class_name_as_the_whole_reason_fails(self):
-        head = self.exempt(class_row("Clustering"), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        self.assert_fails(ROWS, "the class's name is the whole reason", "lead with the class's role", rng=f"{self.base}..{head}")
-
-    def test_a_short_reason_fails(self):
-        head = self.exempt(class_row("stage: runs the Clustering"), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        self.assert_fails(ROWS, "too short: 40+ characters and 6+ words besides the class's name", rng=f"{self.base}..{head}")
-
-    def test_a_missing_trailer_fails(self):
-        head = self.exempt(class_row(), "Clustering exempt\n\nCoupling: a pipeline stage")
-        self.assert_fails(ROWS, "no `Coupling: exempt Clustering — <reason>` trailer in the commit's final trailer block",
-                          rng=f"{self.base}..{head}")
-
-    def test_a_trailer_outside_the_final_block_fails(self):
-        head = self.exempt(class_row(), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}\n\n"
-                                        "Co-Authored-By: someone <someone@example.com>")
-        self.assert_fails(ROWS, "no `Coupling: exempt Clustering", rng=f"{self.base}..{head}")
-
-    def test_a_generic_trailer_reason_fails(self):
-        head = self.exempt(class_row(), "Clustering exempt\n\nCoupling: exempt Clustering — needed")
-        self.assert_fails(ROWS, "its trailer's reason ('needed')", rng=f"{self.base}..{head}")
-
-    def test_a_package_row_with_a_specific_reason_and_its_trailer_passes(self):
-        head = self.exempt(package_row(), f"metrics exempt\n\nCoupling: exempt services.metrics — {BUNDLES_WHY}")
-        self.assert_passes(ROWS, rng=f"{self.base}..{head}")
-
-    def test_a_package_row_is_held_like_a_class_row(self):
-        head = self.exempt(package_row(added=""), "metrics exempt\n\nCoupling: a metrics package")
-        self.assert_fails(ROWS, "AN EXEMPTION ROW IS NOT ADMITTED", "no `added` date", "no `Coupling: exempt metrics — <reason>` trailer",
-                          rng=f"{self.base}..{head}")
-
-    def test_a_row_without_its_date_fails(self):
-        head = self.exempt(class_row(added=""), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        self.assert_fails(ROWS, "no `added` date", rng=f"{self.base}..{head}")
-
-    def test_the_weekly_report_lists_each_new_row_with_its_reason_and_commit(self):
-        head = self.exempt(class_row(), f"Clustering exempt\n\nCoupling: exempt Clustering — {STAGE_WHY}")
-        voting = class_row("pipeline stage: votes a cluster's film from the scored candidates it gathers", cls="services.identity.Voting")
-        later = self.commit({EXEMPTIONS: EXEMPTION_ROWS + voting}, "Voting exempt, Clustering struck\n\nCoupling: exempt Voting — "
-                            "pipeline stage: votes a cluster's film from the scored candidates it gathers")
-        done = self.run_python(TOOL, "new-exemptions", "--since", "7d", "--rev", "HEAD")
-        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn(f"- 2026-11-19 {head[:9]} `class` **{STAGE}** (struck since) (exempt, identity): {STAGE_WHY}", done.stdout)
-        self.assertIn(f"  trailer: Coupling: exempt Clustering — {STAGE_WHY}", done.stdout)
-        self.assertIn(f"{later[:9]} `class` **services.identity.Voting** (exempt", done.stdout)
 
 
 class CouplingSplitTest(RatchetHarness):

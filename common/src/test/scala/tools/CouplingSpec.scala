@@ -73,12 +73,12 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
         t("controllers.Home", "web")),
       Set("controllers.Home" -> "services.metrics.web.PageSeries", "controllers.Home" -> "services.metrics.web.CacheSeries",
         "controllers.Home" -> "services.metrics.Registry"))
-    val exempt = Coupling.Exemptions.parse(Seq("package\tservices.metrics\texempt\tcoupling\tmetric bundles: concrete series, none swapped"))
+    val exempt = Coupling.Exemptions.parse(Seq("package\tservices.metrics\t2026-11-20\tmetric bundles: concrete series, none swapped\texempt"))
     def distanceRows(g: Graph) = Coupling.baselineRows(g, exemptions = exempt, distanceMinTypes = 2).filter(_.startsWith("distance\t"))
     distanceRows(metrics) shouldBe empty
     distanceRows(metrics.copy(units = Set("services.metrics.web"))) shouldBe Seq("distance\tservices.metrics.web\t100")
-    val both = Coupling.Exemptions.parse(Seq("package\tservices.metrics\texempt\tcoupling\tmetric bundles: concrete series, none swapped",
-      "package\tservices.metrics.web\texempt\tcoupling\tthe web tier's metric bundles: concrete series, none swapped"))
+    val both = Coupling.Exemptions.parse(Seq("package\tservices.metrics\t2026-11-20\tmetric bundles: concrete series, none swapped\texempt",
+      "package\tservices.metrics.web\t2026-11-20\tthe web tier's metric bundles: concrete series, none swapped\texempt"))
     Coupling.baselineRows(metrics.copy(units = Set("services.metrics.web")), exemptions = both, distanceMinTypes = 1)
       .filter(_.startsWith("distance\t")) shouldBe empty
   }
@@ -200,9 +200,9 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
       "services.cinemas.pl.venues.WarszawaVenues" -> "services.cinemas.pl.HeliosClient", "services.cinemas.pl.venues.WarszawaVenues" -> "models.Cinema",
       "services.cinemas.pl.venues.WarszawaVenues" -> "tools.Slugify"))
   private val exemptions = Coupling.Exemptions.parse(Seq(
-    "# kind\tpattern\tvalue\towner\twhy",
-    "registry\tservices.cinemas.*Venues\texempt\tscrapers\ta venue roster",
-    "foundation\tmodels\texempt\tcoupling\tvalues"))
+    "# kind\tpattern\tadded\twhy\tlimit",
+    "registry\tservices.cinemas.*Venues\t2026-11-18\tregistry: a venue roster\texempt",
+    "foundation\tmodels\t2026-11-18\tfoundation package: values\texempt"))
 
   "an exemption" should "take a class out of the fan-out limit, a package out of the distance limit, by pattern" in {
     exemptions.fanOutLimit("services.cinemas.pl.venues.WarszawaVenues", 9) shouldBe None
@@ -212,9 +212,9 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     Coupling.Exemptions.matches("modules.*", "modules") shouldBe true
     Coupling.Exemptions.matches("modules.*", "modules.wiring.HttpWiring") shouldBe true
     Coupling.Exemptions.matches("modules.*", "modulesX") shouldBe false
-    Coupling.Exemptions.parse(Seq("config\tsettings.ProcessConfiguration\t90\tcoupling\tthe typed-config root"))
+    Coupling.Exemptions.parse(Seq("config\tsettings.ProcessConfiguration\t2026-11-18\tconfig: the typed-config root\t90"))
       .fanOutLimit("settings.ProcessConfiguration", 9) shouldBe Some(90)
-    val byRole = Coupling.Exemptions.parse(Seq("package\tservices.metrics\texempt\tcoupling\tmetric bundles: concrete series, none swapped"))
+    val byRole = Coupling.Exemptions.parse(Seq("package\tservices.metrics\t2026-11-20\tmetric bundles: concrete series, none swapped\texempt"))
     byRole.distanceLimit("services.metrics", 20) shouldBe None
     byRole.distanceLimit("services.movies", 20) shouldBe Some(20)
     byRole.fanOutLimit("services.metrics", 9) shouldBe Some(9) // a package's distance, never a class's fan-out
@@ -231,19 +231,21 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
   }
 
   "the exemption table" should "refuse an unknown kind, a value neither exempt nor a limit, and a row without its why" in {
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("rooot\tmodules.*\texempt\to\tw"))
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\tmany\to\tw"))
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\texempt\to\t "))
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\texempt\to"))
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("package\tservices.*\texempt\to\tw")) // one package
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("class\tservices.*\texempt\to\tw")) // one class
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("rooot\tmodules.*\t2026-11-18\tw\texempt"))
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\t2026-11-18\tw\tmany"))
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\t2026-11-18\t \texempt"))
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\t2026-11-18\tw")) // no limit column
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("package\tservices.*\t2026-11-18\tw\texempt")) // one package
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("class\tservices.*\t2026-11-18\tw\texempt")) // one class
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\tyesterday\tw\texempt")) // no date
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("root\tmodules.*\texempt\tw\t2026-11-18")) // the old column order
   }
 
   "the retired contract kinds" should "be refused as unknown kinds: a whole contract, its members and a grandfathered size" in {
     // fan-out counts collaborators only, and a role trait its aggregator implements is one with it: no contract folds
     // a class's members into one dependency any more (the owner, 2026-11-25)
-    val contract = Seq("contract\tservices.cinemas.*\tscrape\tscrapers\tthe users", "member\tmodels.Cinema\tscrape\tscrapers\tvenue")
-    Seq(contract, contract :+ "contract-size\tscrape\t12\tscrapers\tdeclared before the cap").foreach { lines =>
+    val contract = Seq("contract\tservices.cinemas.*\t2026-11-18\tthe users\tscrape", "member\tmodels.Cinema\t2026-11-18\tvenue\tscrape")
+    Seq(contract, contract :+ "contract-size\tscrape\t2026-11-18\tdeclared before the cap\t12").foreach { lines =>
       the[IllegalArgumentException] thrownBy Coupling.Exemptions.parse(lines) should have message
         "coupling-exemptions.tsv line 1: unknown kind `contract`"
     }
@@ -252,13 +254,12 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
   }
 
   "a class exemption" should "exempt one named class from the fan-out limit, carrying the day it was added" in {
-    val table = Coupling.Exemptions.parse(Seq("class\tservices.identity.Clustering\texempt\tidentity\tpipeline stage: clusters a " +
-      "family's members; needs the evidence, edges and solver it sequences\t2026-11-19"))
+    val table = Coupling.Exemptions.parse(Seq("class\tservices.identity.Clustering\t2026-11-19\tpipeline stage: clusters a " +
+      "family's members; needs the evidence, edges and solver it sequences\texempt"))
     table.fanOutLimit("services.identity.Clustering", 9) shouldBe None
     table.fanOutLimit("services.identity.Voting", 9) shouldBe Some(9)
     table.rows.map(_.added) shouldBe Seq("2026-11-19")
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("class\tservices.identity.*\texempt\to\tw\t2026-11-19"))
-    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("class\tservices.identity.Voting\texempt\to\tw\tyesterday"))
+    an[IllegalArgumentException] should be thrownBy Coupling.Exemptions.parse(Seq("class\tservices.identity.*\t2026-11-19\tw\texempt"))
   }
 
   "the checked-in exemption table" should "parse, exempt the roots, registries and foundations, and hold the scrapers and config root to the limit" in {

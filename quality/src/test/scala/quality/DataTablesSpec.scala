@@ -43,4 +43,14 @@ class DataTablesSpec extends AnyFlatSpec with Matchers with LoneElement {
   "a key naming a def, or no member" should "have no verdict" in {
     DataTables.of("A.scala", "object Rows { def table = Seq(1) }", Set("A.scala:Rows.table", "A.scala:Rows.gone")) shouldBe Nil
   }
+
+  "the declared tables" should "be the table rows of the one exception table, a row off its shape left to the check" in {
+    val root = java.nio.file.Files.createTempDirectory("data-tables")
+    val file = root.resolve(DataTables.DeclaredPath)
+    java.nio.file.Files.createDirectories(file.getParent)
+    java.nio.file.Files.writeString(file, Seq("# header", "table\tA.scala:Rows.table\t2026-11-22\tper-host rows: read by the pacer, hand-written",
+      "other\tB.scala:Rows.x\t2026-11-22\tnot a table: another kind", "table\tC.scala:Rows.old").mkString("\n"))
+    DataTables.declared(root) shouldBe Set("A.scala:Rows.table")
+    DataTables.declared(root.resolve("nowhere")) shouldBe Set.empty
+  }
 }

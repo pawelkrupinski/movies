@@ -623,11 +623,10 @@ object Coupling {
 
   // ── exemptions ──
 
-  /** One row of the exemption table (test/resources/coupling-exemptions.tsv): what it names (`pattern`: a class or package
-   *  name, `*` any run of characters, `p.*` also `p` itself), its `kind` and `value` (`exempt` or a limit of its own),
-   *  whose it is and why, and the day it was added (`added`, an optional
-   *  sixth column: every fan-out row added since 2026-11-19 carries one, scripts/ci/coupling_ratchet.py holds it). */
-  final case class Exemption(kind: String, pattern: String, value: String, owner: String, why: String, added: String = "") {
+  /** One row of the exemption table (test/resources/coupling-exemptions.tsv, [[ExceptionTable]]'s five columns): what it
+   *  names (`pattern`: a class or package name, `*` any run of characters, `p.*` also `p` itself), its `kind` and `value`
+   *  (`exempt` or a limit of its own), the day it was added and why. */
+  final case class Exemption(kind: String, pattern: String, value: String, added: String, why: String) {
     def matches(name: String): Boolean = Exemptions.matches(pattern, name)
   }
 
@@ -644,8 +643,8 @@ object Coupling {
 
   object Exemptions {
     /** `class`: one class past the fan-out limit by its role, an agent's exemption (the owner, 2026-11-19): its why names
-     *  the role and the collaborators it needs (scripts/ci/coupling_ratchet.py lints it), listed weekly for the owner to
-     *  strike (`scripts/coupling-report --new-exemptions --since 7d`). */
+     *  the role and the collaborators it needs (scripts/design-rules/coupling_exemptions.py lints it), listed weekly for the
+     *  owner to strike (`scripts/coupling-report --new-exemptions --since 7d`). */
     val FanOutKinds: Set[String] = Set("root", "registry", "config", "class")
     /** `package`: one package past the distance limit by its role, an agent's exemption (the owner, 2026-11-20), held
      *  like a `class` row: its why names the role and why its D is right, listed weekly for the owner to strike. */
@@ -654,33 +653,25 @@ object Coupling {
     val SingleKinds: Set[String] = Set("class", "package")
     val empty: Exemptions = Exemptions(Nil)
 
+    private val FileName = "coupling-exemptions.tsv"
+
     def matches(pattern: String, name: String): Boolean =
       (pattern.endsWith(".*") && name == pattern.dropRight(2)) ||
         name.matches(pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*"))
 
-    /** The table's rows, `kind<TAB>pattern<TAB>limit|exempt<TAB>owner<TAB>why[<TAB>added]` (`added` a date,
-     *  YYYY-MM-DD); `#` and blank lines are comments.
+    /** The table's rows, `kind<TAB>pattern<TAB>added<TAB>why<TAB>limit|exempt` ([[ExceptionTable]]: `added` a date,
+     *  YYYY-MM-DD; `#` and blank lines are comments).
      *  An unknown kind (the retired `contract`, `member` and `contract-size` among them: fan-out counts collaborators,
-     *  and a role trait the aggregator implements is one with it, so no contract folds a class's members), a value that
-     *  is neither `exempt` nor a number, or a row without its owner or why is an error. */
+     *  and a role trait the aggregator implements is one with it, so no contract folds a class's members), a limit that
+     *  is neither `exempt` nor a number, or a row without its date or why is an error. */
     def parse(lines: Seq[String]): Exemptions = {
-      val rows = lines.zipWithIndex.flatMap { case (line, index) =>
-        val n: Int = index + 1
-        def bad(why: String): Nothing = throw new IllegalArgumentException(s"coupling-exemptions.tsv line $n: $why")
-        if (line.trim.isEmpty || line.startsWith("#")) None
-        else {
-          val cols: Array[String] = line.split("\t", -1)
-          if (cols.length != 5 && cols.length != 6) bad("not `kind<TAB>pattern<TAB>limit|exempt<TAB>owner<TAB>why[<TAB>added]`")
-          val row = Exemption(cols(0), cols(1), cols(2), cols(3), cols(4), if (cols.length == 6) cols(5) else "")
-          if (cols.length == 6 && !row.added.matches("""\d{4}-\d{2}-\d{2}""")) bad(s"`${row.added}` is no date (YYYY-MM-DD)")
-          if (SingleKinds(row.kind) && row.pattern.contains("*")) bad(s"a `${row.kind}` row names one ${row.kind}, no `*`")
-          if (!(FanOutKinds ++ DistanceKinds)(row.kind)) bad(s"unknown kind `${row.kind}`")
-          if (row.pattern.isEmpty) bad("no pattern")
-          if (row.value != "exempt" && !(row.value.nonEmpty && row.value.forall(_.isDigit)))
-            bad(s"`${row.value}` is neither `exempt` nor a limit")
-          if (row.owner.trim.isEmpty || row.why.trim.isEmpty) bad(s"${row.pattern} has no owner or no why")
-          Some(row)
-        }
+      val rows = ExceptionTable.parse(FileName, lines, limited = true).map { row =>
+        def bad(why: String): Nothing = throw new IllegalArgumentException(s"$FileName line ${row.line}: $why")
+        val value = row.limit.getOrElse("")
+        if (SingleKinds(row.kind) && row.key.contains("*")) bad(s"a `${row.kind}` row names one ${row.kind}, no `*`")
+        if (!(FanOutKinds ++ DistanceKinds)(row.kind)) bad(s"unknown kind `${row.kind}`")
+        if (value != "exempt" && !(value.nonEmpty && value.forall(_.isDigit))) bad(s"`$value` is neither `exempt` nor a limit")
+        Exemption(row.kind, row.key, value, row.added, row.why)
       }
       Exemptions(rows)
     }

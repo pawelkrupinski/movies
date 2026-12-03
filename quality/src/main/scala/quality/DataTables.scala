@@ -3,6 +3,8 @@ package quality
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
+import kinowo.build.ExceptionTable
+
 import scala.meta.*
 import scala.meta.inputs.Input
 import scala.meta.parsers.{Parse, Parsed}
@@ -14,7 +16,7 @@ import scala.meta.parsers.{Parse, Parsed}
  * interpolated strings, numbers), names and selections, applications of constructors and collections (`Seq(...)`,
  * `Map(...)`, `Placeholder(...)`), tuples and the operators that build them (`->`, `+`, `++`). A `def`, a branch
  * (`if`, `match`, a partial function, `try`), a loop, a lambda or a block anywhere in it makes it no table: logic can't
- * hide in one. Each table must be declared (a row of the tsv, its why linted by scripts/ci/quality_ratchet.py); a
+ * hide in one. Each table must be declared (a row of the tsv, read through project/ExceptionTable.scala and linted by scripts/design-rules/data_tables.py); a
  * declared table read as data is measured by [[QualityReport]] as no method, and its lines are not its source's.
  */
 object DataTables {
@@ -33,9 +35,11 @@ object DataTables {
   def declared(root: Path): Set[String] = {
     val file = root.resolve(DeclaredPath)
     if (!Files.isRegularFile(file)) Set.empty
-    else new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator
-      .filter(line => line.nonEmpty && !line.startsWith("#"))
-      .map(_.split("\t")).collect { case cols if cols.length >= 2 && cols(0) == "table" => cols(1) }.toSet
+    else {
+      // a row off its shape is the check's to say (scripts/design-rules/data_tables.py), not the measure's: read the rows that hold
+      val (rows, _) = ExceptionTable.read(DeclaredPath, new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator.toSeq, limited = false)
+      rows.collect { case row if row.kind == "table" => row.key }.toSet
+    }
   }
 
   /** The verdict of each key of `keys` naming a member val of an object in the source at `path` (a key no member

@@ -19,11 +19,10 @@
 # (`limit distance` in hundredths, packages of `limit distance-min-types` types or more) are FROZEN where they were past
 # the limit when the limits came in -- a `fanout` / `distance` row may only fall -- and a class or package NEWLY past a
 # limit fails: no `--update` and no trailer admits it, only an exemption row (test/resources/coupling-exemptions.tsv),
-# and the exemption table may grow or loosen only in a commit changing it
-# carrying `Coupling: <why>` -- and a fan-out or package row added (an agent's exemption of a new class, the owner
-# 2026-11-19, or of one package's distance, 2026-11-20) only with a SPECIFIC why (its role and what it needs:
-# reason_problems), its `added` date, and the adding commit's own `Coupling: exempt <Class|package> — <reason>` trailer
-# (the exemption table's header, AN AGENT'S ROW ADDED).
+# and the exemption table is the one exception model's (scripts/design-rules/coupling_exemptions.py, run beside this check):
+# every row dated with a SPECIFIC why, a row added or loosened only in a commit carrying `Coupling: <why>`, and a fan-out or
+# package row added (an agent's exemption of a new class, the owner 2026-11-19, or of one package's distance, 2026-11-20)
+# also under the adding commit's own `Coupling: exempt <Class|package> — <reason>` trailer (AN AGENT'S ROW ADDED).
 # A frozen class that moves keeps its row under its new name (the same simple name, at or below the old value, the old
 # name gone).
 #
@@ -66,7 +65,7 @@
 # minimum of every side's. `--fanouts` (couplingReport's fourth output, every class's held
 # fan-out and what it counts) gives each piece's and the remainder's value and references.
 #
-#   coupling_ratchet.py check --current <rows> --baseline <file> [--layers <file>] [--edges <file>] [--exemptions <file>]
+#   coupling_ratchet.py check --current <rows> --baseline <file> [--layers <file>] [--edges <file>]
 #                             [--fanouts <file>] [--collaborators <file>] [--range A..B ...]
 #       violations: a package cycle edge and the measured rows past the baseline (exit 1), and, for each range, a
 #       baseline grown or a layer table loosened between A and B by a commit of the range not carrying `Coupling:`
@@ -116,7 +115,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py and trailers.py beside it, tool_python in lib
 import baseline_ratchet  # noqa: E402
 import trailers  # noqa: E402
-from coupling_exemption_history import check_exemptions, new_exemptions  # noqa: E402
+from coupling_exemption_history import new_exemptions  # noqa: E402
 from coupling_growth import DISTANCE_CUT, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
@@ -262,8 +261,7 @@ def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: R
 
 
 def check(current_path: str, baseline_path: str, ranges: List[str], layers_path: str = LAYERS_PATH,
-          edges_path: str = "", exemptions_path: str = EXEMPTIONS_PATH, fanouts_path: str = "",
-          collaborators_path: str = "") -> int:
+          edges_path: str = "", fanouts_path: str = "", collaborators_path: str = "") -> int:
     current, baseline = parse(file_text(current_path)), parse(file_text(baseline_path))
     ranks = parse_layers(file_text(layers_path))[2] if os.path.exists(layers_path) else {}
     fanouts = read_fanouts(fanouts_path)
@@ -277,7 +275,6 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
         print(f"  no rename credit: {r}")
     for rng in ranges:
         failed |= check_range(rng, baseline, fanouts, renamed, layers_path)
-    failed |= check_exemptions(rise_refused, ranges, exemptions_path)
     failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path)
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",
                                              falls(current, baseline))
@@ -399,7 +396,6 @@ def main(argv: List[str]) -> int:
     c.add_argument("--baseline", default=BASELINE_PATH)
     c.add_argument("--layers", default=LAYERS_PATH)
     c.add_argument("--edges", default="")
-    c.add_argument("--exemptions", default=EXEMPTIONS_PATH)
     c.add_argument("--fanouts", default="")
     c.add_argument("--collaborators", default="")
     c.add_argument("--range", action="append", default=[])
@@ -430,8 +426,7 @@ def main(argv: List[str]) -> int:
             return refs(args.current, args.fanouts)
         if args.command == "split-check":
             return split_check(args.current, args.fanouts, args.split, args.into, args.base)
-        return check(args.current, args.baseline, args.range, args.layers, args.edges, args.exemptions, args.fanouts,
-                     args.collaborators)
+        return check(args.current, args.baseline, args.range, args.layers, args.edges, args.fanouts, args.collaborators)
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"coupling_ratchet: {e}", file=sys.stderr)
         return 2

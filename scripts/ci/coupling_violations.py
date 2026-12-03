@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Callable, Dict, List, Optional, Tuple
 
+import baseline_ratchet
+
 from coupling_rows import EXEMPTIONS_PATH, FROZEN, Edges, Rows, limits, moved, of_kind
 
 Renamed = Dict[Tuple[str, str], str]
@@ -58,12 +60,9 @@ def module_edges(current: Rows, baseline: Rows) -> List[str]:
 
 def ce_rows(current: Rows, baseline: Rows) -> List[str]:
     out: List[str] = []
-    base_ce = of_kind(baseline, "ce")
-    for key, ce in sorted(of_kind(current, "ce").items()):
-        allowed = base_ce.get(key, limits(baseline)["new-package-ce"])
-        if ce > allowed:
-            was = f"its baseline {allowed}" if key in base_ce else f"the new-package limit {allowed}"
-            out.append(f"package {key}: Ce {ce} past {was}")
+    allowed = limits(baseline)["new-package-ce"]
+    for key, ce, was in baseline_ratchet.past_rows(of_kind(baseline, "ce"), of_kind(current, "ce"), allowed, lambda *_: False):
+        out.append(f"package {key}: Ce {ce} past " + (f"its baseline {was}" if was is not None else f"the new-package limit {allowed}"))
     return out
 
 
@@ -79,12 +78,10 @@ def frozen_kind_rows(kind: str, noun: str, what: str, current: Rows, baseline: R
     out: List[str] = []
     limit = limits(baseline)[kind]
     base, cur = of_kind(baseline, kind), of_kind(current, kind)
-    for key, value in sorted(cur.items()):
-        if key in base:
-            if value > base[key]:
-                out.append(f"{noun} {key}: {what} {value} past its frozen row {base[key]} -- a frozen row only falls")
-        elif not moved(key, value, base, cur) and (kind, key) not in renamed:
-            out.append(f"{noun} {key}: {what} {value} past the limit {limit} -- cut it below the limit; " + admits(kind))
+    credited = lambda key, value: moved(key, value, base, cur) or (kind, key) in renamed  # noqa: E731
+    for key, value, was in baseline_ratchet.past_rows(base, cur, baseline_ratchet.ANY_NEW, credited):  # a row exists only past the limit
+        out.append(f"{noun} {key}: {what} {value} past its frozen row {was} -- a frozen row only falls" if was is not None
+                   else f"{noun} {key}: {what} {value} past the limit {limit} -- cut it below the limit; " + admits(kind))
     return out
 
 

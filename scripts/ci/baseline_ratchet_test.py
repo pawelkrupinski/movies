@@ -182,5 +182,25 @@ class NumberTest(unittest.TestCase):
             self.WHOLE.read("k\ta\t1.5\n")
 
 
+class RowCompareTest(unittest.TestCase):
+    """`past_rows` and `fallen_rows`: the one compare of a kind's rows that every ratchet's violations and falls read."""
+    NEVER = staticmethod(lambda *_: False)
+
+    def test_a_row_past_its_baseline_row_or_a_new_key_past_the_limit_is_past(self) -> None:
+        base = {"a": 5, "b": 5, "c": 5}
+        now = {"a": 6, "b": 5, "c": 4, "d": 12, "e": 3}
+        self.assertEqual([("a", 6, 5), ("d", 12, None)], baseline_ratchet.past_rows(base, now, 10, self.NEVER))
+
+    def test_a_credited_new_key_is_a_move_and_past_no_limit(self) -> None:
+        self.assertEqual([("e", 12, None)], baseline_ratchet.past_rows({}, {"d": 12, "e": 12}, 10, lambda key, _: key == "d"))
+
+    def test_any_new_is_a_limit_every_new_key_is_past(self) -> None:
+        self.assertEqual([("a", 0, None)], baseline_ratchet.past_rows({}, {"a": 0}, baseline_ratchet.ANY_NEW, self.NEVER))
+
+    def test_a_row_below_its_baseline_row_or_gone_has_fallen(self) -> None:
+        base = {"a": 5, "b": 5, "c": 5, "d": 0}
+        self.assertEqual([("a", 5, 4), ("c", 5, None)], baseline_ratchet.fallen_rows(base, {"a": 4, "b": 5, "e": 9}))
+
+
 if __name__ == "__main__":
     unittest.main()
