@@ -1,6 +1,6 @@
 package tools
 
-import java.util.concurrent.{Callable, ExecutionException, TimeUnit, TimeoutException, Future as JavaFuture}
+import java.util.concurrent.{Callable, ExecutorService, ExecutionException, TimeUnit, TimeoutException, Future as JavaFuture}
 
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, Future}
@@ -72,7 +72,16 @@ object ParallelDetailFetch extends Logging {
     clock:         FetchClock
   )(urlOf: K => String)(fetch: String => T): Map[K, T] = {
     val distinct = keys.distinct
-    if (distinct.isEmpty) return Map.empty
+    if (distinct.isEmpty) Map.empty else drain(label, distinct, timeout, maxConcurrent, clock)(urlOf)(fetch)
+  }
+
+  private def drain[K, T](
+    label:         String,
+    distinct:      Seq[K],
+    timeout:       FiniteDuration,
+    maxConcurrent: Int,
+    clock:         FetchClock
+  )(urlOf: K => String)(fetch: String => T): Map[K, T] = {
     logger.debug(s"$label: fetching ${distinct.size} detail pages (≤$maxConcurrent at once)")
     val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
     // The fetch itself runs on a second, uncapped virtual thread so the capped
@@ -84,25 +93,31 @@ object ParallelDetailFetch extends Logging {
     try {
       val futures = distinct.map { key =>
         val url = urlOf(key)
-        Future {
-          val deadline = clock.nowMillis() + timeout.toMillis   // this fetch's own start, not the batch's
-          val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
-          try Some(key -> clock.await(attempt, deadline))
-          catch {
-            case _: TimeoutException     => attempt.cancel(true); timedOut.add(url); None
-            case e: ExecutionException   => throw e.getCause
-          }
-        }(using executionContext)
+        Future(boundedFetch(key, url, timeout, clock, fetchThreads, timedOut)(fetch))(using executionContext)
       }
       // Every fetch is bounded by `timeout` from its own start, so the batch
       // settles within ceil(n / maxConcurrent) × timeout — no batch deadline needed.
       val result = Await.result(Future.sequence(futures)(using implicitly, executionContext), Duration.Inf).flatten.toMap
-      val elapsed = clock.nowMillis() - t0
-      if (timedOut.isEmpty) logger.debug(s"$label: fetched ${result.size} detail pages in ${elapsed}ms")
-      else logger.warn(s"$label: ${timedOut.size}/${distinct.size} detail pages timed out after $timeout (${elapsed}ms total): ${timedOut.asScala.mkString(", ")}")
+      report(label, result.size, distinct.size, timeout, clock.nowMillis() - t0, timedOut.asScala.toSeq)
       result
     } finally { executionContext.shutdown(); fetchThreads.shutdown() }
   }
+
+  /** One fetch on its own thread, within `timeout` of ITS start (not the batch's); an overrun is cancelled and its
+   *  `url` recorded in `timedOut`, its key absent from the answer. */
+  private def boundedFetch[K, T](key: K, url: String, timeout: FiniteDuration, clock: FetchClock,
+                                 fetchThreads: ExecutorService, timedOut: java.util.Set[String])(fetch: String => T): Option[(K, T)] = {
+    val deadline = clock.nowMillis() + timeout.toMillis
+    val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
+    val answered = clock.await(attempt, deadline).map(key -> _)
+    if (answered.isEmpty) { attempt.cancel(true); timedOut.add(url) }
+    answered
+  }
+
+  private def report(label: String, fetched: Int, asked: Int, timeout: FiniteDuration, elapsedMillis: Long,
+                     timedOut: Seq[String]): Unit =
+    if (timedOut.isEmpty) logger.debug(s"$label: fetched $fetched detail pages in ${elapsedMillis}ms")
+    else logger.warn(s"$label: ${timedOut.size}/$asked detail pages timed out after $timeout (${elapsedMillis}ms total): ${timedOut.mkString(", ")}")
 }
 
 /** Where [[ParallelDetailFetch]] reads the time and waits out a fetch's budget.
@@ -114,14 +129,23 @@ object ParallelDetailFetch extends Logging {
  *  `CinemaEgress.diagnostic`). Monotonic, never the wall clock: an NTP step must not cut a fetch short. */
 private[tools] trait FetchClock {
   def nowMillis(): Long
-  /** `attempt`'s result, or a [[TimeoutException]] if it is not done by `deadlineMillis`. */
-  def await[T](attempt: JavaFuture[T], deadlineMillis: Long): T
+  /** `attempt`'s result, or `None` if it is not done by `deadlineMillis`; a failure of the fetch is rethrown as itself. */
+  def await[T](attempt: JavaFuture[T], deadlineMillis: Long): Option[T]
 }
 
 private[tools] object FetchClock {
   val System: FetchClock = new FetchClock {
     def nowMillis(): Long = Stopwatch.System.nanoTime() / 1_000_000L
-    def await[T](attempt: JavaFuture[T], deadlineMillis: Long): T =
-      attempt.get(math.max(0L, deadlineMillis - nowMillis()), TimeUnit.MILLISECONDS)
+    def await[T](attempt: JavaFuture[T], deadlineMillis: Long): Option[T] =
+      settled(attempt.get(math.max(0L, deadlineMillis - nowMillis()), TimeUnit.MILLISECONDS))
   }
+
+  /** What a bounded wait on a fetch means, the one rule every clock shares: a result, no result in time (`None`), or
+   *  the fetch's own failure, unwrapped. */
+  def settled[T](wait: => T): Option[T] =
+    try Some(wait)
+    catch {
+      case _: TimeoutException   => None
+      case e: ExecutionException => throw e.getCause
+    }
 }

@@ -100,14 +100,15 @@ class OdeonClient(
   private def authorisedPage(url: String): String = {
     val token = currentToken()
     try page(url, token)
-    catch {
-      case refusal: HttpStatusException if refusal.code == Unauthorised =>
-        bearer.refused(token)
-        val fresh = currentToken()
-        if (fresh == token) throw refusal
-        page(url, fresh)
-    }
+    catch { case refusal: HttpStatusException => retryUnderFresh(url, token, refusal) }
   }
+
+  private def retryUnderFresh(url: String, refused: String, refusal: HttpStatusException): String =
+    if (!OdeonClient.bearerRefused(refusal)) throw refusal
+    else {
+      bearer.refused(refused)
+      OdeonClient.replacement(refused, currentToken()).fold(throw refusal)(page(url, _))
+    }
 }
 
 object OdeonClient {
@@ -120,6 +121,11 @@ object OdeonClient {
    *  Cloudflare refusing the egress IP (see `odeonFetch`), which a fresh token cannot cure but a paid harvest
    *  would be spent on. */
   private val Unauthorised = 401
+
+  def bearerRefused(refusal: HttpStatusException): Boolean = refusal.code == Unauthorised
+
+  /** The token to ask again under: the fresh one, unless the bearer handed the refused token out again. */
+  def replacement(refused: String, fresh: String): Option[String] = Option.when(fresh != refused)(fresh)
 
   /** Vista's media CDN on the same host — the films' posters ([[OdeonParser.posterUrl]]). */
   val MediaCdn = "https://vwc.odeon.co.uk/CDN"

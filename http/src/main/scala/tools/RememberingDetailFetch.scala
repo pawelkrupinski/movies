@@ -22,22 +22,35 @@ abstract class RememberingDetailFetch(underlying: HttpFetch) extends ForwardingH
   /** Keep what `url` answered: `Right(body)`, or `Left(status)` of a permanent failure. */
   protected def remember(url: String, outcome: Either[Int, String]): Unit
 
-  override final def get(url: String): String = remembered(url) match {
-    case Some(Right(body)) => body
-    case Some(Left(code))  => throw new HttpStatusException(code, "GET", url, None)
-    case None =>
-      try {
-        val body = underlying.get(url)
-        remember(url, Right(body))
-        body
-      } catch {
-        case failure: HttpStatusException if HttpStatusException.isDurable(failure.code) =>
-          remember(url, Left(failure.code))
-          throw failure
-      }
+  override final def get(url: String): String =
+    remembered(url).fold(fetchAndRemember(url))(RememberingDetailFetch.replay(url, _))
+
+  /** One read of `url` on the underlying fetch, and the permanent part of its outcome kept. */
+  private def fetchAndRemember(url: String): String = {
+    val outcome = attempt(url)
+    RememberingDetailFetch.toRemember(outcome).foreach(remember(url, _))
+    outcome.fold(throw _, identity)
   }
+
+  private def attempt(url: String): Either[HttpStatusException, String] =
+    try Right(underlying.get(url))
+    catch { case failure: HttpStatusException => Left(failure) }
 
   override final def get(url: String, headers: Map[String, String]): String = get(url)
 
   protected final def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
+}
+
+object RememberingDetailFetch {
+  /** What a remembered answer says when asked again: its body, or the same `HttpStatusException` it was first. */
+  def replay(url: String, answer: Either[Int, String]): String =
+    answer.fold(code => throw new HttpStatusException(code, "GET", url, None), identity)
+
+  /** What of a read's outcome is kept: a body, and a permanent failure's status; any other failure says something
+   *  about right now and is not. */
+  def toRemember(outcome: Either[HttpStatusException, String]): Option[Either[Int, String]] = outcome match {
+    case Right(body)                                                  => Some(Right(body))
+    case Left(failure) if HttpStatusException.isDurable(failure.code) => Some(Left(failure.code))
+    case Left(_)                                                      => None
+  }
 }

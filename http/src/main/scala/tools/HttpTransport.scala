@@ -3,7 +3,7 @@ package tools
 import java.net.http.{HttpClient, HttpConnectTimeoutException, HttpRequest, HttpResponse, HttpTimeoutException}
 import java.net.{CookieManager, CookiePolicy}
 import java.time.Duration
-import java.util.concurrent.{CompletableFuture, CountDownLatch, ExecutionException, TimeUnit, TimeoutException}
+import java.util.concurrent.{CompletableFuture, TimeUnit, TimeoutException}
 
 import play.api.Logger
 
@@ -90,25 +90,9 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
       case (connectTimeout, version) => buildClient(connectTimeout, version)
     })
 
-  /** [[sendAsync]], waited for. A failure is rethrown as its cause (an `HttpTimeoutException`,
-   *  a `ConnectException`, …) — the shape `HttpClient.send` throws.
-   *
-   *  It waits on a latch, NOT in `CompletableFuture.get` (which `HttpClient.send` uses): on a
-   *  ForkJoinPool worker, `get` first runs async tasks queued on that worker, on this thread,
-   *  inside the wait. A caller that fans reads out with `CompletableFuture.runAsync` and holds a
-   *  slot across each (HostPacing) then has a queued read wait for a slot this very thread's
-   *  outer frames hold — a deadlock at 0% CPU, two IMDb POSTs hung 23+ minutes in an identity
-   *  capture. A latch just parks; once it opens the result is in, and `get` returns at once. */
-  def send(request: HttpRequest): HttpResponse[Array[Byte]] = {
-    val exchange = sendAsync(request, hops = 0)
-    val done     = new CountDownLatch(1)
-    exchange.whenComplete((_, _) => done.countDown())
-    try { done.await(); exchange.get() }
-    catch {
-      case failure: ExecutionException if failure.getCause != null => throw failure.getCause
-      case interrupted: InterruptedException => exchange.cancel(true); throw interrupted
-    }
-  }
+  /** [[sendAsync]], waited for ([[FutureAwait.join]]: a failure is rethrown as its cause, the shape
+   *  `HttpClient.send` throws). */
+  def send(request: HttpRequest): HttpResponse[Array[Byte]] = FutureAwait.join(sendAsync(request, hops = 0))
 
   /** Send `request`, following its redirects through [[RedirectGuard]]; each hop goes
    *  out on the client whose connect budget its own host's policy names, and within
@@ -117,10 +101,8 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
 
   private def sendAsync(request: HttpRequest, hops: Int): CompletableFuture[HttpResponse[Array[Byte]]] =
     toNextAddress(request, tried = 1).thenCompose { response =>
-        RedirectGuard.next(request, response, hops) match {
-          case Some(next) => sendAsync(next, hops + 1)
-          case None       => CompletableFuture.completedFuture(response)
-        }
+        RedirectGuard.next(request, response, hops, LiteralAddress.IsLocal)
+          .fold(CompletableFuture.completedFuture(response))(sendAsync(_, hops + 1))
       }
 
   /** One hop's exchange; when its connect fails and the host has another address ([[AddressFailover]]: the JDK's
@@ -131,13 +113,13 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     val started = addresses.now()
     withinDeadline(url, clientFor(url).sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()))
       .exceptionallyCompose { failure =>
-        unwrap(failure) match {
-          case connect @ (_: java.net.ConnectException | _: HttpConnectTimeoutException)
-              if proxy.isEmpty && tried < AddressFailover.MostAddressesTried && addresses.connectFailed(request.uri().getHost, started) =>
+        val cause = unwrap(failure)
+        HttpTransport.connectFailure(cause, viaProxy = proxy.nonEmpty, tried)
+          .filter(_ => addresses.connectFailed(request.uri().getHost, started))
+          .fold[CompletableFuture[HttpResponse[Array[Byte]]]](CompletableFuture.failedFuture(cause)) { connect =>
             logger.info(s"${RedactedUrl(url)}: connect to one of its host's addresses failed (${connect.getClass.getSimpleName}), trying the next")
             toNextAddress(request, tried + 1)
-          case other => CompletableFuture.failedFuture(other)
-        }
+          }
       }
   }
 
@@ -172,6 +154,14 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
 }
 
 object HttpTransport {
+  /** `failure` when it is a connect failure the next address may cure: no proxy (it resolves the host itself) and
+   *  fewer than [[AddressFailover.MostAddressesTried]] addresses tried so far. */
+  def connectFailure(failure: Throwable, viaProxy: Boolean, tried: Int): Option[Throwable] =
+    Option(failure).filter {
+      case _: java.net.ConnectException | _: HttpConnectTimeoutException => !viaProxy && tried < AddressFailover.MostAddressesTried
+      case _ => false
+    }
+
   // Async failures come wrapped in `CompletionException`; unwrap so the
   // log line names the real cause (`HttpTimeoutException`, …) rather than
   // the framework wrapper.

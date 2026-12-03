@@ -144,6 +144,9 @@ adapter	py	infra/bin/backtest_clock.py	clock
 # the identity projection's and the lookup fill's trigger: it schedules runs on an executor by the clock (when a run is due is
 # EventBursts' pure arithmetic, outside it)
 adapter	scala	identity/src/main/scala/services/identity/vocabulary/EventTrigger.scala	clock process
+# the JDK's reading of an IP literal for RedirectGuard (loopback / wildcard / link-local / private): a leaf over InetAddress that
+# decides nothing the JDK does not; whether a redirect to such an address is refused is RedirectGuard's, outside it
+adapter	scala	http/src/main/scala/tools/LiteralAddress.scala	network
 # the Mongo leaves: each reads or writes Mongo through the driver and turns its answers (error codes, failed pages, absent
 # collections) into the outcome its callers dispatch on; what it DECIDES from what it read is outside it
 # (IndexSettlement, TtlIndexDecision) and its callers' (the paging's `onBatch`)

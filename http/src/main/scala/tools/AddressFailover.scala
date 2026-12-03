@@ -65,30 +65,55 @@ final class AddressFailover(clock: Clock, val active: Boolean, remember: Duratio
   /** A connect to `host`, begun at `startedAt`, failed: the address it went to — the first of the host's order, unless
    *  the order moved since it began (another connect's failure already moved that address back) — is unreachable for
    *  [[remember]]. Whether another of the host's addresses is still to be tried. */
-  def connectFailed(host: String, startedAt: Instant): Boolean = active && {
-    val name      = host.toLowerCase(Locale.ROOT)
-    val addresses = resolved.asScala.collect { case ((h, _), r) if h == name => r.addresses }.flatten.toSeq.distinct
+  def connectFailed(host: String, startedAt: Instant): Boolean = active && blamed(host.toLowerCase(Locale.ROOT), startedAt)
+
+  private def blamed(name: String, startedAt: Instant): Boolean = {
+    val addresses = knownAddresses(name)
     val at        = now()
-    if (addresses.nonEmpty) {
-      // Decide and record in ONE atomic step on the host: two connects that began together and fail together
-      // otherwise both pass the check, and the second blames an address the first's move put at the head, never tried.
-      lastMoved.compute(name, (_, previous) =>
-        if (Option(previous).exists(_.isAfter(startedAt))) previous
-        else {
-          ordered(addresses, at).headOption.foreach(tried => unreachable.put(tried, at))
-          at
-        })
-      unreachable.entrySet.removeIf(e => !failedRecently(e.getValue, at))
+    addresses.nonEmpty && {
+      moveFirstBehind(name, addresses, startedAt, at)
+      forgetStale(at)
+      AddressOrder.anyUntried(addresses, failure, at, remember)
     }
-    addresses.exists(a => !Option(unreachable.get(a)).exists(failedRecently(_, at)))
   }
 
-  private def failedRecently(failedAt: Instant, at: Instant): Boolean = failedAt.plus(remember).isAfter(at)
+  private def knownAddresses(name: String): Seq[InetAddress] =
+    resolved.asScala.collect { case ((h, _), r) if h == name => r.addresses }.flatten.toSeq.distinct
+
+  private def forgetStale(at: Instant): Unit = unreachable.entrySet.removeIf(e => !failedRecently(e.getValue, at))
+
+  private def failure(address: InetAddress): Option[Instant] = Option(unreachable.get(address))
+
+  /** Decide and record in ONE atomic step on the host: two connects that began together and fail together
+   *  otherwise both pass the check, and the second blames an address the first's move put at the head, never tried. */
+  private def moveFirstBehind(name: String, addresses: Seq[InetAddress], startedAt: Instant, at: Instant): Unit =
+    lastMoved.compute(name, (_, previous) =>
+      if (Option(previous).exists(_.isAfter(startedAt))) previous
+      else {
+        ordered(addresses, at).headOption.foreach(tried => unreachable.put(tried, at))
+        at
+      })
+
+  private def failedRecently(failedAt: Instant, at: Instant): Boolean = AddressOrder.failedRecently(failedAt, at, remember)
+
+  private def ordered(addresses: Seq[InetAddress], at: Instant): Seq[InetAddress] =
+    AddressOrder.ordered(addresses, failure, at, remember)
+}
+
+/** The order of a host's addresses, over the failures read: pure. */
+private[tools] object AddressOrder {
+  def failedRecently(failedAt: Instant, at: Instant, remember: Duration): Boolean = failedAt.plus(remember).isAfter(at)
+
+  /** Whether any of `addresses` has not failed within `remember`. */
+  def anyUntried(addresses: Seq[InetAddress], failure: InetAddress => Option[Instant], at: Instant, remember: Duration): Boolean =
+    addresses.exists(address => !failure(address).exists(failedRecently(_, at, remember)))
 
   /** Reachable first, each group in the resolver's order; of the unreachable, the longest-failed first. */
-  private def ordered(addresses: Seq[InetAddress], at: Instant): Seq[InetAddress] = {
-    val (down, up) = addresses.partition(a => Option(unreachable.get(a)).exists(failedRecently(_, at)))
-    up ++ down.sortBy(unreachable.get)
+  def ordered(addresses: Seq[InetAddress], failure: InetAddress => Option[Instant], at: Instant,
+              remember: Duration): Seq[InetAddress] = {
+    val recent     = (address: InetAddress) => failure(address).filter(failedRecently(_, at, remember))
+    val (down, up) = addresses.partition(recent(_).isDefined)
+    up ++ down.sortBy(address => failure(address).get)
   }
 }
 

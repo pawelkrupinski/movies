@@ -17,7 +17,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
     private val now = new AtomicLong(0L)
     def advance(millis: Long): Unit = now.addAndGet(millis)
     def nowMillis(): Long = now.get
-    def await[T](attempt: JavaFuture[T], deadlineMillis: Long): T = {
+    def await[T](attempt: JavaFuture[T], deadlineMillis: Long): Option[T] = FetchClock.settled {
       val result = attempt.get()
       if (now.get > deadlineMillis) throw new TimeoutException(s"${now.get}ms > deadline ${deadlineMillis}ms")
       result

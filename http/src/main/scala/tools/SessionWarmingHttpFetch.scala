@@ -32,7 +32,7 @@ class SessionWarmingHttpFetch(delegate: HttpFetch, warmUrl: String) extends Forw
     try attempt
     catch {
       case _: Exception =>
-        try delegate.get(warmUrl) catch { case _: Exception => () } // best-effort warm
+        BestEffort(delegate.get(warmUrl))
         attempt
     }
 }

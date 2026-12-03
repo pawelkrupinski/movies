@@ -70,12 +70,9 @@ object HttpRead {
   def pageAfterWarmup(fetch: HttpFetch, url: String)(warmup: HttpFetch => Any): String =
     try page(fetch, url)
     catch { case _: Exception =>
-      ignoringFailure(warmup(fetch))
+      BestEffort(warmup(fetch))
       page(fetch, url)
     }
-
-  private def ignoringFailure(attempt: => Any): Unit =
-    try attempt catch { case _: Exception => () }
 
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL
    *  listing query): its body, and a throw for anything else, a challenge page included. */
@@ -151,11 +148,7 @@ object HttpRead {
   /** Fetch, then run `check` on the body; a parser that throws is an unexpected body. */
   private def read[A](fetch: HttpFetch, url: String, headers: Map[String, String])
                      (check: String => ReadOutcome[A]): ReadOutcome[A] =
-    ReadOutcome.of(if (headers.isEmpty) fetch.get(url) else fetch.get(url, headers)) match {
-      case ReadOutcome.Answered(body) => guarded(url, body)(check)
-      case notAnswered: ReadOutcome.Absent => notAnswered
-      case notAnswered: ReadOutcome.Failed => notAnswered
-    }
+    ReadOutcome.of(if (headers.isEmpty) fetch.get(url) else fetch.get(url, headers)).flatMap(guarded(url, _)(check))
 
   private def guarded[A](url: String, body: String)(check: String => ReadOutcome[A]): ReadOutcome[A] =
     try check(body)

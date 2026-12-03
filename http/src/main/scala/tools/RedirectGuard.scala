@@ -2,9 +2,7 @@ package tools
 
 import java.io.IOException
 import java.net.http.{HttpRequest, HttpResponse}
-import java.net.{InetAddress, URI}
-
-import scala.util.Try
+import java.net.URI
 
 /**
  * How [[RealHttpFetch]] follows a redirect: the JDK's `Redirect.NORMAL` rules, plus one
@@ -31,13 +29,13 @@ object RedirectGuard {
 
   /** The request to send next, or `None` when `response` is the answer. Throws
    *  [[RefusedRedirectException]] for a hop onto a local address. */
-  def next(request: HttpRequest, response: HttpResponse[?], hops: Int): Option[HttpRequest] = {
+  def next(request: HttpRequest, response: HttpResponse[?], hops: Int, localLiteral: String => Boolean): Option[HttpRequest] = {
     val code     = response.statusCode()
     val location = Option(response.headers().firstValue("Location").orElse(null)).map(_.trim).filter(_.nonEmpty)
     location.filter(_ => RedirectStatuses(code)).flatMap { raw =>
       val from = request.uri()
       val to   = from.resolve(raw)
-      refusal(from, to).foreach(why => throw new RefusedRedirectException(request.method(), from, code, to, why))
+      refusal(from, to, localLiteral).foreach(why => throw new RefusedRedirectException(request.method(), from, code, to, why))
       if (from.getScheme.equalsIgnoreCase("https") && to.getScheme.equalsIgnoreCase("http")) None
       else if (hops >= MaxHops) throw new RefusedRedirectException(request.method(), from, code, to, s"more than $MaxHops redirects")
       else Some(redirected(request, to, asGet = code == 303 || ((code == 301 || code == 302) && request.method() == "POST")))
@@ -47,19 +45,13 @@ object RedirectGuard {
   /** Why the hop `from` → `to` is refused: `to` is a local address (loopback, wildcard,
    *  link-local, private, or a `localhost` name) that `from` was not already on. A host
    *  name is never resolved — only a literal address or a localhost name is judged. */
-  def refusal(from: URI, to: URI): Option[String] =
+  def refusal(from: URI, to: URI, localLiteral: String => Boolean): Option[String] =
     Option(to.getHost).map(_.toLowerCase(java.util.Locale.ROOT).stripPrefix("[").stripSuffix("]"))
-      .filter(host => isLocal(host) && !Option(from.getHost).exists(_.equalsIgnoreCase(to.getHost)))
+      .filter(host => isLocal(host, localLiteral) && !Option(from.getHost).exists(_.equalsIgnoreCase(to.getHost)))
       .map(host => s"$host is a local address")
 
-  private def isLocal(host: String): Boolean =
-    host == "localhost" || host.endsWith(".localhost") || literalAddress(host).exists(address =>
-      address.isLoopbackAddress || address.isAnyLocalAddress || address.isLinkLocalAddress || address.isSiteLocalAddress)
-
-  /** The address an IP literal names; `None` for a host name, which is left unresolved. */
-  private def literalAddress(host: String): Option[InetAddress] =
-    Option.when(host.contains(':') || host.matches("""\d{1,3}(\.\d{1,3}){3}"""))(host)
-      .flatMap(literal => Try(InetAddress.getByName(literal)).toOption)
+  private def isLocal(host: String, localLiteral: String => Boolean): Boolean =
+    host == "localhost" || host.endsWith(".localhost") || localLiteral(host)
 
   private def redirected(request: HttpRequest, to: URI, asGet: Boolean): HttpRequest = {
     val builder = HttpRequest.newBuilder(request, (name, _) => !(asGet && name.equalsIgnoreCase("Content-Type"))).uri(to)

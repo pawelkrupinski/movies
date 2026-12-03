@@ -275,7 +275,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "RedirectGuard.refusal" should "refuse a hop onto a loopback, wildcard or private address" in {
     def refusal(to: String) =
-      RedirectGuard.refusal(URI.create("https://www.sfr.pl/heroapp/terms/rest/load"), URI.create(to))
+      RedirectGuard.refusal(URI.create("https://www.sfr.pl/heroapp/terms/rest/load"), URI.create(to), LiteralAddress.IsLocal)
     Seq("http://127.0.0.1/heroapp/terms/rest/load", "https://localhost/x", "http://[::1]/x", "http://0.0.0.0/x",
         "http://10.20.0.11:9428/x", "http://192.168.1.1/x", "http://169.254.169.254/latest/meta-data",
         "http://app.localhost/x")
@@ -283,10 +283,10 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "let a hop between public hosts, or within one local host, through" in {
-    RedirectGuard.refusal(URI.create("http://sfr.pl/x"), URI.create("https://www.sfr.pl/x")) shouldBe None
-    RedirectGuard.refusal(URI.create("http://127.0.0.1:9000/a"), URI.create("http://127.0.0.1:9000/b")) shouldBe None
+    RedirectGuard.refusal(URI.create("http://sfr.pl/x"), URI.create("https://www.sfr.pl/x"), LiteralAddress.IsLocal) shouldBe None
+    RedirectGuard.refusal(URI.create("http://127.0.0.1:9000/a"), URI.create("http://127.0.0.1:9000/b"), LiteralAddress.IsLocal) shouldBe None
     // A host NAME is never resolved: only a literal address or a localhost name is judged.
-    RedirectGuard.refusal(URI.create("https://www.sfr.pl/x"), URI.create("https://bilety.sfr.pl/x")) shouldBe None
+    RedirectGuard.refusal(URI.create("https://www.sfr.pl/x"), URI.create("https://bilety.sfr.pl/x"), LiteralAddress.IsLocal) shouldBe None
   }
 
   // ── A body that stalls after its headers ──────────────────────────────────

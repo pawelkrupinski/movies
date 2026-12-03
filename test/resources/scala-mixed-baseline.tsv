@@ -35,15 +35,6 @@ mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	4
 mixed	common/src/main/scala/tools/ScheduledTick.scala:ScheduledTick.recorded	3
 mixed	common/src/main/scala/tools/StampedRows.scala:StampedRows.scanBefore	3
 mixed	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	7
-mixed	http/src/main/scala/tools/AddressFailover.scala:AddressFailover.connectFailed	6
-mixed	http/src/main/scala/tools/HttpRead.scala:HttpRead.read	5
-mixed	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.send	4
-mixed	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.sendAsync#2	3
-mixed	http/src/main/scala/tools/HttpTransport.scala:HttpTransport.toNextAddress	6
-mixed	http/src/main/scala/tools/RedirectGuard.scala:RedirectGuard.isLocal	6
-mixed	http/src/main/scala/tools/RedirectGuard.scala:RedirectGuard.next	7
-mixed	http/src/main/scala/tools/RememberingDetailFetch.scala:RememberingDetailFetch.get	6
-mixed	http/src/main/scala/tools/SessionWarmingHttpFetch.scala:SessionWarmingHttpFetch.warmAndRetry	3
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.Lookups.digestIn	8
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	3
 mixed	identity/src/main/scala/services/identity/FilmIdCounters.scala:KeyedFilmIdCounterStore.allChecked	3
@@ -86,9 +77,6 @@ mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:Id
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
-mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
-mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
-mixed	scrapers/src/main/scala/tools/ParallelDetailFetch.scala:ParallelDetailFetch.timed	5
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:CatalogueAnswerStore.wanted	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
