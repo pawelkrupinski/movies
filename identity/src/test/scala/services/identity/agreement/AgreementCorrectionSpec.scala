@@ -54,7 +54,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   it should "be read afresh in a few rounds over TMDB's records and searches as keys, each read once, its receipt what it read" in {
     val pipeline = stage(takingHas, hasPoster).pipeline
-    val reading  = new CorrectionReading(pipeline.evidence.hasTmdb, listedOn = None)
+    val reading  = new CorrectionReading(pipeline.evidence, listedOn = None)
     val source   = new CorrectionKeySource(pipeline.evidence, pipeline.candidates)
     val rounds   = scala.collection.mutable.ArrayBuffer.empty[Seq[HeldAnswers.Key[?]]]
     val (read, holding) = HeldAnswers.rounds[HeldAnswers.SourcedKey[?, CorrectionKeySource], CorrectionKeys.Read] { keys =>

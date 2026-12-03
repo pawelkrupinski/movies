@@ -72,6 +72,10 @@ object HeldAnswers {
     final def readIn(source: KeySource): A = readFrom(source.answers)
   }
 
+  /** A question the apply's answers give that an inline ask can change ([[AskedAgain]]): a family's answer
+   *  ([[FamilyKeys.FamilyKey]]). */
+  trait AskedAgainSnapshotKey[A] extends SnapshotKey[A] with AskedAgain[A, KeySource]
+
   /** The TMDB film TMDB finds by IMDb id `imdb`. */
   final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {
     private[agreement] def readFrom(answers: AgreementSnapshot): Answer[Option[Int]] = answers.tmdbOf(imdb)

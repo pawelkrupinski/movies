@@ -21,4 +21,12 @@ private[agreement] object CorrectionKeys {
   case object Clean extends CorrectionKey[Boolean] { def readFrom(source: CorrectionSource): Boolean = source.clean }
   /** Is the take met in this shape for the first time ([[CorrectionSource.newShape]])? */
   case object NewShape extends CorrectionKey[Boolean] { def readFrom(source: CorrectionSource): Boolean = source.newShape }
+
+  /** The families' questions what `read` waits on asks not tried yet, as `held` holds the memory's say, nor `asked`
+   *  already: what an inline ask asks ([[CorrectionRounds.decided]]), every question's say read in one round. */
+  def unasked(held: HeldAnswers, read: Read, asked: Set[Question]): Set[Question] = {
+    val families = read.value._2.fold(Set.empty[Question])(_.collect { case family: Question.Family => family: Question })
+    held.hold(families.map(HeldAnswers.Tried(_)))
+    families.filterNot(question => held(HeldAnswers.Tried(question))) -- asked
+  }
 }

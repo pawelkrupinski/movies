@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Dependency, Question, VoterFamily}
  *  question memory's say and the cluster's candidates, each a key read of a [[CorrectionKeySource]] once, by the
  *  correction's orchestrator ([[CorrectionRounds.decided]]); what it read noted in the receipt [[AgreementCorrections]]
  *  files it with. Each part reads over the reading's records. */
-private[agreement] final class CorrectionReading(readsTmdb: Boolean, listedOn: Option[VoterFamily]) {
+private[agreement] final class CorrectionReading(evidence: AgreementEvidence, listedOn: Option[VoterFamily]) {
 
   /** The evidence against the take `model` of the cluster `digested`: the venue posters and — once one names another
    *  film — the venues' programmes and the `families`. A part still waiting on an answer decides nothing yet, but a part
@@ -20,7 +20,7 @@ private[agreement] final class CorrectionReading(readsTmdb: Boolean, listedOn: O
    *  receipt: a function of what `held` holds ([[CorrectionRecords]]). */
   def correctionOf(held: HeldAnswers, model: Int, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val records = new CorrectionRecords(held, readsTmdb, receipt)
+    val records = new CorrectionRecords(held, evidence.hasTmdb, receipt)
     val reads   = mutable.Map.empty[Dependency, Long]
     val asked   = mutable.Set.empty[Question]
     // a search or a record TMDB has not answered yet decides nothing: the correction is read again, not kept as final —

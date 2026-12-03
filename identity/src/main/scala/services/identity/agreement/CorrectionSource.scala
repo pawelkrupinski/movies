@@ -50,8 +50,4 @@ private[agreement] object CorrectionSource {
     case (read: Dependency.Lookup, answered) => again(read).contains(answered)
     case _                                   => false
   }
-
-  /** The families' questions among `waits` not `tried` yet. */
-  def unasked(waits: Option[Set[Question]], tried: Question => Boolean): Set[Question] =
-    waits.fold(Set.empty[Question])(_.filter { case question: Question.Family => !tried(question); case _ => false })
 }

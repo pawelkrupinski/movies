@@ -6,7 +6,7 @@ import services.identity.vocabulary.{Answer, VoterFamily}
  *  one family's of them held -- read by a family's own resolve too, beside the venues' pages ([[FamilyResolveKeys]]). */
 object FamilyKeys {
   /** One family's answer ([[FamilyAnswers]]), or whether it is fresh. */
-  sealed trait FamilyKey[A] extends HeldAnswers.SnapshotKey[A] with HeldAnswers.AskedAgain[A, KeySource] with FamilyResolveKeys.ResolveKey[A] {
+  sealed trait FamilyKey[A] extends HeldAnswers.AskedAgainSnapshotKey[A] with FamilyResolveKeys.ResolveKey[A] {
     def family: VoterFamily
     def readFrom(answers: FamilyAnswers): A
     final def readFrom(source: FamilyResolveKeys.Source): A = readFrom(source.answers)

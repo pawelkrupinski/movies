@@ -1,7 +1,6 @@
 package services.identity.agreement
 
 import services.identity.agreement.StageWaits.ClusterWait
-import services.identity.vocabulary.Question
 
 /** A model take's CORRECTION decided in rounds over what it reads ([[CorrectionKey]], [[HeldAnswers]]): a function of
  *  what it reads, returning what it changes ([[CorrectionRounds.Outcome]]) for its orchestrator
@@ -53,19 +52,11 @@ private[agreement] object CorrectionRounds {
    *  ([[InlineAsker.decided]]) — with its receipt, what it waits on kept. */
   private def afresh(held: HeldAnswers, take: ModelTake, read: HeldAnswers => CorrectionKeys.Read): Outcome = {
     val first  = read(held)
-    val asking = unasked(held, first, Set.empty)
+    val asking = CorrectionKeys.unasked(held, first, Set.empty)
     val now    =
       if (asking.isEmpty || !held(CorrectionKeys.NewShape)) first
-      else InlineAsker.decided(held, InlineAsker.Rounds(first, asking))(read, unasked)._1
-    val (correction, waits) = now.value
-    Outcome(Some(correction), afresh = Some(CorrectionFiling(correction, now.reads, waits.map(ClusterWait(take.digest, _)))))
-  }
-
-  /** The families' questions what `read` waits on asks not tried yet, as `held` holds the memory's say, nor `asked`
-   *  already: what an inline ask asks. */
-  private def unasked(held: HeldAnswers, read: CorrectionKeys.Read, asked: Set[Question]): Set[Question] = {
-    val waits = read.value._2
-    waits.foreach(waiting => held.hold(waiting.collect { case family: Question.Family => HeldAnswers.Tried(family) }))
-    CorrectionSource.unasked(waits, question => held(HeldAnswers.Tried(question))) -- asked
+      else InlineAsker.decided(held, InlineAsker.Rounds(first, asking))(read, CorrectionKeys.unasked)._1
+    val filing = CorrectionFiling.of(now, take.digest)
+    Outcome(Some(filing.correction), afresh = Some(filing))
   }
 }

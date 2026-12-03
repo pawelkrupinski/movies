@@ -9,3 +9,11 @@ private[agreement] final case class CorrectionFiling(correction: StoredCorrectio
   def verdict(key: String, digest: Long, rules: String): StoredVerdict =
     StoredVerdict(key, digest, reads, agreed = None, rules = rules, filled = None, correction = Some(correction), refused = None)
 }
+
+private[agreement] object CorrectionFiling {
+  /** The correction `read` afresh over listings digesting to `digest`, to store with its receipt and what it waits on. */
+  def of(read: CorrectionKeys.Read, digest: Long): CorrectionFiling = {
+    val (correction, waits) = read.value
+    CorrectionFiling(correction, read.reads, waits.map(ClusterWait(digest, _)))
+  }
+}
