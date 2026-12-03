@@ -13,8 +13,11 @@ blobs it served minutes before as if they were gone: run 38788714642 (2026-10-15
 ... not found") and Main #2264 (2026-10-28, BuildKit's pull "unknown blob", then the ubuntu base's 42 MB layer "could
 not fetch content descriptor ... not found", served again a few minutes later). A build that fails THAT way is built
 once more from the same digests on Docker Hub, and without the cache import, whose lazily fetched layers can name the
-same blobs. A build that lost the image registry itself waits for it to come back and builds once more
-(`registry_lost`, `RegistryWait`). Any other failure is the build's verdict as it stands.
+same blobs. So is a build the mirror THROTTLED, answering a base's manifest "429 Too Many Requests" (Main #3216,
+2026-12-03 17:03Z, the ubuntu base's HEAD request, for the web and worker builds alike): the same digests, another
+registry; a 429 from any other registry is no reason to leave the mirror. A build that lost the image registry itself
+waits for it to come back and builds once more (`registry_lost`, `RegistryWait`). Any other failure is the build's
+verdict as it stands.
 
 ci.yml runs it by the name scripts/ci/build-image.sh (the worker's from its own staged context); tested by
 build_image_test.py beside it."""
@@ -35,7 +38,17 @@ USAGE = "usage: build-image.sh <bin> <image repository> <commit sha>"
 MIRROR_LOST_BLOB = re.compile(r"could not fetch content descriptor|unknown blob")
 REGISTRY_GONE = re.compile(r"connection refused|connection reset by peer|i/o timeout|no such host|502 Bad Gateway|"
                            r"503 Service Unavailable")
+MIRROR_THROTTLED = re.compile(r"https://mirror\.gcr\.io/\S*: 429 Too Many Requests")
 CUT_SHORT = re.compile(r"short read: expected [0-9]* bytes")
+
+
+def mirror_failed(log: str) -> Optional[str]:
+    """Why the mirror failed the build's bases, when it did: a blob it lost, or a throttled request."""
+    if MIRROR_LOST_BLOB.search(log):
+        return "could not fetch a blob through mirror.gcr.io"
+    if MIRROR_THROTTLED.search(log):
+        return "was refused by mirror.gcr.io (429 Too Many Requests)"
+    return None
 
 
 def registry_lost(log: str, registry: str) -> Optional[str]:
@@ -136,10 +149,10 @@ class ImageBuild:
             if not RegistryWait(self.image, registry, self.runner, self.env).back(lost):
                 return status
             return self.runner.run(Command(self.argv(cache), self.env))
-        if not MIRROR_LOST_BLOB.search(said):
+        mirror = mirror_failed(said)
+        if not mirror:
             return status
-        print(f"::warning::the {self.image} image's build could not fetch a blob through mirror.gcr.io: building it "
-              "again from Docker Hub", flush=True)
+        print(f"::warning::the {self.image} image's build {mirror}: building it again from Docker Hub", flush=True)
         # the context's .dockerignore still applies (there is no Dockerfile.dockerignore beside this copy)
         dockerfile = os.path.join(work, "Dockerfile")
         with open("Dockerfile") as source, open(dockerfile, "w") as copy:
