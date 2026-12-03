@@ -9849,6 +9849,7 @@ services.cinemas.uk.TicketsolveClient$Slot
 services.cinemas.uk.TicketsolveClient$Slot$
 services.cinemas.uk.UkFeed
 services.cinemas.uk.UkFeed$
+services.cinemas.uk.UkFeed$AdmitOne
 services.cinemas.uk.UkFeed$AdmitOnePanels
 services.cinemas.uk.UkFeed$AdmitOnePanels$
 services.cinemas.uk.UkFeed$AdmitOneSchedule

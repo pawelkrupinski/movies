@@ -27,10 +27,16 @@ object UkFeed {
   final case class Odeon(id: String) extends Chain
   /** A Picturehouse cinema, by Vista's cinema id on the chain's one schedule ([[PicturehouseClient]]). */
   final case class Picturehouse(id: String) extends Chain
-  /** An Admit One venue site that prints a panel a day (Arc Cinemas, Movie House), by the page's URL ([[AdmitOneClient]]). */
-  final case class AdmitOnePanels(url: String) extends BoxOffice
-  /** An Admit One venue site that prints a full schedule (Merlin Cinemas), by the page's URL ([[AdmitOneClient]]). */
-  final case class AdmitOneSchedule(url: String) extends BoxOffice
+  /** An Admit One venue site, by the URL of the page that carries its whole programme, read in the site's `layout`
+   *  ([[AdmitOneClient]]). */
+  sealed trait AdmitOne extends BoxOffice {
+    def url:    String
+    def layout: AdmitOneLayout
+  }
+  /** An Admit One site that prints a panel a day (Arc Cinemas, Movie House). */
+  final case class AdmitOnePanels(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.Panels }
+  /** An Admit One site that prints a full schedule (Merlin Cinemas). */
+  final case class AdmitOneSchedule(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.FullSchedule }
   /** A Savoy Systems box office on the venue's own site. */
   final case class Savoy(dllBase: String) extends BoxOffice
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */

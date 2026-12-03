@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, AdmitOneLayout, BfiSouthbankClient, CineworldClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -68,8 +68,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   // the single-venue clients below). Every one of these origins answers our egress directly.
   private def boxOfficeScraper(feed: UkFeed.BoxOffice, cinema: Cinema): CinemaScraper = feed match {
     // An Admit One venue site answers a direct fetch (2026-12-03): its one page is the venue's whole scrape.
-    case UkFeed.AdmitOnePanels(url)   => new AdmitOneClient(http, url, AdmitOneLayout.Panels, cinema, () => venueClock.instant)
-    case UkFeed.AdmitOneSchedule(url) => new AdmitOneClient(http, url, AdmitOneLayout.FullSchedule, cinema, () => venueClock.instant)
+    case site: UkFeed.AdmitOne => new AdmitOneClient(http, site.url, site.layout, cinema, () => venueClock.instant)
     case UkFeed.Savoy(dllBase) => new SavoyClient(http, dllBase, cinema, today = today)
     case UkFeed.SavoyBoxOffice(dllBase) => new SavoyClient(http, dllBase, cinema, today = today, SavoyClient.BoxOffice)
     case UkFeed.Spektrix(client, building) => new SpektrixClient(http, client, cinema, today = today, building)
