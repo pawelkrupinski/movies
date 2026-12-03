@@ -21,6 +21,29 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   private lazy val workflow = RepoFile.read(".github/workflows/coupling-exemptions.yml")
   private lazy val list     = RepoFile.stepScript(workflow, "List the week's exceptions")
   private lazy val slack    = RepoFile.stepScript(workflow, "Read every class exemption's slack")
+  private lazy val standing = RepoFile.stepScript(workflow, "List the standing kept exceptions (monthly)")
+
+  private val Standing =
+    """# Standing kept exceptions (on origin/main)
+      |
+      |## Mixed rows kept as thin dispatch (scala-mixed-keeps.tsv): 1
+      |- worker/a/B.scala:B.run (added 2026-12-03): thin dispatch: it only dispatches on the store's answer
+      |""".stripMargin
+
+  /** The monthly step run against a stub `weekly_exceptions.py --standing` and the event `event`: (exit, summary, outputs). */
+  private def runStanding(report: String, event: String): (Int, String, String) = {
+    val dir  = Files.createTempDirectory("coupling-standing")
+    val stub = dir.resolve("scripts/design-rules/weekly_exceptions.py")
+    Files.createDirectories(stub.getParent)
+    Files.writeString(dir.resolve("report.md"), report)
+    Files.writeString(stub, "#!/usr/bin/env bash\n[ \"$*\" = '--standing' ] || exit 9\ncat \"$(dirname \"$0\")/../../report.md\"\n")
+    stub.toFile.setExecutable(true)
+    val (summary, output) = (dir.resolve("summary.md"), dir.resolve("output"))
+    Seq(summary, output).foreach(Files.writeString(_, ""))
+    val exit = Process(Seq("bash", "-e", "-o", "pipefail", "-c", standing), dir.toFile, "RUNNER_TEMP" -> dir.toString,
+      "GITHUB_STEP_SUMMARY" -> summary.toString, "GITHUB_OUTPUT" -> output.toString, "GITHUB_EVENT_NAME" -> event).!
+    (exit, Files.readString(summary), Files.readString(output))
+  }
 
   private val Slack =
     """# Exemption slack
@@ -122,6 +145,19 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
     output shouldBe ""
   }
 
+  "the monthly standing step" should "list every kept row in the summary and count them for the issue on a manual run" in {
+    val (exit, summary, output) = runStanding(Standing, "workflow_dispatch")
+    exit shouldBe 0
+    summary should include("B.run (added 2026-12-03): thin dispatch")
+    output should startWith("kept=1 mixed row(s) kept as thin dispatch")
+  }
+
+  it should "find nothing when no row is kept" in {
+    val (exit, _, output) = runStanding("# Standing kept exceptions (on origin/main)\n\n- none\n", "workflow_dispatch")
+    exit shouldBe 0
+    output shouldBe ""
+  }
+
   "the slack step" should "put every class exemption's slack in the summary and count the stale ones for the issue" in {
     val (exit, summary, output) = runSlack(Slack)
     exit shouldBe 0
@@ -138,8 +174,8 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   "the report job" should "raise the owner's issue exactly when the list found rows or a Design: trailer, or the slack a stale exemption" in {
     val report = RepoFile.jobs(RepoFile.withoutComments(workflow))("report")
     report should include("needs: [exemptions, slack]")
-    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.slack.outputs.stale != '' }}")
-    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.slack.outputs.stale }}")
+    report should include("alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.slack.outputs.stale != '' }}")
+    report should include("found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.slack.outputs.stale }}")
     report should include("uses: ./.github/actions/report-scheduled-run")
   }
 }
