@@ -1,6 +1,8 @@
 package tools
 
-import java.nio.file.{Files, Paths}
+import java.nio.file.Files
+
+import testsupport.SourceTrees
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,8 +15,8 @@ import org.scalatest.matchers.should.Matchers
  * before it has a caller.
  */
 class RoundKeyBudgetCoverageSpec extends AnyFlatSpec with Matchers {
-  private val Agreement = Paths.get("identity/src/main/scala/services/identity/agreement")
-  private val Budgets   = Paths.get("identity/src/test/scala/services/identity/agreement/RoundAllocationBudgetsSpec.scala")
+  private val Agreement = SourceTrees("identity/src/main/scala/services/identity/agreement")
+  private val Budgets   = SourceTrees("identity/src/test/scala/services/identity/agreement").file("RoundAllocationBudgetsSpec.scala")
 
   /** `trait|class|object Name ... extends [HeldAnswers.]Key|SourcedKey|SnapshotKey`, the declaration's own header only. */
   private val KeyShape = """(?s)\b(?:trait|class|object)\s+(\w+)[^{;=]{0,400}?\bextends\s+(?:HeldAnswers\.)?(?:Key|SourcedKey|SnapshotKey)\b""".r
@@ -28,11 +30,7 @@ class RoundKeyBudgetCoverageSpec extends AnyFlatSpec with Matchers {
 
   private def unnamedIn(covers: String, shapes: Seq[String]): Seq[String] = shapes.filterNot(shape => covers.contains(s""""$shape""""))
 
-  private def agreementSources: Seq[String] = {
-    val files = Files.list(Agreement)
-    try files.toArray.toSeq.map(_.asInstanceOf[java.nio.file.Path]).filter(_.toString.endsWith(".scala")).map(Files.readString)
-    finally files.close()
-  }
+  private def agreementSources: Seq[String] = Agreement.scalaFiles.map(Files.readString)
 
   "the shapes of round keys" should "be found where they are declared, by their base, and not a key's own sub-shapes" in {
     shapesIn("final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {") shouldBe Seq("Found")
