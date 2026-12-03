@@ -10,9 +10,9 @@ import services.cinemas.common.{CinemaScraper, ListingFeed}
  * site's film lists, which answers for every Picturehouse cinema at once ([[PicturehouseSchedule]] shares the one
  * fetch). `cinemaId` is Vista's zero-padded id for the cinema (`docs/venue-maps/PICTUREHOUSE-VENUE-MAP.tsv`).
  *
- * flicks.co.uk, the venues' only source until now, answers every request with a Cloudflare challenge. The site's
+ * flicks.co.uk, the venues' only source until now, is retired (it answers every route 403). The site's
  * own endpoint answered a direct fetch (checked 2026-12-03), so the client rides the shared direct route; a failure
- * (a challenge on our egress included) throws and the venue falls back to flicks (`ChainFlicksFallback`).
+ * (a challenge on our egress included) throws, the scrape fails and the venue keeps its last listing.
  */
 class PicturehouseClient(
   schedule:            PicturehouseSchedule,
