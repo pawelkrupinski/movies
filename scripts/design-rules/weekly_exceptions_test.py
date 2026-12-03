@@ -9,8 +9,8 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+ROOT = os.path.dirname(os.path.dirname(HERE))
 from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 import exception_tables  # noqa: E402
 

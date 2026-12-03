@@ -16,10 +16,10 @@ from __future__ import annotations
 import os
 import sys
 from collections import Counter
-from typing import List, NamedTuple, Sequence, Set, Tuple
+from typing import Dict, List, NamedTuple, Sequence, Set, Tuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
+import table_cli  # noqa: E402,F401  (puts the engine and the seams on the path)
 import exception_tables  # noqa: E402
 import exemptions  # noqa: E402
 import fix_replay_exemptions  # noqa: E402  (its weekly command line)
@@ -81,16 +81,20 @@ def admitting(sha: str, trailer_names: Sequence[str], repo: tool_git.GitRepo) ->
             for name in trailer_names if " ".join(repo.trailer_values(sha, name)).strip()]
 
 
+def trailer_names(escapes: List[str], by_table: Dict[str, List[str]]) -> List[str]:
+    """The trailers that admit a commit: the escapes it carries, then those of each table it added rows to."""
+    return list(dict.fromkeys(escapes + [name for t in exception_tables.TABLES if by_table[t.path] for name in t.trailers]))
+
+
 def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> "Listed | None":
     """`sha` as a Listed when it adds a row to an exception table or carries an escape trailer, else None."""
     by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
     escapes = [name for name in exception_tables.ESCAPE_TRAILERS if trailers.carries(sha, name, repo)]
     if not escapes and not any(by_table.values()):
         return None
-    names = list(dict.fromkeys(escapes + [name for t in exception_tables.TABLES if by_table[t.path] for name in t.trailers]))
     rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
     rows += [row for name in escapes for row in watched_rows(sha, name, repo, touched)]
-    return Listed(day, sha, repo.subject(sha), admitting(sha, names, repo), rows)
+    return Listed(day, sha, repo.subject(sha), admitting(sha, trailer_names(escapes, by_table), repo), rows)
 
 
 def listing(found: List[Listed], since: str, rev: str) -> str:
