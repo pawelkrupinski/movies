@@ -9791,6 +9791,8 @@ services.cinemas.uk.GlitterfishGuideParser
 services.cinemas.uk.GlitterfishGuideParser$
 services.cinemas.uk.GlitterfishGuideParser$Slot
 services.cinemas.uk.GlitterfishGuideParser$Slot$
+services.cinemas.uk.GlitterfishListingParser
+services.cinemas.uk.GlitterfishListingParser$
 services.cinemas.uk.NovaCinemaClient
 services.cinemas.uk.NovaCinemaClient$
 services.cinemas.uk.NovaCinemaClient$Slot
