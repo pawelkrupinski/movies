@@ -272,7 +272,8 @@ The owner (2026-11-17): "batch whenever there's a backlog, not only on red". Wit
 queued changes that no checker has taken yet are checked TOGETHER (`~/bin/AGENTCTL.md`, "THE BACKLOG BATCH"):
 
 - **Who joins**: up to 8, in queue order. Identity changes join too (2026-11-20): the batch's check runs the union of its
-  members' areas, and G5's drift check of a tip holding more than one identity-model commit tells which one moved takes.
+  members' areas; no drift check of the tip runs before the push (removed 2026-12-03: 8 runs, 0 catches, 50-110 min each),
+  Main's `takes-drift-*` rows judge an identity change after it lands, a red there a normal gate red with a fixer.
   Never a change landed with `agentctl land --no-batch`, a red fix, or a combined-tree verification round: those are
   checked alone, beside the batch. A change that does not apply on top of the others is left out and checked alone.
 - **The check**: the batch's tip gets the FULL landing check a change gets (`--range`; on ci-runner a precommit-check
@@ -300,8 +301,7 @@ changes are verified and pushed TOGETHER (`~/bin/AGENTCTL.md`, "THE PUSH BATCH")
   against main plus the members before it) is left out and checked again alone, as before.
 - **The check**: ONE `--verify-only <the oldest member's full base>..<tip>` round over the union (on ci-runner
   `check/verify-<base>-batch-<tip>`): every test config compiled, the lints, the fast specs and the unit tests of every
-  module any member, or what landed meanwhile, touches. More than one identity-model commit in it also runs G5's drift
-  check of its tip.
+  module any member, or what landed meanwhile, touches. No drift check of the tip: Main's drift rows run after landing.
 - **Pass**: one push (the plan the members' full checks passed is skipped; the hook judges the red gate); each change
   `LANDED` with its own watch and landing record (`batch_id`, `batch` size).
 - **Fail**: searched prefix by prefix as the backlog batch is; the confirmed culprit rejected, the changes before it
