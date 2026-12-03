@@ -196,4 +196,28 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     an[IllegalArgumentException] should be thrownBy
       TicketsolveClient.parse("<html><body>Maintenance</body></html>", UkRoster("TheatrMwldanCardigan"), today)
   }
+
+  // 2026-12-03 captures of three more rostered feeds (whole shows removed, nothing else altered): Watersmeet files its films as "Film" beside tribute acts and children's shows, The Watermark Ivybridge as "Cinema" /
+  // "Event Cinema: Theatre" beside live music, Galeri Caernarfon as "Sinema" beside art and workshops.
+  private val onDec3 = LocalDate.of(2026, 12, 3)
+  private def films(client: String, venue: String) = scrape(client, UkRoster(venue), onDec3)
+
+  "The venues wired from their Ticketsolve feed" should "keep each client's own film filing and drop its tribute acts, children's shows, music and workshops" in {
+    val watersmeet = films("watersmeet-tickets", "Watersmeet")
+    watersmeet should have size 8
+    watersmeet.flatMap(_.showtimes) should have size 14
+    watersmeet.map(_.movie.title.toLowerCase(java.util.Locale.ROOT)) should contain allOf ("die hard", "elf")
+    val watermark = films("ivybridgewatermark", "TheWatermarkIvybridge")
+    watermark should have size 8
+    watermark.flatMap(_.showtimes) should have size 43
+    val galeri = films("galericaernarfon", "GaleriCaenarfon")
+    galeri should have size 8
+    galeri.flatMap(_.showtimes) should have size 58
+  }
+
+  it should "read every date the feed prints, as the Mwldan client does, with the booking link of each screening" in {
+    val watermark = films("ivybridgewatermark", "TheWatermarkIvybridge")
+    watermark.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min should be >= onDec3
+    all(watermark.flatMap(_.showtimes).map(_.bookingUrl.value)) should startWith("https://ivybridgewatermark.ticketsolve.com/shows/")
+  }
 }

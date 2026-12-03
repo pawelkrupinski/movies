@@ -105,8 +105,8 @@ TheCinemaCampusWest	spektrix	campuswest	garden-city-cinema-welwyn
 TheOdysseyStAlbans	savoy	https://odysseypictures.co.uk/OdysseyPictures.dll/	odyssey-st-albans
 TheRexCinemaBerkhamsted	savoyBoxOffice	http://therexberkhamsted.savoysystems.co.uk/TheRexBerkhamsted.dll/	rex-berkhamsted
 VueCinemasWatford	vue	10023	vue-cinemas-watford
-Watersmeet	flicks	watersmeet	
-BroadwayCinemaVillaMarina	flicks	broadway-cinema-villa-marina	
+Watersmeet	ticketsolve	watersmeet-tickets	watersmeet
+BroadwayCinemaVillaMarina	ticketsolve	villagaiety	broadway-cinema-villa-marina
 PalaceCinemasIsleOfMan	flicks	palace-cinemas-isle-of-man	
 OmniplexCraigavon	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/craigavon	omniplex-craigavon
 ArtrixBromsgrove	flicks	artrix-bromsgrove	
@@ -225,7 +225,7 @@ PalaceCinemaHaverfordwest	flicks	palace-haverfordwest
 PublicHallBrynamman	savoy	https://brynammancinema.org/BrynammanCinema.dll/	public-hall-brynamman
 TheatrGwaunFishguard	savoyBoxOffice	https://theatrgwaun.savoysystems.co.uk/TheatrGwaun.dll/	theatr-gwaun-fishguard
 TheatrMwldanCardigan	ticketsolve	mwldan	theatr-mwldan-cardigan
-TorchTheatreMilfordHaven	flicks	torch-theatre-milford-haven	
+TorchTheatreMilfordHaven	ticketsolve	torchtheatre	torch-theatre-milford-haven
 VueCinemasCarmarthen	vue	10075	vue-cinemas-carmarthen
 ArcCinemaRotherham	admitOnePanels	https://rotherham.arccinema.co.uk/	arc-cinema-rotherham
 CineworldBarnsley	cineworld	g01hn-cineworld-cinema-barnsley	cineworld-barnsley
@@ -279,7 +279,7 @@ SilverScreenFolkestone	savoyBoxOffice	https://silverscreenfolkestone.savoysystem
 StagSevenoaks	flicks	stag-sevenoaks	
 TheAshfordCinemaFormerlyPicturehouse	flicks	picturehouse-ashford	
 TheLightSittingbourne	glitterfish	https://sittingbourne.thelight.co.uk	the-light-cinemas-sittingbourne
-TheWoodvilleGravesend	flicks	the-woodville-gravesend	
+TheWoodvilleGravesend	ticketsolve	woodville	the-woodville-gravesend
 VueCinemasThanetWestwoodCross	vue	10063	vue-cinemas-westwood-cross-thanet
 ActOneActon	savoy	https://actonecinema.co.uk/ActOneCinema.dll/	act-one-acton
 ArthouseCrouchEnd	savoyBoxOffice	http://arthousecrouchend.savoysystems.co.uk/ArthouseCrouchEnd.dll/	arthouse-crouch-end
@@ -437,7 +437,7 @@ ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc
 CentralCinemaFakenham	flicks	central-fakenham	
 CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
 EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
-LittleTheatreSheringham	flicks	little-theatre-sheringham	
+LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
 MajesticKingSLynn	flicks	majestic-king-s-lynn	
 MarinaTheatreLowestoft	flicks	marina-theatre-lowestoft	
 OdeonNorwich	odeon	957	odeon-cinema-norwich
@@ -476,7 +476,7 @@ VueCinemasAltrincham	vue	10077	vue-cinemas-altrincham
 VueCinemasCheshireOaks	vue	10034	vue-cinemas-ellesmere-port
 CellBBlaenauFfestiniog	flicks	cellb-blaenau-ffestiniog	
 EmpireCinemaHolyhead	flicks	empire-cinema-holyhead	
-GaleriCaenarfon	flicks	galeri-caenarfon	
+GaleriCaenarfon	ticketsolve	galericaernarfon	galeri-caenarfon
 MagicLanternTywyn	savoy	https://tywyncinema.co.uk/MagicLantern.dll/	magic-lantern-llansern-hud-tywyn
 NeuaddDwyforPwllheli	ticketsolve	neuadddwyfor	neuadd-dwyfor-pwllheli
 PontioArtsInnovationCentreBangor	flicks	pontio-arts-innovation-centre-bangor	
@@ -500,7 +500,7 @@ MalvernTheatres	flicks	cinema-malvern
 Number8Pershore	ticketsolve	number8	number-8-pershore
 OdeonCinemaWorcester	odeon	282	odeon-cinema-worcester
 RegalCinemaEvesham	flicks	regal-evesham	
-RegalCinemaTenburyWells	flicks	regal-tenbury-wells	
+RegalCinemaTenburyWells	ticketsolve	regaltenbury	regal-tenbury-wells
 VueCinemasRedditch	vue	10081	vue-cinemas-redditch
 VueCinemasWorcester	vue	10017	vue-cinemas-worcester
 CourtyardHereford	flicks	courtyard-hereford	
@@ -560,12 +560,12 @@ CineworldLuton	cineworld	x06xf-cineworld-cinema-luton	cineworld-luton
 VueCinemasBedford	vue	10092	vue-cinemas-bedford
 ColiseumCinemaBrecon	flicks	coliseum-brecon	
 OdeonCinemaWrexham	odeon	598	odeon-cinema-wrexham
-WyesideArtsCentreBuilthWells	flicks	wyeside-arts-centre-builth-wells	
+WyesideArtsCentreBuilthWells	ticketsolve	wyeside	wyeside-arts-centre-builth-wells
 ForumCinemaHexham	savoy	https://forumhexham.com/ForumHexham.dll/	forum-hexham
 MarketPavilionCinemaBlyth	flicks	market-pavillion-cinema-blyth	
 TheMaltingsBerwickUponTweed	spektrix	maltingsberwick	the-maltings-berwick-upon-tweed
 VueCinemasCramlington	vue	10085	vue-cinemas-cramlington
-AssemblyRoomsLudlow	flicks	assembly-rooms-ludlow	
+AssemblyRoomsLudlow	ticketsolve	ludlowassemblyrooms	assembly-rooms-ludlow
 CineworldShrewsbury	cineworld	x06xk-cineworld-cinema-shrewsbury	cineworld-shrewsbury
 CineworldTelford	cineworld	x0u5o-cineworld-cinema-telford	cineworld-telford
 FestivalDraytonCentre	flicks	festival-drayton-centre-market-drayton	
@@ -628,7 +628,7 @@ RadwaySidmouth	flicks	radway-sidmouth
 SavoyScottCinemasExmouth	flicks	savoy-exmouth	
 TheBeehiveHoniton	savoyBoxOffice	http://thebeehive.savoysystems.co.uk/TheBeehive.dll/	the-beehive-honiton
 TheFlavel	savoy	https://theflavel.org.uk/TheFlavel.dll/	flavel-dartmouth
-TheWatermarkIvybridge	flicks	the-watermark-ivybridge	
+TheWatermarkIvybridge	ticketsolve	ivybridgewatermark	the-watermark-ivybridge
 TivoliTiverton	admitOneSchedule	https://tiverton.merlincinemas.co.uk/	tivoli-tiverton
 TotnesCinema	flicks	totnes-cinema	
 VueCinemasExeter	vue	10059	vue-cinemas-exeter
@@ -647,7 +647,7 @@ CineworldCheltenham	cineworld	x07p5-cineworld-cinema-cheltenham	cineworld-chelte
 CineworldGloucesterQuays	cineworld	x079m-cineworld-cinema-gloucester-quays	cineworld-gloucester
 ElectricPictureHouseWottonUnderEdge	flicks	electric-picture-house-wotton-under-edge	
 EverymanCheltenham	everyman	G01VU	tivoli-cheltenham
-GuildhallCinemaGloucester	flicks	guildhall-cinema-gloucester	
+GuildhallCinemaGloucester	ticketsolve	gloucesterguildhall	guildhall-cinema-gloucester
 MerlinStudioColeford	admitOneSchedule	https://coleford.merlincinemas.co.uk/	studio-coleford
 PalaceCinemaCinderford	flicks	palace-cinema-cinderford	
 RosesTheatreTewkesbury	spektrix	rosestheatretewkesbury	roses-theatre-tewksbury
@@ -817,18 +817,18 @@ CineworldRugby	cineworld	x06xi-cineworld-cinema-rugby	cineworld-rugby
 EverymanCinemaStratfordUponAvon	everyman	X0YZU	everyman-cinema-stratford-upon-avon
 OdeonCinemaCoventry	odeon	040	odeon-cinema-coventry
 OdeonLuxeNuneaton	odeon	244	odeon-luxe-nuneaton
-RoyalSpaCentre	flicks	royal-spa-centre-cinema-leamington	
+RoyalSpaCentre	ticketsolve	warwickdc	royal-spa-centre-cinema-leamington
 ShowcaseDeLuxCoventry	showcase	X06JI	cinema-de-lux-coventry
 VueCinemasLeamingtonSpa	vue	10079	vue-cinemas-leamington-spa
 WarwickArtsCentreCoventry	flicks	warwick-arts-centre-coventry	
 ColiseumTheatreAberdare	flicks	coliseum-theatre-aberdare	
 GwynHallNeath	flicks	gwyn-hall-neath	
-MinersWelfareAndCommunityHallYstradgynlais	flicks	miners-welfare-and-community-hall-ystradgynlais	
+MinersWelfareAndCommunityHallYstradgynlais	ticketsolve	ystradgynlais	miners-welfare-and-community-hall-ystradgynlais
 OdeonCinemaBridgend	odeon	546	odeon-cinema-bridgend
 OdeonCinemaSwansea	odeon	920	odeon-cinema-swansea
 PontardaweArtsCentre	ticketsolve	pontardaweartscentre	pontardawe-arts-centre
 ReelCinemaPortTalbot	reelJacro	https://reelcinemas.co.uk/port-talbot	reel-port-talbot
-TaliesinArtsCentreSwansea	flicks	taliesin-arts-centre-swansea	
+TaliesinArtsCentreSwansea	ticketsolve	taliesinartscentre	taliesin-arts-centre-swansea
 VueCinemasMerthyrTydfil	vue	10066	vue-cinemas-merthyr-tydfil
 VueCinemasSwansea	vue	10058	vue-cinemas-swansea
 CampbeltownPictureHouse	flicks	campbeltown-picture-house	

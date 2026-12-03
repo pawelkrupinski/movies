@@ -1,0 +1,812 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<venues>
+  <venue id="426565195">
+    <name>
+      <![CDATA[Watersmeet Theatre]]>
+    </name>
+    <shows>
+      <show id="1173679279">
+        <name>
+          <![CDATA[A SKY FULL OF STARS: A TRIBUTE TO COLDPLAY]]>
+        </name>
+        <description>
+          <![CDATA[<div><span><b>Experience Coldplay magic live with Sky Full of Stars: music, lights, energy, unforgettable night together awaits&nbsp;</b></span></div><div><span><br></span></div><div></div><div><span>Get ready for an electrifying night of music and magic with Sky Full of Stars - the most authentic tribute to Coldplay! This spectacular live experience doesn&rsquo;t just capture the sound and spirit of one of the world&rsquo;s biggest bands, it makes you part of the show. With LED wristbands lighting up the crowd, the energy of the music surrounds you like never before!</span></div><div><span><br></span></div><div></div><div><span>Whether you&rsquo;re a lifelong Coldplay fan or just looking for an unforgettable night out, Sky Full of Stars delivers dazzling performances, stunning visuals, and an atmosphere that truly brings Coldplay&rsquo;s greatest hits to life. From the anthemic<i>Viva La Vida</i>to the uplifting<i>A Sky Full of Stars,</i>plus all the songs you love, including<i>Clocks, Yellow, Paradise,</i>and<i>Hymn for the Weekend.</i></span></div><div><span><i><br></i></span></div><div></div><div><span>So, grab your tickets, bring your friends, and get ready for a night packed with music, energy, and moments you won&rsquo;t forget.</span></div><div><span><br></span></div><div></div><div><span>Tickets:&nbsp;<b>&pound;34</b></span></div><div></div><div><span><br></span></div><div><span>★ Watersmeet Members receive 10% off ★</span></div>]]>
+        </description>
+        <event_category>Tribute</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>248</version>
+        <tags>
+          <tag>popmusic</tag>
+          <tag>sky</tag>
+          <tag>stars27</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/o01ia087v529vd0336jzsv1ynsco/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/o01ia087v529vd0336jzsv1ynsco/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/o01ia087v529vd0336jzsv1ynsco/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428829165">
+            <name>
+              <![CDATA[05 Mar 2027 - 19:30 @ Watersmeet Theatre - (opening time 18:30) A SKY FULL OF STARS: A TRIBUTE TO COLDPLAY]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-03-05T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-03-05T18:30:00+00:00</opening_time_iso>
+            <event_number>428829165</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173679279/events/428829165/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173679279/events/428829165.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173679395">
+        <name>
+          <![CDATA[A SPECTACULAR NIGHT OF QUEEN]]>
+        </name>
+        <description>
+          <![CDATA[<b><span>Running
+time 120 minutes, including one interval</span></b><div><b style="font-size:0.75rem;"><br></b></div><div><b style="font-size:0.75rem;">A
+Spectacular Night of Queen takes you back in time to when Queen ruled the
+airwaves!&nbsp;</b></div><div><span style="font-size:0.75rem;">The legendary band is brought back to life in this high
+energy stage show, celebrating all the classic hits. This sensational live
+concert, performed by internationally renowned Queen tribute brings an
+electrifying atmosphere to the stage, truly capturing the brilliance of Freddie
+Mercury, Roger Taylor, John Deacon and Brian May.</span></div><div>
+
+<p>Get ready to rock to non-stop anthems including, <i>Don&rsquo;t
+Stop Me Now, I Want To Break Free, We Are The Champions, Bohemian Rhapsody,
+Radio Ga Ga</i> and many more! </p>
+
+<p>We WILL rock you!</p>
+
+<p>Tickets:&nbsp;<b>&pound;29</b></p>
+
+<p>★ Watersmeet Members receive 10%
+off ★</p>
+</div>]]>
+        </description>
+        <event_category>Tribute</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>244</version>
+        <tags>
+          <tag>queen2027</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/s5pt67hiu3iy5sdwlosu3m56cjvy/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/s5pt67hiu3iy5sdwlosu3m56cjvy/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/s5pt67hiu3iy5sdwlosu3m56cjvy/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428831549">
+            <name>
+              <![CDATA[30 Apr 2027 - 19:30 @ Watersmeet Theatre - (opening time 18:30) A SPECTACULAR NIGHT OF QUEEN]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="IST">2027-04-30T19:30:00+01:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="IST">2027-04-30T18:30:00+01:00</opening_time_iso>
+            <event_number>428831549</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173679395/events/428831549/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173679395/events/428831549.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173691592">
+        <name>
+          <![CDATA[ADVENTURES IN HUNDRED ACRE WOOD - THE MUSICAL]]>
+        </name>
+        <description>
+          <![CDATA[<p><span>Running time 50 minutes</span></p><p><strong>Join Pooh and friends for a magical Hundred Acre Wood adventure filled with songs and friendship.&nbsp;</strong></p><p>You&rsquo;re invited to Hundred Acre Wood for a magical, music-filled adventure with Piglet and Pooh.&nbsp;</p><p>Join Christopher Robin, Eeyore, Piglet, and Pooh as they share tales of unforgettable, fun-filled adventures; hunting Woozles, escaping floods and finding the perfect present for Eeyore!</p><p>Inspired by A.A. Milne&rsquo;s classic tales and featuring brand new music, this is a big-hearted, charming celebration of friendship, fun and one very special bear.&nbsp;</p><p><span style="font-size:0.75rem;">★ Watersmeet Members receive 10% off ★</span></p><p><strong>Age recommendation: </strong>Perfect for bears and their friends of all ages.&nbsp;</p>]]>
+        </description>
+        <event_category>Children</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>158</version>
+        <tags>
+          <tag>acre</tag>
+          <tag>adventures</tag>
+          <tag>family</tag>
+          <tag>hundred</tag>
+          <tag>watersmeet</tag>
+          <tag>wood</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/vcaczwejz6yxrca8nyf5uv5u3s75/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/vcaczwejz6yxrca8nyf5uv5u3s75/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/vcaczwejz6yxrca8nyf5uv5u3s75/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428879941">
+            <name>
+              <![CDATA[27 Jul 2027 - 11:30 @ Watersmeet Theatre - (opening time 10:30) ADVENTURES IN HUNDRED ACRE WOOD - THE MUSICAL]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="IST">2027-07-27T11:30:00+01:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="IST">2027-07-27T10:30:00+01:00</opening_time_iso>
+            <event_number>428879941</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173691592/events/428879941/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173691592/events/428879941.xml</url>
+            </feed>
+          </event>
+          <event id="428879949">
+            <name>
+              <![CDATA[27 Jul 2027 - 15:00 @ Watersmeet Theatre - (opening time 14:00) ADVENTURES IN HUNDRED ACRE WOOD - THE MUSICAL]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="IST">2027-07-27T15:00:00+01:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="IST">2027-07-27T14:00:00+01:00</opening_time_iso>
+            <event_number>428879949</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173691592/events/428879949/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173691592/events/428879949.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173696011">
+        <name>
+          <![CDATA[ARTHUR CHRISTMAS (PG)]]>
+        </name>
+        <description>
+          <![CDATA[<img src="https://irp.cdn-website.com/1eebd979/dms3rep/multi/PG.svg" alt="Parental Guidance." style="width:250px;height:auto;">
+<div><b><br></b></div><div><b>A festive animated adventure packed with laughter, heart, family fun and Christmas magic for all. </b></div><div><b><br></b></div><div><b><i>Running time 97 minutes</i></b></div><div><div>
+<p><font size="2">Join Santa&rsquo;s most enthusiastic son for a festive adventure the whole family will love in <strong>Arthur Christmas</strong>. From the creators of <em>Wallace &amp; Gromit</em> and <em>Chicken Run</em>, this heartwarming animated comedy reveals the incredible high-tech operation behind Santa&rsquo;s annual gift deliveries.</font></p>
+<p><font size="2">When one child is accidentally missed on Christmas Eve, kind-hearted Arthur sets out on a race against time to make sure no one is forgotten. Packed with hilarious characters, exciting adventures and a touching message about the true spirit of Christmas, <strong>Arthur Christmas</strong> is a festive favourite for audiences of all ages.</font></p>
+<p><font size="2">Filled with warmth, laughter and holiday magic, it&rsquo;s the perfect family film for the Christmas season.</font></p>
+<p><font size="2"><strong>Part of The Family Sleigh</strong> - <em>Room for four. Seatbelts optional, popcorn advised.</em> Bring the family together and enjoy four tickets for just <strong>&pound;19</strong>, making festive memories at Watersmeet this Christmas.</font></p>
+</div></div>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>95</version>
+        <tags>
+          <tag>arthur</tag>
+          <tag>thefamilysleigh</tag>
+          <tag>watersmeet</tag>
+          <tag>xmasfilms</tag>
+          <tag>xmasstocking</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/nquf2zjgfpdrtgxtgvohm7p6lbtk/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/nquf2zjgfpdrtgxtgvohm7p6lbtk/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/nquf2zjgfpdrtgxtgvohm7p6lbtk/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Arthur Christmas</name>
+            <value>https://www.youtube.com/watch?v=7tk-WZSqIGQ</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428927979">
+            <name>
+              <![CDATA[21 Dec 2026 - 13:30 @ Watersmeet Theatre - (opening time 12:30) ARTHUR CHRISTMAS (PG)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T13:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T12:30:00+00:00</opening_time_iso>
+            <event_number>428927979</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696011/events/428927979/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696011/events/428927979.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      <show id="1173696426">
+        <name>
+          <![CDATA[CAT IN THE HAT]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>23</version>
+        <tags>
+          <tag>catinthehat</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428931187">
+            <name>
+              <![CDATA[17 Jan 2027 - 11:00 @ Watersmeet Theatre CAT IN THE HAT]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-17T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-17T11:00:00+00:00</opening_time_iso>
+            <event_number>428931187</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696426/events/428931187/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696426/events/428931187.xml</url>
+            </feed>
+          </event>
+          <event id="428931186">
+            <name>
+              <![CDATA[17 Jan 2027 - 15:00 @ Watersmeet Theatre CAT IN THE HAT]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-17T15:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-17T15:00:00+00:00</opening_time_iso>
+            <event_number>428931186</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696426/events/428931186/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696426/events/428931186.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      
+      
+      <show id="1173696012">
+        <name>
+          <![CDATA[DIE HARD (15)]]>
+        </name>
+        <description>
+          <![CDATA[<img src="https://irp.cdn-website.com/1eebd979/dms3rep/multi/15.svg" alt="15. Suitable only for 15 years and over." style="width:250px;height:auto;">
+<div><b><br></b></div><div><b>An explosive action thriller packed with suspense, iconic moments and festive chaos at Christmas.</b></div><div><div>
+<p>Get ready for the ultimate Christmas action classic with <strong>Die Hard</strong>. Bruce Willis stars as New York police officer John McClane, whose Christmas Eve reunion with his family takes an unexpected turn when terrorists seize control of a Los Angeles skyscraper.</p>
+<p>Packed with explosive action, memorable one-liners and edge-of-your-seat suspense, <em>Die Hard</em> has become a festive favourite with audiences around the world. Whether you consider it the greatest Christmas film ever made or simply one of the best action movies of all time, this thrilling blockbuster delivers excitement from start to finish.</p>
+<p>Featuring unforgettable performances, high-stakes drama and plenty of festive spirit, <em>Die Hard</em> is the perfect choice for those looking for something a little different this Christmas. Join us at Watersmeet and experience this iconic action classic on the big screen. Yippee-ki-yay, Christmas fans!</p>
+</div></div>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>79</version>
+        <tags>
+          <tag>afterdark</tag>
+          <tag>diehard</tag>
+          <tag>watersmeet</tag>
+          <tag>xmasfilm</tag>
+          <tag>xmasfilms</tag>
+          <tag>xmasstocking</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvvg7zmyii83eajc6cq1sk1na6u4/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvvg7zmyii83eajc6cq1sk1na6u4/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvvg7zmyii83eajc6cq1sk1na6u4/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Die Hard</name>
+            <value>https://www.youtube.com/watch?v=gYWvwkXreaI</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428927986">
+            <name>
+              <![CDATA[14 Dec 2026 - 19:30 @ Watersmeet Theatre - (opening time 18:30) DIE HARD (15)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-14T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-14T18:30:00+00:00</opening_time_iso>
+            <event_number>428927986</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696012/events/428927986/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696012/events/428927986.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173695994">
+        <name>
+          <![CDATA[EBENEZER (12A)]]>
+        </name>
+        <description>
+          <![CDATA[<img src="https://irp.cdn-website.com/1eebd979/dms3rep/multi/12A.svg" alt="12A. Suitable for 12 years and over." style="width:250px;height:auto;"><p><b><font size="3">A haunted Christmas Eve offers one final chance for redemption in Dickens&apos; magical Victorian masterpiece.</font></b></p><p>A thrilling new retelling of Charles Dickens&rsquo; timeless festive classic, <em>Ebenezer</em> brings Victorian London to life in a haunting and visually spectacular ghost story. Starring Johnny Depp, this atmospheric film follows the miserly Ebenezer Scrooge as he is visited by a series of mysterious spirits who force him to confront the choices that have shaped his life.</p><p>As one ghostly encounter leads to another, Scrooge is taken on an extraordinary journey through his past, present and future. Along the way, he relives forgotten memories, witnesses the impact of his actions on those around him and faces the lonely fate that awaits if he refuses to change. What begins as a night of supernatural terror becomes a powerful quest for redemption, compassion and hope.</p><p>Combining stunning period detail, gripping drama and moments of heart-warming emotion, <em>Ebenezer</em> offers a fresh and captivating interpretation of one of literature&rsquo;s most beloved stories. With memorable performances, rich storytelling and a timeless message about second chances, this enchanting film is perfect for audiences seeking a festive tale filled with wonder, mystery and Christmas spirit.</p><p>Don&apos;t miss this magical journey through Dickens&apos; London, where one man&apos;s fight for redemption could change his future forever.</p>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>116</version>
+        <tags>
+          <tag>ebenezer</tag>
+          <tag>watersmeet</tag>
+          <tag>xmasfilm</tag>
+          <tag>xmasfilms</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/dakzpzhngu8jvis56dngdv3dnp0u/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/dakzpzhngu8jvis56dngdv3dnp0u/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/dakzpzhngu8jvis56dngdv3dnp0u/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428927891">
+            <name>
+              <![CDATA[06 Dec 2026 - 19:30 @ Watersmeet Theatre - (opening time 18:30) EBENEZER (12A)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-06T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-06T18:30:00+00:00</opening_time_iso>
+            <event_number>428927891</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927891/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927891.xml</url>
+            </feed>
+          </event>
+          <event id="428927897">
+            <name>
+              <![CDATA[07 Dec 2026 - 13:00 @ Watersmeet Theatre - (opening time 12:00) EBENEZER (12A)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-07T13:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-07T12:00:00+00:00</opening_time_iso>
+            <event_number>428927897</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927897/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927897.xml</url>
+            </feed>
+          </event>
+          <event id="428927898">
+            <name>
+              <![CDATA[08 Dec 2026 - 18:30 @ Watersmeet Theatre - (opening time 17:30) EBENEZER (12A)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-08T18:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-08T17:30:00+00:00</opening_time_iso>
+            <event_number>428927898</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927898/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695994/events/428927898.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173696006">
+        <name>
+          <![CDATA[ELF (PG)]]>
+        </name>
+        <description>
+          <![CDATA[<img src="https://irp.cdn-website.com/1eebd979/dms3rep/multi/PG.svg" alt="Parental Guidance." style="width:250px;height:auto;">
+<div><b><br></b></div><div><b>A hilarious festive adventure bursting with Christmas cheer, family fun, heart and holiday magic.</b></div><div><b><br></b></div><div><b><i>Running time 97 minutes</i></b></div><div><b><i><br></i></b></div><div><div>
+<p>Experience the festive fun of <strong>Elf</strong>, the hilarious Christmas favourite starring Will Ferrell as Buddy, a human raised by elves at the North Pole. When Buddy discovers he isn&rsquo;t really an elf, he travels to New York City in search of his family, spreading Christmas cheer everywhere he goes.</p>
+<p>Packed with laugh-out-loud moments, heartwarming surprises and plenty of festive magic, <strong>Elf</strong> is a family favourite that has become a modern Christmas classic. Perfect for audiences of all ages, it&rsquo;s a joyful celebration of kindness, friendship and believing in the spirit of Christmas.</p>
+<p><strong>Part of The Family Sleigh</strong> - <em>Room for four. Seatbelts optional, popcorn advised.</em> Bring the whole family and enjoy a wonderful festive cinema experience together at Watersmeet this Christmas.</p>
+</div></div>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>110</version>
+        <tags>
+          <tag>elf</tag>
+          <tag>thefamilysleigh</tag>
+          <tag>watersmeet</tag>
+          <tag>xmasfilm</tag>
+          <tag>xmasfilms</tag>
+          <tag>xmasstocking</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/7q8r9en4fjhfisdndizkto6564pb/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/7q8r9en4fjhfisdndizkto6564pb/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/7q8r9en4fjhfisdndizkto6564pb/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Elf</name>
+            <value>https://www.youtube.com/watch?v=a54yC1etmVc</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428927960">
+            <name>
+              <![CDATA[21 Dec 2026 - 16:30 @ Watersmeet Theatre - (opening time 15:30) ELF (PG)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T15:30:00+00:00</opening_time_iso>
+            <event_number>428927960</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696006/events/428927960/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696006/events/428927960.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173696260">
+        <name>
+          <![CDATA[ELSINORE]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>54</version>
+        <tags>
+          <tag>elsinore</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+          <image priority="40">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/3ya2d0ftlc1met6kuf0dfqrbhpph/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/3ya2d0ftlc1met6kuf0dfqrbhpph/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/3ya2d0ftlc1met6kuf0dfqrbhpph/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428929866">
+            <name>
+              <![CDATA[17 Mar 2027 - 14:00 @ Watersmeet Theatre - (opening time 13:00) ELSINORE]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-03-17T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-03-17T13:00:00+00:00</opening_time_iso>
+            <event_number>428929866</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696260/events/428929866/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696260/events/428929866.xml</url>
+            </feed>
+          </event>
+          <event id="428929869">
+            <name>
+              <![CDATA[17 Mar 2027 - 19:00 @ Watersmeet Theatre - (opening time 18:00) ELSINORE]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-03-17T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-03-17T18:00:00+00:00</opening_time_iso>
+            <event_number>428929869</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696260/events/428929869/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173696260/events/428929869.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      <show id="1173694740">
+        <name>
+          <![CDATA[FOCKER-IN-LAW (12A)]]>
+        </name>
+        <description>
+          <![CDATA[<img src="https://www.number8.org/site/wp-content/uploads/BBFC-12A_RGB.png" width="5%" height="5%"><p><b><div><b>Running time 105 minutes</b></div>
+<div><b><br></b></div>
+<div><b>Family chaos erupts when Henry&apos;s wedding plans unite two mismatched families in comic turmoil.</b></div>
+<div><font size="2"><br></font></div>
+<div><font size="3">When Henry Focker announces that he&apos;s getting married, it should be a cause for celebration. Instead, it sparks a whirlwind of chaos, confusion and family drama that threatens to turn everyone&apos;s lives upside down. As the son of the well-meaning but accident-prone Greg and Pam Focker, Henry is no stranger to unusual family situations. But when his fianc&eacute;e&apos;s strong personality and very different background collide with the Focker clan, sparks begin to fly.</font></div>
+<div>
+<p>What follows is a hilarious chain of misunderstandings, awkward encounters and larger-than-life family antics as both sides try to navigate the challenges of bringing two completely different worlds together. With emotions running high and tensions rising, the question becomes whether love can really conquer all when relatives, expectations and family traditions get in the way.</p>
+<p>Packed with laugh-out-loud moments, heartwarming relationships and plenty of unexpected twists, <em>Focker-in-Law</em> is a comedy that celebrates the joys and frustrations of family life. Audiences will delight in the clash of personalities, the outrageous situations and the reminder that no family is ever quite as perfect as it seems.</p>
+<p>A riotous family comedy full of warmth, wit and wedding-day mayhem, <em>Focker-in-Law</em> proves that when families unite, anything can happen.</p>
+</div></b></p>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>90</version>
+        <tags>
+          <tag>fockers</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/uhnis8g0sthihqlbrneairpctoe6/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/uhnis8g0sthihqlbrneairpctoe6/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/uhnis8g0sthihqlbrneairpctoe6/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Focker-in-Law</name>
+            <value>https://www.youtube.com/watch?v=5jEeTPYVBsY</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428911722">
+            <name>
+              <![CDATA[27 Jan 2027 - 14:00 @ Watersmeet Theatre - (opening time 13:00) FOCKER-IN-LAW (12A)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-27T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-27T13:00:00+00:00</opening_time_iso>
+            <event_number>428911722</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173694740/events/428911722/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173694740/events/428911722.xml</url>
+            </feed>
+          </event>
+          <event id="428911721">
+            <name>
+              <![CDATA[27 Jan 2027 - 19:00 @ Watersmeet Theatre - (opening time 18:00) FOCKER-IN-LAW (12A)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-27T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-27T18:00:00+00:00</opening_time_iso>
+            <event_number>428911721</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173694740/events/428911721/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173694740/events/428911721.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      <show id="1173695349">
+        <name>
+          <![CDATA[GHOSTS: THE POSSESSION OF BUTTON HOUSE (PG)]]>
+        </name>
+        <description>
+          <![CDATA[<div>
+<p><b><i>Running time 97 minutes</i></b></p>
+<p><b>Three friends attempt to communicate with the spirits occupying a haunted house, and become embroiled in a supernatural adventure.</b></p>
+<p>Step back into the wonderfully chaotic world of <em>Ghosts</em> in this laugh-out-loud supernatural adventure inspired by the beloved comedy series. When three friends set out to make contact with the spirits of the infamous Button House, they expect a bit of ghost hunting, a few strange noises and perhaps some harmless paranormal activity. What they don&apos;t expect is to find themselves at the centre of a thrilling and unpredictable mystery.</p>
+<p>As the spirits of Button House make their presence felt, the trio are drawn deeper into a world of mischief, mayhem and otherworldly surprises. With eccentric ghosts, unexpected twists and plenty of heart, their quest to communicate with the supernatural quickly becomes an unforgettable adventure.</p>
+<p>Blending comedy, mystery and family-friendly thrills, <em>Ghosts: The Possession of Button House</em> captures the charm, humour and spooky fun that fans have come to love. Whether you&apos;re a long-time follower of the hit series or discovering Button House for the first time, this entertaining big-screen outing promises plenty of laughs, spectral shenanigans and ghostly encounters.</p>
+<p>Join us for a delightfully spooky adventure where the past refuses to stay buried and every room hides a story waiting to be told. Perfect entertainment for fans of comedy, mystery and all things paranormal.</p>
+</div>]]>
+        </description>
+        <event_category>Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.watersmeet.co.uk/live-shows</url>
+        <version>59</version>
+        <tags>
+          <tag>film</tag>
+          <tag>ghostsbutton</tag>
+          <tag>watersmeet</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/595ehmnynvpinxu44e02vrg9xwcl/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/595ehmnynvpinxu44e02vrg9xwcl/ffb3465385be3cd8d1c8d54835c86efc7651c94d52f35103bf3ec6f88031a5d9</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/595ehmnynvpinxu44e02vrg9xwcl/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Ghosts: The Possession of Button House</name>
+            <value>https://www.youtube.com/watch?v=iLKGXt5JHKk&amp;t=6s</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428918202">
+            <name>
+              <![CDATA[10 Feb 2027 - 14:00 @ Watersmeet Theatre - (opening time 13:00) GHOSTS: THE POSSESSION OF BUTTON HOUSE (PG)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-02-10T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-02-10T13:00:00+00:00</opening_time_iso>
+            <event_number>428918202</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695349/events/428918202/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695349/events/428918202.xml</url>
+            </feed>
+          </event>
+          <event id="428918203">
+            <name>
+              <![CDATA[10 Feb 2027 - 19:00 @ Watersmeet Theatre - (opening time 16:00) GHOSTS: THE POSSESSION OF BUTTON HOUSE (PG)]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-02-10T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-02-10T16:00:00+00:00</opening_time_iso>
+            <event_number>428918203</event_number>
+            <venue_layout>Theatre</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695349/events/428918203/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://watersmeet-tickets.ticketsolve.com/shows/1173695349/events/428918203.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+    </shows>
+  </venue>
+</venues>
+
+<!-- __CACHE__ -->

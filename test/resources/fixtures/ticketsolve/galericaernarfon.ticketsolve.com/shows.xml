@@ -1,0 +1,1563 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<venues>
+  <venue id="126563453">
+    <name>
+      <![CDATA[Galeri Caernarfon]]>
+    </name>
+    <shows>
+      <show id="873688690">
+        <name>
+          <![CDATA[Clwb Creu: 10-15 Nadolig]]>
+        </name>
+        <description>
+          <![CDATA[<div>
+<div>
+<p><font size="2">Sesiwn wedi anelu at plant oed 10-15</font></p>
+<p><font size="2">Awgrymu bod plant yn gwisgo dillad hen / cyfforddus. Darperir yr holl ddeunyddiau.</font></p>
+<p><font size="2">Cynhelir y gweithdy yn ddwy-ieithog / capasiti cyfyngiedig / Hyd gweithdy: 2 awr.</font></p>
+<p><font size="2">Rydym yn gweithio i sicrhau bod ein digwyddiadau yn hygyrch i bawb ac rydym wedi ymrwymo i geisio darparu ar gyfer unrhyw addasiadau rhesymol. Os oes gennych unrhyw anghenion mynediad, anfonwch e-bost at artistig@galericaernarfon.com cyn y digwyddiad a byddwn yn gallu trafod sut y gallwn eich cefnogi.</font></p>
+</div>
+</div>]]>
+        </description>
+        <event_category>Celf Gyhoeddus</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873688690/events</url>
+        <version>116</version>
+        <tags>
+          <tag>celf</tag>
+          <tag>clwbcreu</tag>
+          <tag>gweithdy</tag>
+          <tag>nocharge</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/eulz2y5o8xv8mirra4bverqlcl0s/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/eulz2y5o8xv8mirra4bverqlcl0s/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/eulz2y5o8xv8mirra4bverqlcl0s/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129729091">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 13:00 @ Galeri Caernarfon Clwb Creu: 10-15 Nadolig]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T13:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T13:00:00+00:00</opening_time_iso>
+            <event_number>129729091</event_number>
+            <venue_layout>Safle Creu</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873688690/events/129729091</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873688690/events/129729091.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873688688">
+        <name>
+          <![CDATA[Clwb Creu: 5-9 Nadolig]]>
+        </name>
+        <description>
+          <![CDATA[<div>
+<div>
+<p><font size="2">Sesiwn wedi anelu at plant oed 5-9</font></p>
+<p><font size="2">Awgrymu bod plant yn gwisgo dillad hen / cyfforddus. Darperir yr holl ddeunyddiau.</font></p>
+<p><font size="2">Cynhelir y gweithdy yn ddwy-ieithog / capasiti cyfyngiedig / Hyd gweithdy: 2 awr.</font></p>
+<p><font size="2">Rydym yn gweithio i sicrhau bod ein digwyddiadau yn hygyrch i bawb ac rydym wedi ymrwymo i geisio darparu ar gyfer unrhyw addasiadau rhesymol. Os oes gennych unrhyw anghenion mynediad, anfonwch e-bost at artistig@galericaernarfon.com cyn y digwyddiad a byddwn yn gallu trafod sut y gallwn eich cefnogi.</font></p>
+</div>
+<div></div>
+</div>]]>
+        </description>
+        <event_category>Celf Gyhoeddus</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873688688/events</url>
+        <version>123</version>
+        <tags>
+          <tag>celf</tag>
+          <tag>clwbcreu</tag>
+          <tag>gweithdy</tag>
+          <tag>nocharge</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/2uvk83obt7zfs4lt5fkbxsdd2369/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/2uvk83obt7zfs4lt5fkbxsdd2369/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/2uvk83obt7zfs4lt5fkbxsdd2369/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129729090">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 10:00 @ Galeri Caernarfon Clwb Creu: 5-9 Nadolig]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T10:00:00+00:00</opening_time_iso>
+            <event_number>129729090</event_number>
+            <venue_layout>Safle Creu</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873688688/events/129729090</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873688688/events/129729090.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873669131">
+        <name>
+          <![CDATA[Olwyn Lliw - Gweithdy Celf | Art Workshop]]>
+        </name>
+        <description>
+          <![CDATA[<div><b>Olwyn Lliw - Cerdiau Gelli</b></div><div>Creu Cerdiau Nadolig gan arbrofi technegau Gelli.</div><div>Byddwch yn dylunio stensil gwreiddiol ac dilyn proses hwyl a trawiadol o argraffu Gelli.&nbsp;</div>
+
+
+
+<p>Amser - 10:30 - 13:00</p>
+
+<p>Nid oes angen profiad, bydd yr holl ddeunyddiau ac offer yn cael eu
+darparu. Nifer cyfyngedig o leoedd ar gael.</p><p>16+</p>
+
+
+
+<p><i>Rydym yn gweithio i sicrhau bod ein digwyddiadau yn hygyrch i
+bawb ac rydym wedi ymrwymo i geisio darparu ar gyfer unrhyw addasiadau
+rhesymol. Os oes gennych unrhyw anghenion mynediad, afonwch e-bost at post@galericaernarfon.com cyn y digwyddiad a byddwch yn gallu trafod sut y gallwn eich cefnogi.</i></p>]]>
+        </description>
+        <event_category>Gweithdy</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873669131/events</url>
+        <version>659</version>
+        <tags>
+          <tag>celf</tag>
+          <tag>gweithdy</tag>
+          <tag>nocharge</tag>
+          <tag>olwynlliw</tag>
+        </tags>
+        <images>
+          <image priority="1">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/sjkhs0ga0mmr6xg4qww3uxotoprg/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/sjkhs0ga0mmr6xg4qww3uxotoprg/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/sjkhs0ga0mmr6xg4qww3uxotoprg/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129727974">
+            <name>
+              <![CDATA[09 Rhag. 2026 - 10:30 @ Galeri Caernarfon Olwyn Lliw - Gweithdy Celf | Art Workshop]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-09T10:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-09T10:30:00+00:00</opening_time_iso>
+            <event_number>129727974</event_number>
+            <venue_layout>Safle Creu</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873669131/events/129727974</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873669131/events/129727974.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+    </shows>
+  </venue>
+  <venue id="927315">
+    <name>
+      <![CDATA[Galeri Caernarfon 2026]]>
+    </name>
+    <shows>
+      
+      
+      <show id="873693300">
+        <name>
+          <![CDATA[(dementia friendly) Ebenezer [12A]]]>
+        </name>
+        <description>
+          <![CDATA[<div><b>DIGWYDDIAD DEMENTIA</b></div><div><br></div><div>Stori ysbrydion wefreiddiol wedi&apos;i gosod yn Llundain Dickens, yn dilyn taith goruwchnaturiol un dyn i wynebu ei orffennol, ei bresennol a&apos;i ddyfodol wrth iddo ymladd am ail gyfle am iachawdwriaeth.</div><div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873693300/events</url>
+        <version>19</version>
+        <tags>
+          <tag>12a</tag>
+          <tag>dementia</tag>
+          <tag>ebenezer</tag>
+          <tag>nocharge</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/ulam4b2r1zw4zmdkrd3vghzmiltr/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/ulam4b2r1zw4zmdkrd3vghzmiltr/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/ulam4b2r1zw4zmdkrd3vghzmiltr/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129728937">
+            <name>
+              <![CDATA[09 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) (dementia friendly) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-09T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-09T10:40:00+00:00</opening_time_iso>
+            <event_number>129728937</event_number>
+            <venue_layout>Sinema/Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873693300/events/129728937</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873693300/events/129728937.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692067">
+        <name>
+          <![CDATA[(Hamddenol | Relaxed) Dune: Part Three [12A]]]>
+        </name>
+        <description>
+          <![CDATA[<div><b><font size="3">DIGWYDDIAD HAMDDENOL</font></b></div><div><br></div><div>Mae&apos;r Ymerawdwr Paul Atreides yn wynebu&apos;r canlyniadau ar &ocirc;l ei ddringfa i rym, wrth i gynllwynion gwleidyddol a rhyfel sanctaidd sy&apos;n cwmpasu&apos;r galaeth gyfan beryglu&apos;r dyfodol mai dim ond ef all ei weld.</div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873692067/events</url>
+        <version>54</version>
+        <tags>
+          <tag>hamddenol</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>relaxed</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zav13nanuavs15kfq7ezko9schl5/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zav13nanuavs15kfq7ezko9schl5/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zav13nanuavs15kfq7ezko9schl5/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719228">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) (Hamddenol | Relaxed) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T09:55:00+00:00</opening_time_iso>
+            <event_number>129719228</event_number>
+            <venue_layout>Sinema/Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692067/events/129719228</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692067/events/129719228.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692465">
+        <name>
+          <![CDATA[(Hamddenol | Relaxed) Ebenezer [12A]]]>
+        </name>
+        <description>
+          <![CDATA[<div><b>DIGWYDDIAD HAMDDENOL</b></div><div><br></div><div>Stori ysbrydion wefreiddiol wedi&apos;i gosod yn Llundain Dickens, yn dilyn taith goruwchnaturiol un dyn i wynebu ei orffennol, ei bresennol a&apos;i ddyfodol wrth iddo ymladd am ail gyfle am iachawdwriaeth.</div><div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873692465/events</url>
+        <version>48</version>
+        <tags>
+          <tag>12a</tag>
+          <tag>hammdenol</tag>
+          <tag>nocharge</tag>
+          <tag>relaxed</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/0vw20xy9u0n57pk1fwesykztiaqn/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/0vw20xy9u0n57pk1fwesykztiaqn/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/0vw20xy9u0n57pk1fwesykztiaqn/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129728884">
+            <name>
+              <![CDATA[07 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) (Hamddenol | Relaxed) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-07T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-07T10:40:00+00:00</opening_time_iso>
+            <event_number>129728884</event_number>
+            <venue_layout>Sinema/Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692465/events/129728884</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692465/events/129728884.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      <show id="873689622">
+        <name>
+          <![CDATA[ANDRÉ RIEU’S 2026 CHRISTMAS CONCERT: LET IT SNOW [PG]]]>
+        </name>
+        <description>
+          <![CDATA[Y tymor gwyliau hwn, dathlwch amser mwyaf bendigedig y flwyddyn ar y sgrin fawr gyda Chyngerdd Nadolig 2026 Andr&eacute; Rieu &ndash; Let It Snow. Bydd y sioe ysblennydd, galonogol hon, sy&apos;n llawn clasuron Nadolig annwyl, waltsys hudolus, a syrpreisys hudolus, yn eich gadael yn gwenu ymhell ar &ocirc;l yr encore olaf.<div>Yng nghwmni ei Gerddorfa Johann Strauss fyd-enwog, sopranoau eithriadol, a chorws cryf o 120 o leisiau gwrywaidd, mae Andr&eacute; yn dod ag ysbryd y Nadolig yn fyw mewn digwyddiad cerddorol bythgofiadwy. Yn gorlifo &acirc; cherddoriaeth, chwerthin, a llawenydd y gwyliau, mae&apos;r cyngerdd hwn yn berffaith i&apos;r teulu cyfan.</div><div>P&apos;un a ydych wedi&apos;ch amgylchynu gan eira neu&apos;n syml yn breuddwydio amdano, profwch hud y
+Nadolig ar y sgrin fawr gyda&apos;r rhai rydych chi&apos;n eu caru. Gorffennwch eich blwyddyn gyda Let It Snow &ndash; dim ond
+yn y sinem&acirc;u!</div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod myneiad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873689622/events</url>
+        <version>137</version>
+        <tags>
+          <tag>2026</tag>
+          <tag>andrerieu</tag>
+          <tag>cinema</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/xm639om9xst62o072jli1888vx5u/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/xm639om9xst62o072jli1888vx5u/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/xm639om9xst62o072jli1888vx5u/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129697412">
+            <name>
+              <![CDATA[05 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) ANDRÉ RIEU’S 2026 CHRISTMAS CONCERT: LET IT SNOW [PG]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-05T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-05T18:40:00+00:00</opening_time_iso>
+            <event_number>129697412</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873689622/events/129697412/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873689622/events/129697412.xml</url>
+            </feed>
+          </event>
+          <event id="129709195">
+            <name>
+              <![CDATA[06 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) ANDRÉ RIEU’S 2026 CHRISTMAS CONCERT: LET IT SNOW [PG]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-06T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-06T13:40:00+00:00</opening_time_iso>
+            <event_number>129709195</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873689622/events/129709195/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873689622/events/129709195.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692064">
+        <name>
+          <![CDATA[Avengers: Doomsday [12A TBC]]]>
+        </name>
+        <description>
+          <![CDATA[Rhaid i arwyr o dri byd gwahanol uno pan g&acirc;nt eu hysgogi i wynebu perygl trychinebus a allai ddinistrio popeth y maent yn ei wybod.<div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Bydd pris tocynnau yn codi &pound;1.50 yr un ar ddiwrnod y dangosiad (os oes tocynnau ar gael). Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events</url>
+        <version>153</version>
+        <tags>
+          <tag>avengers</tag>
+          <tag>cinema</tag>
+          <tag>doomsday</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/qrbja4zgvr2i2c6zi9fpn5q3loc9/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/qrbja4zgvr2i2c6zi9fpn5q3loc9/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/qrbja4zgvr2i2c6zi9fpn5q3loc9/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719174">
+            <name>
+              <![CDATA[16 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-16T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-16T09:40:00+00:00</opening_time_iso>
+            <event_number>129719174</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719174/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719174.xml</url>
+            </feed>
+          </event>
+          <event id="129719175">
+            <name>
+              <![CDATA[16 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-16T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-16T13:40:00+00:00</opening_time_iso>
+            <event_number>129719175</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719175/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719175.xml</url>
+            </feed>
+          </event>
+          <event id="129719184">
+            <name>
+              <![CDATA[16 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-16T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-16T18:40:00+00:00</opening_time_iso>
+            <event_number>129719184</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719184/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719184.xml</url>
+            </feed>
+          </event>
+          <event id="129730954">
+            <name>
+              <![CDATA[17 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-17T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-17T13:40:00+00:00</opening_time_iso>
+            <event_number>129730954</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129730954/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129730954.xml</url>
+            </feed>
+          </event>
+          <event id="129719185">
+            <name>
+              <![CDATA[17 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-17T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-17T18:40:00+00:00</opening_time_iso>
+            <event_number>129719185</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719185/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719185.xml</url>
+            </feed>
+          </event>
+          <event id="129719190">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T09:40:00+00:00</opening_time_iso>
+            <event_number>129719190</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719190/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719190.xml</url>
+            </feed>
+          </event>
+          <event id="129719177">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T13:40:00+00:00</opening_time_iso>
+            <event_number>129719177</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719177/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719177.xml</url>
+            </feed>
+          </event>
+          <event id="129719186">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T18:40:00+00:00</opening_time_iso>
+            <event_number>129719186</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719186/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719186.xml</url>
+            </feed>
+          </event>
+          <event id="129719191">
+            <name>
+              <![CDATA[19 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T09:40:00+00:00</opening_time_iso>
+            <event_number>129719191</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719191/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719191.xml</url>
+            </feed>
+          </event>
+          <event id="129719178">
+            <name>
+              <![CDATA[19 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T13:40:00+00:00</opening_time_iso>
+            <event_number>129719178</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719178/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719178.xml</url>
+            </feed>
+          </event>
+          <event id="129719192">
+            <name>
+              <![CDATA[20 Rhag. 2026 - 12:00 @ Galeri Caernarfon 2026 - (amser agor 11:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T12:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T11:40:00+00:00</opening_time_iso>
+            <event_number>129719192</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719192/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719192.xml</url>
+            </feed>
+          </event>
+          <event id="129719179">
+            <name>
+              <![CDATA[20 Rhag. 2026 - 16:00 @ Galeri Caernarfon 2026 - (amser agor 15:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T16:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T15:40:00+00:00</opening_time_iso>
+            <event_number>129719179</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719179/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719179.xml</url>
+            </feed>
+          </event>
+          <event id="129719193">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T09:40:00+00:00</opening_time_iso>
+            <event_number>129719193</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719193/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719193.xml</url>
+            </feed>
+          </event>
+          <event id="129719180">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T13:40:00+00:00</opening_time_iso>
+            <event_number>129719180</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719180/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719180.xml</url>
+            </feed>
+          </event>
+          <event id="129719187">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T18:40:00+00:00</opening_time_iso>
+            <event_number>129719187</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719187/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719187.xml</url>
+            </feed>
+          </event>
+          <event id="129719194">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T09:40:00+00:00</opening_time_iso>
+            <event_number>129719194</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719194/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719194.xml</url>
+            </feed>
+          </event>
+          <event id="129719181">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T13:40:00+00:00</opening_time_iso>
+            <event_number>129719181</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719181/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719181.xml</url>
+            </feed>
+          </event>
+          <event id="129719188">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T18:40:00+00:00</opening_time_iso>
+            <event_number>129719188</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719188/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719188.xml</url>
+            </feed>
+          </event>
+          <event id="129719195">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T09:40:00+00:00</opening_time_iso>
+            <event_number>129719195</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719195/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719195.xml</url>
+            </feed>
+          </event>
+          <event id="129719182">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T13:40:00+00:00</opening_time_iso>
+            <event_number>129719182</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719182/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719182.xml</url>
+            </feed>
+          </event>
+          <event id="129719189">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T18:40:00+00:00</opening_time_iso>
+            <event_number>129719189</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719189/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719189.xml</url>
+            </feed>
+          </event>
+          <event id="129719196">
+            <name>
+              <![CDATA[24 Rhag. 2026 - 10:00 @ Galeri Caernarfon 2026 - (amser agor 09:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T10:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T09:40:00+00:00</opening_time_iso>
+            <event_number>129719196</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719196/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719196.xml</url>
+            </feed>
+          </event>
+          <event id="129719183">
+            <name>
+              <![CDATA[24 Rhag. 2026 - 14:00 @ Galeri Caernarfon 2026 - (amser agor 13:40) Avengers: Doomsday [12A TBC]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T13:40:00+00:00</opening_time_iso>
+            <event_number>129719183</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719183/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692064/events/129719183.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      
+      <show id="873691756">
+        <name>
+          <![CDATA[Cat VideoFest 2026 [U]]]>
+        </name>
+        <description>
+          <![CDATA[Mae CatVideoFest yn gasgliad theatrig newydd o hyd ffilm, a gr&euml;ir bob blwyddyn o fideos cathod rhagorol a ddewisir o gyflwyniadau cyhoeddus a&apos;r rhyngrwyd yn ehangach. Mae rhifyn 2026 yn para am 70 munud ac yn dod &acirc; fformat byr o ffilm byw, animeiddio, cerddoriaeth, deunydd rhaglen ddogfen fer a ffefrynnau&apos;r rhyngrwyd at ei gilydd mewn profiad sinema cyflym, sy&apos;n addas i&apos;r teulu.<div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Bydd pris tocynnau yn codi &pound;1.50 yr un ar ddiwrnod y dangosiad (os oes tocynnau ar gael). Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873691756/events</url>
+        <version>64</version>
+        <tags>
+          <tag>catvideo</tag>
+          <tag>cinema</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/r82cy4n8jdr639miyqh6sh8om1sb/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/r82cy4n8jdr639miyqh6sh8om1sb/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/r82cy4n8jdr639miyqh6sh8om1sb/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129717412">
+            <name>
+              <![CDATA[12 Rhag. 2026 - 11:15 @ Galeri Caernarfon 2026 - (amser agor 10:55) Cat VideoFest 2026 [U]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-12T11:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-12T10:55:00+00:00</opening_time_iso>
+            <event_number>129717412</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873691756/events/129717412/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873691756/events/129717412.xml</url>
+            </feed>
+          </event>
+          <event id="129717413">
+            <name>
+              <![CDATA[13 Rhag. 2026 - 11:15 @ Galeri Caernarfon 2026 - (amser agor 10:55) Cat VideoFest 2026 [U]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-13T11:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-13T10:55:00+00:00</opening_time_iso>
+            <event_number>129717413</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873691756/events/129717413/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873691756/events/129717413.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      <show id="873692066">
+        <name>
+          <![CDATA[Dune: Part Three [12A]]]>
+        </name>
+        <description>
+          <![CDATA[Mae&apos;r Ymerawdwr Paul Atreides yn wynebu&apos;r canlyniadau ar &ocirc;l ei ddringfa i rym, wrth i gynllwynion gwleidyddol a rhyfel sanctaidd sy&apos;n cwmpasu&apos;r galaeth gyfan beryglu&apos;r dyfodol mai dim ond ef all ei weld.<div><b><br></b></div><div><b>DIGWYDDIAD IS-DEITLAU</b></div><div>Dydd Mawrth 22/12 @ 19:15</div><div>Dydd Iau 24/12 @ 14:15</div><div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Bydd pris tocynnau yn codi &pound;1.50 yr un ar ddiwrnod y dangosiad (os oes tocynnau ar gael). Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events</url>
+        <version>152</version>
+        <tags>
+          <tag>cinema</tag>
+          <tag>dune</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zby1k26g7htaxgj2rwhw28bumb77/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zby1k26g7htaxgj2rwhw28bumb77/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zby1k26g7htaxgj2rwhw28bumb77/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719198">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T09:55:00+00:00</opening_time_iso>
+            <event_number>129719198</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719198/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719198.xml</url>
+            </feed>
+          </event>
+          <event id="129719204">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T13:55:00+00:00</opening_time_iso>
+            <event_number>129719204</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719204/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719204.xml</url>
+            </feed>
+          </event>
+          <event id="129719211">
+            <name>
+              <![CDATA[18 Rhag. 2026 - 19:15 @ Galeri Caernarfon 2026 - (amser agor 18:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T19:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T18:55:00+00:00</opening_time_iso>
+            <event_number>129719211</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719211/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719211.xml</url>
+            </feed>
+          </event>
+          <event id="129719199">
+            <name>
+              <![CDATA[19 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T09:55:00+00:00</opening_time_iso>
+            <event_number>129719199</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719199/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719199.xml</url>
+            </feed>
+          </event>
+          <event id="129719205">
+            <name>
+              <![CDATA[19 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T13:55:00+00:00</opening_time_iso>
+            <event_number>129719205</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719205/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719205.xml</url>
+            </feed>
+          </event>
+          <event id="129719200">
+            <name>
+              <![CDATA[20 Rhag. 2026 - 12:15 @ Galeri Caernarfon 2026 - (amser agor 11:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T12:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T11:55:00+00:00</opening_time_iso>
+            <event_number>129719200</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719200/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719200.xml</url>
+            </feed>
+          </event>
+          <event id="129719206">
+            <name>
+              <![CDATA[20 Rhag. 2026 - 16:15 @ Galeri Caernarfon 2026 - (amser agor 15:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T16:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T15:55:00+00:00</opening_time_iso>
+            <event_number>129719206</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719206/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719206.xml</url>
+            </feed>
+          </event>
+          <event id="129719207">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T13:55:00+00:00</opening_time_iso>
+            <event_number>129719207</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719207/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719207.xml</url>
+            </feed>
+          </event>
+          <event id="129719212">
+            <name>
+              <![CDATA[21 Rhag. 2026 - 19:15 @ Galeri Caernarfon 2026 - (amser agor 18:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T19:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T18:55:00+00:00</opening_time_iso>
+            <event_number>129719212</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719212/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719212.xml</url>
+            </feed>
+          </event>
+          <event id="129719201">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T09:55:00+00:00</opening_time_iso>
+            <event_number>129719201</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719201/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719201.xml</url>
+            </feed>
+          </event>
+          <event id="129719208">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T13:55:00+00:00</opening_time_iso>
+            <event_number>129719208</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719208/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719208.xml</url>
+            </feed>
+          </event>
+          <event id="129719213">
+            <name>
+              <![CDATA[22 Rhag. 2026 - 19:15 @ Galeri Caernarfon 2026 - (amser agor 18:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T19:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T18:55:00+00:00</opening_time_iso>
+            <event_number>129719213</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[This film contains SUBTITLES]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719213/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719213.xml</url>
+            </feed>
+          </event>
+          <event id="129719202">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T09:55:00+00:00</opening_time_iso>
+            <event_number>129719202</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719202/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719202.xml</url>
+            </feed>
+          </event>
+          <event id="129719209">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T13:55:00+00:00</opening_time_iso>
+            <event_number>129719209</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719209/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719209.xml</url>
+            </feed>
+          </event>
+          <event id="129719214">
+            <name>
+              <![CDATA[23 Rhag. 2026 - 19:15 @ Galeri Caernarfon 2026 - (amser agor 18:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T19:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T18:55:00+00:00</opening_time_iso>
+            <event_number>129719214</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719214/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719214.xml</url>
+            </feed>
+          </event>
+          <event id="129719203">
+            <name>
+              <![CDATA[24 Rhag. 2026 - 10:15 @ Galeri Caernarfon 2026 - (amser agor 09:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T10:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T09:55:00+00:00</opening_time_iso>
+            <event_number>129719203</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719203/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719203.xml</url>
+            </feed>
+          </event>
+          <event id="129719210">
+            <name>
+              <![CDATA[24 Rhag. 2026 - 14:15 @ Galeri Caernarfon 2026 - (amser agor 13:55) Dune: Part Three [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T14:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T13:55:00+00:00</opening_time_iso>
+            <event_number>129719210</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[This film contains SUBTITLES]]>
+            </comment>
+            <event_attribute>SUBTITLES</event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719210/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692066/events/129719210.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692391">
+        <name>
+          <![CDATA[Ebenezer [12A]]]>
+        </name>
+        <description>
+          <![CDATA[Stori ysbrydion wefreiddiol wedi&apos;i gosod yn Llundain Dickens, yn dilyn taith goruwchnaturiol un dyn i wynebu ei orffennol, ei bresennol a&apos;i ddyfodol wrth iddo ymladd am ail gyfle am iachawdwriaeth.<div><br></div><div><b>DIGWYDDIAD IS-DEITLAU</b></div><div>Dydd Iau 03/12 @ 11:15</div><div><br></div><div><b>Sicrhewch eich bod yn cyrraedd Galeri gyda digon o amser (gan gysidro traffic / parcio) &ndash; mae hawl gennym wrthod mynediad i&rsquo;r ffilm os yn cyrraedd yn hwyr. Bydd pris tocynnau yn codi &pound;1.50 yr un ar ddiwrnod y dangosiad (os oes tocynnau ar gael). Mae pris tocynnau yn cynnwys ffi archebu o &pound;2 y tocyn.</b></div>]]>
+        </description>
+        <event_category>Sinema</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events</url>
+        <version>318</version>
+        <tags>
+          <tag>12a</tag>
+          <tag>cinema</tag>
+          <tag>ebenezer</tag>
+          <tag>nocharge</tag>
+          <tag>prima</tag>
+          <tag>sinema</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/hlktfc0xll1dt3z8mq1vlqf1k29f/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/hlktfc0xll1dt3z8mq1vlqf1k29f/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/hlktfc0xll1dt3z8mq1vlqf1k29f/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129724897">
+            <name>
+              <![CDATA[03 Rhag. 2026 - 11:15 @ Galeri Caernarfon 2026 - (amser agor 10:55) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-03T11:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-03T10:55:00+00:00</opening_time_iso>
+            <event_number>129724897</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[This film contains SUBTITLES]]>
+            </comment>
+            <event_attribute>SUBTITLES</event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129724897/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129724897.xml</url>
+            </feed>
+          </event>
+          <event id="129728885">
+            <name>
+              <![CDATA[04 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-04T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-04T10:40:00+00:00</opening_time_iso>
+            <event_number>129728885</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728885/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728885.xml</url>
+            </feed>
+          </event>
+          <event id="129728886">
+            <name>
+              <![CDATA[05 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-05T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-05T10:40:00+00:00</opening_time_iso>
+            <event_number>129728886</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728886/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728886.xml</url>
+            </feed>
+          </event>
+          <event id="129728887">
+            <name>
+              <![CDATA[06 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-06T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-06T10:40:00+00:00</opening_time_iso>
+            <event_number>129728887</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728887/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728887.xml</url>
+            </feed>
+          </event>
+          <event id="129728888">
+            <name>
+              <![CDATA[08 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-08T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-08T10:40:00+00:00</opening_time_iso>
+            <event_number>129728888</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728888/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728888.xml</url>
+            </feed>
+          </event>
+          <event id="129728889">
+            <name>
+              <![CDATA[10 Rhag. 2026 - 11:00 @ Galeri Caernarfon 2026 - (amser agor 10:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-10T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-10T10:40:00+00:00</opening_time_iso>
+            <event_number>129728889</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728889/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129728889.xml</url>
+            </feed>
+          </event>
+          <event id="129732217">
+            <name>
+              <![CDATA[11 Rhag. 2026 - 11:15 @ Galeri Caernarfon 2026 - (amser agor 10:55) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-11T11:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-11T10:55:00+00:00</opening_time_iso>
+            <event_number>129732217</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732217/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732217.xml</url>
+            </feed>
+          </event>
+          <event id="129732207">
+            <name>
+              <![CDATA[11 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-11T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-11T18:40:00+00:00</opening_time_iso>
+            <event_number>129732207</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732207/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732207.xml</url>
+            </feed>
+          </event>
+          <event id="129732208">
+            <name>
+              <![CDATA[12 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-12T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-12T18:40:00+00:00</opening_time_iso>
+            <event_number>129732208</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732208/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732208.xml</url>
+            </feed>
+          </event>
+          <event id="129732209">
+            <name>
+              <![CDATA[14 Rhag. 2026 - 19:00 @ Galeri Caernarfon 2026 - (amser agor 18:40) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-14T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-14T18:40:00+00:00</opening_time_iso>
+            <event_number>129732209</event_number>
+            <venue_layout>Sinema 2</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732209/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732209.xml</url>
+            </feed>
+          </event>
+          <event id="129732218">
+            <name>
+              <![CDATA[15 Rhag. 2026 - 11:15 @ Galeri Caernarfon 2026 - (amser agor 10:55) Ebenezer [12A]]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-15T11:15:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-15T10:55:00+00:00</opening_time_iso>
+            <event_number>129732218</event_number>
+            <venue_layout>Sinema 1</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732218/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://galericaernarfon.ticketsolve.com/shows/873692391/events/129732218.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+    </shows>
+  </venue>
+  <venue id="126562547">
+    <name>
+      <![CDATA[Neuadd y Gwendraeth]]>
+    </name>
+    <shows>
+      
+    </shows>
+  </venue>
+  <venue id="126565756">
+    <name>
+      <![CDATA[Theatr Derek Williams]]>
+    </name>
+    <shows>
+      
+    </shows>
+  </venue>
+  <venue id="126563221">
+    <name>
+      <![CDATA[Ysgol Bro Teifi, Llandysul]]>
+    </name>
+    <shows>
+      
+    </shows>
+  </venue>
+</venues>
