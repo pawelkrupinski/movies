@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.ListingFeed
 import services.cinemas.uk.{PicturehouseClient, PicturehouseParser, PicturehouseSchedule}
-import tools.{GetOnlyHttpFetch, Stopwatch}
+import tools.{GetOnlyHttpFetch, SpecStopwatch, Stopwatch}
 
 /**
  * Replays a REAL captured Picturehouse `POST /api/scheduled-movies-ajax` answer (2026-12-03, trimmed to 11 of its 235
@@ -114,12 +114,12 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   it should "throw for a scrape whose fetch fails, so the venue keeps its last listing" in {
-    val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")), Stopwatch.System)
+    val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")), SpecStopwatch.Frozen)
     an[java.io.IOException] should be thrownBy new PicturehouseClient(schedule, "003", littleTheatre, today).fetch()
   }
 
   "PicturehouseClient" should "name its host and a source key per cinema, as a chain feed" in {
-    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body), Stopwatch.System), "003", littleTheatre, today)
+    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body), SpecStopwatch.Frozen), "003", littleTheatre, today)
     client.scrapeHosts shouldBe Set("www.picturehouses.com")
     client.sourceKey.value shouldBe "picturehouses.com/cinemas/003"
     client.listingFeed shouldBe ListingFeed.Chain
