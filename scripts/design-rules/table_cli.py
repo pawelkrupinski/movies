@@ -54,3 +54,20 @@ def measured_main(name: str, doc: str, argv: Sequence[str], files: Optional[tool
         parser.add_argument("--current", required=True)
 
     return main(name, doc, argv, files, check, option)
+
+
+def shape_problems(path: str, text: str, form: str, well_formed: Callable[[Sequence[str]], bool]) -> List[str]:
+    """What is wrong with a table's rows' SHAPE (the engine reads a row's date, why, kind and trailer): a row whose columns
+    `well_formed` refuses (said as `form`), a key declared twice."""
+    out: List[str] = []
+    seen: set[str] = set()
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 4 or not well_formed(cols):
+            out.append(f"{path}:{n}: not `{form}`: {line!r}")
+        elif cols[1] in seen:
+            out.append(f"{path}:{n}: {cols[1]} declared twice")
+        seen.add(cols[1])
+    return out

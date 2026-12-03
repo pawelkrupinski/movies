@@ -33,18 +33,7 @@ TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (KIND,)}, limited=Fals
 def shape_problems(text: str) -> List[str]:
     """What is wrong with a row's SHAPE (the engine reads its date, why, kind and trailer): not four columns, a key that
     is no `<path>:<Owner.member>`, a key declared twice."""
-    out: List[str] = []
-    seen: set[str] = set()
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        cols = line.split("\t")
-        if len(cols) != 4 or ":" not in cols[1]:
-            out.append(f"{DATA_TABLES}:{n}: not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`: {line!r}")
-        elif cols[1] in seen:
-            out.append(f"{DATA_TABLES}:{n}: {cols[1]} declared twice")
-        seen.add(cols[1])
-    return out
+    return table_cli.shape_problems(DATA_TABLES, text, "table<TAB><path>:<Owner.member><TAB>added<TAB>why", lambda cols: ":" in cols[1])
 
 
 def of_kind(rows: Mapping[Tuple[str, str], float], kind: str) -> Dict[str, float]:

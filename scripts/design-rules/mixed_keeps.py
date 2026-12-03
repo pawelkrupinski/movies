@@ -32,18 +32,8 @@ TABLE = exemptions.Table(KEEPS, trailers={"Design": (KEEP,)}, only_kinds=(KEEP,)
 
 def shape_problems(text: str) -> List[str]:
     """A row's SHAPE: four columns, a `<path>:<Owner.method>` key, a why leading `thin dispatch:`, no key twice."""
-    out: List[str] = []
-    seen: set[str] = set()
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        cols = line.split("\t")
-        if len(cols) != 4 or ":" not in cols[1] or not cols[3].startswith("thin dispatch:"):
-            out.append(f"{KEEPS}:{n}: not `keep<TAB><path>:<Owner.method><TAB>added<TAB>thin dispatch: <why>`: {line!r}")
-        elif cols[1] in seen:
-            out.append(f"{KEEPS}:{n}: {cols[1]} kept twice")
-        seen.add(cols[1])
-    return out
+    return table_cli.shape_problems(KEEPS, text, "keep<TAB><path>:<Owner.method><TAB>added<TAB>thin dispatch: <why>",
+                                    lambda cols: ":" in cols[1] and cols[3].startswith("thin dispatch:"))
 
 
 def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> List[str]:
