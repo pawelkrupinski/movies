@@ -70,4 +70,21 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     w.memo.put("b", Cached(2, Map(title -> 1L)))
     w.memo.reads(record.filing) shouldBe false
   }
+
+  // 2026-12-03, search-filing-ids stage 2: every apply after a filing asks each kept receipt's every read for its filing
+  // id. Made afresh each time -- a search's id through a regex, a family question's by concatenation -- it was a quarter
+  // of a DE agreement tick (~25 of 104 MB, the cost probe's allocation profile). Here a receipt of 20 searches and 20
+  // family answers checked against a filing it does not read: ~18 KB a check made afresh, under 1 KB once held.
+  it should "check a receipt against a filing it does not read without making its reads' filing ids again" in {
+    val searches = (1 to 20).map(n => Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer,
+      Question.Candidate(services.identity.vocabulary.CandidateQuery.Title(s"film $n"))) -> n.toLong)
+    val answers  = (1 to 20).map(n => Dependency.Answer(Question.Family(VoterFamily.Wiki, s"title|film $n")) -> n.toLong)
+    val receipt  = Cached(1, (searches ++ answers).toMap)
+    val memo     = new Memo[String, Cached](_.reads, _.readsTmdb)
+    val elsewhere: Long => Option[Set[String]] = _ => Some(Set("filmweb|title|another film"))
+    memo.unfiled(receipt, 0L, elsewhere) shouldBe true
+    val bytes = tools.costs.AllocationMeter.median()((1 to 100).foreach(_ => memo.unfiled(receipt, 0L, elsewhere)))
+    info(tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.render(bytes))
+    tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.check(bytes)
+  }
 }

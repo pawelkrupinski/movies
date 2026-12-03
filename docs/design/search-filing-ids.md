@@ -201,6 +201,35 @@ essentially the whole re-read share of a tick:
 
 Fewer version moves (2.3) let more ticks skip the stage, which this estimate does not count.
 
+### Measured after stage 2 (2026-12-03, DE mirror, `AgreementSearchFilingCost`, medians of 30 ticks, two runs each)
+
+| | quiet tick | search-filed tick |
+|---|---:|---:|
+| before the switch (b727bd6f4a^) | 95.1 / 96.2 MB | **260.4 / 262.1 MB**, 246 / 232 ms |
+| the switch (b727bd6f4a, origin/main) | 104.1 / 105.8 MB | **90.2 / 91.9 MB**, 84 / 71 ms |
+| filing ids held once made (`Dependency.filing`) | 91.5 / 91.9 MB | 89.8 / 90.0 MB |
+
+Runs agree within 2 MB. Wall times are on a laptop running other agents' work (load ~4x its cores), so they are
+noisy.
+
+- **The saving is real and larger than estimated.** It is ~170 MB and ~160 ms per search-filed tick, not ~74 MB.
+  That tick now costs what a quiet one does. The earlier "no saving" reading set the switch's search-filed tick
+  (91 MB) beside its own quiet tick (105 MB). The right comparison is with the search-filed tick before the switch.
+- **The estimate's floor was wrong.** It took the tick to fall to ~16 MB, because the lane had measured the re-read as
+  ~82% of a 90 MB tick. On 2026-12-01 the probe read a 24.8 MB quiet tick. By the switch,
+  a quiet tick was ~95 MB: this harness hands three decisions over each tick, and since then the answer snapshot's
+  keyed rounds (`HeldAnswers.rounds`, about half of the tick in the allocation profile) decide them. That floor
+  belongs to the resolver answer snapshot, not to filing. The ~16 MB figure does not apply.
+- **The switch itself cost ~10 MB on the quiet tick.** Every apply that a filing came before asks each kept receipt's
+  every read for its filing id (`Memo.unfiled`). A search's id was made afresh each time through a regex
+  (`queryId`'s `replaceFirst`), and a family question's id by concatenation. The probe's JFR allocation profile put
+  `Dependency.filing` at ~25% of the tick. Each read now holds its id once made (a lazy val), and `queryId` no longer
+  compiles a regex. The quiet tick fell to ~92 MB. The heap that holds the ids is bounded by the receipts' reads: DE
+  holds 60,130 reads with 1.8M chars of ids, about 4 MB.
+- **Budget:** `PerformanceBudgets.AgreementReceiptFilingCheck` (`MemoSpec`). It covers 100 checks of a receipt of 40
+  reads against a filing it does not read: 83 KB measured, a ceiling of 200 KB, and 1.79 MB before the ids were held.
+  The tick figures themselves come from the mirror and cannot be a CI row.
+
 **Heap bound of the new index** (the memory-budget rule: every new signal gets its bound):
 
 - (document, search) pairs: DE 19,020 root and second level + 10,973 film hits, about 30k; UK about 40k (the

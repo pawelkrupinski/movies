@@ -177,4 +177,12 @@ object PerformanceBudgets {
    *  (2026-12-01; a used-heap reading after collections put what it holds at 3.6 MB alone, ~90 bytes a pair, under the
    *  design's 6 MB, but read 6.7 MB beside the other specs). The ceiling sits past a laptop's spread. */
   val AgreementSearchIndexHeap = ceiling("agreement search index, 40k (document, search) pairs built", limit = mb(14))
+
+  /** `MemoSpec`: 100 dirty-index checks of a kept receipt of 20 TMDB searches and 20 family answers against a filing it
+   *  does not read -- what each kept verdict costs an agreement apply a filing elsewhere came before
+   *  (docs/design/search-filing-ids.md, section 3, "Measured after stage 2"). 2026-12-03: 1.79 MB while each check made its
+   *  reads' filing ids afresh (a search's through a regex), 83 KB once each read holds its own (the iterator's pairs
+   *  alone). On the DE mirror probe that took the quiet tick from ~105 to ~92 MB. The ceiling sits past a laptop's
+   *  spread. */
+  val AgreementReceiptFilingCheck = ceiling("100 checks of a 40-read receipt against a filing it does not read", limit = kb(200))
 }

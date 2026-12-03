@@ -20,7 +20,8 @@ import tools.CommandLine
  * (this thread) and wall time:
  *  - `quiet`: the version moved by a family answer filed that no verdict reads;
  *  - `search filed`: a TMDB search filed that no verdict reads -- before stage 2's switch every kept receipt's searches
- *    were read again (the shared id; DE 90 MB, 104 ms), now it is filed by its own id, which no receipt names.
+ *    were read again (the shared id; DE 260 MB, 240 ms on 2026-12-03), now it is filed by its own id, which no receipt
+ *    names (DE 90 MB: what a quiet tick costs; docs/design/search-filing-ids.md, "Measured after stage 2").
  * Prints the size of the index. Nothing is written anywhere: the mirror is read through a layer that keeps every write in
  * memory.
  *
@@ -74,5 +75,7 @@ object AgreementSearchFilingCost {
     report("quiet", tick(n => families.noteFiled(FamilyAnswerStore.questionId(VoterFamily.values.head, s"cost|$n"))))
     report("search filed", tick(n => feed.publish(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.titleSearchId(country.language.toLanguageTag, s"search filing cost $n")))))
     println(s"index\t$country\t${live.reads.keys} documents")
+    // each read held keeps its filing id once made (Dependency.filing): the heap that costs is bounded by their count
+    println(s"receipts\t$country\t${live.verdicts.all().iterator.map(_.reads.size).sum} reads held, ${live.verdicts.all().iterator.flatMap(_.reads.keysIterator).map(_.filing.length).sum} chars of filing ids")
   }
 }

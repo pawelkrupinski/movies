@@ -32,8 +32,10 @@ enum Dependency {
   /** The id a filing of what this dependency reads comes on the answers' changes as: a family's answer and a question
    *  asked by the question's own id ([[Question.id]]), a TMDB record (by any lookup of it) as its record's id, a TMDB
    *  search as its own ([[Dependency.searchId]], whichever lookups read it: docs/design/search-filing-ids.md). What nothing
-   *  files is named by its encoding, which no filing matches. */
-  def filing: String = this match {
+   *  files is named by its encoding, which no filing matches. Held once made: the dirty index asks it of every kept
+   *  receipt's every read on each apply a filing came before (`Memo.unfiled`), and making it afresh each time -- a
+   *  search's id, a family question's -- was a quarter of a DE agreement tick's allocation (2026-12-03, 104 MB). */
+  lazy val filing: String = this match {
     case Answer(question) => question.id.get
     case Asked(question)  => question.id.getOrElse(Dependency.encode(this))
     case Lookup(_, _, Question.FilmRecord(film)) => Question.Record(film).id.get
