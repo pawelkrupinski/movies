@@ -165,7 +165,7 @@ trait AgreementWiring { self: WorkerWiring =>
   lazy val identityHostRecovery: services.tmdb.HostRecovery =
     new services.tmdb.HostRecovery(identityQuestionMemory, () => agreementStage.wanted,
       askAgain = (questions, now) => { enqueueAgreementQuestions(questions, now); () },
-      fill = () => identityFillTrigger.request(), clock)
+      fill = now => identityFillTrigger.requestAt(now.toEpochMilli), clock)
   /** What the enrichment chain's host breakers tell the identity questions: a host back is handed to
    *  [[identityHostRecovery]] on a thread of its own, off the request that brought the news. */
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =

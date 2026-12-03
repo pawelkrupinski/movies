@@ -38,8 +38,12 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
   /** Run within `window` of now: each window gathers its own burst — pushed `window.quiet` past its last request, never
    *  past `window.cap` after its first — and the run is due when the soonest is, so a long window never postpones a
    *  short one (an agreement answer's, [[EventTrigger.Answer]], beside a scrape's). */
-  def request(window: MovieChangeStream.Debounce): Unit = {
-    val now = clock.millis()
+  def request(window: MovieChangeStream.Debounce): Unit = request(window, clock.millis())
+
+  /** [[request]] of the trigger's own debounce at `now`, the epoch millis its caller's unit of work read once. */
+  def requestAt(now: Long): Unit = request(debounce, now)
+
+  private def request(window: MovieChangeStream.Debounce, now: Long): Unit = {
     val (change, due) = state.modify { s =>
       val bursts = s.bursts.updated(window, EventBursts.requested(s.bursts.get(window), window, now))
       (s.copy(bursts = bursts, change = s.change + 1), (s.change + 1, EventBursts.dueIn(bursts.values, now)))

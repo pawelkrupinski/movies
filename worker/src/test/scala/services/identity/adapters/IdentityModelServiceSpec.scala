@@ -288,6 +288,18 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     clock.readCount - beforeDrain shouldBe 1
   }
 
+  // A reader's unit of work reads the clock once and hands it on: a peek at its instant reads none.
+  it should "read no clock when peeked at its caller's instant" in {
+    val world = new World
+    val clock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-11-06T10:00:00Z")).movingEachReadBy(java.time.Duration.ofDays(1))
+    world.clock = clock
+    val service = world.service()
+    service.takeUp()
+    val before = clock.readCount
+    service.peek(10.seconds, 0L).isDefined shouldBe true
+    clock.readCount shouldBe before
+  }
+
   // the model's clock: a departed listing a billed one relates to stays an input inside it and goes past it, at a drain
   // and at a take-up alike (docs/design/identity-listing-retention.md).
   it should "keep a departed listing for the configured retention window from its departure, and no longer" in {

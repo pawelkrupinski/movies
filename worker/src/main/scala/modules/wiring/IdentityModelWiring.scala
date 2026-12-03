@@ -69,7 +69,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   /** The store's retention (`TmdbStoreSweep`): answers the model no longer reads, and stale gap markers. */
   lazy val identityTmdbSweep: services.tmdb.TmdbStoreSweep =
     new services.tmdb.TmdbStoreSweep(identityTmdbLayer.backend,
-      liveKeys = () => identityModel.peek(WorkerWiring.IdentityModelPeek).map(_ => identityReads.trackedKeys), clock)
+      liveKeys = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now).map(_ => identityReads.trackedKeys), clock)
   lazy val identityTmdbSweepSchedule: services.tasks.ClaimedPeriodicTask = managedResources.stopping(
     new services.tasks.ClaimedPeriodicTask("tmdb-store-sweep", () => { identityTmdbSweep.sweep(); tools.TickRun.Completed },
       services.tmdb.TmdbStoreSweep.Interval, WorkerWiring.TmdbSweepInitialDelay, scheduledRunStore, clock, ticks, threadPools = threadPools))
@@ -100,8 +100,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
    *  people it reads, while it is taken up. */
   lazy val identityRenewals: services.tmdb.QuestionRenewals =
     new services.tmdb.QuestionRenewals(identityTmdbStore, identityTmdbLayer.backend, country.language.toLanguageTag,
-      questions = () => identityModel.peek(WorkerWiring.IdentityModelPeek).fold(Seq.empty[(Set[services.identity.vocabulary.CandidateQuery], Boolean)])(_.questions),
-      liveKeys = () => identityModel.peek(WorkerWiring.IdentityModelPeek).map(_ => identityReads.trackedKeys))
+      questions = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now).fold(Seq.empty[(Set[services.identity.vocabulary.CandidateQuery], Boolean)])(_.questions),
+      liveKeys = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now).map(_ => identityReads.trackedKeys))
   // The model is the country's identity: the intake's accepted listings, answered from the model's
   // store and asked live on a gap (`cutoverLookups`).
   lazy val identityModel: services.identitymodel.IdentityModelService = {
@@ -222,7 +222,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
   // `KINOWO_IDENTITY_SHADOW_LOOKUP_RATE` per minute, the answers filed in the model's TMDB store.
   lazy val lookupFill: services.lookupfill.LookupFill =
     new services.lookupfill.LookupFill(
-      questions   = () => identityModel.peek(WorkerWiring.IdentityModelPeek).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
+      questions   = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now.toEpochMilli).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
       chain       = new services.lookupfill.LookupFillChain(tmdbClientOver, enrichmentFetch, identityTmdbNormalizer, lookupFillTurns),
       ledger      = new services.lookupfill.LookupFillLedger(identityQuestionMemory, identityTmdbNormalizer.recordAbsent),
       renewals    = identityRenewals.due,

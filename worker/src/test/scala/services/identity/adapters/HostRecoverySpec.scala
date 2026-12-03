@@ -30,8 +30,9 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     val queue  = new InMemoryTaskQueue
     var open: Set[Question] = Set(imdb, wiki)
     var fills  = 0
+    val filledAt = scala.collection.mutable.Buffer.empty[Instant]
     val said   = scala.collection.mutable.Buffer.empty[String]
-    val recovery = new HostRecovery(memory, () => open, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), () => fills += 1, clock,
+    val recovery = new HostRecovery(memory, () => open, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), at => { fills += 1; filledAt += at }, clock,
       line => { said += line; () })
     def queued: Long = queue.monitor().counts.values.sum
     /** Each open question asked and failed against its host, as the asker records it. */
@@ -57,6 +58,20 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.memory.due(world.open, world.clock.instant()) shouldBe Set(imdb)                        // Wikidata's failure still waits
     world.fills shouldBe 1
     world.said.toSeq shouldBe Seq(s"$imdbHost back: 1 questions asked again")
+  }
+
+  // Read once (CLAUDE.md): the recovery reads the clock once; the questions asked again and the fill round both get that instant.
+  it should "read the clock once, and ask the fill round at the instant the questions were queued" in {
+    val world = new World
+    world.failedAgainstHosts()
+    world.clock.advance(Duration.ofSeconds(90))
+    val moving = world.clock.movingEachReadBy(Duration.ofDays(1))
+    val before = moving.readCount
+    val askedAt = scala.collection.mutable.Buffer.empty[Instant]
+    val recovery = new HostRecovery(world.memory, () => world.open, (_, at) => askedAt += at, at => world.filledAt += at, moving, _ => ())
+    recovery.recovered(imdbHost)
+    moving.readCount - before shouldBe 1
+    world.filledAt.toSeq shouldBe askedAt.toSeq
   }
 
   it should "queue nothing a host other than the one back failed, nor a question no longer open" in {

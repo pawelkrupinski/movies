@@ -187,8 +187,11 @@ final class IdentityModelService(
 
   /** The model caught up with what queued, if it has been taken up — never a take-up: what the
    *  fill reads, which must not wait on one. */
-  def peek(timeout: FiniteDuration): Option[ModelSnapshot] = onModel(timeout) {
-    catchUp(clock.millis())
+  def peek(timeout: FiniteDuration): Option[ModelSnapshot] = peek(timeout, clock.millis())
+
+  /** [[peek]] caught up at `now`, the epoch millis its caller's unit of work read once. */
+  def peek(timeout: FiniteDuration, now: Long): Option[ModelSnapshot] = onModel(timeout) {
+    catchUp(now)
     model.map(snapshotOf)
   }
 

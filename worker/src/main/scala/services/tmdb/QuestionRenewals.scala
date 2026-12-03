@@ -29,7 +29,7 @@ import services.identity.vocabulary.{CandidateQuery, Question}
  * `questions`: each family's questions, and whether every decision in it is settled ([[QuestionRenewals.of]]).
  */
 final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention, language: String,
-                             questions: () => Seq[(Set[CandidateQuery], Boolean)], liveKeys: () => Option[Set[String]],
+                             questions: Long => Seq[(Set[CandidateQuery], Boolean)], liveKeys: Long => Option[Set[String]],
                              perRound: Int = QuestionRenewals.PerRound)
     extends Logging {
   import QuestionRenewals._
@@ -44,7 +44,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
    *  still asked. */
   def due(at: Instant): Seq[Question] = {
     val now     = at.toEpochMilli
-    val queries = aged(questions(), now)
+    val queries = aged(questions(now), now)
     val records =
       try agedRecords(now)
       catch {
@@ -78,7 +78,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
     found
   }
 
-  private def scan(now: Long): Vector[Question] = liveKeys().fold(Vector.empty[Question]) { live =>
+  private def scan(now: Long): Vector[Question] = liveKeys(now).fold(Vector.empty[Question]) { live =>
     val cutoff = now - QuestionPolicies.ModelRecordAge.toMillis
     QuestionRenewals.renewable(live, documents.fetchedBefore(TmdbKind.Film, cutoff), documents.fetchedBefore(TmdbKind.Person, cutoff))
   }

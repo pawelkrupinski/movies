@@ -31,7 +31,7 @@ import play.api.Logging
  */
 final class TmdbStoreSweep(
   documents:   TmdbDocumentRetention,
-  liveKeys:    () => Option[Set[String]],
+  liveKeys:    Long => Option[Set[String]],
   clock:       Clock,
   keepUnread:  FiniteDuration = QuestionPolicies.KeepUnread,
   markerGrace: FiniteDuration = QuestionPolicies.MarkerGrace,
@@ -40,10 +40,11 @@ final class TmdbStoreSweep(
   import TmdbStoreSweep._
 
   def sweep(): Swept = {
-    val cutoffs = Cutoffs(clock.millis(), keepUnread, markerGrace, keepFamily)
+    val now     = clock.millis()
+    val cutoffs = Cutoffs(now, keepUnread, markerGrace, keepFamily)
     // Every scan first: one that throws leaves the store untouched.
     val scanned = TmdbKind.values.toSeq.map(kind => kind -> documents.fetchedBefore(kind, cutoffs.scannedBefore(kind)))
-    val live    = liveKeys()
+    val live    = liveKeys(now)
     val doomed  = cutoffs.doomedOf(scanned, live)
     val swept   = Swept(markers = markersOf(doomed), deleted = doomed.map((kind, stamped) => documents.deleteIfStill(kind, stamped)).sum, modelUp = live.isDefined)
     logger.info(summaryOf(swept, markerGrace, keepUnread))

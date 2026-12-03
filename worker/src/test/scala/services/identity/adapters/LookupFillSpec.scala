@@ -53,12 +53,13 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
   private def fill(store: TmdbStore, service: HttpFetch, rate: Int = 600, sleeps: mutable.Buffer[Long] = mutable.Buffer.empty,
                    rounds: mutable.Buffer[LookupFillRound] = mutable.Buffer.empty,
                    renewals: java.time.Instant => Seq[Question] = _ => Nil,
+                   askedAt: mutable.Buffer[Instant] = mutable.Buffer.empty,
                    gaps: TmdbStore => AnswersChanged = modelGaps, memory: Option[QuestionMemory] = None,
                    fillClock: java.time.Clock = Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC),
                    ticks: TickRecorder = TickRecorder.Unrecorded,
                    executor: java.util.concurrent.ExecutorService = DaemonExecutors.directExecutor()) = {
     val normalized = new TmdbNormalizer(store)
-    new LookupFill(() => gaps(store), new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))),
+    new LookupFill(at => { askedAt += at; gaps(store) }, new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))),
       service, normalized, LookupFillSpec.recordedTurns(sleeps)), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
       executor, renewals,
       // a memory of its own unless the test shares one: nothing remembered, every gap due
@@ -88,6 +89,17 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     round.asked should (be > 0 and be <= IdentityLookupFillRate(60).allowanceOver(IdentityLookupFillInterval(30.minutes).value))
   }
 
+  // Read once (CLAUDE.md): the round's one reading of the clock is what its model gaps and its renewals are asked at.
+  it should "read the clock once a round, and ask the model's gaps and the renewals at that instant" in {
+    val clock    = new tools.MutableClock(TestWiring.FixedInstant).movingEachReadBy(java.time.Duration.ofDays(1))
+    val askedAt  = mutable.Buffer.empty[Instant]
+    val renewedAt = mutable.Buffer.empty[Instant]
+    fill(store(), new Service, askedAt = askedAt, renewals = at => { renewedAt += at; Nil }, fillClock = clock).round()
+    clock.readCount shouldBe 1
+    askedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
+    renewedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
+  }
+
   it should "fetch again, last, the records and people the model reads that TMDB last gave a month ago" in {
     val service = new Service
     val clock   = Clock.fixed(TestWiring.FixedInstant, ZoneOffset.UTC)
@@ -96,7 +108,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     held.put(TmdbKind.Film, Seq("11" -> stamp))
     held.put(TmdbKind.Person, Seq("22" -> stamp))
     val read = Set(TmdbStore.keyOf(TmdbKind.Film, "11"), TmdbStore.keyOf(TmdbKind.Person, "22"))
-    val renewals = new QuestionRenewals(store(), held, "pl-PL", () => Nil, () => Some(read))
+    val renewals = new QuestionRenewals(store(), held, "pl-PL", _ => Nil, _ => Some(read))
     fill(store(), service, gaps = _ => AnswersChanged.Empty, renewals = renewals.due).round()
     service.requests.count(_.contains("/movie/11?")) shouldBe 2   // the record's two responses
     service.requests.count(_.contains("/person/22/")) shouldBe 1

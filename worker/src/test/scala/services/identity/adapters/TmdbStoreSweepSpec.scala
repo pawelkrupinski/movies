@@ -34,7 +34,7 @@ class TmdbStoreSweepSpec extends AnyFlatSpec with Matchers {
 
   "a sweep" should "delete answers the model no longer reads and markers past their grace, keeping the rest" in {
     val d = store()
-    new TmdbStoreSweep(d, () => Some(read), clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 3, modelUp = true)
+    new TmdbStoreSweep(d, _ => Some(read), clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 3, modelUp = true)
     d.size(TmdbKind.Query) shouldBe 4
     d.get(TmdbKind.Query, Seq("movie|pl-PL|Unread", "unanswered|film|1")) shouldBe empty
     d.get(TmdbKind.Film, Seq("1", "2")).keySet shouldBe Set("1")
@@ -45,22 +45,31 @@ class TmdbStoreSweepSpec extends AnyFlatSpec with Matchers {
   it should "keep another family's answers until long after they were fetched, read by the model or not" in {
     val d = new InMemoryTmdbDocuments
     d.put(TmdbKind.Family, Seq("imdb|record|tt1" -> doc(daysAgo(200)), "imdb|record|tt2" -> doc(daysAgo(401))))
-    new TmdbStoreSweep(d, () => Some(Set.empty), clock).sweep().deleted shouldBe 1
+    new TmdbStoreSweep(d, _ => Some(Set.empty), clock).sweep().deleted shouldBe 1
     d.get(TmdbKind.Family, Seq("imdb|record|tt1", "imdb|record|tt2")).keySet shouldBe Set("imdb|record|tt1")
   }
 
   it should "age the markers' own collection out by their grace, read by the model or not" in {
     val d = new InMemoryTmdbDocuments
     d.put(TmdbKind.Marker, Seq("unanswered|film|1" -> doc(daysAgo(10)), "unanswered|film|2" -> doc(daysAgo(2))))
-    new TmdbStoreSweep(d, () => Some(Set.empty), clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 1, modelUp = true)
+    new TmdbStoreSweep(d, _ => Some(Set.empty), clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 1, modelUp = true)
     d.get(TmdbKind.Marker, Seq("unanswered|film|1", "unanswered|film|2")).keySet shouldBe Set("unanswered|film|2")
   }
 
   it should "delete no answer while no model is taken up, but still age markers out" in {
     val d = store()
-    new TmdbStoreSweep(d, () => None, clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 1, modelUp = false)
+    new TmdbStoreSweep(d, _ => None, clock).sweep() shouldBe TmdbStoreSweep.Swept(markers = 1, deleted = 1, modelUp = false)
     d.size(TmdbKind.Query) shouldBe 5
     d.size(TmdbKind.Film) shouldBe 2
+  }
+
+  // Read once (CLAUDE.md): the sweep's one reading of the clock is the instant the model's live keys are read at.
+  it should "read the clock once, and read the model's live keys at that instant" in {
+    val moving = new tools.MutableClock(now).movingEachReadBy(java.time.Duration.ofDays(1))
+    val readAt = scala.collection.mutable.Buffer.empty[Long]
+    new TmdbStoreSweep(store(), at => { readAt += at; Some(read) }, moving).sweep()
+    moving.readCount shouldBe 1
+    readAt.toSeq shouldBe Seq(now.toEpochMilli)
   }
 
   it should "delete nothing when a scan fails part way" in {
@@ -70,7 +79,7 @@ class TmdbStoreSweepSpec extends AnyFlatSpec with Matchers {
         if (kind == TmdbKind.Query) d.fetchedBefore(kind, cutoff) else throw new IllegalStateException("cursor died")
       def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]) = d.deleteIfStill(kind, stamped)
     }
-    an[IllegalStateException] should be thrownBy new TmdbStoreSweep(failing, () => Some(read), clock).sweep()
+    an[IllegalStateException] should be thrownBy new TmdbStoreSweep(failing, _ => Some(read), clock).sweep()
     d.size(TmdbKind.Query) shouldBe 6
     d.size(TmdbKind.Film) shouldBe 2
   }

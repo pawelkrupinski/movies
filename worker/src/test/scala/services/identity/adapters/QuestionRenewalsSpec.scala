@@ -31,7 +31,7 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
     val store      = new TmdbStore(docs, clock)
     val normalizer = new TmdbNormalizer(store)
     var families   = Seq.empty[(Set[CandidateQuery], Boolean)]
-    val renewals   = new QuestionRenewals(store, records, language, () => families, () => read, perRound)
+    val renewals   = new QuestionRenewals(store, records, language, _ => families, _ => read, perRound)
     var woken      = 0
     store.onChanged(_ => woken += 1)
     def asked(query: String): Unit = normalizer.filed("GET", search(query), Success(body))

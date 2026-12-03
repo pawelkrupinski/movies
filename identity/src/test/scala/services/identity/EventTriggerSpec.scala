@@ -52,6 +52,16 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.runs shouldBe 2                       // nothing asked since
   }
 
+  // Read once (CLAUDE.md): a caller that read the clock for its unit of work asks at that instant, and the burst is the same.
+  it should "run as a request does when asked at its caller's instant" in {
+    val w = new World
+    w.trigger.requestAt(w.clock.millis())
+    w.after(29)
+    w.runs shouldBe 0
+    w.after(2)
+    w.runs shouldBe 1
+  }
+
   it should "not run until asked" in {
     val w = new World
     w.after(3600)

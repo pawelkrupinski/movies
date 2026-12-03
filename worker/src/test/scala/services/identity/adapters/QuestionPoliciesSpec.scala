@@ -89,9 +89,9 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     val docs = new InMemoryTmdbDocuments
     docs.put(TmdbKind.Query, Seq("movie|pl-PL|Lalka" -> new org.bson.BsonDocument(TmdbStore.FetchedAt, org.bson.BsonInt64(clock.millis()))))
     clock.advanceMillis(keepUnread.toMillis - 1)
-    new TmdbStoreSweep(docs, () => Some(Set.empty), clock).sweep().deleted shouldBe 0
+    new TmdbStoreSweep(docs, _ => Some(Set.empty), clock).sweep().deleted shouldBe 0
     clock.advanceMillis(2)
-    new TmdbStoreSweep(docs, () => Some(Set.empty), clock).sweep().deleted shouldBe 1
+    new TmdbStoreSweep(docs, _ => Some(Set.empty), clock).sweep().deleted shouldBe 1
   }
 
   "Question" should "name each kind the way its store ages it" in {

@@ -176,7 +176,7 @@ object LookupFillMetrics {
  * round at a time; a tick that finds one running starts none.
  */
 final class LookupFill(
-  questions:   () => AnswersChanged,
+  questions:   java.time.Instant => AnswersChanged,
   chain:       LookupFillChain,
   rate:        => IdentityLookupFillRate,
   window:      => settings.IdentityLookupFillInterval,
@@ -215,7 +215,7 @@ final class LookupFill(
       // Exactly the questions the identity model found unanswered, and the records it lacks — never
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
-      val asked = ledger.due(questions(), now)
+      val asked = ledger.due(questions(now), now)
       val outcomes = tools.HttpPath.within(tools.HttpPath.Fill)(
         asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
           asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id))))
