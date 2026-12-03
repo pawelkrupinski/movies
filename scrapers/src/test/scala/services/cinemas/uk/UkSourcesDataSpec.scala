@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "6b88fe13c44cae7d10ab7745b6eb6491f531cf59c318a4838483e79d156f48b0"
+    digest.map("%02x".format(_)).mkString shouldBe "33507b0b45b59d0a7e699a64bd4a39c3dc78f137b41055f023df99ceeedda9c2"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -33,6 +33,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("savoyBoxOffice", Seq("https://x/X.dll/")) shouldBe UkFeed.SavoyBoxOffice("https://x/X.dll/")
     UkFeed.parse("spektrix", Seq("leeds", "Hyde Park Picture House")) shouldBe
       UkFeed.Spektrix("leeds", Some("Hyde Park Picture House"))
+    UkFeed.parse("glitterfish", Seq("https://x.thelight.co.uk")) shouldBe UkFeed.Glitterfish("https://x.thelight.co.uk")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
   }
 

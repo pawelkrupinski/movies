@@ -22,6 +22,7 @@ town each venue's address names).
 A venue is added, renamed or re-sourced by editing its `roster.json` row —
 `["savoy", "<dll base>"]`, `["spektrix", "<client>", "<building>"]`,
 `["admitOnePanels", "<site page URL>"]` / `["admitOneSchedule", "<site page URL>"]` (Admit One venue sites: one page is the
+venue's whole programme), `["glitterfish", "<venue site origin>"]` (The Light / Parkway sites: one miniguide script is the
 venue's whole programme) and the rest name
 its own-site client — and rerunning `generate_roster.py`, which refuses a duplicate
 object, display name or slug, an unknown source, and a venue on no page.

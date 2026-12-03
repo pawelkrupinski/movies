@@ -37,10 +37,17 @@ object UkFeed {
   final case class AdmitOnePanels(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.Panels }
   /** An Admit One site that prints a full schedule (Merlin Cinemas). */
   final case class AdmitOneSchedule(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.FullSchedule }
+  /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas), by the venue site's origin ([[GlitterfishGuideClient]]). */
+  final case class Glitterfish(origin: String) extends BoxOffice
+  /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
+  sealed trait SavoyHost extends BoxOffice {
+    def dllBase: String
+    def listing: SavoyClient.Listing
+  }
   /** A Savoy Systems box office on the venue's own site. */
-  final case class Savoy(dllBase: String) extends BoxOffice
+  final case class Savoy(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.WhatsOn }
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */
-  final case class SavoyBoxOffice(dllBase: String) extends BoxOffice
+  final case class SavoyBoxOffice(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.BoxOffice }
   /** A Spektrix client; `building` names the venue's, for a client that sells several. */
   final case class Spektrix(client: String, building: Option[String]) extends BoxOffice
   final case class Ticketsolve(client: String) extends BoxOffice
@@ -72,6 +79,7 @@ object UkFeed {
     "picturehouse"   -> (Picturehouse(_)),
     "admitOnePanels"   -> (AdmitOnePanels(_)),
     "admitOneSchedule" -> (AdmitOneSchedule(_)),
+    "glitterfish"    -> (Glitterfish(_)),
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),

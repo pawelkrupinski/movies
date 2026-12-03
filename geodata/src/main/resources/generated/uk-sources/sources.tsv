@@ -11,8 +11,8 @@ JunctionGoole	spektrix	junctiongoole	junction-goole
 KinemaInTheWoods	flicks	kinema-in-the-woods-woodhall-spa	
 LoewenCinema	savoy	https://loewencinema.com/LoewenCinema.dll/	loewen-mablethorpe
 OdeonCinemaLincoln	odeon	568	odeon-cinema-lincoln
-ParkwayCinemaLouth	flicks	playhouse-louth	
-ParkwayCleethorpes	flicks	parkway-cleethorpes	
+ParkwayCinemaLouth	glitterfish	https://louth.parkwaycinemas.co.uk	playhouse-louth
+ParkwayCleethorpes	glitterfish	https://cleethorpes.parkwaycinemas.co.uk	parkway-cleethorpes
 SavoyBoston	savoy	https://savoyboston.co.uk/SavoyBoston.dll/	savoy-boston
 SavoyGrantham	savoy	https://savoygrantham.co.uk/SavoyGrantham.dll/	savoy-grantham
 SleafordPlayhouse	flicks	sleaford-playhouse	
@@ -27,7 +27,7 @@ BreweryArtsCentreKendal	spektrix	breweryarts	brewery-arts-centre-kendal
 GaietyCinemaWhitehaven	flicks	gaiety-cinema-whitehaven	
 KeswickAlhambra	savoy	https://keswickalhambra.co.uk/KeswickAlhambra.dll/	alhambra-keswick
 LonsdaleAlhambraPenrith	savoy	https://penrithcinema.co.uk/LonsdalePenrith.dll/	lonsdale-alhambra-penrith
-ParkwayWorkington	flicks	plaza-workington	
+ParkwayWorkington	glitterfish	https://workington.parkwaycinemas.co.uk	plaza-workington
 ReelCinemaMorecambe	flicks	reel-cinema-morecambe	
 RoxyUlverston	flicks	roxy-ulverston	
 RoyaltyBownessOnWindemere	flicks	royalty-bowness-on-windemere	
@@ -50,7 +50,7 @@ CineworldHull	cineworld	x079w-cineworld-cinema-hull	cineworld-hull
 ForumBridlington	flicks	forum-bridlington	
 OdeonLuxeHull	odeon	440	odeon-luxe-hull
 PalaceCinemaMalton	flicks	palace-cinema-malton	
-ParkwayBeverley	flicks	parkway-beverley	
+ParkwayBeverley	glitterfish	https://beverley.parkwaycinemas.co.uk	parkway-beverley
 ReelCinemaHull	flicks	reel-cinema-hull	
 VueCinemasHull	vue	10065	vue-cinemas-hull
 CannockCinema	flicks	electric-palace-picture-house-cannock	
@@ -65,7 +65,7 @@ OdeonCinemaStokeOnTrent	odeon	430	odeon-cinema-stoke-on-trent
 OdeonCinemaTamworth	odeon	930	odeon-cinema-tamworth
 OdeonLuxeStafford	odeon	857	odeon-luxe-stafford
 RedCarpetBartonMarina	flicks	red-carpet-barton-under-needwood	
-TheLightWalsall	flicks	the-light-cinemas-walsall	
+TheLightWalsall	glitterfish	https://walsall.thelight.co.uk	the-light-cinemas-walsall
 VueCinemasNewcastleUnderLyme	vue	10053	vue-cinemas-newcastle-under-lyme
 CineworldLlandudno	cineworld	x06xe-cineworld-cinema-llandudno	cineworld-llandudno
 MerlinScalaPrestatyn	admitOneSchedule	https://prestatyn.merlincinemas.co.uk/	scala-prestatyn
@@ -229,7 +229,7 @@ TorchTheatreMilfordHaven	flicks	torch-theatre-milford-haven
 VueCinemasCarmarthen	vue	10075	vue-cinemas-carmarthen
 ArcCinemaRotherham	admitOnePanels	https://rotherham.arccinema.co.uk/	arc-cinema-rotherham
 CineworldBarnsley	cineworld	g01hn-cineworld-cinema-barnsley	cineworld-barnsley
-ParkwayBarnsley	flicks	parkway-barnsley	
+ParkwayBarnsley	admitOnePanels	https://barnsley.parkwaycinemas.co.uk/	parkway-barnsley
 SavoyDoncaster	savoy	https://savoydoncaster.uk/SavoyDoncaster.dll/	savoy-doncaster
 VueCinemasDoncaster	vue	10041	vue-cinemas-doncaster
 ArtsCinemaJohnClareTheatrePeterborough	flicks	arts-cinema-john-clare-theatre-peterborough	
@@ -243,8 +243,8 @@ KeyTheatrePeterborough	flicks	key-theatre-peterborough
 LuxeWisbech	flicks	luxe-wisbech	
 OdeonLuxePeterborough	odeon	998	odeon-luxe-peterborough
 ShowcaseDeLuxPeterborough	showcase	X06JO	cinema-de-lux-peterborough
-TheLightCambridge	flicks	the-light-cinemas-cambridge	
-TheLightWisbech	flicks	the-light-cinemas-wisbech	
+TheLightCambridge	glitterfish	https://cambridge.thelight.co.uk	the-light-cinemas-cambridge
+TheLightWisbech	glitterfish	https://wisbech.thelight.co.uk	the-light-cinemas-wisbech
 ARCStocktonOnTees	spektrix	arcstockton	arc-stockton-on-tees
 CineworldDaltonParkMurtonCounty	cineworld	x0x9f-cineworld-cinema-dalton-park	cineworld-murton-county
 EmpireTheatreConsett	spektrix	galadurham|Consett Empire	empire-cinema-consett-county
@@ -278,7 +278,7 @@ ShowcaseDeLuxBluewater	showcase	X06JR	showcase-cinema-de-lux-dartford
 SilverScreenFolkestone	savoyBoxOffice	https://silverscreenfolkestone.savoysystems.co.uk/SilverScreenFolkestone.dll/	silver-screen-folkestone
 StagSevenoaks	flicks	stag-sevenoaks	
 TheAshfordCinemaFormerlyPicturehouse	flicks	picturehouse-ashford	
-TheLightSittingbourne	flicks	the-light-cinemas-sittingbourne	
+TheLightSittingbourne	glitterfish	https://sittingbourne.thelight.co.uk	the-light-cinemas-sittingbourne
 TheWoodvilleGravesend	flicks	the-woodville-gravesend	
 VueCinemasThanetWestwoodCross	vue	10063	vue-cinemas-westwood-cross-thanet
 ActOneActon	savoy	https://actonecinema.co.uk/ActOneCinema.dll/	act-one-acton
@@ -393,7 +393,7 @@ TheCinemaAtSelfridges	flicks	the-cinema-at-selfridges
 TheCinemaInThePowerStation	flicks	the-cinema-in-the-power-station	
 TheGardenCinema	savoyBoxOffice	https://bookings.thegardencinema.co.uk/TheGardenCinema.dll/	the-garden-cinema
 TheGatePicturehouseLondon	picturehouse	016	the-gate-picturehouse-london
-TheLightCinemasAddlestone	flicks	the-light-cinemas-addlestone	
+TheLightCinemasAddlestone	glitterfish	https://addlestone.thelight.co.uk	the-light-cinemas-addlestone
 TheNickelLondon	flicks	the-nickel-london	
 TheRitzyPicturehouseBrixton	picturehouse	004	the-ritzy-picturehouse-brixton
 VueCinemasBromley	vue	10093	vue-cinemas-bromley
@@ -426,7 +426,7 @@ CineworldSheffield	cineworld	x079y-cineworld-cinema-sheffield	cineworld-sheffiel
 OdeonLuxeSheffield	odeon	209	odeon-luxe-sheffield
 ParamountPenistone	flicks	paramount-penistone	
 ShowroomSheffield	flicks	showroom-sheffield	
-TheLightSheffield	flicks	the-light-cinemas-sheffield	
+TheLightSheffield	glitterfish	https://sheffield.thelight.co.uk	the-light-cinemas-sheffield
 VueCinemasSheffield	vue	10042	vue-cinemas-sheffield
 IMCCinemaBallymena	flicks	imc-cinema-ballymena	
 MovieHouseGlengormley	admitOnePanels	https://moviehouse.co.uk/glengormley/whatson	movie-house-glengormley
@@ -445,7 +445,7 @@ OrionDereham	flicks	orion-dereham
 PalaceCinemaGorlestonOnSea	savoyBoxOffice	https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/	palace-cinema-gorleston-on-sea
 CinemaCityPicturehouseNorwich	picturehouse	001	cinema-city-picturehouse-norwich
 RegalMovieplexCromer	flicks	regal-movieplex-cromer	
-TheLightThetford	flicks	the-light-cinemas-thetford	
+TheLightThetford	glitterfish	https://thetford.thelight.co.uk	the-light-cinemas-thetford
 VueCinemasNorwich	vue	10014	vue-cinemas-norwich
 CineworldBrighton	cineworld	x079b-cineworld-cinema-brighton	cineworld-brighton
 CineworldEastbourne	cineworld	x129j-cineworld-cinema-eastbourne-at-the-beacon	cineworld-eastbourne
@@ -533,7 +533,7 @@ ReelCinemasBurnley	flicks	reel-cinema-burnley
 RegentBlackpool	flicks	regent-blackpool	
 TheDukesLancaster	spektrix	dukeslancaster	the-dukes-lancaster
 TheIslandLythamStAnnes	flicks	island-cinemas-lytham-st-annes	
-TheLightBolton	flicks	the-light-cinemas-bolton	
+TheLightBolton	glitterfish	https://bolton.thelight.co.uk	the-light-cinemas-bolton
 VueCinemasAccrington	vue	10051	vue-cinemas-accrington
 VueCinemasBlackburn	vue	10007	vue-cinemas-blackburn
 VueCinemasBolton	vue	10040	vue-cinemas-bolton
@@ -669,7 +669,7 @@ PlazaStockport	flicks	plaza-stockport
 ReelCinemaRochdale	flicks	reel-cinema-rochdale	
 RegentMarple	savoy	https://regentmarple.co.uk/RegentCinemaMarple.dll/	regent-marple
 SavoyHeatonMoor	flicks	savoy-heaton-moor	
-TheLightCinemasStockport	flicks	the-light-cinemas-stockport	
+TheLightCinemasStockport	glitterfish	https://stockport.thelight.co.uk	the-light-cinemas-stockport
 VueCinemasManchesterPrintworks	vue	10091	vue-cinemas-manchester-printworks
 VueCinemasManchesterQuayside	vue	10057	vue-cinemas-manchester-quayside
 CineworldHighWycombe	cineworld	x08c8-cineworld-cinema-high-wycombe	cineworld-high
@@ -698,7 +698,7 @@ PlazaSkipton	flicks	plaza-skipton
 ReelCinemaWakefield	flicks	reel-cinema-wakefield	
 RexElland	flicks	rex-elland	
 ShowcaseDeLuxLeeds	showcase	X06JK	showcase-cinema-leeds
-TheLightBradford	flicks	the-light-cinemas-bradford	
+TheLightBradford	glitterfish	https://bradford.thelight.co.uk	the-light-cinemas-bradford
 VueCinemasCastleford	vue	20002	cineworld-castleford
 VueCinemasHalifax	vue	10076	vue-cinemas-halifax
 VueCinemasLeedsKirkstallRoad	vue	10037	vue-cinemas-leeds-kirkstall-road
@@ -762,7 +762,7 @@ PicturehouseAtFACTLiverpool	picturehouse	013	picturehouse-at-fact-liverpool
 PlazaCommunityCinemaLiverpool	savoy	https://plazacinema.org.uk/PlazaCinemaLiverpool.dll/	plaza-crosby
 ShowcaseDeLuxLiverpool	showcase	X06JU	showcase-de-lux-liverpool
 SouthportBijouCinema	flicks	bijou-southport	
-TheLightNewBrighton	flicks	the-light-cinemas-new-brighton	
+TheLightNewBrighton	glitterfish	https://newbrighton.thelight.co.uk	the-light-cinemas-new-brighton
 VueCinemasBirkenhead	vue	10055	vue-cinemas-birkenhead
 VueCinemasSouthport	vue	10004	vue-cinemas-southport
 WooltonPictureHouse	flicks	woolton-picture-house	
@@ -786,7 +786,7 @@ CornExchangeCinemaWallingford	flicks	corn-exchange-cinema-wallingford
 CurzonCinemaOxford	flicks	curzon-cinema-oxford	
 PhoenixPicturehouseOxford	picturehouse	014	phoenix-picturehouse-oxford
 RegalPicturehouseHenley	picturehouse	011	regal-picturehouse-henley
-TheLightBanbury	flicks	the-light-cinemas-banbury	
+TheLightBanbury	glitterfish	https://banbury.thelight.co.uk	the-light-cinemas-banbury
 TheLivingRoomCinemaChippingNorton	flicks	the-living-room-cinema-chipping-norton	
 TheOxfordCinemaCafe	flicks	cinema-oxford	
 UltimatePicturePalaceOxford	flicks	ultimate-picture-palace-oxford	
@@ -810,7 +810,7 @@ EverymanCinemaReigate	everyman	X070X	everyman-cinema-reigate
 HaslemereHallCinema	flicks	haslemere-hall-cinema	
 OdeonCinemaGuildford	odeon	510	odeon-cinema-guildford
 ReelCinemasFarnham	flicks	reel-cinemas-farnham	
-TheLightRedhill	flicks	the-light-redhill	
+TheLightRedhill	glitterfish	https://redhill.thelight.co.uk	the-light-redhill
 VueCinemasCamberley	vue	10068	vue-cinemas-camberley
 VueCinemasFarnborough	vue	10089	vue-cinemas-farnborough
 CineworldRugby	cineworld	x06xi-cineworld-cinema-rugby	cineworld-rugby

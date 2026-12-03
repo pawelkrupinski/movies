@@ -29,6 +29,7 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val rotherham = client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham").fetch()
   private val blackpool = client("https://blackpool.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaBlackpool").fetch()
   private val coleraine = client("https://moviehouse.co.uk/coleraine/whatson", AdmitOneLayout.Panels, "MovieHouseColeraine").fetch()
+  private val barnsley  = client("https://barnsley.parkwaycinemas.co.uk/", AdmitOneLayout.Panels, "ParkwayBarnsley").fetch()
   private val prestatyn = client("https://prestatyn.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "MerlinScalaPrestatyn").fetch()
 
   "the panels layout (Arc)" should "read every kept day's panel: each film with its times, booking links and day" in {
@@ -67,6 +68,14 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     coleraine.flatMap(_.showtimes).flatMap(_.format) should contain("Subtitled")
   }
 
+  "the panels layout (Parkway Barnsley)" should "map each panel to the day its tab's label prints: Today, Tomorrow, then 'Sat 05 Dec'" in {
+    val days = barnsley.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+    days.take(3) shouldBe Seq(today, today.plusDays(1), LocalDate.of(2026, 12, 5))
+    days.last shouldBe LocalDate.of(2027, 7, 17)   // the far tab "Sat 17 Jul" is read like the near ones
+    barnsley.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://barnsleyparkway.admit-one.eu/tickets/?perfCode=")
+    barnsley.flatMap(_.showtimes).map(_.bookingUrl.value).distinct.size shouldBe barnsley.flatMap(_.showtimes).size
+  }
+
   "the full-schedule layout (Merlin)" should "read each film's rows from the full frame, not the per-day frames' repeat" in {
     prestatyn.map(_.movie.title) should contain("Hexed")
     val hexed = prestatyn.find(_.movie.title == "Hexed").value
@@ -85,6 +94,8 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     AdmitOneScheduleParser.dayOf("Monday 1st February", today) shouldBe Some(LocalDate.of(2027, 2, 1))
     AdmitOneScheduleParser.dayOf("Tuesday 1st February", today) shouldBe None   // 2027's 1 February is a Monday
     AdmitOneScheduleParser.dayOf("Thursday 14th January 2027", today) shouldBe Some(LocalDate.of(2027, 1, 14))
+    AdmitOneScheduleParser.dayOf("Sat 05 Dec", today) shouldBe Some(LocalDate.of(2026, 12, 5))   // Parkway Barnsley's tabs: abbreviated, no ordinal
+    AdmitOneScheduleParser.dayOf("Sat 17 Jul", today) shouldBe Some(LocalDate.of(2027, 7, 17))
   }
 
   "every layout" should "drop the days before today, and a page past the horizon" in {

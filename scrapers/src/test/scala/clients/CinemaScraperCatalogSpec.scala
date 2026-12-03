@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, QuadDerbyClient, SavoyClient, SpektrixClient, TicketsolveClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, QuadDerbyClient, SavoyClient, SpektrixClient, TicketsolveClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -349,34 +349,50 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   // flicks.co.uk is RETIRED as a UK source (the owner, 2026-12-03, Record scrape fixtures #226/#227: "retire flicks
   // but keep the cinemas data"): from 2026-12-02 it 403'd every page, directly and through the residential proxy. A
-  // venue it alone sourced (Parkway Cleethorpes, a flicks-primary independent) stays wired, awaiting a source:
+  // venue it alone sourced (IMC Newtownards, a flicks-primary independent) stays wired, awaiting a source:
   // its scrape fails at once asking nothing, and the worker never schedules it, while its films' pages are still read
   // for the listings it holds. No own-site UK venue falls back to Flicks.
   it should "keep every Flicks-only UK venue wired but unscraped, awaiting its own source" in {
     val asked = new java.util.concurrent.atomic.AtomicInteger
     val c = catalog(flicks = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); "<html></html>" }))
-    val arc = c.all.find(_.cinema == UkRoster("ParkwayCleethorpes")).value
+    val arc = c.all.find(_.cinema == UkRoster("IMCNewtownardsMovieland")).value
     arc.awaitingSource shouldBe true
     the [services.cinemas.common.SourceRetired] thrownBy arc.fetch() should have message
       "flicks.co.uk retired: it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03); awaiting this venue's own-site scraper"
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 338
+    retired should have size 320
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
   }
 
-  // Nineteen of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
-  // (`<town>.arccinema.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`) and Movie House
+  // Seventeen of those venues run on the Glitterfish cinema-site platform and read their own site: The Light Cinemas
+  // (`<town>.thelight.co.uk`) and Parkway Cinemas (`<town>.parkwaycinemas.co.uk`), each one miniguide script for the
+  // whole programme (`GlitterfishGuideClientSpec`).
+  it should "read the Light and Parkway venues off their own miniguide scripts, no longer awaiting a source" in {
+    val guides = catalog().all.collect { case client: GlitterfishGuideClient => client }
+    guides should have size 17
+    guides.foreach(_.awaitingSource shouldBe false)
+    guides.map(_.guideUrl).distinct should have size 17
+    guides.flatMap(_.scrapeHosts).toSet shouldBe
+      Seq("walsall", "cambridge", "wisbech", "sittingbourne", "addlestone", "sheffield", "thetford", "bolton", "stockport",
+        "bradford", "newbrighton", "banbury", "redhill").map(_ + ".thelight.co.uk").toSet ++
+      Seq("louth", "cleethorpes", "workington", "beverley").map(_ + ".parkwaycinemas.co.uk")
+    guides.find(_.cinema == UkRoster("ParkwayCinemaLouth")).value.guideUrl shouldBe
+      "https://louth.parkwaycinemas.co.uk/resource/services/miniguide/data.ashx"
+  }
+
+  // Twenty of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
+  // (`<town>.arccinema.co.uk`), Parkway Barnsley (`barnsley.parkwaycinemas.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`) and Movie House
   // (`moviehouse.co.uk/<town>/whatson`), each one page for the whole programme (`AdmitOneClientSpec`).
-  it should "read the Arc, Merlin and Movie House venues off their own Admit One pages, no longer awaiting a source" in {
+  it should "read the Arc, Parkway Barnsley, Merlin and Movie House venues off their own Admit One pages, no longer awaiting a source" in {
     val admitOne = catalog().all.collect { case client: AdmitOneClient => client }
-    admitOne should have size 19
+    admitOne should have size 20
     admitOne.foreach(_.awaitingSource shouldBe false)
-    admitOne.map(_.url).distinct should have size 19
-    admitOne.flatMap(_.scrapeHosts).toSet shouldBe Set("moviehouse.co.uk") ++
+    admitOne.map(_.url).distinct should have size 20
+    admitOne.flatMap(_.scrapeHosts).toSet shouldBe Set("moviehouse.co.uk", "barnsley.parkwaycinemas.co.uk") ++
       Seq("rotherham", "greatyarmouth", "blackpool", "preston", "daventry", "hucknall", "beeston", "peterhead").map(_ + ".arccinema.co.uk") ++
       Seq("prestatyn", "wellington", "thurso", "bodmin", "redruth", "penzance", "coleford").map(_ + ".merlincinemas.co.uk")
     admitOne.find(_.cinema == UkRoster("MovieHouseCitySideBelfast")).value.url shouldBe "https://moviehouse.co.uk/cityside-belfast/whatson"

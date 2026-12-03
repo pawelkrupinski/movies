@@ -16,8 +16,8 @@
    {"object": "KinemaInTheWoods", "displayName": "Kinema in the Woods", "pillName": "Kinema in the Woods", "flicks": "kinema-in-the-woods-woodhall-spa"},
    {"object": "LoewenCinema", "displayName": "Loewen Cinema", "pillName": "Loewen", "flicks": "loewen-mablethorpe", "primary": ["savoy", "https://loewencinema.com/LoewenCinema.dll/"]},
    {"object": "OdeonCinemaLincoln", "displayName": "Odeon Cinema Lincoln", "pillName": "Odeon Lincoln", "flicks": "odeon-cinema-lincoln", "primary": ["odeon", "568"]},
-   {"object": "ParkwayCinemaLouth", "displayName": "Parkway Cinema Louth", "pillName": "Parkway Louth", "flicks": "playhouse-louth"},
-   {"object": "ParkwayCleethorpes", "displayName": "Parkway Cleethorpes", "pillName": "Parkway Cleethorpes", "flicks": "parkway-cleethorpes"},
+   {"object": "ParkwayCinemaLouth", "displayName": "Parkway Cinema Louth", "pillName": "Parkway Louth", "flicks": "playhouse-louth", "primary": ["glitterfish", "https://louth.parkwaycinemas.co.uk"]},
+   {"object": "ParkwayCleethorpes", "displayName": "Parkway Cleethorpes", "pillName": "Parkway Cleethorpes", "flicks": "parkway-cleethorpes", "primary": ["glitterfish", "https://cleethorpes.parkwaycinemas.co.uk"]},
    {"object": "SavoyBoston", "displayName": "Savoy Boston", "pillName": "Savoy Boston", "flicks": "savoy-boston", "primary": ["savoy", "https://savoyboston.co.uk/SavoyBoston.dll/"]},
    {"object": "SavoyGrantham", "displayName": "Savoy Grantham", "pillName": "Savoy Grantham", "flicks": "savoy-grantham", "primary": ["savoy", "https://savoygrantham.co.uk/SavoyGrantham.dll/"]},
    {"object": "SleafordPlayhouse", "displayName": "Sleaford Playhouse", "pillName": "Sleaford Playhouse", "flicks": "sleaford-playhouse"},
@@ -36,7 +36,7 @@
    {"object": "GaietyCinemaWhitehaven", "displayName": "Gaiety Cinema Whitehaven", "pillName": "Gaiety Whitehaven", "flicks": "gaiety-cinema-whitehaven"},
    {"object": "KeswickAlhambra", "displayName": "Keswick Alhambra", "pillName": "Keswick Alhambra", "flicks": "alhambra-keswick", "primary": ["savoy", "https://keswickalhambra.co.uk/KeswickAlhambra.dll/"]},
    {"object": "LonsdaleAlhambraPenrith", "displayName": "Lonsdale Alhambra Penrith", "pillName": "Lonsdale Alhambra Penrith", "flicks": "lonsdale-alhambra-penrith", "primary": ["savoy", "https://penrithcinema.co.uk/LonsdalePenrith.dll/"]},
-   {"object": "ParkwayWorkington", "displayName": "Parkway Workington", "pillName": "Parkway Workington", "flicks": "plaza-workington"},
+   {"object": "ParkwayWorkington", "displayName": "Parkway Workington", "pillName": "Parkway Workington", "flicks": "plaza-workington", "primary": ["glitterfish", "https://workington.parkwaycinemas.co.uk"]},
    {"object": "ReelCinemaMorecambe", "displayName": "Reel Cinema Morecambe", "pillName": "Reel Morecambe", "flicks": "reel-cinema-morecambe"},
    {"object": "RoxyUlverston", "displayName": "Roxy Ulverston", "pillName": "Roxy Ulverston", "flicks": "roxy-ulverston"},
    {"object": "RoyaltyBownessOnWindemere", "displayName": "Royalty Bowness-on-Windemere", "pillName": "Royalty Bowness-on-Windemere", "flicks": "royalty-bowness-on-windemere"},
@@ -63,7 +63,7 @@
    {"object": "ForumBridlington", "displayName": "Forum Bridlington", "pillName": "Forum Bridlington", "flicks": "forum-bridlington"},
    {"object": "OdeonLuxeHull", "displayName": "Odeon Luxe Hull", "pillName": "Odeon Luxe Hull", "flicks": "odeon-luxe-hull", "primary": ["odeon", "440"]},
    {"object": "PalaceCinemaMalton", "displayName": "Palace Cinema Malton", "pillName": "Palace Malton", "flicks": "palace-cinema-malton"},
-   {"object": "ParkwayBeverley", "displayName": "Parkway Beverley", "pillName": "Parkway Beverley", "flicks": "parkway-beverley"},
+   {"object": "ParkwayBeverley", "displayName": "Parkway Beverley", "pillName": "Parkway Beverley", "flicks": "parkway-beverley", "primary": ["glitterfish", "https://beverley.parkwaycinemas.co.uk"]},
    {"object": "ReelCinemaHull", "displayName": "Reel Cinema Hull", "pillName": "Reel Hull", "flicks": "reel-cinema-hull"},
    {"object": "VueCinemasHull", "displayName": "Vue Cinemas Hull", "pillName": "Vue Hull", "flicks": "vue-cinemas-hull", "primary": ["vue", "10065"]}
   ]},
@@ -80,7 +80,7 @@
    {"object": "OdeonCinemaTamworth", "displayName": "Odeon Cinema Tamworth", "pillName": "Odeon Tamworth", "flicks": "odeon-cinema-tamworth", "primary": ["odeon", "930"]},
    {"object": "OdeonLuxeStafford", "displayName": "Odeon Luxe Stafford", "pillName": "Odeon Luxe Stafford", "flicks": "odeon-luxe-stafford", "primary": ["odeon", "857"]},
    {"object": "RedCarpetBartonMarina", "displayName": "Red Carpet Barton Marina", "pillName": "Red Carpet Barton Marina", "flicks": "red-carpet-barton-under-needwood"},
-   {"object": "TheLightWalsall", "displayName": "The Light Walsall", "pillName": "The Light Walsall", "flicks": "the-light-cinemas-walsall"},
+   {"object": "TheLightWalsall", "displayName": "The Light Walsall", "pillName": "The Light Walsall", "flicks": "the-light-cinemas-walsall", "primary": ["glitterfish", "https://walsall.thelight.co.uk"]},
    {"object": "VueCinemasNewcastleUnderLyme", "displayName": "Vue Cinemas Newcastle-under-Lyme", "pillName": "Vue Newcastle-under-Lyme", "flicks": "vue-cinemas-newcastle-under-lyme", "primary": ["vue", "10053"]}
   ]},
   {"group": "clwyd", "venues": [
@@ -288,7 +288,7 @@
   {"group": "south-yorkshire", "venues": [
    {"object": "ArcCinemaRotherham", "displayName": "Arc Cinema Rotherham", "pillName": "Arc Rotherham", "flicks": "arc-cinema-rotherham", "primary": ["admitOnePanels", "https://rotherham.arccinema.co.uk/"]},
    {"object": "CineworldBarnsley", "displayName": "Cineworld Barnsley", "pillName": "Cineworld Barnsley", "flicks": "cineworld-barnsley", "primary": ["cineworld", "g01hn-cineworld-cinema-barnsley"]},
-   {"object": "ParkwayBarnsley", "displayName": "Parkway Barnsley", "pillName": "Parkway Barnsley", "flicks": "parkway-barnsley"},
+   {"object": "ParkwayBarnsley", "displayName": "Parkway Barnsley", "pillName": "Parkway Barnsley", "flicks": "parkway-barnsley", "primary": ["admitOnePanels", "https://barnsley.parkwaycinemas.co.uk/"]},
    {"object": "SavoyDoncaster", "displayName": "Savoy Doncaster", "pillName": "Savoy Doncaster", "flicks": "savoy-doncaster", "primary": ["savoy", "https://savoydoncaster.uk/SavoyDoncaster.dll/"]},
    {"object": "VueCinemasDoncaster", "displayName": "Vue Cinemas Doncaster", "pillName": "Vue Doncaster", "flicks": "vue-cinemas-doncaster", "primary": ["vue", "10041"]}
   ]},
@@ -304,8 +304,8 @@
    {"object": "LuxeWisbech", "displayName": "Luxe Wisbech", "pillName": "Luxe Wisbech", "flicks": "luxe-wisbech"},
    {"object": "OdeonLuxePeterborough", "displayName": "Odeon Luxe Peterborough", "pillName": "Odeon Luxe Peterborough", "flicks": "odeon-luxe-peterborough", "primary": ["odeon", "998"]},
    {"object": "ShowcaseDeLuxPeterborough", "displayName": "Showcase de Lux Peterborough", "pillName": "Showcase de Lux Peterborough", "flicks": "cinema-de-lux-peterborough", "primary": ["showcase", "X06JO"]},
-   {"object": "TheLightCambridge", "displayName": "The Light Cambridge", "pillName": "The Light Cambridge", "flicks": "the-light-cinemas-cambridge"},
-   {"object": "TheLightWisbech", "displayName": "The Light Wisbech", "pillName": "The Light Wisbech", "flicks": "the-light-cinemas-wisbech"}
+   {"object": "TheLightCambridge", "displayName": "The Light Cambridge", "pillName": "The Light Cambridge", "flicks": "the-light-cinemas-cambridge", "primary": ["glitterfish", "https://cambridge.thelight.co.uk"]},
+   {"object": "TheLightWisbech", "displayName": "The Light Wisbech", "pillName": "The Light Wisbech", "flicks": "the-light-cinemas-wisbech", "primary": ["glitterfish", "https://wisbech.thelight.co.uk"]}
   ]},
   {"group": "county-durham", "venues": [
    {"object": "ARCStocktonOnTees", "displayName": "ARC Stockton-on-Tees", "pillName": "ARC Stockton-on-Tees", "flicks": "arc-stockton-on-tees", "primary": ["spektrix", "arcstockton"]},
@@ -345,7 +345,7 @@
    {"object": "SilverScreenFolkestone", "displayName": "Silver Screen Folkestone", "pillName": "Silver Screen Folkestone", "flicks": "silver-screen-folkestone", "primary": ["savoyBoxOffice", "https://silverscreenfolkestone.savoysystems.co.uk/SilverScreenFolkestone.dll/"]},
    {"object": "StagSevenoaks", "displayName": "Stag Sevenoaks", "pillName": "Stag Sevenoaks", "flicks": "stag-sevenoaks"},
    {"object": "TheAshfordCinemaFormerlyPicturehouse", "displayName": "The Ashford Cinema (formerly Picturehouse)", "pillName": "The Ashford (formerly Picturehouse)", "flicks": "picturehouse-ashford"},
-   {"object": "TheLightSittingbourne", "displayName": "The Light Sittingbourne", "pillName": "The Light Sittingbourne", "flicks": "the-light-cinemas-sittingbourne"},
+   {"object": "TheLightSittingbourne", "displayName": "The Light Sittingbourne", "pillName": "The Light Sittingbourne", "flicks": "the-light-cinemas-sittingbourne", "primary": ["glitterfish", "https://sittingbourne.thelight.co.uk"]},
    {"object": "TheWoodvilleGravesend", "displayName": "The Woodville Gravesend", "pillName": "The Woodville Gravesend", "flicks": "the-woodville-gravesend"},
    {"object": "VueCinemasThanetWestwoodCross", "displayName": "Vue Cinemas Thanet Westwood Cross", "pillName": "Vue Thanet Westwood Cross", "flicks": "vue-cinemas-westwood-cross-thanet", "primary": ["vue", "10063"]}
   ]},
@@ -462,7 +462,7 @@
    {"object": "TheCinemaInThePowerStation", "displayName": "The Cinema in the Power Station", "pillName": "The in the Power Station", "flicks": "the-cinema-in-the-power-station"},
    {"object": "TheGardenCinema", "displayName": "The Garden Cinema", "pillName": "The Garden", "flicks": "the-garden-cinema", "primary": ["savoyBoxOffice", "https://bookings.thegardencinema.co.uk/TheGardenCinema.dll/"]},
    {"object": "TheGatePicturehouseLondon", "displayName": "The Gate, Picturehouse London", "pillName": "The Gate, Picturehouse London", "flicks": "the-gate-picturehouse-london", "primary": ["picturehouse", "016"]},
-   {"object": "TheLightCinemasAddlestone", "displayName": "The Light Addlestone", "pillName": "The Light Addlestone", "flicks": "the-light-cinemas-addlestone"},
+   {"object": "TheLightCinemasAddlestone", "displayName": "The Light Addlestone", "pillName": "The Light Addlestone", "flicks": "the-light-cinemas-addlestone", "primary": ["glitterfish", "https://addlestone.thelight.co.uk"]},
    {"object": "TheNickelLondon", "displayName": "The Nickel London", "pillName": "The Nickel London", "flicks": "the-nickel-london"},
    {"object": "TheRitzyPicturehouseBrixton", "displayName": "The Ritzy Picturehouse Brixton", "pillName": "The Ritzy Picturehouse Brixton", "flicks": "the-ritzy-picturehouse-brixton", "primary": ["picturehouse", "004"]},
    {"object": "VueCinemasBromley", "displayName": "Vue Cinemas Bromley", "pillName": "Vue Bromley", "flicks": "vue-cinemas-bromley", "primary": ["vue", "10093"]},
@@ -499,7 +499,7 @@
    {"object": "OdeonLuxeSheffield", "displayName": "Odeon Luxe Sheffield", "pillName": "Odeon Luxe Sheffield", "flicks": "odeon-luxe-sheffield", "primary": ["odeon", "209"]},
    {"object": "ParamountPenistone", "displayName": "Paramount Penistone", "pillName": "Paramount Penistone", "flicks": "paramount-penistone"},
    {"object": "ShowroomSheffield", "displayName": "Showroom Sheffield", "pillName": "Showroom Sheffield", "flicks": "showroom-sheffield"},
-   {"object": "TheLightSheffield", "displayName": "The Light Sheffield", "pillName": "The Light Sheffield", "flicks": "the-light-cinemas-sheffield"},
+   {"object": "TheLightSheffield", "displayName": "The Light Sheffield", "pillName": "The Light Sheffield", "flicks": "the-light-cinemas-sheffield", "primary": ["glitterfish", "https://sheffield.thelight.co.uk"]},
    {"object": "VueCinemasSheffield", "displayName": "Vue Cinemas Sheffield", "pillName": "Vue Sheffield", "flicks": "vue-cinemas-sheffield", "primary": ["vue", "10042"]}
   ]},
   {"group": "antrim", "venues": [
@@ -522,7 +522,7 @@
    {"object": "PalaceCinemaGorlestonOnSea", "displayName": "Palace Cinema Gorleston-on-Sea", "pillName": "Palace Gorleston-on-Sea", "flicks": "palace-cinema-gorleston-on-sea", "primary": ["savoyBoxOffice", "https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/"]},
    {"object": "CinemaCityPicturehouseNorwich", "displayName": "Picturehouse Cinema City Norwich", "pillName": "Picturehouse City Norwich", "flicks": "cinema-city-picturehouse-norwich", "primary": ["picturehouse", "001"]},
    {"object": "RegalMovieplexCromer", "displayName": "Regal Movieplex Cromer", "pillName": "Regal Movieplex Cromer", "flicks": "regal-movieplex-cromer"},
-   {"object": "TheLightThetford", "displayName": "The Light Thetford", "pillName": "The Light Thetford", "flicks": "the-light-cinemas-thetford"},
+   {"object": "TheLightThetford", "displayName": "The Light Thetford", "pillName": "The Light Thetford", "flicks": "the-light-cinemas-thetford", "primary": ["glitterfish", "https://thetford.thelight.co.uk"]},
    {"object": "VueCinemasNorwich", "displayName": "Vue Cinemas Norwich", "pillName": "Vue Norwich", "flicks": "vue-cinemas-norwich", "primary": ["vue", "10014"]}
   ]},
   {"group": "east-sussex", "venues": [
@@ -626,7 +626,7 @@
    {"object": "RegentBlackpool", "displayName": "Regent Blackpool", "pillName": "Regent Blackpool", "flicks": "regent-blackpool"},
    {"object": "TheDukesLancaster", "displayName": "The Dukes Lancaster", "pillName": "The Dukes Lancaster", "flicks": "the-dukes-lancaster", "primary": ["spektrix", "dukeslancaster"]},
    {"object": "TheIslandLythamStAnnes", "displayName": "The Island, Lytham St. Annes", "pillName": "The Island, Lytham St. Annes", "flicks": "island-cinemas-lytham-st-annes"},
-   {"object": "TheLightBolton", "displayName": "The Light Bolton", "pillName": "The Light Bolton", "flicks": "the-light-cinemas-bolton"},
+   {"object": "TheLightBolton", "displayName": "The Light Bolton", "pillName": "The Light Bolton", "flicks": "the-light-cinemas-bolton", "primary": ["glitterfish", "https://bolton.thelight.co.uk"]},
    {"object": "VueCinemasAccrington", "displayName": "Vue Cinemas Accrington", "pillName": "Vue Accrington", "flicks": "vue-cinemas-accrington", "primary": ["vue", "10051"]},
    {"object": "VueCinemasBlackburn", "displayName": "Vue Cinemas Blackburn", "pillName": "Vue Blackburn", "flicks": "vue-cinemas-blackburn", "primary": ["vue", "10007"]},
    {"object": "VueCinemasBolton", "displayName": "Vue Cinemas Bolton", "pillName": "Vue Bolton", "flicks": "vue-cinemas-bolton", "primary": ["vue", "10040"]},
@@ -788,7 +788,7 @@
    {"object": "ReelCinemaRochdale", "displayName": "Reel Cinema Rochdale", "pillName": "Reel Rochdale", "flicks": "reel-cinema-rochdale"},
    {"object": "RegentMarple", "displayName": "Regent Cinema Marple", "pillName": "Regent Marple", "flicks": "regent-marple", "primary": ["savoy", "https://regentmarple.co.uk/RegentCinemaMarple.dll/"]},
    {"object": "SavoyHeatonMoor", "displayName": "Savoy Cinema Heaton Moor", "pillName": "Savoy Heaton Moor", "flicks": "savoy-heaton-moor"},
-   {"object": "TheLightCinemasStockport", "displayName": "The Light Stockport", "pillName": "The Light Stockport", "flicks": "the-light-cinemas-stockport"},
+   {"object": "TheLightCinemasStockport", "displayName": "The Light Stockport", "pillName": "The Light Stockport", "flicks": "the-light-cinemas-stockport", "primary": ["glitterfish", "https://stockport.thelight.co.uk"]},
    {"object": "VueCinemasManchesterPrintworks", "displayName": "Vue Cinemas Manchester Printworks", "pillName": "Vue Manchester Printworks", "flicks": "vue-cinemas-manchester-printworks", "primary": ["vue", "10091"]},
    {"object": "VueCinemasManchesterQuayside", "displayName": "Vue Cinemas Manchester Quayside", "pillName": "Vue Manchester Quayside", "flicks": "vue-cinemas-manchester-quayside", "primary": ["vue", "10057"]}
   ]},
@@ -821,7 +821,7 @@
    {"object": "ReelCinemaWakefield", "displayName": "Reel Cinema Wakefield", "pillName": "Reel Wakefield", "flicks": "reel-cinema-wakefield"},
    {"object": "RexElland", "displayName": "Rex Elland", "pillName": "Rex Elland", "flicks": "rex-elland"},
    {"object": "ShowcaseDeLuxLeeds", "displayName": "Showcase de Lux Leeds", "pillName": "Showcase de Lux Leeds", "flicks": "showcase-cinema-leeds", "primary": ["showcase", "X06JK"]},
-   {"object": "TheLightBradford", "displayName": "The Light Bradford", "pillName": "The Light Bradford", "flicks": "the-light-cinemas-bradford"},
+   {"object": "TheLightBradford", "displayName": "The Light Bradford", "pillName": "The Light Bradford", "flicks": "the-light-cinemas-bradford", "primary": ["glitterfish", "https://bradford.thelight.co.uk"]},
    {"object": "VueCinemasCastleford", "displayName": "Vue Cinemas Castleford", "pillName": "Vue Castleford", "flicks": "cineworld-castleford", "primary": ["vue", "20002"]},
    {"object": "VueCinemasHalifax", "displayName": "Vue Cinemas Halifax", "pillName": "Vue Halifax", "flicks": "vue-cinemas-halifax", "primary": ["vue", "10076"]},
    {"object": "VueCinemasLeedsKirkstallRoad", "displayName": "Vue Cinemas Leeds (Kirkstall Road)", "pillName": "Vue Leeds (Kirkstall Road)", "flicks": "vue-cinemas-leeds-kirkstall-road", "primary": ["vue", "10037"]},
@@ -897,7 +897,7 @@
    {"object": "PlazaCommunityCinemaLiverpool", "displayName": "Plaza Community Cinema Liverpool", "pillName": "Plaza Community Liverpool", "flicks": "plaza-crosby", "primary": ["savoy", "https://plazacinema.org.uk/PlazaCinemaLiverpool.dll/"]},
    {"object": "ShowcaseDeLuxLiverpool", "displayName": "Showcase de Lux Liverpool", "pillName": "Showcase de Lux Liverpool", "flicks": "showcase-de-lux-liverpool", "primary": ["showcase", "X06JU"]},
    {"object": "SouthportBijouCinema", "displayName": "Southport Bijou Cinema", "pillName": "Southport Bijou", "flicks": "bijou-southport"},
-   {"object": "TheLightNewBrighton", "displayName": "The Light New Brighton", "pillName": "The Light New Brighton", "flicks": "the-light-cinemas-new-brighton"},
+   {"object": "TheLightNewBrighton", "displayName": "The Light New Brighton", "pillName": "The Light New Brighton", "flicks": "the-light-cinemas-new-brighton", "primary": ["glitterfish", "https://newbrighton.thelight.co.uk"]},
    {"object": "VueCinemasBirkenhead", "displayName": "Vue Cinemas Birkenhead", "pillName": "Vue Birkenhead", "flicks": "vue-cinemas-birkenhead", "primary": ["vue", "10055"]},
    {"object": "VueCinemasSouthport", "displayName": "Vue Cinemas Southport", "pillName": "Vue Southport", "flicks": "vue-cinemas-southport", "primary": ["vue", "10004"]},
    {"object": "WooltonPictureHouse", "displayName": "Woolton Picture House", "pillName": "Woolton Picture House", "flicks": "woolton-picture-house"}
@@ -927,7 +927,7 @@
    {"object": "CurzonCinemaOxford", "displayName": "Curzon Cinema Oxford", "pillName": "Curzon Oxford", "flicks": "curzon-cinema-oxford"},
    {"object": "PhoenixPicturehouseOxford", "displayName": "Phoenix Picturehouse Oxford", "pillName": "Phoenix Picturehouse Oxford", "flicks": "phoenix-picturehouse-oxford", "primary": ["picturehouse", "014"]},
    {"object": "RegalPicturehouseHenley", "displayName": "Regal Picturehouse Henley", "pillName": "Regal Picturehouse Henley", "flicks": "regal-picturehouse-henley", "primary": ["picturehouse", "011"]},
-   {"object": "TheLightBanbury", "displayName": "The Light Banbury", "pillName": "The Light Banbury", "flicks": "the-light-cinemas-banbury"},
+   {"object": "TheLightBanbury", "displayName": "The Light Banbury", "pillName": "The Light Banbury", "flicks": "the-light-cinemas-banbury", "primary": ["glitterfish", "https://banbury.thelight.co.uk"]},
    {"object": "TheLivingRoomCinemaChippingNorton", "displayName": "The Living Room Cinema Chipping Norton", "pillName": "The Living Room Chipping Norton", "flicks": "the-living-room-cinema-chipping-norton"},
    {"object": "TheOxfordCinemaCafe", "displayName": "The Oxford Cinema & Cafe", "pillName": "The Oxford & Cafe", "flicks": "cinema-oxford"},
    {"object": "UltimatePicturePalaceOxford", "displayName": "Ultimate Picture Palace Oxford", "pillName": "Ultimate Picture Palace Oxford", "flicks": "ultimate-picture-palace-oxford"},
@@ -957,7 +957,7 @@
    {"object": "HaslemereHallCinema", "displayName": "Haslemere Hall Cinema", "pillName": "Haslemere Hall", "flicks": "haslemere-hall-cinema"},
    {"object": "OdeonCinemaGuildford", "displayName": "Odeon Cinema Guildford", "pillName": "Odeon Guildford", "flicks": "odeon-cinema-guildford", "primary": ["odeon", "510"]},
    {"object": "ReelCinemasFarnham", "displayName": "Reel Cinemas Farnham", "pillName": "Reel Farnham", "flicks": "reel-cinemas-farnham"},
-   {"object": "TheLightRedhill", "displayName": "The Light Redhill", "pillName": "The Light Redhill", "flicks": "the-light-redhill"},
+   {"object": "TheLightRedhill", "displayName": "The Light Redhill", "pillName": "The Light Redhill", "flicks": "the-light-redhill", "primary": ["glitterfish", "https://redhill.thelight.co.uk"]},
    {"object": "VueCinemasCamberley", "displayName": "Vue Cinemas Camberley", "pillName": "Vue Camberley", "flicks": "vue-cinemas-camberley", "primary": ["vue", "10068"]},
    {"object": "VueCinemasFarnborough", "displayName": "Vue Cinemas Farnborough", "pillName": "Vue Farnborough", "flicks": "vue-cinemas-farnborough", "primary": ["vue", "10089"]}
   ]},

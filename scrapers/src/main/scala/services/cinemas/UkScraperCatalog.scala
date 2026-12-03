@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -69,8 +69,9 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private def boxOfficeScraper(feed: UkFeed.BoxOffice, cinema: Cinema): CinemaScraper = feed match {
     // An Admit One venue site answers a direct fetch (2026-12-03): its one page is the venue's whole scrape.
     case site: UkFeed.AdmitOne => new AdmitOneClient(http, site.url, site.layout, cinema, () => venueClock.instant)
-    case UkFeed.Savoy(dllBase) => new SavoyClient(http, dllBase, cinema, today = today)
-    case UkFeed.SavoyBoxOffice(dllBase) => new SavoyClient(http, dllBase, cinema, today = today, SavoyClient.BoxOffice)
+    // A Glitterfish site's miniguide script answers a direct fetch (2026-12-03): one script is the venue's whole scrape.
+    case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant)
+    case host: UkFeed.SavoyHost => new SavoyClient(http, host.dllBase, cinema, today = today, host.listing)
     case UkFeed.Spektrix(client, building) => new SpektrixClient(http, client, cinema, today = today, building)
     case UkFeed.Ticketsolve(client) => new TicketsolveClient(http, client, cinema, today = today)
     case UkFeed.QuadDerby => new QuadDerbyClient(http, today = today) // built for Derby QUAD, which it names itself

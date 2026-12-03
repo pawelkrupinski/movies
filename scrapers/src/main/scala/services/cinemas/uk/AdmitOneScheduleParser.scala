@@ -26,11 +26,12 @@ import tools.Whitespace.collapsedSpaces
  * }}}
  *
  * A day heading names no year for the next twelve months ("Thursday 3rd December") and ends in it beyond ("Thursday
- * 14th January 2027"): a year-less heading is the first date from `today` on whose weekday it names.
+ * 14th January 2027"): a year-less heading is the first date from `today` on whose weekday it names. The ordinal
+ * suffix and the full names are optional ("Sat 05 Dec": [[AdmitOnePanelsParser]]'s day tabs of Parkway Barnsley).
  */
 object AdmitOneScheduleParser {
 
-  private val Heading = """(?i)(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)\s+(\p{L}+)(?:\s+(\d{4}))?""".r
+  private val Heading = """(?i)(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\p{L}+)(?:\s+(\d{4}))?""".r
 
   /** The full schedule's films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
@@ -51,13 +52,17 @@ object AdmitOneScheduleParser {
   def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     Heading.findFirstMatchIn(heading).flatMap { m =>
       for {
-        weekday <- Try(DayOfWeek.valueOf(m.group(1).toUpperCase(Locale.ROOT))).toOption
-        month   <- Try(Month.valueOf(m.group(3).toUpperCase(Locale.ROOT))).toOption
+        weekday <- DayOfWeek.values.find(named(_, m.group(1)))
+        month   <- Month.values.find(named(_, m.group(3)))
         day     <- Try(m.group(2).toInt).toOption
         date    <- Option(m.group(4)).fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
                      Try(LocalDate.of(year.toInt, month, day)).toOption) if date.getDayOfWeek == weekday
       } yield date
     }
+
+  /** Whether `word` is the constant's English name, or its first three letters or more ("Sat", "Dec"). */
+  private def named(constant: Enum[?], word: String): Boolean =
+    word.length >= 3 && constant.name.startsWith(word.toUpperCase(Locale.ROOT))
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
     CinemaMovie(

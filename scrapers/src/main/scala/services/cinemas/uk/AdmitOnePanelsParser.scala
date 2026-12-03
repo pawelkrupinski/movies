@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import java.time.{Instant, LocalDate}
+import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
@@ -32,6 +33,8 @@ import tools.Whitespace.collapsedSpaces
 object AdmitOnePanelsParser {
 
   private val Runtime  = """Running time:\s*(\d+)""".r
+  /** A panel index (0, 1 …) is no timestamp: a target is one only past this (1973). */
+  private val Timestamp = 100000000L
   private val Panel    = """panel_?(\d+)""".r
   private val IconAlt  = """(.*?)\s+icon""".r
 
@@ -39,24 +42,33 @@ object AdmitOnePanelsParser {
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
     require(page.selectFirst("div#panels") != null, s"no '#panels' on the Admit One page $url — the template changed")
-    val panelTimestamps = timestamps(page)
+    val tabDays = days(page, today)
     val slots = for {
       panel <- page.select("div.tab-content[id^=panel]").asScala.toSeq
-      day   <- dayOf(panel, panelTimestamps).toSeq if ScrapeHorizon.includes(today)(day)
+      day   <- dayOf(panel, tabDays).toSeq if ScrapeHorizon.includes(today)(day)
       slot  <- slotsOf(panel, day)
     } yield slot
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
   }
 
-  /** Each day tab's target → the timestamp its panel is for: the `value` where the tab has one, else the target. */
-  private def timestamps(page: org.jsoup.nodes.Document): Map[String, String] =
-    page.select("button.tab[data-target]").asScala.map(tab => tab.attr("data-target") -> Some(tab.attr("value")).filter(_.nonEmpty).getOrElse(tab.attr("data-target"))).toMap
+  /** Each day tab's target → its day: the timestamp in the tab's `value` where it has one, else in its target (the
+   *  midnight in the UK), else the date its label prints ("Today", "Tomorrow", "Sat 05 Dec": Parkway Barnsley). */
+  private def days(page: org.jsoup.nodes.Document, today: LocalDate): Map[String, LocalDate] =
+    page.select("button.tab[data-target]").asScala.flatMap(tab => dayOfTab(tab, today).map(tab.attr("data-target") -> _)).toMap
 
-  private def dayOf(panel: Element, timestamps: Map[String, String]): Option[LocalDate] =
-    Panel.findFirstMatchIn(panel.id).flatMap { m =>
-      Try(timestamps.getOrElse(m.group(1), m.group(1)).toLong).toOption
-        .map(seconds => LocalDate.ofInstant(Instant.ofEpochSecond(seconds), TimeZones.UnitedKingdom))
-    }
+  private def dayOfTab(tab: Element, today: LocalDate): Option[LocalDate] =
+    Seq(tab.attr("value"), tab.attr("data-target")).flatMap(_.toLongOption).find(_ > Timestamp).map(timestampDay)
+      .orElse(tab.text.trim.toLowerCase(Locale.ROOT) match {
+        case "today"    => Some(today)
+        case "tomorrow" => Some(today.plusDays(1))
+        case label      => AdmitOneScheduleParser.dayOf(label, today)
+      })
+
+  /** A panel's day: its tab's, else the timestamp its id names (a panel with no tab). */
+  private def dayOf(panel: Element, tabDays: Map[String, LocalDate]): Option[LocalDate] =
+    Panel.findFirstMatchIn(panel.id).flatMap(m => tabDays.get(m.group(1)).orElse(m.group(1).toLongOption.map(timestampDay)))
+
+  private def timestampDay(seconds: Long): LocalDate = LocalDate.ofInstant(Instant.ofEpochSecond(seconds), TimeZones.UnitedKingdom)
 
   private def slotsOf(panel: Element, day: LocalDate): Seq[AdmitOneSlot] =
     for {
