@@ -62,6 +62,7 @@ class SplitCreditTest(unittest.TestCase):
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "w", encoding="utf-8") as f:
                 f.write(text)
+        self.git.text("add", "-A")  # the measure reads tracked files only
         done = self.design("update")  # a rise is recorded too, said and exit 1 (baseline_ratchet.say_rises)
         self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
         self.assertEqual(done.returncode == 1, "RISES RECORDED" in done.stderr, done.stdout + done.stderr)
