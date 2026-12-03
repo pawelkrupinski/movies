@@ -269,6 +269,5 @@ clock-reads	worker/src/main/scala/services/tmdb/HostRecovery.scala:HostRecovery.
 clock-reads	worker/src/main/scala/services/tmdb/TmdbStoreSweep.scala:TmdbStoreSweep.sweep	2
 clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	4
-repeat-reads	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	4
 repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5
 repeat-reads	web/src/main/scala/controllers/ReviewReads.scala:ReviewReads.cards	5

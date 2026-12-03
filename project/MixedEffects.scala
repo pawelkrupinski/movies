@@ -83,9 +83,10 @@ object MixedEffects {
   final case class Source(path: String, classes: Seq[ClassReferences.Compiled])
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
-   *  call itself, or `<production method> -> ... -> <IO call>`. */
-  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false, task: String = "") {
-    def row: String = s"$path\t$line\t$method\t$reaches\t$entry\t${if (stamping) "stamping" else ""}\t$task"
+   *  call itself, or `<production method> -> ... -> <IO call>`. `operands`: what the call in `method` itself reads as its receiver
+   *  and arguments (ClassReferences.Operands; empty when none is resolved). */
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false, task: String = "", operands: String = "") {
+    def row: String = s"$path\t$line\t$method\t$reaches\t$entry\t${if (stamping) "stamping" else ""}\t$task\t$operands"
   }
 
   /** How a site relates to a TASK handed to a scheduler or executor (a `Runnable` or `Callable` lambda): `body` when its
@@ -316,7 +317,8 @@ object MixedEffects {
       reaches <- how(c.name, m, call)
           entry = entryOf(reaches, skipped)
     } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entry, stamping = skipped(topOf(entry.takeWhile(_ != '#'))) && reachesOther.contains(entry),
-      task = taskOf(s"${c.name}#${m.name}", reaches.split(" -> ").toSeq.map(_.stripSuffix("()")).init, index.taskBodies))
+      task = taskOf(s"${c.name}#${m.name}", reaches.split(" -> ").toSeq.map(_.stripSuffix("()")).init, index.taskBodies),
+      operands = m.operands.getOrElse((call, line), ""))
     // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
     found.groupBy(s => (s.path, s.line, calledName(s.reaches))).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line, s.reaches))
   }

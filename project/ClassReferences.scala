@@ -45,9 +45,12 @@ object ClassReferences {
    *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
    *  project/MixedEffects.scala places in the source's methods. `tasks`: the lambda methods its body builds as a `java.lang.Runnable`
    *  or `java.util.concurrent.Callable` (what a scheduler or executor is handed), by name. `thunks`: the lambda methods its body builds as a
-   *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated. */
+   *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated.
+   *  `operands`: for a call of `sites` (its `(owner#name, line)`), what its receiver and arguments read, [[Operands]]'s text
+   *  (absent when nothing is resolved). */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
-                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil, tasks: Seq[String] = Nil) {
+                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil, tasks: Seq[String] = Nil,
+                          operands: Map[(String, Int), String] = Map.empty) {
     /** The first and last source line its body is on (0 and 0 without a line table). */
     def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
   }
@@ -75,7 +78,7 @@ object ClassReferences {
       tag match {
         case 1 => utf8(i) = in.readUTF()
         case 7 | 8 | 16 | 19 | 20 => first(i) = in.readUnsignedShort()
-        case 3 | 4 => in.readInt()
+        case 3 | 4 => first(i) = in.readInt()
         case 5 | 6 => in.readLong(); i += 1
         case 9 | 10 | 11 | 12 | 17 | 18 => first(i) = in.readUnsignedShort(); second(i) = in.readUnsignedShort()
         case 15 => in.readUnsignedByte(); first(i) = in.readUnsignedShort()
@@ -101,6 +104,10 @@ object ClassReferences {
     // the instruction being read (its code offset), each call's offset, and the line table's (offset, line) entries
     var pc = 0
     val callOffsets = scala.collection.mutable.ArrayBuffer.empty[(String, Int)]
+    val starts = scala.collection.mutable.ArrayBuffer.empty[Int]
+    // the method's LocalVariableTable: (slot, first offset, offset past the last, name)
+    val localNames = scala.collection.mutable.ArrayBuffer.empty[(Int, Int, Int, String)]
+    var operandsAt: Map[Int, String] = Map.empty
     val lineTable = scala.collection.mutable.ArrayBuffer.empty[(Int, Int)]
     def use(name: String): Unit = { uses += name; if (methodUses != null) methodUses += name }
     def call(name: String): Unit = { calls += name; if (methodCalls != null) { methodCalls += name; callOffsets += (name -> pc) } }
@@ -134,6 +141,15 @@ object ClassReferences {
         constant(second(index))
       case _ => ()
     }
+    // what a constant-pool entry reads as an operand (a string, an int or a class; "?" for any other), and an invoke's callee
+    def constantText(index: Int): String = tags(index) match {
+      case 8 => "\"" + Operands.clean(utf8(first(index)))
+      case 3 => "#" + first(index)
+      case 7 => "class " + className(index)
+      case _ => "?"
+    }
+    def invoked(index: Int): (String, String) = (className(first(index)) + "#" + memberName(index), utf8(second(second(index))))
+    def fieldNamed(index: Int): String = className(first(index)) + "." + memberName(index)
     def skip(n: Int): Unit = in.readFully(new Array[Byte](n))
     def attributes(code: Boolean): Unit = {
       val n: Int = in.readUnsignedShort()
@@ -154,7 +170,12 @@ object ClassReferences {
             (0 until in.readUnsignedShort()).foreach { _ => val from: Int = in.readUnsignedShort(); lineTable += (from -> in.readUnsignedShort()) }
           case "LocalVariableTable" | "LocalVariableTypeTable" if code =>
             val entries: Int = in.readUnsignedShort()
-            (0 until entries).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); signature(in.readUnsignedShort()); in.readUnsignedShort() }
+            (0 until entries).foreach { _ =>
+              val from: Int = in.readUnsignedShort(); val length: Int = in.readUnsignedShort(); val named: Int = in.readUnsignedShort()
+              signature(in.readUnsignedShort())
+              val slot: Int = in.readUnsignedShort()
+              if (name == "LocalVariableTable") localNames += ((slot, from, from + length, utf8(named)))
+            }
           case _ => skip(length)
         }
       }
@@ -164,10 +185,13 @@ object ClassReferences {
       val code = new Array[Byte](in.readInt())
       in.readFully(code)
       methodSize = code.length
-      instructions(code, at => pc = at, constant, written, () => methodBranches += 1)
+      starts.clear(); localNames.clear()
+      instructions(code, at => { pc = at; starts += at }, constant, written, () => methodBranches += 1)
       val handlers: Int = in.readUnsignedShort()
       (0 until handlers).foreach { _ => in.readUnsignedShort(); in.readUnsignedShort(); in.readUnsignedShort(); classEntry(in.readUnsignedShort()) }
       attributes(code = true)
+      operandsAt = Operands.of(code, starts.toSeq, constantText, invoked, fieldNamed,
+        (slot, at) => localNames.collectFirst { case (s, from, to, name) if s == slot && from <= at && at < to => name })
     }
     val access: Int = in.readUnsignedShort()
     val self: Int = in.readUnsignedShort()
@@ -205,7 +229,7 @@ object ClassReferences {
       signature(descriptor); attributes(code = false)
       muted = false
       val method = Method(name, utf8(descriptor), (flags & 0x0002) != 0, methodUses.toSet.map((u: String) => u.replace('/', '.')), methodCalls.toSet,
-        flags, methodBranches, methodSize, lineOf(callOffsets.toSeq, lineTable.toSeq))
+        flags, methodBranches, methodSize, lineOf(callOffsets.toSeq, lineTable.toSeq), operands = operandsOf(callOffsets.toSeq, lineTable.toSeq, operandsAt))
       methodUses = null; methodCalls = null
       method
     }
@@ -226,6 +250,15 @@ object ClassReferences {
   private def lineOf(calls: Seq[(String, Int)], table: Seq[(Int, Int)]): Seq[(String, Int)] = {
     val sorted = table.sortBy(_._1)
     calls.map { case (call, offset) => call -> sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0) }.distinct
+  }
+
+  /** Each call's operands (see [[Operands]]) by its `(call, line)`; a call named twice on one line with different operands keeps none. */
+  private def operandsOf(calls: Seq[(String, Int)], table: Seq[(Int, Int)], at: Map[Int, String]): Map[(String, Int), String] = {
+    val sorted = table.sortBy(_._1)
+    val found = calls.flatMap { case (call, offset) =>
+      at.get(offset).map(text => (call, sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)) -> text)
+    }
+    found.groupBy(_._1).collect { case (key, texts) if texts.map(_._2).distinct.size == 1 => key -> texts.head._2 }
   }
 
   /** Every constant-pool index a method body's instructions name, handed to `constant` (each instruction's offset to
@@ -260,6 +293,74 @@ object ClassReferences {
           8 + s4(at + 4) * 8 + (at - pc)
         case _ => 1
       })
+    }
+  }
+
+
+  /** WHAT A CALL'S RECEIVER AND ARGUMENTS READ, from the bytecode: a backward parse of the operand stack at each invoke over the
+   *  simple producers -- a local variable (`L:name`, by the LocalVariableTable), a static field (`S:owner.name`), a field of an operand (`L:this.name`), a string (`"text`),
+   *  an int (`#5`), `null` -- through a cast. Any other producer (a call's result, arithmetic, a `new`, a branch join) is `?`:
+   *  not statically resolved. The text is the receiver (none for a static call) then the arguments, comma-joined, empty when
+   *  every operand is `?`. Two reads of one source differ only where both operands are resolved and unequal
+   *  (quality.MixedMethods). */
+  object Operands {
+    /** A constant's text without the characters the sites file separates by. */
+    def clean(text: String): String = text.map(c => if (c == ',' || c == '\t' || c == '\n' || c == '\r') '_' else c)
+
+    private def argumentCount(descriptor: String): Int = {
+      var i = 1
+      var n = 0
+      while (descriptor.charAt(i) != ')') {
+        while (descriptor.charAt(i) == '[') i += 1
+        if (descriptor.charAt(i) == 'L') i = descriptor.indexOf(';', i)
+        i += 1; n += 1
+      }
+      n
+    }
+
+    /** Each invoke's offset -> its operands' text, for the instruction offsets `starts` of `code`. */
+    def of(code: Array[Byte], starts: Seq[Int], constant: Int => String, invoked: Int => (String, String), field: Int => String,
+           local: (Int, Int) => Option[String]): Map[Int, String] = {
+      def u1(at: Int): Int = code(at) & 0xff
+      def u2(at: Int): Int = (u1(at) << 8) | u1(at + 1)
+      val unknown = ("?", -1)
+      // the operand ending at instruction `i`: its text and the instruction before it (-1 when it is not resolved)
+      def operand(i: Int): (String, Int) = if (i < 0) unknown else {
+        val at = starts(i)
+        u1(at) match {
+          case op if op >= 0x2a && op <= 0x2d => (local(op - 0x2a, at).fold("?")("L:" + _), i - 1)
+          case 0x19 => (local(u1(at + 1), at).fold("?")("L:" + _), i - 1)
+          case 0x01 => ("null", i - 1)
+          case op if op >= 0x02 && op <= 0x08 => (s"#${op - 3}", i - 1)
+          case 0x10 => (s"#${code(at + 1)}", i - 1)
+          case 0x12 => (constant(u1(at + 1)), i - 1)
+          case 0x13 => (constant(u2(at + 1)), i - 1)
+          case 0xb2 => (s"S:${field(u2(at + 1))}", i - 1)
+          case 0xb4 =>
+            val (receiver, before) = operand(i - 1)
+            val named: String = field(u2(at + 1))
+            (if (receiver == "?") "?" else s"$receiver.${named.substring(named.lastIndexOf('.') + 1)}", before)
+          case 0xc0 => operand(i - 1)
+          // a producer taking one operand and giving one back: an array of that size, a length, a type test -- unresolved, its operand skipped
+          case 0xbc | 0xbd | 0xbe | 0xc1 => ("?", operand(i - 1)._2)
+          case 0xb6 | 0xb7 | 0xb8 | 0xb9 =>
+            // a call's result is unresolved, its own operands skipped
+            val (_, descriptor) = invoked(u2(at + 1))
+            var before = i - 1
+            (0 until argumentCount(descriptor) + (if (u1(at) == 0xb8) 0 else 1)).foreach { _ => if (before >= 0) before = operand(before)._2 }
+            ("?", before)
+          case _ => unknown
+        }
+      }
+      starts.indices.collect { case i if (u1(starts(i)) >= 0xb6 && u1(starts(i)) <= 0xb9) =>
+        val at = starts(i)
+        val (_, descriptor) = invoked(u2(at + 1))
+        var before = i - 1
+        val operands = (0 until argumentCount(descriptor) + (if (u1(at) == 0xb8) 0 else 1)).map { _ =>
+          if (before < 0) "?" else { val (text, next) = operand(before); before = next; text }
+        }.reverse
+        starts(i) -> (if (operands.forall(_ == "?")) "" else operands.mkString(","))
+      }.filter(_._2.nonEmpty).toMap
     }
   }
 

@@ -27,7 +27,10 @@ package quality
  * source being a site's entry (the first adapter method on its path: `MongoMovieRepository#find`). A chain reaching one
  * entry on two source lines is a `repeat-reads` row at its root; a loop's one line is one read (a paging loop), and a
  * deliberate second read -- a read-your-write check, a compare-and-set retry -- carries `// reread: <why>` on its line.
- * The same entry with other arguments (`find(a)`, `find(b)`) counts: the measure sees the method, never the values.
+ * OPERANDS (ClassReferences.Operands, [[distinct]]): two reads of one entry are a repeat unless their receivers or arguments
+ * are RESOLVED and differ -- `find(a)` and `find(b)` on two locals of one method, a local and a field, two constants read
+ * different sources. An operand the bytecode does not resolve (a call's result, a computed value, a `new`, a value from another
+ * method's locals) never tells them apart: the reads count as a repeat, conservatively, as they did before operands were read.
  */
 object MixedMethods {
 
@@ -37,9 +40,10 @@ object MixedMethods {
    *  ADAPTER's method that also performs other IO, so a clock read on its path is the adapter's own per-operation stamp (a
    *  paced fetch's, a breaker's, a write's `touched` time), not the caller's unit of work reading the time. `task`: `body` when the
    *  site's method is a lambda built as a `Runnable` or `Callable` (what a scheduler or executor runs), `through` when its path runs
-   *  into one: a task's reads are a unit of work of their own, not the reads of whoever arms it. */
+   *  into one: a task's reads are a unit of work of their own, not the reads of whoever arms it. `operands`: what the call in `method`
+   *  reads as receiver and arguments, comma-joined (`L3,S:a.B.c,"text`, `?` unresolved; see [[distinct]]), empty when none is resolved. */
   final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false,
-                             task: String = "")
+                             task: String = "", operands: String = "")
 
   /** A mixed method: its key, where it starts, its cyclomatic complexity and the first effect site it holds. */
   final case class Mixed(key: String, path: String, line: Int, cyclomatic: Int, site: Site) {
@@ -48,9 +52,9 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[Site] =
-    lines.filter(_.nonEmpty).map(_.split("\t", 7)).collect {
+    lines.filter(_.nonEmpty).map(_.split("\t", 8)).collect {
       case Array(path, line, method, reaches, rest @ _*) if line.forall(_.isDigit) && line.nonEmpty =>
-        Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""), rest.drop(1).headOption.contains("stamping"), rest.drop(2).headOption.getOrElse(""))
+        Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""), rest.drop(1).headOption.contains("stamping"), rest.drop(2).headOption.getOrElse(""), rest.drop(3).headOption.getOrElse(""))
     }
 
   /** The `mixed-cyclomatic` limit of the design rules table's lines (`limit<TAB>mixed-cyclomatic<TAB><n><TAB>...`). */
@@ -96,8 +100,10 @@ object MixedMethods {
     ClockReads.contains(io) || io.startsWith("java.time.") && io.endsWith("#now")
   }
 
-  /** One read of a chain: where (`id`, a source line or a callee's IO call) and of what (`source`: the clock, or a read's entry). */
-  private final case class Leaf(id: String, source: String)
+  /** One read of a chain: where (`id`, a source line or a callee's IO call) and of what (`source`: the clock, or a read's entry).
+   *  The site it was read at rides in a second parameter list: which operands it read tells two reads of one entry apart
+   *  ([[repeatWeight]]), and is no part of a read's identity. */
+  private final case class Leaf(id: String, source: String)(val site: Site)
 
   /** A node's own reads and its callees: the reads a method makes itself (a leaf per site line) or through a callee
    *  with no site of its own (a by-name body a constructor keeps: a leaf per callee and IO call), and the methods whose
@@ -145,7 +151,28 @@ object MixedMethods {
    *  on a line marked `// reread: <why>` ([[rereadLines]]) is left out. */
   def repeatReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
     chainRoots(measured, sites.filterNot(s => allowed((s.path, s.line))), readsSource, _.entry, s => (s.path, s.line, s.entry),
-      leaves => leaves.groupBy(_.source).values.map(_.size).filter(_ >= 2).sum, byLine = true, tasks = false)
+      repeatWeight, byLine = true, tasks = false)
+
+  /** The source method a read is in: its id's key, before the `@line`. */
+  private def unitOf(leaf: Leaf): String = leaf.id.substring(0, leaf.id.lastIndexOf('@'))
+
+  /** The reads of a chain that repeat: per source, those with another read of it that is not [[distinct]] from them. */
+  private def repeatWeight(leaves: Set[Leaf]): Int =
+    leaves.groupBy(_.source).values.map(group => group.count(l => group.exists(o => o != l && !distinct(l.site, o.site, unitOf(l) == unitOf(o))))).sum
+
+  /** Whether two reads of one entry read DIFFERENT sources: some receiver or argument is resolved at both (ClassReferences.Operands:
+   *  not `?`) and unequal. A local variable is told apart by its NAME, and only inside one source method (`sameUnit`: a lambda, an
+   *  anonymous class's method and the method holding them share their names): a callee takes the caller's value under another
+   *  name, so across source methods an unequal local never tells the reads apart. Operands the bytecode does not resolve (a call's
+   *  result, a computed value, a `new`) never do either: the reads count as a repeat, as they did before operands were read. A
+   *  local and a field never alias in this reading (`L:path` and `L:this.root` differ). */
+  def distinct(a: Site, b: Site, sameUnit: Boolean): Boolean = {
+    def known(token: String): Boolean = !token.contains("?") && (sameUnit || !LocalOperand.matcher(token).matches)
+    val (ta, tb) = (a.operands.split(",", -1).toSeq, b.operands.split(",", -1).toSeq)
+    a.operands.nonEmpty && b.operands.nonEmpty && ta.size == tb.size && ta.zip(tb).exists { case (x, y) => x != y && known(x) && known(y) }
+  }
+  /** An operand rooted in a local variable of its method: `L:path`, `L:this.root`. */
+  private val LocalOperand = "L:[^.]+(\\..*)?".r.pattern
 
   /** The chain rule: the roots of the call chains whose reads weigh 2 or more, with the weight. A read through a callee with
    *  no site of its own is one per source line when `byLine` (two calls of one port are two fetches), else one per callee. */
@@ -162,14 +189,14 @@ object MixedMethods {
       reads.groupBy(_._2).map { case (key, rs) => key -> rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq } }
     // a read made on a source line of its own method: one leaf, whoever reaches it
     val direct: Map[String, Set[Leaf]] =
-      steps.map { case (key, ss) => key -> ss.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", source(site)) }.toSet }
+      steps.map { case (key, ss) => key -> ss.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", source(site))(site) }.toSet }
     val chains: Map[String, Chain] = steps.map { case (key, ss) =>
       // a clock read's path through a method holding reads of its own ends in one of them: that read is the leaf, never a second one named by the call
       // (a source fetched on two call lines is two fetches, so byLine keeps a leaf a call line)
       def readThrough(path: Seq[String]): Option[Set[Leaf]] =
         if (byLine) None else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct))
       val leaves = direct(key) ++ ss.collect { case (site, path @ Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) =>
-        readThrough(path).getOrElse(Set(Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site))))
+        readThrough(path).getOrElse(Set(Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site))(site)))
       }.flatten
       key -> Chain(leaves, ss.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }.flatten.toSet)
     }

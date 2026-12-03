@@ -113,4 +113,15 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     sites.filter(s => s.method.contains("PureChild") || s.method.contains("Dispatching")) shouldBe empty
     marked.keys should contain allOf ("sibling constructor", "overridden base")
   }
+
+  "a site's operands" should "name the local, the field or the constant a call reads, and leave a computed value unresolved" in {
+    val operands = (what: String) => sites.find(_.line == marked(what)).map(_.operands.split(",", -1).head)
+    operands("operand local") shouldBe Some("L:path")
+    operands("operand local again") shouldBe Some("L:path")
+    operands("operand first of two") shouldBe Some("L:path")
+    operands("operand second of two") shouldBe Some("L:file")
+    operands("operand field") shouldBe Some("L:this.root")
+    operands("operand beside field") shouldBe Some("L:path")
+    sites.find(_.line == marked("operand computed")).map(_.operands) shouldBe Some("")
+  }
 }

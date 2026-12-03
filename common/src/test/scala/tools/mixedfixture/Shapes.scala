@@ -105,3 +105,17 @@ final class PureChild extends Forwarding { val size: Int = 1 }
 trait ClockedBase { def reading(clock: Clock): Instant = clock.instant() } // site: overridden base
 class PureMid extends ClockedBase { override def reading(clock: Clock): Instant = Instant.EPOCH }
 object Dispatching { def viaMid(mid: PureMid, clock: Clock): Instant = mid.reading(clock) }
+
+/** What a call reads as receiver and arguments (ClassReferences.Operands): a local, a field, a computed value. */
+final class Probing(root: Path) {
+  def sameLocal(path: Path): Boolean =
+    Files.isDirectory(path) // site: operand local
+    || Files.isDirectory(path) // site: operand local again
+  def twoLocals(path: Path, file: Path): Boolean =
+    Files.isDirectory(path) // site: operand first of two
+    || Files.isDirectory(file) // site: operand second of two
+  def fieldAndLocal(path: Path): Boolean =
+    Files.isDirectory(root) // site: operand field
+    || Files.isDirectory(path) // site: operand beside field
+  def computed(path: Path): Boolean = Files.isDirectory(path.resolve("a")) // site: operand computed
+}

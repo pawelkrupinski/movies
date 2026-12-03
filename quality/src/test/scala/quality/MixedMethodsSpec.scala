@@ -251,6 +251,31 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     repeats(access("different find", "different", find), access("different list", "different", "a.MongoRepo#list")) shouldBe empty
   }
 
+  /** The `twice` shapes' two reads of one entry, each reading `first` / `second` as its operands (`?`: not resolved). */
+  private def twiceReading(first: String, second: String) =
+    repeats(access("twice first", "twice", find).copy(operands = first), access("twice second", "twice", find).copy(operands = second))
+
+  it should "count two reads of one entry only when their operands are not told apart: the same local a row, other locals none" in {
+    twiceReading("L:id", "L:id") shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+    twiceReading("L:path", "L:file") shouldBe empty
+    twiceReading("S:a.B.root,\"x", "S:a.B.root,\"y") shouldBe empty
+    twiceReading("L:a,L:b", "L:a,L:b") shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+  }
+
+  it should "tell a field from a local, and keep an operand the bytecode does not resolve as a repeat" in {
+    twiceReading("L:this.root", "L:path") shouldBe empty
+    twiceReading("?", "L:path") shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+    twiceReading("", "L:path") shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+    twiceReading("L:path,?", "L:path,?") shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+  }
+
+  it should "tell locals apart only inside one source method: a callee takes the caller's value under another name" in {
+    val chain = Seq(access("outer own", "outer", find).copy(operands = "L:id"),
+      access("outer calls", "outer", find, s"a.Repeats#inner -> $find -> com.mongodb.X#y"),
+      access("inner own", "inner", find).copy(operands = "L:key"))
+    repeats(chain*) shouldBe Seq(s"$repeatPath:Repeats.outer" -> 2)
+  }
+
   it should "reach through a callee: one row at the caller, none for the callee" in {
     repeats(access("outer own", "outer", find), access("outer calls", "outer", find, s"a.Repeats#inner -> $find -> com.mongodb.X#y"),
       access("inner own", "inner", find)) shouldBe Seq(s"$repeatPath:Repeats.outer" -> 2)
@@ -270,6 +295,7 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   it should "be read from the sites file's fifth column, and leave the clock to clock-reads" in {
     MixedMethods.sites(Seq(s"$repeatPath\t5\ta.X#m\ta.R#find -> java.nio.file.Files#readAllBytes\ta.R#find")) shouldBe
       Seq(MixedMethods.Site(repeatPath, 5, "a.X#m", "a.R#find -> java.nio.file.Files#readAllBytes", "a.R#find"))
+    MixedMethods.sites(Seq(s"$repeatPath\t5\ta.X#m\ta.R#find -> java.nio.file.Files#readAllBytes\ta.R#find\t\t\tL:id,S:a.B.c")).map(_.operands) shouldBe Seq("L:id,S:a.B.c")
     MixedMethods.readsSource(MixedMethods.Site(repeatPath, 5, "m", "a.Clocks#now -> java.time.Clock#instant", "a.Clocks#now")) shouldBe false
     MixedMethods.readsSource(MixedMethods.Site(repeatPath, 5, "m", "java.lang.System#getenv", "java.lang.System#getenv")) shouldBe true
   }
