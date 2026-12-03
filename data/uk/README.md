@@ -19,12 +19,15 @@ and is generated into tab-separated tables under `geodata/src/main/resources/gen
 `uk-pages/` (`models.UkPages`: the pages) and `venue-towns.tsv` (`models.VenueTowns`: the
 town each venue's address names).
 
-A venue is added, renamed or re-sourced by editing its `roster.json` row — a row
-with no `primary` is scraped off Flicks; `["savoy", "<dll base>"]`,
-`["spektrix", "<client>", "<building>"]` and the rest name its own-site client and
-keep `flicks` as the fallback — and rerunning `generate_roster.py`, which refuses
-a duplicate object, display name or slug, an unknown source, and a venue on no
-page.
+A venue is added, renamed or re-sourced by editing its `roster.json` row —
+`["savoy", "<dll base>"]`, `["spektrix", "<client>", "<building>"]` and the rest name
+its own-site client — and rerunning `generate_roster.py`, which refuses a duplicate
+object, display name or slug, an unknown source, and a venue on no page.
+
+**flicks.co.uk is not scraped** (the owner, 2026-12-03: it has 403'd every route since
+2026-12-02). A row with no `primary` was scraped off Flicks alone: it stays, with its stored listings,
+but is not scraped (`RetiredSourceScraper`) until it gets an own-site client; no own-site
+venue falls back to Flicks. The `flicks` slug stays as the address source below.
 
 ## Re-harvesting
 

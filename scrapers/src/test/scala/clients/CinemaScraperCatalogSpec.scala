@@ -6,7 +6,7 @@ import models._
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.{ChainFlicksFallback, CinemaEgress, CinemaScraperCatalog}
+import services.cinemas.{CinemaEgress, CinemaScraperCatalog}
 import services.cinemas.de.{GermanFeed, GermanSources}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
@@ -31,7 +31,7 @@ import scala.util.Using
  *   - bilety.ck105.koszalin.pl (Kino Kryterium) times out our IP AND every Decodo
  *     proxy IP at the TCP layer → fetches through `zyteFetch` (Zyte's
  *     true-residential network in prod, the one egress that reaches it).
- *   - www.flicks.co.uk 403s our IP behind Cloudflare → every UK venue fetches
+ *   - www.flicks.us 403s our IP behind Cloudflare → every US Flicks venue fetches
  *     through `flicksFetch` (the Decodo residential proxy in prod).
  *   - vwc.odeon.co.uk 403s our IP behind Cloudflare too (since the 2026-08-29 move
  *     to Hetzner changed the egress IP) → all 102 Odeon venues fetch through
@@ -347,46 +347,36 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     movies.map(_.cinema).toSet shouldBe Set(KinoKryterium)
   }
 
-  // www.flicks.co.uk sits behind Cloudflare and 403s our Fly datacenter egress IP
-  // (proven 2026-07-26 from kinowo-worker-uk: the identical GET + UA returns 403
-  // from Fly and 200 from a residential IP), which took ALL 843 UK venues down at
-  // once — Flicks is the only UK source. So every Flicks venue must fetch through
-  // `flicksFetch` (the Decodo residential proxy in prod), never the shared `http`.
-  // The fixture-less `http` makes a leak throw here. The programme page lists the
-  // one recorded day so the chunked scrape lands on the captured sessions fragment.
-  it should "route UK Flicks venues through the injected residential-proxy seam, not the shared http" in {
-    val sessions  = new FakeHttpFetch("flicks")
-    val programme = s"${FlicksMarket.UnitedKingdom.baseUrl}/cinema/arc-cinema-at-the-royalty-great-yarmouth/"
-    val flicks = new ScriptedByUrlHttpFetch(url =>
-        if (url == programme) """<div class="timetable__day" data-date="2026-07-11"></div>"""
-        else sessions.get(url))
-    // Arc Cinema Great Yarmouth is a genuine flicks-primary independent (unlike the
-    // chain venues, which moved to own-site clients with flicks only as fallback).
-    val scraper = catalog(flicks = flicks).all.find(_.cinema == UkRoster("ArcCinemaGreatYarmouth")).value
-    val movies  = scraper.fetch()  // reads the flicks fixture via flicksFetch
-    movies should not be empty
-    movies.map(_.cinema).toSet shouldBe Set(UkRoster("ArcCinemaGreatYarmouth"))
+  // flicks.co.uk is RETIRED as a UK source (the owner, 2026-12-03, Record scrape fixtures #226/#227: "retire flicks
+  // but keep the cinemas data"): from 2026-12-02 it 403'd every page, directly and through the residential proxy. A
+  // venue it alone sourced (Arc Cinema Great Yarmouth, a flicks-primary independent) stays wired, awaiting a source:
+  // its scrape fails at once asking nothing, and the worker never schedules it, while its films' pages are still read
+  // for the listings it holds. No own-site UK venue falls back to Flicks.
+  it should "keep every Flicks-only UK venue wired but unscraped, awaiting its own source" in {
+    val asked = new java.util.concurrent.atomic.AtomicInteger
+    val c = catalog(flicks = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); "<html></html>" }))
+    val arc = c.all.find(_.cinema == UkRoster("ArcCinemaGreatYarmouth")).value
+    arc.awaitingSource shouldBe true
+    the [services.cinemas.common.SourceRetired] thrownBy arc.fetch() should have message
+      "flicks.co.uk retired: it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03); awaiting this venue's own-site scraper"
+    asked.get shouldBe 0
+    arc shouldBe a [services.cinemas.common.DetailEnricher]
+    val retired = c.all.filter(_.awaitingSource)
+    retired should have size 382
+    retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
+    c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
+    c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
   }
 
-  // UK chain venues (Cineworld / Vue / Showcase / Everyman) are now own-site
-  // PRIMARY, with flicks.co.uk kept as the aggregator fallback via
-  // ChainFlicksFallback + WorkerWiring.recordingScraper (the mirror of Poland's
-  // own-site→Filmweb setup). Guard both halves: the catalogue wires the chain
-  // client (not flicks) for those venues, AND every one keeps a flicks fallback
-  // slug — a regression that dropped either would silently lose coverage the day a
-  // chain API changed shape. (Before this wiring these venues WERE FlicksClients
-  // and the slug map was empty, so this test fails on the pre-change catalogue.)
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box
   // office sells eight months ahead. Measured 2026-10-12, each Savoy venue wired here
   // lists at least as many showtimes on its own site as the live read model held from
-  // Flicks, so it reads its own site first and keeps Flicks as the fallback.
-  it should "wire UK Savoy Systems venues to their own box office with flicks kept as the fallback" in {
+  // Flicks, so it reads its own site.
+  it should "wire UK Savoy Systems venues to their own box office" in {
     val c = catalog(direct = new FakeHttpFetch("savoy"), today = LocalDate.of(2026, 10, 12))
     val phoenix = c.all.find(_.cinema == UkRoster("PhoenixCinemaEastFinchley")).value
     phoenix shouldBe a [SavoyClient]
     phoenix.fetch().flatMap(_.showtimes) should have size 52
-    c.flicksFallbackSlugs.get(UkRoster("PhoenixCinemaEastFinchley")).value shouldBe
-      ChainFlicksFallback.FlicksFallback(FlicksMarket.UnitedKingdom, "phoenix-cinema-east-finchley")
     // Ilkley had no Flicks showtime either; Savoy only sells its tickets, so its programme
     // is read off the box office's root page.
     val ilkley = c.all.find(_.cinema == UkRoster("IlkleyCinema")).value
@@ -395,20 +385,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
     savoyVenues should have size 64
-    // Every one keeps its Flicks slug, so a box-office outage falls back rather than blanks.
-    savoyVenues.filterNot(c.flicksFallbackSlugs.contains) shouldBe empty
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months
   // ahead. Measured 2026-10-12, each Spektrix venue wired here lists at least as many
   // films' showtimes on its own box office as the live read model held from Flicks.
-  it should "wire UK Spektrix venues to their own box office with flicks kept as the fallback" in {
+  it should "wire UK Spektrix venues to their own box office" in {
     val c   = catalog(direct = new FakeHttpFetch("spektrix"), today = LocalDate.of(2026, 10, 12))
     val ica = c.all.find(_.cinema == UkRoster("InstituteOfContemporaryArts")).value
     ica shouldBe a [SpektrixClient]
     ica.fetch().flatMap(_.showtimes) should have size 209
-    c.flicksFallbackSlugs.get(UkRoster("InstituteOfContemporaryArts")).value shouldBe
-      ChainFlicksFallback.FlicksFallback(FlicksMarket.UnitedKingdom, "institute-of-contemporary-arts")
     // The two buildings one client sells are two venues, each reading only its own.
     c.all.find(_.cinema == UkRoster("EmpireTheatreConsett")).value.fetch().flatMap(_.showtimes) should have size 23
     // The Plough Torrington never had a Flicks time; its Spektrix files films as "Film".
@@ -417,64 +403,54 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.all.find(_.cinema == UkRoster("QuadDerby")).value shouldBe a [QuadDerbyClient]
     val spektrixVenues = c.all.collect { case s: SpektrixClient => s.cinema }
     spektrixVenues should have size 37
-    spektrixVenues.filterNot(c.flicksFallbackSlugs.contains) shouldBe empty
   }
 
   // Theatr Mwldan's three screens never had a Flicks showtime; its Ticketsolve feed sells
   // five months ahead. Measured 2026-10-12, each Ticketsolve venue wired here lists at
   // least as many showtimes in its feed as the live read model held from Flicks.
-  it should "wire UK Ticketsolve venues to their own box office with flicks kept as the fallback" in {
+  it should "wire UK Ticketsolve venues to their own box office" in {
     val c      = catalog(direct = new FakeHttpFetch("ticketsolve"), today = LocalDate.of(2026, 10, 12))
     val mwldan = c.all.find(_.cinema == UkRoster("TheatrMwldanCardigan")).value
     mwldan shouldBe a [TicketsolveClient]
     mwldan.fetch().flatMap(_.showtimes) should have size 238
-    c.flicksFallbackSlugs.get(UkRoster("TheatrMwldanCardigan")).value shouldBe
-      ChainFlicksFallback.FlicksFallback(FlicksMarket.UnitedKingdom, "theatr-mwldan-cardigan")
     c.all.find(_.cinema == UkRoster("NerveCentreLondonderry")).value.fetch().flatMap(_.showtimes) should have size 14
     val ticketsolveVenues = c.all.collect { case t: TicketsolveClient => t.cinema }
     ticketsolveVenues should have size 9
-    ticketsolveVenues.filterNot(c.flicksFallbackSlugs.contains) shouldBe empty
   }
 
   // Nova Cinema Woking's seven screens never had a Flicks showtime; its own home page
   // lists seven months of them.
-  it should "wire Nova Cinema Woking to its own site with flicks kept as the fallback" in {
+  it should "wire Nova Cinema Woking to its own site" in {
     val c    = catalog(direct = new FakeHttpFetch("nova"), today = LocalDate.of(2026, 10, 12))
     val nova = c.all.find(_.cinema == UkRoster("NovaCinemaWoking")).value
     nova shouldBe a [NovaCinemaClient]
     nova.fetch().flatMap(_.showtimes) should have size 249
-    c.flicksFallbackSlugs.get(UkRoster("NovaCinemaWoking")).value shouldBe
-      ChainFlicksFallback.FlicksFallback(FlicksMarket.UnitedKingdom, "nova-cinema-ambassadors-woking")
   }
 
   // BFI Southbank never had a Flicks showtime; the BFI's new cinemas site lists its four
-  // NFT screens seven weeks ahead, while the BFI IMAX it also sells keeps reading Flicks.
-  it should "wire BFI Southbank to the BFI's cinemas site with flicks kept as the fallback" in {
+  // NFT screens seven weeks ahead. The BFI IMAX it also sells was read off Flicks alone, so it awaits a source.
+  it should "wire BFI Southbank to the BFI's cinemas site" in {
     val c   = catalog(direct = new FakeHttpFetch("bfi"), today = LocalDate.of(2026, 10, 12))
     val bfi = c.all.find(_.cinema == UkRoster("BfiLondonSouthbank")).value
     bfi shouldBe a [BfiSouthbankClient]
     bfi.fetch().flatMap(_.showtimes) should have size 350
-    c.flicksFallbackSlugs.get(UkRoster("BfiLondonSouthbank")).value shouldBe
-      ChainFlicksFallback.FlicksFallback(FlicksMarket.UnitedKingdom, "bfi-london-southbank")
-    c.all.find(_.cinema == UkRoster("BfiLondonImax")).value shouldBe a [FlicksClient]
+    c.all.find(_.cinema == UkRoster("BfiLondonImax")).value.awaitingSource shouldBe true
   }
 
-  it should "wire UK chain venues to their own-site client with flicks kept as the fallback" in {
+  // UK chain venues (Cineworld / Vue / Showcase / Everyman / Odeon) read their own sites,
+  // with no aggregator behind them since flicks.co.uk was retired (2026-12-03).
+  it should "wire UK chain venues to their own-site client, and US chain venues with flicks.us kept as the fallback" in {
     val c = catalog()
     c.all.find(_.cinema == UkRoster("CineworldSheffield")).value shouldBe a [CineworldClient]
-    c.flicksFallbackSlugs.get(UkRoster("CineworldSheffield")).value.slug shouldBe "cineworld-sheffield"
-    // A UK venue's fallback must name the UK market — looking it up on flicks.us 404s.
-    c.flicksFallbackSlugs.get(UkRoster("CineworldSheffield")).value.market shouldBe FlicksMarket.UnitedKingdom
-    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 = 342 UK,
-    // plus the US chain venues that are reachable without Zyte:
+    c.flicksFallbackSlugs.get(UkRoster("CineworldSheffield")) shouldBe None
+    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 = 342 UK chain venues
+    // (Odeon was 102 until Basingstoke closed on 31 Aug 2026 — see OdeonVenueMapSpec).
+    val ukCinemas = Country.UnitedKingdom.cities.flatMap(_.cinemas).toSet
+    c.all.count(s => s.listingFeed == ListingFeed.Chain && ukCinemas(s.cinema)) shouldBe 342
+    // The US chain venues reachable without Zyte keep flicks.us as their fallback:
     //   Alamo 39 + Landmark 26 + Showcase US 13 = 78 (Alamo Naples closed 9 Sep 2026).
-    // Every one of them is own-site PRIMARY with flicks.us kept as the fallback, so
-    // this total moves whenever a chain is added, dropped, or a venue map changes.
-    // Odeon was 102 until Basingstoke closed on 31 Aug 2026 and Odeon dropped it
-    // from its own estate — see OdeonVenueMapSpec.
     // AMC and Regal are NOT among them — see the US chain test below for why.
-    ChainFlicksFallback.ukChainSlugs should have size 342
-    c.flicksFallbackSlugs should have size ChainFlicksFallback.ukSlugs.size + 78
+    c.flicksFallbackSlugs should have size 78
 
     // Regal stays ON the aggregator, and must NOT carry a fallback entry either —
     // a flicks primary with a flicks fallback would just re-fetch the same URL on
@@ -492,9 +468,8 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.flicksFallbackSlugs.get(niles) shouldBe None
     c.flicksFallbackSlugs.keys.foreach { cin =>
       val primary = c.all.find(_.cinema == cin).value
-      primary should not be a [FlicksClient]      // moved off the aggregator…
-      // …onto an own-site chain source, or an independent's own box office.
-      (primary.listingFeed == ListingFeed.Chain) shouldBe !ChainFlicksFallback.ukOwnSiteSlugs.contains(cin)
+      primary should not be a [FlicksClient]      // moved off the aggregator onto an own-site chain source
+      primary.listingFeed shouldBe ListingFeed.Chain
     }
   }
 
@@ -1105,12 +1080,12 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
       chainDetailCache = (chain, h, ttl) => { caches(chain) = h; new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
       lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
-    val ukVenues = built.all.collect { case f: FlicksClient if f.detailGroup == FlicksClient.detailGroupOf(FlicksMarket.UnitedKingdom) => f }
-    ukVenues.size should be > 1
+    val usVenues = built.all.collect { case f: FlicksClient if f.detailGroup == FlicksClient.detailGroupOf(FlicksMarket.UnitedStates) => f }
+    usVenues.size should be > 1
     caches.get("flicks") shouldBe Some(egress)
     built.flicksFilmPages should not be egress
-    val page = "https://www.flicks.co.uk/movie/minions-3/"
-    ukVenues.take(2).foreach(_.fetchFilmDetail(page) should not be empty)
+    val page = "https://www.flicks.us/movie/minions-3/"
+    usVenues.take(2).foreach(_.fetchFilmDetail(page) should not be empty)
     egressReads.toSeq shouldBe Seq(page)
   }
 

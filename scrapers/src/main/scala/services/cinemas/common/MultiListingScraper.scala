@@ -18,6 +18,8 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
 
   def scrapeHosts: Set[String] = listings.flatMap(_.scrapeHosts).toSet
   override def maxFetchAttempts: Int = listings.map(_.maxFetchAttempts).max
+  /** Awaiting a source only when every listing is: one listing still read is a venue scraped. */
+  override def awaitingSource: Boolean = listings.forall(_.awaitingSource)
   override def listingFeed: ListingFeed = ListingFeed.of(listings.map(_.listingFeed))
   override def listingStructure: ListingStructure = ListingStructure.of(listings.map(_.listingStructure))
   override def emptyListing: EmptyListing = EmptyListing.of(listings.map(_.emptyListing))

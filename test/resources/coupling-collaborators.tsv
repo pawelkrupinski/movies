@@ -1064,6 +1064,7 @@ services.cinemas.common.PagedChunkScraper	collaborator
 services.cinemas.common.PreScrapedCinemaScraper	collaborator
 services.cinemas.common.RangesReader	collaborator
 services.cinemas.common.ReReleaseBilling	data
+services.cinemas.common.RetiredSourceScraper	collaborator
 services.cinemas.common.RetryingCinemaScraper	collaborator
 services.cinemas.common.ScrapeClock	data
 services.cinemas.common.ScrapeDates	data
@@ -1081,6 +1082,7 @@ services.cinemas.common.SlimmedPage	collaborator
 services.cinemas.common.SlotsToMovies	collaborator
 services.cinemas.common.SluggedScreening	data
 services.cinemas.common.SourceFallbackScraper	collaborator
+services.cinemas.common.SourceRetired	data
 services.cinemas.common.SourceUrlResolution	collaborator
 services.cinemas.common.SourceUrlResolving	collaborator
 services.cinemas.common.Srcset	data

@@ -48,6 +48,10 @@ trait CinemaScraper {
    *  no-retry attempt for every cinema. */
   def maxFetchAttempts: Int = 3
 
+  /** True for a venue whose only source was retired ([[RetiredSourceScraper]]): kept with its data, never scheduled
+   *  (`ScrapeWiring.cinemaScrapers`) until it gets a scraper of its own. */
+  def awaitingSource: Boolean = false
+
   /** What feeds the listing this scraper reads — the venue's own source, a chain's network or Filmweb
    *  ([[ListingFeed]]). Only a venue fed by its own source gets the Filmweb fallback (`FallbackEligibility`), and
    *  one fed only by Filmweb is a migration candidate (`ScrapeWiring.filmwebOnlyCinemas`). Defaults to

@@ -159,6 +159,17 @@ class RecordingHealthTest(unittest.TestCase):
         flags = health.judge(self.manifest(), previous)
         self.assertEqual([(f.origin, f.reason, f.blocking) for f in flags], [("www.omdbapi.com", "gone", False)])
 
+    def test_a_retired_origin_is_never_flagged_gone_nor_refusing(self):
+        # The owner, 2026-12-03 (Record scrape fixtures #226/#227): flicks.co.uk is no longer scraped. The last green
+        # recording held thousands of its pages; a recording that no longer asks for them is not a vanished origin.
+        previous = {"origins": {"www.flicks.co.uk": {"tree": 4000, "answered": 4000, "notFound": 0, "refused": 0, "refusals": {}}}}
+        self.tree.response("api.themoviedb.org", DURING, 10)
+        self.tree.failure("https://www.flicks.co.uk/movie/x", 403, DURING, 30)
+        manifest = self.manifest()
+        self.assertEqual(health.judge(manifest, previous), [])
+        row = next(line for line in health.table(manifest, previous, []).splitlines() if "www.flicks.co.uk" in line)
+        self.assertIn("retired", row)
+
     def test_every_other_origin_still_fails_the_recording_beside_a_best_effort_one(self):
         self.tree.failure("https://www.omdbapi.com/", 401, DURING, 141)
         self.tree.failure("https://api.themoviedb.org/3/movie/1", 429, DURING, 40)

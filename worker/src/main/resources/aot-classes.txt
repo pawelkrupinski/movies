@@ -8660,6 +8660,7 @@ services.cinemas.CinemaScraperCatalog$Filed
 services.cinemas.CinemaScraperCatalog$Filed$
 services.cinemas.PolishScraperCatalog
 services.cinemas.UkScraperCatalog
+services.cinemas.UkScraperCatalog$
 services.cinemas.common.AdaptiveTimeoutScraper
 services.cinemas.common.AdaptiveTimeoutScraper$
 services.cinemas.common.AdaptiveTimeoutScraper$$anon$1
@@ -8817,6 +8818,8 @@ services.cinemas.common.RangesReader
 services.cinemas.common.RangesReader$
 services.cinemas.common.ReReleaseBilling
 services.cinemas.common.ReReleaseBilling$
+services.cinemas.common.RetiredSourceScraper
+services.cinemas.common.RetiredSourceScraper$
 services.cinemas.common.RetryingCinemaScraper
 services.cinemas.common.RetryingCinemaScraper$
 services.cinemas.common.ScrapeClock
@@ -8867,6 +8870,7 @@ services.cinemas.common.SourceFallbackScraper$PrimaryOutcome$Healthy
 services.cinemas.common.SourceFallbackScraper$PrimaryOutcome$Healthy$
 services.cinemas.common.SourceFallbackScraper$PrimaryOutcome$Threw
 services.cinemas.common.SourceFallbackScraper$PrimaryOutcome$Threw$
+services.cinemas.common.SourceRetired
 services.cinemas.common.SourceUrlResolution
 services.cinemas.common.SourceUrlResolution$
 services.cinemas.common.SourceUrlResolution$$anon$1

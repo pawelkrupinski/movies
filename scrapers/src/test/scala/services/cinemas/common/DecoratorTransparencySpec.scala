@@ -89,13 +89,18 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     // the listing's (its source key derives from that page, as for any client); everything else is the client's own.
     classOf[services.cinemas.uk.CineworldClient] -> ((d: CinemaScraper) => new services.cinemas.uk.CineworldClient(new clients.tools.ScriptedByUrlHttpFetch(_ => ""), d),
       Set("sourceKey", "listingFeed", "maxFetchAttempts", "chainVenueId", "chunkedScraper", "listingStructure", "emptyListing",
-        "clientName", "sourceUrlResolving"))
+        "clientName", "sourceUrlResolving", "awaitingSource")),
+    // A venue whose only source was retired: never scheduled, so whether it awaits one, its single attempt and its
+    // lack of a chunk fan-out are its own; everything else is the retired client's.
+    classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, new DetailEnricher {
+      def cinema = d.cinema; def detailGroup = "retired"; def fetchFilmDetail(ref: String) = None }, new SourceRetired("x", "y")),
+      Set("awaitingSource", "maxFetchAttempts", "chunkedScraper"))
   )
 
   "The CinemaScraper members under test" should "include every member a decorator has to carry" in {
     members.map(_.getName) should contain allOf ("cinema", "scrapeHosts", "listingFeed", "listingStructure",
       "emptyListing", "maxFetchAttempts", "sourceUrl", "sourceKey", "chainVenueId", "chunkedScraper", "clientName",
-      "sourceUrlResolving")
+      "sourceUrlResolving", "awaitingSource")
     members.foreach(m => withClue(s"${m.getName}: ")(m.invoke(delegate) should not equal m.invoke(bare)))
   }
 

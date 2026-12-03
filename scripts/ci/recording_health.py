@@ -46,6 +46,10 @@ BEST-EFFORT origins (BEST_EFFORT) are judged the same way but only WARN: OMDb is
 source, whose free key runs out of its daily quota and then answers 401 to everything (run 469,
 2026-10-20); the user chose to have recordings pass without it. Every other origin still fails the leg.
 
+RETIRED origins (RETIRED) are sources production no longer reads at all, by the owner's decision: a recording that no longer
+asks them is neither `gone` nor `refusing`, and the table says `retired` (www.flicks.co.uk, 2026-12-03, deciding
+Record scrape fixtures #226/#227: it 403'd every route from 2026-12-02, and the UK stopped scraping it).
+
 Exits 1 when any origin other than a best-effort one is flagged refusing or gone, after writing the manifest and the
 table; 3 when the only such flags are proxy-unreachable or origin-down (UNKNOWN: the proxy, or the origin's own outage,
 not the code; the manifest's `flags` says which); 2 when the tree (or the
@@ -75,6 +79,8 @@ NOT_FOUND = {"404", "410"}   # HttpStatusException.isDurable: a verdict about th
 CACHE_DIRECTORY = ".enrichment-cache"
 # Origins whose refusal or absence is reported but never fails a recording, with the name the warning uses.
 BEST_EFFORT = {"www.omdbapi.com": "OMDb"}
+# Origins production no longer reads, by the owner's decision: never flagged, whatever the previous recording held.
+RETIRED = {"www.flicks.co.uk": "the owner, 2026-12-03: the UK no longer scrapes flicks.co.uk (Record scrape fixtures #227)"}
 # A composite failure's proxy leg that never reached the origin, in java.net.http's words: the proxy refused the tunnel
 # (`Tunnel failed, got: 503`), let its CONNECT time out, or took the connection and hung up before a byte of any answer
 # (`HTTP/1.1 header parser received no bytes`); or no connection was made at all.
@@ -241,7 +247,7 @@ def judge(this: Manifest, previous: Manifest | None) -> list['Flag']:
     """The flagged origins, in name order: see the module doc for the two rules."""
     flags: list[Flag] = []
     before = _held(previous)
-    for origin in sorted(set(this["origins"]) | set(before)):
+    for origin in sorted((set(this["origins"]) | set(before)) - set(RETIRED)):
         counts = this["origins"].get(origin, origin_counts())
         flag = _refusing_flag(origin, counts)
         if flag:
@@ -259,6 +265,8 @@ def share(counts: OriginCounts) -> str:
 
 
 def _verdict_cell(origin: str, flagged: dict[str, str]) -> str:
+    if origin in RETIRED:
+        return "retired"
     if origin not in flagged:
         return "ok"
     reason = flagged[origin]

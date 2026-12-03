@@ -158,9 +158,8 @@ trait ScrapeWiring { self: WorkerWiring =>
       .toSet
 
   lazy val cinemaScrapers: Seq[CinemaScraper] =
-    country.cities
-      .filter(c => scrapeCities(c.slug))
-      .flatMap(c => cinemaScraperCatalog.byCity.getOrElse(c, Nil))
+    scopedScrapers
+      .filterNot(_.awaitingSource) // a retired source's venue is never scheduled: kept, not scraped
       .map { raw =>
         val retried = new RetryingCinemaScraper(raw, tools.Sleep.inMillis(sleep), maxAttempts = math.min(raw.maxFetchAttempts, scrapeAttemptCeiling))
         // A chunked cinema is scraped via the task fan-out (ScrapeCinemaHandler
@@ -175,14 +174,20 @@ trait ScrapeWiring { self: WorkerWiring =>
         recordingScraper(inner, FallbackEligibility.eligible(raw))
       }
 
-  /** The venues [[cinemaScrapers]] scrape: the venues whose listings the identity model and projection read. */
-  lazy val liveCinemas: Seq[Cinema] = cinemaScrapers.map(_.cinema)
+  /** The venues whose listings the identity model and projection read: every venue of the scraped cities, those
+   *  [[cinemaScrapers]] scrape and those awaiting a source ([[CinemaScraper.awaitingSource]]), whose stored listings
+   *  are kept (the owner, 2026-12-03: "retire flicks but keep the cinemas data"). */
+  lazy val liveCinemas: Seq[Cinema] = scopedScrapers.map(_.cinema)
 
-  /** Cinema → its flicks.co.uk slug, for UK chain venues whose own-site scraper is
-   *  the primary and flicks is the aggregator FALLBACK (the mirror of the Polish
-   *  own-site→Filmweb arrangement). Sourced from the catalogue so the same slug that
-   *  used to be a flicks *catalogue* entry now feeds the fallback. Keyed by cinema so
-   *  it applies whether the primary is a plain or a chunked chain scraper. */
+  /** The catalog's scrapers of the cities this worker scrapes, in city order: those awaiting a source among them. */
+  private def scopedScrapers: Seq[CinemaScraper] =
+    country.cities.filter(c => scrapeCities(c.slug)).flatMap(c => cinemaScraperCatalog.byCity.getOrElse(c, Nil))
+
+  /** Cinema → its flicks.us slug, for US chain venues whose own-site scraper is the
+   *  primary and flicks is the aggregator FALLBACK (the mirror of the Polish
+   *  own-site→Filmweb arrangement; no UK venue has one since flicks.co.uk was retired,
+   *  2026-12-03). Keyed by cinema so it applies whether the primary is a plain or a
+   *  chunked chain scraper. */
   protected def flicksFallbackSlugs: Map[Cinema, ChainFlicksFallback.FlicksFallback] =
     cinemaScraperCatalog.flicksFallbackSlugs
 
@@ -210,8 +215,7 @@ trait ScrapeWiring { self: WorkerWiring =>
 
   /** Which fallback a venue gets, if any — the ONE decision both [[recordingScraper]]
    *  and [[venuesPagedElsewhere]] read, so they cannot disagree about who is covered:
-   *   - a chain venue → Flicks, on the market its catalogue entry names (flicks.co.uk
-   *     for the UK chains, flicks.us for the US ones);
+   *   - a US chain venue → Flicks, on the market its catalogue entry names (flicks.us);
    *   - a German venue another source lists → its fallback chain (Filmstarts, kinoheld,
    *     kinoprogramm.com… in the order `GermanSources` keeps), served by the first link
    *     that lists a showtime, once its primary has failed [[GermanFailedRuns]] SEPARATE

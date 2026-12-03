@@ -23,7 +23,7 @@ abstract class Cinema private[models] (val displayName: String, val pillName: St
     toString.replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase(java.util.Locale.ROOT)
 }
 
-// ── United Kingdom (Flicks and the venues' own sites) — data-driven ─────────
+// ── United Kingdom (the venues' own sites) — data-driven ───────────────────
 // `UkRoster` builds every UK venue once, from the table data/uk/scripts/generate_roster.py writes
 // out of data/uk/roster.json, keyed on the name of the `case object` it used to be: code and tests
 // address a venue as `UkRoster("ActOneActon")`. Which page lists it is `UkPages`, and what scrapes

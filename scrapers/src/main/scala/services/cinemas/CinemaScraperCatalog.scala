@@ -70,10 +70,10 @@ class CinemaScraperCatalog(
   val poland: PolishScraperCatalog =
     new PolishScraperCatalog(egress, venueClock, chainDetailCache, titles, services.cinemas.pl.venues.PolishTowns.venues, backgroundLoads)
 
-  // ── United Kingdom (Flicks) ──────────────────────────────────────────────
-  // Through `flicksFetch`, NOT `http`: Cloudflare 403s our Fly egress IP on
-  // flicks.co.uk, and Flicks is the only UK source, so a direct fetch takes out
-  // every UK venue at once (it did, 2026-07-26).
+  // ── Flicks ───────────────────────────────────────────────────────────────
+  // Through `flicksFetch`, NOT `http`: Cloudflare 403s our datacenter egress on both
+  // markets. The UK's flicks.co.uk venues are retired (`UkScraperCatalog`: never
+  // scraped, their film pages still read for the listings they hold).
   private def flicks(slug: String, cinema: Cinema): FlicksClient =
     flicksIn(FlicksMarket.UnitedKingdom, slug, cinema)
 
@@ -293,14 +293,11 @@ class CinemaScraperCatalog(
   val all: Seq[CinemaScraper] =
     City.all.flatMap(c => byCity.getOrElse(c, Nil))
 
-  /** UK chain venues (Cineworld / Vue / Showcase / Everyman / Odeon) whose own-site
-   *  client is the catalogue's primary and that keep flicks.co.uk as their aggregator
-   *  FALLBACK — the mirror of the Polish own-site→Filmweb arrangement. Maps each such
-   *  cinema to the flicks slug it used to be catalogued under, so `WorkerWiring` can
-   *  build the fallback `FlicksClient` on demand. Populated by the chain-wiring step;
-   *  empty until then (behaviour identical to the pre-chain flicks-primary catalogue). */
-  val flicksFallbackSlugs: Map[Cinema, ChainFlicksFallback.FlicksFallback] =
-    ChainFlicksFallback.slugs ++ usFlicksFallback
+  /** US chain venues whose own-site client is the catalogue's primary and that keep
+   *  flicks.us as their aggregator FALLBACK — the mirror of the Polish own-site→Filmweb
+   *  arrangement. Maps each such cinema to its flicks slug, so `WorkerWiring` can build
+   *  the fallback `FlicksClient` on demand. No UK venue is here: flicks.co.uk is retired. */
+  val flicksFallbackSlugs: Map[Cinema, ChainFlicksFallback.FlicksFallback] = usFlicksFallback
 
   /** Each German venue's FALLBACK chain — its sources after the primary, in order
    *  ([[GermanSources]]); absent for a venue with only the one source. */

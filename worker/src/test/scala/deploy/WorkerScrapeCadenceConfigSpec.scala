@@ -3,7 +3,6 @@ package deploy
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.ChainFlicksFallback
 import services.cinemas.us.{UsChainVenues, UsIndependentVenues}
 import tools.{HostPolicies, PacedHttpFetch}
 
@@ -68,21 +67,8 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
    *  comfortable 3h sweep while the real one had grown to 7.9h. */
   private val RequestsPerSpanishVenue = 12
 
-  /** UK venues whose scrape actually reaches the PACED flicks.co.uk origin on the
-   *  happy path. The chain venues (Cineworld, Vue, Odeon, Everyman, Showcase) went
-   *  own-site-primary on 2026-07-27; `SourceFallbackScraper` only calls the flicks
-   *  fallback after the primary has been failing for 6h, so in steady state they
-   *  cost the paced origin nothing. Derived rather than written out, so wiring a
-   *  venue to a chain (or back to flicks) moves this number automatically.
-   *  (`ChainFlicksFallback.ukSlugs` is the UK half of what
-   *  `CinemaScraperCatalog.flicksFallbackSlugs` exposes — `slugs` now also carries
-   *  Regal's US venues, which are no business of a UK count; the catalog itself is
-   *  a class needing live deps, so read the source.) */
-  private def FlicksPrimaryVenues =
-    Country.UnitedKingdom.cities.flatMap(_.cinemas).distinct.size - ChainFlicksFallback.ukSlugs.size
-
   /** US venues whose scrape actually reaches the PACED flicks.us origin on the happy
-   *  path — the US counterpart of the UK figure above. 79 of them (Alamo 40,
+   *  path. 79 of them (Alamo 40,
    *  Landmark 26, Showcase US 13) went own-site-primary and now cost flicks.us
    *  nothing in steady state, reaching it only after the 6h fallback grace; the
    *  `UsIndependentVenues` never reach it at all. Derived from both maps, so wiring a
@@ -155,39 +141,9 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     cadenceOf(workerOverlay("pl")) shouldBe Some("60")
   }
 
-  "the UK worker" should "scrape on a cadence its paced Flicks sweep can drain within" in {
-    // UK is the fleet's slowest (7h vs DE's 3h). This used to assert the literal 420,
-    // which is how the number outlived its premise: it was sized when all 843 UK
-    // venues fanned out onto flicks.co.uk, and since 2026-07-27 the 343 chain venues
-    // are own-site-primary (only reaching flicks after 6h of a failing primary), so
-    // the paced origin carries 500. Assert the INVARIANT the way DE's test does, so
-    // the pace and the cadence can each move as long as the sweep still fits.
-    val pace    = PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/")
-    val cadence = cadenceOf(workerOverlay("uk")).map(_.toInt).map(_.minutes)
-
-    withClue("Flicks must stay paced — unpaced fan-out is what drew the 429s: ") {
-      pace should not be empty
-    }
-    val requests = FlicksPrimaryVenues * RequestsPerFlicksVenue
-    val sweep    = (requests * pace.get.toMillis).millis
-    withClue(s"$requests requests at ${pace.get.toMillis}ms = ${sweep.toMinutes}min sweep vs ${cadence.get.toMinutes}min cadence: ") {
-      sweep should be <= cadence.get
-    }
-
-    // HEADROOM, reported not asserted. The invariant above is a hard floor, not a
-    // comfort zone: `sweep <= cadence` still passes at exact equality, which means a
-    // pacer at a 100% duty cycle and a worker that never idles. That is not
-    // hypothetical — the hourly cadence tried on 2026-07-28 landed exactly there
-    // (500 x 36 x 200ms = 60min against a 60min window) and was reverted the same
-    // day. DE deliberately keeps ~11%. Print the margin so a run that passes at the
-    // knife edge still says so out loud.
-    val headroom = 1.0 - sweep.toMillis.toDouble / cadence.get.toMillis
-    info(f"Flicks sweep uses ${100 * (1 - headroom)}%.1f%% of the ${cadence.get.toMinutes}min window (headroom ${100 * headroom}%+.1f%%)")
-  }
-
-  it should "pace Flicks so the fan-out stops tripping its 429 limiter" in {
-    // The fact that changed: Flicks earned a HostPolicies pace row, coupling the
-    // cadence above to it exactly as DE's is to Filmstarts'. A dropped pace row
+  "the UK worker" should "pace Flicks so the fan-out stops tripping its 429 limiter" in {
+    // Flicks earned a HostPolicies pace row (no UK venue is scraped off it since
+    // 2026-12-03, but the row stays should one return). A dropped pace row
     // would silently reopen the 429 bursts (panel-14) and the venue-day drops.
     PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/") should not be empty
   }

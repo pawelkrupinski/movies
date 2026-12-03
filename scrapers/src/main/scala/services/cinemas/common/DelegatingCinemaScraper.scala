@@ -26,6 +26,7 @@ abstract class DelegatingCinemaScraper(delegate: CinemaScraper) extends CinemaSc
   val cinema: Cinema                      = delegate.cinema
   def scrapeHosts: Set[String]            = delegate.scrapeHosts
   override def maxFetchAttempts: Int      = delegate.maxFetchAttempts
+  override def awaitingSource: Boolean    = delegate.awaitingSource
   override def listingFeed: ListingFeed  = delegate.listingFeed
   override def chunkedScraper: Option[ChunkedCinemaScraper] = delegate.chunkedScraper
   override def listingStructure: ListingStructure = delegate.listingStructure

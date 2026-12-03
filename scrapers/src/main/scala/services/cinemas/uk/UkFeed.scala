@@ -17,7 +17,8 @@ object UkFeed {
   /** An independent's own box office: a ticketing system's install, or a client built for the one venue. */
   sealed trait BoxOffice extends UkFeed
 
-  /** flicks.co.uk's page for the venue. */
+  /** flicks.co.uk's page for the venue: its only source, RETIRED 2026-12-03 (flicks.co.uk 403s every route), so the
+   *  venue is kept but not scraped (`RetiredSourceScraper`) until it gets an own-site client. */
   final case class Flicks(slug: String) extends UkFeed
   final case class Cineworld(slug: String) extends Chain
   final case class Vue(id: String) extends Chain
@@ -67,6 +68,7 @@ object UkFeed {
     "quadDerby" -> QuadDerby, "bfiSouthbank" -> BfiSouthbank, "novaCinema" -> NovaCinema, "theOldCourt" -> TheOldCourt)
 }
 
-/** One UK venue's sources: its primary, and — for an own-site primary Flicks also lists — the
- *  flicks.co.uk slug it falls back to (`ChainFlicksFallback`). */
+/** One UK venue's sources: its primary, and — for an own-site primary Flicks also lists — its flicks.co.uk
+ *  slug, which nothing scrapes since flicks.co.uk was retired (2026-12-03); roster.json keeps it as the venue's
+ *  address source (`harvest_towns.py`). */
 final case class UkVenueSources(cinema: Cinema, primary: UkFeed, flicksFallback: Option[String])

@@ -40,7 +40,7 @@ PRIMARY_ARGS = {
     "novaCinema": (),
     "theOldCourt": (),
 }
-# The chains whose own site is primary (`ChainFlicksFallback.ukChainSlugs`); every
+# The chains whose own site is primary (`UkFeed.Chain`); every
 # other own-site primary is an independent's box office.
 CHAINS = frozenset({"cineworld", "vue", "showcase", "everyman", "odeon"})
 # A primary whose client is built for one venue and names it itself (`QuadDerbyClient`).

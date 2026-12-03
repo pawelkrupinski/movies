@@ -29,8 +29,8 @@ object FallbackEvent {
  * Keyed by `cinema` (the `Cinema.displayName`, same key UptimeMonitor uses) so the
  * two views line up.
  *
- * Source-neutral: a Polish own-site venue falls back to Filmweb, a UK chain venue
- * (Cineworld/Vue/Odeon/…) falls back to the flicks.co.uk aggregator. `fallbackSource`
+ * Source-neutral: a Polish own-site venue falls back to Filmweb, a US chain venue
+ * (Alamo/Landmark/…) falls back to the flicks.us aggregator. `fallbackSource`
  * names which — it drives the /uptime "served via <X>" label and the Telegram alert
  * text — and `fallbackRef` carries that source's opaque per-venue handle (a Filmweb
  * numeric id, a flicks slug) for the status page's outbound link.
