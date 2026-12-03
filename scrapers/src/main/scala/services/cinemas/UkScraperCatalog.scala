@@ -25,7 +25,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private val odeonFetch     = egress.odeon
   private val odeonBearer    = egress.odeonBearer
   /** Picturehouse's one chain-wide schedule, fetched once for all its venues. */
-  private val picturehouse   = new PicturehouseSchedule(http, venueClock)
+  private val picturehouse   = new PicturehouseSchedule(http, tools.Stopwatch.System)
 
   /** Today in the UK, asked afresh at every read. */
   private def today: LocalDate = venueClock.today(TimeZones.UnitedKingdom)

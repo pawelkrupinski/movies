@@ -1,16 +1,16 @@
 package clients.picturehouse
 
-import java.time.{Clock, Instant, LocalDate, ZoneId, ZoneOffset}
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.time.LocalDate
+import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
 import clients.tools.FixtureFile
-import models.{UkRoster, VenueClock}
+import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.ListingFeed
 import services.cinemas.uk.{PicturehouseClient, PicturehouseParser, PicturehouseSchedule}
-import tools.GetOnlyHttpFetch
+import tools.{GetOnlyHttpFetch, Stopwatch}
 
 /**
  * Replays a REAL captured Picturehouse `POST /api/scheduled-movies-ajax` answer (2026-12-03, trimmed to 11 of its 235
@@ -102,29 +102,24 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
 
   "PicturehouseSchedule" should "be fetched once for every venue in a round, and again once it is older than its TTL" in {
     val posts = new AtomicInteger(0)
-    val now   = new AtomicReference(Instant.parse("2026-12-03T10:00:00Z"))
-    val clock = new VenueClock(new Clock {
-      def getZone: ZoneId = ZoneOffset.UTC
-      override def withZone(zone: ZoneId): Clock = this
-      def instant(): Instant = now.get()
-    })
-    val schedule = new PicturehouseSchedule(serving(body, posts), clock)
+    val nanos    = new AtomicLong(0)
+    val schedule = new PicturehouseSchedule(serving(body, posts), new Stopwatch(() => nanos.get()))
     val scrapers = Seq("003" -> littleTheatre, "005" -> cameo).map { case (id, c) => new PicturehouseClient(schedule, id, c, today) }
 
     scrapers.map(_.fetch().size) shouldBe Seq(4, 3)
     posts.get shouldBe 1
-    now.set(Instant.parse("2026-12-03T10:05:00Z"))
+    nanos.addAndGet(PicturehouseSchedule.Ttl.toNanos + 1)
     scrapers.foreach(_.fetch())
     posts.get shouldBe 2
   }
 
   it should "throw for a scrape whose fetch fails, so the venue keeps its last listing" in {
-    val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")), VenueClock.fixedOn(today))
+    val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")), Stopwatch.System)
     an[java.io.IOException] should be thrownBy new PicturehouseClient(schedule, "003", littleTheatre, today).fetch()
   }
 
   "PicturehouseClient" should "name its host and a source key per cinema, as a chain feed" in {
-    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body), VenueClock.fixedOn(today)), "003", littleTheatre, today)
+    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body), Stopwatch.System), "003", littleTheatre, today)
     client.scrapeHosts shouldBe Set("www.picturehouses.com")
     client.sourceKey.value shouldBe "picturehouses.com/cinemas/003"
     client.listingFeed shouldBe ListingFeed.Chain
