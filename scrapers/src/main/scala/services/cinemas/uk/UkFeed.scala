@@ -39,6 +39,8 @@ object UkFeed {
   final case class AdmitOneAdvance(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.WithAdvance }
   /** An Admit One site that prints a full schedule (Merlin Cinemas). */
   final case class AdmitOneSchedule(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.FullSchedule }
+  /** An Admit One site whose `/whatson/all` page prints a card per film with every day (Dome Worthing, Genesis). */
+  final case class AdmitOneAllFilms(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.AllFilms }
   /** A venue read off its own cinema site, by the site's origin (the venue's base URL). */
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
@@ -88,6 +90,7 @@ object UkFeed {
     "admitOnePanels"   -> (AdmitOnePanels(_)),
     "admitOneSchedule" -> (AdmitOneSchedule(_)),
     "admitOneAdvance"  -> (AdmitOneAdvance(_)),
+    "admitOneAllFilms" -> (AdmitOneAllFilms(_)),
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
     "omniplex"       -> (Omniplex(_)),

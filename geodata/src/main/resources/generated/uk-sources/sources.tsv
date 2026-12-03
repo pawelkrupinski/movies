@@ -60,7 +60,7 @@ CineworldStokeOnTrent	cineworld	x0weg-cineworld-cinema-stoke-on-trent	cineworld-
 CineworldWolverhampton	cineworld	x06xr-cineworld-cinema-wolverhampton	cineworld-wolverhampton
 FilmTheatreStokeOnTrent	flicks	film-theatre-stoke-on-trent	
 LichfieldGarrickTheatreStudio	spektrix	lichfieldgarrick|Studio	lichfield-garrick-theatre-and-studio
-LockworksCinemaWolverhampton	flicks	lockworks-cinema	
+LockworksCinemaWolverhampton	admitOneAllFilms	https://www.lockworkscinema.co.uk/whatson/all	lockworks-cinema
 OdeonCinemaStokeOnTrent	odeon	430	odeon-cinema-stoke-on-trent
 OdeonCinemaTamworth	odeon	930	odeon-cinema-tamworth
 OdeonLuxeStafford	odeon	857	odeon-luxe-stafford
@@ -88,7 +88,7 @@ AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	flicks	capitol-horsham	
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
 ConnaughtTheatreStudioWorthing	flicks	connaught-theatre-studio-worthing	
-DomeWorthing	flicks	dome-worthing	
+DomeWorthing	admitOneAllFilms	https://www.domecinema.co.uk/whatson/all	dome-worthing
 EverymanCinemaHorsham	everyman	X11LP	everyman-cinema-horsham
 OrionBurgessHill	flicks	orion-burgess-hill	
 PicturedromeBognorRegis	admitOnePanels	https://bognor-regis.picturedromecinemas.co.uk/whatson	picturedrome-bognor-regis
@@ -122,7 +122,7 @@ OdeonCinemaWestBromwich	odeon	761	odeon-cinema-west-bromwich
 OdeonLuxeBirminghamBroadwayPlaza	odeon	846	odeon-luxe-birmingham
 OmniplexBirmingham	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/birmingham-great-park	empire-cinema-birmingham
 ReelCinemaQuinton	admitOneAdvance	https://quinton.reelcinemas.co.uk/quinton/whatson	reel-cinema-quinton
-RoyalCinemasSuttonColdfield	flicks	royal-cinema-sutton-coldfield	
+RoyalCinemasSuttonColdfield	admitOneAllFilms	https://www.royalcinemas.co.uk/whatson/all	royal-cinema-sutton-coldfield
 ShowcaseCinemaDudley	showcase	X06JJ	showcase-cinema-dudley
 VueCinemasBirmingham	vue	10015	vue-cinemas-birmingham
 PavilionCinemaGalashiels	admitOneSchedule	https://galashiels.merlincinemas.co.uk/	pavilion-galashiels
@@ -338,8 +338,8 @@ EverymanCinemaStratfordInternational	everyman	G029X	everyman-cinema-stratford-in
 EverymanCinemaWaltonOnThames	everyman	X0710	everyman-cinema-walton-on-thames
 EverymanCinemaIslington	everyman	X077O	everyman-cinema-islington
 FinsburyParkPicturehouse	picturehouse	029	finsbury-park-picturehouse
-ForestCinemasWalthamstow	flicks	forest-cinemas-walthamstow	
-GenesisTowerHamlets	flicks	genesis-tower-hamlets	
+ForestCinemasWalthamstow	admitOneAllFilms	https://www.forestcinema.co.uk/whatson/all	forest-cinemas-walthamstow
+GenesisTowerHamlets	admitOneAllFilms	https://www.genesiscinema.co.uk/whatson/all	genesis-tower-hamlets
 InstituteOfContemporaryArts	spektrix	ica	institute-of-contemporary-arts
 Jw3Hampstead	spektrix	jw3	jw3-hampstead
 KilnKilburn	spektrix	tricycle	kiln-kilburn
@@ -438,7 +438,7 @@ CentralCinemaFakenham	flicks	central-fakenham
 CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
 EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
-MajesticKingSLynn	flicks	majestic-king-s-lynn	
+MajesticKingSLynn	admitOneAllFilms	https://www.majestic-cinema.co.uk/whatson/all	majestic-king-s-lynn
 MarinaTheatreLowestoft	spektrix	marinatheatre	marina-theatre-lowestoft
 OdeonNorwich	odeon	957	odeon-cinema-norwich
 OrionDereham	flicks	orion-dereham	
@@ -532,7 +532,7 @@ ReelCinemaChorley	reelJacro	https://reelcinemas.co.uk/chorley	reel-cinema-chorle
 ReelCinemasBurnley	reelJacro	https://reelcinemas.co.uk/burnley	reel-cinema-burnley
 RegentBlackpool	flicks	regent-blackpool	
 TheDukesLancaster	spektrix	dukeslancaster	the-dukes-lancaster
-TheIslandLythamStAnnes	flicks	island-cinemas-lytham-st-annes	
+TheIslandLythamStAnnes	admitOneAllFilms	https://www.theislandcinema.com/whatson/all	island-cinemas-lytham-st-annes
 TheLightBolton	glitterfish	https://bolton.thelight.co.uk	the-light-cinemas-bolton
 VueCinemasAccrington	vue	10051	vue-cinemas-accrington
 VueCinemasBlackburn	vue	10007	vue-cinemas-blackburn
@@ -573,7 +573,7 @@ MaonaCinemaOswestry	savoyBoxOffice	https://maonacinema.savoysystems.co.uk/MaonaC
 OdeonLuxeTelford	odeon	916	odeon-luxe-telford
 OldMarketHallShrewsbury	spektrix	theatresevern|Old Market Hall	old-market-hall-shrewsbury
 ReelCinemaBridgnorthMajestic	reelJacro	https://reelcinemas.co.uk/bridgnorth	majestic-bridgnorth
-WellingtonOrbit	flicks	wellington-orbit-wellington	
+WellingtonOrbit	admitOneAllFilms	https://www.wellingtonorbit.co.uk/whatson/all	wellington-orbit-wellington
 CineworldBelfast	cineworld	x0787-cineworld-cinema-belfast	cineworld-belfast
 MovieHouseCitySideBelfast	admitOnePanels	https://moviehouse.co.uk/cityside-belfast/whatson	movie-house-city-side-belfast
 OdeonCinemaBelfast	odeon	600	odeon-cinema-belfast

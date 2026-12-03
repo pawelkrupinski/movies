@@ -9765,10 +9765,13 @@ services.cinemas.uk.AdmitOneAdvanceParser
 services.cinemas.uk.AdmitOneAdvanceParser$
 services.cinemas.uk.AdmitOneAdvanceParser$Card
 services.cinemas.uk.AdmitOneAdvanceParser$Card$
+services.cinemas.uk.AdmitOneAllFilmsParser
+services.cinemas.uk.AdmitOneAllFilmsParser$
 services.cinemas.uk.AdmitOneClient
 services.cinemas.uk.AdmitOneClient$
 services.cinemas.uk.AdmitOneLayout
 services.cinemas.uk.AdmitOneLayout$
+services.cinemas.uk.AdmitOneLayout$AllFilms$
 services.cinemas.uk.AdmitOneLayout$FullSchedule$
 services.cinemas.uk.AdmitOneLayout$Panels$
 services.cinemas.uk.AdmitOneLayout$WithAdvance$
@@ -9874,6 +9877,8 @@ services.cinemas.uk.UkFeed$
 services.cinemas.uk.UkFeed$AdmitOne
 services.cinemas.uk.UkFeed$AdmitOneAdvance
 services.cinemas.uk.UkFeed$AdmitOneAdvance$
+services.cinemas.uk.UkFeed$AdmitOneAllFilms
+services.cinemas.uk.UkFeed$AdmitOneAllFilms$
 services.cinemas.uk.UkFeed$AdmitOnePanels
 services.cinemas.uk.UkFeed$AdmitOnePanels$
 services.cinemas.uk.UkFeed$AdmitOneSchedule

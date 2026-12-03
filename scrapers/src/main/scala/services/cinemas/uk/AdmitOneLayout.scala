@@ -50,6 +50,18 @@ object AdmitOneLayout {
     }
   }
 
+  /**
+   * The Admit One sites whose home page prints only the next few days (Dome Worthing, Forest Walthamstow, Genesis, The Island, Lockworks, Majestic King's Lynn,
+   * Royal Sutton Coldfield, Wellington Orbit): their `/whatson/all` page is a card per film with every day it plays, the whole programme in one request.
+   * The pages are windows-1252 bytes under a UTF-8 meta tag.
+   */
+  case object AllFilms extends AdmitOneLayout {
+    override def charset: Charset = Charset.forName("windows-1252")
+
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+      AdmitOneAllFilmsParser.parse(read(url), url, cinema, today)
+  }
+
   /** Merlin Cinemas' sites (`<town>.merlincinemas.co.uk`): one "full schedule" card a film, a row a day. */
   case object FullSchedule extends AdmitOneLayout {
     def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =

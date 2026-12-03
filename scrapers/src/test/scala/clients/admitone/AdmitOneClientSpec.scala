@@ -37,6 +37,9 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val liphook    = client("https://www.thelivingroomcinema.co.uk/whatson", AdmitOneLayout.Panels, "TheLivingRoomCinemaLiphook").fetch()
   private val torquay    = client("https://torquay.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "NewCentralCinemaTorquay").fetch()
 
+  private val dome    = client("https://www.domecinema.co.uk/whatson/all", AdmitOneLayout.AllFilms, "DomeWorthing").fetch()
+  private val genesis = client("https://www.genesiscinema.co.uk/whatson/all", AdmitOneLayout.AllFilms, "GenesisTowerHamlets").fetch()
+
   "the panels layout (Arc)" should "read every kept day's panel: each film with its times, booking links and day" in {
     val days = rotherham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
     days.head shouldBe today
@@ -94,6 +97,38 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     liphook.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://livingroomcinema.admit-one.co.uk/")
     wareham.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://therex.admit-one.eu/")
     all(Seq(liphook, wareham, dorchester).map(_.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min)) shouldBe today.plusDays(1)
+  }
+
+  "the all-films layout (Dome, Genesis)" should "read a card per film with every day it plays, each screening once though the page prints the days twice" in {
+    val days = dome.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+    days.head shouldBe today.plusDays(1)
+    days.last should be > LocalDate.of(2026, 12, 20)   // the far day of the last card: the page is the whole programme, not the home page's four days
+    val bookings = dome.flatMap(_.showtimes).map(_.bookingUrl.value)
+    bookings.distinct.size shouldBe bookings.size
+    bookings.head should startWith("https://domeworthing.admit-one.co.uk/performance/")
+    val rieu = dome.find(_.movie.title.startsWith("Andr")).value
+    rieu.movie.runtimeMinutes shouldBe Some(165)
+    rieu.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 12, 5, 15, 0), LocalDateTime.of(2026, 12, 6, 15, 0))
+    rieu.posterUrl.value shouldBe "https://images.admit-one.eu//filmimages/small/109016.jpg"
+    rieu.ageRating shouldBe None   // "tbc" is no certificate
+    dome.find(_.movie.title == "Avengers: Doomsday").value.ageRating shouldBe None
+    dome.find(_.movie.title == "Elf").value.ageRating shouldBe Some("PG")
+    dome.find(_.movie.title == "EBENEZER").value.ageRating shouldBe Some("12A")
+  }
+
+  it should "read a card whose title is a link, a seats link per screening and the subtitled icon" in {
+    val primetime = genesis.find(_.movie.title == "Primetime").value
+    primetime.filmUrl.value shouldBe "https://www.genesiscinema.co.uk/event/114209"
+    primetime.ageRating shouldBe Some("15")
+    primetime.showtimes.head.dateTime shouldBe LocalDateTime.of(2026, 12, 3, 21, 5)
+    primetime.showtimes.head.bookingUrl.value shouldBe "https://genesis.admit-one.co.uk/seats/?perfCode=14776"
+    genesis.flatMap(_.showtimes).find(_.bookingUrl.exists(_.endsWith("perfCode=14844"))).value.format shouldBe List("Subtitled")
+    genesis.flatMap(_.showtimes).find(_.bookingUrl.exists(_.endsWith("perfCode=14837"))).value.format shouldBe Nil
+  }
+
+  it should "refuse a page without film cards rather than read it as an empty programme" in {
+    val blank = new FakeHttpFetch("admitone") { override def getBytes(url: String): Array[Byte] = "<html><body>maintenance</body></html>".getBytes("UTF-8") }
+    an[IllegalArgumentException] should be thrownBy client("https://www.domecinema.co.uk/whatson/all", AdmitOneLayout.AllFilms, "DomeWorthing", blank).fetch()
   }
 
   "the full-schedule layout (Merlin)" should "read a venue whose booking host is the admit-one.eu variant" in {
