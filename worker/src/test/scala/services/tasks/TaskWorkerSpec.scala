@@ -518,6 +518,31 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     } finally w.stop()
   }
 
+  // The root's stop shuts the loops' pool (registered as start() builds it, so closed BEFORE the worker's own stop, newest
+  // first) while `running` is still set: each loop took the interrupt for a spurious one and parked again, so the pool
+  // never ended, ate the root's whole stop grace, and left every pool closed after it no time at all (Main #3199,
+  // WorkerWiringLifecycleSpec: five pools unterminated).
+  it should "end its loops when the root shuts their pool before stopping the worker" in {
+    val emptyClaims = new AtomicInteger(0)
+    val q = new InMemoryTaskQueue {
+      override def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = {
+        val claimed = super.claim(workerId, lease, now)
+        if (claimed.isEmpty) emptyClaims.incrementAndGet()
+        claimed
+      }
+    }
+    val resources = new tools.ManagedResources(tools.SpecStopwatch.Frozen)
+    val w = TaskWorkers(q, Seq.empty, idleBackstop = services.tasks.TaskWorker.IdleBackstop(1.minute),
+      poolSize = settings.WorkerPoolSize(2), clock = specClock, threadPools = tools.ThreadPools.managedBy(resources),
+      sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    w.start()
+    try {
+      eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 2) // both parked
+      resources.closeAll()
+      resources.unterminated shouldBe empty // before: the pool still parked, past the whole grace
+    } finally w.stop()
+  }
+
   it should "pick up a task enqueued on hold the moment its hold ends, without waiting out the idle backstop" in {
     // A staggered ScrapeChunk fan-out is inserted at once, each chunk held by `notBefore`. Its insert
     // rang when nothing was claimable yet, and a hold ending writes nothing — so the pool, parked

@@ -142,7 +142,10 @@ class TaskWorker(
    *  gap between a failed claim and the park advances the counter past the
    *  snapshot and the park returns at once — the lost-wakeup window is closed. */
   private def runLoop(workerId: String): Unit =
-    while (running.get()) tick(workerId)
+    while (looping) tick(workerId)
+
+  /** Running, and the loops' pool not shut (see [[tick]]). */
+  private def looping: Boolean = running.get() && !workers.get.exists(_.isShutdown)
 
   /** One scheduling tick: claim+run a task (or park when idle), swallowing a stop
    *  interrupt. Package-private so a test can drive a single iteration deterministically.
@@ -156,7 +159,9 @@ class TaskWorker(
    *  restart (mechanism `UncaughtExceptionHandler`) — pure shutdown noise, not a real
    *  fault. Swallow it here as the expected stop signal: clear the interrupt flag and let
    *  `while (running.get())` end the loop (`stop()` sets `running=false` before
-   *  interrupting). A spurious interrupt while still running simply resumes the loop.
+   *  interrupting). A spurious interrupt while still running simply resumes the loop -- unless the loops' pool is
+   *  shut: the root's stop shuts it (registered as `start()` builds it, so closed before this worker's own `stop()`)
+   *  while `running` is still set, and a loop that parked again ate the root's whole stop grace (Main #3199).
    *
    *  Any other failure is the queue's (a claim, or a settle's write after the handler ran — that task then
    *  waits out its lease): logged, and the worker parks as if idle until a ring or the backstop. */
