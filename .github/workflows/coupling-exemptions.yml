@@ -15,6 +15,8 @@ name: Coupling exemptions
 # The same step lists the week's FIX-REPLAY EXEMPTIONS (the owner, 2026-11-20: a gate red's fix lands only with
 # `Fix-Replay: <command>`, which agentctl runs, or `Fix-Replay: none — <why>`, "listed in the owner's weekly report like
 # exemptions"): `scripts/ci/fix_replay_exemptions.py --since 7d`, each `none` with its commit, reds and reason.
+# On the first Monday of the month (or a manual run) it also lists every STANDING KEPT row (`weekly_exceptions.py --standing`:
+# the `mixed` rows a lane kept as thin dispatch, scala-mixed-keeps.tsv), each with its reason, for the owner to strike.
 # And it lists the STALE EXEMPTIONS (the owner, 2026-11-20): the `slack` job builds the production code and runs `sbt
 # couplingExemptionSlack` (scripts/coupling-report --exemption-slack), which reads every `class` row's class files for
 # the collaborators it could give up -- a pass-through, a builder, a co-used group, one reached through another -- and
@@ -45,6 +47,7 @@ jobs:
         timeout-minutes: 10
         outputs:
             found: ${{ steps.list.outputs.found }}
+            kept: ${{ steps.standing.outputs.kept }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -67,6 +70,16 @@ jobs:
                   if [ "$commits" -gt 0 ] || [ "$nones" -gt 0 ]; then
                       echo "found=$commits commit(s) adding exception rows or a Design: trailer and $nones Fix-Replay: none exemption(s) this week: their rows, reasons and commits are in the run's summary (scripts/design-rules/weekly_exceptions.py --since 7d, scripts/ci/fix_replay_exemptions.py --since 7d); strike any you do not accept" >> "$GITHUB_OUTPUT"
                   fi
+            # The MONTHLY listing (the owner, 2026-12-03): every `mixed` row a lane kept as thin dispatch
+            # (test/resources/scala-mixed-keeps.tsv), on the first Monday of the month or a manual run.
+            - name: List the standing kept exceptions (monthly)
+              id: standing
+              run: |
+                  [ "$(date -u +%-d)" -le 7 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || exit 0
+                  scripts/design-rules/weekly_exceptions.py --standing > "$RUNNER_TEMP/standing.md"
+                  { echo; cat "$RUNNER_TEMP/standing.md"; } >> "$GITHUB_STEP_SUMMARY"
+                  kept="$(grep -c '^- .*(added ' "$RUNNER_TEMP/standing.md" || true)"
+                  [ "$kept" -eq 0 ] || echo "kept=$kept mixed row(s) kept as thin dispatch, each with its reason in the run's summary (scripts/design-rules/weekly_exceptions.py --standing); strike any you do not accept" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -124,8 +137,8 @@ jobs:
             - uses: ./.github/actions/report-scheduled-run
               with:
                   failed: ${{ contains(needs.*.result, 'failure') }}
-                  alert: ${{ needs.exemptions.outputs.found != '' || needs.slack.outputs.stale != '' }}
-                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.slack.outputs.stale }}
+                  alert: ${{ needs.exemptions.outputs.found != '' || needs.exemptions.outputs.kept != '' || needs.slack.outputs.stale != '' }}
+                  found: ${{ needs.exemptions.outputs.found }} ${{ needs.exemptions.outputs.kept }} ${{ needs.slack.outputs.stale }}
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

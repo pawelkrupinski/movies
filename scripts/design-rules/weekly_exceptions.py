@@ -5,15 +5,18 @@ escape on two conditions -- a specific reason, and the rows listed weekly so he 
 ONE listing over the registry of exception tables (exception_tables.py), where the coupling exemptions' and the design
 trailers' listings were two:
 
-  scripts/design-rules/weekly_exceptions.py [--since 7d] [--rev REV]
+  scripts/design-rules/weekly_exceptions.py [--since 7d] [--rev REV] [--standing]
 
 prints, as Markdown, each commit of REV (default origin/main, else HEAD) since `since` that adds a row to an exception
 table or whose final trailer block holds `Design:`: its date, sha and subject, the trailer values that admit it, and
 the rows it added (`+ <table>: <the row>`, marked `(struck since)` once the table no longer holds it). A `Design:` commit
-also lists the rows it added to the ratchet baselines that trailer admits (WATCHED). Exit 0 always."""
+also lists the rows it added to the ratchet baselines that trailer admits (WATCHED). A commit adding an `adapter` row to
+design-rules.tsv is listed too, trailer or not, with the reason from its message. `--standing` instead prints the MONTHLY
+listing: every row standing in the tables that keep an exception on purpose (Table.standing). Exit 0 always."""
 from __future__ import annotations
 
 import os
+import re
 import sys
 from collections import Counter
 from typing import Dict, List, NamedTuple, Sequence, Set, Tuple
@@ -76,6 +79,29 @@ def watched_rows(sha: str, trailer: str, repo: tool_git.GitRepo, touched: Set[st
             for row in added_lines(trailers.text_at(f"{sha}^", path, repo), trailers.text_at(sha, path, repo))]
 
 
+ADAPTER_RULES = "test/resources/design-rules.tsv"
+REASON_SHOWN = 300
+TRAILER_LINE = re.compile(r"^[A-Za-z][A-Za-z-]*: ")
+
+
+def adapter_rows(sha: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+    """The `adapter` rows commit `sha` adds to the design rules: an adapter is a module allowed to touch the world directly,
+    so each new one is listed whatever trailer the commit carries (the owner, 2026-12-03), to be struck."""
+    if ADAPTER_RULES not in touched:
+        return []
+    added = added_lines(trailers.text_at(f"{sha}^", ADAPTER_RULES, repo), trailers.text_at(sha, ADAPTER_RULES, repo))
+    return [f"{os.path.basename(ADAPTER_RULES)}: {row}" for row in added if row.startswith("adapter\t")]
+
+
+def reason_of(sha: str, repo: tool_git.GitRepo) -> str:
+    """The first paragraph of the commit's message body (its subject and trailers aside), on one line."""
+    blocks = repo.message(sha).strip().split("\n\n")[1:]
+    if blocks and all(TRAILER_LINE.match(line) for line in blocks[-1].splitlines()):
+        blocks = blocks[:-1]  # the final trailer block
+    body = next((" ".join(b.split()) for b in blocks if b.strip()), "")
+    return body if len(body) <= REASON_SHOWN else body[:REASON_SHOWN - 1] + "…"
+
+
 def admitting(sha: str, trailer_names: Sequence[str], repo: tool_git.GitRepo) -> List[str]:
     """`<Trailer>: <value>` for each of the commit's final-block trailers named."""
     return [f"{name}: {'; '.join(v.strip() for v in repo.trailer_values(sha, name) if v.strip())}"
@@ -91,11 +117,16 @@ def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRe
     """`sha` as a Listed when it adds a row to an exception table or carries an escape trailer, else None."""
     by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
     escapes = [name for name in exception_tables.ESCAPE_TRAILERS if trailers.carries(sha, name, repo)]
-    if not escapes and not any(by_table.values()):
+    adapters = adapter_rows(sha, repo, touched)
+    if not escapes and not adapters and not any(by_table.values()):
         return None
     rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
     rows += [row for name in escapes for row in watched_rows(sha, name, repo, touched)]
-    return Listed(day, sha, repo.subject(sha), admitting(sha, trailer_names(escapes, by_table), repo), rows)
+    rows += [row for row in adapters if row not in rows]
+    lines = admitting(sha, trailer_names(escapes, by_table), repo)
+    if adapters:
+        lines.append(f"adapter reason (commit message): {reason_of(sha, repo) or 'none given'}")
+    return Listed(day, sha, repo.subject(sha), lines, rows)
 
 
 def listing(found: List[Listed], since: str, rev: str) -> str:
@@ -125,12 +156,29 @@ def commits_since(git: tool_git.Git, since: str, rev: str) -> List[Tuple[str, st
     return out
 
 
+def standing_listing(rev: str, repo: tool_git.GitRepo) -> str:
+    """THE MONTHLY LISTING (the owner, 2026-12-03): every row standing in the tables that keep an exception on purpose
+    (`Table.standing`: the mixed rows kept as thin dispatch), each with its date and reason, so he can strike one."""
+    lines = [f"# Standing kept exceptions (on {rev})", ""]
+    for table in (t for t in exception_tables.TABLES if t.standing):
+        rows = exemptions.parse(trailers.text_at(rev, table.path, repo))
+        lines.append(f"## {table.standing} ({os.path.basename(table.path)}): {len(rows)}")
+        lines += [f"- {key} (added {added}): {why}" for (_, key), (added, why) in sorted(rows.items())] or ["- none"]
+        lines.append("")
+    lines.append("To strike one, drop its row and split the method (decision up, IO down); a reason you do not accept: say so.")
+    return "\n".join(lines) + "\n"
+
+
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
 def main(argv: List[str]) -> int:
-    since, rev = fix_replay_exemptions.weekly_options(argv, DOCSTRING.splitlines()[0])
+    standing = "--standing" in argv
+    since, rev = fix_replay_exemptions.weekly_options([a for a in argv if a != "--standing"], DOCSTRING.splitlines()[0])
     git, repo = tool_git.Git.here(), tool_git.SubprocessGitRepo.here()
+    if standing:
+        sys.stdout.write(standing_listing(rev, repo))
+        return 0
     found = [e for sha, day, touched in commits_since(git, since, rev) if (e := listed(sha, day, touched, rev, repo)) is not None]
     sys.stdout.write(listing(found, since, rev))
     return 0

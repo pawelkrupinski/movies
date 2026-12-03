@@ -1,0 +1,5 @@
+# THE MIXED KEEPS (scripts/design-rules/mixed_keeps.py): `mixed` rows of scala-mixed-baseline.tsv that a lane left standing as
+# THIN DISPATCH, each with the date and a specific `thin dispatch: <what it dispatches on, and why the IO cannot move down>`.
+# A presence table: a keep of a method no longer a mixed row is stale. A row added needs `Design: <why>`; listed weekly, and
+# every standing keep monthly (scripts/design-rules/weekly_exceptions.py --standing), so the owner can strike one.
+# keep	path:Owner.method	added	why

@@ -32,7 +32,7 @@ class RegistryTest(unittest.TestCase):
     def test_every_table_has_its_own_file_and_kinds(self) -> None:
         paths = [t.path for t in exception_tables.TABLES]
         self.assertEqual(len(paths), len(set(paths)))
-        self.assertEqual(6, len(paths))
+        self.assertEqual(7, len(paths))
         for t in exception_tables.TABLES:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, t.path)), t.path)
             self.assertTrue(t.kinds, t.path)
@@ -106,6 +106,35 @@ class WeeklyExceptionsTest(ScratchRepositoryCase):
         self.assertNotIn("tools: prose", out)
         self.assertNotIn("tools: no trailer", out)
         self.assertNotIn("c.py", out)
+
+
+class AdapterAndStandingTest(ScratchRepositoryCase):
+    ADAPTER = "adapter\tscala\tweb/src/main/scala/ShareCardStore.scala\tfiles"
+    KEEP = ("keep\tworker/a/B.scala:B.run\t2026-12-03\t"
+            "thin dispatch: it only dispatches on the store's answer, whose read heads the branch")
+    MIXED_KEEPS = "test/resources/scala-mixed-keeps.tsv"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit({RULES: "adapter\tpy\tx.py\tfiles\n"}, "base")
+
+    def test_a_new_adapter_row_is_listed_with_its_commit_message_reason_and_no_trailer(self) -> None:
+        sha = self.commit({RULES: f"adapter\tpy\tx.py\tfiles\n{self.ADAPTER}\n"},
+                          f"declare ShareCardStore an adapter\n\nIt reads its card files itself, so the rows cleared.\n\n{CO}")
+        out = self.run_python(TOOL, "--since", "7d").stdout
+        self.assertIn(f" {sha[:9]} declare ShareCardStore an adapter\n", out)
+        self.assertIn("  adapter reason (commit message): It reads its card files itself, so the rows cleared.\n", out)
+        self.assertEqual(1, out.count(f"  + design-rules.tsv: {self.ADAPTER}\n"))
+
+    def test_a_non_adapter_row_of_the_design_rules_is_not_listed(self) -> None:
+        self.commit({RULES: "adapter\tpy\tx.py\tfiles\nlimit\tfoo\t3\n"}, f"a limit\n\n{CO}")
+        self.assertNotIn("a limit", self.run_python(TOOL, "--since", "7d").stdout)
+
+    def test_the_standing_listing_shows_every_kept_row_with_its_reason(self) -> None:
+        self.commit({self.MIXED_KEEPS: f"# keeps\n{self.KEEP}\n"}, f"keep one\n\nDesign: thin\n{CO}")
+        out = self.run_python(TOOL, "--standing").stdout
+        self.assertIn("## Mixed rows kept as thin dispatch (scala-mixed-keeps.tsv): 1", out)
+        self.assertIn("- worker/a/B.scala:B.run (added 2026-12-03): thin dispatch: it only dispatches", out)
 
 
 class QuietWeekTest(ScratchRepositoryCase):
