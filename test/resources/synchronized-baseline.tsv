@@ -41,7 +41,6 @@ volatile-use	worker/src/it/scala/MongoCachingDetailFetchIntegrationSpec.scala	1
 volatile-use	worker/src/it/scala/MongoIdentityTraceStoreIntegrationSpec.scala	1
 volatile-use	worker/src/it/scala/RepositoryWriteFailureIntegrationSpec.scala	1
 volatile-use	worker/src/it/scala/StoredLookupsEquivalence.scala	1
-volatile-use	worker/src/main/scala/services/lookupfill/LookupFill.scala	3
 volatile-use	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	1
 volatile-use	worker/src/main/scala/services/tmdb/FamilyAnswerStore.scala	3
 volatile-use	worker/src/test/scala/clients/enrichment/OMDbClientSpec.scala	2
