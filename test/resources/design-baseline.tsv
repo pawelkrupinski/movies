@@ -149,7 +149,6 @@ effect	scripts/ci/convergence_slots.py:files	2
 effect	scripts/ci/corpus_shape_diff.py:files	3
 effect	scripts/ci/countries_disagree.py	1
 effect	scripts/ci/countries_disagree.py:files	2
-effect	scripts/ci/coupling_exemption_history.py	1
 effect	scripts/ci/coupling_ratchet.py:files	4
 effect	scripts/ci/coupling_renames.py	1
 effect	scripts/ci/coupling_rows.py	1
@@ -270,8 +269,7 @@ effect	scripts/convergence-findings.py:files	1
 effect	scripts/convergence_local.py	1
 effect	scripts/convergence_local.py:files	10
 effect	scripts/convergence_local.py:network	1
-effect	scripts/coupling_report.py	1
-effect	scripts/coupling_report.py:files	9
+effect	scripts/coupling_report.py:files	8
 effect	scripts/coverage_touched.py:files	2
 effect	scripts/dead_code.py:files	2
 effect	scripts/deploy_watch.py	2
@@ -666,8 +664,6 @@ mixed	scripts/ci/convergence_rows.py:cmd_plan	6
 mixed	scripts/ci/convergence_slots.py:read_costs	5
 mixed	scripts/ci/countries_disagree.py:export	3
 mixed	scripts/ci/coupling_exemption_history.py:coupling_trailers	3
-mixed	scripts/ci/coupling_exemption_history.py:new_exemptions	6
-mixed	scripts/ci/coupling_exemption_history.py:print_added	5
 mixed	scripts/ci/coupling_exemption_history.py:unadmitted_exemptions	4
 mixed	scripts/ci/coupling_ratchet.py:check	8
 mixed	scripts/ci/coupling_ratchet.py:refs	4
@@ -1355,5 +1351,5 @@ mixed	scripts/venue_replay.py:Options.word	8
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
 fanout	scripts/design-rules/design_check.py	10
-distance	scripts/ci	0.45
+distance	scripts/ci	0.46
 dircycle	scripts|scripts/ci	2
