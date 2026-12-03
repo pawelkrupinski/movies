@@ -109,7 +109,7 @@
    {"object": "TheMontrosePlayhouse", "displayName": "The Montrose Playhouse", "pillName": "The Montrose Playhouse", "flicks": "the-montrose-playhouse"}
   ]},
   {"group": "west-sussex", "venues": [
-   {"object": "AtriumEastGrinstead", "displayName": "Atrium East Grinstead", "pillName": "Atrium East Grinstead", "flicks": "atrium-east-grinstead"},
+   {"object": "AtriumEastGrinstead", "displayName": "Atrium East Grinstead", "pillName": "Atrium East Grinstead", "flicks": "atrium-east-grinstead", "primary": ["spektrix", "electricbirmingham"]},
    {"object": "CapitolHorsham", "displayName": "Capitol Horsham", "pillName": "Capitol Horsham", "flicks": "capitol-horsham"},
    {"object": "CineworldCrawley", "displayName": "Cineworld Crawley", "pillName": "Cineworld Crawley", "flicks": "cineworld-crawley", "primary": ["cineworld", "x079c-cineworld-cinema-crawley"]},
    {"object": "ConnaughtTheatreStudioWorthing", "displayName": "Connaught Theatre & Studio Worthing", "pillName": "Connaught Theatre & Studio Worthing", "flicks": "connaught-theatre-studio-worthing"},
@@ -352,7 +352,7 @@
   {"group": "london", "venues": [
    {"object": "ActOneActon", "displayName": "Act One Cinema Acton", "pillName": "Act One Acton", "flicks": "act-one-acton", "primary": ["savoy", "https://actonecinema.co.uk/ActOneCinema.dll/"]},
    {"object": "ArthouseCrouchEnd", "displayName": "ArtHouse Crouch End", "pillName": "ArtHouse Crouch End", "flicks": "arthouse-crouch-end", "primary": ["savoyBoxOffice", "http://arthousecrouchend.savoysystems.co.uk/ArthouseCrouchEnd.dll/"]},
-   {"object": "BarbicanLondonCinema1", "displayName": "Barbican London", "pillName": "Barbican London", "flicks": "barbican-london-cinema-1"},
+   {"object": "BarbicanLondonCinema1", "displayName": "Barbican London", "pillName": "Barbican London", "flicks": "barbican-london-cinema-1", "primary": ["spektrix", "barbicancentre"]},
    {"object": "BfiLondonImax", "displayName": "BFI London IMAX", "pillName": "BFI London IMAX", "flicks": "bfi-london-imax"},
    {"object": "BfiLondonSouthbank", "displayName": "BFI London Southbank", "pillName": "BFI London Southbank", "flicks": "bfi-london-southbank", "primary": ["bfiSouthbank"]},
    {"object": "CastleCinemaHackney", "displayName": "Castle Cinema Hackney", "pillName": "Castle Hackney", "flicks": "castle-cinema-hackney"},
@@ -481,7 +481,7 @@
    {"object": "VueCinemasWestEnd", "displayName": "Vue Cinemas West End (Leicester Square)", "pillName": "Vue West End", "flicks": "vue-cinemas-west-end", "primary": ["vue", "10030"]},
    {"object": "VueCinemasWestfieldShepherdSBush", "displayName": "Vue Cinemas Westfield Shepherd's Bush", "pillName": "Vue Westfield Shepherd's Bush", "flicks": "vue-cinemas-westfield-shepherd-s-bush", "primary": ["vue", "10072"]},
    {"object": "VueCinemasWoodGreen", "displayName": "Vue Cinemas Wood Green", "pillName": "Vue Wood Green", "flicks": "vue-cinemas-wood-green", "primary": ["vue", "10071"]},
-   {"object": "WyllyottsTheatrePottersBar", "displayName": "Wyllyotts Theatre Potters Bar", "pillName": "Wyllyotts Theatre Potters Bar", "flicks": "wyllyotts-theatre-potters-bar"}
+   {"object": "WyllyottsTheatrePottersBar", "displayName": "Wyllyotts Theatre Potters Bar", "pillName": "Wyllyotts Theatre Potters Bar", "flicks": "wyllyotts-theatre-potters-bar", "primary": ["spektrix", "wyllyottstheatre"]}
   ]},
   {"group": "wiltshire", "venues": [
    {"object": "CineworldShawRidgeSwindon", "displayName": "Cineworld (Shaw Ridge) Swindon", "pillName": "Cineworld (Shaw Ridge) Swindon", "flicks": "cineworld-shaw-ridge-swindon", "primary": ["cineworld", "x079h-cineworld-cinema-swindon-shaw-ridge"]},
@@ -498,7 +498,7 @@
    {"object": "CineworldSheffield", "displayName": "Cineworld Sheffield", "pillName": "Cineworld Sheffield", "flicks": "cineworld-sheffield", "primary": ["cineworld", "x079y-cineworld-cinema-sheffield"]},
    {"object": "OdeonLuxeSheffield", "displayName": "Odeon Luxe Sheffield", "pillName": "Odeon Luxe Sheffield", "flicks": "odeon-luxe-sheffield", "primary": ["odeon", "209"]},
    {"object": "ParamountPenistone", "displayName": "Paramount Penistone", "pillName": "Paramount Penistone", "flicks": "paramount-penistone"},
-   {"object": "ShowroomSheffield", "displayName": "Showroom Sheffield", "pillName": "Showroom Sheffield", "flicks": "showroom-sheffield"},
+   {"object": "ShowroomSheffield", "displayName": "Showroom Sheffield", "pillName": "Showroom Sheffield", "flicks": "showroom-sheffield", "primary": ["spektrix", "showroomworkstation"]},
    {"object": "TheLightSheffield", "displayName": "The Light Sheffield", "pillName": "The Light Sheffield", "flicks": "the-light-cinemas-sheffield", "primary": ["glitterfish", "https://sheffield.thelight.co.uk"]},
    {"object": "VueCinemasSheffield", "displayName": "Vue Cinemas Sheffield", "pillName": "Vue Sheffield", "flicks": "vue-cinemas-sheffield", "primary": ["vue", "10042"]}
   ]},
@@ -516,7 +516,7 @@
    {"object": "EastCoastCinemaLowestoft", "displayName": "East Coast Cinema Lowestoft", "pillName": "East Coast Lowestoft", "flicks": "east-coast-cinema-lowestoft"},
    {"object": "LittleTheatreSheringham", "displayName": "Little Theatre Sheringham", "pillName": "Little Theatre Sheringham", "flicks": "little-theatre-sheringham", "primary": ["ticketsolve", "sheringhamlittletheatre"]},
    {"object": "MajesticKingSLynn", "displayName": "Majestic King's Lynn", "pillName": "Majestic King's Lynn", "flicks": "majestic-king-s-lynn"},
-   {"object": "MarinaTheatreLowestoft", "displayName": "Marina Theatre Lowestoft", "pillName": "Marina Theatre Lowestoft", "flicks": "marina-theatre-lowestoft"},
+   {"object": "MarinaTheatreLowestoft", "displayName": "Marina Theatre Lowestoft", "pillName": "Marina Theatre Lowestoft", "flicks": "marina-theatre-lowestoft", "primary": ["spektrix", "marinatheatre"]},
    {"object": "OdeonNorwich", "displayName": "Odeon Cinema Norwich", "pillName": "Odeon Norwich", "flicks": "odeon-cinema-norwich", "primary": ["odeon", "957"]},
    {"object": "OrionDereham", "displayName": "Orion Dereham", "pillName": "Orion Dereham", "flicks": "orion-dereham"},
    {"object": "PalaceCinemaGorlestonOnSea", "displayName": "Palace Cinema Gorleston-on-Sea", "pillName": "Palace Gorleston-on-Sea", "flicks": "palace-cinema-gorleston-on-sea", "primary": ["savoyBoxOffice", "https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/"]},
@@ -720,7 +720,7 @@
    {"object": "ChalmersAlloaCinema", "displayName": "Chalmers Alloa Cinema", "pillName": "Chalmers Alloa", "flicks": "chalmers-alloa-cinema"},
    {"object": "CineworldFalkirk", "displayName": "Cineworld Falkirk", "pillName": "Cineworld Falkirk", "flicks": "cineworld-falkirk", "primary": ["cineworld", "x06xa-cineworld-cinema-falkirk"]},
    {"object": "HippodromeBoNess", "displayName": "Hippodrome Bo'ness", "pillName": "Hippodrome Bo'ness", "flicks": "hippodrome-bo-ness", "primary": ["spektrix", "falkirkcommunitytrust", "Hippodrome"]},
-   {"object": "MacrobertArtCentreStirling", "displayName": "Macrobert Art Centre Stirling", "pillName": "Macrobert Art Centre Stirling", "flicks": "macrobert-art-centre-stirling"},
+   {"object": "MacrobertArtCentreStirling", "displayName": "Macrobert Art Centre Stirling", "pillName": "Macrobert Art Centre Stirling", "flicks": "macrobert-art-centre-stirling", "primary": ["spektrix", "macrobert"]},
    {"object": "VueCinemasStirling", "displayName": "Vue Cinemas Stirling", "pillName": "Vue Stirling", "flicks": "vue-cinemas-stirling", "primary": ["vue", "10064"]}
   ]},
   {"group": "devon", "venues": [
@@ -777,7 +777,7 @@
    {"object": "CultplexManchester", "displayName": "Cultplex Manchester", "pillName": "Cultplex Manchester", "flicks": "cultplex-manchester", "primary": ["savoy", "https://cultplex.co.uk/Cultplex.dll/"]},
    {"object": "EverymanManchesterStJohns", "displayName": "Everyman Cinema Manchester St John's", "pillName": "Everyman Manchester St John's", "flicks": "everyman-manchester-st-johns", "primary": ["everyman", "X11NP"]},
    {"object": "FlixTreehouseManchester", "displayName": "Flix Treehouse Manchester", "pillName": "Flix Treehouse Manchester", "flicks": "flix-treehouse-manchester"},
-   {"object": "HomeManchester", "displayName": "HOME Manchester", "pillName": "HOME Manchester", "flicks": "home-manchester"},
+   {"object": "HomeManchester", "displayName": "HOME Manchester", "pillName": "HOME Manchester", "flicks": "home-manchester", "primary": ["spektrix", "home"]},
    {"object": "LeighFilmFactory", "displayName": "Leigh Film Factory", "pillName": "Leigh Film Factory", "flicks": "leigh-film-factory"},
    {"object": "NorthernLightSale", "displayName": "Northern Light Sale", "pillName": "Northern Light Sale", "flicks": "northern-light-sale"},
    {"object": "OdeonCinemaManchesterGreatNorthern", "displayName": "Odeon Cinema Manchester Great Northern", "pillName": "Odeon Manchester Great Northern", "flicks": "odeon-cinema-manchester-great-northern", "primary": ["odeon", "856"]},
@@ -944,7 +944,7 @@
    {"object": "OdeonLuxeMaidenhead", "displayName": "Odeon Luxe Maidenhead", "pillName": "Odeon Luxe Maidenhead", "flicks": "odeon-cinema-luxe-maidenhead", "primary": ["odeon", "962"]},
    {"object": "ReadingBiscuitFactory", "displayName": "Reading Biscuit Factory", "pillName": "Reading Biscuit Factory", "flicks": "reading-biscuit-factory"},
    {"object": "ShowcaseDeLuxReading", "displayName": "Showcase de Lux Reading", "pillName": "Showcase de Lux Reading", "flicks": "showcase-cinema-de-lux-reading", "primary": ["showcase", "X06KD"]},
-   {"object": "SouthHillParkArtsCentreBracknell", "displayName": "South Hill Park Arts Centre Bracknell", "pillName": "South Hill Park Arts Centre Bracknell", "flicks": "south-hill-park-arts-centre-bracknell"},
+   {"object": "SouthHillParkArtsCentreBracknell", "displayName": "South Hill Park Arts Centre Bracknell", "pillName": "South Hill Park Arts Centre Bracknell", "flicks": "south-hill-park-arts-centre-bracknell", "primary": ["spektrix", "southhillpark"]},
    {"object": "TheOldCourtWindsor", "displayName": "The Old Court Windsor", "pillName": "The Old Court Windsor", "flicks": null, "primary": ["theOldCourt"], "note": "The Old Court is NOT on Flicks — it is absent from the whole `sitemap-cinemas.xml`, and `the-screen-cinema-windsor` (the only Windsor slug Flicks has) is a different venue, so this venue was reading someone else's page and scraping to zero. Its own site carries the programme."},
    {"object": "VueCinemasNewbury", "displayName": "Vue Cinemas Newbury", "pillName": "Vue Newbury", "flicks": "vue-cinemas-newbury", "primary": ["vue", "10070"]},
    {"object": "VueCinemasReading", "displayName": "Vue Cinemas Reading", "pillName": "Vue Reading", "flicks": "vue-cinemas-reading", "primary": ["vue", "10020"]}
@@ -969,7 +969,7 @@
    {"object": "RoyalSpaCentre", "displayName": "Royal Spa Centre", "pillName": "Royal Spa Centre", "flicks": "royal-spa-centre-cinema-leamington", "primary": ["ticketsolve", "warwickdc"]},
    {"object": "ShowcaseDeLuxCoventry", "displayName": "Showcase de Lux Coventry", "pillName": "Showcase de Lux Coventry", "flicks": "cinema-de-lux-coventry", "primary": ["showcase", "X06JI"]},
    {"object": "VueCinemasLeamingtonSpa", "displayName": "Vue Cinemas Leamington Spa", "pillName": "Vue Leamington Spa", "flicks": "vue-cinemas-leamington-spa", "primary": ["vue", "10079"]},
-   {"object": "WarwickArtsCentreCoventry", "displayName": "Warwick Arts Centre Coventry", "pillName": "Warwick Arts Centre Coventry", "flicks": "warwick-arts-centre-coventry"}
+   {"object": "WarwickArtsCentreCoventry", "displayName": "Warwick Arts Centre Coventry", "pillName": "Warwick Arts Centre Coventry", "flicks": "warwick-arts-centre-coventry", "primary": ["spektrix", "warwickartscentre"]}
   ]},
   {"group": "glamorgan", "venues": [
    {"object": "ColiseumTheatreAberdare", "displayName": "Coliseum Theatre Aberdare", "pillName": "Coliseum Theatre Aberdare", "flicks": "coliseum-theatre-aberdare"},

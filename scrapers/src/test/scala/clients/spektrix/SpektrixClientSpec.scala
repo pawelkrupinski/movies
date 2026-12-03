@@ -251,4 +251,25 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       withClue(text)(SpektrixClient.runtimeIn(text) shouldBe None)
     }
   }
+
+  // 2026-12-03 captures of two more rostered clients (whole events, and the performances of the events removed, nothing else altered):
+  // MacRobert Stirling files films as `attribute_EventType: "Film"` beside its theatre and music, the Marina Theatre Lowestoft as
+  // `attribute_EventGenre: "Screenings"`.
+  private val onDec3 = LocalDate.of(2026, 12, 3)
+  private def scrape(client: String, venue: String) = new SpektrixClient(new FakeHttpFetch("spektrix"), client, UkRoster(venue), onDec3).fetch()
+
+  "The venues wired from their own Spektrix client" should "keep each client's own film filing and drop its live shows" in {
+    val macrobert = scrape("macrobert", "MacrobertArtCentreStirling")
+    macrobert should have size 8
+    macrobert.flatMap(_.showtimes) should have size 65
+    val marina = scrape("marinatheatre", "MarinaTheatreLowestoft")
+    marina should have size 6
+    marina.flatMap(_.showtimes) should have size 10
+  }
+
+  it should "read every performance from today on, to the last one the box office sells" in {
+    val marina = scrape("marinatheatre", "MarinaTheatreLowestoft")
+    marina.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min should be >= onDec3
+    marina.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 6, 1)   // no near-term-only cut
+  }
 }

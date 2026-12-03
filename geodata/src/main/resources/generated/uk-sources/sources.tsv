@@ -84,7 +84,7 @@ NewPictureHouseStAndrews	flicks	new-picture-house-st-andrews
 OdeonLuxeDundee	odeon	044	odeon-luxe-dundee
 PlayhouseCinemaPerth	flicks	playhouse-perth	
 TheMontrosePlayhouse	flicks	the-montrose-playhouse	
-AtriumEastGrinstead	flicks	atrium-east-grinstead	
+AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	flicks	capitol-horsham	
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
 ConnaughtTheatreStudioWorthing	flicks	connaught-theatre-studio-worthing	
@@ -283,7 +283,7 @@ TheWoodvilleGravesend	ticketsolve	woodville	the-woodville-gravesend
 VueCinemasThanetWestwoodCross	vue	10063	vue-cinemas-westwood-cross-thanet
 ActOneActon	savoy	https://actonecinema.co.uk/ActOneCinema.dll/	act-one-acton
 ArthouseCrouchEnd	savoyBoxOffice	http://arthousecrouchend.savoysystems.co.uk/ArthouseCrouchEnd.dll/	arthouse-crouch-end
-BarbicanLondonCinema1	flicks	barbican-london-cinema-1	
+BarbicanLondonCinema1	spektrix	barbicancentre	barbican-london-cinema-1
 BfiLondonImax	flicks	bfi-london-imax	
 BfiLondonSouthbank	bfiSouthbank		bfi-london-southbank
 CastleCinemaHackney	flicks	castle-cinema-hackney	
@@ -412,7 +412,7 @@ VueCinemasStratford	vue	10074	vue-cinemas-stratford
 VueCinemasWestEnd	vue	10030	vue-cinemas-west-end
 VueCinemasWestfieldShepherdSBush	vue	10072	vue-cinemas-westfield-shepherd-s-bush
 VueCinemasWoodGreen	vue	10071	vue-cinemas-wood-green
-WyllyottsTheatrePottersBar	flicks	wyllyotts-theatre-potters-bar	
+WyllyottsTheatrePottersBar	spektrix	wyllyottstheatre	wyllyotts-theatre-potters-bar
 CineworldShawRidgeSwindon	cineworld	x079h-cineworld-cinema-swindon-shaw-ridge	cineworld-shaw-ridge-swindon
 EverymanCinemaSalisbury	everyman	G01QM	everyman-cinema-salisbury
 OdeonCinemaAndover	odeon	755	odeon-cinema-andover
@@ -425,7 +425,7 @@ VueCinemasSwindon	vue	10098	vue-cinemas-swindon
 CineworldSheffield	cineworld	x079y-cineworld-cinema-sheffield	cineworld-sheffield
 OdeonLuxeSheffield	odeon	209	odeon-luxe-sheffield
 ParamountPenistone	flicks	paramount-penistone	
-ShowroomSheffield	flicks	showroom-sheffield	
+ShowroomSheffield	spektrix	showroomworkstation	showroom-sheffield
 TheLightSheffield	glitterfish	https://sheffield.thelight.co.uk	the-light-cinemas-sheffield
 VueCinemasSheffield	vue	10042	vue-cinemas-sheffield
 IMCCinemaBallymena	flicks	imc-cinema-ballymena	
@@ -439,7 +439,7 @@ CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn
 EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
 MajesticKingSLynn	flicks	majestic-king-s-lynn	
-MarinaTheatreLowestoft	flicks	marina-theatre-lowestoft	
+MarinaTheatreLowestoft	spektrix	marinatheatre	marina-theatre-lowestoft
 OdeonNorwich	odeon	957	odeon-cinema-norwich
 OrionDereham	flicks	orion-dereham	
 PalaceCinemaGorlestonOnSea	savoyBoxOffice	https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/	palace-cinema-gorleston-on-sea
@@ -609,7 +609,7 @@ VueCinemasNorthampton	vue	10005	vue-cinemas-northampton
 ChalmersAlloaCinema	flicks	chalmers-alloa-cinema	
 CineworldFalkirk	cineworld	x06xa-cineworld-cinema-falkirk	cineworld-falkirk
 HippodromeBoNess	spektrix	falkirkcommunitytrust|Hippodrome	hippodrome-bo-ness
-MacrobertArtCentreStirling	flicks	macrobert-art-centre-stirling	
+MacrobertArtCentreStirling	spektrix	macrobert	macrobert-art-centre-stirling
 VueCinemasStirling	vue	10064	vue-cinemas-stirling
 AlexandraNewtonAbbot	flicks	alexandra-newton-abbot	
 BarnCinemaDartingtonArtCentre	spektrix	dartington	dartington-art-centre-totnes
@@ -658,7 +658,7 @@ CineworldManchester	cineworld	x079r-cineworld-cinema-didsbury	cineworld-manchest
 CultplexManchester	savoy	https://cultplex.co.uk/Cultplex.dll/	cultplex-manchester
 EverymanManchesterStJohns	everyman	X11NP	everyman-manchester-st-johns
 FlixTreehouseManchester	flicks	flix-treehouse-manchester	
-HomeManchester	flicks	home-manchester	
+HomeManchester	spektrix	home	home-manchester
 LeighFilmFactory	flicks	leigh-film-factory	
 NorthernLightSale	flicks	northern-light-sale	
 OdeonCinemaManchesterGreatNorthern	odeon	856	odeon-cinema-manchester-great-northern
@@ -799,7 +799,7 @@ EverymanCinemaWokingham	everyman	X11NV	everyman-cinema-wokingham
 OdeonLuxeMaidenhead	odeon	962	odeon-cinema-luxe-maidenhead
 ReadingBiscuitFactory	flicks	reading-biscuit-factory	
 ShowcaseDeLuxReading	showcase	X06KD	showcase-cinema-de-lux-reading
-SouthHillParkArtsCentreBracknell	flicks	south-hill-park-arts-centre-bracknell	
+SouthHillParkArtsCentreBracknell	spektrix	southhillpark	south-hill-park-arts-centre-bracknell
 TheOldCourtWindsor	theOldCourt		
 VueCinemasNewbury	vue	10070	vue-cinemas-newbury
 VueCinemasReading	vue	10020	vue-cinemas-reading
@@ -820,7 +820,7 @@ OdeonLuxeNuneaton	odeon	244	odeon-luxe-nuneaton
 RoyalSpaCentre	ticketsolve	warwickdc	royal-spa-centre-cinema-leamington
 ShowcaseDeLuxCoventry	showcase	X06JI	cinema-de-lux-coventry
 VueCinemasLeamingtonSpa	vue	10079	vue-cinemas-leamington-spa
-WarwickArtsCentreCoventry	flicks	warwick-arts-centre-coventry	
+WarwickArtsCentreCoventry	spektrix	warwickartscentre	warwick-arts-centre-coventry
 ColiseumTheatreAberdare	flicks	coliseum-theatre-aberdare	
 GwynHallNeath	flicks	gwyn-hall-neath	
 MinersWelfareAndCommunityHallYstradgynlais	ticketsolve	ystradgynlais	miners-welfare-and-community-hall-ystradgynlais
