@@ -35,8 +35,10 @@ class BackgroundRefreshedSpec extends AnyFlatSpec with Matchers {
     val held = new Held
     held.value.get(always)(held.next()) shouldBe 1
     held.value.get(always)(held.next()) shouldBe 1
-    held.seen.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 1   // the first read's hand-over
-    held.seen.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 2
+    // Each read is handed over once, but the hand-overs run on pool threads in no promised order (the snapshot's
+    // saves compare takenAt for that reason): take both, whichever came first.
+    val handedOver = Seq.fill(2)(held.seen.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
+    handedOver.sorted shouldBe Seq(1, 2)
     held.value.peek shouldBe Some(2)
   }
 
