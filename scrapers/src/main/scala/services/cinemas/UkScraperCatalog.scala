@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -64,13 +64,19 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant)
   }
 
+  // A venue's own cinema site answers a direct fetch (2026-12-03). Glitterfish's miniguide script is the venue's whole
+  // scrape with a few listing pages beside it; a Reel Jacro site is read from its what's-on, coming-soon and film pages.
+  private def originScraper(site: UkFeed.OriginSite, cinema: Cinema): CinemaScraper = site match {
+    case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.ReelJacro(origin)   => new ReelJacroClient(http, origin, cinema, () => venueClock.instant)
+  }
+
   // UK independents read off their own box office (Savoy Systems, Spektrix, Ticketsolve — and
   // the single-venue clients below). Every one of these origins answers our egress directly.
   private def boxOfficeScraper(feed: UkFeed.BoxOffice, cinema: Cinema): CinemaScraper = feed match {
     // An Admit One venue site answers a direct fetch (2026-12-03): its one page is the venue's whole scrape.
     case site: UkFeed.AdmitOne => new AdmitOneClient(http, site.url, site.layout, cinema, () => venueClock.instant)
-    // A Glitterfish site's miniguide script answers a direct fetch (2026-12-03): one script is the venue's whole scrape.
-    case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant)
+    case site: UkFeed.OriginSite => originScraper(site, cinema)
     case host: UkFeed.SavoyHost => new SavoyClient(http, host.dllBase, cinema, today = today, host.listing)
     case UkFeed.Spektrix(client, building) => new SpektrixClient(http, client, cinema, today = today, building)
     case UkFeed.Ticketsolve(client) => new TicketsolveClient(http, client, cinema, today = today)

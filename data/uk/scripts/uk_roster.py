@@ -34,6 +34,8 @@ PRIMARY_ARGS = {
     "picturehouse": ("id",),
     "admitOnePanels": ("url",),
     "admitOneSchedule": ("url",),
+    "admitOneAdvance": ("url",),
+    "reelJacro": ("origin",),
     "glitterfish": ("origin",),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),

@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, QuadDerbyClient, SavoyClient, SpektrixClient, TicketsolveClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 320
+    retired should have size 305
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -384,18 +384,31 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       "https://louth.parkwaycinemas.co.uk/resource/services/miniguide/data.ashx"
   }
 
-  // Twenty of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
-  // (`<town>.arccinema.co.uk`), Parkway Barnsley (`barnsley.parkwaycinemas.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`) and Movie House
-  // (`moviehouse.co.uk/<town>/whatson`), each one page for the whole programme (`AdmitOneClientSpec`).
-  it should "read the Arc, Parkway Barnsley, Merlin and Movie House venues off their own Admit One pages, no longer awaiting a source" in {
+  // Twenty-three of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
+  // (`<town>.arccinema.co.uk`), Parkway Barnsley (`barnsley.parkwaycinemas.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`), Movie House
+  // (`moviehouse.co.uk/<town>/whatson`), each one page for the whole programme (`AdmitOneClientSpec`), and three Reel
+  // Cinemas (`<town>.reelcinemas.co.uk`), each its window, advance-bookings and event pages (`ReelClientSpec`).
+  it should "read the Arc, Parkway Barnsley, Merlin, Movie House and Reel venues off their own Admit One pages, no longer awaiting a source" in {
     val admitOne = catalog().all.collect { case client: AdmitOneClient => client }
-    admitOne should have size 20
+    admitOne should have size 23
     admitOne.foreach(_.awaitingSource shouldBe false)
-    admitOne.map(_.url).distinct should have size 20
+    admitOne.map(_.url).distinct should have size 23
     admitOne.flatMap(_.scrapeHosts).toSet shouldBe Set("moviehouse.co.uk", "barnsley.parkwaycinemas.co.uk") ++
+      Seq("hull", "morecambe", "quinton").map(_ + ".reelcinemas.co.uk") ++
       Seq("rotherham", "greatyarmouth", "blackpool", "preston", "daventry", "hucknall", "beeston", "peterhead").map(_ + ".arccinema.co.uk") ++
       Seq("prestatyn", "wellington", "thurso", "bodmin", "redruth", "penzance", "coleford").map(_ + ".merlincinemas.co.uk")
     admitOne.find(_.cinema == UkRoster("MovieHouseCitySideBelfast")).value.url shouldBe "https://moviehouse.co.uk/cityside-belfast/whatson"
+  }
+
+  // Twelve of those venues are Reel Cinemas' Jacro sites (`reelcinemas.co.uk/<town>/`) and read their own site: what's on,
+  // coming soon and the film pages (`ReelClientSpec`).
+  it should "read the Reel Jacro venues off their own site, no longer awaiting a source" in {
+    val reel = catalog().all.collect { case client: ReelJacroClient => client }
+    reel should have size 12
+    reel.foreach(_.awaitingSource shouldBe false)
+    reel.flatMap(_.sourceUrl).distinct should have size 12
+    reel.flatMap(_.scrapeHosts).toSet shouldBe Set("reelcinemas.co.uk")
+    reel.find(_.cinema == UkRoster("ReelCinemaChippenhamAstoria")).value.sourceUrl.value shouldBe "https://reelcinemas.co.uk/chippenham/"
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

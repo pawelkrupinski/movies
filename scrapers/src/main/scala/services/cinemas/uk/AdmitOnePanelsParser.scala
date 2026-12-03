@@ -40,15 +40,27 @@ object AdmitOnePanelsParser {
 
   /** The page's panels as films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+    val slots = for {
+      (panel, day) <- dayPanels(html, url, today)
+      slot         <- slotsOf(panel, day)
+    } yield slot
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+  }
+
+  /** An event's own page (no film cards: the film is the page's): the showtimes of its day panels within the horizon of `today`. */
+  def eventShowtimes(html: String, url: String, today: LocalDate): Seq[Showtime] =
+    for {
+      (panel, day) <- dayPanels(html, url, today)
+      button       <- panel.select("a.perfButton[href]").asScala.toSeq
+      showtime     <- showtimeOf(button, day).toSeq
+    } yield showtime
+
+  /** Each day panel of the page with its day, within the horizon of `today`. */
+  private def dayPanels(html: String, url: String, today: LocalDate): Seq[(Element, LocalDate)] = {
     val page = Jsoup.parse(html, url)
     require(page.selectFirst("div#panels") != null, s"no '#panels' on the Admit One page $url — the template changed")
     val tabDays = days(page, today)
-    val slots = for {
-      panel <- page.select("div.tab-content[id^=panel]").asScala.toSeq
-      day   <- dayOf(panel, tabDays).toSeq if ScrapeHorizon.includes(today)(day)
-      slot  <- slotsOf(panel, day)
-    } yield slot
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    page.select("div.tab-content[id^=panel]").asScala.toSeq.flatMap(panel => dayOf(panel, tabDays).map(panel -> _)).filter(p => ScrapeHorizon.includes(today)(p._2))
   }
 
   /** Each day tab's target → its day: the timestamp in the tab's `value` where it has one, else in its target (the
@@ -72,11 +84,14 @@ object AdmitOnePanelsParser {
 
   private def slotsOf(panel: Element, day: LocalDate): Seq[AdmitOneSlot] =
     for {
-      button <- panel.select("a.perfButton[href]").asScala.toSeq
-      card   <- filmCard(button).toSeq
-      title  <- Option(card.selectFirst("h2 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
-      start  <- ScrapeClock.atClock(day, button.text).toSeq
-    } yield AdmitOneSlot(title, card, Showtime(
+      button   <- panel.select("a.perfButton[href]").asScala.toSeq
+      card     <- filmCard(button).toSeq
+      title    <- Option(card.selectFirst("h2 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
+      showtime <- showtimeOf(button, day).toSeq
+    } yield AdmitOneSlot(title, card, showtime)
+
+  private def showtimeOf(button: Element, day: LocalDate): Option[Showtime] =
+    ScrapeClock.atClock(day, button.text).map(start => Showtime(
       dateTime   = start,
       bookingUrl = Some(button.attr("abs:href")),
       format     = formats(button)))

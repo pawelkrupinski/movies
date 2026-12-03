@@ -35,10 +35,16 @@ object UkFeed {
   }
   /** An Admit One site that prints a panel a day (Arc Cinemas, Movie House). */
   final case class AdmitOnePanels(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.Panels }
+  /** A Reel Cinemas Admit One site: a what's-on window, the advance-bookings page and the event pages beyond it. */
+  final case class AdmitOneAdvance(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.WithAdvance }
   /** An Admit One site that prints a full schedule (Merlin Cinemas). */
   final case class AdmitOneSchedule(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.FullSchedule }
-  /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas), by the venue site's origin ([[GlitterfishGuideClient]]). */
-  final case class Glitterfish(origin: String) extends BoxOffice
+  /** A venue read off its own cinema site, by the site's origin (the venue's base URL). */
+  sealed trait OriginSite extends BoxOffice { def origin: String }
+  /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
+  final case class Glitterfish(origin: String) extends OriginSite
+  /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
+  final case class ReelJacro(origin: String) extends OriginSite
   /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
   sealed trait SavoyHost extends BoxOffice {
     def dllBase: String
@@ -79,7 +85,9 @@ object UkFeed {
     "picturehouse"   -> (Picturehouse(_)),
     "admitOnePanels"   -> (AdmitOnePanels(_)),
     "admitOneSchedule" -> (AdmitOneSchedule(_)),
+    "admitOneAdvance"  -> (AdmitOneAdvance(_)),
     "glitterfish"    -> (Glitterfish(_)),
+    "reelJacro"      -> (ReelJacro(_)),
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),

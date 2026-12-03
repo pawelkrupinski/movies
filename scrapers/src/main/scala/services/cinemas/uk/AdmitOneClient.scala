@@ -8,9 +8,10 @@ import tools.{HttpFetch, HttpRead}
 
 /**
  * One cinema on the Admit One booking platform, read off its own site: Arc Cinemas, Merlin Cinemas and Movie House
- * venues (`data/uk/roster.json` primaries `admitOnePanels` / `admitOneSchedule`). The venue's page carries every day it
- * has published (to 2027-06 on Arc Rotherham, 2026-12-03), so one request is the venue's whole scrape; the platform
- * has no feed to ask instead ([[AdmitOneLayout]]).
+ * venues (`data/uk/roster.json` primaries `admitOnePanels` / `admitOneSchedule` / `admitOneAdvance`). The venue's page
+ * carries every day it has published (to 2027-06 on Arc Rotherham, 2026-12-03), so one request is the venue's whole
+ * scrape; the platform has no feed to ask instead. Reel's sites print a window only, so their layout reads the pages
+ * that carry the rest too ([[AdmitOneLayout.WithAdvance]]).
  *
  * flicks.co.uk, these venues' only source until now, is retired (it answers every route 403). The sites answered a
  * direct fetch (2026-12-03), so the client rides the shared direct route; a failure throws, the scrape fails and
@@ -30,5 +31,8 @@ class AdmitOneClient(
 
   /** The scrape's one reading of the clock: the day its sessions are cut from. */
   def fetch(): Seq[CinemaMovie] =
-    layout.moviesOf(HttpRead.page(http, url), url, cinema, LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
+    layout.moviesOf(page, url, cinema, LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
+
+  /** A page of the venue's site, decoded in the layout's charset. */
+  private def page(url: String): String = new String(HttpRead.pageBytes(http, url), layout.charset)
 }

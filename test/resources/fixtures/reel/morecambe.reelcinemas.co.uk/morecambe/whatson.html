@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="EN" class="">
+    <head>
+      <base href="">
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <meta data-a1serv="A1WEB-FE8" />
+      <meta data-a1phptime="20261203 19:37:57" />
+      <meta data-a1mysqltime="20261203 19:37:57" />
+      <meta name="google-site-verification" content="fAxDh5PXhpw9EyRVeQsdQ4yWa5UooRUOyqGvUc7unXU" />
+      <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/apple-icon-57x57.png">
+      <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/apple-icon-60x60.png">
+      <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/apple-icon-72x72.png">
+      <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/apple-icon-76x76.png">
+      <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/apple-icon-114x114.png">
+      <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-icon-120x120.png">
+      <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/apple-icon-144x144.png">
+      <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/apple-icon-152x152.png">
+      <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-icon-180x180.png">
+      <link rel="icon" type="image/png" sizes="192x192"  href="/assets/icons/android-icon-192x192.png">
+      <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+      <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
+      <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+      <link rel="manifest" href="/assets/icons/manifest.json">
+      <link rel="canonical" href="https://morecambe.reelcinemas.co.uk/morecambe/whatson" />
+      <meta name="msapplication-TileColor" content="#ffffff">
+      <meta name="msapplication-TileImage" content="/assets/icons/ms-icon-144x144.png">
+      <x-head/>
+            <title>What&apos;s On in Cinemas | Reel Cinemas Morecambe Morecambe</title>
+            <meta name="description" content="View our latest showtimes for the movies now playing at REEL Cinema">
+      <meta name="keywords" content="">
+      <x-styles/>
+      <link rel="stylesheet" href="/splide/css/splide-core.min.css?v=20230609">
+      <link rel="stylesheet" href="/css/global.css?v=20260109_01">
+      <link rel="stylesheet" href="https://use.typekit.net/abr2rnu.css">
+      <link rel="stylesheet" href="/stylesheet.css?v=20261009_02">
+          </head>
+    <body>
+<header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4 " style="z-index: 25;">
+    <div class="container-fluid xl:container xl:mx-auto">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 pt-4 pb-2 md:py-6">
+            <div class="flex justify-start items-center">
+                <div class="mr-6">
+                    <a href="https://morecambe.reelcinemas.co.uk/morecambe">
+                                                                            <img class="a1-header-logo" src="/assets/images/logo_large.png" alt="Site Logo">
+                                            </a>
+                </div>
+                <div class="ml-4">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                        <li class="lg:pr-0 hidden md:block">
+                            <i class="a1-common2-a1-common-location-solid text-white items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                            <select class="cinemaSelect" id="cinemaSelect" onchange="cinemaSelect()">
+                                    <option value="https://morecambe.reelcinemas.co.uk/bishop-auckland" >Bishop Auckland</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/blackburn" >Blackburn</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/borehamwood" >Borehamwood</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/bridgnorth" >Bridgnorth</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/burnley" >Burnley</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/chippenham" >Chippenham</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/chorley" >Chorley</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/fareham-hampshire" >Fareham - Hampshire </option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/farnham-surrey" >Farnham - Surrey</option>
+                                    <option value="https://hull.reelcinemas.co.uk/hull" >Hull</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/morecambe" selected="selected">Morecambe</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/port-talbot" >Port Talbot</option>
+                                    <option value="https://quinton.reelcinemas.co.uk/quinton" >Quinton</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/rochdale" >Rochdale</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/wakefield" >Wakefield</option>
+                                    <option value="https://morecambe.reelcinemas.co.uk/widnes" >Widnes</option>
+                                                            </select>
+                        </li>
+                        <li class="hidden lg:block">
+                            <ul class="list-none flex justify-evenly items-center space-x-8">
+                                                                    <li class="dropdown">
+                                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                                Whats On                                                <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                            </a>
+                                                                                                                    <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                                    <a href="/morecambe/whatson" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Now Showing</a>
+                                                                                                    <a href="/morecambe/advancebookings" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Advance Bookings</a>
+                                                                                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Coming Soon</a>
+                                                                                                    <a href="/parentandbaby" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Parent + Baby</a>
+                                                                                                    <a href="/senior" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Senior Screen</a>
+                                                                                                    <a href="/morecambe/events" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Events</a>
+                                                                                                    <a href="/morecambe/accessibility" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Accessibility</a>
+                                                                                            </div>
+                                                                        </li>
+                                                                    <li class="">
+                                                                                <a href="/cinemas" class="text-sm a1-header-color font-medium" >Cinemas</a>
+                                                                                                            </li>
+                                                                    <li class="">
+                                                                                <a href="/gift-cards" class="text-sm a1-header-color font-medium" >Gift Cards</a>
+                                                                                                            </li>
+                                                                    <li class="dropdown">
+                                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                                About Us                                                <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                            </a>
+                                                                                                                    <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                                    <a href="/our-story" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Our Story</a>
+                                                                                                    <a href="/meerkat-movies" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Meerkat Movies</a>
+                                                                                                    <a href="/morecambe/lounge" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">REEL Lounge</a>
+                                                                                                    <a href="/concessions" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Concessions</a>
+                                                                                                    <a href="/contact" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Contact</a>
+                                                                                            </div>
+                                                                        </li>
+                                                                    <li class="dropdown">
+                                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                                Venue Hire                                                <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                            </a>
+                                                                                                                    <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                                    <a href="https://reel.cinemavoucherstore.com/" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Rewards & Vouchers</a>
+                                                                                                    <a href="https://reelcinemahire.co.uk/" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Screen Hire</a>
+                                                                                            </div>
+                                                                        </li>
+                                                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="flex-initial">
+                <div class="flex items-center justify-end lg:hidden">
+                    <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 ml-2 flex items-center justify-center" onclick="showSearchModal()">
+                        <i class="icon icon-a1-common-search text-white"></i>
+                    </a>
+                    <a class="bg-opacity-25 bg-accent rounded-full px-3 py-2 mr-4 flex items-center justify-center" href="https://reelmorecambe.admit-one.co.uk/account/?sessInit=Gi{S}QUkAiBSf6U9kiBZ{S}7X19hkd1uA4mtON3eB{S}yT6N{S}i6l4ETcLJJA{E}{E}">
+                        <i class="icon icon-a1-common-account text-white"></i>
+                    </a>
+                    <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                        <i class="icon icon-a1-common-menu-burger"></i>
+                    </span>
+                </div>
+                <div class="hidden xl:flex xl:justify-end">
+                    <a class="bg-opacity-25 bg-white rounded-full mr-2 px-3 py-2 ml-2 flex items-center justify-center" onclick="showSearchModal()">
+                        <i class="icon icon-a1-common-search text-white"></i>
+                    </a>
+                                        <a onclick="setPersistentCookie();" class="whatsOnButton_header inline-block btn-secondary mr-2 font-body text-center text-white text-sm px-5 py-2 font-medium" href="https://reelmorecambe.admit-one.co.uk/account/?sessInit=Gi{S}QUkAiBSf6U9kiBZ{S}7X19hkd1uA4mtON3eB{S}yT6N{S}i6l4ETcLJJA{E}{E}">
+                        Login
+                    </a>
+                    <a onclick="setPersistentCookie();" class="whatsOnButton_header inline-block btn-primary font-body text-center text-white text-sm px-5 py-2 font-medium" href="https://reelmorecambe.admit-one.co.uk/register/?sessInit=Gi{S}QUkAiBSf6U9kiBZ{S}7X19hkd1uA4mtON3eB{S}yT6N{S}i6l4ETcLJJA{E}{E}">
+                        Register
+                    </a>
+                </div>
+                    <div class="hidden lg:flex xl:hidden xl:justify-end">
+                      <a class="bg-opacity-25 bg-accent rounded-full px-3 py-2 ml-2 flex items-center justify-center" href="https://reelmorecambe.admit-one.co.uk/account/?sessInit=Gi{S}QUkAiBSf6U9kiBZ{S}7X19hkd1uA4mtON3eB{S}yT6N{S}i6l4ETcLJJA{E}{E}">
+                        <i class="icon icon-a1-common-account text-white"></i>
+                      </a>
+                    </div>
+            </div>
+        </nav>
+            </div>
+    <div  onClick="showSiteSelectModal()" class="md:hidden flex items-center text-md bg-[#1b2a31] px-[5px] mb-[10px]">
+        <div class="grid grid-cols-2 w-full">
+            <div class="grid-span-1">
+                <i class="inline-block a1-common2-a1-common-location-solid items-center justify-center align-middle text-white"></i>
+                <div class="inline-block font-display pl-1 my-2 bg-primary text-white">
+                    Morecambe
+                </div>
+            </div>
+            <div class="grid-span-1 text-right">
+                <div class="inline-block font-display pl-1 my-2 bg-primary text-white">
+                    &nbsp;
+                </div>
+                <i class="inline-block icon-a1-common-right items-center justify-center align-middle text-white"></i>
+            </div>
+        </div>
+    </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-white fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="border-b-2 py-4 px-12">
+        <span id="closeMenu" class="toggleMenu text-secondary mt-1">
+            <i class="icon icon-a1-common-cross text-sm align-bottom mr-2"></i>
+            Menu
+        </span>
+    </div>
+    <div class="py-8 px-16">
+        <ul class="list-none test">
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Whats On                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                <a href="/morecambe/whatson" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Now Showing</a>
+                                <a href="/morecambe/advancebookings" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Advance Bookings</a>
+                                <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Coming Soon</a>
+                                <a href="/parentandbaby" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Parent + Baby</a>
+                                <a href="/senior" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Senior Screen</a>
+                                <a href="/morecambe/events" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Events</a>
+                                <a href="/morecambe/accessibility" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Accessibility</a>
+                                                    </div>
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/cinemas" class="text-sm text-secondary font-medium" >Cinemas</a>
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/gift-cards" class="text-sm text-secondary font-medium" >Gift Cards</a>
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            About Us                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                <a href="/our-story" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Our Story</a>
+                                <a href="/meerkat-movies" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Meerkat Movies</a>
+                                <a href="/morecambe/lounge" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">REEL Lounge</a>
+                                <a href="/concessions" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Concessions</a>
+                                <a href="/contact" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Contact</a>
+                                                    </div>
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Venue Hire                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                <a href="https://reel.cinemavoucherstore.com/" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Rewards & Vouchers</a>
+                                <a href="https://reelcinemahire.co.uk/" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Screen Hire</a>
+                                                    </div>
+                </li>
+            <li class="mb-8 "><a class="text-sm text-secondary font-medium" href="https://morecambe.reelcinemas.co.uk/contact">Get in Touch</a></li>
+        </ul>
+        <div class="bottom-0 mb-16">
+            <p class="text-sm">Stay connected</p>
+            <div class="flex justify-start mt-4">
+                                    <a href="https://www.facebook.com/reelmorecambe" class="flex-1"><i class="icon icon-a1-common-facebook"></i></a>
+                                    <a href="https://twitter.com/reelcinemasuk" class="flex-1"><i class="icon icon-a1-common-twitter"></i></a>
+                                    <a href="https://www.instagram.com/reelcinemasuk/" class="flex-1"><i class="icon icon-a1-common-instagram"></i></a>
+                            </div>
+        </div>
+    </div>
+</aside>
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-2"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search.." class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                            <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/109016/andre-rieu-s-2026-christmas-concert-let-it-snow">André Rieu’s 2026 Christmas Concert: Let It Snow</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/105951/dune-part-three">Dune: Part Three</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/113257/ebenezer">EBENEZER</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/115582/festive-fun-with-peppa-cinema-experience">Festive Fun with Peppa Cinema Experience</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/109883/focker-in-law">Focker-In-Law</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/112291/hexed">Hexed</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/112571/jumanji-open-world">Jumanji: Open World</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/115757/nt-live-hay-fever">NT Live: Hay Fever</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/115758/nt-live-the-motive-and-the-cue-encore">NT Live: The Motive and the Cue (Encore)</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110964/rbo-2026-2027-alice-s-adventures-in-wonderland">RBO 2026-2027:  Alice’s Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110962/rbo-2026-2027-cosi-fan-tutte">RBO 2026-2027:  Così Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110959/n-a">RBO 2026-2027:  Götterdämmerung </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110956/rbo-2026-2027-the-nutcracker">RBO 2026-2027:  The Nutcracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110966/rbo-2026-2027-tosca">RBO 2026-2027:  Tosca </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110958/rbo-2026-2027-la-fanciulla-del-west">RBO 2026-2027: La Fanciulla Del West  </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110968/rbo-2026-2027-romeo-and-juliet">RBO 2026-2027: Romeo And Juliet  </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/110970/rbo-2026-2027-swan-lake">RBO 2026-2027: Swan Lake </a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/114423/n-a">See It First – Dune: Part Three</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/117853/spider-man-brand-new-brand-new-day">Spider-Man: (Brand New) Brand New Day</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/100429/the-cat-in-the-hat">The Cat In The Hat</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/105537/the-hunger-games-sunrise-on-the-reaping">The Hunger Games: Sunrise On The Reaping</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/92585/the-polar-express-pyjama-party">The Polar Express Pyjama Party</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/morecambe/event/112570/violent-night-2">Violent Night 2</a>
+                                </li>
+                                                        </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+    <aside id="modalSitePicker" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+        <div id="modal-overlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+            <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto rounded-xl shadow-lg z-50 overflow-y-auto bg-white" style="max-width:400px">
+                <div id="modal-content" class="modal-content text-center">
+                    <div id="modal-login" class="modal-login modal-body-header py-4 px-6">
+                        <div class="flex flex-col">
+                            <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                                <p id="" class="font-display text-2xl font-bold text-primary">Welcome to <br/> REEL Cinemas</p>
+                            </div>
+                        <div class="flex flex-col my-2">
+                            <p>Chose your local cinema</p>
+                            <div class="input-select flex items-center mt-1 bg-white text-gray-600 placeholder-gray-700 focus:ring-gray-700 ">
+                                <select class="cinemaSelectModal my-2 w-full h-full p-2 bg-white" id="cinemaSelectModal">
+                                    <option id="disabled_input" value="" selected="true" disabled="disabled">Select a Cinema</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/bishop-auckland" >Bishop Auckland</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/blackburn" >Blackburn</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/borehamwood" >Borehamwood</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/bridgnorth" >Bridgnorth</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/burnley" >Burnley</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/chippenham" >Chippenham</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/chorley" >Chorley</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/fareham-hampshire" >Fareham - Hampshire </option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/farnham-surrey" >Farnham - Surrey</option>
+                                                                            <option value="https://hull.reelcinemas.co.uk/hull" >Hull</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/morecambe" selected="selected">Morecambe</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/port-talbot" >Port Talbot</option>
+                                                                            <option value="https://quinton.reelcinemas.co.uk/quinton" >Quinton</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/rochdale" >Rochdale</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/wakefield" >Wakefield</option>
+                                                                            <option value="https://morecambe.reelcinemas.co.uk/widnes" >Widnes</option>
+                                                                    </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-col mb-4">
+                            <span id="cinemaSelectButton" onclick="cinemaSelectModal()" class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</span>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+<div id="ppb_bottom" class="">
+  <div class="container mx-auto px-4 pt-6 md:px-4 pb-0 md:pb-6">
+    <div id='div-gpt-ad-1794621385105-0' style='min-width: 300px; min-height: 50px; text-align: -webkit-center;'>
+    </div>
+  </div>
+</div>
+    <div class="bg-white dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4">
+            <div class="flex justify-between items-center pt-4 pb-2">
+                <h1 class="text-accent dark:text-white leading-tight">What's On</h1>
+                <p class="text-accent dark:text-white font-semibold">2026</p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4">
+            <div class="flex justify-between items-center pb-4">
+                <p class="text-accent dark:text-white font-semibold">
+                    Explore all our current and upcoming films! Just a heads-up, we release our new schedule every Tuesday, this covers films showing from the upcoming Friday through Thursday.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4" style="padding-bottom: 10px;">
+            <div id="OLCT_seatInstructText" class="flex bg-accent text-white py-4 px-4">
+                <i class="flex icon-a1-common-information" style="margin-right:10px;"></i>
+                <div class="flex font-display text-left text-sm font-extralight">
+                    Please note that the films and events below are listed in alphabetical order.                </div>
+            </div>
+        </div>
+    </div>
+<div class="">
+    <div class="">
+        <div id="stickyDate" class="container mx-auto dark:bg-accent px-4">
+        <div id="date_slider" class="whatson dateSlider splide">
+                <div id="scheduleTabs" class="tabs flex flex-row overflow-x-auto overflow-y-hidden md:overflow-x-hidden">
+                    <div class="splide__track bg-gray-100">
+                        <div class="splide__list">
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="0" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none relative font-bold bg-primary a1-header-color">
+                                                Today
+                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="1" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tomorrow
+                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="2" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 05 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="3" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 06 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="4" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 07 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="5" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 08 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="6" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 09 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="7" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 10 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="8" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 13 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="9" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 15 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="10" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 16 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="11" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 17 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="12" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 18 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="13" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 19 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="14" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 20 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="15" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 21 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="16" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 22 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="17" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 23 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="18" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 24 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="19" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 26 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="20" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 27 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="21" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 28 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="22" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 29 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="23" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 30 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="24" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 31 Dec                                            </button>
+                                                                            </div>
+                                                        </div>
+                    </div>
+                </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700 showTimeKey">
+        <div class="container mx-auto grid grid-cols-1 md:grid-cols-2 mt-6 pt-4">
+            <div class="">
+                <div id="panels" class="container md:block flex justify-center mx-auto pt-4 md:px-4">
+                    <div class="inline-block pr-4">
+                        <p class="text-accent dark:text-white inline-block">Available</p><span class="keyColor bg-accent inline-block"></span>
+                    </div>
+                    <div class="inline-block px-4 text-accent dark:text-white">
+                    <p class="text-accent dark:text-white inline-block">Sold Out</p><span class="keyColor inline-block bg-secondary soldOutOverride_color"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="float-right text-right">
+                <div id="panels" class="container mx-auto pt-4 md:px-4">
+                                    </div>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700">
+        <div id="panels" class="container mx-auto px-4 md:px-0">
+                            <div id="panel0" class="panel-0 tab-content divide-y block">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel1" class="panel-1 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23387/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23386/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23387/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23386/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel2" class="panel-2 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23396/hexed" style="display:inherit;">
+                                12:10                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23397/hexed" style="display:inherit;">
+                                14:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23398/hexed" style="display:inherit;">
+                                17:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23395/hexed" style="display:inherit;">
+                                09:40                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23396/hexed" style="display:inherit;">
+                                12:10                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23397/hexed" style="display:inherit;">
+                                14:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23398/hexed" style="display:inherit;">
+                                17:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23395/hexed" style="display:inherit;">
+                                09:40                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel3" class="panel-3 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23417/hexed" style="display:inherit;">
+                                12:10                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23418/hexed" style="display:inherit;">
+                                14:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23419/hexed" style="display:inherit;">
+                                17:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23416/hexed" style="display:inherit;">
+                                09:40                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23417/hexed" style="display:inherit;">
+                                12:10                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23418/hexed" style="display:inherit;">
+                                14:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23419/hexed" style="display:inherit;">
+                                17:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23416/hexed" style="display:inherit;">
+                                09:40                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel4" class="panel-4 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23432/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23431/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23432/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23431/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel5" class="panel-5 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23437/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23438/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23437/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23438/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel6" class="panel-6 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23457/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23448/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23457/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23448/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel7" class="panel-7 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                            
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/112291_0.jpg" alt="Hexed">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/112291/hexed">Hexed</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">109 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('mtC4sjABZNw')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/112291/hexed" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23460/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23463/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23460/hexed" style="display:inherit;">
+                                14:35                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/23463/hexed" style="display:inherit;">
+                                17:05                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel8" class="panel-8 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/110956_0.jpg" alt="RBO 2026-2027:  The Nutcracker">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/110956/rbo-2026-2027-the-nutcracker">RBO 2026-2027:  The Nutcracker</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/LIVEsml.gif" alt="LIVE">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">140 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                        <a href="/morecambe/event/110956/rbo-2026-2027-the-nutcracker" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Event Cinema</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/20312/rbo-2026-2027-the-nutcracker" style="display:inherit;">
+                                14:00                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Event Cinema</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/20312/rbo-2026-2027-the-nutcracker" style="display:inherit;">
+                                14:00                            </a>
+                        </div>
+</div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel9" class="panel-9 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        
+                                                                        </div>
+                </div>
+                            <div id="panel10" class="panel-10 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22543/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22408/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22403/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22400/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22401/avengers-doomsday" style="display:inherit;">
+                                13:00                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22543/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22408/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22403/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22400/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22401/avengers-doomsday" style="display:inherit;">
+                                13:00                            </a>
+                        </div>
+</div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel11" class="panel-11 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22544/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22410/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22407/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22404/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22405/avengers-doomsday" style="display:inherit;">
+                                13:00                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22544/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22410/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22407/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22404/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22405/avengers-doomsday" style="display:inherit;">
+                                13:00                            </a>
+                        </div>
+</div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel12" class="panel-12 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22545/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22416/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22415/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22412/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22413/avengers-doomsday" style="display:inherit;">
+                                13:05                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22545/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22416/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22415/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22412/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22413/avengers-doomsday" style="display:inherit;">
+                                13:05                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel13" class="panel-13 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22418/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22546/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22421/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22420/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22417/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22418/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22546/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22421/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22420/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22417/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel14" class="panel-14 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22423/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22547/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22426/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22425/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22422/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22423/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22547/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22426/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22425/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22422/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel15" class="panel-15 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22428/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22548/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22431/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22430/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22427/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22428/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22548/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22431/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22430/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22427/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel16" class="panel-16 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22433/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22549/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22436/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22435/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22432/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22433/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22549/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22436/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22435/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22432/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel17" class="panel-17 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22438/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22550/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22441/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22440/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22437/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22438/avengers-doomsday" style="display:inherit;">
+                                13:05                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22550/avengers-doomsday" style="display:inherit;">
+                                16:40                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22441/avengers-doomsday" style="display:inherit;">
+                                19:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22440/avengers-doomsday" style="display:inherit;">
+                                20:10                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22437/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel18" class="panel-18 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22551/avengers-doomsday" style="display:inherit;">
+                                13:20                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22443/avengers-doomsday" style="display:inherit;">
+                                16:55                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22444/avengers-doomsday" style="display:inherit;">
+                                09:45                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22551/avengers-doomsday" style="display:inherit;">
+                                13:20                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22443/avengers-doomsday" style="display:inherit;">
+                                16:55                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22444/avengers-doomsday" style="display:inherit;">
+                                09:45                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel19" class="panel-19 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22446/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22449/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22448/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                    </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22446/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22449/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22448/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                    </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel20" class="panel-20 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22452/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22451/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22453/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22450/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22452/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22451/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22453/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22450/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel21" class="panel-21 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22952/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22953/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22954/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22951/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22952/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22953/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22954/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22951/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel22" class="panel-22 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22456/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22455/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22457/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22454/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22456/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22455/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22457/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22454/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel23" class="panel-23 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22460/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22459/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22461/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22458/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22460/avengers-doomsday" style="display:inherit;">
+                                13:00                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22459/avengers-doomsday" style="display:inherit;">
+                                16:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22461/avengers-doomsday" style="display:inherit;">
+                                20:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22458/avengers-doomsday" style="display:inherit;">
+                                09:30                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                            <div id="panel24" class="panel-24 tab-content divide-y hidden">
+                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+        <img class="object-contain object-left-top rounded-br-xl" src="/customFilmImages/105952_0.jpg" alt="Avengers: Doomsday">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="/morecambe/event/105952/avengers-doomsday">Avengers: Doomsday</a></h2>
+            <img class="object-scale-down h-6 w-6" src="/ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">150 mins</span></p>
+        <div class="flex flex-col items-left lg:flex-row justify-between lg:items-center">
+                            <a href="#" class=" font-semibold text-base w-max mb-2 lg:mb-0 rounded-xl bg-reelyellow text-primary border-2 border-primary py-2 mt-2 px-4" onclick="showTrailer('UfNu7pcR0e8')">
+                    Watch trailer
+                    <i class="icon icon-a1-common-play align-middle ml-1"></i>
+                </a>
+                        <a href="/morecambe/event/105952/avengers-doomsday" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+            </div>
+            <div class="hidden lg:block row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22463/avengers-doomsday" style="display:inherit;">
+                                13:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22462/avengers-doomsday" style="display:inherit;">
+                                17:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22464/avengers-doomsday" style="display:inherit;">
+                                10:00                            </a>
+                        </div>
+        </div>
+    </div>
+<div class="block lg:hidden py-4">
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22463/avengers-doomsday" style="display:inherit;">
+                                13:30                              </a>
+                                                <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22462/avengers-doomsday" style="display:inherit;">
+                                17:00                              </a>
+                                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-accent font-semibold">Movie Madness</p>                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-3">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="/morecambe/booking/22464/avengers-doomsday" style="display:inherit;">
+                                10:00                            </a>
+                        </div>
+</div>
+                                </div>
+                                                            
+                                                                        </div>
+                </div>
+                    </div>
+    </div>
+</div>
+<div id="ppb_bottom" class="">
+  <div class="container mx-auto px-4 pb-6 md:px-4 pt-0 md:pt-6">
+    <div id='div-gpt-ad-1681306378514-0' style='min-width: 300px; min-height: 50px; text-align: -webkit-center;'>
+    </div>
+  </div>
+</div>
+<footer id="a1web-footer" class="bg-gray-100 ">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h3 class="font-display mb-2">Join the conversation</h3>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.facebook.com/reelmorecambe" target="_blank" class="w-5 h-5 text-center">
+                                    <i class="icon-a1-common-facebook text-accent"></i>
+                                </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://twitter.com/reelcinemasuk" target="_blank" class="w-5 h-5 text-center">
+                                    <i class="icon-a1-common-twitter text-accent"></i>
+                                </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.instagram.com/reelcinemasuk/" target="_blank" class="w-5 h-5 text-center">
+                                    <i class="icon-a1-common-instagram text-accent"></i>
+                                </a>
+                            </div>
+                                                <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                            <a href="https://uk.linkedin.com/company/reel-cinemas-limited" target="_blank" class="w-5 h-5 text-center">
+                                <img src="/assets/icons/linkedin_icon.svg" alt="TikTok" />
+                            </a>
+                        </div>
+                        <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                            <a href="https://www.tiktok.com/@reelcinemasuk?lang=en" target="_blank" class="w-5 h-5 text-center">
+                               <img src="/assets/icons/tiktok_icon.svg" alt="TikTok" />
+                            </a>
+                        </div>
+                    </div>
+                                <div class="flex flex-row justify-start mt-6">
+                    <div class="">
+                            <a href="/faq" class="inline-block my-2 text-secondary text-md" >FAQs</a>
+                                                                                        <p class="inline-block  mx-4">|</p>
+                            <a href="/terms" class="inline-block my-2 text-secondary text-md" >Terms and Conditions</a>
+                                                                                        <p class="inline-block  mx-4">|</p>
+                            <a href="/privacy" class="inline-block my-2 text-secondary text-md" >Privacy Policy </a>
+                                                                                        <p class="inline-block  mx-4">|</p>
+                            <a href="/morecambe/news/20224" class="inline-block my-2 text-secondary text-md" >Allergen Matrix</a>
+                                                                                        <p class="inline-block  mx-4">|</p>
+                            <a href="/contact" class="inline-block my-2 text-secondary text-md" >Contact</a>
+                                                                                                    </div>
+                </div>
+            </div>
+            <div class="flex flex-col">
+                <h4 class="font-display font-bold text-sm tracking-tight uppercase mb-4 md:mb-2">Signup to hear about new releases and exclusive offers!</h4>
+                                <form action="https://reelmorecambe.admit-one.co.uk/newsletter/" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="validate" target="_blank" novalidate="">
+                    <div class="mb-4">
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="mce-EMAIL" type="email" name="EMAIL" placeholder="Your Email Address">
+                    </div>
+                    <div id="mce-responses" class="clear">
+                        <div class="response" id="mce-error-response" style="display:none"></div>
+                        <div class="response" id="mce-success-response" style="display:none"></div>
+                    </div>
+                    <div style="position: absolute; left: -5000px;"><input type="text" name="" tabindex="-1" value=""></div>
+                    <div>
+                        <input type="submit" value="Subscribe" name="subscribe" id="mc-embedded-subscribe" class="w-full inline-block btn-primary font-body text-center text-white text-sm px-3 py-3 cursor-pointer">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0">
+        <div class="border-t-2 border-white flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-secondary mb-2">
+                    &copy; 2026 Central Drive, North, Morecambe, LA4 4DW                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<div id="tourOverlay" class="toggleTour hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="tourViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="tourIframe" width="0" height="auto" src="/loading" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
+</div>
+<div id="cookieOverlay" class="hidden fixed inset-0 bg-black/50 transition-opacity"></div>
+<img src="" id="cookiePixel" alt="Cookie Pixel" width="1" height="1" style="display:none;" />
+<div id="a1CookieBar" class=" hidden w-full p-2 fixed bottom-0 bg-white">
+  <div id="cookieBar" class="flex flex-col md:flex-row items-center justify-between">
+    <div class="p-3">
+      <p class="text-black">We use cookies on our website to personalise and improve your experience and ensure the website works correctly. View our Cookie Policy.</p>
+    </div>
+    <div class="flex p-3">
+      <button id="all_cookies" onclick="setCookieCookie('ALL')"
+        class="btn-primary px-3 py-3 m-2">Accept All</button>
+      <button id="save_cookies" onclick="checkCookiePrefs()"
+        class="btn-primary px-3 py-3 m-2 hidden">Save Preferences</button>
+      <button id="manage_cookies" onclick="manageCookies()"
+        class="btn-primary px-3 ml-2 py-3 m-2">Manage</button>
+            <button id="reject_all" onclick="rejectAllCookie()"
+        class="btn-secondary px-3 ml-2 py-3 m-2">Reject All</button>
+          </div>
+  </div>
+  <div id="cookieManage" class="hidden overflow-scroll no-scrollbar">
+    <div id="cookieOptions">
+                        <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Necessary')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Necessary"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Necessary</h3>
+                  <p class="text-black">Necessary cookies are required to enable the basic features of this site, such as providing secure log-in or adjusting your consent preferences. These cookies do not store any personally identifiable data.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Necessary" title="Necessary" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    disabled>
+                </div>
+              </div>
+            </div>
+            <div id="cookieBreakdown_Necessary" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  A1WCC</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  This cookie is stored to understand how our users would like us to use their cookies according to their preferences.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  PHPSESSID</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  SESSION</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The PHPSESSID cookie is vital as it allows us to keep a user's order tied to their session throughout the entire booking process.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE-URI</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  ARRAffinity</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  n/a</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  This is used by the load balancer to ensure your session is directed to the correct server hence maintaining concurrency of your session</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  __TRACINGSESS</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 Year +</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Gruvvi, this cookie tracks user sessions for analytics or debugging.</li>
+              </ul>
+                                        </div>
+          </div>
+                                <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Analytics')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Analytics"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Analytics</h3>
+                  <p class="text-black">Analytical cookies are used to understand how visitors interact with the website. These cookies help provide information on metrics such as the number of visitors, bounce rate, traffic source, etc.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Analytics" title="Analytics" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                                        >
+                </div>
+              </div>
+            </div>
+            <div id="cookieBreakdown_Analytics" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _ga</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GA cookie description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _gid</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 day</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GID Cookie Description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _fbp</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 Year +</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The _fbp cookie is set by Facebook to identify browsers for delivering targeted advertising and tracking user interactions across websites using the Facebook Pixel.</li>
+              </ul>
+                                        </div>
+          </div>
+                                                            <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Advertisement')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Advertisement"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Advertisement</h3>
+                  <p class="text-black">Advertisement cookies are used to provide visitors with customized advertisements based on the pages you visited previously and to analyze the effectiveness of the ad campaigns.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Advertisement" title="Advertisement" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                                        >
+                </div>
+              </div>
+            </div>
+            <div id="cookieBreakdown_Advertisement" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _gcl_au</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 Year +</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used by Google AdSense to test ad effectiveness across websites.</li>
+              </ul>
+                                        </div>
+          </div>
+                                </div>
+  </div>
+</div>
+      <x-scripts/>
+    </body>
+</html>

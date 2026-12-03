@@ -4,7 +4,6 @@ import java.time.{Instant, LocalDate}
 
 import models.*
 import play.api.libs.json.JsValue
-import services.cinemas.common.CinemaScraper
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -26,24 +25,16 @@ import tools.{HttpFetch, HttpRead}
  * venue keeps its last listing.
  */
 class GlitterfishGuideClient(
-  http:                HttpFetch,
-  origin:              String,
-  override val cinema: Cinema,
-  now:                 () => Instant
-) extends CinemaScraper {
-
-  private val base = origin.stripSuffix("/")
+  source: HttpFetch,
+  origin: String,
+  venue:  Cinema,
+  clock:  () => Instant
+) extends OriginSiteClient(source, origin, venue, clock) {
 
   /** The script the venue's own site loads its film guide from. */
   val guideUrl: String = s"$base/resource/services/miniguide/data.ashx"
 
-  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base)
-
-  override def sourceUrl: Option[String] = Some(base + "/")
-
-  /** The scrape's one reading of the clock: the day its sessions are cut from. */
-  def fetch(): Seq[CinemaMovie] = {
-    val today = LocalDate.ofInstant(now(), TimeZones.UnitedKingdom)
+  protected def films(today: LocalDate): Seq[CinemaMovie] = {
     val guide = GlitterfishGuideParser.miniguideFilms(HttpRead.page(http, guideUrl), base)
     GlitterfishGuideParser.parse(guide ++ listedBeyond(guide), base, cinema, today)
   }
@@ -56,8 +47,6 @@ class GlitterfishGuideClient(
       val named  = listed.flatMap(film => urlOf(film)).toSet
       listed ++ guide.filterNot(film => urlOf(film).exists(named)).flatMap(film => urlOf(film).map(path => GlitterfishListingParser.withPageDates(film, page(path))))
     }
-
-  private def page(path: String): String = HttpRead.page(http, base + path)
 
   private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
 

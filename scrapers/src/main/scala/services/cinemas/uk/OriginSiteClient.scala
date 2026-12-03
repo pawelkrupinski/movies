@@ -1,0 +1,35 @@
+package services.cinemas.uk
+
+import java.time.{Instant, LocalDate}
+
+import models.*
+import services.cinemas.common.CinemaScraper
+import tools.{HttpFetch, HttpRead}
+
+/**
+ * A venue read off its own cinema site (`UkFeed.OriginSite`: Glitterfish, Reel Jacro): the site's origin is the venue's
+ * base URL, the listing is read from pages of it, and the scrape reads the clock once, at its root, for the day its
+ * sessions are cut from. A failure throws: the scrape fails and the venue keeps its last listing.
+ */
+abstract class OriginSiteClient(
+  protected val http:  HttpFetch,
+  origin:              String,
+  override val cinema: Cinema,
+  now:                 () => Instant
+) extends CinemaScraper {
+
+  protected val base: String = origin.stripSuffix("/")
+
+  def scrapeHosts: Set[String] = CinemaScraper.hostsOf(base)
+
+  override def sourceUrl: Option[String] = Some(base + "/")
+
+  /** The scrape's one reading of the clock: the day its sessions are cut from. */
+  final def fetch(): Seq[CinemaMovie] = films(LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
+
+  /** The venue's films with their showtimes from `today` on. */
+  protected def films(today: LocalDate): Seq[CinemaMovie]
+
+  /** A page of the site, by its path from the venue's base URL. */
+  protected final def page(path: String): String = HttpRead.page(http, base + path)
+}

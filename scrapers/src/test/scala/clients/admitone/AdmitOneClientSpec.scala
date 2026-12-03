@@ -108,14 +108,14 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "refuse a page without its programme shell rather than read it as an empty programme" in {
-    val blank = new FakeHttpFetch("admitone") { override def get(url: String): String = "<html><body>maintenance</body></html>" }
+    val blank = new FakeHttpFetch("admitone") { override def getBytes(url: String): Array[Byte] = "<html><body>maintenance</body></html>".getBytes("UTF-8") }
     an[IllegalArgumentException] should be thrownBy client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham", blank).fetch()
     an[IllegalArgumentException] should be thrownBy client("https://prestatyn.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "MerlinScalaPrestatyn", blank).fetch()
   }
 
   "AdmitOneClient" should "ask the venue's page once for its whole scrape" in {
     val gets = new AtomicInteger(0)
-    val counting = new FakeHttpFetch("admitone") { override def get(url: String): String = { gets.incrementAndGet(); super.get(url) } }
+    val counting = new FakeHttpFetch("admitone") { override def getBytes(url: String): Array[Byte] = { gets.incrementAndGet(); super.getBytes(url) } }
     client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham", counting).fetch()
     gets.get shouldBe 1
   }

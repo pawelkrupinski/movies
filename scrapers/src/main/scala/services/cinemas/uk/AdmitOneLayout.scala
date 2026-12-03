@@ -1,9 +1,11 @@
 package services.cinemas.uk
 
+import java.nio.charset.{Charset, StandardCharsets}
 import java.time.LocalDate
 
 import models.*
 import org.jsoup.nodes.Element
+import services.cinemas.common.SlotsToMovies
 
 /**
  * How one Admit One (admit-one.co.uk, the cinema booking platform) venue site lays its programme out. The platform
@@ -13,22 +15,45 @@ import org.jsoup.nodes.Element
  * the clock) on.
  */
 sealed trait AdmitOneLayout {
-  /** The page at `url` as the venue's films with their showtimes from `today` on, within [[services.cinemas.common.ScrapeHorizon]].
+  /** The venue's films with their showtimes from `today` on, within [[services.cinemas.common.ScrapeHorizon]], read from
+   *  the page at `url` (and, for a layout whose programme spreads over pages, those it names: `read` fetches one).
    *  A page without its programme shell throws: that is a template change, not an empty programme. */
-  def moviesOf(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie]
+  def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie]
+
+  /** The charset the venue's pages are encoded in (they say UTF-8 but for Reel's, which ship windows-1252 bytes). */
+  def charset: Charset = StandardCharsets.UTF_8
 }
 
 object AdmitOneLayout {
   /** Arc Cinemas' and Movie House's sites (`<town>.arccinema.co.uk`, `moviehouse.co.uk/<town>/whatson`): one panel a day. */
   case object Panels extends AdmitOneLayout {
-    def moviesOf(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
-      AdmitOnePanelsParser.parse(html, url, cinema, today)
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+      AdmitOnePanelsParser.parse(read(url), url, cinema, today)
+  }
+
+  /**
+   * Reel Cinemas' Admit One sites (`<town>.reelcinemas.co.uk/<town>/whatson`): the same panels, but the what's-on page
+   * runs a rolling window (to 2026-12-31, from 2026-12-03) while the venue sells event cinema (RBO, NT Live, André
+   * Rieu) months beyond it, so three pages make the programme: the window, the `advancebookings` page (a card per film
+   * on sale ahead, its first three screenings) and, for each card that says "Show More", the film's event page.
+   */
+  case object WithAdvance extends AdmitOneLayout {
+    /** The pages' bytes are windows-1252 ("André Rieu", a curly apostrophe) under a UTF-8 meta tag and an ISO-8859-1 header. */
+    override def charset: Charset = Charset.forName("windows-1252")
+
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+      val advanceUrl = url.stripSuffix("whatson") + "advancebookings"
+      val window     = AdmitOnePanelsParser.parse(read(url), url, cinema, today)
+      val cards      = AdmitOneAdvanceParser.parse(read(advanceUrl), advanceUrl, cinema, today)
+      val events     = cards.flatMap(card => card.moreAt.map(at => card.film.copy(showtimes = AdmitOnePanelsParser.eventShowtimes(read(at), at, today))))
+      SlotsToMovies.mergeMovies(window ++ cards.map(_.film) ++ events, film => film.filmUrl.getOrElse(film.movie.title))
+    }
   }
 
   /** Merlin Cinemas' sites (`<town>.merlincinemas.co.uk`): one "full schedule" card a film, a row a day. */
   case object FullSchedule extends AdmitOneLayout {
-    def moviesOf(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
-      AdmitOneScheduleParser.parse(html, url, cinema, today)
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+      AdmitOneScheduleParser.parse(read(url), url, cinema, today)
   }
 }
 
