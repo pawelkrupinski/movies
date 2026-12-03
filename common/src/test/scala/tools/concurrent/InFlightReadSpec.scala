@@ -10,7 +10,7 @@ import _root_.tools.SpecTimeouts
 
 class InFlightReadSpec extends AnyFlatSpec with Matchers {
 
-  private given ExecutionContext = ExecutionContext.fromExecutor(java.util.concurrent.Executors.newCachedThreadPool(r => { val t = new Thread(r); t.setDaemon(true); t }))
+  private given ExecutionContext = ExecutionContext.fromExecutor(java.util.concurrent.Executors.newCachedThreadPool())
 
   // A claim answered by a read that landed meanwhile (RefreshingSnapshot's skip) was published before it
   // was answered: an ask that lost the claim in that window joined it, and once waited for good.

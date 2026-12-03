@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import _root_.tools.SpecTimeouts
 
 class BackgroundRefreshedSpec extends AnyFlatSpec with Matchers {
-  private given ExecutionContext = ExecutionContext.fromExecutor(java.util.concurrent.Executors.newCachedThreadPool(r => { val t = new Thread(r); t.setDaemon(true); t }))
+  private given ExecutionContext = ExecutionContext.fromExecutor(java.util.concurrent.Executors.newCachedThreadPool())
 
   private val never: Int => Boolean  = _ => false
   private val always: Int => Boolean = _ => true
