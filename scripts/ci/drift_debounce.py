@@ -114,6 +114,11 @@ def due(now: float, runs: Optional[List[Run]], ran: Ran) -> Answer:
     newest = decided[0]
     if newest.get("conclusion") != "success":
         return Answer(False, f"the newest run {newest['databaseId']} is red: the run that judges its fix replays the drift rows")
+    return covering(now, newest, decided, ran)
+
+
+def covering(now: float, newest: Run, decided: List[Run], ran: Ran) -> Answer:
+    """due's last part: whether the green `newest` run left the drift rows out, and the newest drift run is old enough."""
     drift, why = newest_drift_run(decided, ran)
     if drift is newest:
         return Answer(False, f"covered: the newest run {newest['databaseId']} replayed the drift rows")

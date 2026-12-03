@@ -117,7 +117,8 @@ every commit since. Replayed over that week's runs, 96 of 199 would have replaye
   starts at the run it last answered for (`since_of` walks past it) and covers its commits.
 - *The tail.* When the pushes stop, no next run comes: `identity-drift-debounce.yml` asks every 15 minutes whether the
   newest run on main left the drift rows out and passed, nothing is queued or running, and the newest drift run ended 30
-  minutes ago, and then dispatches a full run of Identity takes on main.
+  minutes ago, and then dispatches a full run of Identity takes on main. GitHub's scheduler is best effort: a dropped tick
+  is recovered by the next, and the nightly sweep replays every seed each day whatever the tail did.
 - *The culprit.* A debounced red's range spans several commits. agentctl's blame reads it from the newest green run that
   RAN the red's row (`drift_judged_runs`, lib/agentctl/blameopen.py), never from a green run that left it out, and
   bisects the covered commits with the red run's own seeds (`scripts/identity-drift-ci --for-red`), so a red still names

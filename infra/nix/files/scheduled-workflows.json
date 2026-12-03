@@ -2,6 +2,7 @@
   "excluded": {
     "decodo-probe.yml": "fires more than once a day: its next slot recovers a dropped one",
     "identity-ci-staleness.yml": "fires more than once a day: its next slot recovers a dropped one",
+    "identity-drift-debounce.yml": "fires more than once a day: its next slot recovers a dropped one",
     "security-headers.yml": "fires more than once a day: its next slot recovers a dropped one"
   },
   "generatedBy": "infra/nix/files/scheduled_dispatch.py generate (do not edit by hand)",

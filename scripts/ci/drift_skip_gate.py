@@ -157,16 +157,20 @@ def decide(mode: str, since: str, head: str, pairs: str, since_pairs: str, chang
 SINCE_WALK = 10  # earlier runs walked for the newest this gate answered for
 
 
+def ran_before(run_id: int, runs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The newest SINCE_WALK runs before run_id that ran (never a cancelled or skipped one), newest first."""
+    return sorted((r for r in runs if int(r.get("databaseId") or 0) < run_id
+                   and (r.get("conclusion") or "") not in ("cancelled", "skipped")),
+                  key=lambda r: int(r["databaseId"]), reverse=True)[:SINCE_WALK]
+
+
 def since_of(run_id: int, runs: List[Dict[str, Any]], pairs_of: Callable[[Dict[str, Any]], str]) -> "tuple[Optional[Dict[str, Any]], str]":
     """(the previous run this gate ANSWERED for, the pairs its status records) -- its own `drift skip gate` status names
     it (pairs_of(run) is not empty) -- when it CONCLUDED success, else (None, ""): a red one leaves nothing to skip from.
     Runs between that posted no answer of their own -- the drift debounce's (drift_debounce.py: every drift row left out),
     a takes-only or drift-only run -- are walked past, at most SINCE_WALK runs (never a cancelled or skipped one): the
     range from the answered run covers their commits too. A run before this one still running: (None, "")."""
-    earlier = sorted((r for r in runs if int(r.get("databaseId") or 0) < run_id
-                      and (r.get("conclusion") or "") not in ("cancelled", "skipped")),
-                     key=lambda r: int(r["databaseId"]), reverse=True)
-    for run in earlier[:SINCE_WALK]:
+    for run in ran_before(run_id, runs):
         if run.get("status") != "completed":
             return None, ""
         pairs = pairs_of(run)
