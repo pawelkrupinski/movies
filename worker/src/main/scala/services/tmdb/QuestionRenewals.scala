@@ -35,9 +35,9 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   import QuestionRenewals._
 
   // Read and written by the fill round alone (`LookupFill`'s one round at a time, its `running` flag), so no lock is
-  // held across the store scan; volatile because consecutive rounds may run on different threads of its pool.
-  @volatile private var pending   = Vector.empty[Question]
-  @volatile private var scannedAt = Option.empty[Long]
+  // held across the store scan; one immutable value in an atomic reference because consecutive rounds may run on
+  // different threads of its pool.
+  private val backlog = new java.util.concurrent.atomic.AtomicReference(Backlog(Vector.empty, None))
 
   /** What this round should ask again at `now` (the round's one read of the clock): the aged questions, then the round's
    *  share of aged records and people. A scan of the records that throws is tried again the next round, the questions
@@ -64,15 +64,18 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
   }
 
   private def agedRecords(now: Long): Seq[Question] = {
-    if (pending.isEmpty && scannedAt.forall(now - _ >= ScanEvery.toMillis)) {
-      pending = scan(now)
-      scannedAt = Some(now)
-      if (pending.nonEmpty)
-        logger.info(s"TMDB age backstop: ${pending.size} records and people the model reads unfetched for ${QuestionPolicies.ModelRecordAge.toDays}d")
-    }
-    val (taken, left) = pending.splitAt(perRound)
-    pending = left
+    val held = backlog.get()
+    val due  = if (held.scanDue(now)) scanned(now) else held
+    val (taken, left) = due.pending.splitAt(perRound)
+    backlog.set(due.copy(pending = left))
     taken
+  }
+
+  private def scanned(now: Long): Backlog = {
+    val found = Backlog(scan(now), Some(now))
+    if (found.pending.nonEmpty)
+      logger.info(s"TMDB age backstop: ${found.pending.size} records and people the model reads unfetched for ${QuestionPolicies.ModelRecordAge.toDays}d")
+    found
   }
 
   private def scan(now: Long): Vector[Question] = liveKeys().fold(Vector.empty[Question]) { live =>
@@ -85,6 +88,12 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
 }
 
 object QuestionRenewals {
+  /** The records and people still to ask again, and when the store was last scanned for them. */
+  private final case class Backlog(pending: Vector[Question], scannedAt: Option[Long]) {
+    /** Nothing left to ask and the last scan old enough: the store is scanned again. */
+    def scanDue(now: Long): Boolean = pending.isEmpty && scannedAt.forall(now - _ >= ScanEvery.toMillis)
+  }
+
   /** The most records and people asked again in one round: a first scan's backlog drains over the day's rounds (48 at
    *  the fill's 30 min), not in one burst. */
   val PerRound: Int = 50

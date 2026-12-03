@@ -23,8 +23,8 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 
   /** What `page` of `enricher`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
   def answer(enricher: DetailEnricher, page: String): Option[Option[FilmDetail]] = {
-    if (!scanned) settle()
-    answers.get((enricher.detailGroup, page))
+    if (!state.get().scanned) settle()
+    state.get().answers.get((enricher.detailGroup, page))
   }
 
   /** Is `page` of `enricher`'s group still unread: no [[answer]] yet, neither a detail nor gone? */
@@ -36,7 +36,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
   /** Take in what was announced since the last settle, telling the model of every page whose answer moved. One settle
    *  at a time, on [[settling]]: a caller waits for its own, run after any under way, no monitor held across the reads. */
   def settle(): Unit = settling.run {
-    if (!complete) rescan()
+    if (!state.get().complete) rescan()
     else if (!pending.isEmpty) rereadPending()
   }
 
@@ -53,12 +53,11 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // The first scan is the baseline and reports nothing. A scan a failed read stopped short is not
     // the whole store: the pages past it stay gaps only until the next settle scans again, which
     // reports every answer it moved — a page the model found a gap is re-asked then.
-    if (scanned) (read.keySet ++ answers.keySet).foreach { key =>
-      if (read.get(key) != answers.get(key)) changed(keyOf(key._1, key._2))
+    val before = state.get()
+    if (before.scanned) (read.keySet ++ before.answers.keySet).foreach { key =>
+      if (read.get(key) != before.answers.get(key)) changed(keyOf(key._1, key._2))
     }
-    answers  = read
-    scanned  = true
-    complete = reachedEnd.isComplete
+    state.set(Held(read, scanned = true, complete = reachedEnd.isComplete))
   }
 
   /** The pages announced since read again, each un-noted as it is read ([[settle]] once a scan was complete). */
@@ -70,21 +69,22 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
       pending.remove(key)
       val now = try pages.get(VenuePageKey(group, page)).map(answerOf)
                 catch { case scala.util.control.NonFatal(e) => pending.add(key); throw e }
-      if (now != answers.get(key)) {
-        answers = now.fold(answers - key)(a => answers + (key -> a))
+      val held = state.get()
+      if (now != held.answers.get(key)) {
+        state.set(held.copy(answers = now.fold(held.answers - key)(a => held.answers + (key -> a))))
         changed(keyOf(group, page))
       }
     }
   }
 
-  @volatile private var answers: Map[(String, String), Option[FilmDetail]] = Map.empty
-  /** Whether a scan of the whole store has run at all, and whether one reached every page. */
-  @volatile private var scanned  = false
-  @volatile private var complete = false
+  /** The answers, whether a scan of the whole store has run at all, and whether one reached every page: one immutable
+   *  value, swapped whole by [[settle]]'s one writer (the [[settling]] runner) and read from any thread. */
+  private val state = new java.util.concurrent.atomic.AtomicReference(Held(Map.empty, scanned = false, complete = false))
   private val pending = ConcurrentHashMap.newKeySet[(String, String)]()
 }
 
 object VenuePageIndex {
+  private final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean)
 
   /** The key a read of `page` for `detailGroup` files with the model's reads, and a `VenueDetailRead`
    *  re-asks: the same string on both sides is all the model needs. */

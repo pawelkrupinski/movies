@@ -266,8 +266,9 @@ private[agreement] object AgreementEvidence {
   /** `inner`, noting whether any answer it gave was `Unknown` — a cast, overview or release day not known left unnoted:
    *  it leaves the evidence that reads it unread, never the fill waiting. */
   final class UnknownNoting(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
-    @volatile var unknown = false
-    private def noted[A](answer: Answer[A]): Answer[A] = { if (answer == Answer.Unknown) unknown = true; answer }
+    private val sawUnknown = new java.util.concurrent.atomic.AtomicBoolean(false)
+    def unknown: Boolean = sawUnknown.get()
+    private def noted[A](answer: Answer[A]): Answer[A] = { if (answer == Answer.Unknown) sawUnknown.set(true); answer }
     override def detail(listing: Listing): Answer[Option[DetailFacts]]    = noted(inner.detail(listing))
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = noted(inner.candidates(query))
     override def film(tmdbId: Int): Answer[Option[Film]] = noted(inner.film(tmdbId))

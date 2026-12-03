@@ -27,28 +27,28 @@ import services.identity.vocabulary.{Answer, Question}
 final class BatchReads(trackedQuestions: Int = BatchReads.TrackedQuestions) {
   import BatchReads.*
 
-  @volatile private var current: Open = null
-  @volatile private var closed: Counts = Counts.None
+  private val current = new java.util.concurrent.atomic.AtomicReference[Open](null)
+  private val closed  = new java.util.concurrent.atomic.AtomicReference[Counts](Counts.None)
   // The batch and resolve a thread is inside: only those threads' reads are counted, so another reader of the same
   // lookups (a projection, the agreement stage) never reads as one of the batch's.
   private val scope = new ThreadLocal[Scope]
 
   /** The counts of the last batch that finished. */
-  def last: Counts = closed
+  def last: Counts = closed.get()
 
   /** `body` as one batch: its thread's reads, and those of the resolves it runs ([[inResolve]]), are counted. */
   def inBatch[A](body: => A): A = if (trackedQuestions <= 0) body else {
     val batch = new Open(trackedQuestions)
-    current = batch
+    current.set(batch)
     val outer = scope.get
     scope.set(Scope(batch, None))
     try body
-    finally { scope.set(outer); current = null; closed = batch.counts }
+    finally { scope.set(outer); current.set(null); closed.set(batch.counts) }
   }
 
   /** `body` as one resolve of the open batch, on the calling thread: its repeats are its own. */
   def inResolve[A](body: => A): A = {
-    val batch = current
+    val batch = current.get()
     if (batch == null) body
     else {
       val outer = scope.get

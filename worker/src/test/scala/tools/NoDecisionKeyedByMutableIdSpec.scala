@@ -65,6 +65,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
   private val Reviewed: Map[String, Kept] = Map(
     // ── the agreement stage
     s"${A}ClusterKeys.scala#live"              -> Name("each live cluster key's model decision, re-keyed every apply"),
+    s"${A}ClusterKeys.scala#Empty"             -> Name("the published keys before any apply: two empty identity maps, swapped for each apply's own"),
     s"${A}ClusterKeys.scala#firsts"            -> Store("the key store's rows: each live key's first listing"),
     s"${A}VerdictIndex.scala#memo"             -> Digested("listings", "a Memo: heldFor compares StoredVerdict.listings, and an entry is checked under the listings' digest"),
     s"${A}VerdictIndex.scala#byDigest"         -> Content("the held verdicts by their listings' digest"),
@@ -221,7 +222,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"worker/src/main/scala/services/identityprojection/RecordedSlotFingerprints.scala#recorded" -> Content("venue slot fingerprints"),
     s"worker/src/main/scala/services/identityprojection/ProjectionWrite.scala#lastUnwritten"    -> Pass("the films the last write left unwritten, replaced by each"),
     s"worker/src/main/scala/services/identitystaging/IdentityStagingPublisher.scala#published" -> Store("what the last publish left in the store, compared by value"),
-    s"worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala#answers"           -> Store("each page's answer as read, compared by value to see it move"),
     s"worker/src/main/scala/services/lookupfill/LookupGaps.scala#kinds"         -> Content("a counter per gap kind"),
     s"worker/src/main/scala/services/tmdb/IdentityHistoryReplay.scala#written" -> Store("a replay's own writes, by document id: it decides nothing, the replay is built per moment"),
     s"worker/src/main/scala/services/tmdb/FailureHistory.scala#failedAt"     -> Content("by redacted URL and failure: when each was last kept, to keep one a minute; decides no take"),

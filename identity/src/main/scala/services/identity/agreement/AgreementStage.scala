@@ -144,13 +144,13 @@ final class AgreementStage private[agreement] (
    *  no answer was filed gets those again, nothing re-read. */
   private[agreement] var last: Option[(Resolution, Long, Resolution)] = None
   /** Did the last [[apply]] leave a model take unread for want of its budget ([[AgreementStage.CorrectionsPerApply]])? */
-  @volatile private var unread = false
+  private val unread = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   /** Are model takes still to be read against the evidence, the last apply's budget spent before them? Until none is,
    *  the next apply of the same decisions reads on rather than hand back the last one's result: else a backlog
    *  beyond one apply's budget was read only as the model's decisions moved (US run 563: Burns Court's "NT Live:
    *  Hamlet", the 652nd of 2,024 takes, withdrawn only on the next day). */
-  def backlog: Boolean = unread
+  def backlog: Boolean = unread.get()
 
   /** `resolution` with every unmatched, fully answered cluster its families agree on taken as that film. `republished`:
    *  the listings published again since the last apply equal to what the model holds but for a field the stage reads
@@ -166,7 +166,7 @@ final class AgreementStage private[agreement] (
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread, standingTakes.due(now.toEpochMilli)), version, resolution).getOrElse {
+    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread.get(), standingTakes.due(now.toEpochMilli)), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
@@ -236,7 +236,7 @@ final class AgreementStage private[agreement] (
   private def closed(pass: AgreementPass): Unit = {
     val searchesUnread = tmdbReads.publish()
     questions.handOver(pass.wanted(correctionPostersAtOnce, pipeline.tried), pass.version, pipeline.tried)
-    unread = pass.spent
+    unread.set(pass.spent)
     pipeline.closed(searchesUnread)
   }
 

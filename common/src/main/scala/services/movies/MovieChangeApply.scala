@@ -101,21 +101,23 @@ final class MovieChangeApply(
    *  until the apply TAKES it, just before its read. */
   private final class Pending(val openedAt: Long, val cursor: String, val demand: ChangeStreamDemand, val hold: CursorHold) {
     val acks            = new java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
-    @volatile var dueAt = openedAt
+    // The due time and the venues ride ONE immutable value, swapped whole by `rideWith` and read by the timer and the apply thread.
+    private val riding  = new java.util.concurrent.atomic.AtomicReference(MovieChangeApply.Riding(openedAt, Some(Set.empty)))
+    def dueAt: Long     = riding.get().dueAt
     // Open in the liveness record from `open` — called by the opener AFTER the map's `compute` that created this entry
     // — until the re-read is over, held by the debounce included, so a prune sweep's heal verdict waits for it.
     val ticket          = new MovieChangeApply.RereadTicket(liveness)
     // The venues every event riding this re-read changed showtimes at — or None once one rode it
     // that was not a `screenings` row at a known venue, and only the whole film will do.
-    @volatile var venues: Option[Set[models.Cinema]] = Some(Set.empty)
+    def venues: Option[Set[models.Cinema]] = riding.get().venues
     private val handedOff = new java.util.concurrent.atomic.AtomicBoolean(false)
     def queued: Boolean = handedOff.get()
     /** One more event rides this re-read at `now`: its acknowledgement, the venue it changed, and — for a `debounced`
      *  event while the debounce still holds the re-read — the pushed due time ([[MovieChangeStream.Debounce.dueFor]]). */
     def rideWith(ack: () => Unit, venue: Option[models.Cinema], pushing: Option[MovieChangeStream.Debounce], now: Long): Unit = {
       acks.add(ack)
-      venues = MovieChangeApply.venuesAfter(venues, venue)
-      if (!queued) pushing.foreach(d => dueAt = d.dueFor(openedAt, now))
+      val pushed = if (queued) None else pushing
+      riding.updateAndGet(r => MovieChangeApply.Riding(pushed.fold(r.dueAt)(_.dueFor(openedAt, now)), MovieChangeApply.venuesAfter(r.venues, venue)))
     }
     /** True for exactly one caller: the timer and `close` may race to queue it. */
     def handOff(): Boolean = handedOff.compareAndSet(false, true)
@@ -370,6 +372,9 @@ final class MovieChangeApply(
 }
 
 object MovieChangeApply {
+  /** What the events riding one pending re-read left: when it is due, and the venues they changed (None: the whole film). */
+  private[movies] final case class Riding(dueAt: Long, venues: Option[Set[models.Cinema]])
+
   /** A film's re-read in [[ChangeStreamLiveness]]'s open record: opened by whoever created the pending entry, once the
    *  map's `compute` has returned, and finished by the apply (or `close`'s drain) — which may be FIRST, the entry being
    *  visible in the map before its opener gets here. One atomic state settles whichever comes second, with no lock:

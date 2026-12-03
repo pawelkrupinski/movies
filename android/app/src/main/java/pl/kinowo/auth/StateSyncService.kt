@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import pl.kinowo.data.HiddenFilmsOp
 import pl.kinowo.data.SyncPrefs
 import pl.kinowo.model.Country
@@ -74,7 +76,7 @@ class StateSyncService(
     private val languageClient: LanguageClient,
     private val scope: CoroutineScope,
 ) : StateSync {
-    @Volatile private var loggedIn = false
+    private val loggedIn = AtomicBoolean(false)
     /** Bumped by every genuine logout, which forgets the hiddenFilms queue: a
      *  response from before it must not touch the next session's queue. */
     private val session = AtomicInteger(0)
@@ -99,9 +101,9 @@ class StateSyncService(
     /** The language the account is known to hold — last fetched or
      *  successfully pushed; null when unknown (a push failed). A local change
      *  to this value merely adopted the server's pick, so it is never pushed back. */
-    @Volatile private var accountLanguage: String? = null
+    private val accountLanguage = AtomicReference<String?>(null)
     /** Whether a language push is on the wire (not merely debouncing). */
-    @Volatile private var languageSendInFlight = false
+    private val languageSendInFlight = AtomicBoolean(false)
 
     /** Begin observing the auth state. Idempotent enough for a single call
      *  from the composition root. */
@@ -109,7 +111,7 @@ class StateSyncService(
         scope.launch {
             user.collect { profile ->
                 if (profile != null) {
-                    loggedIn = true
+                    loggedIn.set(true)
                     onLogin()
                 } else {
                     // Clear every country's migration flag only on a GENUINE
@@ -122,8 +124,7 @@ class StateSyncService(
                     // relaunch can still push it.
                     // Stop accepting edits BEFORE the clears suspend: one
                     // queued behind them would reach the next account.
-                    val wasLoggedIn = loggedIn
-                    loggedIn = false
+                    val wasLoggedIn = loggedIn.getAndSet(false)
                     if (wasLoggedIn) {
                         session.incrementAndGet()
                         queueMutex.withLock { prefs.clearHiddenFilmsSyncState() }
@@ -133,7 +134,7 @@ class StateSyncService(
                     syncJob = null
                     languageDebounceJob?.cancel()
                     languageDebounceJob = null
-                    accountLanguage = null
+                    accountLanguage.set(null)
                 }
             }
         }
@@ -158,7 +159,7 @@ class StateSyncService(
      *  which runs for signed-out users too, so this does nothing without a
      *  session: every request would only draw a 401. */
     override suspend fun reconcileCurrentCountry() {
-        if (!loggedIn) return
+        if (!loggedIn.get()) return
         reconcileLanguage()
         reconcile(currentCountry())
     }
@@ -236,7 +237,7 @@ class StateSyncService(
      *  wire. Its answer is the signed-out account's: merged in, it would show
      *  that account's hides on a signed-out device, and the hides it queued
      *  would go to whoever signs in next. */
-    private fun endedDuringFetch(startedIn: Int): Boolean = session.get() != startedIn || !loggedIn
+    private fun endedDuringFetch(startedIn: Int): Boolean = session.get() != startedIn || !loggedIn.get()
 
     /** Whether the user edited [country]'s set while its fetch was on the wire
      *  (the local set moved, or an edit is still queued). The response then
@@ -264,7 +265,7 @@ class StateSyncService(
      *  flight makes its answer stale, so it is dropped. Mirrors iOS
      *  `reconcileLanguage`. */
     private suspend fun reconcileLanguage() {
-        if (!loggedIn) return
+        if (!loggedIn.get()) return
         if (prefs.pendingLanguagePush() != null) return sendPendingLanguage()
         // A network error leaves local state authoritative: prefs untouched.
         val confirmedBeforeFetch = languagePushesConfirmed.get()
@@ -296,27 +297,27 @@ class StateSyncService(
         languageDebounceJob?.cancel()
         languageDebounceJob = null
         languageSendMutex.withLock {
-            while (loggedIn) {
+            while (loggedIn.get()) {
                 val pending = prefs.pendingLanguagePush() ?: return
                 val picksBeforeSend = languagePicks.get()
-                languageSendInFlight = true
+                languageSendInFlight.set(true)
                 runCatchingCancellable {
-                    try { languageClient.push(pending) } finally { languageSendInFlight = false }
+                    try { languageClient.push(pending) } finally { languageSendInFlight.set(false) }
                 }.onFailure { failure ->
                     // It may or may not have landed: the account's value is
                     // unknown until the next fetch, so no pick is a no-op.
-                    accountLanguage = null
+                    accountLanguage.set(null)
                     // Refused for good: it can never land, so stop owing it, and
                     // take the account's pick instead — never pushing this one back.
                     if (failure is LanguagePushRefused && prefs.pendingLanguagePush() == pending) {
                         prefs.setPendingLanguagePush(null)
                         val account = runCatchingCancellable { languageClient.fetch() }.getOrNull() ?: return
                         // A pick made during that fetch is newer: it stays, and is sent next.
-                        if (languagePicks.get() == picksBeforeSend) adopt(account) else accountLanguage = account
+                        if (languagePicks.get() == picksBeforeSend) adopt(account) else accountLanguage.set(account)
                     }
                     return
                 }
-                accountLanguage = pending
+                accountLanguage.set(pending)
                 languagePushesConfirmed.incrementAndGet()
                 // A pick made meanwhile is newer than whatever else reached the
                 // account during this push, even when it is the value just sent.
@@ -330,7 +331,7 @@ class StateSyncService(
 
     /** Take the account's pick as this device's. */
     private suspend fun adopt(remoteLang: String) {
-        accountLanguage = remoteLang
+        accountLanguage.set(remoteLang)
         if (remoteLang != prefs.selectedLanguageTag.first()) prefs.setLanguageTag(remoteLang)
     }
 
@@ -354,7 +355,7 @@ class StateSyncService(
                 // a pick back to [accountLanguage] must be sent after it too.
                 languageDebounceJob?.cancel()
                 languageDebounceJob = null
-                if (tag == accountLanguage && !languageSendInFlight) {
+                if (tag == accountLanguage.get() && !languageSendInFlight.get()) {
                     prefs.setPendingLanguagePush(null)
                 } else {
                     prefs.setPendingLanguagePush(tag)
@@ -381,14 +382,14 @@ class StateSyncService(
      *  the queue. One that fails stays queued; the next reconcile re-sends it
      *  before fetching — unless it was refused for good. */
     private fun push(country: String, op: HiddenFilmsOp) {
-        if (!loggedIn) return
+        if (!loggedIn.get()) return
         val madeIn = session.get()
         // UNDISPATCHED, so the (fair) queue lock is requested in call order and
         // a hide and the unhide right after it are queued in that order.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             queueMutex.withLock {
                 // A logout while it waited forgot what the account was owed.
-                if (session.get() != madeIn || !loggedIn) return@launch
+                if (session.get() != madeIn || !loggedIn.get()) return@launch
                 prefs.setPendingHiddenFilmsOps(country, prefs.pendingHiddenFilmsOps(country) + op)
             }
             sendPendingOps(country)
@@ -409,7 +410,7 @@ class StateSyncService(
         val startedIn = session.get()
         var op = prefs.pendingHiddenFilmsOps(country).firstOrNull()
         while (op != null) {
-            if (!loggedIn) return@withLock false
+            if (!loggedIn.get()) return@withLock false
             val current: HiddenFilmsOp = op
             val result = runCatchingCancellable { send(current, country) }
                 .getOrElse { failure -> if (failure is HiddenFilmsWriteRefused) null else return@withLock false }

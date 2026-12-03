@@ -102,8 +102,8 @@ class SourceFallbackScraper(
   // Whether the primary's / the fallback's read of this tick was complete (ListingReads): each
   // source's pages are read in a scope of their own, and the listing that SERVED says which.
   // Per-tick state on a scraper a tick at a time — `fetchWithSource` sets both before reading them.
-  @volatile private var primaryComplete  = true
-  @volatile private var fallbackComplete = true
+  private val primaryComplete  = new java.util.concurrent.atomic.AtomicBoolean(true)
+  private val fallbackComplete = new java.util.concurrent.atomic.AtomicBoolean(true)
 
   def fetch(): Seq[CinemaMovie] = fetchWithSource().movies
 
@@ -191,9 +191,9 @@ class SourceFallbackScraper(
     NearTermProgramme.isThin(movies, new VenueClock(Clock.fixed(now(), ZoneOffset.UTC)).nowAt(cinema, ZoneOffset.UTC))
 
   private def primaryServed(movies: Seq[CinemaMovie]): CinemaScraper.Scraped  =
-    CinemaScraper.Scraped(movies, viaFallback = false, complete = primaryComplete)
+    CinemaScraper.Scraped(movies, viaFallback = false, complete = primaryComplete.get())
   private def fallbackServed(movies: Seq[CinemaMovie]): CinemaScraper.Scraped =
-    CinemaScraper.Scraped(movies, viaFallback = true, complete = fallbackComplete)
+    CinemaScraper.Scraped(movies, viaFallback = true, complete = fallbackComplete.get())
 
   /** The stored state as THIS fallback's: a state another fallback wrote describes
    *  that feed's spell — German venues carried Filmweb-wrapper state before
@@ -228,7 +228,7 @@ class SourceFallbackScraper(
     val t0 = tools.Stopwatch.start()
     try {
       val (movies, reads) = ListingReads.during(primary.fetch())
-      primaryComplete = reads.complete
+      primaryComplete.set(reads.complete)
       val ms = t0.millis
       if (showtimeCount(movies) > 0) PrimaryOutcome.Healthy(movies, ms) else PrimaryOutcome.Empty(movies, ms)
     } catch {
@@ -242,7 +242,7 @@ class SourceFallbackScraper(
     case Some(fw) =>
       val t0 = tools.Stopwatch.start()
       val (movies, reads) = ListingReads.during(scala.util.Try(fw.fetch()))
-      fallbackComplete = reads.complete
+      fallbackComplete.set(reads.complete)
       (movies, t0.millis, FallbackAnswer.of(movies))
     case None => (scala.util.Success(Seq.empty), 0L, FallbackAnswer.Absent)
   }

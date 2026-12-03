@@ -14,15 +14,14 @@ import services.identity.vocabulary.StableNames
  * nothing the stage decides is found by it, and no memory goes with it (docs/design/identity-no-drift.md).
  *
  * Concurrency: [[assign]] and [[publish]] run on the applying thread alone (the stage's apply is synchronized), which
- * owns `live`, `firsts` and the counter. [[keyOf]] is read from any thread, unlocked: it reads two `@volatile` maps that
+ * owns `live`, `firsts` and the counter. [[keyOf]] is read from any thread, unlocked: it reads one `AtomicReference` of two maps that
  * no one changes once [[publish]] swapped them in — the apply's own keys and the apply's before, which stays readable
  * beside it since the projection's last written takes are that apply's until the projection writes.
  */
 final class ClusterKeys(store: AgreementKeys) {
   /** Each decision's cluster key: of the model's decisions the last apply that read anything was handed, and of what it
    *  took them as. Built whole by that apply and never changed after. */
-  @volatile private var keyed       = new java.util.IdentityHashMap[ResolverDecision, String]()
-  @volatile private var keyedBefore = new java.util.IdentityHashMap[ResolverDecision, String]()
+  private val published = new java.util.concurrent.atomic.AtomicReference(ClusterKeys.Published.Empty)
   /** Each live key's model decision, as the last apply was handed it: those the model no longer hands over are the
    *  clusters gone, whose keys the clusters overlapping them take ([[StableNames]]). */
   private val live    = mutable.HashMap.empty[Long, ResolverDecision]
@@ -34,10 +33,11 @@ final class ClusterKeys(store: AgreementKeys) {
    *  Read from any thread, allocating nothing; a decision no apply was handed is keyed by its first listing
    *  ([[StoredFamily.idOf]]), as nothing the stage keeps is. */
   def keyOf(decision: ResolverDecision): String = {
-    val now = keyed.get(decision)
+    val held = published.get()   // both generations from one read: a publish cannot land between them
+    val now  = held.keyed.get(decision)
     if (now != null) now
     else {
-      val before = keyedBefore.get(decision)
+      val before = held.before.get(decision)
       if (before != null) before else StoredFamily.idOf(decision.members)
     }
   }
@@ -50,7 +50,7 @@ final class ClusterKeys(store: AgreementKeys) {
   def assign(resolution: Resolution, first: Boolean, keys: java.util.IdentityHashMap[ResolverDecision, String],
              merged: mutable.Buffer[(String, String)]): Unit = {
     val stored = Option.when(first)(store.all())
-    val keying = ClusterKeys.keying(resolution, keyed, keys.containsKey, live, firsts, nextKey, stored)
+    val keying = ClusterKeys.keying(resolution, published.get().keyed, keys.containsKey, live, firsts, nextKey, stored)
     keying.kept.foreach { case (decision, key) => keys.put(decision, key) }
     nextKey = keying.counter
     keying.rekeying.foreach(held(_, keys, merged))
@@ -76,12 +76,18 @@ final class ClusterKeys(store: AgreementKeys) {
   /** `keys`, the apply's (what [[assign]] filled, and what the apply took each keyed decision as), are the keys
    *  [[keyOf]] reads from now; the last apply's stay readable beside them. `keys` must not change after. */
   def publish(keys: java.util.IdentityHashMap[ResolverDecision, String]): Unit = {
-    keyedBefore = keyed
-    keyed = keys
+    published.updateAndGet(held => ClusterKeys.Published(keys, held.keyed))
   }
 }
 
 object ClusterKeys {
+  /** The apply's keys and those of the apply before, swapped in together. */
+  private final case class Published(keyed: java.util.IdentityHashMap[ResolverDecision, String],
+                                     before: java.util.IdentityHashMap[ResolverDecision, String])
+  private object Published {
+    val Empty: Published = Published(new java.util.IdentityHashMap(), new java.util.IdentityHashMap())
+  }
+
   /** One apply's keying, decided over what the stage holds and the store held ([[keying]]): each decision handed over
    *  again with its key (`kept`), the counter past every stored key (`counter`), and the rest keyed ([[Rekeying]]) when
    *  there is anything to key, a cluster gone, or a stored key to re-attach. */

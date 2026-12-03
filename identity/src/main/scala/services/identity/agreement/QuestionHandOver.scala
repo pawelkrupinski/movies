@@ -10,10 +10,10 @@ import services.identity.vocabulary.Question
  * nothing since, none of them can have been attempted, and a quiet apply reads none of their records.
  *
  * Concurrency: [[handOver]] and [[attemptedSince]] run on the applying thread (the stage's apply is synchronized), which
- * owns everything here but [[wanted]]: a `@volatile` set read from any thread, replaced whole by each [[handOver]].
+ * owns everything here but [[wanted]]: an `AtomicReference` set read from any thread, replaced whole by each [[handOver]].
  */
 final class QuestionHandOver(ask: Set[Question] => Unit, attemptsMarked: Option[() => Long]) {
-  @volatile private var wantedNow = Set.empty[Question]
+  private val wantedNow = new java.util.concurrent.atomic.AtomicReference(Set.empty[Question])
   /** The questions handed to `ask` since the families' answers last moved (at `handedAt`): a tick that filed nothing
    *  hands nothing. */
   private var handed   = Set.empty[Question]
@@ -25,14 +25,14 @@ final class QuestionHandOver(ask: Set[Question] => Unit, attemptsMarked: Option[
   private var awaitingMarks: Option[Long] = None
 
   /** Every question the last apply met unanswered or stale, one each. */
-  def wanted: Set[Question] = wantedNow
+  def wanted: Set[Question] = wantedNow.get()
   /** What of [[wanted]] was not attempted when it was handed over. */
   def awaiting: Set[Question] = awaitingNow
 
   /** `wanted`, what the apply at `version` met, is what the stage wants now: `ask` is handed what of it was not handed
    *  at `version` yet, and what of it is not `tried` is awaited. */
   def handOver(wanted: Set[Question], version: Long, tried: Question => Boolean): Unit = {
-    wantedNow = wanted
+    wantedNow.set(wanted)
     if (handedAt != version) { handed = Set.empty; handedAt = version }
     val open = wanted -- handed
     if (open.nonEmpty) { ask(open); handed = handed ++ open }

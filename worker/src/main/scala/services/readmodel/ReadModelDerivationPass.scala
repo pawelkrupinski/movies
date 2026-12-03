@@ -38,13 +38,13 @@ class ReadModelDerivationPass(
   import SweptProjection.ContentSlices
 
   // Where the whole-corpus re-projection a derivation change owes stands.
-  // Advanced and armed on the sweeper's one scheduler thread; volatile for a spec driving it from its own.
-  @volatile private var state: Pass = Pass.Unchecked
+  // Advanced and armed on the sweeper's one scheduler thread; an atomic reference for a spec driving it from its own.
+  private val state = new java.util.concurrent.atomic.AtomicReference[Pass](Pass.Unchecked)
 
   /** On the sweeper's thread. Unless the store's derivation has been read already (and found current, or
    *  a pass started), read it and arm the pass it owes over `walk` — the rows a complete sweep saw. */
   private[readmodel] def armIfUnchecked(walk: => SliceWalk): Unit =
-    if (state == Pass.Unchecked) arm(walk)
+    if (state.get() == Pass.Unchecked) arm(walk)
 
   /** On the sweeper's thread. Read which derivation the stored read model was last re-projected whole
    *  under and, when this code derives another, start the pass it owes over `walk` — the cards
@@ -59,10 +59,10 @@ class ReadModelDerivationPass(
       case scala.util.Success((recorded, progress)) =>
         ReadModelDerivationPass.armed(walk, recorded, progress, derivationHistory) match {
           case Armed.Current(stale) =>
-            state = Pass.Current
+            state.set(Pass.Current)
             stale.foreach(resetStaleProgress)
           case Armed.Owed(running, from) =>
-            state = running
+            state.set(running)
             announce(running, recorded, from)
         }
     }
@@ -90,21 +90,21 @@ class ReadModelDerivationPass(
    *  must go stale. Nothing owed is a completed run. The slice's rows hold the projection one at a time (the walk's),
    *  never the slice as a whole: the change stream applies between them. */
   def advance(): TickRun = {
-    state match {
+    state.get() match {
       case running: Pass.Running =>
         val (written, complete) = running.walk.reproject(running.nextSlice, running.scope)
         val progressRecorded = ReadModelDerivationPass.afterSlice(running, written, complete, derivationHistory.last.version) match {
           case Slice.Continue(next, progress) =>
-            state = next
+            state.set(next)
             progress.forall(recorded =>
               continuing("read-model derivation pass: recording its progress failed; a restart repeats this slice") {
                 derivationMarker.recordProgress(recorded)
               }.isDefined)
           case Slice.Finished(done) =>
-            state = finish(done)
+            state.set(finish(done))
             true
         }
-        TickRun.completedWhen(complete && progressRecorded && state != Pass.Unchecked)
+        TickRun.completedWhen(complete && progressRecorded && state.get() != Pass.Unchecked)
       case _ => TickRun.Completed
     }
   }

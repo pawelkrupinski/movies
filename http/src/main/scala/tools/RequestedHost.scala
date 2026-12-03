@@ -13,9 +13,9 @@ package tools
 object RequestedHost {
   /** The host most recently requested within it, if any. */
   final class Recording {
-    @volatile private var noted: Option[String] = None
-    def last: Option[String] = noted
-    private[RequestedHost] def note(host: String): Unit = noted = Some(host)
+    private val noted = new java.util.concurrent.atomic.AtomicReference[Option[String]](None)
+    def last: Option[String] = noted.get()
+    private[RequestedHost] def note(host: String): Unit = noted.set(Some(host))
   }
 
   private val open = new ThreadLocal[Recording]
