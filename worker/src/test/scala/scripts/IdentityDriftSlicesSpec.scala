@@ -10,7 +10,7 @@ import scala.util.Try
 
 /**
  * TIER 1 OF THE DRIFT GATE: every listing that ever diverged or flipped in the incremental = whole replay
- * (scripts/ci/identity-drift-check.sh, the convergence legs' `takes-drift-1|2` rows, each on its run's rotating seed) is a committed drift slice —
+ * (scripts/ci/identity-drift-check.sh, the convergence legs' `takes-drift` rows, each on a rotating group of its fixed seeds) is a committed drift slice —
  * `test/resources/fixtures/drift-slices/<cc>/<name>/`, cut by `scripts/identity-slice <cc> SELECTOR --emit-drift-slice`:
  * the listing, its families and corpus context, and every answer the incremental sequence reads. Each is replayed
  * here through production's incremental sequence ([[IdentityDrift.SliceRun]]: boot with answers missing, ticks,

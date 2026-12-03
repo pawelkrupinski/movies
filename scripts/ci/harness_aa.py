@@ -8,7 +8,7 @@ resolver change could move, so any difference is the harness's own fault, and fa
 
 WHERE. In main's Identity takes (identity-takes.yml, the takes rows' workflow since 2026-11-08), AFTER landing, never in pre-push or `agentctl land`: the
 preflight runs `decide`, and when the push changed a path of .github/harness-aa-paths.txt each leg adds two rows,
-`takes-drift-aa-pass0|1 (<country>)`, side by side, each running scripts/ci/identity-drift-check.sh once on the row-1
+`takes-drift-aa-pass0|1 (<country>)`, side by side, each running scripts/ci/identity-drift-check.sh once on the group-1
 seeds with DRIFT_BASE=<head> (no base replay: base and head are one commit), then `judge`; Identity takes' `takes-drift-aa` job then
 compares the two passes' TSVs (scripts/ci/drift-replays-compare.sh) as `takes-drift-aa (<country>)` and `judge`s that;
 and one row `takes-aa (<country>)`, the
@@ -26,7 +26,7 @@ usage: harness_aa.py decide --head SHA [--since SHA] [--paths FILE]
          harness change would fall outside every run's range), a skipped one, or a newer one; empty when none is listed.
        harness_aa.py judge --cc CC --code N --verdict FILE
          the A/A row's drift-check exit N: 0 PASS; 1 with a `not deterministic` verdict: HARNESS FAULT (exit 1); 1
-         otherwise (a divergence: the head's own, judged by takes-drift-1/2): a notice, exit 0; anything else: exit 2.
+         otherwise (a divergence: the head's own, judged by takes-drift): a notice, exit 0; anything else: exit 2.
        harness_aa.py takes --cc CC --a DIR --b DIR
          THE TAKES HARNESS'S A/A (the `takes-aa` row: identity-takes-check.sh with TAKES_AA=true resolves and replays the
          head twice over one recording, against itself): DIR/decisions-CC.jsonl (the model's takes) and
@@ -96,7 +96,7 @@ def judge(cc: str, code: int, verdict_file: str) -> int:
         return 1
     if code == 1:
         print(f"::notice title={title}::the A/A replays agree; the head's own verdict ({verdict or 'see the log'}) is "
-              "takes-drift-1/2's to judge, not this row's")
+              "takes-drift's to judge, not this row's")
         return 0
     print(f"::error title={title}::the drift check could not run (exit {code}): nothing was judged")
     return 2

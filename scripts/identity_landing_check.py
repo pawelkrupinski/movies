@@ -38,9 +38,9 @@ THE SPECS: exactly the identity-relevant suites of Main's rows (ci.yml), each gr
   e2e-rest    `e2e (rest)`'s identity specs: SearchQueryMarkers,  } this change (scripts/ci/ci-row-scope.sh e2e):
               IdentityCutoverEndToEnd                          } judgements and identity tests alone do not
 
-THE DRIFT GROUP: the incremental = whole replay -- every `takes-drift-1|2 (<country>)` row of main's convergence run,
+THE DRIFT GROUP: the incremental = whole replay -- every `takes-drift (<country>)` row of main's convergence run,
 the step behind 28 of 36 red convergence runs in the week to 2026-10-29 -- as scripts/identity-drift-ci's drift-only
-run (~25-40 min for all ten rows), beside the measure and the specs. On by default when
+run (~15-35 min for the five rows), beside the measure and the specs. On by default when
 the change touches a path in .github/identity-drift-paths.txt (the resolver, worker/src/main, the title rules, the
 replay harness, the flip predicate, the allow-lists); --full runs it anyway inside the whole suite, so not again.
 Each row is held against main's newest decided run (identity-drift-ci --against main): a row worse than main's -- more

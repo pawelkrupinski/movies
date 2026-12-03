@@ -9,6 +9,7 @@ import shutil
 from dataclasses import dataclass, field
 from typing import List, Tuple
 
+import drift_seeds
 import identity_drift_ci_runs as runs_
 from identity_drift_ci_runs import Row, open_findings
 from cli import tool_countries
@@ -93,7 +94,7 @@ class Verdict:
         return row.conclusion != "skipped"  # --run: a country a drift-only dispatch left out judges nothing
 
     def _row(self, row: Row) -> None:
-        artifact = f"identity-drift-{tool_countries.code(row.country)}-takes-drift-{row.number}"
+        artifact = f"identity-drift-{tool_countries.code(row.country)}-{drift_seeds.ROW_PHASE}"
         verdict = self._said(row, os.path.join(self.r.out, artifact))
         if row.conclusion == "failure":
             self.tally.red.append(row.name)

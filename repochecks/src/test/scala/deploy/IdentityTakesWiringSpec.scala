@@ -212,13 +212,18 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     RepoFile.jobs(workflow)("preflight") should include("INPUT_DRIFT_ONLY: ${{ inputs.drift-only }}")
     val call = RepoFile.jobs(workflow)("leg")
     call should include("drift-only:                    ${{ needs.preflight.outputs.drift-only == 'true' }}")
-    // ROTATING SEEDS (scripts/ci/drift_seeds.py): each row's seed, the run's rotation or the dispatch's pins
+    // FIXED SEEDS IN ROTATING GROUPS (scripts/ci/drift_seeds.py): the dispatch's pins, else each country's group
     outputs should include("drift-seed-1: ${{ steps.legs.outputs.drift-seed-1 }}")
     outputs should include("drift-seed-2: ${{ steps.legs.outputs.drift-seed-2 }}")
     call should include("drift-seed-1:                  ${{ needs.preflight.outputs.drift-seed-1 }}")
     call should include("drift-seed-2:                  ${{ needs.preflight.outputs.drift-seed-2 }}")
     val rows = RepoFile.block(leg, "convergence")
-    rows should include("""fromJson(inputs.phases || inputs.drift-only && (inputs.drift-seed-1 == '' && inputs.drift-seed-2 != '' && '["takes-drift-2"]'""")
+    rows should include("""fromJson(inputs.phases || inputs.drift-only && '["takes-drift"]'""")
+    // the group: a dispatch's pin, else the debounce's rotation, handed to each leg through its matrix row
+    RepoFile.block(workflow, "on") should include("drift-groups:")
+    RepoFile.jobs(workflow)("preflight") should include(
+      "INPUT_DRIFT_GROUPS: ${{ inputs.drift-groups || steps.debounce.outputs.drift-groups }}")
+    call should include("drift-group:                   ${{ matrix.drift-group || '' }}")
     rows should include("(!(inputs.takes-only || inputs.drift-only) || inputs.takes-countries == ''")
   }
 

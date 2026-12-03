@@ -1,13 +1,12 @@
 """identity-drift-ci's baseline and its wait (scripts/identity_drift_ci.py): with --for-red, the rows a red run failed --
-their countries, and the red's OWN seeds pinned, so a row is held against the seed it failed on --; with --against, the
-named run (or main's newest decided one) and its seeds; the rows the run must judge; and the poll until they have ended."""
+their countries, and the red's OWN seed groups pinned, so a row is held against the seeds it failed on --; with --against,
+the named run (or main's newest decided one) and its seed groups; the rows the run must judge; and the poll until they have ended."""
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
-from typing import Any, Callable, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
@@ -31,17 +30,16 @@ def csv_add(items: List[str], item: str) -> None:
         items.append(item)
 
 
-def expected_rows(countries: List[str], pins: str) -> List[str]:
-    """`takes-drift-<row> (<country>)` for every row the country has (1, 2 and any further row its fixed seeds are
-    spread over), or the rows the pins name (drift_seeds.py rows)."""
-    rows: List[str] = []
-    for cc in countries:
-        try:
-            numbers: List[int] = drift_seeds.rows_of(cc, None, pins)
-        except (ValueError, KeyError, OSError):
-            numbers = []
-        rows += [f"takes-drift-{n} ({tool_countries.name(cc)})" for n in numbers]
-    return rows
+def expected_rows(countries: List[str], pins: str = "") -> List[str]:
+    """`takes-drift (<country>)` for every country: one row each, whatever the pins (drift_seeds.py)."""
+    return [f"{drift_seeds.ROW_PHASE} ({tool_countries.name(cc)})" for cc in countries]
+
+
+def groups_of(rows: List[Row]) -> str:
+    """`de:1,uk:2`: the seed group each row replayed, as the run's own steps name it -- a row naming none (a pinned or
+    older run) left out, so it replays every group."""
+    return drift_seeds.format_groups({tool_countries.code(row.country): row.group for row in rows
+                                      if drift_seeds.STEP_GROUP.search(f"(seed group {row.group})")})
 
 
 class Baseline:
@@ -84,36 +82,29 @@ class Baseline:
         self.pin_the_red(red_rows)
         return True
 
-    def failed_rows(self, ids: List[str]) -> List[str]:
-        """The takes-drift rows the runs failed, sorted; each run that failed one a baseline."""
-        red_rows: List[str] = []
+    def failed_rows(self, ids: List[str]) -> List[Row]:
+        """The takes-drift rows the runs failed, sorted by name; each run that failed one a baseline."""
+        red_rows: Dict[str, Row] = {}
         for run in ids:
-            failed = [row.name for row in self.jobs(run) if row.conclusion == "failure"]
+            failed = [row for row in self.jobs(run) if row.conclusion == "failure"]
             if failed:
                 self.ids.append(run)
-            red_rows += failed
-        return sorted(set(red_rows))
+            red_rows.update({row.name: row for row in failed if row.name not in red_rows})
+        return [red_rows[name] for name in sorted(red_rows)]
 
-    def pin_the_red(self, red_rows: List[str]) -> None:
-        numbers: List[str] = []
-        countries: List[str] = []
-        for name in red_rows:
-            row = Row(name, "", "")
-            csv_add(numbers, row.number)
-            csv_add(countries, tool_countries.code(row.country))
-        self.o.countries = countries
-        extra = next((n for n in numbers if re.fullmatch(r"[3-9]|[1-9][0-9]+", n)), None)
-        if extra is not None:
-            # a pin reaches rows 1 and 2 alone (drift_seeds.py rows_of): a red extra row replays its FIXED seeds,
-            # every row of its country with it -- the seeds the red replayed, since the set is fixed
-            self.o.pins = ""
-            say(f"run {self.o.for_red}'s red rows include takes-drift-{extra}, which no pin reaches: every row replays "
-                "its fixed seeds")
-        else:
-            self.o.pins = self.reads.pins_of(self.ids[0], numbers)
-        self.o.seeds = self.o.pins
-        say(f"run {self.o.for_red}'s red drift rows: {','.join(red_rows)} -> countries {','.join(countries)}, seeds "
-            f"{self.o.pins} (the red's own)")
+    def pin_the_red(self, red_rows: List[Row]) -> None:
+        """The red rows' countries, each on the seed group it failed on (its step names it; none -- every group)."""
+        self.o.countries = []
+        for row in red_rows:
+            csv_add(self.o.countries, tool_countries.code(row.country))
+        self.o.groups = groups_of(red_rows)
+        self.o.pins = self.o.seeds = ""
+        say(f"run {self.o.for_red}'s red drift rows: {','.join(row.name for row in red_rows)} -> countries "
+            f"{','.join(self.o.countries)}, seed groups {self.o.groups or 'every group'} (the red's own)")
+        # what each red row replayed, for a reader that holds the rows to it (agentctl's blame probe: redprobe.py)
+        seeds = {row.country: self.reads.artifact_seed(self.ids[0], tool_countries.code(row.country)) for row in red_rows}
+        if all(seeds.values()):
+            say(f"red seeds {' '.join(f'{country}={seed}' for country, seed in seeds.items())} (the red's own)")
 
     def against(self) -> None:
         against = self.o.against
@@ -124,14 +115,10 @@ class Baseline:
         else:
             raise UsageError(f"--against takes a run id or main, not {against}")
         self.label = f"run {self.ids[0]}"
-        # the baseline's own seeds, pinned (unless --seeds named rows): the rows replay what it replayed
-        wanted = ["1", "2"]
-        if self.o.pins:
-            one, two = (self.o.pins.split(",", 1) + [""])[:2]
-            wanted = (["1"] if one else []) + (["2"] if two else [])
-        self.o.pins = self.reads.pins_of(self.ids[0], wanted)
-        self.o.seeds = self.o.pins
-        say(f"every row held against {self.label} ({against}), on its seeds {self.o.pins}")
+        # the baseline's own seed groups (unless --seeds pinned seeds): the rows replay what it replayed
+        if not self.o.pins:
+            self.o.groups = groups_of(self.jobs(self.ids[0]))
+        say(f"every row held against {self.label} ({against}), on {f'seeds {self.o.pins}' if self.o.pins else 'its seed groups ' + (self.o.groups or 'every group')}")
 
     def main_decided(self) -> str:
         """main's newest decided run whose drift rows ran (a reused or cancelled run judged none)."""

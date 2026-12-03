@@ -1,9 +1,8 @@
-"""identity-drift-ci's reads of a run (scripts/identity_drift_ci.py): its takes-drift rows, read through
-convergence_reuse.py's one reader of job names, and a baseline run's artifacts, downloaded once, for the seeds its rows
-replayed and their verdicts."""
+"""identity-drift-ci's reads of a run (scripts/identity_drift_ci.py): its takes-drift rows and the seed group each
+replayed, read through convergence_reuse.py's one reader of job names, and a baseline run's artifacts, downloaded once,
+for their verdicts."""
 from __future__ import annotations
 
-import glob
 import json
 import os
 import re
@@ -15,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 import convergence_reuse  # noqa: E402
+import drift_seeds  # noqa: E402
 from identity_tooling.ci import identity_dispatch  # noqa: E402
 from cli import tool_cli  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
@@ -31,14 +31,11 @@ class Row:
     name: str
     status: str
     conclusion: str
-
-    @property
-    def number(self) -> str:
-        return self.name[len("takes-drift-"):].split(" ", 1)[0]
+    group: str = ""  # the seed group the row replayed, as its step names it (drift_seeds.py STEP_GROUP); empty: none named
 
     @property
     def country(self) -> str:
-        """`germany` of `takes-drift-2 (germany)`."""
+        """`germany` of `takes-drift (germany)`."""
         return self.name.split("(", 1)[1][:-1] if "(" in self.name else self.name
 
 
@@ -58,9 +55,9 @@ class Runs:
         if out is None:
             return None
         answer: Any = json.loads(out or "{}") or {}
-        reader: Callable[[Any], List[str]] = getattr(convergence_reuse, "drift_rows")  # `name\tstatus\tconclusion`
+        reader: Callable[[Any], List[str]] = getattr(convergence_reuse, "drift_rows")  # `name\tstatus\tconclusion\tgroup`
         lines: List[str] = reader(answer.get("jobs") or [])
-        return [Row(*(line.split("\t") + ["", ""])[:3]) for line in lines if line]
+        return [Row(*(line.split("\t") + ["", "", ""])[:4]) for line in lines if line]
 
     def status(self, run: str) -> Optional[str]:
         out = self.gh.read(["run", "view", run, "--json", "status"], self.timeout)
@@ -84,27 +81,13 @@ class Runs:
                 say(f"could not download run {run}'s identity-drift artifacts")
         return directory
 
-    def row_seed(self, run: str, row: str) -> str:
-        """The seed that row of the run replayed: its artifact's `seed` file; a run whose artifacts name none predates
-        the rotation (row N replayed seed N); a run with no artifacts left names nothing (empty): its row replays its
-        FIXED set (scripts/ci/drift_seeds.py, drift-gate-seeds.tsv)."""
-        directory = self.base(run)
-        seeds = ""
-        for path in sorted(glob.glob(os.path.join(directory, f"identity-drift-*-takes-drift-{row}", "seed"))):
-            with open(path) as f:
-                seeds += f.read()
-        if seeds.split("\n", 1)[0]:
-            return seeds.split("\n", 1)[0]
-        if glob.glob(os.path.join(directory, "identity-drift-*-takes-drift-*")):
-            return row
-        say(f"run {run} left no takes-drift-{row} artifact naming its seed: the row replays its fixed seeds")
-        return ""
-
-    def pins_of(self, run: str, rows: List[str]) -> str:
-        """`S1,S2` for the run's rows named, the others' sides empty; nothing when no row named a seed."""
-        one = self.row_seed(run, "1") if "1" in rows else ""
-        two = self.row_seed(run, "2") if "2" in rows else ""
-        return f"{one},{two}" if one + two else ""
+    def artifact_seed(self, run: str, code: str) -> str:
+        """The seeds (`S1,S2`) the run's takes-drift row for `code` replayed: its artifact's `seed` file; empty when none."""
+        path = os.path.join(self.base(run), f"identity-drift-{code}-{drift_seeds.ROW_PHASE}", "seed")
+        if not os.path.isfile(path):
+            return ""
+        with open(path) as f:
+            return f.read().split("\n", 1)[0].strip()
 
 
 def open_findings(verdict: str) -> str:

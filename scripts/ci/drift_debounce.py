@@ -22,7 +22,8 @@ Fail-closed: an unreadable run list or job list replays the rows. Only main's fu
 nightly sweep (drift-twice), a takes-only, drift-only or explorer run, or a named recording (the preflight's `if`).
 
 usage: drift_debounce.py preflight     env: GITHUB_RUN_ID, GITHUB_REPOSITORY, GH_TOKEN
-         prints (GITHUB_OUTPUT lines) `drift-defer=true|false`, `drift-skip=<every code>` when deferred, and `drift-debounce-why`
+         prints (GITHUB_OUTPUT lines) `drift-defer=true|false`, `drift-skip=<every code>` when deferred, `drift-groups`
+         (each country's seed group when not: drift_groups) and `drift-debounce-why`
        drift_debounce.py tail          env: GITHUB_REPOSITORY, GH_TOKEN -- dispatches identity-takes.yml on main when due
 Tested by drift_debounce_test.py."""
 from __future__ import annotations
@@ -31,10 +32,11 @@ import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import drift_seeds  # noqa: E402
 import drift_skip_gate  # noqa: E402
 from processes import machine  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
@@ -47,6 +49,7 @@ DECIDED = ("success", "failure", "timed_out")
 WORKFLOW = "identity-takes.yml"
 Run = Dict[str, Any]
 Ran = Callable[[Run], Optional[bool]]  # whether a run replayed the drift rows; None: its jobs could not be read
+Jobs = Callable[[Run], Optional[List[Dict[str, Any]]]]  # a run's jobs; None: they could not be read
 
 
 @dataclass(frozen=True)
@@ -131,6 +134,34 @@ def covering(now: float, newest: Run, decided: List[Run], ran: Ran) -> Answer:
     return Answer(True, f"{left_out}; the newest drift run {drift['databaseId']} ended {age:.0f} min ago")
 
 
+# ── THE ROTATION (drift_seeds.py, 2026-12-03): each country's row replays the group after the one its newest drift row
+# replayed (the same after a red; every group where none is read) ─────────────────────────────────────────────────────
+
+
+def row_groups(jobs: List[Dict[str, Any]]) -> Dict[str, Tuple[str, str]]:
+    """{code: (group, conclusion)} of a run's takes-drift rows run to a verdict (the group its step names, drift_seeds)."""
+    codes = {name: code for code, name in drift_skip_gate.COUNTRY.items()}
+    out: Dict[str, Tuple[str, str]] = {}
+    for job in jobs:
+        found = drift_skip_gate.ROW.match(str(job.get("name") or "").split(" / ")[-1])
+        if found and found.group(1) in codes and job.get("conclusion") in DECIDED:
+            out[codes[found.group(1)]] = (drift_seeds.group_of_job(job), str(job["conclusion"]))
+    return out
+
+
+def drift_groups(decided: List[Run], jobs_of: Jobs) -> Dict[str, str]:
+    """{code: the seed group its row replays now}: next_group of the country's newest decided drift row among the WALK
+    newest decided runs; every group (`all`) for a country with none there, or past a run whose jobs could not be read."""
+    previous: Dict[str, Tuple[str, str]] = {}
+    for run in decided[:WALK]:
+        jobs = jobs_of(run)
+        if jobs is None:
+            break
+        for code, row in row_groups(jobs).items():
+            previous.setdefault(code, row)
+    return {code: drift_seeds.next_group(previous.get(code)) for code in drift_skip_gate.CODES}
+
+
 # ── the adapters' side: gh, handed in by main() ──────────────────────────────────────────────────────────────────────
 
 
@@ -139,9 +170,22 @@ def jobs_reader(forge: drift_skip_gate.Forge) -> Ran:
 
 
 def cmd_preflight(forge: drift_skip_gate.Forge, run_id: int, now: float) -> int:
-    answer = defer(now, run_id, forge.runs(), jobs_reader(forge))
+    seen: Dict[str, Optional[List[Dict[str, Any]]]] = {}  # each run's jobs read once, for both answers
+
+    def jobs_of(run: Run) -> Optional[List[Dict[str, Any]]]:
+        key = str(run["databaseId"])
+        if key not in seen:
+            seen[key] = forge.jobs(key)
+        return seen[key]
+
+    runs = forge.runs()
+    answer = defer(now, run_id, runs, lambda run: ran_drift(jobs_of(run)))
+    groups = {} if answer.yes or runs is None else drift_groups(decided_before(runs, run_id), jobs_of)
     print(f"drift-defer={'true' if answer.yes else 'false'}")
     print(f"drift-skip={','.join(drift_skip_gate.CODES) if answer.yes else ''}")
+    print(f"drift-groups={drift_seeds.format_groups(groups)}")
+    if groups:
+        print(f"drift groups: {drift_seeds.format_groups(groups)}", file=sys.stderr)
     print(f"drift-debounce-why={answer.why}")
     print(f"drift debounce: {answer.why}", file=sys.stderr)
     return 0

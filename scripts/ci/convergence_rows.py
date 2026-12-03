@@ -29,15 +29,14 @@ Shares = Dict[str, Dict[str, Any]]
 # The leg's own expansion of a country into rows (country-convergence-leg.yml's `phase:` matrix), unless main's plan hands
 # the rows in their start order (`phases`, matrix_phases() longest first). expected_rows() models exactly this; ConvergenceReuseSpec fails the moment the leg's expression is anything else.
 PHASES_EXPRESSION = (
-    "${{ fromJson(inputs.phases || inputs.drift-only && (inputs.drift-seed-1 == '' && inputs.drift-seed-2 != '' && '[\"takes-drift-2\"]' || "
-    "inputs.drift-seed-2 == '' && inputs.drift-seed-1 != '' && '[\"takes-drift-1\"]' || '[\"takes-drift-1\",\"takes-drift-2\"]') || "
+    "${{ fromJson(inputs.phases || inputs.drift-only && '[\"takes-drift\"]' || "
     "inputs.takes-only && '[\"takes\",\"takes-base\"]' || format('[\"convergence\"{0}{1}{2}{3}]', "
     "inputs.order-command != '' && (inputs.order-split && (inputs.order-one-phase && "
     "',\"order-independence-p01-pass0\",\"order-independence-p01-pass1\"' || ',\"order-independence-p01-pass0\","
     "\"order-independence-p01-pass1\",\"order-independence-p12-pass1\",\"order-independence-p12-pass2\"') || "
     "',\"order-independence\"') || '', "
     "inputs.next-day-command != '' && ',\"next-day\"' || '', inputs.mode == 'hermetic' && inputs.takes-row && "
-    "',\"takes\",\"takes-base\",\"takes-drift-1\",\"takes-drift-2\"' || '', inputs.mode == 'hermetic' && "
+    "',\"takes\",\"takes-base\",\"takes-drift\"' || '', inputs.mode == 'hermetic' && "
     "inputs.takes-row && inputs.harness-aa && ',\"takes-drift-aa-pass0\",\"takes-drift-aa-pass1\",\"takes-aa\"' || '')) }}"
 )
 # A split country's order rows on main: each pass in a row of its own, then the two comparisons (the callers' `order-independence-p01|p12` jobs).
@@ -170,9 +169,9 @@ def matrix_phases(row: Row, order_phases: str = "both", harness_aa: bool = False
 
 
 def drift_phases(code: str, pins: str = "") -> List[str]:
-    """The country's takes-drift rows (drift_seeds.rows_of): 1 and 2, and any further row its fixed seeds are spread
-    over; a pinned dispatch's pinned rows alone."""
-    return [f"takes-drift-{r}" for r in drift_seeds.rows_of(code, pins=pins)]
+    """The country's takes-drift row: ONE, `takes-drift`, replaying a group of its seeds or the pins (drift_seeds.py;
+    `code` and `pins` are kept for the callers: neither adds a row any more)."""
+    return [drift_seeds.ROW_PHASE]
 
 
 def drift_planned(code: str, inputs: Optional[Inputs] = None) -> List[str]:
@@ -222,19 +221,24 @@ def leg_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harnes
     return main_plan(rows, inputs, order_phases, harness_aa)[suite]
 
 
-def _planned_row(row: Row, shares: Shares) -> Row:
+def _planned_row(row: Row, shares: Shares, groups: Mapping[str, str]) -> Row:
+    group = {"drift-group": groups.get(row["code"], "")}
     if not shares:
-        return dict(row, **{"phases": "", "max-parallel": convergence_slots.UNCAPPED})
+        return dict(row, **{"phases": "", "max-parallel": convergence_slots.UNCAPPED}, **group)
     share = shares[row["code"]]
-    return dict(row, **{"phases": json.dumps(share["phases"], separators=(",", ":")), "max-parallel": share["max-parallel"]})
+    return dict(row, **{"phases": json.dumps(share["phases"], separators=(",", ":")), "max-parallel": share["max-parallel"]},
+                **group)
 
 
 def planned_matrix(rows: List[Row], inputs: Inputs, order_phases: str = "both", harness_aa: bool = False,
                    suite: str = "convergence") -> Matrix:
-    """leg_matrix with each row's `phases` (JSON, longest first; empty: the leg's own expression) and `max-parallel`."""
+    """leg_matrix with each row's `phases` (JSON, longest first; empty: the leg's own expression), `max-parallel` and
+    `drift-group` (the seed group its takes-drift row replays: the inputs' `drift-groups`, the preflight's rotation or a
+    dispatch's pin; empty -- every group)."""
     matrix = leg_matrix(rows, inputs, suite)
     shares = leg_plan(matrix["include"], inputs, order_phases, harness_aa, suite) if matrix["include"] else {}
-    matrix["include"] = [_planned_row(r, shares) for r in matrix["include"]]
+    groups = drift_seeds.parse_groups(inputs.get("drift-groups", ""))
+    matrix["include"] = [_planned_row(r, shares, groups) for r in matrix["include"]]
     return matrix
 
 

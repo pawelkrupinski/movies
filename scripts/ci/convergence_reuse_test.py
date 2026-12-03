@@ -116,7 +116,7 @@ class JudgeTest(unittest.TestCase):
         inputs = dict(MAIN_INPUTS, **{"takes-only": "true"})
         why = reuse.judge(source(), green_jobs(rows), facts(inputs=inputs), mine())
         self.assertNotReused(why, "takes-only")
-        self.assertNotReused(why, "`takes-drift-1 (poland)` did not run there")
+        self.assertNotReused(why, "`takes-drift (poland)` did not run there")
 
     def test_a_drift_only_source_is_never_mains_verdict(self):
         # scripts/identity-drift-ci's pre-land run: the takes-drift rows alone, even when every one of them passed
@@ -188,12 +188,14 @@ class RowsTest(unittest.TestCase):
     def test_main_runs_every_country_with_both_order_phases_next_day_and_takes(self):
         # 34 until 2026-11-02, when each of the four split countries' order passes took a row of its own (+4 each), the
         # two comparisons keeping the two-pass rows' names; 51 since 2026-11-06, Germany's third drift row (seed 581 a row
-        # of its own: drift_seeds.rows_of); 57 since 2026-11-08, Spain splitting its order rows like the rest (+6)
-        self.assertEqual(len(ROWS), 57)
-        self.assertEqual((len(CONV_ROWS), len(TAKES_ROWS)), (36, 21))
+        # of its own: drift_seeds.rows_of); 57 since 2026-11-08, Spain splitting its order rows like the rest (+6); 51 since
+        # 2026-12-03, ONE drift row a country replaying a rotating group of its seeds (drift_seeds.py: 11 rows -> 5)
+        self.assertEqual(len(ROWS), 51)
+        self.assertEqual((len(CONV_ROWS), len(TAKES_ROWS)), (36, 15))
         self.assertEqual([r for r in CONV_ROWS if r.startswith("takes")], [])
         self.assertTrue(all(r.startswith("takes") for r in TAKES_ROWS))
-        self.assertIn("takes-drift-3 (germany)", ROWS)
+        self.assertIn("takes-drift (germany)", ROWS)
+        self.assertFalse([r for r in ROWS if re.match(r"takes-drift-[0-9]", r)])
         for p in ("p01-pass0", "p01-pass1", "p12-pass1", "p12-pass2"):
             for country in ("poland", "germany", "united-kingdom", "spain", "united-states"):
                 self.assertIn(f"order-independence-{p} ({country})", ROWS)
@@ -384,9 +386,16 @@ class RotatingSeedsTest(unittest.TestCase):
     def test_malformed_pins_stop_the_run(self):
         self.assertEqual(self.run_inputs({"GITHUB_RUN_NUMBER": "2", "INPUT_DRIFT_SEEDS": "x"})[0], 2)
 
-    def test_the_legs_row_expression_picks_the_pinned_row(self):
-        self.assertIn("inputs.drift-seed-1 == '' && inputs.drift-seed-2 != '' && '[\"takes-drift-2\"]'",
-                      reuse.PHASES_EXPRESSION)
+    def test_a_drift_only_leg_runs_its_one_drift_row(self):
+        self.assertIn("inputs.drift-only && '[\"takes-drift\"]'", reuse.PHASES_EXPRESSION)
+
+    def test_each_leg_is_handed_its_countrys_seed_group(self):
+        groups = dict(MAIN_INPUTS, **{"drift-groups": "de:2,pl:1"})
+        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), groups, suite="takes")
+        self.assertEqual({r["code"]: r["drift-group"] for r in planned["include"]},
+                         {"pl": "1", "de": "2", "uk": "", "es": "", "us": ""})
+        self.assertEqual(reuse.inputs_unlike_main(groups, "both"), [])  # any group is main's suite
+        self.assertEqual(self.run_inputs({"INPUT_DRIFT_GROUPS": "de:9"})[0], 2)
 
     def test_a_runs_seeds_by_its_facts(self):
         self.assertEqual(reuse.seeds_of(dict(MAIN_INPUTS, **{"drift-seed-1": "37", "drift-seed-2": "38"})), "37,38")
@@ -496,21 +505,23 @@ class NoFalseGreen(unittest.TestCase):
         self.assertEqual(reuse.incomplete(green_jobs(), TAKES_ROWS), [])
 
     def test_a_red_takes_row_is_decided(self):
-        jobs = [dict(j, conclusion="failure") if j["name"] == "takes-drift-2 (germany)" else j for j in green_jobs()]
+        jobs = [dict(j, conclusion="failure") if j["name"] == "takes-drift (germany)" else j for j in green_jobs()]
         self.assertEqual(reuse.incomplete(jobs, TAKES_ROWS), [])
 
     def test_a_skipped_takes_row_is_no_verdict(self):
         jobs = [dict(j, conclusion="skipped") if j["name"] == "takes (united-kingdom)" else j for j in green_jobs()]
         self.assertEqual(len(reuse.incomplete(jobs, TAKES_ROWS)), 1)
 
-    def test_an_extra_drift_row_is_judged_like_the_first_two(self):
-        jobs = [j for j in green_jobs() if j["name"] != "takes-drift-3 (germany)"]
-        self.assertEqual(reuse.incomplete(jobs, TAKES_ROWS), ["`takes-drift-3 (germany)` did not run"])
-        self.assertIn("takes-drift-3 (germany)\tcompleted\tsuccess", reuse.drift_rows(green_jobs()))
+    def test_a_missing_drift_row_is_named_and_a_row_names_its_group(self):
+        jobs = [j for j in green_jobs() if j["name"] != "takes-drift (germany)"]
+        self.assertEqual(reuse.incomplete(jobs, TAKES_ROWS), ["`takes-drift (germany)` did not run"])
+        self.assertIn("takes-drift (germany)\tcompleted\tsuccess\t", reuse.drift_rows(green_jobs()))
+        named = [dict(j, steps=[{"name": "Check that ... does (seed group 2)"}]) for j in green_jobs()]
+        self.assertIn("takes-drift (germany)\tcompleted\tsuccess\t2", reuse.drift_rows(named))
 
     def test_a_missing_or_cancelled_drift_row_is_no_verdict(self):
-        jobs = [j for j in green_jobs() if j["name"] != "takes-drift-1 (poland)"]
-        jobs = [dict(j, conclusion="cancelled") if j["name"] == "takes-drift-2 (spain)" else j for j in jobs]
+        jobs = [j for j in green_jobs() if j["name"] != "takes-drift (poland)"]
+        jobs = [dict(j, conclusion="cancelled") if j["name"] == "takes-drift (spain)" else j for j in jobs]
         self.assertEqual(len(reuse.incomplete(jobs, TAKES_ROWS)), 2)
 
     def test_other_rows_skipped_are_not_this_checks(self):
@@ -532,12 +543,14 @@ class NoFalseGreen(unittest.TestCase):
         self.assertEqual(reuse.jobs_by_name(jobs)["takes (poland)"]["conclusion"], "success")
 
     def test_drift_rows_of_a_recorded_github_com_run(self):
-        """Run 41250027249 (a drift-only dispatch): github.com's `leg (germany) / takes-drift-1 (germany)` rows."""
+        """Run 41250027249 (a drift-only dispatch): github.com's `leg (germany) / takes-drift-1 (germany)` rows, each
+        country's row 1 named as today's one row (2026-12-03) and its step naming its group; the retired row 2 is none."""
         with open(os.path.join(ROOT, "scripts/ci/testdata/github-drift-run-41250027249-jobs.json")) as f:
             jobs = json.load(f)["jobs"]
-        self.assertEqual(sorted(reuse.drift_rows(jobs)), [
-            "takes-drift-1 (germany)\tcompleted\tfailure", "takes-drift-1 (united-kingdom)\tcompleted\tsuccess",
-            "takes-drift-2 (germany)\tcompleted\tsuccess", "takes-drift-2 (united-kingdom)\tcompleted\tfailure"])
+        renamed = [dict(j, name=j["name"].replace("takes-drift-1 ", "takes-drift "), steps=[{"name": "x (seed group 1)"}])
+                   for j in jobs]
+        self.assertEqual(sorted(reuse.drift_rows(renamed)), [
+            "takes-drift (germany)\tcompleted\tfailure\t1", "takes-drift (united-kingdom)\tcompleted\tsuccess\t1"])
 
     def test_a_proven_reuse_is_complete_with_every_row_skipped(self):
         jobs = [dict(j, conclusion="skipped") for j in green_jobs()]
@@ -553,18 +566,18 @@ class NoFalseGreen(unittest.TestCase):
     def test_drift_rows_the_drift_skip_gate_left_out_are_not_expected_and_the_run_is_no_reuse_source(self):
         skipping = dict(MAIN_INPUTS, **{"drift-skip": "de,us"})
         rows = reuse.expected_rows(WORKFLOW, "takes", skipping)
-        self.assertEqual([r for r in TAKES_ROWS if not re.match(r"takes-drift-[0-9]+ \((germany|united-states)\)", r)], rows)
+        self.assertEqual([r for r in TAKES_ROWS if not re.match(r"takes-drift \((germany|united-states)\)", r)], rows)
         self.assertIn("takes (germany)", rows)
         self.assertEqual(reuse.incomplete(green_jobs(rows), rows, inputs=skipping), [])
         # every other country's drift row still has to decide
-        missing = [j for j in green_jobs(rows) if j["name"] != "takes-drift-1 (poland)"]
-        self.assertEqual(reuse.incomplete(missing, rows, inputs=skipping), ["`takes-drift-1 (poland)` did not run"])
+        missing = [j for j in green_jobs(rows) if j["name"] != "takes-drift (poland)"]
+        self.assertEqual(reuse.incomplete(missing, rows, inputs=skipping), ["`takes-drift (poland)` did not run"])
         self.assertTrue(any(r.startswith("drift-skip") for r in reuse.inputs_unlike_main(skipping, "both")))
         # and the plan hands the skipped countries no drift row
         planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), skipping, suite="takes")
         phases = {r["code"]: json.loads(r["phases"]) for r in planned["include"]}
-        self.assertFalse([p for p in phases["de"] + phases["us"] if p.startswith("takes-drift-")])
-        self.assertIn("takes-drift-1", phases["pl"])
+        self.assertFalse([p for p in phases["de"] + phases["us"] if p.startswith("takes-drift")])
+        self.assertIn("takes-drift", phases["pl"])
 
 
 class DriftTwice(unittest.TestCase):

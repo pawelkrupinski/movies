@@ -8,7 +8,7 @@ name: Identity family explorer
 # needs luck. As a per-commit gate it cost +36% runner-minutes (37 of the last 40 identity commits re-walk every family),
 # and production rarely reaches these states, so it explores: this workflow is NOT one of THE GATE's
 # (.github/gating-checks.tsv lists the gate's workflows; this is none), never fails a commit, and the seed drift rows
-# (takes-drift-1|2 of identity-model-convergence.yml) keep gating unchanged.
+# (each country's takes-drift row of Identity takes) keep gating unchanged.
 #
 # ONE ROW PER COUNTRY SHARD (scripts/ci/family_shards.py: DE 11, UK 5, PL 2, US 11, ES 1), under about 10 minutes each on a
 # hosted runner, over the pinned recording the row lays (convergence-setup, as a hermetic leg does). The families are split by

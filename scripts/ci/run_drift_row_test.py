@@ -11,7 +11,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import run_drift_row as rdr  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
-ENV = {"DRIFT_ROW": "takes-drift-2", "DRIFT_PINS": "7,", "DRIFT_EXPLORE": "", "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "2",
+ENV = {"DRIFT_ROW": "takes-drift", "DRIFT_GROUP": "2", "DRIFT_PINS": "7,", "DRIFT_EXPLORE": "", "GITHUB_RUN_ID": "9", "GITHUB_RUN_ATTEMPT": "2",
        "GITHUB_SHA": "headsha", "RUNNER_TEMP": "/tmp/r"}
 DRIFT = "/tmp/r/identity-drift"
 
@@ -39,20 +39,20 @@ class Drift:
 
 
 class SeedsTest(unittest.TestCase):
-    def test_a_fixed_row_asks_drift_seeds_for_its_number_and_pins(self) -> None:
+    def test_the_row_asks_drift_seeds_for_its_group_and_pins(self) -> None:
         d = Drift()
         d.run()
-        self.assertEqual(["seeds", "--cc", "pl", "--row", "2", "--pins", "7,"], list(d.captured[0][2:]))
+        self.assertEqual(["seeds", "--cc", "pl", "--group", "2", "--pins", "7,"], list(d.captured[0][2:]))
 
-    def test_an_aa_pass_replays_the_row_one_seeds(self) -> None:
+    def test_an_aa_pass_replays_the_group_one_seeds(self) -> None:
         d = Drift(DRIFT_ROW="takes-drift-aa-pass-b")
         d.run()
-        self.assertEqual("1", d.captured[0][d.captured[0].index("--row") + 1])
+        self.assertEqual("1", d.captured[0][d.captured[0].index("--group") + 1])
 
     def test_an_exploring_dispatch_picks_random_seeds_with_a_salt_of_its_run(self) -> None:
         d = Drift(DRIFT_EXPLORE="3")
         d.run()
-        self.assertEqual(["pick", "--cc", "pl", "--count", "3", "--salt", "9-2-takes-drift-2"], list(d.captured[0][2:]))
+        self.assertEqual(["pick", "--cc", "pl", "--count", "3", "--salt", "9-2-takes-drift"], list(d.captured[0][2:]))
 
     def test_a_failing_seed_picker_fails_the_step_before_any_replay(self) -> None:
         d = Drift(seeds=(4, ""))
@@ -61,7 +61,7 @@ class SeedsTest(unittest.TestCase):
     def test_no_seed_is_an_error_and_nothing_is_judged(self) -> None:
         d = Drift(seeds=(0, "\n"))
         self.assertEqual((2, []), (d.run(), d.streamed))
-        self.assertIn("::error title=identity drift (pl)::no seed for takes-drift-2 from pins '7,'", d.said[0])
+        self.assertIn("::error title=identity drift (pl)::no seed for takes-drift from pins '7,'", d.said[0])
 
 
 class CheckTest(unittest.TestCase):

@@ -46,7 +46,7 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     Seq("test (worker-identity)", "test (worker-identity-2)", "test (heavy1)", "test (heavy2)", "test (rest)",
         "integration-test (identity)", "integration-test (rest)", "e2e (corpus)", "commit rules")
       .foreach(row => gate should include(s"main.yml\t$row\t"))
-    gate should include("identity-takes.yml\ttakes-drift-1 (poland)\t")
+    gate should include("identity-takes.yml\ttakes-drift (poland)\t")
     val ci = RepoFile.jobs(RepoFile.read(".github/workflows/ci.yml"))
     ci("test") should include("scripts/read-model-snapshot-inputs.sh check HEAD")
     ci("test") should include("scripts/ci/generated-artefacts-drift.sh")

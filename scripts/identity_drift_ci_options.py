@@ -32,6 +32,7 @@ class Options:
     profile: bool = False
     countries: List[str] = field(default_factory=lambda: [])
     pins: str = ""
+    groups: str = ""  # `de:1,uk:2`: the seed group each named country's row replays (--for-red, --against); empty, every group
 
 
 VALUED = {"--head": "ref", "--seeds": "seeds", "--for-red": "for_red", "--against": "against", "--timeout": "timeout",
@@ -76,7 +77,7 @@ def checked(o: Options) -> Options:
         try:
             one, two = drift_seeds.parse_pins(o.seeds)
         except ValueError:
-            raise UsageError(f"--seeds takes S1,S2, S1, ,S2 or both, not {o.seeds}") from None
+            raise UsageError(f"--seeds takes S1,S2, S1 or both, not {o.seeds}") from None
         o.pins = f"{one or ''},{two or ''}"
     if o.for_red and o.against:
         raise UsageError("--for-red and --against each name the baseline: one of them")

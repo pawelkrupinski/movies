@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""THE PRE-LAND DRIFT CHECK: a commit's `takes-drift-1|2|... (<country>)` rows -- "Check that the incremental state ends
+"""THE PRE-LAND DRIFT CHECK: a commit's `takes-drift (<country>)` rows -- "Check that the incremental state ends
 where a whole resolve does" (scripts/ci/identity-drift-check.sh), the step behind 28 of 36 red convergence runs in the
 week to 2026-10-29 -- run on CI BEFORE the commit lands, and nothing else of the convergence suite.
 
 Why (docs: convergence-failures-2026-10-29, §5 Tier 2 and §7.2): main's full suite gives a drift verdict ~48 minutes
 after a push (red) or ~80 (green), and only once the commit is on main; fixers' "fixes" were refuted there, one after
-another. This dispatches Identity model convergence with `drift-only` (10 rows, not 37), so one
-red row is judged in ~12-16 minutes and all ten in ~25-40, before the push.
+another. This dispatches Identity takes with `drift-only` (5 rows, one a country), so a red
+row is judged in ~12-25 minutes, before the push.
 
 usage: scripts/identity-drift-ci [<commit> | --head REF] [--countries pl,de,uk,us,es] [--seeds S1,S2|S1|,S2|both]
                                  [--for-red <run> | --against <run>|main] [--timeout <minutes>]
@@ -15,12 +15,12 @@ usage: scripts/identity-drift-ci [<commit> | --head REF] [--countries pl,de,uk,u
   <commit>     default HEAD (committed only; a commit whose workflows predate drift-only gets main's .github/ and
                scripts/ci/ laid over it, as identity-measure does)
   --countries  the countries whose drift rows run (the workflow's takes-countries); default all five
-  --seeds      the seeds the rows replay (pins, scripts/ci/drift_seeds.py): `S1,S2` both rows, `S1` (= `S1,`) row 1
-               alone, `,S2` row 2 alone; `both` (the default) both rows on their FIXED seeds (drift-gate-seeds.tsv). --for-red and --against pin their baseline run's seeds
-               themselves, so a row is only ever held against the same seed
-  --for-red    only the rows a red convergence run failed: its failed `takes-drift-1|2 (<country>)` jobs name the
-               countries and rows, the red run's own seeds the seeds they replay (its rows' `seed` artifact files; a run
-               from before the rotation replayed seeds 1 and 2; a run with none left, the rows' fixed seeds) (a run id, or the run's number as its URL shows it). A red with no failed drift row
+  --seeds      the seeds every row replays (pins, scripts/ci/drift_seeds.py): `S1,S2` or `S1`; `both` (the default)
+               each row its FIXED seeds, every group of them (drift-gate-seeds.tsv). --for-red and --against pin their
+               baseline run's seed GROUPS themselves (`drift-groups`), so a row is only ever held against the same seeds
+  --for-red    only the rows a red Identity takes run failed: its failed `takes-drift (<country>)` jobs name the
+               countries, and the seed group each replayed (the job's step names it: drift_seeds.py STEP_GROUP; one that
+               names none, every group) the group they replay (a run id, or the run's number as its URL shows it). A red with no failed drift row
                has nothing to judge here: exit 0, said so. A FIX MAY BE PARTIAL (5df3295bd cleared PL's flips while DE
                seed 2's stayed): each row still red is held against the red run's own verdict.txt for it -- open
                divergences plus flips beyond the allow-lists. Fewer in some row and more in none is PROGRESS (exit 0,
@@ -172,6 +172,8 @@ class DriftCi:
             only += ["-f", f"takes-countries={','.join(self.o.countries)}"]
         if self.o.pins:
             only += ["-f", f"drift-seeds={self.o.pins}"]
+        elif self.o.groups:
+            only += ["-f", f"drift-groups={self.o.groups}"]
         if self.o.profile:
             only += ["-f", "profile=true"]
         # the lane input, where the pushed workflow knows it (an older one refuses an unknown input)

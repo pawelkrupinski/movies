@@ -714,8 +714,8 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   on main for 24 h runs in full, and `convergence-daily.yml` dispatches a full run every day. Changing the gate:
   `takes_skip_gate_test.py` and its mutation test (`takes_skip_gate_mutation_test.py`: every check's removal must fail it).
 
-- **The drift gate fails only on what the change adds** (the owner, 2026-11-04). Each `takes-drift-1|2` row replays
-  the fixed seeds of `test/resources/fixtures/drift-gate-seeds.tsv` at the head and at its base; a flip only the head
+- **The drift gate fails only on what the change adds** (the owner, 2026-11-04). Each country's one `takes-drift` row
+  replays a group of the fixed seeds of `test/resources/fixtures/drift-gate-seeds.tsv` at the head and at its base; a flip only the head
   shows fails, one both show is `pre-existing (backlog)`. Every known flip is a row of
   `test/resources/fixtures/identity-flip-backlog.tsv` (the work list, with owners); the nightly explorer
   (`identity-drift-explorer.yml`) finds old flips on other seeds and agentctl files each as a backlog row plus a gate
@@ -730,7 +730,10 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   minutes** (`scripts/ci/drift_debounce.py`): a run within 30 minutes of a GREEN drift run leaves every drift row out
   (its takes rows run), the next drift run covering its commits; a red drift run is never debounced, a quiet main gets
   its run from `identity-drift-debounce.yml`'s tail, and agentctl's blame bisects the covered commits from the newest
-  green run that ran the red's row. Details: `docs/design/identity-no-drift.md`, "The drift legs' cost".
+  green run that ran the red's row. **One row a country** (2026-12-03): `takes-drift (<country>)` replays one of TWO
+  seed groups (`scripts/ci/drift_seeds.py`), the next on the country's next drift run, the same after a red, every
+  group when the last is unread and on the nightly sweep -- every seed within two drift runs; the row names its group
+  in a step. Details: `docs/design/identity-no-drift.md`, "The drift legs' cost".
 - **The per-family convergence check is a nightly explorer, not a gate** (the owner, 2026-11-06, option A):
   `identity-family-explorer.yml` walks every family's population lattice over the pinned recording (`FamilyConvergence`, one
   row a country shard), outside THE GATE, never red for a commit. As a per-commit gate it cost +36% runner minutes (37 of
@@ -738,8 +741,8 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   rows: `family-flips-<cc>.tsv`, `family-flips-ranked.tsv` (by deciding rule: structural fix 2's list) and
   `family-flips-new.tsv` (new since last night); the seed drift rows above keep gating. Design: `docs/design/identity-no-drift.md`,
   "The family explorer".
-- **A drift or flip red** (the convergence `takes-drift-1|2` rows, `scripts/ci/identity-drift-check.sh`; each row
-  replays its fixed seeds, `scripts/ci/drift_seeds.py`, and a red names them with its reproducer
+- **A drift or flip red** (Identity takes' `takes-drift` rows, `scripts/ci/identity-drift-check.sh`; each row
+  replays a group of its fixed seeds, `scripts/ci/drift_seeds.py`, and a red names them with its reproducer
   `IdentityDrift <cc> --seed N`; a red seed is cut into a drift slice: `docs/design/identity-slice.md`) is fixed in
   the incremental STATE that diverges (a lag, a budget, queue order, a cache, a restart key), never by a new resolver
   rule: a rule change is identity design, measured on the full corpus in every country (the owner, 2026-10-29); a

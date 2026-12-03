@@ -241,7 +241,7 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
    *  verdict. */
   it should "give a takes-drift row a job ceiling above its drift step's, replayed once or twice" in {
     // the A/A passes (`takes-drift-aa-pass0|1`, scripts/ci/harness_aa.py) replay once each, side by side: the once ceiling
-    val job  = """startsWith\(matrix\.phase, 'takes-drift-'\) && \(inputs\.drift-twice && (\d+) \|\| (\d+)\)""".r
+    val job  = """startsWith\(matrix\.phase, 'takes-drift'\) && \(inputs\.drift-twice && (\d+) \|\| (\d+)\)""".r
       .findFirstMatchIn(RepoFile.block(leg, "convergence")).getOrElse(fail("no takes-drift job ceiling"))
     val step = """timeout-minutes: \$\{\{ inputs\.drift-twice && (\d+) \|\| (\d+) \}\}""".r
       .findFirstMatchIn(leg).getOrElse(fail("no drift step ceiling"))
@@ -457,28 +457,32 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     }
     legDirectives should not include "if: inputs.order-command"
     RepoFile.block(leg, "convergence") should include(
-      """phase: ${{ fromJson(inputs.phases || inputs.drift-only && (inputs.drift-seed-1 == '' && inputs.drift-seed-2 != '' && '["takes-drift-2"]' || """ +
-        """inputs.drift-seed-2 == '' && inputs.drift-seed-1 != '' && '["takes-drift-1"]' || """ +
-        """'["takes-drift-1","takes-drift-2"]') || inputs.takes-only && '["takes","takes-base"]' || format('["convergence"{0}{1}{2}{3}]', inputs.order-command != '' && (inputs.order-split && """ +
+      """phase: ${{ fromJson(inputs.phases || inputs.drift-only && '["takes-drift"]' || inputs.takes-only && '["takes","takes-base"]' || format('["convergence"{0}{1}{2}{3}]', inputs.order-command != '' && (inputs.order-split && """ +
         """(inputs.order-one-phase && ',"order-independence-p01-pass0","order-independence-p01-pass1"' || """ +
         """',"order-independence-p01-pass0","order-independence-p01-pass1","order-independence-p12-pass1","order-independence-p12-pass2"') || ',"order-independence"') || '', """ +
-        """inputs.next-day-command != '' && ',"next-day"' || '', inputs.mode == 'hermetic' && inputs.takes-row && ',"takes","takes-base","takes-drift-1","takes-drift-2"' || '', """ +
+        """inputs.next-day-command != '' && ',"next-day"' || '', inputs.mode == 'hermetic' && inputs.takes-row && ',"takes","takes-base","takes-drift"' || '', """ +
         """inputs.mode == 'hermetic' && inputs.takes-row && inputs.harness-aa && ',"takes-drift-aa-pass0","takes-drift-aa-pass1","takes-aa"' || '')) }}""")
     // IN 20 RUNNERS (scripts/ci/convergence_slots.py): main's caller hands the rows longest first and the leg's share
     RepoFile.block(leg, "convergence") should include("max-parallel: ${{ inputs.max-parallel }}")
   }
 
-  /** THE INCREMENTAL = WHOLE GATE, ONE SEED A ROW (2026-10-26): the takes row ran the takes check and then both drift seeds,
-   *  30-55 minutes on main (runs 2683-2809) against a 55-minute ceiling. Each seed is a `takes-drift-<seed>` row of its
-   *  own beside the check, a takes-only measurement running none. ROTATING SEEDS (the owner, 2026-10-31): the row's
-   *  seed is its run's (scripts/ci/drift_seeds.py) or a dispatch's pin, never the row number, and a red names it. */
-  "the incremental = whole gate" should "replay each seed in a row of its own, never in the takes check's row" in {
+  /** THE INCREMENTAL = WHOLE GATE, A ROW OF ITS OWN (2026-10-26): the takes row ran the takes check and then both drift
+   *  seeds, 30-55 minutes on main (runs 2683-2809) against a 55-minute ceiling. The seeds replay in a `takes-drift` row
+   *  beside the check, a takes-only measurement running none. FIXED SEEDS IN ROTATING GROUPS (the owner, 2026-11-04 and
+   *  2026-12-03): the row replays its country's seed group (scripts/ci/drift_seeds.py), names it in a step, and a red
+   *  names its seed. */
+  "the incremental = whole gate" should "replay a seed group in a row of its own, never in the takes check's row" in {
     val drift = RepoFile.step(leg, "Check that the incremental state ends where a whole resolve does")
-    drift should include("if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift-') }}")
+    drift should include("if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}")
     drift should include("DRIFT_PINS: ${{ format('{0},{1}', inputs.drift-seed-1, inputs.drift-seed-2) }}")
+    drift should include("DRIFT_GROUP: ${{ inputs.drift-group }}")
+    withClue("the row names its group in a step's name, as drift_seeds.py STEP_GROUP reads it: ")(
+      leg should include("- name: Name the drift row's seeds (seed group ${{ inputs.drift-explore != '' && 'explore' || " +
+        "(inputs.drift-seed-1 != '' || inputs.drift-seed-2 != '') && 'pinned' || startsWith(matrix.phase, 'takes-drift-aa') && '1' || " +
+        "inputs.drift-group || 'all' }})"))
     drift should include("python3 scripts/ci/run_drift_row.py")
-    driftScript should include(""""1" if row.startswith("aa-pass") else row""")
-    driftScript should include("""os.path.join(HERE, "drift_seeds.py"), "seeds", "--cc", code, "--row"""")
+    driftScript should include(""""1" if aa_pass else env.get("DRIFT_GROUP", "")""")
+    driftScript should include("""os.path.join(HERE, "drift_seeds.py"), "seeds", "--cc", code, "--group"""")
     withClue("the harness's A/A row (review 2026-11-06 P5): the head twice against itself, judged as the harness's fault: ") {
       drift should include("DRIFT_TWICE: ${{ inputs.drift-twice }}")
       driftScript should include("""{"DRIFT_BASE": env["GITHUB_SHA"], "DRIFT_STORE": ""}""")

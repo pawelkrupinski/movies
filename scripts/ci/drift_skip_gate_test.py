@@ -164,25 +164,25 @@ class PairsOfStatusTest(unittest.TestCase):
 class JudgedTest(unittest.TestCase):
     def test_a_shadow_skip_whose_rows_passed_agrees(self) -> None:
         self.assertEqual(("success", "shadow: gate SKIP, rows passed -- agree"),
-                         gate.judged("shadow", "de", ["de"], {"takes-drift-1 (germany)": "success"}))
+                         gate.judged("shadow", "de", ["de"], {"takes-drift (germany)": "success"}))
 
     def test_a_shadow_skip_whose_row_failed_disagrees(self) -> None:
-        state, said = gate.judged("shadow", "de", ["de"], {"takes-drift-1 (germany)": "success",
-                                                           "takes-drift-2 (germany)": "failure"})
+        state, said = gate.judged("shadow", "de", ["de"], {"takes-drift (germany)": "failure"})
         self.assertEqual("failure", state)
         self.assertIn("DISAGREE", said)
 
     def test_rows_that_did_not_decide_are_no_skip_counted(self) -> None:
-        _, said = gate.judged("shadow", "de", ["de"], {"takes-drift-1 (germany)": "cancelled"})
+        _, said = gate.judged("shadow", "de", ["de"], {"takes-drift (germany)": "cancelled"})
         self.assertNotIn("gate SKIP", said)
 
     def test_a_country_run_is_said_so(self) -> None:
         self.assertEqual(("success", "shadow: gate RUN"), gate.judged("shadow", "pl", ["de"], {}))
 
     def test_rows_are_read_by_their_inner_name(self) -> None:
-        jobs = [{"name": "leg (germany) / takes-drift-2 (germany)", "conclusion": "failure"},
-                {"name": "leg (germany) / takes (germany)", "conclusion": "success"}]
-        self.assertEqual({"germany": {"takes-drift-2 (germany)": "failure"}}, gate.country_rows(jobs))
+        jobs = [{"name": "leg (germany) / takes-drift (germany)", "conclusion": "failure"},
+                {"name": "leg (germany) / takes (germany)", "conclusion": "success"},
+                {"name": "leg (germany) / takes-drift-2 (germany)", "conclusion": "success"}]  # retired 2026-12-03
+        self.assertEqual({"germany": {"takes-drift (germany)": "failure"}}, gate.country_rows(jobs))
 
 
 class FakeForge:
@@ -263,8 +263,8 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual("", self.preflight("enforce", FakeForge(None))["drift-skip"])
 
     def test_judge_settles_each_skip_against_the_rows(self) -> None:
-        forge = FakeForge([], jobs=[{"name": "leg (germany) / takes-drift-1 (germany)", "conclusion": "failure"},
-                                    {"name": "leg (poland) / takes-drift-1 (poland)", "conclusion": "success"}])
+        forge = FakeForge([], jobs=[{"name": "leg (germany) / takes-drift (germany)", "conclusion": "failure"},
+                                    {"name": "leg (poland) / takes-drift (poland)", "conclusion": "success"}])
         with contextlib.redirect_stdout(io.StringIO()):
             gate.cmd_judge({"mode": "shadow", "would": "pl,de", "run": "5"}, forge)
         self.assertEqual([("drift skip gate (poland)", "success", "shadow: gate SKIP, rows passed -- agree"),

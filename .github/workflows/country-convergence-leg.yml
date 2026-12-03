@@ -272,25 +272,30 @@ on:
                 required: false
                 type: boolean
                 default: false
-            # Only the `takes-drift-1` / `takes-drift-2` rows: scripts/identity-drift-ci's pre-land drift check
-            # (identity-model-convergence.yml's `drift-only`), the incremental = whole replay without the convergence, order,
-            # next-day and takes rows. Like takes-only it honours `takes-countries`; a drift-only leg runs the row whose
-            # `drift-seed-<row>` is set (both when both are, or neither). False on every dispatch Main makes.
+            # Only the `takes-drift` row: scripts/identity-drift-ci's pre-land drift check (Identity takes' `drift-only`),
+            # the incremental = whole replay without the convergence, order, next-day and takes rows. Like takes-only it
+            # honours `takes-countries`. False on every dispatch Main makes.
             drift-only:
                 description: Run only the takes-drift rows (a hermetic leg's).
                 required: false
                 type: boolean
                 default: false
-            # FIXED SEEDS (scripts/ci/drift_seeds.py, 2026-11-04): a takes-drift row replays the seeds drift-gate-seeds.tsv
-            # assigns it, or a dispatch's pin. The row NAMES stay `takes-drift-1` / `takes-drift-2`; the seeds are in the
-            # step's ::error title, verdict.txt, the summary and the leg's status. Empty: the row's fixed set.
+            # FIXED SEEDS IN ROTATING GROUPS (scripts/ci/drift_seeds.py; 2026-11-04, groups 2026-12-03): the takes-drift
+            # row replays one group of the seeds drift-gate-seeds.tsv assigns the country (`drift-group`, decided by the
+            # caller's preflight; empty -- every group), or a dispatch's pins (both seeds, in the one row). The seeds are in
+            # the step's ::error title, verdict.txt, the summary and the leg's status; the group in the step's name.
             drift-seed-1:
-                description: The seed the takes-drift-1 row replays (empty -- the row's fixed set, drift-gate-seeds.tsv).
+                description: A seed the takes-drift row replays in place of its group (empty -- no pin).
                 required: false
                 type: string
                 default: ''
             drift-seed-2:
-                description: The seed the takes-drift-2 row replays (empty -- the row's fixed set, drift-gate-seeds.tsv).
+                description: A second pinned seed the takes-drift row replays (empty -- no pin).
+                required: false
+                type: string
+                default: ''
+            drift-group:
+                description: The seed group (1, 2 or all) the takes-drift row replays (empty -- every group, drift-gate-seeds.tsv).
                 required: false
                 type: string
                 default: ''
@@ -430,8 +435,8 @@ permissions:
 jobs:
     # THE RUN — one PHASE per row: `convergence` for every country, plus `order-independence` (or its two split
     # rows) for a corpus whose replays no longer fit beside the boot, plus `next-day` for a leg its next-day test keeps
-    # past 10 minutes, plus `takes` (the identity takes check) and `takes-drift-1` / `takes-drift-2` (the incremental =
-    # whole gate, each its fixed seeds, scripts/ci/drift_seeds.py) in every hermetic leg. No row runs the sample (see the header).
+    # past 10 minutes, plus `takes` (the identity takes check) and `takes-drift` (the incremental = whole gate, a
+    # rotating group of its fixed seeds, scripts/ci/drift_seeds.py) in every hermetic leg. No row runs the sample (see the header).
     #
     # A ROW rather than a job of its own, because "a job that exists only sometimes" is
     # not something GitHub can express. A job carrying `if: inputs.order-command != ''`
@@ -475,7 +480,7 @@ jobs:
             # GitHub starts a capped matrix's rows in their listed order, the next when one ends.
             max-parallel: ${{ inputs.max-parallel }}
             matrix:
-                phase: ${{ fromJson(inputs.phases || inputs.drift-only && (inputs.drift-seed-1 == '' && inputs.drift-seed-2 != '' && '["takes-drift-2"]' || inputs.drift-seed-2 == '' && inputs.drift-seed-1 != '' && '["takes-drift-1"]' || '["takes-drift-1","takes-drift-2"]') || inputs.takes-only && '["takes","takes-base"]' || format('["convergence"{0}{1}{2}{3}]', inputs.order-command != '' && (inputs.order-split && (inputs.order-one-phase && ',"order-independence-p01-pass0","order-independence-p01-pass1"' || ',"order-independence-p01-pass0","order-independence-p01-pass1","order-independence-p12-pass1","order-independence-p12-pass2"') || ',"order-independence"') || '', inputs.next-day-command != '' && ',"next-day"' || '', inputs.mode == 'hermetic' && inputs.takes-row && ',"takes","takes-base","takes-drift-1","takes-drift-2"' || '', inputs.mode == 'hermetic' && inputs.takes-row && inputs.harness-aa && ',"takes-drift-aa-pass0","takes-drift-aa-pass1","takes-aa"' || '')) }}
+                phase: ${{ fromJson(inputs.phases || inputs.drift-only && '["takes-drift"]' || inputs.takes-only && '["takes","takes-base"]' || format('["convergence"{0}{1}{2}{3}]', inputs.order-command != '' && (inputs.order-split && (inputs.order-one-phase && ',"order-independence-p01-pass0","order-independence-p01-pass1"' || ',"order-independence-p01-pass0","order-independence-p01-pass1","order-independence-p12-pass1","order-independence-p12-pass2"') || ',"order-independence"') || '', inputs.next-day-command != '' && ',"next-day"' || '', inputs.mode == 'hermetic' && inputs.takes-row && ',"takes","takes-base","takes-drift"' || '', inputs.mode == 'hermetic' && inputs.takes-row && inputs.harness-aa && ',"takes-drift-aa-pass0","takes-drift-aa-pass1","takes-aa"' || '')) }}
         # A recording's consumer rows below the convergence row whose upload they wait for (`consumer-runner`)
         runs-on: ${{ (inputs.mode == 'record' && matrix.phase != 'convergence' && inputs.consumer-runner) || inputs.runner }}
         # 45 was not enough headroom and cost a real run: on 2026-07-28 the Germany
@@ -488,7 +493,7 @@ jobs:
         # not to raise the number again. A drift row's is its step's own ceiling plus setup (the step: 75 minutes, 140 when
         # `drift-twice` replays each seed twice; an A/A pass replays once): under the order rows' 55 the step's bound never
         # fired and a slow daily row was cancelled, no verdict.
-        timeout-minutes: ${{ startsWith(matrix.phase, 'takes-drift-') && (inputs.drift-twice && 150 || 85) || (matrix.phase == 'convergence' || matrix.phase == 'next-day') && inputs.job-timeout-minutes || inputs.order-job-timeout-minutes }}
+        timeout-minutes: ${{ startsWith(matrix.phase, 'takes-drift') && (inputs.drift-twice && 150 || 85) || (matrix.phase == 'convergence' || matrix.phase == 'next-day') && inputs.job-timeout-minutes || inputs.order-job-timeout-minutes }}
         permissions:
             # `contents: write` for the rolling release the fixture trees live in —
             # see "Publish" below for why that, rather than an artifact. The replay row never
@@ -540,7 +545,7 @@ jobs:
             # `CEILING_LINE`, ci-build-times.rules). The same expression as the job's, which ci_timings_test.py holds it to.
             - name: Report the row's ceiling
               shell: bash
-              run: echo "ci-job-ceiling ${{ startsWith(matrix.phase, 'takes-drift-') && (inputs.drift-twice && 150 || 85) || (matrix.phase == 'convergence' || matrix.phase == 'next-day') && inputs.job-timeout-minutes || inputs.order-job-timeout-minutes }} minutes"
+              run: echo "ci-job-ceiling ${{ startsWith(matrix.phase, 'takes-drift') && (inputs.drift-twice && 150 || 85) || (matrix.phase == 'convergence' || matrix.phase == 'next-day') && inputs.job-timeout-minutes || inputs.order-job-timeout-minutes }} minutes"
             # Each row resolves the pinned pair here, once, and its suite and
             # any bisect it requests all replay that one (`steps.setup.outputs.hermetic-pair`)
             # even if the recorder pins a new pair while this row is running.
@@ -1120,20 +1125,23 @@ jobs:
             # it: the base replays the same seeds and a flip both show is `pre-existing (backlog)`
             # (identity-flip-backlog.tsv), never failed (the differential gate, 2026-11-04; a TEMPORARY birth row passes too). Main's rows and drift-only runs
             # (scripts/identity-drift-ci), not a takes-only measurement's (its phases are takes and takes-base).
-            # TWO ROWS (`takes-drift-1` / `takes-drift-2`), beside the takes check rather than after it: in the takes
-            # row the check and the two seeds ran in turn, 30-55 minutes on main (runs 2683-2809), the 55-minute ceiling
-            # cancelling half of them. FIXED SEEDS (the owner, 2026-11-04; scripts/ci/drift_seeds.py): the row's seeds are
-            # drift-gate-seeds.tsv's, grown by the nightly explorer (identity-drift-explorer.yml, `drift-explore`: random
+            # A ROW OF ITS OWN (`takes-drift`), beside the takes check rather than after it: in the takes row the check
+            # and its seeds ran in turn, 30-55 minutes on main (runs 2683-2809), the 55-minute ceiling cancelling half of
+            # them. FIXED SEEDS IN ROTATING GROUPS (the owner, 2026-11-04 and 2026-12-03; scripts/ci/drift_seeds.py): the
+            # row replays one group of drift-gate-seeds.tsv's seeds, the next group on the country's next drift run, the
+            # same again after a red, every group on the nightly sweep; the group is named in a step of its own (below, STEP_GROUP),
+            # read by the next run's preflight, agentctl's blame and scripts/identity-drift-ci. The seeds are grown by the nightly explorer (identity-drift-explorer.yml, `drift-explore`: random
             # seeds, head alone, never red) -- and a red NAMES its seeds: the ::error title, verdict.txt, the summary and the leg's commit status (leg-verdict-why), with
-            # its one-line reproducer and the drift slice of a red listing that has one. The job name stays.
+            # its one-line reproducer and the drift slice of a red listing that has one.
             - name: Check that the incremental state ends where a whole resolve does
-              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift-') }}
+              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}
               shell: bash
               timeout-minutes: ${{ inputs.drift-twice && 140 || 75 }}
               env:
                   HEAP: ${{ inputs.heap }}
                   DRIFT_ROW: ${{ matrix.phase }}
                   DRIFT_PINS: ${{ format('{0},{1}', inputs.drift-seed-1, inputs.drift-seed-2) }}
+                  DRIFT_GROUP: ${{ inputs.drift-group }}
                   DRIFT_TWICE: ${{ inputs.drift-twice }}
                   DRIFT_EXPLORE: ${{ inputs.drift-explore }}
                   DRIFT_EXPLORE_REF: ${{ format('run:{0}/identity-drift-{1}-{2}', github.run_id, inputs.code, matrix.phase) }}
@@ -1150,8 +1158,17 @@ jobs:
             - name: End what a timed-out step left running
               if: always()
               run: scripts/ci/bounded-step.sh --reap
+            # THE ROW'S SEED GROUP, in a step's NAME (drift_seeds.py STEP_GROUP): the jobs API lists step names, so the next
+            # run's preflight (the rotation), agentctl's blame and scripts/identity-drift-ci read which group a row judged
+            # without its log or artifacts. `pinned` / `explore` (a dispatch's seeds) name no group: the rotation reads
+            # them as unknown and replays every group next.
+            - name: Name the drift row's seeds (seed group ${{ inputs.drift-explore != '' && 'explore' || (inputs.drift-seed-1 != '' || inputs.drift-seed-2 != '') && 'pinned' || startsWith(matrix.phase, 'takes-drift-aa') && '1' || inputs.drift-group || 'all' }})
+              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}
+              env:
+                  DRIFT_GROUP: ${{ inputs.drift-group }}
+              run: 'echo "this takes-drift row replays seed group ${DRIFT_GROUP:-all} (scripts/ci/drift_seeds.py; pins and the explorer name their own)"'
             - uses: actions/upload-artifact@v6
-              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift-') }}
+              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
                   overwrite: true
@@ -1211,7 +1228,7 @@ jobs:
             # first) and this save is then a no-op warning.
             - name: Did the takes check compile worker's test and it classes?
               id: takes-build
-              if: ${{ !cancelled() && inputs.mode == 'hermetic' && (matrix.phase == 'takes' || matrix.phase == 'takes-drift-1') && github.ref == 'refs/heads/main' }}
+              if: ${{ !cancelled() && inputs.mode == 'hermetic' && (matrix.phase == 'takes' || matrix.phase == 'takes-drift') && github.ref == 'refs/heads/main' }}
               shell: bash
               env:
                   PHASE: ${{ matrix.phase }}

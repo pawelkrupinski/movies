@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Purpose: The drift skip gate: which countries' takes-drift rows a push on main may leave out, by its footprint (fail-closed)
 """THE DRIFT SKIP GATE (the owner, 2026-12-03: "reduce the runner time of Main's identity drift legs without losing the
-check"): which countries' `takes-drift-<n>` rows a run of Identity takes on main may leave out, because nothing the
+check"): which countries' `takes-drift` rows a run of Identity takes on main may leave out, because nothing the
 range since the previous run changed can reach that country's replay. FAIL-CLOSED, as the takes skip gate
 (scripts/ci/takes_skip_gate.py) is: it answers SKIP for a country only when every condition below holds and was
 positively checked; anything else -- a condition that fails, a read that errors, an input missing -- is RUN for every
@@ -202,7 +202,7 @@ def judged(mode: str, code: str, would: Sequence[str], rows: Mapping[str, str]) 
 
 # ── the adapters' side: gh and git, handed in by main() ──────────────────────────────────────────────────────────────
 
-ROW = re.compile(r"^takes-drift-[0-9]+ \(([a-z-]+)\)$")
+ROW = re.compile(r"^takes-drift \(([a-z-]+)\)$")  # a country's one drift row (drift_seeds.py, 2026-12-03)
 
 
 def country_rows(jobs: List[Dict[str, Any]]) -> Dict[str, Dict[str, str]]:

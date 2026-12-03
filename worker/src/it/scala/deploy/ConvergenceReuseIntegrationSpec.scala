@@ -77,7 +77,7 @@ class ConvergenceReuseIntegrationSpec extends AnyFlatSpec with Matchers with Scr
     val partial = judge(takesOnly = "true", ran = takesRows.filter(r => r.startsWith("takes (") || r.startsWith("takes-base")),
       suite = "takes")
     partial.mkString should include("takes-only: only the takes rows ran")
-    partial.mkString should include("`takes-drift-1 (poland)` did not run there")
+    partial.mkString should include("`takes-drift (poland)` did not run there")
   }
 
   "the rows main expects" should "be the leg's own expansion of main's matrix" in {
@@ -85,12 +85,13 @@ class ConvergenceReuseIntegrationSpec extends AnyFlatSpec with Matchers with Scr
     RepoFile.block(leg, "matrix") should include("phase: " + Seq("python3", Script, "phases-expression").!!.trim)
     // 51 since 2026-11-06: Germany's seed 581 on a third drift row (drift_seeds.py rows_of)
     // 57 since 2026-11-08: Spain's four order pass rows and two comparisons; split the same day, 36 convergence's, 21 takes'
-    (rows ++ takesRows) should have size 57
+    // 51 since 2026-12-03: one takes-drift row a country, replaying a rotating group of its seeds (drift_seeds.py), 15 takes'
+    (rows ++ takesRows) should have size 51
     rows should have size 36
     rows should contain allOf ("order-independence-p01 (germany)", "order-independence-p12 (germany)",
       "order-independence-p01-pass0 (germany)", "order-independence-p12-pass2 (united-states)",
       "order-independence-p01 (poland)", "next-day (united-states)",
       "convergence (spain)", "order-independence-p01-pass0 (spain)", "order-independence-p12 (spain)")
-    takesRows should contain allOf ("takes-drift-3 (germany)", "takes (poland)", "takes-base (poland)", "takes-drift-2 (poland)")
+    takesRows should contain allOf ("takes-drift (germany)", "takes (poland)", "takes-base (poland)", "takes-drift (poland)")
   }
 }

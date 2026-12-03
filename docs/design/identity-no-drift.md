@@ -27,9 +27,9 @@ convergence drift step (`scripts.IdentityDrift`) become weekly, and then retire.
 rotating seeds (2026-10-31): 3 of 7 red streaks to 2026-11-04 ended with no identity change -- an old flip failed
 whichever unrelated commit drew its seed (`~/Desktop/claude docs/convergence-reds-root-causes-2026-11-04.md`, fix B).
 
-- **Fixed seeds.** Each country's `takes-drift-1` / `takes-drift-2` rows replay the seeds
-  `test/resources/fixtures/drift-gate-seeds.tsv` assigns them (`scripts/ci/drift_seeds.py`), the same on every run;
-  a dispatch may pin others (`scripts/identity-drift-ci --seeds`).
+- **Fixed seeds.** Each country's `takes-drift` row replays the seeds
+  `test/resources/fixtures/drift-gate-seeds.tsv` assigns it (`scripts/ci/drift_seeds.py`), one group of them a run
+  (step 2 below); a dispatch may pin others (`scripts/identity-drift-ci --seeds`) or a group (`--for-red`, `--against`).
 - **Head against base.** `scripts/ci/identity-drift-check.sh` replays the head's seeds, then its base's on the same
   seeds (the parent on main, the merge-base on a branch; no replay when the identity code is the same, and a stored
   result -- release `identity-drift` -- when one exists), and `scripts/ci/drift_diff.py` judges: a flip only the head
@@ -78,8 +78,8 @@ whichever unrelated commit drew its seed (`~/Desktop/claude docs/convergence-red
   publishes the flips no backlog row names as `new-flips.tsv` on the release `identity-flip-explorer`. Actions cannot
   push main, so agentctl adopts the asset: one item per flip, and one landed commit adding its backlog row and its seed
   to the gate (`scripts/ci/drift_explorer.py file`), the only commit `commit_rules.py` lets add a drift row freely.
-- **Coverage.** No run replays fewer seeds than the rotation did (2 a country a run; ES 4 now), the base side adds
-  replays, and the explorer adds the seeds above every night.
+- **Coverage.** Every fixed seed is replayed within two drift runs of its country (step 2 below) and every night (the
+  sweep, step 4); the base side adds replays, and the explorer adds the seeds above every night.
 - A newborn check's own findings go TEMPORARY on `identity-flips-allow.tsv` (`New-Check:`), never a flip that already
   exists.
 
@@ -105,6 +105,28 @@ convergence workflows run: the generated block of `.github/convergence-paths.txt
 - *Enforce* once `scripts/ci/takes-skip-shadow-report.sh --gate drift` says READY, which means at least 20 SKIPs and
   none disagreeing. Then the plan drops the skipped countries' rows (`convergence_rows.drift_planned`), and
   `verdict complete` expects none of them. Such a run is never a reuse source.
+
+**2. One row a country, rotating seed groups** (`scripts/ci/drift_seeds.py`, GROUPS = 2). The `takes-drift-1|2|3
+(<country>)` rows became ONE `takes-drift (<country>)` row, replaying one of two GROUPS of the country's fixed seeds
+(drift-gate-seeds.tsv's `group` column; Germany's seed 581 joined 64 in group 2). Identity takes' preflight
+(`drift_debounce.py preflight`, beside the debounce, which already reads the runs and their jobs) hands each country its
+group (`drift-groups`, through each leg's matrix row): the group after the one its newest decided drift row replayed, the
+SAME group after a red (a red stays red until a fix is judged on the seeds it failed), and every group where none can be
+read (fail-closed: the first run after a gap, an unread job list). The row names its group in a step
+(`Name the drift row's seeds (seed group G)`, read from the jobs API), so the rotation, agentctl's blame and
+`scripts/identity-drift-ci` know which seeds a row judged. The rotation counts the country's DRIFT RUNS, not run
+numbers: with the debounce leaving half the runs out, `run_number mod K` could land every drift run of a day on one group.
+- *Why K = 2.* Every seed is replayed at least every second drift run of its country -- ~an hour later under the
+  debounce -- and the nightly sweep replays every group; the drift row-minutes of a run halve (11 rows of 5-16 minutes
+  -> 5, each its setup once). K = 3 would cut another third of the replay but leave four of the five countries (two
+  seeds each) an empty group every third run, and widen a red's culprit range to three drift runs.
+- *Still a gate.* Head and base replay the same seeds and scenario (the group is the head's and the base's), a head-only
+  flip fails and a pre-existing one passes, as before. A red's range: agentctl takes the second newest green run that ran
+  the row as its boundary (the nearer one may have judged the other group, lib/agentctl/blameopen.py DRIFT_GROUPS), and
+  `identity-drift-ci --for-red` pins the red's own groups (`drift-groups`) and says the red's seeds (`red seeds ...`), so
+  the probe is held to them (agentctl redprobe.py).
+- *The rows.* `takes-drift (<country>)` lands `unproven` in `.github/gating-checks.tsv` (it reports until its first green
+  run on main; `gating_checks.py prove`), and the `-1|2|3` rows left the registry with the jobs.
 
 **3. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight, beside the skip gate). Main's runs ran back
 to back (2026-11-25..12-03: a median 1.3 minutes from one run's end to the next one's start), each replaying every drift
@@ -178,7 +200,7 @@ hours. The capture-replay case above proves one case; the A/A run proves the who
   (`scripts/ci/drift-replays-compare.sh`) as `takes-drift-aa (<country>)`. Until 2026-11-06 one row replayed twice in
   turn (`DRIFT_TWICE=true`, the daily run's mode, which keeps it): 35-69 minutes for Germany, the run's critical path.
 - **Verdict** (`harness_aa.py judge`): two replays that differ fail as `HARNESS FAULT, not the resolver's`; a
-  divergence both replays agree on is the head's own, a notice here and takes-drift-1/2's verdict.
+  divergence both replays agree on is the head's own, a notice here and takes-drift's verdict.
 - **Cost:** nothing on a push that touches no harness path (no row is created); on a harness push, ten pass rows, each
   one replay of the row-1 seeds (the step's once ceiling, 75 min), and five comparisons of two TSVs. A preflight that proves a reuse skips every row,
   this one included.
@@ -648,7 +670,7 @@ family -- code outside the identity model, the check's own tools, shared resolve
 re-walk everything: a cold DE walk is 822 s, UK 898 s, PL 370 s, US over 48 min on the laptop, about twice that on a hosted
 runner), and production rarely shows the flips it finds (reachable states only: prod's arrivals are not every subset of a
 family). So `.github/workflows/identity-family-explorer.yml` walks it every week (Sunday; first as a nightly), outside THE GATE (no row in
-`.github/gating-checks.tsv`, no call from the convergence workflows); the seed drift rows `takes-drift-1|2` keep gating
+`.github/gating-checks.tsv`, no call from the convergence workflows); the seed drift rows (`takes-drift`) keep gating
 unchanged.
 
 - **Rows.** One a country shard (`scripts/ci/family_shards.py`: DE 11, UK 5, PL 2, US 11, ES 1), each under about 10 minutes

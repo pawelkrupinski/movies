@@ -14,7 +14,7 @@ import os
 import shutil
 import sys
 import unittest
-from typing import Optional
+from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -96,13 +96,18 @@ class IdentityDriftCiTest(cli_harness.ToolCase):
         return self.out.rstrip("\n").split("\n")[-1]
 
     def jobs(self, run: int, *rows: str) -> None:
-        jobs = [dict(zip(("name", "status", "conclusion"), row.rsplit(":", 2))) for row in rows]
+        """Each row `name:status:conclusion`, or `...@group` for a takes-drift row whose step names its seed group."""
+        jobs = []
+        for row in rows:
+            row, _, group = row.partition("@")
+            job: Dict[str, Any] = dict(zip(("name", "status", "conclusion"), row.rsplit(":", 2)))
+            job["steps"] = [{"name": f"Name the drift row's seeds (seed group {group})"}] if group else []
+            jobs.append(job)
         self.write(f"state/jobs-{run}.json", json.dumps({"jobs": jobs}))
 
-    def artifact(self, run: int, cc: str, row: int, divergences: int, flips: int, seed: Optional[int] = None) -> None:
-        """The row's artifact as identity-drift-check leaves it -- a `seed` file since the rotating seeds; none, a run
-        from before them (row N replayed seed N)."""
-        directory = f"state/artifacts-{run}/identity-drift-{cc}-takes-drift-{row}"
+    def artifact(self, run: int, cc: str, divergences: int, flips: int, seed: Optional[int] = None) -> None:
+        """The row's artifact as identity-drift-check leaves it (a `seed` file naming what it replayed)."""
+        directory = f"state/artifacts-{run}/identity-drift-{cc}-takes-drift"
         shutil.rmtree(self.path(directory), ignore_errors=True)
         if seed is not None:
             self.write(f"{directory}/seed", f"{seed}\n")
@@ -129,53 +134,55 @@ class IdentityDriftCiTest(cli_harness.ToolCase):
     def test_for_red_against_main_and_the_dispatchs_inputs(self) -> None:
         self.runs('{"databaseId": 3726, "number": 2517, "status": "completed"}',
                   '{"databaseId": 3700, "number": 2500, "status": "completed"}')
-        self.jobs(3726, "takes-drift-2 (germany):completed:failure", "takes-drift-1 (united-kingdom):completed:success",
+        self.jobs(3726, "takes-drift (germany):completed:failure@2", "takes-drift (united-kingdom):completed:success@1",
                   "leg (germany):completed:failure")
-        self.jobs(900, "takes-drift-2 (germany):completed:failure")
+        self.jobs(900, "takes-drift (germany):completed:failure@2")
         self.write("state/status-900", "completed\n")
-        self.artifact(3726, "de", 2, 0, 1, 37)
-        self.artifact(900, "de", 2, 0, 1, 37)
+        self.artifact(3726, "de", 0, 1, 37)
+        self.artifact(900, "de", 0, 1, 37)
         self.assertEqual(1, self.drift("red", "--for-red", "2517"), self.err)
-        self.assertTrue(self.dispatched("-f drift-only=true -f takes-countries=de -f drift-seeds=,37"), self.dispatches())
-        self.assertEqual("DRIFT RED: no better than run 2517: takes-drift-2 (germany): 1 -> 1 open", self.last())
-        self.assertIn("\ntakes-drift-2 (germany) [seed 37]: failure -- 0 divergence(s) from a whole resolve and 1 flip(s)",
+        # the red's own seed GROUP, pinned: the row replays exactly the seeds it failed on
+        self.assertTrue(self.dispatched("-f drift-only=true -f takes-countries=de -f drift-groups=de:2"), self.dispatches())
+        self.assertIn("red seeds germany=37 (the red's own)", self.err)
+        self.assertEqual("DRIFT RED: no better than run 2517: takes-drift (germany): 1 -> 1 open", self.last())
+        self.assertIn("\ntakes-drift (germany) [seed 37]: failure -- 0 divergence(s) from a whole resolve and 1 flip(s)",
                       "\n" + self.out)
         self.assertIn("Cinema|Film", self.out)
         self.assertIn("\n    reproduce: IdentityDrift de --seed 37\n", self.out)
         self.assertEqual(1, len(self.git(self.origin, "for-each-ref", "refs/heads/measure").splitlines()))
 
         self.no_dispatches()
-        self.jobs(900, "takes-drift-2 (germany):completed:success")
+        self.jobs(900, "takes-drift (germany):completed:success@2")
         self.assertEqual((0, "DRIFT CLEAN"), (self.drift("green", "--for-red", "3726"), self.last()))
-        self.extra_row_and_partial_fixes()
+        self.unnamed_group_and_partial_fixes()
         self.against_main()
         self.github_nested_names_and_nothing_to_judge()
         self.countries_seeds_and_skipped_rows()
         self.the_lane()
 
-    def extra_row_and_partial_fixes(self) -> None:
-        # AN EXTRA ROW (Germany's seed 581 on a takes-drift-3 of its own): no pin reaches it -- every row on its fixed seeds
+    def unnamed_group_and_partial_fixes(self) -> None:
+        # A RED ROW NAMING NO GROUP (a pinned or older run): its country replays every group
         self.no_dispatches()
-        self.jobs(3726, "takes-drift-3 (germany):completed:failure")
-        self.artifact(3726, "de", 3, 0, 1, 581)
-        self.jobs(900, "takes-drift-1 (germany):completed:success", "takes-drift-2 (germany):completed:success",
-                  "takes-drift-3 (germany):completed:failure")
-        self.artifact(900, "de", 3, 0, 1, 581)
-        self.assertEqual(1, self.drift("extra", "--for-red", "3726"))
+        self.jobs(3726, "takes-drift (germany):completed:failure")
+        self.artifact(3726, "de", 0, 1, 581)
+        self.jobs(900, "takes-drift (germany):completed:failure")
+        self.artifact(900, "de", 0, 1, 581)
+        self.assertEqual(1, self.drift("unnamed", "--for-red", "3726"))
         self.assertTrue(self.dispatched("-f drift-only=true -f takes-countries=de"), self.dispatches())
-        self.assertIn("takes-drift-3 (germany)", self.last())
+        self.assertIn("takes-drift (germany)", self.last())
         # A PARTIAL FIX (5df3295bd): fewer in one row, more in none, is progress; one row worse refutes it
-        self.jobs(3726, "takes-drift-2 (germany):completed:failure", "takes-drift-1 (united-kingdom):completed:failure")
-        self.artifact(3726, "de", 2, 0, 2)
-        self.artifact(3726, "uk", 1, 1, 3)
-        self.jobs(900, "takes-drift-2 (germany):completed:failure", "takes-drift-1 (united-kingdom):completed:failure",
-                  "takes-drift-1 (germany):completed:success", "takes-drift-2 (united-kingdom):completed:success")
-        self.artifact(900, "de", 2, 0, 2)
-        self.artifact(900, "uk", 1, 0, 1)
+        self.jobs(3726, "takes-drift (germany):completed:failure@1", "takes-drift (united-kingdom):completed:failure@2")
+        self.artifact(3726, "de", 0, 2)
+        self.artifact(3726, "uk", 1, 3)
+        self.jobs(900, "takes-drift (germany):completed:failure@1", "takes-drift (united-kingdom):completed:failure@2")
+        self.artifact(900, "de", 0, 2)
+        self.artifact(900, "uk", 0, 1)
+        self.no_dispatches()
         self.assertEqual(0, self.drift("partialfix", "--for-red", "3726"))
-        self.assertEqual("DRIFT PROGRESS: takes-drift-1 (united-kingdom): 4 -> 1 open -- still red: takes-drift-2 (germany) "
-                         "takes-drift-1 (united-kingdom)", self.last())
-        self.artifact(900, "de", 2, 1, 2)
+        self.assertTrue(self.dispatched("-f takes-countries=de,uk -f drift-groups=de:1,uk:2"), self.dispatches())
+        self.assertEqual("DRIFT PROGRESS: takes-drift (united-kingdom): 4 -> 1 open -- still red: takes-drift (germany) "
+                         "takes-drift (united-kingdom)", self.last())
+        self.artifact(900, "de", 1, 2)
         self.assertEqual(1, self.drift("worse", "--for-red", "3726"))
         shutil.rmtree(self.path("state/artifacts-3726"))
         self.no_dispatches()
@@ -184,54 +191,56 @@ class IdentityDriftCiTest(cli_harness.ToolCase):
         self.assertNotIn("drift-seeds", self.dispatches())
 
     def against_main(self) -> None:
-        self.jobs(3726, "takes-drift-1 (germany):completed:success", "takes-drift-2 (germany):completed:failure",
-                  "takes-drift-1 (united-kingdom):completed:success", "takes-drift-2 (united-kingdom):completed:success")
-        self.artifact(3726, "de", 2, 0, 2)
-        self.jobs(900, "takes-drift-1 (germany):completed:success", "takes-drift-2 (germany):completed:failure",
-                  "takes-drift-1 (united-kingdom):completed:failure", "takes-drift-2 (united-kingdom):completed:success")
-        self.artifact(900, "de", 2, 0, 2)
-        self.artifact(900, "uk", 1, 0, 3)
+        self.jobs(3726, "takes-drift (germany):completed:failure@1", "takes-drift (united-kingdom):completed:success@2")
+        self.artifact(3726, "de", 0, 2)
+        self.jobs(900, "takes-drift (germany):completed:failure@1", "takes-drift (united-kingdom):completed:failure@2")
+        self.artifact(900, "de", 0, 2)
+        self.artifact(900, "uk", 0, 3)
         self.no_dispatches()
         self.assertEqual(1, self.drift("born", "--against", "main", "--countries", "de,uk"))
-        self.assertTrue(self.dispatched("-f drift-seeds=1,2"), self.dispatches())
-        self.assertEqual("DRIFT RED: worse than run 3726: takes-drift-1 (united-kingdom): 0 -> 3 open", self.last())
-        self.jobs(900, "takes-drift-1 (germany):completed:success", "takes-drift-2 (germany):completed:failure",
-                  "takes-drift-1 (united-kingdom):completed:success", "takes-drift-2 (united-kingdom):completed:success")
+        self.assertTrue(self.dispatched("-f drift-groups=de:1,uk:2"), self.dispatches())
+        self.assertEqual("DRIFT RED: worse than run 3726: takes-drift (united-kingdom): 0 -> 3 open", self.last())
+        self.jobs(900, "takes-drift (germany):completed:failure@1", "takes-drift (united-kingdom):completed:success@2")
         self.assertEqual(0, self.drift("notworse", "--against", "main", "--countries", "de,uk"))
-        self.assertEqual("DRIFT NOT WORSE than run 3726: takes-drift-2 (germany): 2 -> 2 open", self.last())
+        self.assertEqual("DRIFT NOT WORSE than run 3726: takes-drift (germany): 2 -> 2 open", self.last())
         self.no_dispatches()
         self.drift("profiled", "--profile", "--seeds", "1,2", "--countries", "de,uk")
         self.assertTrue(self.dispatched("-f drift-seeds=1,2 -f profile=true"), self.dispatches())
-        self.jobs(900, "takes-drift-2 (germany):completed:failure")
+        self.jobs(900, "takes-drift (germany):completed:failure@1")
         self.assertEqual(2, self.drift("short", "--against", "main", "--countries", "de,uk"))
         self.assertEqual(2, self.drift("both", "--for-red", "3726", "--against", "main"))
 
     def github_nested_names_and_nothing_to_judge(self) -> None:
-        shutil.copy(RECORDED_JOBS, self.path("state/jobs-41250027249.json"))
+        # run 41250027249's github.com jobs (`leg (germany) / takes-drift-1 (germany)`), row 1 named as today's one row
+        with open(RECORDED_JOBS) as f:
+            recorded = json.load(f)
+        recorded["jobs"] = [dict(j, name=j["name"].replace("takes-drift-1 ", "takes-drift ")) for j in recorded["jobs"]
+                            if "takes-drift-2 " not in j["name"]]
+        self.write("state/jobs-41250027249.json", json.dumps(recorded))
         self.write("state/status-41250027249", "completed\n")
         self.write("state/number-41250027249", "2600\n")
         self.runs('{"databaseId": 41250027249, "number": 2600, "status": "completed"}')
         self.assertEqual(1, self.drift("ghrun", "--run", "41250027249"))
-        self.assertEqual("DRIFT RED: takes-drift-1 (germany) takes-drift-2 (united-kingdom)", self.last())
+        self.assertEqual("DRIFT RED: takes-drift (germany)", self.last())
         self.no_dispatches()
         self.drift("ghred", "--for-red", "41250027249")
-        self.assertIn("red drift rows: takes-drift-1 (germany),takes-drift-2 (united-kingdom) -> countries de,uk", self.err)
+        self.assertIn("red drift rows: takes-drift (germany) -> countries de, seed groups every group", self.err)
         self.no_dispatches()
-        self.jobs(3700, "convergence (poland):completed:failure", "takes-drift-1 (poland):completed:success")
+        self.jobs(3700, "convergence (poland):completed:failure", "takes-drift (poland):completed:success@1")
         self.assertEqual((0, "DRIFT CLEAN (nothing to judge)"), (self.drift("none", "--for-red", "2500"), self.last()))
         self.assertFalse(os.path.exists(self.path("state/dispatches")))
 
     def countries_seeds_and_skipped_rows(self) -> None:
-        self.jobs(900, "takes-drift-1 (poland):completed:success", "takes-drift-1 (spain):completed:cancelled")
+        self.jobs(900, "takes-drift (poland):completed:success", "takes-drift (spain):completed:cancelled")
         self.assertEqual(2, self.drift("partial", "--countries", "pl,es", "--seeds", "1"))
         self.assertTrue(self.dispatched("-f takes-countries=pl,es -f drift-seeds=1,"), self.dispatches())
-        self.assertIn("takes-drift-1 (spain) (cancelled)", self.last())
+        self.assertIn("takes-drift (spain) (cancelled)", self.last())
         self.assertEqual(2, self.drift("badseeds", "--seeds", "x"))
-        self.jobs(901, "takes-drift-1 (poland):completed:skipped", "takes-drift-2 (poland):completed:skipped")
+        self.jobs(901, "takes-drift (poland):completed:skipped", "takes-drift (spain):completed:skipped")
         self.write("state/status-901", "completed\n")
         self.assertEqual((2, "NO VERDICT: run 901 has no takes-drift row that passed or failed"),
                          (self.drift("allskipped", "--run", "901"), self.last()))
-        self.jobs(901, "takes-drift-1 (poland):completed:success", "takes-drift-1 (spain):completed:skipped")
+        self.jobs(901, "takes-drift (poland):completed:success", "takes-drift (spain):completed:skipped")
         self.assertEqual((0, "DRIFT CLEAN"), (self.drift("someskipped", "--run", "901"), self.last()))
 
     def lane(self) -> str:
@@ -248,9 +257,9 @@ class IdentityDriftCiTest(cli_harness.ToolCase):
         self.drift("landing", "--seeds", "1,2", "--countries", "de,uk")
         self.assertEqual("landing", self.lane())
         self.runs('{"databaseId": 3726, "number": 2517, "status": "completed"}')
-        self.jobs(3726, "takes-drift-2 (germany):completed:failure")
-        self.artifact(3726, "de", 2, 0, 1, 37)
-        self.jobs(900, "takes-drift-2 (germany):completed:success")
+        self.jobs(3726, "takes-drift (germany):completed:failure@2")
+        self.artifact(3726, "de", 0, 1, 37)
+        self.jobs(900, "takes-drift (germany):completed:success@2")
         self.no_dispatches()
         self.drift("redfix", "--for-red", "3726")
         self.assertEqual("red-fix", self.lane())

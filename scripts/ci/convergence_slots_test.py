@@ -143,7 +143,7 @@ class MainsRunTest(unittest.TestCase):
         for r in conv["include"]:
             self.assertFalse([p for p in json.loads(r["phases"]) if p.startswith("takes")])
         self.assertLessEqual(self.runners(takes, conv), slots.RUNNERS)
-        self.assertEqual(slots.cost("xx", "takes-drift-aa-pass1", {("xx", "takes-drift-1"): 10.0}), 10.0)
+        self.assertEqual(slots.cost("xx", "takes-drift-aa-pass1", {("xx", "takes-drift"): 10.0}), 10.0)
 
     def test_the_a_a_comparison_after_the_rows_is_every_takes_legs_tail(self):
         plan = reuse.leg_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}), harness_aa=True, suite="takes")
@@ -156,22 +156,20 @@ class MainsRunTest(unittest.TestCase):
         matrix = self.matrix(reuse.leg_inputs({"INPUT_TAKES_ONLY": "true"}), suite="takes")
         self.assertEqual({(r["phases"], r["max-parallel"]) for r in matrix["include"]}, {("", slots.UNCAPPED)})
 
-    def test_a_drift_only_run_plans_every_drift_row_a_country_has_and_a_pinned_one_its_pinned_rows(self):
+    def test_a_drift_only_run_plans_each_countrys_one_drift_row_pinned_or_not(self):
         matrix = self.matrix(reuse.leg_inputs({"INPUT_DRIFT_ONLY": "true"}), suite="takes")
-        for r in matrix["include"]:
-            self.assertEqual(sorted(json.loads(r["phases"])),
-                             sorted(f"takes-drift-{n}" for n in reuse.drift_seeds.rows_of(r["code"])))
+        self.assertEqual({r["phases"] for r in matrix["include"]}, {'["takes-drift"]'})
         self.assertLessEqual(self.runners(matrix), slots.RUNNERS)
         pinned = dict(reuse.leg_inputs({"INPUT_DRIFT_ONLY": "true"}), **{"drift-seed-1": "", "drift-seed-2": "40"})
-        self.assertEqual({r["phases"] for r in self.matrix(pinned, suite="takes")["include"]}, {'["takes-drift-2"]'})
+        self.assertEqual({r["phases"] for r in self.matrix(pinned, suite="takes")["include"]}, {'["takes-drift"]'})
 
     def test_no_drift_row_of_main_is_slower_than_the_other_rows_end(self):
-        """Germany's seeds are spread over rows so its slowest drift row ends no later than the rest of the run."""
+        """Germany's seeds are spread over groups so its drift row (one group a run) ends no later than the rest of the run."""
         costs = slots.read_costs()
         plans = reuse.main_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}))
-        drift = max(slots.cost(c, p, costs) for c, s in plans["takes"].items() for p in s["phases"] if p.startswith("takes-drift-"))
+        drift = max(slots.cost(c, p, costs) for c, s in plans["takes"].items() for p in s["phases"] if p.startswith("takes-drift"))
         others = max(slots.cost(c, p, costs) for plan in plans.values() for c, s in plan.items() for p in s["phases"]
-                     if not p.startswith("takes-drift-"))
+                     if not p.startswith("takes-drift"))
         self.assertLessEqual(drift, max(others, 20.0))
 
     def test_every_row_main_runs_has_a_measured_cost(self):

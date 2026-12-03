@@ -119,7 +119,7 @@ class HarnessAaTest(unittest.TestCase):
     def test_a_clean_a_a_passes_and_a_divergence_is_the_drift_rows_verdict(self):
         self.assertEqual(0, self.judge(0, "no divergence\n")[0])
         code, out, _ = self.judge(1, "2 divergence(s): ...\n")
-        self.assertEqual(0, code, "a divergence is the head's own, judged by takes-drift-1/2, not an A/A finding")
+        self.assertEqual(0, code, "a divergence is the head's own, judged by takes-drift, not an A/A finding")
         self.assertIn("::notice", out)
 
     def test_a_check_that_could_not_run_is_no_verdict(self):

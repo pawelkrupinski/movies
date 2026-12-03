@@ -121,7 +121,7 @@ class SbtCachePathsSpec extends AnyFlatSpec with Matchers {
    *  The first drift seed saves the family when what it restored was not a takes entry. */
   it should "also save the first drift seed's worker test classes as that family when no takes entry was restored" in {
     val decide = RepoFile.step(leg, "Did the takes check compile worker's test and it classes?")
-    decide should include("(matrix.phase == 'takes' || matrix.phase == 'takes-drift-1')")
+    decide should include("(matrix.phase == 'takes' || matrix.phase == 'takes-drift')")
     decide should include("RESTORED_TESTS: ${{ steps.setup.outputs.worker-test-classes-restored }}")
     decide should include("""elif [ "$RESTORED_TESTS" != true ]""")
     // read off the tree before anything compiles: actions/cache (the saving variant, on main) reports no matched key

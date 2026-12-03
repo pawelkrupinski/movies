@@ -43,10 +43,10 @@ COMPARE_PHASES = ("order-independence-p01", "order-independence-p12")
 
 
 # an unmeasured row that costs a multiple of a measured one: the A/A rows (harness_aa.py) run only on a push that
-# changed a harness, too rarely to be measured -- each drift pass replays the head's row-1 seeds once (the two side by
+# changed a harness, too rarely to be measured -- each drift pass replays the head's group-1 seeds once (the two side by
 # side, compared after them: AA_COMPARE_MINUTES), the takes one makes both of the takes check's sides in one row (the
 # takes row's head and its takes-base row's base)
-LIKE = {"takes-drift-aa-pass0": ("takes-drift-1", 1.0), "takes-drift-aa-pass1": ("takes-drift-1", 1.0),
+LIKE = {"takes-drift-aa-pass0": ("takes-drift", 1.0), "takes-drift-aa-pass1": ("takes-drift", 1.0),
         "takes-aa": ("takes", 2.0)}
 # the A/A passes' comparison (`takes-drift-aa`, in Identity takes' `takes-drift-aa` job): two TSV files and no sbt -- about the
 # order comparison's setup alone
@@ -60,7 +60,7 @@ Shares = Dict[str, Dict[str, Any]]
 def cost(code: str, phase: str, costs: Costs, drift_twice: bool = False) -> float:
     like, times = LIKE.get(phase, (None, 1.0))
     minutes = costs.get((code, phase)) or (costs[(code, like)] * times if like is not None and (code, like) in costs else UNMEASURED_MINUTES)
-    return minutes * 2 if drift_twice and phase.startswith("takes-drift-") else minutes
+    return minutes * 2 if drift_twice and phase.startswith("takes-drift") else minutes
 
 
 # a row another row waits on, started just before it whatever its own cost: the `takes` row waits for its `takes-base`

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""drift_seeds.py: the convergence legs' takes-drift rows replay their FIXED seeds (drift-gate-seeds.tsv) -- or the seeds
-a dispatch pins; the explorer grows the set (`add`); and a red listing's drift slice is found.
+"""drift_seeds.py: the convergence legs' takes-drift row replays a rotating group of its FIXED seeds (drift-gate-seeds.tsv)
+-- or the seeds a dispatch pins; the explorer grows the set (`add`); and a red listing's drift slice is found.
 
     python3 scripts/ci/drift_seeds_test.py
 """
@@ -41,61 +41,99 @@ class PinsTest(unittest.TestCase):
 
 
 class FixedSetTest(unittest.TestCase):
-    """FIXED SEEDS: a row replays the seeds drift-gate-seeds.tsv assigns it, the same on every run; `add` grows the set."""
+    """FIXED SEEDS IN ROTATING GROUPS: a row replays one group of the seeds drift-gate-seeds.tsv assigns its country;
+    `add` grows the set."""
 
     def setUp(self):
         self.path = os.path.join(tempfile.mkdtemp(), "seeds.tsv")
         with open(self.path, "w") as f:
-            f.write("# comment\ncountry\tseed\trow\tadded\twhy\nde\t8\t1\t2026-11-04\tTitans\nde\t64\t2\t2026-11-04\tBuddies\n"
+            f.write("# comment\ncountry\tseed\tgroup\tadded\twhy\nde\t8\t1\t2026-11-04\tTitans\nde\t64\t2\t2026-11-04\tBuddies\n"
                     "es\t1\t1\t2026-11-04\tspread\nes\t23\t1\t2026-11-04\tspread\n")
 
-    def test_a_rows_seeds(self):
-        self.assertEqual(ds.seeds_of_row("de", 1, "", self.path), [8])
-        self.assertEqual(ds.seeds_of_row("de", 2, "", self.path), [64])
-        self.assertEqual(ds.seeds_of_row("es", 1, "", self.path), [1, 23])
-        self.assertEqual(ds.seeds_of_row("es", 2, "", self.path), [])
+    def test_a_groups_seeds_and_every_groups(self):
+        self.assertEqual(ds.seeds_of("de", "1", "", self.path), [8])
+        self.assertEqual(ds.seeds_of("de", "2", "", self.path), [64])
+        self.assertEqual(ds.seeds_of("es", "1", "", self.path), [1, 23])
+        self.assertEqual(ds.seeds_of("es", "2", "", self.path), [])
+        self.assertEqual(ds.seeds_of("de", "all", "", self.path), [8, 64])
+        self.assertEqual(ds.seeds_of("de", "", "", self.path), [8, 64])
 
-    def test_a_pin_replaces_the_set_and_leaves_the_other_row_out(self):
-        self.assertEqual(ds.seeds_of_row("de", 1, "37,", self.path), [37])
-        self.assertEqual(ds.seeds_of_row("de", 2, "37,", self.path), [])
+    def test_a_pin_replaces_the_group(self):
+        self.assertEqual(ds.seeds_of("de", "1", "37,", self.path), [37])
+        self.assertEqual(ds.seeds_of("de", "2", "37,38", self.path), [37, 38])
 
-    def test_add_goes_to_the_emptier_row_once(self):
+    def test_add_goes_to_the_emptier_group_once(self):
         self.assertTrue(ds.add("es", 9, "Kino X | Y", "2026-11-05", self.path))
-        self.assertEqual(ds.seeds_of_row("es", 2, "", self.path), [9])
+        self.assertEqual(ds.seeds_of("es", "2", "", self.path), [9])
         self.assertFalse(ds.add("es", 9, "again", "2026-11-05", self.path))
         self.assertTrue(ds.add("pl", 3, "new country", "2026-11-05", self.path))
         self.assertEqual(ds.fixed("pl", None, self.path), [3])
         self.assertEqual(ds.fixed("pl", 1, self.path), [3])
-
-    def test_a_country_may_hold_more_rows_than_two_each_replaying_its_own_seeds(self):
-        with open(self.path, "a") as f:
-            f.write("de\t581\t3\t2026-11-06\tEs\n")
-        self.assertEqual(ds.rows_of("de", self.path), [1, 2, 3])
-        self.assertEqual(ds.rows_of("es", self.path), [1, 2])  # rows 1 and 2 always, an empty one replaying nothing
-        self.assertEqual(ds.seeds_of_row("de", 3, "", self.path), [581])
-        self.assertEqual(ds.fixed("de", None, self.path), [8, 64, 581])
-        # a pin reaches rows 1 and 2 alone: a pinned dispatch replays its pins, never an extra row's set
-        self.assertEqual(ds.seeds_of_row("de", 3, "37,38", self.path), [])
-        self.assertEqual(ds.rows_of("de", self.path, pins="37,38"), [1, 2])
-        self.assertEqual(ds.rows_of("de", self.path, pins=",38"), [2])
-        with self.assertRaises(ValueError):
-            ds.seeds_of_row("de", 4, "", self.path)
-        # `add` spreads over every row the country has
-        self.assertTrue(ds.add("de", 9, "Kino | X", "2026-11-07", self.path))
-        self.assertTrue(ds.add("de", 10, "Kino | Y", "2026-11-07", self.path))
-        self.assertTrue(ds.add("de", 11, "Kino | Z", "2026-11-07", self.path))
-        self.assertEqual([len(ds.fixed("de", r, self.path)) for r in (1, 2, 3)], [2, 2, 2])
+        for seed in (10, 11, 12):
+            self.assertTrue(ds.add("de", seed, "Kino | X", "2026-11-07", self.path))
+        self.assertEqual(sorted(len(ds.fixed("de", g, self.path)) for g in (1, 2)), [2, 3])
 
     def test_malformed_row(self):
-        with open(self.path, "a") as f:
-            f.write("de\tx\t1\t\t\n")
-        with self.assertRaises(ValueError):
-            ds.read_set(self.path)
+        for bad in ("de\tx\t1\t\t\n", f"de\t5\t{ds.GROUPS + 1}\t\t\n", "de\t5\t0\t\t\n"):
+            with open(self.path, "a") as f:
+                f.write(bad)
+            with self.assertRaises(ValueError, msg=bad):
+                ds.read_set(self.path)
+            self.setUp()
 
-    def test_the_committed_set_is_readable_and_covers_every_country_on_both_rows(self):
+    def test_a_file_from_before_the_groups_reads_its_rows_as_groups(self):
+        with open(self.path, "w") as f:
+            f.write("country\tseed\trow\tadded\twhy\nde\t8\t1\t\t\nde\t64\t2\t\t\nde\t581\t3\t\t\n")
+        self.assertEqual((ds.fixed("de", 1, self.path), ds.fixed("de", 2, self.path)), ([8, 581], [64]))
+
+    def test_the_committed_set_is_readable_and_covers_every_country_in_every_group(self):
         for cc in ("pl", "de", "uk", "es", "us"):
-            for row in (1, 2):
-                self.assertTrue(ds.fixed(cc, row), f"{cc} row {row}")
+            for group in range(1, ds.GROUPS + 1):
+                self.assertTrue(ds.fixed(cc, group), f"{cc} group {group}")
+
+
+class RotationTest(unittest.TestCase):
+    """THE ROTATION: a country's row turns through its groups, drift run by drift run; every seed is replayed within
+    GROUPS runs, a red group is replayed until it passes, and an unread previous group replays every group."""
+
+    def test_every_seed_is_covered_within_k_runs_from_any_start(self):
+        committed = {cc: set(ds.fixed(cc)) for cc in ("pl", "de", "uk", "es", "us")}
+        for cc, every in committed.items():
+            for start in [None, ("all", "success")] + [(str(g), "success") for g in range(1, ds.GROUPS + 1)]:
+                previous, seen = start, set()
+                for _ in range(ds.GROUPS):
+                    group = ds.next_group(previous)
+                    seen |= set(ds.seeds_of(cc, group))
+                    previous = (group, "success")
+                self.assertEqual(seen, every, f"{cc} from {start}")
+
+    def test_the_groups_turn_and_a_red_one_repeats(self):
+        self.assertEqual(ds.next_group(("1", "success")), "2")
+        self.assertEqual(ds.next_group((str(ds.GROUPS), "success")), "1")
+        self.assertEqual(ds.next_group(("all", "success")), "1")
+        self.assertEqual(ds.next_group(("2", "failure")), "2")
+        self.assertEqual(ds.next_group(("2", "timed_out")), "2")
+        self.assertEqual(ds.next_group(("all", "failure")), "all")
+
+    def test_an_unread_group_replays_every_group(self):
+        self.assertEqual(ds.next_group(None), "all")
+        self.assertEqual(ds.next_group(("", "success")), "all")
+
+    def test_a_job_names_its_group_in_a_step(self):
+        job = {"name": "leg (germany) / takes-drift (germany)",
+               "steps": [{"name": "Set up job"}, {"name": "Check that the incremental state ends where a whole resolve "
+                                                          "does (seed group 2)"}]}
+        self.assertEqual(ds.group_of_job(job), "2")
+        self.assertEqual(ds.group_of_job({"steps": [{"name": "x (seed group all)"}]}), "all")
+        self.assertEqual(ds.group_of_job({"name": "takes-drift-1 (germany)", "steps": []}), "")
+
+    def test_groups_parse_and_format(self):
+        self.assertEqual(ds.parse_groups("de:1, uk:all"), {"de": "1", "uk": "all"})
+        self.assertEqual(ds.format_groups({"de": "1", "uk": "all"}), "de:1,uk:all")
+        self.assertEqual(ds.parse_groups(""), {})
+        for bad in ("de", "de:9", ":1"):
+            with self.assertRaises(ValueError, msg=bad):
+                ds.parse_groups(bad)
 
 
 class CommandTest(unittest.TestCase):
@@ -108,17 +146,15 @@ class CommandTest(unittest.TestCase):
         res = self.run_script("outputs", "--run-number", "2", "--pins", ",40", "--drift-only", "true")
         self.assertEqual(res.stdout, "drift-seed-1=\ndrift-seed-2=40\n")
 
-    def test_seeds_of_a_row(self):
-        self.assertEqual(self.run_script("seeds", "--cc", "de", "--row", "1", "--pins", "37,38").stdout.strip(), "37")
-        self.assertTrue(self.run_script("seeds", "--cc", "de", "--row", "1").stdout.strip())
-
-    def test_rows_of_a_country(self):
-        self.assertEqual(self.run_script("rows", "--cc", "de").stdout.split()[:2], ["1", "2"])
-        self.assertEqual(self.run_script("rows", "--cc", "de", "--pins", "5,").stdout.split(), ["1"])
+    def test_seeds_of_a_group(self):
+        self.assertEqual(self.run_script("seeds", "--cc", "de", "--group", "1", "--pins", "37,38").stdout.split(), ["37", "38"])
+        one = self.run_script("seeds", "--cc", "de", "--group", "1").stdout.split()
+        every = self.run_script("seeds", "--cc", "de").stdout.split()
+        self.assertTrue(one and set(one) < set(every))
 
     def test_malformed_exits_2(self):
-        self.assertEqual(self.run_script("seeds", "--cc", "de", "--row", "9").returncode, 2)
-        self.assertEqual(self.run_script("seeds", "--cc", "de", "--row", "0").returncode, 2)
+        self.assertEqual(self.run_script("seeds", "--cc", "de", "--group", "9").returncode, 2)
+        self.assertEqual(self.run_script("seeds", "--cc", "de", "--group", "0").returncode, 2)
         self.assertEqual(self.run_script("pins", "x").returncode, 2)
         self.assertEqual(self.run_script("pins", "5").stdout.strip(), "5,")
 
@@ -155,7 +191,7 @@ class SlicesTest(unittest.TestCase):
 class SparseCheckoutTest(unittest.TestCase):
     """The convergence preflight checks out scripts/ci and .github alone (#987): the seed file is read from HEAD."""
 
-    def test_rows_are_read_from_head_when_the_checkout_leaves_the_seed_file_out(self):
+    def test_seeds_are_read_from_head_when_the_checkout_leaves_the_seed_file_out(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = os.path.join(tmp, "repo")
             env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -167,12 +203,12 @@ class SparseCheckoutTest(unittest.TestCase):
                 out.write(f.read())
             seeds = os.path.join(repo, "test/resources/fixtures/drift-gate-seeds.tsv")
             with open(seeds, "w") as f:
-                f.write("country\tseed\trow\tadded\twhy\nde\t8\t1\t2026-11-01\tx\nde\t581\t3\t2026-11-06\ty\n")
+                f.write("country\tseed\tgroup\tadded\twhy\nde\t8\t1\t2026-11-01\tx\nde\t581\t2\t2026-11-06\ty\n")
             commit_all(repo, "seeds")
             os.remove(seeds)
-            rows = subprocess.run([sys.executable, os.path.join(repo, "scripts/ci/drift_seeds.py"), "rows", "--cc", "de"],
-                                  env=env, check=True, capture_output=True, text=True).stdout.split()
-            self.assertEqual(["1", "2", "3"], rows)
+            seeds = subprocess.run([sys.executable, os.path.join(repo, "scripts/ci/drift_seeds.py"), "seeds", "--cc", "de"],
+                                   env=env, check=True, capture_output=True, text=True).stdout.split()
+            self.assertEqual(["8", "581"], seeds)
 
 
 class AddSeedTest(unittest.TestCase):

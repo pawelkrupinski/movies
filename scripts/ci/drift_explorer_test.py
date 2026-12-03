@@ -16,7 +16,7 @@ import header_tsv  # noqa: E402
 FLIPS = "country\tseed\tvenue\trawTitle\tfilms\treasons\ttakes\n"
 BACKLOG = "# the backlog\n" + "\t".join(explorer.BACKLOG_COLUMNS) + "\n" \
           "drift\tde\t47\t\tCinemaxX Dammtor\tTitans\t\t2026-11-02\towner\tknown\n"
-SEEDS = "# seeds\ncountry\tseed\trow\tadded\twhy\nde\t8\t1\t2026-11-04\tx\nde\t64\t2\t2026-11-04\ty\n"
+SEEDS = "# seeds\ncountry\tseed\tgroup\tadded\twhy\nde\t8\t1\t2026-11-04\tx\nde\t64\t2\t2026-11-04\ty\n"
 
 
 class DriftExplorerTest(unittest.TestCase):

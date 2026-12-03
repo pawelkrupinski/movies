@@ -129,6 +129,9 @@ INPUTS = {
     "drift-explore": ("INPUT_DRIFT_EXPLORE", ""),
     # the countries whose takes-drift rows the drift skip gate left out (enforced; scripts/ci/drift_skip_gate.py)
     "drift-skip": ("INPUT_DRIFT_SKIP", ""),
+    # the seed group each country's takes-drift row replays, `de:1,uk:2` (drift_seeds.py: the preflight's rotation, else a
+    # dispatch's pin; a country not named replays every group) -- main's own suite, as any group of it is
+    "drift-groups": ("INPUT_DRIFT_GROUPS", ""),
 }
 BOOLEANS = {"profile", "takes-only", "drift-only", "takes-no-store", "drift-twice"}
 
@@ -146,7 +149,7 @@ def leg_inputs(env: Mapping[str, str]) -> Dict[str, str]:
 
 
 def run_seeds(env: Mapping[str, str], inputs: Mapping[str, str]) -> Dict[str, str]:
-    """This run's two takes-drift pins (drift_seeds.resolve): the dispatch's, or none -- each row then replays its fixed set."""
+    """This run's two takes-drift pins (drift_seeds.resolve): the dispatch's, or none -- each row then replays its group."""
     one, two = drift_seeds.resolve(int(env.get("GITHUB_RUN_NUMBER") or 1), inputs.get("drift-seeds", ""),
                                    inputs.get("drift-only") == "true")
     return {"drift-seed-1": str(one or ""), "drift-seed-2": str(two or "")}
@@ -189,10 +192,14 @@ def cmd_inputs(_: Opts) -> int:
         return 2
     for name, value in inputs.items():
         print(f"{name}={value}")
-    pinned = f", pinned {inputs['drift-seeds']!r}" if inputs["drift-seeds"] else ", each row its fixed set"
-    summary([f"Takes-drift seeds this run: takes-drift-1 replays seed {inputs['drift-seed-1'] or '(none)'}, takes-drift-2 "
-             f"seed {inputs['drift-seed-2'] or '(none)'} (run #{ci_machine.environment().get('GITHUB_RUN_NUMBER', '?')}"
-             f"{pinned}; scripts/ci/drift_seeds.py)"])
+    try:
+        drift_seeds.parse_groups(inputs["drift-groups"])
+    except ValueError as e:
+        print(f"::error title=drift groups::{e}", file=sys.stderr)
+        return 2
+    pinned = f"pinned seeds {inputs['drift-seeds']!r}" if inputs["drift-seeds"] else "no pinned seed"
+    summary([f"Takes-drift seeds this run: each country's seed group {inputs['drift-groups'] or '(every group)'}, {pinned} "
+             f"(run #{ci_machine.environment().get('GITHUB_RUN_NUMBER', '?')}; scripts/ci/drift_seeds.py)"])
     if ci_machine.environment().get("LEG_INPUTS_FILE"):
         with open(ci_machine.environment()["LEG_INPUTS_FILE"], "w") as f:
             json.dump(inputs, f, sort_keys=True)

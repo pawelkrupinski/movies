@@ -37,7 +37,7 @@ pyright	scripts/ci/corpus_shape_diff.py	29
 pyright	scripts/ci/countries_disagree.py	42
 pyright	scripts/ci/decodo-probe.py	10
 pyright	scripts/ci/drift_diff.py	9
-pyright	scripts/ci/drift_seeds.py	9
+pyright	scripts/ci/drift_seeds.py	7
 pyright	scripts/ci/family_flips_report.py	31
 pyright	scripts/ci/family_reach.py	15
 pyright	scripts/ci/family_shards.py	9

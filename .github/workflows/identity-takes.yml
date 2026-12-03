@@ -2,7 +2,7 @@
 #
 # THE IDENTITY TAKES SUITE -- every country's takes as the identity model decides them, judged base against head, and the
 # incremental = whole drift gate: per country the `takes` row (the identity takes check, scripts/ci/identity-takes-check.sh)
-# with its `takes-base` row, the fixed-seed `takes-drift-<n>` rows (scripts/ci/identity-drift-check.sh,
+# with its `takes-base` row, the `takes-drift` row (a rotating group of fixed seeds; scripts/ci/identity-drift-check.sh,
 # drift-gate-seeds.tsv), and, on a push that changed a harness, the harnesses' A/A rows and their comparison
 # (`takes-drift-aa`). THE GATE reads it, beside Main and Identity model convergence (the owner, 2026-11-08: "split the
 # takes rows of Identity model convergence into a separate workflow that gates on main").
@@ -114,8 +114,15 @@ on:
                 default: false
             drift-seeds:
                 description: >-
-                    Pin the takes-drift rows' seeds -- `S1,S2`, or `S1,` / `,S2` for one row of a drift-only run (a bare `S`
-                    is `S,`). Empty -- each row's fixed seeds (drift-gate-seeds.tsv, scripts/ci/drift_seeds.py). Never main's suite.
+                    Pin the seeds every takes-drift row replays -- `S1,S2` or `S1`. Empty -- each row's seed group
+                    (drift-gate-seeds.tsv, scripts/ci/drift_seeds.py). Never main's suite.
+                required: false
+                type: string
+                default: ''
+            drift-groups:
+                description: >-
+                    Pin each named country's seed group -- `de:1,uk:2` (scripts/identity-drift-ci --for-red: the red's own
+                    groups). Empty -- the preflight's rotation on main, every group elsewhere (scripts/ci/drift_seeds.py).
                 required: false
                 type: string
                 default: ''
@@ -203,7 +210,8 @@ jobs:
             takes-base: ${{ steps.legs.outputs.takes-base }}
             takes-only: ${{ steps.legs.outputs.takes-only }}
             drift-only: ${{ steps.legs.outputs.drift-only }}
-            # FIXED SEEDS (scripts/ci/drift_seeds.py): each takes-drift row's pin -- empty: the row replays its fixed set.
+            # FIXED SEEDS (scripts/ci/drift_seeds.py): the takes-drift rows' pins -- empty: each row replays its seed
+            # group, the matrix row's `drift-group` (the rotation's, or the dispatch's `drift-groups`; empty -- every group).
             drift-seed-1: ${{ steps.legs.outputs.drift-seed-1 }}
             drift-seed-2: ${{ steps.legs.outputs.drift-seed-2 }}
             recording: ${{ steps.legs.outputs.recording }}
@@ -261,7 +269,9 @@ jobs:
                   FIXTURE_RELEASE_TAG: convergence-fixtures
                   CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
               run: echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
-            # THE DRIFT DEBOUNCE (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift legs' cost"):
+            # THE DRIFT DEBOUNCE AND THE ROTATION (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift
+            # legs' cost"). When the rows run, each country's seed group (`drift-groups`): the one after its newest drift
+            # row's, the same after a red, every group where none is read (drift_seeds.py next_group).
             # main's full suite leaves every country's takes-drift rows out (the takes rows still run) when the newest run that
             # replayed them PASSED and ended under 30 minutes ago; the next drift run -- a push's, or identity-drift-debounce.yml's
             # tail when the pushes stop -- covers this commit. A red drift run is never debounced. Such a run asks the skip gate
@@ -303,6 +313,9 @@ jobs:
               env:
                   # the debounce's (every country) or the skip gate's (enforced): the rows the plan leaves out
                   INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip || steps.driftskip.outputs.drift-skip }}
+                  # each country's seed group (scripts/ci/drift_seeds.py): a dispatch's pin, else the debounce's rotation
+                  # (main's full suite); empty -- every group (the nightly sweep, a run off main, a preflight that failed)
+                  INPUT_DRIFT_GROUPS: ${{ inputs.drift-groups || steps.debounce.outputs.drift-groups }}
                   INPUT_PROFILE: ${{ inputs.profile }}
                   INPUT_JVM_OPTIONS: ${{ inputs.jvm-options }}
                   INPUT_RUNNER: ${{ inputs.runner }}
@@ -460,6 +473,8 @@ jobs:
             drift-only:                    ${{ needs.preflight.outputs.drift-only == 'true' }}
             drift-seed-1:                  ${{ needs.preflight.outputs.drift-seed-1 }}
             drift-seed-2:                  ${{ needs.preflight.outputs.drift-seed-2 }}
+            # The seed group this country's takes-drift row replays (convergence_rows.py planned_matrix; empty -- every group).
+            drift-group:                   ${{ matrix.drift-group || '' }}
             takes-no-store:                ${{ needs.preflight.outputs.takes-no-store == 'true' }}
             # The skip gate's mode (a push's run: shadow; the daily full run always shadow).
             takes-skip:                    ${{ needs.preflight.outputs.takes-skip }}
@@ -531,7 +546,7 @@ jobs:
                   token:  ${{ secrets.GITHUB_TOKEN }}
 
     # NO FALSE GREEN (scripts/ci/convergence_reuse.py `complete`; convergence-failures 2026-10-29, G7): a run on main is
-    # green for THE GATE only when every `takes` and `takes-drift-<n>` row of every country ran to a verdict, or the
+    # green for THE GATE only when every `takes` and `takes-drift` row of every country ran to a verdict, or the
     # preflight proved a reuse (`reused-from`). Run 1747 went green with its takes rows skipped and split one 18-hour red
     # episode in two. A row skipped, cancelled or missing fails this job -- and with it the run: no verdict is no green.
     # Not inside the drift explorer's call: that run is the explorer's, never one of this workflow's that THE GATE reads.

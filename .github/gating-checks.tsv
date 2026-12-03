@@ -43,9 +43,7 @@ job	identity-model-convergence.yml	order-independence-p12-pass1 (germany)	1010
 job	identity-model-convergence.yml	order-independence-p12-pass2 (germany)	1010
 job	identity-takes.yml	takes (germany)	3
 job	identity-takes.yml	takes-base (germany)	3
-job	identity-takes.yml	takes-drift-1 (germany)	3
-job	identity-takes.yml	takes-drift-2 (germany)	3
-job	identity-takes.yml	takes-drift-3 (germany)	3
+job	identity-takes.yml	takes-drift (germany)	unproven	born 2026-12-03: one drift row a country, a rotating seed group (replaces takes-drift-1/2/3; drift_seeds.py); owner: convergence family
 job	identity-takes.yml	takes-drift-aa (germany)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass0 (germany)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass1 (germany)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
@@ -60,8 +58,7 @@ job	identity-model-convergence.yml	order-independence-p12-pass1 (poland)	1010
 job	identity-model-convergence.yml	order-independence-p12-pass2 (poland)	1010
 job	identity-takes.yml	takes (poland)	3
 job	identity-takes.yml	takes-base (poland)	3
-job	identity-takes.yml	takes-drift-1 (poland)	3
-job	identity-takes.yml	takes-drift-2 (poland)	3
+job	identity-takes.yml	takes-drift (poland)	unproven	born 2026-12-03: one drift row a country, a rotating seed group (replaces takes-drift-1/2/3; drift_seeds.py); owner: convergence family
 job	identity-takes.yml	takes-drift-aa (poland)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass0 (poland)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass1 (poland)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
@@ -76,8 +73,7 @@ job	identity-model-convergence.yml	order-independence-p12-pass1 (spain)	1084
 job	identity-model-convergence.yml	order-independence-p12-pass2 (spain)	1084
 job	identity-takes.yml	takes (spain)	3
 job	identity-takes.yml	takes-base (spain)	3
-job	identity-takes.yml	takes-drift-1 (spain)	3
-job	identity-takes.yml	takes-drift-2 (spain)	3
+job	identity-takes.yml	takes-drift (spain)	unproven	born 2026-12-03: one drift row a country, a rotating seed group (replaces takes-drift-1/2/3; drift_seeds.py); owner: convergence family
 job	identity-takes.yml	takes-drift-aa (spain)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass0 (spain)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass1 (spain)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
@@ -92,8 +88,7 @@ job	identity-model-convergence.yml	order-independence-p12-pass1 (united-kingdom)
 job	identity-model-convergence.yml	order-independence-p12-pass2 (united-kingdom)	1010
 job	identity-takes.yml	takes (united-kingdom)	3
 job	identity-takes.yml	takes-base (united-kingdom)	3
-job	identity-takes.yml	takes-drift-1 (united-kingdom)	3
-job	identity-takes.yml	takes-drift-2 (united-kingdom)	3
+job	identity-takes.yml	takes-drift (united-kingdom)	unproven	born 2026-12-03: one drift row a country, a rotating seed group (replaces takes-drift-1/2/3; drift_seeds.py); owner: convergence family
 job	identity-takes.yml	takes-drift-aa (united-kingdom)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass0 (united-kingdom)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass1 (united-kingdom)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
@@ -109,8 +104,7 @@ job	identity-model-convergence.yml	order-independence-p12-pass1 (united-states)	
 job	identity-model-convergence.yml	order-independence-p12-pass2 (united-states)	1010
 job	identity-takes.yml	takes (united-states)	3
 job	identity-takes.yml	takes-base (united-states)	3
-job	identity-takes.yml	takes-drift-1 (united-states)	3
-job	identity-takes.yml	takes-drift-2 (united-states)	3
+job	identity-takes.yml	takes-drift (united-states)	unproven	born 2026-12-03: one drift row a country, a rotating seed group (replaces takes-drift-1/2/3; drift_seeds.py); owner: convergence family
 job	identity-takes.yml	takes-drift-aa (united-states)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass0 (united-states)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family
 job	identity-takes.yml	takes-drift-aa-pass1 (united-states)	unproven	born 2026-11-08: split from Identity model convergence (the owner); owner: convergence family

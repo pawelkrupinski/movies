@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+import drift_seeds
 from convergence_forge import SEED_KEYS, SUITE_FILES
 
 Job = Dict[str, Any]
@@ -76,12 +77,13 @@ def jobs_by_name(jobs: List[Job]) -> Dict[str, Job]:
     return out
 
 
-DRIFT_ROW = re.compile(r"^takes-drift-[0-9]+ \(")
+DRIFT_ROW = re.compile(r"^takes-drift \(")  # one row a country since 2026-12-03 (drift_seeds.py)
 
 
 def drift_rows(jobs: List[Job]) -> List[str]:
-    """`name\tstatus\tconclusion` lines for each takes-drift row of a run's jobs, read through jobs_by_name."""
-    return [f"{name}\t{j.get('status') or ''}\t{j.get('conclusion') or ''}"
+    """`name\tstatus\tconclusion\tgroup` lines for each takes-drift row of a run's jobs, read through jobs_by_name: the
+    group the seed group it replayed (drift_seeds.group_of_job; empty when its steps name none)."""
+    return [f"{name}\t{j.get('status') or ''}\t{j.get('conclusion') or ''}\t{drift_seeds.group_of_job(j)}"
             for name, j in jobs_by_name(jobs).items() if DRIFT_ROW.match(name)]
 
 
@@ -160,8 +162,8 @@ def judge(source_run: Job, jobs: List[Job], facts: Optional[Facts], mine: Mine) 
 
 # ── no false green ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-# the takes check and every fixed-seed drift row (takes-drift-1, -2, and any further row drift_seeds.rows_of names)
-VERDICT_ROW = re.compile(r"^(takes|takes-drift-[0-9]+) \(")
+# the takes check and each country's drift row (`takes-drift`, a rotating group of its fixed seeds: drift_seeds.py)
+VERDICT_ROW = re.compile(r"^(takes|takes-drift) \(")
 DECIDED = ("success", "failure")
 # what leaves a takes row out: a takes-only run, some countries, another recording (not the skip gate's mode: a takes
 # row it skips the diff of still runs and decides, on its own proof; nor the order phases, no takes row)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THE INCREMENTAL = WHOLE GATE, for one country in its hermetic `takes-drift-1` / `takes-drift-2` rows: replay
+"""THE INCREMENTAL = WHOLE GATE, for one country in its hermetic `takes-drift` row: replay
 production's incremental identity sequence (scripts.IdentityDrift: boot with answers missing, ticks, new scrapes,
 re-scrapes, listings leaving and returning, deploys with and without a rules change, through the stores' own BSON)
 over the pinned recording the row laid, on the row's FIXED seeds (test/resources/fixtures/drift-gate-seeds.tsv,

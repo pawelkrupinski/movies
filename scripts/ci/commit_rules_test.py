@@ -174,8 +174,8 @@ class RatchetTest(ScratchRepositoryCase):
         row = "drift\tde\t8\t\tCinemaxX Regensburg\tTitans\t\t2026-11-04\tconvergence-fixer\texplorer run 1\n"
         pop = row.replace("drift\t", "population\t", 1)
         reg = self.commit({".github/allow-lists.txt": f"# the registry\n{LIST}\n{backlog}\n", backlog: head_,
-                           seeds: "country\tseed\trow\tadded\twhy\n"}, "born")
-        for files, ok in (({backlog: head_ + row, seeds: "country\tseed\trow\tadded\twhy\nde\t8\t1\t2026-11-04\tx\n"}, True),
+                           seeds: "country\tseed\tgroup\tadded\twhy\n"}, "born")
+        for files, ok in (({backlog: head_ + row, seeds: "country\tseed\tgroup\tadded\twhy\nde\t8\t1\t2026-11-04\tx\n"}, True),
                           ({backlog: head_ + row}, True),
                           ({backlog: head_ + pop}, False),
                           ({backlog: head_ + row, PREDICATE: "a fix\n"}, False)):
