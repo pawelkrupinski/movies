@@ -38,6 +38,13 @@ final case class TaskRowChange(
   lastError:      Option[String]          = None
 )
 
+object TaskRowChange {
+  /** A held task given back to waiting: eligible again at `notBefore`, the claim's attempt refunded when asked. */
+  def released(error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): TaskRowChange =
+    TaskRowChange(TaskState.Waiting, lease = None, nextEligibleAt = Some(notBefore),
+      attemptsBy = if (refundAttempt) -1 else 0, lastError = error)
+}
+
 /**
  * The storage half of a task queue's lease cycle: rows matched by a [[TaskRowMatch]] and
  * rewritten by a [[TaskRowChange]]. Pure storage — which rows a claim, release or reap reaches,
@@ -102,8 +109,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
    *  refund cannot go negative: `claim` charged at least one before the handler ran, and the
    *  ownership guard no-ops a release of a task since reaped and reclaimed. */
   def release(id: String, workerId: String, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
-    Try(rows.updateOne(heldBy(id, workerId), TaskRowChange(TaskState.Waiting, lease = None,
-      nextEligibleAt = Some(notBefore), attemptsBy = if (refundAttempt) -1 else 0, lastError = error)))
+    Try(rows.updateOne(heldBy(id, workerId), TaskRowChange.released(error, notBefore, refundAttempt)))
       .recover { case exception => logger.warn(s"TaskQueue.release($id) failed: ${exception.getMessage}") }
       .get
 

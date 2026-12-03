@@ -58,6 +58,13 @@ sealed trait ReadOutcome[+A] {
     case Failed(cause)    => throw cause.exception
   }
 
+  /** [[toOptionOrThrow]] whose failure is thrown as an `IllegalStateException` saying `what` could not be read,
+   *  the read failure its cause. */
+  def toOptionOrThrow(what: => String): Option[A] = this match {
+    case Failed(cause) => throw new IllegalStateException(what, cause.exception)
+    case other         => other.toOptionOrThrow
+  }
+
   /** The three cases for a caller that tells them apart but needs neither the absence's reason nor
    *  the failure's cause: it names neither type (a match on `Absent(_)` / `Failed(_)` depends on both). */
   def fold[B](answered: A => B, absent: => B, failed: => B): B = this match {

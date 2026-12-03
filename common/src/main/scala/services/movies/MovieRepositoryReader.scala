@@ -45,11 +45,7 @@ trait MovieRepositoryReader {
    *  their showtimes) never holds the whole stitched corpus. Same completeness contract as
    *  [[foreachRecord]]: on `Incomplete` the pages delivered so far are not the corpus. The default
    *  hands [[findAllChecked]]'s answer over as one page. */
-  def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using LatestTitleYear): tools.ScanOutcome = findAllChecked() match {
-    case tools.ReadOutcome.Answered(rows) => onPage(rows); tools.ScanOutcome.complete
-    case tools.ReadOutcome.Failed(cause)  => tools.ScanOutcome.Incomplete(cause.exception)
-    case absent                           => tools.ScanOutcome.of(whole = false, s"the corpus read was ${absent.explain}")
-  }
+  def foreachPage(onPage: Seq[StoredMovieRecord] => Unit)(using LatestTitleYear): tools.ScanOutcome = tools.ScanOutcome.delivered(findAllChecked())(onPage)
 
   /** The single row stored under this exact `_id` (the [[StoredMovieRecord.idOf]]
    *  form), or `None` when absent. Lets the dev `/debug` page render ONE row's
@@ -88,11 +84,8 @@ trait MovieRepositoryReader {
   /** Whether a live document holds `id` — the question minting a fresh id asks of each
    *  candidate. THROWS when the row cannot be read: counting "unknown" as free lets the
    *  write that follows replace the film that holds it. */
-  final def holdsId(id: FilmId)(using LatestTitleYear): Boolean = findByIdChecked(id) match {
-    case tools.ReadOutcome.Answered(_)          => true
-    case tools.ReadOutcome.Absent(_)   => false
-    case tools.ReadOutcome.Failed(cause) => throw new IllegalStateException(s"cannot read whether id $id is taken", cause.exception)
-  }
+  final def holdsId(id: FilmId)(using LatestTitleYear): Boolean = 
+    findByIdChecked(id).toOptionOrThrow(s"cannot read whether id $id is taken").isDefined
 
   /** The row whose `key` field is this lookup key — a cold cache asking "is this
    *  film stored?" before it knows the id. Same checked contract as

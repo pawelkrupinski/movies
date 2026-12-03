@@ -56,17 +56,16 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
       // are given, so each film on the page lost every served showtime (the per-row
       // `MovieSideStitch.decode` declines for the same reason). The page is skipped and the scan
       // reported incomplete; the rows it could stitch are still delivered.
-      (pageScr, pageSlots) match {
-        case (Some(showtimes), Some(slotRows)) =>
-          films += batch.size
-          onBatch(timing.stitching(batch.map(dto => stitch.row(StoredMovieDto.toDomain(dto, normalizer),
-            showtimes.getOrElse(dto._id, Map.empty).map { case (slot, read) => slot -> shared.showtimes(read) },
-            slotRows.getOrElse(dto._id, Map.empty)))))
-        case _ =>
-          sideReadsComplete = false
-          logger.warn(s"MovieRepository.scanStitched: a side-collection read failed for a page of " +
-            s"${ids.size} film(s) (screenings ok=${pageScr.isDefined}, slots ok=${pageSlots.isDefined}) — skipping the page and treating the " +
-            "scan as incomplete, so no caller acts on films whose cinemas or showtimes it could not see.")
+      pageScr.zip(pageSlots).fold {
+        sideReadsComplete = false
+        logger.warn(s"MovieRepository.scanStitched: a side-collection read failed for a page of " +
+          s"${ids.size} film(s) (screenings ok=${pageScr.isDefined}, slots ok=${pageSlots.isDefined}) — skipping the page and treating the " +
+          "scan as incomplete, so no caller acts on films whose cinemas or showtimes it could not see.")
+      } { (showtimes, slotRows) =>
+        films += batch.size
+        onBatch(timing.stitching(batch.map(dto => stitch.row(StoredMovieDto.toDomain(dto, normalizer),
+          showtimes.getOrElse(dto._id, Map.empty).map { case (slot, read) => slot -> shared.showtimes(read) },
+          slotRows.getOrElse(dto._id, Map.empty)))))
       }
     }
     timing.report(films, wholeCorpus = filter.toBsonDocument.isEmpty)

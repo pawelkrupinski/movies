@@ -3,7 +3,7 @@ package services.scrapes
 import scala.util.{Success, Try}
 
 import tools.{Versioned, VersionedWrite}
-import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, LeanListing, ScrapeAttempt, ScrapeOutcome, SuccessfulScrape}
+import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, LeanListing, ScrapeAttempt, SuccessfulScrape}
 
 /**
  * The read side of the scrape archive: a venue's row, scans of them all, and the content stamps.
@@ -98,14 +98,8 @@ trait ScrapeArchiveRepository extends ScrapeArchiveReader {
    *  a failed read is not data. The last good listing is the whole point of this
    *  collection, so nothing barren is ever allowed to consume it. `lastBarren.at`
    *  is what tells you how long the cinema has been in that state. */
-  final def record(attempt: ScrapeAttempt): Unit = attempt.outcome match {
-    case ScrapeOutcome.Ok =>
-      storeSuccess(attempt.cinema, attempt.city,
-        SuccessfulScrape(attempt.at, attempt.listingComplete, attempt.films))
-    case barren =>
-      storeBarren(attempt.cinema, attempt.city, BarrenAttempt(attempt.at, barren, attempt.error,
-        noScheduleListed = barren == ScrapeOutcome.Empty && attempt.noScheduleListed, sourceKey = attempt.sourceKey))
-  }
+  final def record(attempt: ScrapeAttempt): Unit =
+    attempt.filing.fold(storeSuccess(attempt.cinema, attempt.city, _), storeBarren(attempt.cinema, attempt.city, _))
 
   /** Persist a scrape that HAS content: replace the row's listing and drop any
    *  barren marker. */

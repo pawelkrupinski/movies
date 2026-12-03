@@ -4,6 +4,10 @@ import scala.util.Try
 
 /** What the duplicate-key pre-check's read says about a whole-record upsert ([[WholeRecordUpsert]]). */
 enum UpsertGate {
+  /** Whether the upsert may go on to write. */
+  def isClear: Boolean = this == Clear
+
+
   /** The check could not be read: not knowing is no answer, so the upsert fails whole. */
   case Unknown(cause: Throwable)
   /** Another document holds the identity: the upsert is refused whole. */
@@ -18,6 +22,11 @@ object UpsertGate {
 
 /** What the `movies` replace of a whole-record upsert came to. */
 enum UpsertLanding {
+  /** The case this landing is, handled: a refusal by a racing sibling (with the driver's detail), or the landing. */
+  def fold[B](held: String => B, landed: => B): B = this match {
+    case Held(detail) => held(detail)
+    case Landed       => landed
+  }
   case Landed
   /** A sibling landed the same key/tmdbId between the pre-check's read and this write (`detail` the driver's message). */
   case Held(detail: String)

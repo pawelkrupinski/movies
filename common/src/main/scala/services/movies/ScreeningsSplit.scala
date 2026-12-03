@@ -198,11 +198,16 @@ object ScreeningsSplit {
 final case class ScreeningsWrites(rows: Map[String, Option[ListedShowtimes]], restamps: Map[String, ListingKey]) {
   def isEmpty: Boolean = rows.isEmpty && restamps.isEmpty
 
+  /** The rows to write, by slot key. */
+  def upserts: Seq[(String, ListedShowtimes)] = rows.toSeq.collect { case (slotKey, Some(row)) => slotKey -> row }
+
+  /** The slot keys whose rows go. */
+  def deletions: Seq[String] = rows.toSeq.collect { case (slotKey, None) => slotKey }
+
   def applyTo(screenings: ScreeningsRepository, filmId: String): Seq[WriteOutcome] =
-    rows.toSeq.map {
-      case (slotKey, Some(row)) => screenings.upsertSlot(filmId, slotKey, row)
-      case (slotKey, None)      => screenings.deleteSlot(filmId, slotKey)
-    } ++ restamps.toSeq.map { case (slotKey, key) => screenings.restampSlot(filmId, slotKey, key) }
+    upserts.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row)) ++
+      deletions.map(screenings.deleteSlot(filmId, _)) ++
+      restamps.toSeq.map((slotKey, key) => screenings.restampSlot(filmId, slotKey, key))
 }
 
 /** How a film's screenings rows are applied: slot by slot (the read could not see the whole film), replaced whole, or

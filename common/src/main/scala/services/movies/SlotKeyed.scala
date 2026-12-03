@@ -219,7 +219,7 @@ object SlotKeyed {
    *  caller's label. */
   def distinctFilmIdsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit): tools.ReadOutcome[Set[String]] =
     logged(tools.MongoRead(60.seconds)(c.aggregate[Document](Seq(Aggregates.group("$filmId"))).batchSize(tools.MongoReplies.Default).toFuture())
-      .map(_.flatMap(_.get("_id")).collect { case id if id.isString => id.asString.getValue }.toSet), s"$label.filmIds", warn)
+      .map(_.flatMap(idOfDoc).toSet), s"$label.filmIds", warn)
 
   def logged[A](read: tools.ReadOutcome[A], what: String, warn: String => Unit): tools.ReadOutcome[A] = {
     read match {
@@ -291,14 +291,15 @@ object SlotKeyed {
    *  the epoch — as old as it gets, since nothing current could have written it. */
   def rowWrittenAtChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
                              paging: Paging): tools.ReadOutcome[Map[String, Instant]] =
-    projectedRowsChecked(c, s"$label.rowWrittenAt", warn, paging, Projections.include("_id", "updatedAt")).map(_.flatMap { d =>
-      idOfDoc(d).map(_ -> d.get("updatedAt").collect { case at if at.isDateTime =>
-        Instant.ofEpochMilli(at.asDateTime.getValue) }.getOrElse(Instant.EPOCH))
-    }.toMap)
+    projectedRowsChecked(c, s"$label.rowWrittenAt", warn, paging, Projections.include("_id", "updatedAt")).map(_.flatMap(writtenAtOf).toMap)
 
   /** How a whole-collection read of a side collection pages — the store's own keyset page
    *  size and retry budget. */
   final case class Paging(batchSize: Int, attempts: Int, backoff: FiniteDuration)
+
+  private def writtenAtOf(d: Document): Option[(String, Instant)] =
+    idOfDoc(d).map(_ -> d.get("updatedAt").collect { case at if at.isDateTime =>
+      Instant.ofEpochMilli(at.asDateTime.getValue) }.getOrElse(Instant.EPOCH))
 
   private def idOfDoc(d: Document): Option[String] =
     d.get("_id").collect { case id if id.isString => id.asString.getValue }

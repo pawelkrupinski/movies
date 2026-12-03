@@ -25,20 +25,21 @@ final class InPlaceMovieUpdate(
 
   /** Update the stored row of `film` from `before` to `after` — see [[MovieRepository.updateIfPresent]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
-    val id     = film.value
     val update = planUpdate(before, after)
     // `false` for an absent row AND for a failed write — both mean the store does not hold
     // `after`, and `MovieCache.putIfPresent` rolls its copy back on either. A side-collection
     // write that failed counts: its row is what the next identical update retries.
-    if (update.isEmpty) true
-    else RepositoryWrite.attempt(MovieRepository.Collection, "updateIfPresent", s"MovieRepository.updateIfPresent(${cacheKey.cleanTitle}, ${cacheKey.year})", writeMetrics, logger) {
-      // Present when the movies write matched, OR a side-collection-only change (no movies
-      // write, None); false only on Some(0) — the row is absent, so don't apply the
-      // side-collection deltas (no orphan rows) and report not-present.
-      if (!patchMovies(id, StoredMovieRecord.keyFor(cacheKey), update.patch).forall(_ > 0)) WriteOutcome.Declined("absent")
-      else applySideWrites(id, update)
-    } == WriteOutcome.Written
+    update.isEmpty || RepositoryWrite.attempt(MovieRepository.Collection, "updateIfPresent",
+      s"MovieRepository.updateIfPresent(${cacheKey.cleanTitle}, ${cacheKey.year})", writeMetrics, logger)(
+      writeUpdate(film.value, StoredMovieRecord.keyFor(cacheKey), update)) == WriteOutcome.Written
   }
+
+  /** The movies patch, then — once the row is known present — its side-collection deltas. Present when the movies
+   *  write matched, OR a side-collection-only change (no movies write, None); false only on Some(0) — the row is
+   *  absent, so the side-collection deltas are not applied (no orphan rows) and the row reports not-present. */
+  private def writeUpdate(id: String, key: String, update: InPlaceMovieUpdate.PlannedUpdate): WriteOutcome =
+    if (!patchMovies(id, key, update.patch).forall(_ > 0)) WriteOutcome.Declined("absent")
+    else applySideWrites(id, update)
 
   /** The three writes an update from `before` to `after` makes, each from the ORIGINAL records.
    *
@@ -111,9 +112,7 @@ final class InPlaceMovieUpdate(
   private def applySideWrites(id: String, update: InPlaceMovieUpdate.PlannedUpdate): WriteOutcome =
     WriteOutcome.all(
       screenings.toSeq.flatMap(update.screenings.applyTo(_, id)) ++
-      slots.toSeq.flatMap(s =>
-        s.upsertSlots(id, update.slots.collect { case (k, Some(sd)) => k -> sd }.toMap) +:
-          update.slots.collect { case (k, None) => s.deleteSlot(id, k) }.toSeq))
+      slots.toSeq.flatMap(s => s.upsertSlots(id, update.slotUpserts) +: update.slotDeletions.map(s.deleteSlot(id, _))))
 }
 
 object InPlaceMovieUpdate {
@@ -136,5 +135,9 @@ object InPlaceMovieUpdate {
   private final case class PlannedUpdate(patch: MovieRecordPatch, screenings: ScreeningsWrites,
                                          slots: Map[String, Option[SourceData]]) {
     def isEmpty: Boolean = patch.isEmpty && screenings.isEmpty && slots.isEmpty
+
+    /** The slot rows to write, and the slot keys whose rows go. */
+    def slotUpserts: Map[String, SourceData] = slots.collect { case (k, Some(sd)) => k -> sd }
+    def slotDeletions: Seq[String]           = slots.collect { case (k, None) => k }.toSeq
   }
 }

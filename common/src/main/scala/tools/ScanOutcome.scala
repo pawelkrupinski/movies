@@ -42,6 +42,13 @@ sealed trait ScanOutcome {
     case Incomplete(cause) => ReadOutcome.Failed(ReadFailure.Thrown(cause))
   }
 
+  /** The rows a collecting scan gathered when it saw everything; an incomplete scan throws, `what` and the read
+   *  failure as its cause, so a caller acting on absence (a sweep deleting) never acts on a partial view. */
+  def rowsOrThrow[A](rows: => A, what: => String): A = this match {
+    case Complete          => rows
+    case Incomplete(cause) => throw new IllegalStateException(what, cause)
+  }
+
   /** One line for a log. */
   def explain: String = this match {
     case Complete          => "complete"
@@ -56,6 +63,14 @@ object ScanOutcome {
 
   /** A store whose scan cannot fail part-way — an in-memory one — answers with this. */
   def complete: ScanOutcome = Complete
+
+  /** A read that is the whole corpus, delivered as one page: `onPage` sees an answer; an absence or a failed read
+   *  is the incomplete scan it is, never an empty page. */
+  def delivered[A](read: ReadOutcome[A])(onPage: A => Unit): ScanOutcome = read match {
+    case ReadOutcome.Answered(rows) => onPage(rows); Complete
+    case ReadOutcome.Failed(cause)  => Incomplete(cause.exception)
+    case absent                     => of(whole = false, s"the corpus read was ${absent.explain}")
+  }
 
   /** For a store that tracks completeness itself: [[Complete]] when `whole`, else
    *  [[Incomplete]] with an exception saying `why`. */

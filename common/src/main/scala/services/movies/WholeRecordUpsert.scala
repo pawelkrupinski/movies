@@ -49,37 +49,37 @@ private[movies] final class WholeRecordUpsert(
     // film", and the decision is where that is pinned. Read here, beside the replace it feeds,
     // so `NoUnguardedReadModifyWriteSpec` sees the pair (and its allowlisted WHY).
     val stored   = Try(Await.result(movies.find(Filters.eq("_id", id)).limit(1).toFuture(), 10.seconds)).map(_.headOption)
-    UpsertGate.of(collidesWithAnother(id, key, e, stored.toOption.flatten)) match {
-      case UpsertGate.Unknown(cause) =>
-        // Not knowing is no answer: writing on would land the slots before a `movies` write the
-        // index may refuse, the strand the pre-check exists to prevent. Reported, so the caller's
-        // next identical scrape retries the whole upsert.
-        RepositoryWrite.unit(MovieRepository.Collection, "upsert", label, writeMetrics, logger)(throw cause)
-      case UpsertGate.Held =>
-        logIdentityHeld(label, e, "")
-        WriteOutcome.IdentityHeld
-      case UpsertGate.Clear =>
-        // Slots first — see `writeSlots`.
-        val slotsWrite  = writeSlots(id, restitch)
-        // What to write, and whether the stored document already equals it — the decision is
-        // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
-        val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite.contains(WriteOutcome.Written), slotsForStorage, stored, stamps.next())
-        val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
-          replaceMovies(id, plan).get match {
-            case UpsertLanding.Held(detail) =>
-              // The pre-check catches every collision its read could see; this remains as defence for the residual
-              // race it cannot. Slots have already landed in that narrow window, the accepted "one delayed row"
-              // trade `writeSlots` makes on this path.
-              logIdentityHeld(label, e, s" ($detail)")
-              WriteOutcome.IdentityHeld
-            case UpsertLanding.Landed => writeScreenings(id, restitch)
-          }
-        }
-        // A failed slots write is reported too, after the movies half has had its go: the embedded
-        // copy kept the film's cinemas, but only a retry lands the rows themselves, and the caller
-        // retries only a write it was told FAILED.
-        WriteOutcome.all(moviesWrite +: slotsWrite.toSeq)
+    val gate = UpsertGate.of(collidesWithAnother(id, key, e, stored.toOption.flatten))
+    if (!gate.isClear) refused(gate, label, e)
+    else {
+      // Slots first — see `writeSlots`.
+      val slotsWrite  = writeSlots(id, restitch)
+      // What to write, and whether the stored document already equals it — the decision is
+      // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
+      val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite.contains(WriteOutcome.Written), slotsForStorage, stored, stamps.next())
+      val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
+        replaceMovies(id, plan).get.fold(
+          // The pre-check catches every collision its read could see; this remains as defence for the residual
+          // race it cannot. Slots have already landed in that narrow window, the accepted "one delayed row"
+          // trade `writeSlots` makes on this path.
+          detail => { logIdentityHeld(label, e, s" ($detail)"); WriteOutcome.IdentityHeld },
+          writeScreenings(id, restitch))
+      }
+      // A failed slots write is reported too, after the movies half has had its go: the embedded
+      // copy kept the film's cinemas, but only a retry lands the rows themselves, and the caller
+      // retries only a write it was told FAILED.
+      WriteOutcome.all(moviesWrite +: slotsWrite.toSeq)
     }
+  }
+
+  /** The upsert the pre-check refused whole, slots included: an unreadable check is reported as the failure it is,
+   *  an identity another document holds is held. */
+  private def refused(gate: UpsertGate, label: String, e: MovieRecord): WriteOutcome = gate match {
+    // Not knowing is no answer: writing on would land the slots before a `movies` write the
+    // index may refuse, the strand the pre-check exists to prevent. Reported, so the caller's
+    // next identical scrape retries the whole upsert.
+    case UpsertGate.Unknown(cause) => RepositoryWrite.unit(MovieRepository.Collection, "upsert", label, writeMetrics, logger)(throw cause)
+    case _                         => logIdentityHeld(label, e, ""); WriteOutcome.IdentityHeld
   }
 
   /** The `movies` replace the upsert's read decided ([[MoviesUpsert.plan]]), unguarded by design: last-writer-wins, as the

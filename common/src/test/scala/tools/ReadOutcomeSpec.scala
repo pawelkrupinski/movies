@@ -86,3 +86,19 @@ class ReadOutcomeSpec extends AnyFlatSpec with Matchers {
     Answered(1).fold(identity, fail("absent evaluated"), fail("failed evaluated")) shouldBe 1
   }
 }
+
+class ReadOutcomeContextSpec extends AnyFlatSpec with Matchers {
+  import ReadOutcome._
+
+  "toOptionOrThrow(what)" should "answer Some for an answer and None for an absence" in {
+    Answered(1).toOptionOrThrow("a row") shouldBe Some(1)
+    ReadOutcome.none("x").toOptionOrThrow("a row") shouldBe None
+  }
+
+  it should "throw the context with the read failure as its cause" in {
+    val cause  = new java.io.IOException("reset")
+    val thrown = the[IllegalStateException] thrownBy Failed(ReadFailure.Thrown(cause)).toOptionOrThrow("a row")
+    thrown.getMessage shouldBe "a row"
+    thrown.getCause shouldBe cause
+  }
+}

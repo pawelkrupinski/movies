@@ -67,13 +67,8 @@ final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) 
 
   /** Replace an EXISTING row with `f` of it; an absent row stays absent. */
   def updateIfPresent(filmId: String, slotKey: String)(f: A => A): Unit =
-    mutate(filmId) { before =>
-      val current = before.getOrElse(FilmRows.empty[A])
-      current.rows.get(slotKey).map(row => stored(filmId, slotKey, f(row))).filterNot(current.rows.get(slotKey).contains) match {
-        case Some(next) => Some(current.put(slotKey, next, clock.instant()))
-        case None       => before
-      }
-    }
+    val now = clock.instant()
+    mutate(filmId)(before => FilmRows.replacedIfPresent(before, slotKey, row => stored(filmId, slotKey, f(row)), now))
 
   def delete(filmId: String, slotKey: String): Unit =
     mutate(filmId)(_.flatMap(current => nonEmpty(FilmRows(current.rows - slotKey, current.stamps - slotKey))))
@@ -150,6 +145,12 @@ object InMemorySlotRows {
     def put(slotKey: String, row: A, at: Instant): FilmRows[A] = FilmRows(rows.updated(slotKey, row), stamps.updated(slotKey, at))
   }
   private[movies] object FilmRows {
+    /** `before` with the row at `slotKey` replaced by `change` of it, stamped `at`, when there is such a row and the
+     *  change is one; `before` itself otherwise — an absent row stays absent, an identical one stays unstamped. */
+    def replacedIfPresent[A](before: Option[FilmRows[A]], slotKey: String, change: A => A, at: Instant): Option[FilmRows[A]] =
+      before.flatMap(current => current.rows.get(slotKey).map(change).filterNot(current.rows.get(slotKey).contains)
+        .map(next => current.put(slotKey, next, at))).orElse(before)
+
     def empty[A]: FilmRows[A] = FilmRows(Map.empty, Map.empty)
   }
 }

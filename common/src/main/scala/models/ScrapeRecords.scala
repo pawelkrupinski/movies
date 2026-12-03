@@ -223,5 +223,12 @@ case class ScrapeAttempt(
     if (error.isDefined) ScrapeOutcome.Failed
     else if (films.isEmpty) ScrapeOutcome.Empty
     else ScrapeOutcome.Ok
+
+  /** What the archive files this attempt as: a listing replaced (it has content), or a barren marker beside the old one. */
+  def filing: Either[SuccessfulScrape, BarrenAttempt] = outcome match {
+    case ScrapeOutcome.Ok => Left(SuccessfulScrape(at, listingComplete, films))
+    case barren           => Right(BarrenAttempt(at, barren, error,
+      noScheduleListed = barren == ScrapeOutcome.Empty && noScheduleListed, sourceKey = sourceKey))
+  }
 }
 

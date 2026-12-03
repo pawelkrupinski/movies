@@ -34,10 +34,12 @@ class EnvConfigAdmin(overrides: EnvOverrideStore, registry: EnvRegistryStore) {
    *  doesn't parse for the knob's numeric type — so the page can't poke a
    *  non-numeric value into an Int/Long knob or flip a credential. */
   def set(key: String, value: String): FlipOutcome =
-    knobKind(key) match {
-      case Some(kind) if validValue(kind, value) => FlipOutcome.of(overrides.set(key, value.trim))
-      case _                                     => FlipOutcome.Rejected
-    }
+    acceptedValue(key, value).fold(FlipOutcome.Rejected)(stored => FlipOutcome.of(overrides.set(key, stored)))
+
+  /** The value to store for `key`: its trimmed `value` when the key is a known, non-secret knob and the value parses
+   *  for the knob's kind; None otherwise. */
+  private def acceptedValue(key: String, value: String): Option[String] =
+    knobKind(key).filter(validValue(_, value)).map(_ => value.trim)
 
   /** Remove an override ("reset to default / env"). Rejected for a secret /
    *  unknown key. Idempotent for a key with no override. */
