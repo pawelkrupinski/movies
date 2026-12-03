@@ -74,6 +74,15 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     sites.filter(_.method.contains("Handed$#plain")) shouldBe empty
   }
 
+  "a site in a task handed to a scheduler" should "say so: `body` in the task, `through` for the call that arms it, empty elsewhere" in {
+    val task = (what: String) => sites.find(_.line == marked(what)).map(_.task)
+    task("executed") shouldBe Some("body")
+    task("anonymous") shouldBe Some("body")
+    task("arming") shouldBe Some("through")
+    task("async") shouldBe Some("")
+    task("port") shouldBe Some("")
+  }
+
   "an eager argument" should "stay charged to its caller" in {
     sites.find(_.line == marked("eager")).map(_.method) shouldBe Some(s"$fixture.Eager$$#at")
   }

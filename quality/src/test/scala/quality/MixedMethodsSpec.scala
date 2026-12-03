@@ -173,9 +173,26 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       read("pong own", "pong"), read("pong calls", "pong", "a.Chains#ping -> a.Chains#pong -> java.time.Clock#instant")) shouldBe Seq(row("ping", 2))
   }
 
-  it should "count a read inside a task handed to an executor, at the method defining it" in {
-    chains(read("tasked own", "tasked"), read("tasked task", "tasked$$anonfun$1")) shouldBe Seq(row("tasked", 2))
+  it should "count a task handed to an executor as a unit of its own: the arming method's reads and the task's are not one chain" in {
+    chains(read("tasked own", "tasked"), read("tasked task", "tasked$$anonfun$1").copy(task = "body")) shouldBe empty
     chains(read("tasked task", "tasked$$anonfun$1")) shouldBe empty
+  }
+
+  it should "count a task's own double read, at the method defining it" in {
+    chains(read("tasked own", "tasked$$anonfun$1").copy(task = "body"), read("tasked task", "tasked$$anonfun$1").copy(task = "body")) shouldBe Seq(row("tasked#task", 2))
+  }
+
+  it should "leave out the reads a call reaches by arming a task: they run later, on the scheduler" in {
+    val armed = "a.Chains#arm -> a.Chains#arm$$anonfun$1 -> java.time.Clock#instant"
+    chains(read("caller own", "caller"), read("caller calls", "caller", armed).copy(task = "through")) shouldBe empty
+    chains(read("caller own", "caller"), read("caller calls", "caller", armed)) shouldBe Seq(row("caller", 2))
+  }
+
+  it should "count one read once however many call lines of its callers reach it (a frame without a site of its own is no read)" in {
+    val ghost = "a.Chains#ghost -> a.Chains#callee -> java.time.Clock#instant"
+    chains(read("callee own", "callee"), read("caller own", "caller", "a.Chains#callee -> java.time.Clock#instant"),
+      read("caller calls", "caller", ghost)) shouldBe empty
+    chains(read("caller own", "caller"), read("callee own", "callee"), read("caller calls", "caller", ghost)) shouldBe Seq(row("caller", 2))
   }
 
   it should "leave out an adapter's own stamp (the adapter does other IO too) but count a clock port's" in {

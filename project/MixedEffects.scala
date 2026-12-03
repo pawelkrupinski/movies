@@ -84,8 +84,16 @@ object MixedEffects {
 
   /** An effect performed at `path:line`, by the class file method `method` (`binary#name`), through `reaches`: the IO
    *  call itself, or `<production method> -> ... -> <IO call>`. */
-  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false) {
-    def row: String = s"$path\t$line\t$method\t$reaches\t$entry\t${if (stamping) "stamping" else ""}"
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false, task: String = "") {
+    def row: String = s"$path\t$line\t$method\t$reaches\t$entry\t${if (stamping) "stamping" else ""}\t$task"
+  }
+
+  /** How a site relates to a TASK handed to a scheduler or executor (a `Runnable` or `Callable` lambda): `body` when its
+   *  own method is a task's, `through` when its path runs into one (the call that arms a task reaches the task's reads, which
+   *  run later, on another thread, as a unit of work of their own), else empty. */
+  def taskOf(method: String, steps: Seq[String], taskBodies: Set[String]): String = {
+    def within(name: String): Boolean = taskBodies.exists(t => name == t || name.startsWith(t + "$$anonfun$"))
+    if (within(method)) "body" else if (steps.exists(within)) "through" else ""
   }
 
   /** The wall-clock reads: an injected clock's calls, `System.currentTimeMillis`, a `java.time` type's `now`. */
@@ -131,6 +139,11 @@ object MixedEffects {
     val methods: Map[String, Map[String, Seq[ClassReferences.Method]]] =
       classes.map { case (n, c) => n -> c.shape.methods.groupBy(_.name) }
     private def parents(c: ClassReferences.Compiled): Seq[String] = (c.shape.superName +: c.shape.interfaces).filter(classes.contains)
+    /** Every task's body (`owner#name`): a lambda built as a `Runnable` or `Callable`, the `run` or `call` of a class implementing one. */
+    val taskBodies: Set[String] = classes.flatMap { case (owner, c) =>
+      c.shape.methods.flatMap(_.tasks).map(t => s"$owner#$t") ++
+        c.shape.interfaces.collect { case "java.lang.Runnable" => s"$owner#run"; case "java.util.concurrent.Callable" => s"$owner#call" }
+    }.toSet
     val supertypes: Map[String, Seq[String]] = classes.map { case (n, c) => n -> parents(c) }
     val subtypes: Map[String, Seq[String]] =
       classes.values.toSeq.flatMap(c => parents(c).map(_ -> c.name)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
@@ -282,7 +295,8 @@ object MixedEffects {
       (call, line) <- m.sites if line > 0
       reaches <- how(c.name, m, call)
           entry = entryOf(reaches, skipped)
-    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entry, stamping = skipped(topOf(entry.takeWhile(_ != '#'))) && reachesOther.contains(entry))
+    } yield Site(s.path, line, s"${c.name}#${m.name}", reaches, entry, stamping = skipped(topOf(entry.takeWhile(_ != '#'))) && reachesOther.contains(entry),
+      task = taskOf(s"${c.name}#${m.name}", reaches.split(" -> ").toSeq.map(_.stripSuffix("()")).init, index.taskBodies))
     // one a line and called method: a pure decision's call on a line is told from an effect's by the names there
     found.groupBy(s => (s.path, s.line, calledName(s.reaches))).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.line, s.reaches))
   }

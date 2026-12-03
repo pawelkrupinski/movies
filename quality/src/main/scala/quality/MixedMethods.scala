@@ -17,7 +17,9 @@ package quality
  * `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, whatever its complexity. A monotonic read (`nanoTime`, a
  * stopwatch) measures a duration and is no such read; two reads on one line count once (a line's shortest path to IO is its site).
  * The unit is the CALL CHAIN ([[clockReads]]): the reads a method makes itself and through every method it calls, a read
- * reached twice counted once, one row at the chain's root. A site records only the shortest path through its call (one
+ * reached twice counted once, one row at the chain's root. A read reached through a frame holding no read of its own is that
+ * method's read, not a second one named by the call. A TASK handed to a scheduler or executor (`Site.task`) is a unit of its own: the call arming
+ * it reaches none of its reads, and its own reads are a chain keyed `<method>#task`. A site records only the shortest path through its call (one
  * implementation of a virtual call, not every override), so a chain's reads can be undercounted, never over.
  *
  * THE REPEATED READ (CLAUDE.md, "Read once": anything stateful fetched twice in one unit of work): the same chain rule over
@@ -33,8 +35,11 @@ object MixedMethods {
    *  it reads or writes: the first adapter method on its path (`a.MongoRepo#find`), else the last production method
    *  before the IO call, else the IO call itself; empty in a file written before the entry column. `stamping`: the entry is an
    *  ADAPTER's method that also performs other IO, so a clock read on its path is the adapter's own per-operation stamp (a
-   *  paced fetch's, a breaker's, a write's `touched` time), not the caller's unit of work reading the time. */
-  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false)
+   *  paced fetch's, a breaker's, a write's `touched` time), not the caller's unit of work reading the time. `task`: `body` when the
+   *  site's method is a lambda built as a `Runnable` or `Callable` (what a scheduler or executor runs), `through` when its path runs
+   *  into one: a task's reads are a unit of work of their own, not the reads of whoever arms it. */
+  final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false,
+                             task: String = "")
 
   /** A mixed method: its key, where it starts, its cyclomatic complexity and the first effect site it holds. */
   final case class Mixed(key: String, path: String, line: Int, cyclomatic: Int, site: Site) {
@@ -43,9 +48,9 @@ object MixedMethods {
 
   /** The effect sites of `sbt effectSites`' output (`path<TAB>line<TAB>method<TAB>how` a line). */
   def sites(lines: Seq[String]): Seq[Site] =
-    lines.filter(_.nonEmpty).map(_.split("\t", 6)).collect {
+    lines.filter(_.nonEmpty).map(_.split("\t", 7)).collect {
       case Array(path, line, method, reaches, rest @ _*) if line.forall(_.isDigit) && line.nonEmpty =>
-        Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""), rest.drop(1).headOption.contains("stamping"))
+        Site(path, line.toInt, method, reaches, rest.headOption.getOrElse(""), rest.drop(1).headOption.contains("stamping"), rest.drop(2).headOption.getOrElse(""))
     }
 
   /** The `mixed-cyclomatic` limit of the design rules table's lines (`limit<TAB>mixed-cyclomatic<TAB><n><TAB>...`). */
@@ -115,7 +120,10 @@ object MixedMethods {
    *  performs other IO too -- a paced fetch, a circuit breaker, a write's `touched` time) is no read of the caller's chain;
    *  a clock PORT (an adapter whose only IO is the clock) is, and the adapter's own methods are measured on their own terms. */
   def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    chainRoots(measured, sites, s => readsClock(s) && !s.stamping, _ => "", s => (s.path, s.line), _.size, byLine = false)
+    chainRoots(measured, sites, s => readsClock(s) && !s.stamping && s.task != "through", _ => "", s => (s.path, s.line), _.size, byLine = false, tasks = true)
+
+  /** A task's own unit of work: its key is the defining method's and this. */
+  private val TaskSuffix = "#task"
 
   /** The method-name prefixes of a READ entry point (a find, a load, a count ...): a call that returns the source's state. */
   private val ReadNames = Seq("find", "get", "read", "load", "fetch", "list", "count", "exists", "lookup", "lines", "is", "has")
@@ -137,22 +145,33 @@ object MixedMethods {
    *  on a line marked `// reread: <why>` ([[rereadLines]]) is left out. */
   def repeatReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
     chainRoots(measured, sites.filterNot(s => allowed((s.path, s.line))), readsSource, _.entry, s => (s.path, s.line, s.entry),
-      leaves => leaves.groupBy(_.source).values.map(_.size).filter(_ >= 2).sum, byLine = true)
+      leaves => leaves.groupBy(_.source).values.map(_.size).filter(_ >= 2).sum, byLine = true, tasks = false)
 
   /** The chain rule: the roots of the call chains whose reads weigh 2 or more, with the weight. A read through a callee with
    *  no site of its own is one per source line when `byLine` (two calls of one port are two fetches), else one per callee. */
   private def chainRoots(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], picked: Site => Boolean, source: Site => String,
-                         perLine: Site => Any, weight: Set[Leaf] => Int, byLine: Boolean): Seq[(String, Int)] = {
+                         perLine: Site => Any, weight: Set[Leaf] => Int, byLine: Boolean, tasks: Boolean): Seq[(String, Int)] = {
     val reads: Seq[(Site, String)] = sites.groupBy(perLine).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(picked).flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
-        .minByOption(_.method.lines).filter(_.method.name != "main").map(m => site -> m.key)
+        .minByOption(_.method.lines).filter(_.method.name != "main").map(m => site -> (if (tasks && site.task == "body") m.key + TaskSuffix else m.key))
     }
-    val holders: Map[String, Set[String]] = reads.groupBy(r => lambdaless(r._1.method)).map { case (method, rs) => method -> rs.map(_._2).toSet }
-    val chains: Map[String, Chain] = reads.groupBy(_._2).map { case (key, rs) =>
-      val steps = rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq }
-      val leaves = steps.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", source(site)) } ++
-        steps.collect { case (site, Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) => Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site)) }
-      key -> Chain(leaves.toSet, steps.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }.flatten.toSet)
+    // a task's body is no callee of its definer: it runs later, as a unit of its own
+    val holders: Map[String, Set[String]] =
+      reads.filterNot(_._2.endsWith(TaskSuffix)).groupBy(r => lambdaless(r._1.method)).map { case (method, rs) => method -> rs.map(_._2).toSet }
+    val steps: Map[String, Seq[(Site, Seq[String])]] =
+      reads.groupBy(_._2).map { case (key, rs) => key -> rs.map { case (site, _) => site -> site.reaches.split(" -> ").map(_.stripSuffix("()")).toSeq } }
+    // a read made on a source line of its own method: one leaf, whoever reaches it
+    val direct: Map[String, Set[Leaf]] =
+      steps.map { case (key, ss) => key -> ss.collect { case (site, Seq(_)) => Leaf(s"$key@${site.line}", source(site)) }.toSet }
+    val chains: Map[String, Chain] = steps.map { case (key, ss) =>
+      // a clock read's path through a method holding reads of its own ends in one of them: that read is the leaf, never a second one named by the call
+      // (a source fetched on two call lines is two fetches, so byLine keeps a leaf a call line)
+      def readThrough(path: Seq[String]): Option[Set[Leaf]] =
+        if (byLine) None else path.init.reverseIterator.map(lambdaless).find(holders.contains).map(holders(_).flatMap(direct))
+      val leaves = direct(key) ++ ss.collect { case (site, path @ Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) =>
+        readThrough(path).getOrElse(Set(Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site))))
+      }.flatten
+      key -> Chain(leaves, ss.collect { case (_, Seq(callee, _*)) if holders.contains(lambdaless(callee)) => holders(lambdaless(callee)) }.flatten.toSet)
     }
     /** The methods a method's chain reaches (itself included) and the reads on them. */
     def reached(root: String): (Set[String], Set[Leaf]) = {

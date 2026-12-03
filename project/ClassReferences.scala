@@ -43,10 +43,11 @@ object ClassReferences {
    *  `branches`: the decisions its body takes (every conditional jump, every switch once) and `size`: its code's bytes --
    *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
    *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
-   *  project/MixedEffects.scala places in the source's methods. `thunks`: the lambda methods its body builds as a
+   *  project/MixedEffects.scala places in the source's methods. `tasks`: the lambda methods its body builds as a `java.lang.Runnable`
+   *  or `java.util.concurrent.Callable` (what a scheduler or executor is handed), by name. `thunks`: the lambda methods its body builds as a
    *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated. */
   final case class Method(name: String, descriptor: String, isPrivate: Boolean, uses: Set[String], calls: Set[String], flags: Int = 0,
-                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil) {
+                          branches: Int = 0, size: Int = 0, sites: Seq[(String, Int)] = Nil, thunks: Seq[String] = Nil, tasks: Seq[String] = Nil) {
     /** The first and last source line its body is on (0 and 0 without a line table). */
     def lines: (Int, Int) = { val on = sites.map(_._2).filter(_ > 0); if (on.isEmpty) (0, 0) else (on.min, on.max) }
   }
@@ -210,7 +211,9 @@ object ClassReferences {
     }
     attributes(code = false)
     val methods: Seq[Method] = read.zip(thunkBootstraps).map { case (m, indys) =>
-      m.copy(thunks = indys.collect { case (bootstrap, descriptor) if descriptor.endsWith(")Lscala/Function0;") && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq)
+      def bodiesOf(returned: String*): Seq[String] =
+        indys.collect { case (bootstrap, descriptor) if returned.exists(r => descriptor.endsWith(s")L$r;")) && bootstrapBodies.contains(bootstrap) => bootstrapBodies(bootstrap) }.distinct.toSeq
+      m.copy(thunks = bodiesOf("scala/Function0"), tasks = bodiesOf("java/lang/Runnable", "java/util/concurrent/Callable"))
     }
     val name: String = className(self)
     val shape = Shape(if (superIndex > 0) className(superIndex) else "", interfaces, (access & 0x0200) != 0, (access & 0x0400) != 0,

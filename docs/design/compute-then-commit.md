@@ -196,6 +196,10 @@ the push unless its commit carries `Design: <why>`.
     injected `Clock`'s `instant` or `millis`, a `java.time` type's `now`, `System.currentTimeMillis`) is a
     `clock-reads <path>:<Owner.method>` row of the same baseline, whatever its complexity, under the same `Design:`
     trailer (`limit clock-reads 1`). A monotonic read (`nanoTime`, a stopwatch) is a duration, not counted.
+    The unit is the call chain, one row at its root; a read counts once however many call lines or frames reach it. A task
+    handed to a scheduler or executor (a `Runnable` or `Callable` lambda, a `run` or `call`) is a unit of its own: the call
+    that arms it reaches none of its reads (they run later, on the scheduler), and the task's own reads are a
+    `<Owner.method>#task` chain charged at its lambda. A scheduler's registration stamp and a tick's body are two units.
   - The same chain rule reads every other source once (the owner, 2026-12-02: "anything stateful fetched twice in a call
     chain without a good reason is a smell"): a call chain reaching one adapter read entry point (`find*`, `get*`, `read*`,
     `load*`, `fetch*`, `list*`, `count*`, `exists*`, ...: the first adapter method on the site's path, or the IO call itself

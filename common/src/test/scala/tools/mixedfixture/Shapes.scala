@@ -90,3 +90,8 @@ object Handed {
   def asynchronous(clock: Clock): java.util.concurrent.CompletableFuture[Instant] =
     java.util.concurrent.CompletableFuture.supplyAsync(() => clock.instant()) // site: async
 }
+
+/** Arming a task reaches the task's reads, which run later and are a unit of work of their own. */
+object Arming {
+  def arm(pool: java.util.concurrent.Executor, clock: Clock): Unit = Handed.executed(pool, clock) // site: arming
+}
