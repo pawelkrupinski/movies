@@ -255,6 +255,65 @@ class RunTest(PushCase):
                       "report).", done.stderr)
 
 
+PYQUALITY_STUBS = {
+    # the report's own tools dir holds the pinned pyright (installed), its --check says the quality ratchet's line
+    "scripts/py-quality-report": '#!/bin/sh\ncase "$1" in\n  --tools-dir) echo "$(dirname "$0")/pyquality-tools" ;;\n'
+                                 '  *) echo "PYRIGHT-OR-RATCHET said ${STUB_PYRIGHT_SAYS:-ok}" >&2; exit "${STUB_PYRIGHT_EXIT:-0}" ;;\nesac\n',
+    "scripts/pyquality-tools/node_modules/pyright/index.js": "// pinned pyright, installed\n",
+    "scripts/design-rules/naming_lint.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
+    "scripts/design-rules/design_check.py": "#!/usr/bin/env python3\nimport os, sys\n"
+                                            "print(os.environ.get('STUB_DESIGN_SAYS', 'ok'), file=sys.stderr)\n"
+                                            "sys.exit(int(os.environ.get('STUB_DESIGN_EXIT', '0')))\n"}
+
+
+class PyqualityTest(PushCase):
+    """pyquality runs EVERY sub-check -- the report (pyright and the quality ratchet), then the design rules -- and says
+    each one's failure; `--check NAME` runs the one check and exits with its verdict (2026-12-03: pyright failing first
+    hid a design-ratchet rise until ci-runner; `pre-push --check pyquality` exited 0 with no output)."""
+
+    def range_of(self) -> str:
+        head = self.change("a Python tool", {**PYQUALITY_STUBS, "pyrightconfig.json": "{}"})
+        return f"{self.base}..{head}"
+
+    def run_pyquality(self, *flags: str, **env: str) -> Done:
+        return self.hook(*flags, env={"PREPUSH_ONLY": "pyquality", "PREPUSH_SKIP": "redgate", **env})
+
+    def test_pyright_failing_does_not_hide_a_design_rise(self):
+        done = self.run_pyquality("--range", self.range_of(), STUB_PYRIGHT_EXIT="1", STUB_PYRIGHT_SAYS="pyright-failed",
+                                  STUB_DESIGN_EXIT="1", STUB_DESIGN_SAYS="distance scripts/ci 0.46 -> 0.47")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("pyright-failed", done.stderr)
+        self.assertIn("distance scripts/ci 0.46 -> 0.47", done.stderr)
+        self.assertIn("pyquality FAILED", done.stderr)
+
+    def test_a_design_rise_alone_fails_the_check(self):
+        done = self.run_pyquality("--range", self.range_of(), STUB_DESIGN_EXIT="1", STUB_DESIGN_SAYS="a design row rose")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("a design row rose", done.stderr)
+
+    def test_both_clear_passes(self):
+        done = self.run_pyquality("--range", self.range_of())
+        self.assertEqual(0, done.code, done.output)
+        self.assertRegex(plain(done.stdout), r"pre-push pyquality ok " + SECONDS)
+
+    def test_check_runs_the_one_check_and_exits_with_its_verdict(self):
+        asked = self.range_of()
+        failing = self.hook("--check", "pyquality", asked, env={
+            "PREPUSH_SKIP": "redgate", "STUB_DESIGN_EXIT": "1", "STUB_DESIGN_SAYS": "a design row rose"})
+        self.assertEqual(1, failing.code, failing.output)
+        self.assertIn("a design row rose", failing.stderr)
+        self.assertIn("pyquality FAILED", failing.stderr)
+        clear = self.hook("--check", "pyquality", asked, env={"PREPUSH_SKIP": "redgate"})
+        self.assertEqual(0, clear.code, clear.output)
+        self.assertRegex(plain(clear.stdout), r"pre-push pyquality ok " + SECONDS)
+
+    def test_an_unknown_option_or_check_is_refused_never_a_silent_pass(self):
+        for args in (("--check", "nosuchcheck"), ("--check",), ("--bogus", "pyquality")):
+            done = self.hook(*args, env={"PREPUSH_SKIP": "redgate"})
+            self.assertEqual(64, done.code, f"{args}: {done.output}")
+            self.assertIn("unknown option", done.stderr)
+
+
 class ScriptTestsTest(PushCase):
     """The scripttests check: how it calls scripts/run-script-tests, natively, under the floor bash and on Linux."""
 

@@ -342,6 +342,8 @@
 # gate before running any check): it judges the gate as a push does, runs EVERY selected check, and says a refusal LAST, as its
 # own line (`dry run: the RED GATE REFUSES this push; checks failed: ...` or `; the checks that ran are clear`), exit nonzero for
 # the refusal or any failed check. A REAL push keeps the gate first and final: refused, no check run, no bypass but PREPUSH_SKIP=redgate.
+# `--check NAME [A..B]` runs the ONE check NAME as `--range` judges it (default range origin/main..HEAD), exit nonzero when it fails; an
+# unknown option or check is refused (64), never a silent pass. Every check's sub-steps all run and report (pyquality: the report AND the design rules).
 # `PREPUSH_RATCHETS_ONLY=1` (with PREPUSH_ONLY=sbt, --checks-only: scripts/land-precheck's `ratchets` step) runs the `sbt` check's
 # coupling / quality / mixed reports and ratchets alone, no test compiles, lint specs or basic set; nothing selected, nothing run.
 set -uo pipefail
@@ -386,7 +388,7 @@ root="$(git rev-parse --show-toplevel)" || exit 1
 # over to that checkout's copy. Once only (PREPUSH_DELEGATED_FROM), and never for the dry runs (--range,
 # --checks-only, --fast-only, --verify-only), which name the file they mean; the plan modes were answered above.
 case "${1:-}" in
-    --range|--checks-only|--fast-only|--verify-only) ;;
+    --range|--checks-only|--fast-only|--verify-only|--check) ;;
     *)
         if [ -z "${PREPUSH_DELEGATED_FROM:-}" ]; then
             hooks_path="$(git config --get core.hooksPath || true)"

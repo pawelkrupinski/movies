@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Union
+from typing import Callable, Dict, Iterable, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Union
 
 from processes import machine
 from pre_push_hook.plan import pre_push_modes as modes
@@ -180,12 +180,14 @@ def quality_tools(c: Check, check: str, report: str, installed: str) -> bool:
 
 def design_rules(c: Check, language: str) -> int:
     """The general design rules over a language (scripts/design-rules: names, fan-out, distance, layers, the lint)."""
-    for tool in ("naming_lint.py", "design_check.py"):
-        code = c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", language, *c.range_args()],
-                     out=STDERR)
-        if code != 0:
-            return code
-    return 0
+    return worst(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", language, *c.range_args()],
+                       out=STDERR) for tool in ("naming_lint.py", "design_check.py"))
+
+
+def worst(codes: Iterable[int]) -> int:
+    """1 when any of `codes` is nonzero, every one of them run: a check's sub-steps all report, never the first failure
+    alone (2026-12-03: pyright failed first and the design-ratchet rise behind it surfaced only on ci-runner)."""
+    return 1 if any([code != 0 for code in codes]) else 0
 
 
 def jsquality(c: Check) -> int:
@@ -193,9 +195,8 @@ def jsquality(c: Check) -> int:
     # scripts/js-quality here left node_modules in every check's tree, for a self-test's `grep -r` to read (#99)
     if not quality_tools(c, "jsquality", "scripts/js-quality-report", "node_modules/.bin/eslint"):
         return 1
-    if c.run(["scripts/js-quality-report", "--check", *c.range_args()], out=STDERR) != 0:
-        return 1
-    return design_rules(c, "js")
+    return worst([c.run(["scripts/js-quality-report", "--check", *c.range_args()], out=STDERR),
+                  design_rules(c, "js")])
 
 
 def pyquality(c: Check) -> int:
@@ -204,9 +205,8 @@ def pyquality(c: Check) -> int:
         return 1
     paths = c.tmp("pyquality-paths")  # strict pyright over the push's own files; the rest keep their rows
     c.repo.files.write_text(paths, c.text("changed") + "\n")
-    if c.run(["scripts/py-quality-report", "--check", "--paths", paths, *c.range_args()], out=STDERR) != 0:
-        return 1
-    return design_rules(c, "py")
+    return worst([c.run(["scripts/py-quality-report", "--check", "--paths", paths, *c.range_args()], out=STDERR),
+                  design_rules(c, "py")])
 
 
 def drift(c: Check) -> int:

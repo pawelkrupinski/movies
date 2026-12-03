@@ -426,6 +426,10 @@ def remote_and_url(args: Sequence[str]) -> List[str]:
 
 def main(hook: str, args: List[str], env: MutableMapping[str, str], stdin: IO[str], out: IO[str],
          err: IO[str]) -> int:
+    taken = pushed.option_mode(args, env, err, running.Processes.names)
+    if taken is None:
+        return 64
+    args = taken
     for name in GIT_VARIABLES:
         env.pop(name, None)
     code, root = machine.output(["git", "rev-parse", "--show-toplevel"], env=env)

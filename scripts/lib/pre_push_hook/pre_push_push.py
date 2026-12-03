@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
-from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import IO, Callable, List, Mapping, MutableMapping, Optional, Sequence, Set, Tuple
 
 from pre_push_hook.plan.pre_push_repo import Repo, Say
 
@@ -44,6 +44,26 @@ def dry_run(args: Sequence[str]) -> Push:
     mode = args[0]
     return Push([args[1]], True, mode != "--range", mode in ("--fast-only", "--verify-only"),
                 mode == "--verify-only", dry_range=mode == "--range")
+
+
+DEFAULT_RANGE = "origin/main..HEAD"
+
+
+def option_mode(args: List[str], env: MutableMapping[str, str], err: IO[str],
+                checks: Sequence[str]) -> Optional[List[str]]:
+    """The arguments a run takes, or None (said on `err`, exit 64) for an option it does not know. Git hands a push a
+    remote and a URL, never an option, so a leading `--x` is the dry runs' (`--range A..B` and kin) or `--check NAME
+    [A..B]`: the one check, as `--range` judges it (PREPUSH_ONLY), default range origin/main..HEAD. An unknown option
+    once fell through to the push read, found no push on an empty stdin, and exited 0 with no output
+    (`pre-push --check pyquality`, 2026-12-03): a check that never ran read as green."""
+    if not args or not args[0].startswith("--") or args[0] in DRY_RUNS:
+        return args
+    if args[0] == "--check" and len(args) >= 2 and args[1] in checks:
+        env["PREPUSH_ONLY"] = args[1]
+        return ["--range", args[2] if len(args) > 2 else DEFAULT_RANGE]
+    err.write(f"pre-push: unknown option {' '.join(args[:2])}\nusage: pre-push [--range A..B | --checks-only A..B | "
+              f"--check NAME [A..B]]  (NAME one of: {' '.join(checks)})\n")
+    return None
 
 
 def base_for(repo: Repo, say: Say, local: str, remote: str) -> str:
