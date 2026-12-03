@@ -41,4 +41,24 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
     resumed.live shouldBe Seq(Departed(listing(1), now))
     resumed.rewrite shouldBe true
   }
+
+  "the departures of a drain" should "be the billed listings leaving, with their facts as last held and the drain's time" in {
+    val held   = Map(listing(1).key -> listing(1))
+    val found  = ListingRetainer.departures(Seq(listing(1).key), Seq(listing(3)), Set(listing(3).key), Nil, _ => false, held.get, now)
+    found shouldBe ListingRetainer.Departures(Map(listing(1).key -> Departed(listing(1), now)), Set.empty)
+  }
+
+  it should "not depart a listing held as kept, billed again, or unknown to the model" in {
+    val held = Map(listing(1).key -> listing(1), listing(2).key -> listing(2))
+    val found = ListingRetainer.departures(Seq(listing(1).key, listing(2).key, listing(9).key), Seq(listing(2)), Set(listing(2).key), Nil,
+      _ == listing(1).key, held.get, now)
+    found.left shouldBe Map.empty
+  }
+
+  "the departed listings" should "age past the window and be written only when a departure moved" in {
+    val departed = Seq(listing(1).key -> Departed(listing(1), daysAgo(2)), listing(2).key -> Departed(listing(2), daysAgo(9)))
+    ListingRetainer.aged(departed, now, window) shouldBe Seq(listing(2).key)
+    ListingRetainer.departureWrite(Map.empty, Set.empty, Nil) shouldBe None
+    ListingRetainer.departureWrite(Map.empty, Set(listing(1).key), Seq(listing(2).key)) shouldBe Some((Nil, Set(listing(1).key, listing(2).key)))
+  }
 }

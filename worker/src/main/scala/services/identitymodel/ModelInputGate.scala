@@ -1,6 +1,7 @@
 package services.identitymodel
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
@@ -37,11 +38,11 @@ final class ModelInputGate(
    *  ready the answers', and what the model reads meanwhile `store`'s. */
   private val pending = new ConcurrentHashMap[ListingKey, Held]()
   /** The stand-ins of listings promoted since the last drain: let go by the next. */
-  private val releasedStandIns = mutable.ArrayBuffer.empty[ListingKey]
+  private val releasedStandIns = new AtomicReference(Vector.empty[ListingKey])
   /** The keys whose last write to `store` failed -- a hold's row or a release -- written again by the next [[persist]],
    *  from what the gate holds then. A row is otherwise written only as its hold moves, so one lost write was lost for good
    *  and a restart took the unready version in. */
-  private val unwritten = mutable.Set.empty[ListingKey]
+  private val unwritten = new AtomicReference(Set.empty[ListingKey])
 
   /** Every held listing's newest version: what the gate's next pass reads the readiness of. */
   def heldVersions: Seq[Listing] = pending.values.asScala.iterator.map(_.newest).toSeq
@@ -50,7 +51,7 @@ final class ModelInputGate(
   /** Each held listing's stand-in (its version under the key its venue billed it by before): kept until it is taken in. */
   def standing: Set[ListingKey] = pending.values.asScala.iterator.flatMap(_.standIn).toSet
   /** The stand-ins of the listings promoted since the last call, the record of them cleared. */
-  def takeReleasedStandIns(): Seq[ListingKey] = { val taken = releasedStandIns.toSeq; releasedStandIns.clear(); taken }
+  def takeReleasedStandIns(): Seq[ListingKey] = releasedStandIns.getAndSet(Vector.empty)
 
   /** The gate over a drain's scrapes: each listing billed otherwise than the model holds it -- new, its facts moved, or only
    *  what the stages after the model read (a poster, names, words, days: [[ModelInputGate.billedAlike]]) -- is
@@ -59,13 +60,11 @@ final class ModelInputGate(
    *  listing whose answers came is promoted. Returns the scraped listings the model takes in, and the promoted ones. */
   def admit(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])], now: Long): (Seq[Listing], Seq[Listing]) = {
     val billed   = scraped.iterator.flatMap(_._2.iterator.map(_.key)).toSet
-    val gone     = scraped.flatMap { case (venue, listings) =>
-      val keys = listings.iterator.map(_.key).toSet
-      pending.values.asScala.collect { case h if h.venue == venue && !keys(h.newest.key) => h.newest.key } }
+    val gone     = Holding.gone(pending.values.asScala.toSeq, scraped)
     val written  = mutable.ArrayBuffer.empty[PendingListingStore.Pending]
     val released = mutable.ArrayBuffer.empty[ListingKey] ++= gone
     gone.foreach(pending.remove)
-    val taken = scraped.flatMap { case (venue, listings) => listings.filter(takenIn(engine, venue, _, billed, now, written, released)) }
+    val taken = scraped.flatMap { (venue, listings) => listings.filter(takenIn(engine, venue, _, billed, now, written, released)) }
     val promoted = promote(billed, now)
     released ++= promoted.map(_.key)
     persist(written.toSeq, released.toSeq)
@@ -79,26 +78,32 @@ final class ModelInputGate(
   private def takenIn(engine: IncrementalResolver, venue: String, listing: Listing, billed: ListingKey => Boolean, now: Long,
                       written: mutable.ArrayBuffer[PendingListingStore.Pending], released: mutable.ArrayBuffer[ListingKey]): Boolean = {
     val prior = engine.held(listing.key).orElse(standInFor(engine, venue, listing, billed))
-    val waits = if (prior.exists(ModelInputGate.billedAlike(_, listing))) Set.empty[Question] else readiness.awaiting(listing)
-    if (waits.isEmpty) { if (pending.remove(listing.key) != null) released += listing.key; true }
+    val waits = awaitingOf(prior, listing)
+    if (waits.isEmpty) { release(listing.key, released); true }
     else { hold(venue, listing, prior, waits, now, written); false }
   }
 
-  /** `listing` held on `waits`, the model reading `prior` (or the version it was held over before) meanwhile: its
-   *  questions asked -- only those its answers led to, when held so already -- and its row `written` when what the model
-   *  reads moved. */
+  /** The questions `listing` waits on: none when billed as the model holds it (`prior`). */
+  private def awaitingOf(prior: Option[Listing], listing: Listing): Set[Question] =
+    if (prior.exists(ModelInputGate.billedAlike(_, listing))) Set.empty else readiness.awaiting(listing)
+
+  /** The questions `listing` waits on, none once it is `late`: taken in whatever it still waits on. */
+  private def awaitingUnless(late: Boolean, listing: Listing): Set[Question] =
+    if (late) Set.empty else readiness.awaiting(listing)
+
+  /** `key`'s hold, if any, let go: its row `released`. */
+  private def release(key: ListingKey, released: mutable.ArrayBuffer[ListingKey]): Unit =
+    Option(pending.remove(key)).foreach(_ => released += key)
+
+  /** `listing` held on `waits`, the model reading `prior` (or the version it was held over before) meanwhile ([[Holding.hold]]):
+   *  its questions asked and its row `written` when what the model reads moved. */
   private def hold(venue: String, listing: Listing, prior: Option[Listing], waits: Set[Question], now: Long,
                    written: mutable.ArrayBuffer[PendingListingStore.Pending]): Unit = {
-    val was  = Option(pending.get(listing.key))
-    val held = Held(venue, listing, was.flatMap(_.ready).orElse(prior), waits, was.fold(now)(_.since))
-    pending.put(listing.key, held)
-    if (was.exists(w => ModelInputGate.billedAlike(w.newest, listing))) askLedTo(was.get, waits)
-    else {
-      readiness.ask(listing, waits)
-      logger.info(s"identity model: held ${ModelInputGate.described(listing.key)} on ${waits.size} question(s) of its own " +
-        s"(${waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}); the model ${if (prior.isDefined) "keeps the version it holds" else "holds no version of it"}")
-    }
-    if (!was.exists(w => w.ready == held.ready)) written += PendingListingStore.Pending(listing.key, held.ready, held.since)
+    val step = Holding.hold(Option(pending.get(listing.key)), venue, listing, prior, waits, now)
+    pending.put(listing.key, step.held)
+    step.ask.foreach(readiness.ask(_, _))
+    step.log.foreach(logger.info(_))
+    written ++= step.row
   }
 
   /** The billed listings `present` as the gate lets the model take them up: each the store holds pending is read afresh --
@@ -107,46 +112,39 @@ final class ModelInputGate(
    *  listing is billed no more released. Idempotent: whether a version is ready is never stored, so a take-up after one
    *  that stopped mid-way reads the same. An unread store holds nothing back: no read is a reason to keep a version out. */
   def resume(present: Seq[Listing], now: Long): Seq[Listing] = {
-    pending.clear(); releasedStandIns.clear(); unwritten.clear()
-    val rows = scala.util.Try(store.read()).fold(
-      failed => { logger.warn(s"identity model: the held listings could not be read -- none held: $failed"); Nil }, identity)
-    val taken =
-      if (rows.isEmpty) present
-      else {
-        val byKey    = rows.iterator.map(r => r.key -> r).toMap
-        val billed   = present.iterator.map(_.key).toSet
-        val released = mutable.ArrayBuffer.empty[ListingKey] ++= rows.iterator.map(_.key).filterNot(billed)
-        val bootPromoted = mutable.ArrayBuffer.empty[Double]
-        val resumed = present.flatMap(listing => byKey.get(listing.key).fold(Option(listing))(resumedOf(listing, _, released, bootPromoted, now)))
-        persist(Nil, released.toSeq)
-        if (bootPromoted.nonEmpty) metrics.promoted(bootPromoted.toSeq, atBoot = true)
-        logResumed(released.size, now)
-        resumed
-      }
+    pending.clear(); releasedStandIns.set(Vector.empty); unwritten.set(Set.empty)
+    val rows     = readRows()
+    val byKey    = rows.iterator.map(r => r.key -> r).toMap
+    val steps    = present.map(listing => byKey.get(listing.key).fold(Holding.Resumed.untouched(listing))(resumedOf(listing, _, now)))
+    val released = Holding.unbilled(rows, present.iterator.map(_.key).toSet) ++ steps.flatMap(_.released)
+    val bootPromoted = steps.flatMap(_.bootPromoted)
+    steps.flatMap(_.bounded).foreach(held => metrics.bounded(Seq(held)))
+    persist(Nil, released)
+    if (bootPromoted.nonEmpty) metrics.promoted(bootPromoted, atBoot = true)
+    logResumed(rows.nonEmpty, released.size, now)
     report(now)
-    taken
+    steps.flatMap(_.listing)
   }
 
-  /** `listing`, held pending in `row` when the worker stopped, as the take-up reads it: taken in when ready or held past
-   *  the bound (its row `released`, how long it waited counted), else held again with its questions asked, the model
-   *  reading its last ready version. */
-  private def resumedOf(listing: Listing, row: PendingListingStore.Pending, released: mutable.ArrayBuffer[ListingKey],
-                        bootPromoted: mutable.ArrayBuffer[Double], now: Long): Option[Listing] = {
-    val overdue = now - row.since >= maxHold.toMillis
-    val waits   = if (overdue) Set.empty[Question] else readiness.awaiting(listing)
-    val held    = (now - row.since).max(0L) / 1000.0
-    if (overdue) metrics.bounded(Seq(held))
-    if (waits.isEmpty) { released += listing.key; if (!overdue) bootPromoted += held; Some(listing) }
-    else {
-      pending.put(listing.key, Held(listing.venue, listing, row.ready, waits, row.since))
-      readiness.ask(listing, waits)
-      row.ready
-    }
+  /** The held listings the store holds, none when it could not be read. */
+  private def readRows(): Seq[PendingListingStore.Pending] =
+    scala.util.Try(store.read()).fold(
+      failed => { logger.warn(s"identity model: the held listings could not be read -- none held: $failed"); Nil }, identity)
+
+  /** `listing`, held pending in `row` when the worker stopped, as the take-up reads it ([[Holding.resumed]]): held again
+   *  with its questions asked when it still waits. */
+  private def resumedOf(listing: Listing, row: PendingListingStore.Pending, now: Long): Holding.Resumed = {
+    val late  = Holding.overdue(row.since, now, maxHold)
+    val waits = awaitingUnless(late, listing)
+    val step  = Holding.resumed(listing, row, waits, late, now)
+    step.hold.foreach { held => pending.put(listing.key, held); readiness.ask(listing, waits) }
+    step
   }
 
-  /** The take-up's line: the listings held again on their questions, the oldest twenty named, and how many released. */
-  private def logResumed(released: Int, now: Long): Unit =
-    logger.info(s"identity model: ${pending.size} listing(s) held on their questions resumed, $released released" +
+  /** The take-up's line, when any row was read: the listings held again on their questions, the oldest twenty named, and
+   *  how many released. */
+  private def logResumed(anyRows: Boolean, released: Int, now: Long): Unit =
+    if (anyRows) logger.info(s"identity model: ${pending.size} listing(s) held on their questions resumed, $released released" +
       pending.values.asScala.toSeq.sortBy(_.since).take(20).map(h => s"; ${ModelInputGate.described(h.newest.key)} " +
         s"held ${(now - h.since) / 60000} min on ${h.waits.toSeq.flatMap(_.id).sorted.take(3).mkString(", ")}" +
         (if (h.ready.isEmpty) " (no version taken in)" else "")).mkString)
@@ -163,41 +161,38 @@ final class ModelInputGate(
    *  told to the metrics. One still waiting has its failed questions asked again once their backoff ended
    *  ([[ListingReadiness.retry]]). */
   private def promote(skip: ListingKey => Boolean, now: Long): Seq[Listing] = {
-    val taken = pending.values.asScala.toSeq.filterNot(h => skip(h.newest.key)).sortBy(h => ListingKey.serialised(h.newest.key))
-      .flatMap(promoted(_, now))
-    val (bounded, inTime) = taken.partition(_.late)
-    if (inTime.nonEmpty) metrics.promoted(inTime.map(_.heldSeconds), atBoot = false)
-    if (bounded.nonEmpty) { metrics.bounded(bounded.map(_.heldSeconds)); logger.warn(s"identity model: ${bounded.size} held listing(s) taken in past the ${maxHold.toMinutes} min bound") }
+    val taken = Holding.candidates(pending.values.asScala.toSeq, skip).flatMap(promoted(_, now))
+    val told  = Holding.reported(taken)
+    Option.when(told.inTime.nonEmpty)(told.inTime).foreach(metrics.promoted(_, atBoot = false))
+    Option.when(told.bounded.nonEmpty)(told.bounded).foreach(boundedTold)
     taken.map(_.listing)
   }
-  /** `held` taken in when its questions were all attempted or it is [[overdue]] -- its stand-in released -- else
-   *  [[stillHeld]]. */
-  private def promoted(held: Held, now: Long): Option[ModelInputGate.Promoted] = {
-    val late  = overdue(held, now)
-    val waits = if (late) Set.empty[Question] else readiness.awaiting(held.newest)
-    val heldSeconds = (now - held.since) / 1000.0
-    if (waits.nonEmpty) { stillHeld(held, waits); None }
-    else {
-      pending.remove(held.newest.key); releasedStandIns ++= held.standIn
-      Some(ModelInputGate.Promoted(held.newest, late, heldSeconds))
+
+  /** Held listings taken in past the bound: counted and warned of. */
+  private def boundedTold(heldSeconds: Seq[Double]): Unit = {
+    metrics.bounded(heldSeconds)
+    logger.warn(s"identity model: ${heldSeconds.size} held listing(s) taken in past the ${maxHold.toMinutes} min bound")
+  }
+
+  /** `held` taken in when its questions were all attempted or it is overdue -- its stand-in released -- else
+   *  [[stillHeld]] ([[Holding.promotion]]). */
+  private def promoted(held: Held, now: Long): Option[Holding.Promoted] = {
+    val late     = Holding.overdue(held.since, now, maxHold)
+    val decision = Holding.promotion(held, awaitingUnless(late, held.newest), late, now)
+    decision match {
+      case waiting: Holding.Waiting => stillHeld(waiting); None
+      case taken: Holding.TakenIn   => pending.remove(held.newest.key); releasedStandIns.updateAndGet(_ ++ taken.standIn); Some(taken.promoted)
     }
   }
-  /** `held`, still waiting on `waits`: the questions its answers led to asked ([[askLedTo]]) and its hold moved to them,
-   *  and its failed questions asked again -- a failed poster holds the listing (QuestionMemory.admits): asked again here
-   *  once its backoff ends. */
-  private def stillHeld(held: Held, waits: Set[Question]): Unit = {
-    if (waits != held.waits) { askLedTo(held, waits); pending.put(held.newest.key, held.copy(waits = waits)) }
-    readiness.retry(held.newest, waits)
+  /** A held listing still waiting: the questions its answers led to asked ([[Holding.Waiting.led]]) and its hold moved to
+   *  them, and its failed questions asked again -- a failed poster holds the listing (QuestionMemory.admits): asked again here
+   *  once its backoff ends. Left to the agreement's queue, the led ones were answered only after the bound had taken the
+   *  listing in (DE, US, image 5ec9cf7, 2026-11-06). */
+  private def stillHeld(waiting: Holding.Waiting): Unit = {
+    waiting.led.foreach(readiness.ask(waiting.held.newest, _))
+    waiting.moved.foreach(moved => pending.put(moved.newest.key, moved))
+    readiness.retry(waiting.held.newest, waiting.waits)
   }
-  /** The questions `held`'s listing waits on now that it did not when last asked -- those its answers led to (a title's
-   *  search names films whose records it then waits on) -- asked ahead as its first ones were. Left to the agreement's
-   *  queue, they were answered only after the bound had taken the listing in (DE, US, image 5ec9cf7, 2026-11-06). */
-  private def askLedTo(held: Held, waits: Set[Question]): Unit = {
-    val led = waits -- held.waits
-    if (led.nonEmpty) readiness.ask(held.newest, led)
-  }
-  /** Held past [[maxHold]] at `now`: taken in whatever it still waits on. */
-  private def overdue(held: Held, now: Long): Boolean = now - held.since >= maxHold.toMillis
 
   /** How many listings the gate holds and how long the oldest has waited at `now`. */
   private def report(now: Long): Unit = {
@@ -208,17 +203,18 @@ final class ModelInputGate(
   /** A write of the held listings, with every key whose last write failed written again as the gate holds it now (its row,
    *  or its release): one that fails is logged, never the drain's failure, and its keys are written again by the next. */
   private def persist(written: Seq[PendingListingStore.Pending], released: Seq[ListingKey]): Unit = {
-    val fresh   = written.iterator.map(_.key).toSet ++ released
-    val retried = unwritten.iterator.filterNot(fresh).toSeq
-    val rows    = written ++ retried.flatMap(key => Option(pending.get(key)).map(h => PendingListingStore.Pending(key, h.ready, h.since)))
-    val gone    = released ++ retried.filterNot(pending.containsKey)
-    if (rows.nonEmpty || gone.nonEmpty)
-      try { store.update(rows, gone); unwritten.clear() }
-      catch { case NonFatal(e) =>
-        unwritten ++= rows.iterator.map(_.key) ++= gone
-        logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e")
-      }
+    val write   = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
+    val outcome = Option.when(!write.isEmpty)(attempt(write))
+    unwritten.updateAndGet(Holding.unwrittenAfter(_, write, outcome))
   }
+
+  /** `write` sent to the store: whether it went through; a failure is logged, never the drain's. */
+  private def attempt(write: Holding.Write): Boolean =
+    try { store.update(write.rows, write.gone); true }
+    catch { case NonFatal(e) =>
+      logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e")
+      false
+    }
 }
 
 object ModelInputGate {
@@ -254,9 +250,6 @@ object ModelInputGate {
    *  The one bound of a take held on its answers: the agreement stage's previous take standing while a refreshed answer's
    *  questions are checked has it too ([[agreement.AgreementStage.HoldAtMost]]). */
   val MaxHold: java.time.Duration = agreement.AgreementStage.HoldAtMost
-
-  /** A held listing taken in: its newest version, whether past the bound (`late`), and how long it was held. */
-  private final case class Promoted(listing: Listing, late: Boolean, heldSeconds: Double)
 
   /** A listing whose newest version (`newest`, billed at `venue`) the gate holds on `waits` since `since`; the model reads
    *  `ready` meanwhile -- none for a listing new to it. */

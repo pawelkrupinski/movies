@@ -143,16 +143,15 @@ final class IdentityModelService(
   /** A drain at the next event's debounce, or at `at` (a deadline) when that is sooner than any drain already due. */
   private def scheduleWake(at: Option[java.time.Instant], now: Long): Unit = waking(wakeAfter(at, now))
 
-  /** Inside `waking`: the drain due for an event at `now` (or the deadline `at`), scheduled when sooner than any due. */
+  /** Inside `waking`: the drain due for an event at `now` (or the deadline `at`), scheduled when sooner than any due
+   *  ([[IdentityModelService.wakePlan]]). */
   private def wakeAfter(at: Option[java.time.Instant], now: Long): Unit = {
-    val due = at.fold {
-      if (wakeDue.isEmpty) burstSince = now
-      math.min(now + IdentityModelService.Quiet.min(settle).toMillis, burstSince + settle.toMillis)
-    }(_.toEpochMilli)
-    if (wakeDue.forall { case (_, dueAt) => at.isEmpty || due < dueAt }) {
+    val plan = IdentityModelService.wakePlan(at, now, wakeDue.map(_._2), burstSince, settle)
+    burstSince = plan.burstSince
+    if (plan.replace) {
       wakeDue.foreach(_._1.cancel(false))
       val run: Runnable = () => { waking { wakeDue = scala.None }; drainAndReschedule() }
-      wakeDue = scala.util.Try(scheduler.schedule(run, math.max(0L, due - now), TimeUnit.MILLISECONDS)).toOption.map(_ -> due)
+      wakeDue = scala.util.Try(scheduler.schedule(run, math.max(0L, plan.due - now), TimeUnit.MILLISECONDS)).toOption.map(_ -> plan.due)
     }
   }
 
@@ -164,10 +163,13 @@ final class IdentityModelService(
     // A take-up is tried here only if none was yet; one that failed is retried by [[tick]] alone, on its
     // backoff — never again at once, which held the model's thread for a second full take-up
     // (117–259 s on US) per refused projection, with nothing to drain meanwhile.
-    if (model.isEmpty && retryAt.isEmpty) tryTakeUp(now)
+    if (firstTakeUpDue) tryTakeUp(now)
     catchUp(now)
     model.map(snapshotOf)
   }
+
+  /** No take-up was tried yet, nor one failed and waits on its backoff. */
+  private def firstTakeUpDue: Boolean = model.isEmpty && retryAt.isEmpty
 
   /** Each listing's family, the model brought up to now as [[current]] brings it — which a snapshot's resolution does
    *  not carry. `None` as [[current]]'s. */
@@ -235,12 +237,15 @@ final class IdentityModelService(
 
   /** [[tick]] at `now`, the instant its unit of work began: the retry's due check, the take-up and the drain. */
   private def tickAt(now: java.time.Instant): Unit = {
-    if (model.isEmpty && retryAt.exists(at => !now.isBefore(at))) tryTakeUp(now.toEpochMilli)
+    if (retryDue(now)) tryTakeUp(now.toEpochMilli)
     safely("drain", now.toEpochMilli)(drainAt(now.toEpochMilli))
   }
 
-  private def tryTakeUp(now: Long): Unit =
-    try takeUpAt(now) catch { case NonFatal(e) => logger.error(s"identity model: take-up failed: $e", e); takeUpFailed(now) }
+  /** A failed take-up's backoff has passed at `now`. */
+  private def retryDue(now: java.time.Instant): Boolean = model.isEmpty && retryAt.exists(at => !now.isBefore(at))
+
+  private def tryTakeUp(now: Long, failed: String = "take-up failed"): Unit =
+    try takeUpAt(now) catch { case NonFatal(e) => logger.error(s"identity model: $failed: $e", e); takeUpFailed(now) }
 
   private def takeUpFailed(now: Long): Unit = {
     metrics.takeUpFailed()
@@ -255,38 +260,45 @@ final class IdentityModelService(
 
   /** [[drain]] at `now`, the instant its unit of work began: the gate, the departures and the history are judged by it. */
   private def drainAt(now: Long): Option[ModelBatch] = model.flatMap { engine =>
-    // A settle that fails (a venue page's read timing out) has touched no engine state and leaves its pages
-    // noted for the next one (`VenuePageIndex.settle`): this drain goes on without them. Thrown on, it reached
-    // `safely`, which rebuilt the whole model from its store — minutes on US — over one read.
+    settlePages()
+    val scraped = venues.keySet.asScala.toSeq.flatMap(venue => Option(venues.remove(venue)).map(venue -> _))
+    val changes = observations.keySet.asScala.toSeq.flatMap(key => Option(observations.remove(key)).map(key -> _)).toMap
+    admit(engine, scraped)
+    val (gated, promoted) = inputGate.admit(engine, scraped, now)
+    Option.when(IdentityModelService.worthResolving(scraped.size, changes.size, promoted.size))(
+      resolveBatch(engine, scraped, changes, gated ++ promoted, now))
+  }
+
+  /** The batch a drain resolves: the listings `scrapedSeen` the model takes in and those it lets go, and the changed observations. */
+  private def resolveBatch(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])],
+                           changes: Map[String, ObservationReads.Change], scrapedSeen: Seq[Listing], now: Long): ModelBatch = {
+    val started = tools.Stopwatch.start()
+    val before  = engine.familiesResolved
+    // a held listing's stand-in (its version under the key its venue billed it by before) stays until it is taken in
+    val standing = inputGate.standing
+    val leaving  = IdentityModelService.leaving(scraped, engine.heldAt, standing, inputGate.takeReleasedStandIns())
+    // a listing leaving loses its showings, its facts kept while a present listing of the country bills its title -- read
+    // afresh from every listing that left on each drain; one back replaces what was kept of it (ListingRetention)
+    val (seen, gone) = retention.retaining(engine, scrapedSeen, leaving, now)
+    kept(engine, seen, gone, now)
+    engine.batch(seen, gone, reads.changedBy(changes, engine.holdsOpen))
+    val batch = ModelBatch(scraped.size, changes.size, engine.familiesResolved - before, engine.familyCount, started.seconds,
+      engine.sizes, batchReads())
+    metrics.batch(batch)
+    retention.report(engine)
+    batched(batch)
+    batch
+  }
+
+  /** Settle the announced pages before a drain. A settle that fails (a venue page's read timing out) has touched no engine
+   *  state and leaves its pages noted for the next one (`VenuePageIndex.settle`): this drain goes on without them. Thrown on,
+   *  it reached `safely`, which rebuilt the whole model from its store -- minutes on US -- over one read. */
+  private def settlePages(): Unit = {
     settleFailed.set(false)
     try beforeDrain()
     catch { case NonFatal(e) =>
       settleFailed.set(true)
       logger.warn(s"identity model: settling announced pages failed — retried at the next drain: $e", e)
-    }
-    val scraped = venues.keySet.asScala.toSeq.flatMap(venue => Option(venues.remove(venue)).map(venue -> _))
-    val changes = observations.keySet.asScala.toSeq.flatMap(key => Option(observations.remove(key)).map(key -> _)).toMap
-    admit(engine, scraped)
-    val (gated, promoted) = inputGate.admit(engine, scraped, now)
-    Option.when(scraped.nonEmpty || changes.nonEmpty || promoted.nonEmpty) {
-      val started = tools.Stopwatch.start()
-      val before  = engine.familiesResolved
-      val scrapedSeen = gated ++ promoted
-      // a held listing's stand-in (its version under the key its venue billed it by before) stays until it is taken in
-      val standing    = inputGate.standing
-      val leaving     = scraped.flatMap { case (venue, now) => engine.heldAt(venue) -- now.map(_.key) -- standing } ++
-        inputGate.takeReleasedStandIns().filterNot(standing)
-      // a listing leaving loses its showings, its facts kept while a present listing of the country bills its title -- read
-      // afresh from every listing that left on each drain; one back replaces what was kept of it (ListingRetention)
-      val (seen, gone) = retention.retaining(engine, scrapedSeen, leaving, now)
-      kept(engine, seen, gone, now)
-      engine.batch(seen, gone, reads.changedBy(changes, engine.holdsOpen))
-      val batch = ModelBatch(scraped.size, changes.size, engine.familiesResolved - before, engine.familyCount, started.seconds,
-        engine.sizes, batchReads())
-      metrics.batch(batch)
-      retention.report(engine)
-      batched(batch)
-      batch
     }
   }
 
@@ -301,8 +313,9 @@ final class IdentityModelService(
    *  is the input gate's ([[gate]]): held while the read was never attempted, then taken in -- decided Pending on the
    *  page while it stays unread (step 6, the owner 2026-10-31). */
   private def admit(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])]): Unit =
-    scraped.foreach { case (venue, listings) =>
-      listings.filter(l => !engine.heldAt(venue).contains(l.key) && pageWait.awaiting(l)).foreach(pageWait.request)
+    scraped.foreach { (venue, listings) =>
+      val heldHere = engine.heldAt(venue)
+      listings.filterNot(l => heldHere.contains(l.key)).filter(pageWait.awaiting).foreach(pageWait.request)
     }
 
   /** Take up the model the store kept, over the archive's listings; what queued meanwhile follows. */
@@ -338,11 +351,32 @@ final class IdentityModelService(
     catch { case NonFatal(e) =>
       logger.error(s"identity model: $what failed — rebuilding from its store: $e", e)
       metrics.rebuilt()
-      try takeUpAt(now) catch { case NonFatal(again) => logger.error(s"identity model: rebuild failed: $again", again); takeUpFailed(now) }
+      tryTakeUp(now, "rebuild failed")
     }
 }
 
 object IdentityModelService {
+  /** The drain a wake asks for: the burst's start (`burstSince`), when the drain is `due`, and whether it `replace`s the
+   *  one already due (none due, or this one sooner -- a deadline never moves one later). */
+  final case class WakePlan(burstSince: Long, due: Long, replace: Boolean)
+
+  /** An event at `now` (or the deadline `at`), with a drain due at `dueAt` already and the burst started `burstSince`: a
+   *  drain `Quiet` after the event, never more than `settle` after the burst's first. */
+  def wakePlan(at: Option[java.time.Instant], now: Long, dueAt: Option[Long], burstSince: Long, settle: FiniteDuration): WakePlan = {
+    val started = if (at.isEmpty && dueAt.isEmpty) now else burstSince
+    val due     = at.fold(math.min(now + Quiet.min(settle).toMillis, started + settle.toMillis))(_.toEpochMilli)
+    WakePlan(started, due, dueAt.forall(already => at.isEmpty || due < already))
+  }
+
+  /** Whether a drain of `venues` scrapes, `changes` observations and `promoted` held listings moved anything to resolve. */
+  def worthResolving(venues: Int, changes: Int, promoted: Int): Boolean = venues > 0 || changes > 0 || promoted > 0
+
+  /** The keys a drain lets go: each venue's held keys its scrape no longer bills but a held listing stands in for not, and the
+   *  stand-ins released since, still `standing` ones aside. */
+  def leaving(scraped: Seq[(String, Seq[Listing])], heldAt: String => Set[models.ListingKey], standing: Set[models.ListingKey],
+              releasedStandIns: Seq[models.ListingKey]): Seq[models.ListingKey] =
+    scraped.flatMap((venue, listings) => heldAt(venue) -- listings.map(_.key) -- standing) ++ releasedStandIns.filterNot(standing)
+
   /** What is shown of a listing new to the model while its version is held: on its own, Pending on its questions (the
    *  main session's first choice (a), 2026-11-06), or nothing until it is taken in (b). The one place to switch. */
   enum NewWhilePending {
