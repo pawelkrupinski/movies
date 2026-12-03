@@ -49,10 +49,10 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     buddy.filmUrl.value shouldBe "https://rotherham.arccinema.co.uk/event/116680"
   }
 
-  it should "tag the formats Arc prints as icons and leave its programme strands out" in {
+  it should "tag the formats Arc prints as icons and leave its brands and programme strands out" in {
     rotherham.flatMap(_.showtimes).flatMap(_.format).distinct should contain("3D")
     blackpool.flatMap(_.showtimes).flatMap(_.format).distinct should contain("IMAX")
-    all(blackpool.flatMap(_.showtimes).flatMap(_.format)) should (be("3D") or be("IMAX") or be("Hypersense") or be("Relaxed"))
+    all(blackpool.flatMap(_.showtimes).flatMap(_.format)) should (be("3D") or be("IMAX"))
   }
 
   "the panels layout (Movie House)" should "map each panel to its day through the tab's value and tell a card's desktop and mobile copies once" in {

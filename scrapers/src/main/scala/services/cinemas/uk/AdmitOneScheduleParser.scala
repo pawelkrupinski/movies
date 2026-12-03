@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{DayOfWeek, LocalDate, Month}
+import java.time.{DayOfWeek, LocalDate, Month, Period}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -32,8 +32,6 @@ object AdmitOneScheduleParser {
 
   private val Heading = """(?i)(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)\s+(\p{L}+)(?:\s+(\d{4}))?""".r
 
-  private final case class Slot(title: String, card: Element, showtime: Showtime)
-
   /** The full schedule's films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
@@ -45,21 +43,21 @@ object AdmitOneScheduleParser {
       day   <- dayOf(row.selectFirst("h5").text, today).toSeq if ScrapeHorizon.includes(today)(day)
       link  <- row.select("a[href]").asScala.toSeq
       start <- ScrapeClock.atClock(day, link.text).toSeq
-    } yield Slot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
+    } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
   }
 
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */
   def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     Heading.findFirstMatchIn(heading).flatMap { m =>
-      val weekday = Try(DayOfWeek.valueOf(m.group(1).toUpperCase(Locale.ROOT))).toOption
-      val month   = Try(Month.valueOf(m.group(3).toUpperCase(Locale.ROOT))).toOption
-      for { w <- weekday; mo <- month; d <- Try(m.group(2).toInt).toOption
-            day <- Option(m.group(4)).fold((today.getYear to today.getYear + 1).flatMap(year => date(year, mo, d)).find(!_.isBefore(today)))(year =>
-              date(year.toInt, mo, d)) if day.getDayOfWeek == w } yield day
+      for {
+        weekday <- Try(DayOfWeek.valueOf(m.group(1).toUpperCase(Locale.ROOT))).toOption
+        month   <- Try(Month.valueOf(m.group(3).toUpperCase(Locale.ROOT))).toOption
+        day     <- Try(m.group(2).toInt).toOption
+        date    <- Option(m.group(4)).fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
+                     Try(LocalDate.of(year.toInt, month, day)).toOption) if date.getDayOfWeek == weekday
+      } yield date
     }
-
-  private def date(year: Int, month: Month, day: Int): Option[LocalDate] = Try(LocalDate.of(year, month, day)).toOption
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
     CinemaMovie(
@@ -70,12 +68,8 @@ object AdmitOneScheduleParser {
       ageRating = Option(card.selectFirst("[data-cert]")).flatMap(cert => AgeRating.normalize(cert.attr("data-cert")))
     )
 
-  /** A screening's tags, from the icons in its link's tooltip: only the formats we show (the venue also marks wheelchair
-   *  access, licensed seating and £5 saver performances, which are not). */
+  /** A screening's tags, from the icons in its link's tooltip: only "Subtitled" is a format `ScreeningTokens` keeps (the
+   *  venue also marks wheelchair access, licensed seating, £5 saver and relaxed performances, which are not). */
   private def formats(link: Element): List[String] =
-    link.select("img[title]").asScala.map(_.attr("title")).flatMap { title =>
-      if (title.toLowerCase(Locale.ROOT).contains("subtitled")) Some("Subtitled")
-      else if (title.toLowerCase(Locale.ROOT).contains("relaxed")) Some("Relaxed")
-      else None
-    }.toList.distinct
+    if (link.select("img[title]").asScala.exists(_.attr("title").toLowerCase(Locale.ROOT).contains("subtitled"))) List("Subtitled") else Nil
 }

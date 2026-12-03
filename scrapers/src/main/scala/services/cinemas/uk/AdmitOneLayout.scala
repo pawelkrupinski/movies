@@ -3,6 +3,7 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import models.*
+import org.jsoup.nodes.Element
 
 /**
  * How one Admit One (admit-one.co.uk, the cinema booking platform) venue site lays its programme out. The platform
@@ -30,3 +31,6 @@ object AdmitOneLayout {
       AdmitOneScheduleParser.parse(html, url, cinema, today)
   }
 }
+
+/** One screening a layout read, with the film's card it sits in (the film's facts are read off the first of a film's). */
+private[uk] final case class AdmitOneSlot(title: String, card: Element, showtime: Showtime)

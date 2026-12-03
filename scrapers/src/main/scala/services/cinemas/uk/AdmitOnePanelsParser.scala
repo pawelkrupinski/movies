@@ -35,8 +35,6 @@ object AdmitOnePanelsParser {
   private val Panel    = """panel_?(\d+)""".r
   private val IconAlt  = """(.*?)\s+icon""".r
 
-  private final case class Slot(title: String, card: Element, showtime: Showtime)
-
   /** The page's panels as films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
@@ -60,13 +58,13 @@ object AdmitOnePanelsParser {
         .map(seconds => LocalDate.ofInstant(Instant.ofEpochSecond(seconds), TimeZones.UnitedKingdom))
     }
 
-  private def slotsOf(panel: Element, day: LocalDate): Seq[Slot] =
+  private def slotsOf(panel: Element, day: LocalDate): Seq[AdmitOneSlot] =
     for {
       button <- panel.select("a.perfButton[href]").asScala.toSeq
       card   <- filmCard(button).toSeq
       title  <- Option(card.selectFirst("h2 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       start  <- ScrapeClock.atClock(day, button.text).toSeq
-    } yield Slot(title, card, Showtime(
+    } yield AdmitOneSlot(title, card, Showtime(
       dateTime   = start,
       bookingUrl = Some(button.attr("abs:href")),
       format     = formats(button)))
@@ -85,15 +83,14 @@ object AdmitOnePanelsParser {
       ageRating = Option(card.selectFirst("img[src*=/ratings/][alt]")).flatMap(img => AgeRating.normalize(img.attr("alt")))
     )
 
-  /** A screening's format tags: Arc's icons beside the time ("3D icon", "IMAX icon", "Hypersense icon"), Movie House's
-   *  red "SUBS" after it. The icons of a programme strand (Kids Club, Arc Events, Silver Screen) are not formats. */
+  /** A screening's format tags: Arc's icons beside the time ("3D icon", "IMAX icon"), Movie House's red "SUBS" after it.
+   *  The other icons (Arc's "Hypersense" brand, and the strands Kids Club, Arc Events, Silver Screen, Sensory Screening)
+   *  are no format `ScreeningTokens` keeps. */
   private def formats(button: Element): List[String] = {
     val icons  = button.select("img[alt]").asScala.flatMap(img => IconAlt.findFirstMatchIn(img.attr("alt")).map(_.group(1))).flatMap(IconFormats.get)
     val suffix = Option(button.parent).flatMap(p => Option(p.selectFirst(".suffix_container"))).map(_.text.trim).filter(_ == "SUBS").map(_ => "Subtitled")
     (icons ++ suffix).toList.distinct
   }
 
-  private val IconFormats: Map[String, String] = Map(
-    "3D" -> "3D", "IMAX" -> "IMAX", "Hypersense" -> "Hypersense", "Sensory Screening" -> "Relaxed"
-  )
+  private val IconFormats: Map[String, String] = Map("3D" -> "3D", "IMAX" -> "IMAX")
 }

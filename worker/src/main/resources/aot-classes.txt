@@ -9771,6 +9771,8 @@ services.cinemas.uk.AdmitOnePanelsParser
 services.cinemas.uk.AdmitOnePanelsParser$
 services.cinemas.uk.AdmitOneScheduleParser
 services.cinemas.uk.AdmitOneScheduleParser$
+services.cinemas.uk.AdmitOneSlot
+services.cinemas.uk.AdmitOneSlot$
 services.cinemas.uk.BfiSouthbankClient
 services.cinemas.uk.BfiSouthbankClient$
 services.cinemas.uk.BfiSouthbankClient$$anon$1
