@@ -194,8 +194,10 @@ def quality_ratchet(c: Check) -> bool:
     if not ratchet(c, "quality: quality/runMain quality.QualityReport", c.tmp("quality.rows"),
                    ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", c.tmp("quality.rows")]):
         return False
-    return all(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
-                     out=STDERR) == 0 for tool in ("naming_lint.py", "design_check.py"))
+    tables = c.run(["python3", "scripts/design-rules/data_tables.py", "check", "--current", c.tmp("quality.rows"), *c.range_args()],
+                   out=STDERR) == 0
+    return tables and all(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
+                                out=STDERR) == 0 for tool in ("naming_lint.py", "design_check.py"))
 
 
 def sbt(c: Check) -> int:

@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
+import baseline_ratchet
 import coupling_reasons
 import trailers
 
@@ -50,6 +51,11 @@ def limits(text: str) -> Dict[Key, Optional[float]]:
             except ValueError:
                 out[(cells[0], cells[1])] = None
     return out
+
+
+def measured_rows(text: str) -> Dict[Key, float]:
+    """The measure's rows (`kind<TAB>key<TAB>value`, the baselines' format) that a table's limits and staleness are judged against."""
+    return baseline_ratchet.parse_rows(text, float)
 
 
 def text_of(root: str, table: str = TABLE) -> str:

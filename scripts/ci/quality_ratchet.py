@@ -14,13 +14,8 @@
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
 #
-# THE DATA TABLES (test/resources/quality-data-tables.tsv; quality.DataTables): the hand-written tables kept as Scala
-# literals that the length ratchet does not hold. The measure writes `data-table<TAB>key<TAB>lines` for each declared
-# table it read as data (a member val of an object of literals, constructors and collections: no def, branch, lambda or
-# block) and `not-data-table<TAB>key<TAB>line` for one it did not (the line logic sits on; 0: no such member). Every
-# declared table must be read as data, and the file is a presence table of the one exception model (exemptions.Table: each
-# row's `added` date, a why leading with what the table holds and no generic phrase, and a row added only in a commit
-# carrying `Length: <why>`).
+# THE DATA TABLES (test/resources/quality-data-tables.tsv: the hand-written tables the length ratchet does not hold) are
+# checked by scripts/design-rules/data_tables.py, over the same measured rows, in the same pre-push step.
 #
 # A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments. The measure
 # writes a row for each key past its kind's limit. A key with a baseline row may not rise past it; a key without one
@@ -47,14 +42,10 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Tuple
+from typing import Dict, List, Tuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-# baseline_ratchet.py and trailers.py beside it, under `python3 -I` too; the one exception model (exemptions.py) lives
-# beside the design rules, or beside the tool in a copy (quality-ratchet-mutation-test.sh)
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "design-rules")]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
-import exemptions  # noqa: E402
 from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
@@ -141,67 +132,6 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 )}
 
 
-DATA_TABLES = "test/resources/quality-data-tables.tsv"
-DATA_TABLE_KIND = "table"
-# the hand-written tables the length ratchet does not hold: a presence table (a row admits its key whole; the measure's
-# own "read as data" verdict, table_violations, is its staleness), a row added under `Length:`, its why leading with
-# what the table holds
-DATA_TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (DATA_TABLE_KIND,)}, limited=False,
-                              reason=exemptions.data_table_reason)
-
-
-def shape_problems(text: str) -> List[str]:
-    """What is wrong with a data-table row's SHAPE (the engine reads its date, why, kind and trailer): not four
-    columns, a key that is no `<path>:<Owner.member>`, a key declared twice."""
-    out: List[str] = []
-    seen: set[str] = set()
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        cols = line.split("\t")
-        if len(cols) != 4 or ":" not in cols[1]:
-            out.append(f"{DATA_TABLES}:{n}: not `table<TAB><path>:<Owner.member><TAB>added<TAB>why`: {line!r}")
-        elif cols[1] in seen:
-            out.append(f"{DATA_TABLES}:{n}: {cols[1]} declared twice")
-        seen.add(cols[1])
-    return out
-
-
-def of_kind(rows: Mapping[Tuple[str, str], float], kind: str) -> Dict[str, float]:
-    return {key: value for (k, key), value in rows.items() if k == kind}
-
-
-def table_violations(current: Rows, declared: List[str]) -> List[str]:
-    """Each declared table the measure did not read as data, one sentence each."""
-    data, not_data = of_kind(current, "data-table"), of_kind(current, "not-data-table")
-    out = []
-    for key in sorted(declared):
-        if key in data:
-            continue
-        line = int(not_data.get(key, 0))
-        out.append(f"{key}: line {line} holds a def, branch, lambda or block -- logic, not data" if line
-                   else f"{key}: no member val of an object by that name")
-    return out
-
-
-def check_tables(current: Rows, ranges: List[str]) -> bool:
-    """The data tables held: each row well formed, each table read as data, each row added under its trailer."""
-    text = exemptions.text_of(".", DATA_TABLES)
-    declared = sorted(key for kind, key in exemptions.parse(text) if kind == DATA_TABLE_KIND)
-    problems = shape_problems(text)
-    problems += exemptions.refusals(DATA_TABLE, text, {(DATA_TABLE_KIND, key): 1.0 for key in declared}, ranges)
-    problems += table_violations(current, declared)
-    if problems:
-        print(f"THE DATA TABLES of {DATA_TABLES} do not hold:")
-        for p in problems:
-            print(f"  - {p}")
-        print("  A table is a member val of an object built only of literals, names, constructors and collections: move"
-              " the logic out of it (a val or def of its own beside it), or drop its row and split it.")
-        return False
-    print(f"data tables: {len(declared)} declared, every one read as data")
-    return True
-
-
 def _parse_args(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -215,16 +145,17 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
 
 
 def _check_chosen(chosen: List[Ratchet], current: Rows, ranges: List[str]) -> int:
-    """Each chosen ratchet checked by the engine (the length one's data tables too): 0 when all hold, else 1."""
-    results = [baseline_ratchet.check(ratchet.spec, current, ranges) for ratchet in chosen]
-    if RATCHETS["length"] in chosen:
-        results.append(check_tables(current, ranges))
-    return 0 if all(results) else 1
+    """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
+    return 0 if all([baseline_ratchet.check(ratchet.spec, current, ranges) for ratchet in chosen]) else 1
 
 
-def _run(args: argparse.Namespace) -> int:
-    with open(args.current) as f:
-        current = baseline_ratchet.parse_rows(f.read(), integer)
+def _read(path: str) -> str:
+    with open(path) as f:
+        return f.read()
+
+
+def _run(args: argparse.Namespace, rows_text: str) -> int:
+    current = baseline_ratchet.parse_rows(rows_text, integer)
     chosen = [RATCHETS[name] for name in (args.ratchet or sorted(RATCHETS))]
     if args.command == "update":
         return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, current) for ratchet in chosen]))
@@ -234,7 +165,7 @@ def _run(args: argparse.Namespace) -> int:
 def main(argv: List[str]) -> int:
     args = _parse_args(argv)
     try:
-        return _run(args)
+        return _run(args, _read(args.current))
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"quality_ratchet: {e}", file=sys.stderr)
         return 2

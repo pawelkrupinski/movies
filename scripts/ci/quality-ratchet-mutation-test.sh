@@ -2,8 +2,7 @@
 # script-test-width: 4 (its mutants run 4 at a time: scripts/run-script-tests charges the run its extra cores)
 # THE CODE-QUALITY RATCHETS HOLD, proved by mutation: each mutant below is quality_ratchet.py with ONE check taken out,
 # and quality_ratchet_test.py must FAIL against every one -- a check whose removal no test notices could silently stop
-# working and let complexity, length or duplication grow unreviewed (or a data table hold logic, or be declared
-# without a why). Each mutant is applied by exact text; a mutant
+# working and let complexity, length or duplication grow unreviewed. Each mutant is applied by exact text; a mutant
 # whose text is no longer in the tool exactly once fails this test too (the tool changed: re-aim the mutant at the new
 # check). A mutant named `trailers.py: ...` or `baseline_ratchet.py: ...` mutates the module the tool imports (the
 # attribution rule, and the violations, growth, limits and rename credit live there), each
@@ -42,19 +41,6 @@ mutants=(
                 return path.replace("a/src/main/scala/", "b/src/main/scala/x/")'
   'baseline_ratchet.py: a move may change the method name @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and (moved_key(old, renames) or "").partition(":")[0] == key.partition(":")[0] and was >= value), None)'
   'baseline_ratchet.py: a move is growth @@  and not carried(key, value, before, after, renames)] @@ ]'
-  'a declared table holding logic passes @@         if key in data:
-            continue @@         if True:
-            continue'
-  'exemptions.py: a table row'"'"'s why is not linted @@ out += [f"{kind} {key}: {p}" for p in reason(key, why)] @@ out += []'
-  'exemptions.py: a table row needs no date @@ if not coupling_reasons.ISO_DATE.match(added): @@ if False:'
-  'exemptions.py: a generic why passes @@ for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)] @@ for rx, phrase in () if re.search(rx, lowered)]'
-  'exemptions.py: a table row of another kind passes @@ for kind, key in sorted(rows) if kind not in table.kinds] @@ for kind, key in sorted(rows) if False]'
-  'a malformed table row is skipped @@ if len(cols) != 4 or ":" not in cols[1]: @@ if False:'
-  'a table row declared twice passes @@ elif cols[1] in seen: @@ elif False:'
-  'exemptions.py: a table added needs no trailer @@ out += [f"{u} (no `{trailer}:` trailer)" @@ out += [] and [f"{u} (no `{trailer}:` trailer)"'
-  'the data tables never fail @@     if problems:
-        print(f"THE DATA TABLES @@     if False:
-        print(f"THE DATA TABLES'
 )
 
 mkdir -p "$work/mutants"
@@ -65,12 +51,11 @@ for m in "${mutants[@]}"; do
   printf '%s' "$name" > "$work/mutants/$i.name"
   mkdir -p "$work/mutants/$i"
   # the tool and the modules it imports, side by side
-  cp "$tool" "$REPO_ROOT/scripts/ci/trailers.py" "$REPO_ROOT/scripts/ci/coupling_reasons.py" \
-     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$REPO_ROOT/scripts/design-rules/exemptions.py" "$work/mutants/$i/"
+  cp "$tool" "$REPO_ROOT/scripts/ci/trailers.py" \
+     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$work/mutants/$i/"
   target="$work/mutants/$i/quality_ratchet.py"
   case "$name" in
     "trailers.py: "*) target="$work/mutants/$i/trailers.py" ;;
-    "exemptions.py: "*) target="$work/mutants/$i/exemptions.py" ;; # the one exception model: a table's row lint and trailer rule
     "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine: violations, growth, limits, the rename credit
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'
