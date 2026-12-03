@@ -1,0 +1,132 @@
+package clients.picturehouse
+
+import java.time.{Clock, Instant, LocalDate, ZoneId, ZoneOffset}
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+
+import clients.tools.FixtureFile
+import models.{UkRoster, VenueClock}
+import org.scalatest.OptionValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.cinemas.common.ListingFeed
+import services.cinemas.uk.{PicturehouseClient, PicturehouseParser, PicturehouseSchedule}
+import tools.GetOnlyHttpFetch
+
+/**
+ * Replays a REAL captured Picturehouse `POST /api/scheduled-movies-ajax` answer (2026-12-03, trimmed to 11 of its 235
+ * films and so 31 of its 6,060 sessions, nothing else altered) from disk: the parser, the per-cinema cut and the
+ * shared schedule fetch. NEVER hits the network.
+ */
+class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+
+  private val body  = FixtureFile.read("test/resources/fixtures/picturehouse/www.picturehouses.com/api/scheduled-movies-ajax.json")
+  private val today = LocalDate.of(2026, 12, 3)
+  private val films = PicturehouseParser.parse(body)
+
+  private val littleTheatre = UkRoster("LittleTheatrePicturehouse")
+  private val cameo         = UkRoster("TheCameoPicturehouse")
+
+  private def serving(answer: => String, posts: AtomicInteger = new AtomicInteger(0)): GetOnlyHttpFetch = new GetOnlyHttpFetch {
+    def get(url: String): String = throw new UnsupportedOperationException(url)
+    override def post(url: String, requestBody: String, contentType: String): String = {
+      url shouldBe "https://www.picturehouses.com/api/scheduled-movies-ajax"
+      posts.incrementAndGet()
+      answer
+    }
+  }
+
+  "parse" should "read every film with its sessions across cinemas" in {
+    films.size shouldBe 11
+    films.flatMap(_.sessions).size shouldBe 31
+    films.flatMap(_.sessions).map(_.cinemaId).distinct.sorted shouldBe
+      Seq("001", "002", "003", "004", "005", "008", "010", "013", "017", "018", "019", "021", "022", "029", "030", "031", "032")
+  }
+
+  it should "refuse an answer that is not a success rather than read it as an empty programme" in {
+    an[IllegalArgumentException] should be thrownBy PicturehouseParser.parse("""{"response":"error","movies":[]}""")
+  }
+
+  "moviesAt" should "cut one cinema's listing: its sessions only, a film left with none dropped" in {
+    val movies = PicturehouseParser.moviesAt(films, "003", littleTheatre, today)
+    movies.map(_.movie.title) should contain theSameElementsAs Seq(
+      "Dog Friendly: Ebenezer", "Dog-Friendly Screening: Elf (20th Anniversary)", "George Michael: The Faith Tour",
+      "Dog-Friendly Screening: Dune: Part Three")
+    movies.map(_.cinema).toSet shouldBe Set(littleTheatre)
+    // Dune: Part Three also runs at 008, which is not this cinema's.
+    movies.find(_.movie.title.endsWith("Dune: Part Three")).value.showtimes.size shouldBe 1
+  }
+
+  it should "carry a session's local time, booking URL, screen and format, and the film's id, poster and trailer" in {
+    val harbourLights = UkRoster("HarbourLightsPicturehouse")
+    val dune = PicturehouseParser.moviesAt(films, "017", harbourLights, today).find(_.movie.title.startsWith("Dune: Part Two")).value
+    dune.externalIds("picturehouse") should startWith("HO")
+    dune.posterUrl.value should startWith("https://")
+    val first = dune.showtimes.head
+    first.bookingUrl.value should startWith("https://www.picturehouses.com/api/movies/checkout/017/")
+    first.room.value should startWith("Screen")
+    first.format should contain("2D")
+    dune.showtimes.map(_.dateTime) shouldBe dune.showtimes.map(_.dateTime).sorted
+  }
+
+  it should "tag the formats and drop the programme strands" in {
+    films.flatMap(_.sessions).flatMap(_.format).distinct should contain("2D")
+    val tagged = PicturehouseParser.formatOf(Seq("2D", "Laser", "Audio D", "Sub Cinema", "HOHSub", "Kids' Club", "Q+A", "Discover"))
+    tagged shouldBe List("2D", "Laser", "Audio Described", "Subtitled")
+  }
+
+  // The ONE all-cinemas call carries the chain's whole published horizon (checked live 2026-12-03: 139 distinct days to
+  // 2027-11-10, and a cinema's own `cinema_id=` call returned exactly its slice of it), so no per-day or per-venue call is made.
+  it should "carry every future day the schedule publishes, near and far, for the cinemas that show them" in {
+    val allDays = films.flatMap(_.sessions).map(_.cinemaId).distinct.flatMap { id =>
+      PicturehouseParser.moviesAt(films, id, cameo, today).flatMap(_.showtimes).map(_.dateTime.toLocalDate)
+    }.distinct.sorted
+    allDays.size shouldBe 16
+    allDays.head shouldBe LocalDate.of(2026, 12, 3)
+    allDays.last shouldBe LocalDate.of(2027, 2, 10)   // ten weeks out: nothing near-term-only about the cut
+    val oneCinema = PicturehouseParser.moviesAt(films, "003", littleTheatre, today).flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct
+    oneCinema.size shouldBe 4
+  }
+
+  it should "drop sessions already past on today's date" in {
+    val lastDay = films.flatMap(_.sessions).filter(_.cinemaId == "003").map(_.dateTime.toLocalDate).max
+    val onLastDay = PicturehouseParser.moviesAt(films, "003", littleTheatre, lastDay).flatMap(_.showtimes)
+    onLastDay should not be empty
+    all(onLastDay.map(_.dateTime.toLocalDate)) should not be < (lastDay)
+    PicturehouseParser.moviesAt(films, "003", littleTheatre, lastDay.plusDays(1)) shouldBe empty
+  }
+
+  it should "give a cinema the schedule does not name an empty listing, and a film with no sessions none" in {
+    PicturehouseParser.moviesAt(films, "999", cameo, today) shouldBe empty
+    PicturehouseParser.moviesAt(films.map(_.copy(sessions = Seq.empty)), "003", littleTheatre, today) shouldBe empty
+  }
+
+  "PicturehouseSchedule" should "be fetched once for every venue in a round, and again once it is older than its TTL" in {
+    val posts = new AtomicInteger(0)
+    val now   = new AtomicReference(Instant.parse("2026-12-03T10:00:00Z"))
+    val clock = new VenueClock(new Clock {
+      def getZone: ZoneId = ZoneOffset.UTC
+      override def withZone(zone: ZoneId): Clock = this
+      def instant(): Instant = now.get()
+    })
+    val schedule = new PicturehouseSchedule(serving(body, posts), clock)
+    val scrapers = Seq("003" -> littleTheatre, "005" -> cameo).map { case (id, c) => new PicturehouseClient(schedule, id, c, today) }
+
+    scrapers.map(_.fetch().size) shouldBe Seq(4, 3)
+    posts.get shouldBe 1
+    now.set(Instant.parse("2026-12-03T10:05:00Z"))
+    scrapers.foreach(_.fetch())
+    posts.get shouldBe 2
+  }
+
+  it should "throw for a scrape whose fetch fails, so the venue keeps its last listing" in {
+    val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")), VenueClock.fixedOn(today))
+    an[java.io.IOException] should be thrownBy new PicturehouseClient(schedule, "003", littleTheatre, today).fetch()
+  }
+
+  "PicturehouseClient" should "name its host and a source key per cinema, as a chain feed" in {
+    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body), VenueClock.fixedOn(today)), "003", littleTheatre, today)
+    client.scrapeHosts shouldBe Set("www.picturehouses.com")
+    client.sourceKey.value shouldBe "picturehouses.com/cinemas/003"
+    client.listingFeed shouldBe ListingFeed.Chain
+  }
+}

@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{BfiSouthbankClient, CineworldClient, NovaCinemaClient, OdeonClient, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
+import services.cinemas.uk.{BfiSouthbankClient, CineworldClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -24,6 +24,8 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private val vueFetch       = egress.vue
   private val odeonFetch     = egress.odeon
   private val odeonBearer    = egress.odeonBearer
+  /** Picturehouse's one chain-wide schedule, fetched once for all its venues. */
+  private val picturehouse   = new PicturehouseSchedule(http, venueClock)
 
   /** Today in the UK, asked afresh at every read. */
   private def today: LocalDate = venueClock.today(TimeZones.UnitedKingdom)
@@ -57,6 +59,9 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     // the residential `odeonFetch`, not direct `http`. A missing token, or a proxy
     // that can't get through either, throws: the scrape fails and the venue keeps its last listing.
     case UkFeed.Odeon(id) => new OdeonClient(odeonFetch, id, cinema, odeonBearer, today = today)
+    // Picturehouse's own endpoint answered a direct fetch (2026-12-03), so it rides `http`; a challenge on our
+    // egress throws: the scrape fails and the venue keeps its last listing.
+    case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, today = today)
   }
 
   // UK independents read off their own box office (Savoy Systems, Spektrix, Ticketsolve — and

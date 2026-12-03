@@ -1,0 +1,32 @@
+# Picturehouse Vista `CinemaId` -> models.Cinema case object, from the site's own cinema list
+# (POST /ajax-cinema-list, captured 2026-12-03: 25 cinemas, every one with sessions in
+# /api/scheduled-movies-ajax). All 25 matched 1:1 to a data/uk/roster.json venue. Roster venues
+# named Picturehouse that are NOT on this list stay on flicks: The Ashford Cinema (formerly
+# Picturehouse), Scotsman Picturehouse Edinburgh (no longer listed), Picture House Keighley
+# (independent). Columns: id, name and town, case object.
+#
+001	Cinema City, Norwich	CinemaCityPicturehouseNorwich
+002	Arts, Cambridge	ArtsPicturehouseCambridge
+003	Little Theatre Cinema, Bath	LittleTheatrePicturehouse
+004	Ritzy, London	TheRitzyPicturehouseBrixton
+005	Cameo, Edinburgh	TheCameoPicturehouse
+007	Exeter, Exeter	PicturehouseExeter
+008	Duke of York's, Brighton	DukeOfYorkSPicturehouseBrighton
+009	East Dulwich, London	PicturehouseEastDulwich
+010	Hackney, London	PicturehouseHackney
+011	Regal, Henley-on-Thames	RegalPicturehouseHenley
+013	Picturehouse at FACT Liverpool, Liverpool	PicturehouseAtFACTLiverpool
+014	Phoenix, Oxford	PhoenixPicturehouseOxford
+016	The Gate, London	TheGatePicturehouseLondon
+017	Harbour Lights, Southampton	HarbourLightsPicturehouse
+018	City Screen York, York	CityScreenPicturehouseYork
+019	Duke's at Komedia, Brighton	DukeSAtKomediaPicturehouse
+020	Clapham, London	PicturehouseClapham
+021	Greenwich, London	PicturehouseGreenwich
+022	Picturehouse Central, London	PicturehouseCentralLondon
+023	West Norwood, London	PicturehouseWestNorwood
+024	Crouch End, London	CrouchEndPicturehouse
+029	Finsbury Park, London	FinsburyParkPicturehouse
+030	Epsom, Epsom	PicturehouseEpsomSquare
+031	Ealing, London	PicturehouseEalingFilmworks
+032	Chester, Chester	PicturehouseChester

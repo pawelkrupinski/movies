@@ -443,10 +443,10 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c = catalog()
     c.all.find(_.cinema == UkRoster("CineworldSheffield")).value shouldBe a [CineworldClient]
     c.flicksFallbackSlugs.get(UkRoster("CineworldSheffield")) shouldBe None
-    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 = 342 UK chain venues
+    // Cineworld 87 + Vue 88 + Showcase 16 + Everyman 50 + Odeon 101 + Picturehouse 25 = 367 UK chain venues
     // (Odeon was 102 until Basingstoke closed on 31 Aug 2026 — see OdeonVenueMapSpec).
     val ukCinemas = Country.UnitedKingdom.cities.flatMap(_.cinemas).toSet
-    c.all.count(s => s.listingFeed == ListingFeed.Chain && ukCinemas(s.cinema)) shouldBe 342
+    c.all.count(s => s.listingFeed == ListingFeed.Chain && ukCinemas(s.cinema)) shouldBe 367
     // The US chain venues reachable without Zyte keep flicks.us as their fallback:
     //   Alamo 39 + Landmark 26 + Showcase US 13 = 78 (Alamo Naples closed 9 Sep 2026).
     // AMC and Regal are NOT among them — see the US chain test below for why.
