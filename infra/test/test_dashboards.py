@@ -217,6 +217,31 @@ class DashboardStructure(unittest.TestCase):
             % (sorted(declared), sorted(PROVISIONED_DATASOURCE_UIDS)))
 
 
+class AgentctlBoardReadsTheEventsAgentctlShips(unittest.TestCase):
+    """apps/agentctl-checks.json counts `source:agentctl` lines that `agentctl analyze --type check|queue` posts from the laptop
+    (the agentctl repository, lib/agentctl/checkevents.py and queueevents.py). A record name typed here that agentctl does not
+    ship draws an empty panel that reads as a quiet pipeline, so the names are held to the ones it documents."""
+
+    SHIPPED = {"agentctl.check", "agentctl.check_followup", "agentctl.drift_red", "agentctl.change_lead",
+               "agentctl.queue_segment", "agentctl.queue_depth"}
+
+    def test_every_record_a_panel_names_is_one_agentctl_ships_and_every_one_is_charted(self):
+        document = dict(dashboards())["apps/agentctl-checks.json"]
+        named = set()
+        for panel in query_panels(document):
+            for target in panel["targets"]:
+                named.update(re.findall(r"agentctl\.[a-z_]+", target["expr"]))
+        self.assertEqual(self.SHIPPED, named)
+
+    def test_every_query_selects_the_agentctl_stream_and_a_stats_range_has_a_step(self):
+        document = dict(dashboards())["apps/agentctl-checks.json"]
+        for panel in query_panels(document):
+            for target in panel["targets"]:
+                self.assertTrue(target["expr"].startswith("source:agentctl "), panel["title"])
+                if target["queryType"] == "statsRange":
+                    self.assertTrue(target.get("step"), "%s: a stats range needs its step" % panel["title"])
+
+
 class DashboardsAgainstTheFleet(unittest.TestCase):
     """The literals a panel filters on, checked against the fleet that has to produce them.
 

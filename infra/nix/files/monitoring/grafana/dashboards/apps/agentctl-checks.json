@@ -1,0 +1,553 @@
+{
+  "uid": "agentctl-checks",
+  "title": "agentctl: checks, queue and waiting",
+  "tags": [
+    "agentctl",
+    "ci",
+    "landing"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "description": "Which landing checks find bugs and what they cost, and where changes wait (queue, runner and gate time). Every number is a LogsQL stats over the `source:agentctl` events that `agentctl analyze --type check|queue` ships to this host's VictoriaLogs from the laptop; the same command prints the same figures. Records come from GitHub's runs and the laptop's precheck and store, from 2026-11-29; the store keeps 30 days.",
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "name": "Deploys",
+        "tags": [
+          "deploy"
+        ],
+        "type": "tags"
+      }
+    ]
+  },
+  "links": [],
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Check verdict: which checks find bugs",
+      "description": "One row per landing check (job:*), pre-push step (hook:*) and fast-precheck step (precheck:*) over the dashboard's range, the same count as `agentctl analyze --type check --verdict` (which reads these very events). catches_per_100: refusals the change was then fixed for by code or tests, or dropped, per 100 changes checked in the scope. flake_rate: refusals the same sha later passed. main_reds_per_week: catches a Main job would see as a red were the check removed (covered=main); silent_per_week: catches nothing else would see (covered=none). hours_per_week: runner time of the job rows (hook steps overlap their job and show none). A check with high hours, no catches and covered=main is a candidate to move after landing.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl _time:${__range_s}s scope:in(landing,laptop) record:in(agentctl.check,agentctl.check_followup) | stats by (ckey, scope, covered) count() if (record:agentctl.check) runs, count() if (record:agentctl.check_followup) refusals, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped)) catches, count() if (record:agentctl.check_followup outcome:cleared) flakes, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:main) main_catches, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:none) silent_catches, sum(duration_s) if (record:agentctl.check level:job) run_s | join by (scope) (source:agentctl _time:${__range_s}s record:agentctl.check scope:in(landing,laptop) | stats by (scope) count_uniq(change) changes) | math catches*100/changes as catches_per_100, flakes/refusals as flake_rate, main_catches*604800/${__range_s} as main_reds_per_week, silent_catches*604800/${__range_s} as silent_per_week, run_s/3600*604800/${__range_s} as hours_per_week | fields ckey, covered, runs, changes, catches, catches_per_100, flake_rate, main_reds_per_week, silent_per_week, hours_per_week | sort by (hours_per_week desc)",
+          "queryType": "instant",
+          "maxLines": 200
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "hours_per_week",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Check run time per day (p50)",
+      "description": "Median seconds a landing check ran, per check and day. A line that climbs is a check getting slower; compare with the queue panels below to tell slow runs from waiting for a runner.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) | stats by (ckey) quantile(0.5, duration_s) d",
+          "queryType": "statsRange",
+          "legendFormat": "{{ckey}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Check run time per day (p90)",
+      "description": "The slow end of the same: 9 runs in 10 finish within this many seconds.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) | stats by (ckey) quantile(0.9, duration_s) d",
+          "queryType": "statsRange",
+          "legendFormat": "{{ckey}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Runner queue time per runner pool (p50 / p90)",
+      "description": "Seconds from a job being created to a runner starting it, per runner pool (the runner's name without its number). A pool whose p90 is in the thousands of seconds is starved: jobs sat unserved.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) host:* | extract_regexp \"^(?P<runner>.+?)[ -]?\\\\d+$\" from host | filter runner:* | stats by (runner) quantile(0.5, queue_s) q",
+          "queryType": "statsRange",
+          "legendFormat": "p50 {{runner}}",
+          "step": "1d"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) host:* | extract_regexp \"^(?P<runner>.+?)[ -]?\\\\d+$\" from host | filter runner:* | stats by (runner) quantile(0.9, queue_s) q",
+          "queryType": "statsRange",
+          "legendFormat": "p90 {{runner}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Runner queue time per runner label (p50 / p90)",
+      "description": "The same per the label the job asked for (movies-check, movies-measure, movies-landing, ubuntu-latest). Only jobs read from 2026-12-03 on carry a label, so this fills from then.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) label:* | stats by (label) quantile(0.5, queue_s) q",
+          "queryType": "statsRange",
+          "legendFormat": "p50 {{label}}",
+          "step": "1d"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.check level:job scope:in(landing,laptop) label:* | stats by (label) quantile(0.9, queue_s) q",
+          "queryType": "statsRange",
+          "legendFormat": "p90 {{label}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Drift reds on Main per week",
+      "description": "Closed red episodes on a takes-drift job of Main, per week (an infra red excluded): the price of dropping the drift check from the landing check. Their hours to fix are in the next panel; this panel always looks 30 days back.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.drift_red | stats count() reds",
+          "queryType": "statsRange",
+          "legendFormat": "reds",
+          "step": "1w"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "timeFrom": "30d"
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Drift red: hours to fix (per week, mean)",
+      "description": "Mean hours from a drift red opening to its fix, per week.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.drift_red | stats avg(hours_to_fix) hours",
+          "queryType": "statsRange",
+          "legendFormat": "hours",
+          "step": "1w"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h"
+        },
+        "overrides": []
+      },
+      "timeFrom": "30d"
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Change lead time per day (p50 / p90)",
+      "description": "Seconds from a landed change first being queued to LANDED, per day of its landing (`agentctl.change_lead`). Re-checks and refusals lengthen it; the panels below say where the time went.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.change_lead outcome:landed | stats quantile(0.5, lead_s) p50",
+          "queryType": "statsRange",
+          "legendFormat": "p50",
+          "step": "1d"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.change_lead outcome:landed | stats quantile(0.9, lead_s) p90",
+          "queryType": "statsRange",
+          "legendFormat": "p90",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Re-checks and refusals per day",
+      "description": "Re-checks (a change's checking stays past its first) and refusals (moves into rejected) of the changes that ended each day.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 38,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.change_lead | stats sum(rechecks) rechecks",
+          "queryType": "statsRange",
+          "legendFormat": "re-checks",
+          "step": "1d"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.change_lead | stats sum(refusals) refusals",
+          "queryType": "statsRange",
+          "legendFormat": "refusals",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Hours per state per day (stacked)",
+      "description": "Total hours the changes spent in each state, from the closed state segments (`agentctl.queue_segment`). The tallest layer is where the pipeline's time goes.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.queue_segment | stats by (state) sum(duration_s) secs",
+          "queryType": "statsRange",
+          "legendFormat": "{{state}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 40,
+            "drawStyle": "bars"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Hours waiting per cause per day (stacked)",
+      "description": "Hours spent in queued / checked / waiting, by the state and the cause that put the change there (overlap-hold, batch, gate-red, main-moved, regen-hold, ...).",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.queue_segment state:in(queued,checked,waiting) | stats by (state, cause) sum(duration_s) secs",
+          "queryType": "statsRange",
+          "legendFormat": "{{state}}: {{cause}}",
+          "step": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 40,
+            "drawStyle": "bars"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Queue depth and oldest change age",
+      "description": "Live changes and the age of the oldest, as sampled each time `agentctl analyze --type queue` runs (no host that can reach this store samples it by itself yet, so gaps are expected).",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.queue_depth | stats max(depth) depth",
+          "queryType": "statsRange",
+          "legendFormat": "live changes",
+          "step": "15m"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl record:agentctl.queue_depth | stats max(oldest_s) oldest",
+          "queryType": "statsRange",
+          "legendFormat": "oldest",
+          "step": "15m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
