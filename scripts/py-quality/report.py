@@ -67,7 +67,9 @@ def is_python(root: str, path: str) -> bool:
 
 
 def python_files(root: str) -> List[str]:
-    listed = subprocess.run(["git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "--", *ROOTS],
+    # tracked files only, like the js / mobile / config measures: an untracked file is a transient one (a script test's
+    # temp output mid-run) and made this measure fail while run-script-tests ran beside it
+    listed = subprocess.run(["git", "-C", root, "ls-files", "--", *ROOTS],
                             check=True, capture_output=True, text=True).stdout.split("\n")
     return sorted(p for p in set(listed) if p and os.path.isfile(os.path.join(root, p)) and is_python(root, p))
 

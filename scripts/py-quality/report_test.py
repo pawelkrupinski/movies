@@ -80,6 +80,7 @@ class ReportTest(cli_harness.ToolCase):
     def files(self, files: Dict[str, str]) -> None:
         for path, text in files.items():
             self.write(os.path.join("checkout", path), text)
+        self.git(self.root, "add", "-A")  # a measured file is a tracked one: the push's own, never a transient one
 
     def commit(self, message: str) -> None:
         self.git(self.root, "add", "-A")
@@ -96,6 +97,14 @@ class ReportTest(cli_harness.ToolCase):
         self.assertEqual(1, done.code, done.output)
         for s in said:
             self.assertIn(s, done.output)
+
+    def test_an_untracked_file_a_test_is_still_writing_is_not_measured(self) -> None:
+        self.write("checkout/scripts/ci/stray_tmp.py", HAIRY)  # what a script test drops into the tree mid-scan
+        self.write("checkout/scripts/ci/broken_tmp.py", "def (:\n")
+        done = self.report("--check")
+        self.assertEqual(0, done.code, done.output)
+        self.assertNotIn("stray_tmp", done.output)
+        self.assertNotIn("broken_tmp", done.output)
 
     def test_the_baseline_itself_passes(self) -> None:
         done = self.report("--check")
