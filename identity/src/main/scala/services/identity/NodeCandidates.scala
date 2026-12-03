@@ -34,7 +34,7 @@ object NodeCandidates {
    *  with the houses contending for that banner, best first, and the one learned. */
   def of(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
          calibration: IdentityCalibration = IdentityCalibration.resolver,
-         pins: PinConstraints = PinConstraints(Nil),
+         pins: PinConstraints = PinConstraints.None,
          decorations: TitleDecorations = TitleDecorations.resolver)(focused: Listing => Boolean): Seq[NodeCandidates] = {
     val stages = new ResolveStages(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None, pins, decorations)
     import stages.scoring.{houseRanking, houses}

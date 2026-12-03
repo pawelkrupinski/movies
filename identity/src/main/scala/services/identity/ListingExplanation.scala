@@ -26,7 +26,7 @@ object ListingExplanation {
   /** Why each listing `wanted` selects resolved as it did, one explanation per node holding one. */
   def of(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
          calibration: IdentityCalibration = IdentityCalibration.resolver,
-         pins: PinConstraints = PinConstraints(Nil),
+         pins: PinConstraints = PinConstraints.None,
          decorations: TitleDecorations = TitleDecorations.resolver)(wanted: Set[ListingKey]): Seq[ListingExplanation] = {
     val stages = new ResolveStages(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None, pins, decorations)
     import stages.families.{blockKeysOf, familyOf, scoredOf}

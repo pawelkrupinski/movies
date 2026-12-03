@@ -108,8 +108,9 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
    *  a year of it. */
   private[identity] lazy val anniversaryFilmYear: Option[Int] =
     if (statedYear.isDefined) None else anniversary.zip(dating.anniversaryScreeningYear).map((years, screened) => screened - years)
-  /** The stage works its titles bill ([[StageRelays.stageWorksBilled]]), no season named. */
-  private[identity] def billedStageWorks: Set[String] = StageRelays.stageWorksBilled(titles, seasonNamed = false)
+  /** The stage works its titles bill ([[StageRelays.stageWorksBilled]]), no season named, once per listing: its searches,
+   *  its key and every candidate's season rules ask. */
+  private[identity] lazy val billedStageWorks: Set[String] = StageRelays.stageWorksBilled(titles, seasonNamed = false)
   /** Does the title name an opera or ballet house ([[StageRelays.screenNamesake]]), once per listing: every candidate asks. */
   private[identity] lazy val billsAStageHouse: Boolean = StageRelays.billsAStageHouse(titles)
   /** Its title read as a stage house's relay ([[StageRelays.Relay]]), once per listing: every candidate asks. */

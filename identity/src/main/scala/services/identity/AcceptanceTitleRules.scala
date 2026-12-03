@@ -14,6 +14,7 @@ import services.titles.billing.{BillingPieces, Credits}
  *  against the film (the refusal's detail), if anything.
  *  Functions of the candidates and the listing they score; [[Acceptance]] makes the one its rules ask. */
 private[identity] final class AcceptanceTitleRules {
+  import AcceptanceTitleRules.*
   import Acceptance.Refused
 
   /** The one film the listing's whole title names exactly that its own title search returned first, in TMDB's order
@@ -200,9 +201,6 @@ private[identity] final class AcceptanceTitleRules {
    *  at 2.4% for its original title "Manon" reading as a fragment of that. */
   private[identity] def cutOnly(scored: Scored): Boolean =
     !scored.suggestedOnly && scored.deniedByCutOnly && wordsOfIts(scored)
-  private[identity] val MainTitleBreak = java.util.regex.Pattern.compile("""\s+[-–—]\s+|:\s""")
-  /** What parts a title: a spaced dash, a colon, a full stop, an ellipsis or a middle dot before a space. */
-  private[identity] val TitlePartBreak = java.util.regex.Pattern.compile("""\s+[-–—·]\s+|[:.…]\s""")
   /** The only film one of the listing's own title searches returned, eligible — or denied by the cut alone
    *  ([[cutOnly]]): [[AcceptanceRuleTable.SoleResult]]'s to pick one of. */
   private[identity] def soleResults(weighing: Weighing): Seq[Scored] =
@@ -212,8 +210,6 @@ private[identity] final class AcceptanceTitleRules {
   /** The candidate read as its title's exact top hit, unrivalled — how a rule taking a film by another title (an IMDb
    *  suggestion, a search's only result) has its own facts weighed, the title's evidence granted. */
   private[identity] def asItsTitlesTopHit(scored: Scored): Scored = scored.copy(measures = scored.measures ++ TopHitMeasures)
-  private[identity] val TopHitMeasures = Map("title" -> Measure.Category("exact"), "search.rank" -> Measure.Number(1),
-    "rivals" -> Measure.Number(0))
   /** The sole result's facts as its title's exact top hit's, its year and running time aside: a search's only film is
    *  taken unless a fact CONTRADICTS it, which the rule asked already. */
   private[identity] def itsTitlesFactsBeside(sole: Scored): Map[String, Measure] =
@@ -264,7 +260,6 @@ private[identity] final class AcceptanceTitleRules {
     def read(title: String) = title.indexOf('/') >= 0 && slashed(title)
     read(listing.title) || listing.rawTitle.exists(raw => raw != listing.title && read(raw))
   }
-  private[identity] val SlashBreak = """\s+/\s+""".r
   /** A title's words, a leading article aside: what a piece of a bill is matched to a film's whole title by. */
   private def pieceKey(text: String): Seq[String] = {
     val words = services.titles.TitleContainment.tokens(text)
@@ -298,7 +293,6 @@ private[identity] final class AcceptanceTitleRules {
   /** The same words, or as many, four at least, all but one alike. */
   private def nearlyKey(title: Seq[String], piece: Seq[String]): Boolean =
     title == piece || (title.sizeIs == piece.size && piece.sizeIs >= 4 && title.zip(piece).count((a, b) => a != b) == 1)
-  private val AndBreak = """(?i)\s+and\s+""".r
 
   /** The one film a marathon billing one title names ([[MultiFilmBill.billedOne]]): the one eligible candidate titled
    *  exactly so, when no eligible candidate's title extends it — PL "Inna Mamusia - maraton" is Inna mamusia (2026);
@@ -430,4 +424,16 @@ private[identity] final class AcceptanceTitleRules {
     val pieces    = IdentityMeasures.shapes(listing.ownTitles ++ listing.searchTitles, listing.decorations).map(IdentityMeasures.countedWords).filter(_.nonEmpty)
     if (pieces.exists(_.forall(filmWords))) Nil else IdentityMeasures.countedWords(listing.title).filterNot(filmWords)
   }
+}
+
+/** The title rules' patterns and constant measures: compiled once, not once a resolve (each resolve makes its own
+ *  [[Acceptance]], whose rules these are). */
+private[identity] object AcceptanceTitleRules {
+  private[identity] val MainTitleBreak = java.util.regex.Pattern.compile("""\s+[-–—]\s+|:\s""")
+  /** What parts a title: a spaced dash, a colon, a full stop, an ellipsis or a middle dot before a space. */
+  private[identity] val TitlePartBreak = java.util.regex.Pattern.compile("""\s+[-–—·]\s+|[:.…]\s""")
+  private[identity] val TopHitMeasures = Map("title" -> Measure.Category("exact"), "search.rank" -> Measure.Number(1),
+    "rivals" -> Measure.Number(0))
+  private[identity] val SlashBreak = """\s+/\s+""".r
+  private[identity] val AndBreak = """(?i)\s+and\s+""".r
 }

@@ -55,7 +55,7 @@ private[identity] object SameFilm {
     val (da, db) = (a.directors.getOrElse(Nil), b.directors.getOrElse(Nil))
     // one person in two transliterations ("Andriej Konczałowski", "Andrei Konchalovsky") is no clash where the films
     // share their year and running time
-    val respelled = a.year.isDefined && a.year == b.year && a.runtime.zip(b.runtime).exists { case (x, y) => math.abs(x - y) <= 2 } &&
+    def respelled = a.year.isDefined && a.year == b.year && a.runtime.zip(b.runtime).exists { case (x, y) => math.abs(x - y) <= 2 } &&
       FactRelations.namePrefixes(da).intersect(FactRelations.namePrefixes(db)).nonEmpty
     FactRelations.yearsApart(a.year, b.year) || (da.nonEmpty && db.nonEmpty && (da ++ db).forall(tools.LatinScript.lettersOnly) && !sameDirector(a, b) && !respelled)
   }

@@ -16,9 +16,11 @@ object CreditRelation {
 
   /** A name in Latin letters: ICU's general Any-Latin transliteration, then to ASCII. Pinyin for
    *  Han, ISO-style for Cyrillic, Greek, Georgian, …: no table of names. One instance per thread
-   *  (an ICU transliterator is not documented as safe to share). */
+   *  (an ICU transliterator is not documented as safe to share). An ASCII name is its own Latin form ("Any-Latin;
+   *  Latin-ASCII" leaves it as it is): no transliteration -- ICU's, per name, was 297 of 5268 MB sampled over the agreement's
+   *  first apply of 100 clusters (2026-12-03), every name of it ASCII. */
   private val toLatin = ThreadLocal.withInitial(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
-  private[identity] def latinized(name: String): String = toLatin.get.transliterate(name)
+  private[identity] def latinized(name: String): String = if (isAscii(name)) name else toLatin.get.transliterate(name)
   private[identity] def isAscii(s: String): Boolean = { var i = 0; while (i < s.length && s.charAt(i) < 0x80) i += 1; i == s.length }
 
   /** Credit lists as the director relation compares them, each written form found once. */
@@ -27,8 +29,8 @@ object CreditRelation {
     lazy val keys: Set[String]              = names.map(services.titles.PersonKey.of).filter(_.nonEmpty).toSet
     lazy val words: Seq[Seq[String]]        = names.map(TitleContainment.tokens).filter(_.nonEmpty)
     lazy val isLatin: Boolean               = names.exists(tools.LatinScript.hasLetter)
-    // ASCII names are their own Latin form ("Any-Latin; Latin-ASCII" leaves them as they are): no transliteration —
-    // ICU's, per name, was ~150 MB of a PL hard-cluster run's resolve allocation, most of it on the Latin side.
+    // ASCII names are their own Latin form ([[latinized]]): the credits themselves, no copy -- ICU's transliteration, per
+    // name, was ~150 MB of a PL hard-cluster run's resolve allocation, most of it on the Latin side.
     lazy val inLatin: Credits               = if (names.forall(isAscii)) this else new Credits(names.map(latinized))
     def isEmpty: Boolean = keys.isEmpty
 

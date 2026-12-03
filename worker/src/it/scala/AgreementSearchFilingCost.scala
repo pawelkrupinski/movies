@@ -16,6 +16,7 @@ import tools.CommandLine
  * store document read once and kept as the worker's document cache keeps it; the model's whole resolution of it; prod's
  * kept verdicts and family answers; the live stage as the worker builds it -- budgeted, its TMDB searches asked into its
  * index of what each read ([[services.identity.agreement.SearchFilings]]) -- applied until its backlog is read. Then
+ * what that first apply (its settling, every apply until the backlog is read) allocated, a total and a cluster's share; then
  * `--ticks` ticks of each kind, each handing three decisions over as new objects (a re-scrape's), medians of allocation
  * (this thread) and wall time:
  *  - `quiet`: the version moved by a family answer filed that no verdict reads;
@@ -49,8 +50,10 @@ object AgreementSearchFilingCost {
     val live     = new LiveAgreementStage(db, country, world)
     println(f"[$country] ${world.listings.size} listings, ${live.resolution.decisions.size} decisions resolved in ${live.resolvedSeconds}%.0f s")
     val settling = tools.Stopwatch.start()
-    val applies  = live.settled()
+    val (applies, settleBytes) = tools.costs.AllocationMeter.of(live.settled())
     println(f"[$country] settled in $applies applies, ${settling.seconds}%.0f s: ${live.verdicts.all().size} verdicts kept, ${live.reads.keys} documents in the search index")
+    // the first apply: every kept verdict read again, every cluster not kept decided afresh
+    println(f"cost\t$country\tfirst apply\talloc ${settleBytes / 1e6}%.1f MB\t${settleBytes / 1e3 / live.resolution.decisions.size.max(1)}%.1f KB a cluster\t($applies applies)")
     val (resolution, stage, families, feed, byKey) = (live.resolution, live.stage, live.families, live.feed, live.byKey)
 
     // a re-scrape's three decisions handed over as new objects each tick, round the unmatched ones

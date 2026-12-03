@@ -176,6 +176,22 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     allocatesUnder(512.0)(() => new CreditRelation.Credits(Seq("Mikhail Ivanov")).inLatin.names.size.toDouble)
   }
 
+  "an ASCII name read in Latin letters" should "be itself, read without ICU's transliteration" in {
+    // the agreement's first apply of 100 clusters spent 297 of 5268 sampled MB transliterating ASCII directors (JFR 2026-12-03)
+    val icu   = com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII")
+    val ascii = (0 until 0x80).map(_.toChar.toString) ++ Seq("Maryna Er Gorbach", "O'Brien, D.J.", "Jean-Luc Godard", "  tabs\tand\nlines ")
+    ascii.foreach(name => withClue(name.map(_.toInt))(CreditRelation.latinized(name) shouldBe icu.transliterate(name)))
+    Seq("Pedro Almodóvar", "Иван Петров", "毕赣").foreach(name => CreditRelation.latinized(name) shouldBe icu.transliterate(name))
+    allocatesUnder(64.0)(() => CreditRelation.latinized("Maryna Er Gorbach").length.toDouble)
+  }
+
+  "a listing's billed stage works" should "be read once per listing, every caller after the first given the same set" in {
+    // read by its searches (once a year it is searched in), its evidence's key and each candidate's season rules
+    val tosca = MeasuredListing("Royal Ballet and Opera: Tosca", runtime = Some(195))
+    tosca.billedStageWorks should not be empty
+    allocatesUnder(64.0)(() => tosca.billedStageWorks.size.toDouble)
+  }
+
   "two titles one typo apart" should "be told without a vector of their differing words per pair, to the same answer" in {
     import services.titles.TitleContainment.tokens
     def reference(a: Seq[String], b: Seq[String]): Boolean = a.size >= 2 && a.size == b.size && a != b && {

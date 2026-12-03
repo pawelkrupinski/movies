@@ -24,11 +24,12 @@ import services.titles.billing.Credits
 object CandidateQueries {
 
   def of(e: Evidence): Seq[CandidateQuery] = {
-    val titles    = IdentityMeasures.searchQueries(e.measured).map(CandidateQuery.Title(_))
+    val searched  = IdentityMeasures.searchQueries(e.measured)
+    val titles    = searched.map(CandidateQuery.Title(_))
     val directors = e.directors.flatMap(_.split(",")).map(_.trim).filter(_.nonEmpty).distinct.map(CandidateQuery.Director(_))
     val imdb      = Seq(e.title.trim).filter(_.nonEmpty).map(CandidateQuery.Imdb(_))
     // every title the listing is searched by, asked of IMDb in every language ([[CandidateQuery.ImdbTitled]])
-    val titled    = IdentityMeasures.searchQueries(e.measured).map(CandidateQuery.ImdbTitled(_))
+    val titled    = searched.map(CandidateQuery.ImdbTitled(_))
     // the director a title closes on, where nobody is credited ([[TitleCredit]])
     val credit    = Option.when(e.directors.isEmpty)(e.title.trim).filter(Credits.bracketedName(_).isDefined).map(CandidateQuery.TitleCredit(_))
     (titles ++ directors ++ imdb ++ titled ++ credit).distinct.sorted

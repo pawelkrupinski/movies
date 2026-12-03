@@ -99,7 +99,7 @@ object IdentityResolver {
   def evidenceOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                  calibration: IdentityCalibration = IdentityCalibration.resolver,
                  decorations: TitleDecorations = TitleDecorations.resolver)(focused: Listing => Boolean): Seq[NodeEvidence] =
-    evidenceIn(new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints(Nil), decorations))(focused)
+    evidenceIn(new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, decorations))(focused)
 
   private def evidenceIn(stages: ResolveStages)(focused: Listing => Boolean): Seq[NodeEvidence] =
     focusedScored(stages)(focused).map { case (node, scored) =>
@@ -121,14 +121,14 @@ object IdentityResolver {
   }
   def resolveScored(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                     calibration: IdentityCalibration = IdentityCalibration.resolver): Scored = {
-    val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints(Nil), TitleDecorations.resolver)
+    val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, TitleDecorations.resolver)
     new Scored(run(stages, Mutation.None, pieces = false), stages)
   }
 
   /** The corpus-wide facts a resolve of `listings` reads ([[CorpusContext]]): what one family,
    *  resolved alone with `corpus = Some(...)`, needs to decide as the whole resolve does. */
   private[identity] def contextOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
-                                  pins: PinConstraints = PinConstraints(Nil),
+                                  pins: PinConstraints = PinConstraints.None,
                                   decorations: TitleDecorations = TitleDecorations.None): CorpusContext =
     new CandidateGeneration(listings.toSeq.sorted.distinctBy(_.key), lookups, normalizer, pins, decorations, None).context
 
@@ -139,7 +139,7 @@ object IdentityResolver {
 
   private[identity] def resolveWith(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                     calibration: IdentityCalibration, mutation: Mutation,
-                                    pins: PinConstraints = PinConstraints(Nil),
+                                    pins: PinConstraints = PinConstraints.None,
                                     decorations: TitleDecorations = TitleDecorations.None,
                                     corpus: Option[CorpusContext] = None): Resolution = {
     run(new ResolveStages(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus), mutation)
