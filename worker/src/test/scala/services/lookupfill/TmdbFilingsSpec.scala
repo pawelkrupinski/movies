@@ -55,7 +55,7 @@ class TmdbFilingsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a refresh's reach" should "be none while the model is not up, and the families' questions once each when it is" in {
-    val fold = (s: String) => s.toLowerCase
+    val fold = (s: String) => s.toLowerCase(java.util.Locale.ROOT)
     val a = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Zar")), Set(7), Set("Zar"))
     val b = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Lalka"), CandidateQuery.Title("Zar")), Set(8), Set("Lalka"))
     val c = TmdbFilmRefresh.Family(Set(CandidateQuery.Title("Other")), Set(9), Set("Other"))
