@@ -373,7 +373,7 @@ dependency set". Each is its own refactor commit, landed with 0 moved takes. Non
     Since 2026-10-29 it defers only a decided correction's reading again, which stands as decided meanwhile: a take with
     none decided is read at once (state/21).
 - **Gaps in the verdict cache key.** `held` is keyed by the listings digest, the rules and the family-read digests (:584-590). The key leaves out:
-  - the fill's TMDB reads (`filledOf` → `IdentityResolver.evidenceOf`, AgreementTakes.scala:30; the code says "its reads are the families' only", :656);
+  - the fill's TMDB reads (`FillTake.filled` → `IdentityResolver.evidenceOf`; the code says "its reads are the families' only", :656);
   - `thisYear` (:642).
 - **Projection.**
   - `IdAssigner`/`FilmIdCounters` hand out ids by path, on purpose.

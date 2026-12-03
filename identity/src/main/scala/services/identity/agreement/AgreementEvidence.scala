@@ -38,12 +38,6 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
     Option.unless(noting.unknown)(nodes)
   }
 
-  /** The evidence nodes read through TMDB ([[knownNodesOf]]): none without TMDB, or while an answer they read is a gap. */
-  def tmdbNodesOf(listings: Seq[Listing]): Option[Seq[services.identity.IdentityResolver.NodeEvidence]] = looked.flatMap(knownNodesOf(listings, _))
-
-  /** The cast TMDB credits `film` with, as read through TMDB, if known. */
-  def castOf(film: Int): Option[Seq[String]] = looked.flatMap(_.cast(film).answered.flatten)
-
   /** Each family's calibration: TMDB's, its search priors' spread scaled by the family's [[VoterFamily.priorSpread]]. */
   val calibrations: Map[VoterFamily, IdentityCalibration] = sources.voters.map(family => family -> calibration.withPriorSpread(family.priorSpread)).toMap
 
@@ -64,9 +58,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  and title check read, never what rules a film out ([[Agreement.agreed]]). PL "The Taxidermist | Splat!FilmFest" bills no director; its page credits Paulo Nascimento.
    *  Marked as holding its page's facts (`pageFacts`), which are a catalogue's claim where the page is a listings site's
    *  catalogue entry ([[services.identity.SourceReliability.listingsSiteEntry]]: Flicks). */
-  def asStated(listing: Listing): Listing =
-    if (!venues.hasDetail(listing)) listing
-    else venues.detail(listing).answered.flatten.fold(listing)(listing.withPage)
+  def asStated(listing: Listing): Listing = AgreementEvidence.statedBy(listing, venues.hasDetail(listing), venues.detail(listing))
 
   /** Is there a TMDB to read at all? A harness without one reads no poster and no candidate. */
   def hasTmdb: Boolean = sources.tmdbLookups.isDefined
@@ -210,6 +202,14 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** The apply ends: the families' verdicts it did not read again dropped ([[FamilyVerdicts.applied]]). */
   def applied(): Unit = familyVerdicts.applied()
 
+  /** The families, in their order: the order their verdicts and searches are read in. */
+  def families: Seq[VoterFamily] = answers.familiesInOrder.map(_._1)
+
+  /** `family`'s verdict on `listings`, as the apply's answers hold them ([[FamilyVerdicts.verdict]]) -- each question read
+   *  noted in `reads`, each gap in `gaps`. */
+  def familyVerdict(listings: Seq[Listing], family: VoterFamily, gaps: mutable.Set[Question], reads: mutable.Map[Dependency, Long]): Answer[FamilyVerdict] =
+    familyVerdicts.verdict(listings, answers.families(family), gaps, reads)
+
   /** Every family's verdict on `listings`, in the families' order — each question read noted in `reads`, each gap in
    *  `gaps`. */
   def verdictsOf(listings: Seq[Listing], gaps: mutable.Set[Question], reads: mutable.Map[Dependency, Long]): Seq[Answer[FamilyVerdict]] =
@@ -240,6 +240,10 @@ private[agreement] object AgreementEvidence {
     members.flatMap(listingOf).sortBy(_.key)(using ListingKey.ordering)
   /** One of `listings`, by its key: a receipt reads the detail page of its cluster's own listings alone. */
   def listingIn(listings: Seq[Listing]): ListingKey => Option[Listing] = key => listings.find(_.key == key)
+
+  /** `listing` with what its venue's detail `page` states, where it has one (`hasPage`) and it is known ([[asStated]]). */
+  def statedBy(listing: Listing, hasPage: Boolean, page: => Answer[Option[DetailFacts]]): Listing =
+    if (!hasPage) listing else page.answered.flatten.fold(listing)(listing.withPage)
 
   /** `inner`'s venue pages alone: TMDB's searches and records unknown, a film's cast and description none to go on —
    *  as the worker's venue lookups answer them (VenueDetailLookups). TMDB is the stage's `tmdb`. */

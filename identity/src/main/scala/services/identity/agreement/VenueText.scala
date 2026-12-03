@@ -6,30 +6,20 @@ import services.identity.vocabulary.{DetailFacts, ProseWords}
 /** What a cluster's VENUES say of it in their own words — each listing's synopsis and cast, and its venue's detail
  *  page's — none of a listing whose facts a feed catalogue states, whose text describes the catalogue's own entry, maybe
  *  another film than the venue's ([[services.identity.measures.SourceReliability]]): the people the cast evidence reads
- *  ([[names]]) and the synopsis that refuses an agreed or filled film ([[synopsisAgainst]]). Read through `evidence`
- *  ([[AgreementEvidence]]) and the cluster's `candidates`. */
+ *  ([[VenueText.names]], over the pages a decision holds) and the synopsis that refuses an agreed or filled film
+ *  ([[synopsisAgainst]]). Read through `evidence` ([[AgreementEvidence]]) and the cluster's `candidates`. */
 private[agreement] final class VenueText(evidence: AgreementEvidence, candidates: AgreementCandidates) {
   import evidence.{looked, venues}
   import candidates.{candidatesOf, titledFilms}
 
-  /** The people the listings' VENUES name — each listing's own synopsis and cast, and its venue's detail page's — that the
-   *  cast evidence reads ([[services.identity.CastEvidence]]): none of a listing whose facts a feed catalogue states, whose
-   *  text describes the catalogue's own entry, maybe another film than the venue's. */
-  def names(listings: Seq[Listing]): services.identity.vocabulary.VenueNames =
-    venueStated(listings).foldLeft(services.identity.vocabulary.VenueNames.None) { case (named, (listing, page)) =>
-      named ++ listing.names ++ page.fold(services.identity.vocabulary.VenueNames.None)(_.names)
-    }
-
-  /** The listings whose text is their VENUE's own — none whose facts a feed catalogue states, its text describing the
-   *  catalogue's entry ([[services.identity.SourceReliability]]) — each with its detail page's facts, where read. */
+  /** The listings whose text is their VENUE's own ([[VenueText.ownText]]), each with its detail page's facts. */
   private def venueStated(listings: Seq[Listing]): Seq[(Listing, Option[DetailFacts])] =
-    listings.filter(services.identity.measures.SourceReliability.decides(_, services.identity.measures.SourceReliability.Fact.Names))
-      .map(listing => listing -> venues.detail(listing).answered.flatten)
+    VenueText.ownText(listings).map(listing => listing -> venues.detail(listing).answered.flatten)
 
   /** Why the venues' own synopses refuse `film` ([[SynopsisEvidence.veto]]): they name, among the TMDB descriptions of the
    *  cluster's candidates, another's over its own. None where no venue text or no description of `film` is known: the
    *  descriptions are read as the cast is, never waited on. The venue's words are those of its listings and their detail
-   *  pages, none of a listing whose facts a feed catalogue states, as [[names]] reads them. */
+   *  pages, none of a listing whose facts a feed catalogue states, as [[VenueText.names]] reads them. */
   def synopsisAgainst(id: String, digest: Long, listings: Seq[Listing], film: Int): Option[String] =
     looked.flatMap { lookups =>
       val venue = venueStated(listings).foldLeft(ProseWords.None) { case (words, (listing, page)) =>
@@ -58,4 +48,19 @@ private[agreement] final class VenueText(evidence: AgreementEvidence, candidates
   /** TMDB's record of `film` as `lookups` read it, if known. */
   private def recordIn(lookups: services.identity.IdentityLookups, film: Int): Option[services.identity.measures.Film] =
     lookups.film(film).answered.flatten
+}
+
+private[agreement] object VenueText {
+  /** The people the listings' VENUES name — each listing's own synopsis and cast, and its venue's detail page's (`pageOf`)
+   *  — that the cast evidence reads ([[services.identity.CastEvidence]]): none of a listing whose facts a feed catalogue
+   *  states, whose text describes the catalogue's own entry, maybe another film than the venue's. */
+  def names(listings: Seq[Listing], pageOf: Listing => Option[DetailFacts]): services.identity.vocabulary.VenueNames =
+    ownText(listings).foldLeft(services.identity.vocabulary.VenueNames.None) { (named, listing) =>
+      named ++ listing.names ++ pageOf(listing).fold(services.identity.vocabulary.VenueNames.None)(_.names)
+    }
+
+  /** The listings whose text is their VENUE's own — none whose facts a feed catalogue states, its text describing the
+   *  catalogue's entry ([[services.identity.SourceReliability]]). */
+  def ownText(listings: Seq[Listing]): Seq[Listing] =
+    listings.filter(services.identity.measures.SourceReliability.decides(_, services.identity.measures.SourceReliability.Fact.Names))
 }

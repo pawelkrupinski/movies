@@ -4,12 +4,12 @@ import scala.collection.concurrent.TrieMap
 
 import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.measures.{Listing, ResolverDecision}
-import services.identity.vocabulary.{Answer, Dependency, Memo, Question}
+import services.identity.vocabulary.{Answer, Dependency, Memo, Question, VoterFamily}
 
 /**
  * The families' VERDICT on each cluster the model left unmatched ([[verdictOf]]): the one held ([[VerdictIndex]]) while
  * its listings and everything it read stand — its receipt, [[StoredVerdict.reads]] — else decided again over every
- * family's answers now ([[Agreement.weighed]], and the fill where none names a film: [[AgreementTakes.filledOf]]), or,
+ * family's answers now ([[Agreement.weighed]], and the fill where none names a film: [[FillTake.filled]]), or,
  * while a family's answer is a gap, the questions the cluster waits on ([[waiting]]). A cluster met in a new shape has
  * its families asked `inline` first; one that has waited on questions all attempted SETTLES on the families that
  * answered ([[settles]], docs/design/identity-questions.md step 4). Each verdict is decided under `decidedUnder`: one
@@ -49,10 +49,13 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
     // a wait is decided for one shape of the cluster: one kept for another is no wait of this one, whatever decides it now
     if (waiting.get(id).exists(_.listings != digest)) waiting -= id
     val found   = heldFor(id, digest, pass)
-    val source  = new VerdictSource(evidence, verdicts, takes, inline, this, decision, id, listings, digest, found, pass)
+    val source  = new VerdictSource(evidence, verdicts, inline, this, id, listings, digest, found, pass)
     val cluster = ClusterVerdicts.Cluster(id, listings, digest, found, waiting.get(id), decidedUnder, pass.version, evidence.version,
       evidence.yearNow, pass.validatesNext, pass.backfillLeft)
-    applied(id, digest, HeldAnswers.decided[VerdictKey[?], ClusterVerdicts.Outcome](_.readFrom(source))(ClusterVerdicts.decided(_, cluster)), pass)
+    val tmdb     = evidence.hasTmdb
+    val weighing = ClusterVerdicts.Weighing(evidence.families, VerdictSource.voted(_, decision, tmdb),
+      takes.filled(decision))
+    applied(id, digest, HeldAnswers.rounds(source.read)(ClusterVerdicts.decided(_, cluster, weighing))._1, pass)
   }
 
   /** `outcome`'s changes made, in the apply `pass` and the stage's waits and index; its verdict. */
@@ -97,6 +100,11 @@ private[agreement] object ClusterVerdicts {
                            decidedUnder: String, version: Long, answersVersion: Long, thisYear: Int, validates: Boolean,
                            backfillLeft: Boolean)
 
+  /** How a cluster's verdict weighs the families' verdicts besides the answers it reads: the `families` in their order,
+   *  TMDB's `vote` on the model's decision ([[VerdictSource.voted]]) and the `fill` ([[FillTake.filled]]), each read over
+   *  what the verdict holds. */
+  final case class Weighing(families: Seq[VoterFamily], vote: HeldAnswers => Noted[Option[SourceRecord]], fill: FillTake.Decide)
+
   /** What a decision does to the stage's index of verdicts. */
   enum IndexChange {
     /** The verdict kept checked at the apply's version. */
@@ -122,7 +130,7 @@ private[agreement] object ClusterVerdicts {
   /** The cluster's verdict over the answers `held` ([[ClusterVerdicts.verdictOf]]): the one found while it stands, else
    *  the wait while it is not due, else the resolver's over the families' answers now. A function of what it reads: read
    *  in rounds ([[HeldAnswers.decided]]), it changes nothing itself. */
-  def decided(held: HeldAnswers, cluster: Cluster): Outcome = {
+  def decided(held: HeldAnswers, cluster: Cluster, weighing: Weighing): Outcome = {
     import cluster.{found, decidedUnder}
     // settled without some families: their questions asked on every pass — one answered reads the verdict again
     val unreached = if (found.isDefined) held(ReceiptKeys.Unreached) else Set.empty[Question]
@@ -137,17 +145,17 @@ private[agreement] object ClusterVerdicts {
         val other   = found.filter(_.rules != decidedUnder)
         val changes = kept.fold(Changes())(_._2).asking(unreached).copy(backfill = other.isDefined)
         if (other.isDefined && !cluster.backfillLeft) Outcome(other, changes)
-        else waitedOrResolved(held, cluster, changes)
+        else waitedOrResolved(held, cluster, weighing, changes)
       }
   }
 
   /** The verdict while the cluster waits on questions not all answered yet — a resolve now could reach no verdict — or,
    *  its fill read blind, the verdict that read gave, at answers nothing has been filed over since: a resolve now would
    *  read the very same. Else the families' verdict now ([[resolved]]). */
-  private def waitedOrResolved(held: HeldAnswers, cluster: Cluster, changes: Changes): Outcome =
+  private def waitedOrResolved(held: HeldAnswers, cluster: Cluster, weighing: Weighing, changes: Changes): Outcome =
     cluster.kept.filter(w => w.listings == cluster.digest && !due(held, w, cluster.answersVersion)) match {
       case Some(w) => Outcome(w.read, changes.asking(w.gaps))
-      case None    => resolved(held, cluster, changes)
+      case None    => resolved(held, cluster, weighing, changes)
     }
 
   /** Does the kept verdict stand at the apply's version? While none of its reads was filed since it was checked
@@ -174,31 +182,40 @@ private[agreement] object ClusterVerdicts {
    *  waiting on its questions, while one is a gap. A cluster met in a new shape has its families asked inline first
    *  ([[ResolveKeys.FamiliesAskedInline]]). Settled once every question it waits on was attempted: the question
    *  memory's to say, never the cluster's past. */
-  private def resolved(held: HeldAnswers, cluster: Cluster, before: Changes): Outcome = {
-    val first    = held(ResolveKeys.Families)
+  private def resolved(held: HeldAnswers, cluster: Cluster, weighing: Weighing, before: Changes): Outcome = {
+    val first    = familiesOf(held, weighing.families)
     val read     = if (first.value.contains(Answer.Unknown) && held(ResolveKeys.NewShape)) held(ResolveKeys.FamiliesAskedInline(first)) else first
     val changes  = before.asking(read.asked).copy(resolves = 1)
     val unknown  = read.value.contains(Answer.Unknown)
     if (unknown && !held(AllTried(read.asked))) Outcome(None, changes.copy(waiting = Some(Some(ClusterWait(cluster.digest, read.asked)))))
-    else weighed(held, cluster, read, changes)
+    else weighed(held, cluster, weighing, read, changes)
+  }
+
+  /** Every family's verdict on the cluster, in the families' order, read in one round ([[ResolveKeys.Verdict]]): their
+   *  values, and the gaps they met and what they read together. */
+  private def familiesOf(held: HeldAnswers, families: Seq[VoterFamily]): Noted[Seq[Answer[FamilyVerdict]]] = {
+    val keys = families.map(ResolveKeys.Verdict(_))
+    held.hold(keys)
+    Noted.all(keys.map(held(_)))
   }
 
   /** The verdict the families' answers (`families`) come to — their agreement weighed, and the fill where none names a
    *  film — with its receipt: kept and checked at the apply's version, or, its fill having met a TMDB question not
    *  answered yet, held as the cluster's wait and kept by none. */
-  private def weighed(held: HeldAnswers, cluster: Cluster, families: Noted[Seq[Answer[FamilyVerdict]]], before: Changes): Outcome = {
+  private def weighed(held: HeldAnswers, cluster: Cluster, weighing: Weighing, families: Noted[Seq[Answer[FamilyVerdict]]],
+                      before: Changes): Outcome = {
     val year    = held(ResolveKeys.Year)
     val known   = families.value.flatMap(_.answered)
-    val stated  = held(ResolveKeys.Stated)
+    val stated  = VerdictSource.statedIn(held, cluster.listings)
     // the vote's record is TMDB's: the venues' lookups answer venue pages alone, every film unknown (the worker's
     // VenueDetailLookups), so read there the vote linked to no family's pick by its facts in production, while a
     // whole resolve handed one lookups for both linked it -- 26 takes prod kept as none on 2026-10-27 (DE
     // "Rental Family" ×9, "Dolly" ×9, PL "Ice Cream Man" ×4, …): each verdict read its vote's record as unknown
-    val vote    = held(ResolveKeys.Vote)
+    val vote    = weighing.vote(held)
     val weighed = Agreement.weighed(cluster.listings, known, vote.value, Some(cluster.thisYear), stated)
     // an agreement only review sites make is taken as nothing ([[taken]]): the fill reads the cluster as one none agreed on
     val fill    = if (weighed.agreed.exists(_.families.exists(_.namesFilms))) Noted[Answer[Option[StoredFill]]](Answer.Known(None))
-      else held(ResolveKeys.Fill(known, stated, cluster.thisYear))
+      else weighing.fill(held, FillTake.Unfilled(cluster.listings, known, stated, cluster.thisYear, weighing.families))
     // settled: what none answered is in the receipt as unanswered ([[Recording]]), so its answer, once filed, reads
     // the verdict again
     val reads   = families.reads ++ year.map(Dependency.Year -> _) ++ vote.reads ++ fill.reads

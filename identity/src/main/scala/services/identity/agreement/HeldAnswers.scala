@@ -17,7 +17,7 @@ import services.identity.vocabulary.Answer
  * orchestrator; a decision touches none. The keys: [[FamilyKeys]] (a family's answers, and a family's resolve's venue
  * pages), [[CatalogueKeys]] (the
  * catalogue's), [[HeldAnswers.Found]] (TMDB's finds), and a cluster's verdict's and a model take's correction's own
- * ([[VerdictKey]], [[CorrectionKey]]).
+ * ([[VerdictKey]], [[CorrectionKey]]), and TMDB's and the venues' lookups ([[HeldLookups]]).
  */
 final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any]) {
   /** `key`'s answer as held; one not held yet ends the round. */
@@ -35,8 +35,14 @@ object HeldAnswers {
 
   /** A question a decision reads, by the answer it gives: its orchestrator says how it is read. */
   trait Key[A]
+  /** A question read of the source `S` of the decision reading it ([[readIn]]): a source that reads every such key
+   *  answers a round of them without asking what each is. */
+  trait SourcedKey[A, -S] extends Key[A] { def readIn(source: S): A }
   /** A question the apply's answers give ([[AgreementSnapshot]]). */
-  trait SnapshotKey[A] extends Key[A] { private[agreement] def readFrom(answers: AgreementSnapshot): A }
+  trait SnapshotKey[A] extends SourcedKey[A, KeySource] {
+    private[agreement] def readFrom(answers: AgreementSnapshot): A
+    final def readIn(source: KeySource): A = readFrom(source.answers)
+  }
 
   /** The TMDB film TMDB finds by IMDb id `imdb`. */
   final case class Found(imdb: String) extends SnapshotKey[Answer[Option[Int]]] {
@@ -48,13 +54,15 @@ object HeldAnswers {
 
   /** What `decide` comes to over the answers it reads, each read of its source by `read` once, the round it is first
    *  met in ([[HeldAnswers]]). `K`: the keys `read` reads -- a decision reading another is a fault of the code. */
-  def decided[K <: Key[?], R](read: K => Any)(decide: HeldAnswers => R): R = holding(read)(decide)._1
+  def decided[K <: Key[?], R](read: K => Any)(decide: HeldAnswers => R): R = rounds[K, R](_.map(read))(decide)._1
 
-  /** [[decided]], with the answers it ended holding: exactly the ones it read, each by its key -- a decision's receipt. */
-  def holding[K <: Key[?], R](read: K => Any)(decide: HeldAnswers => R): (R, Map[Key[?], Any]) = {
+  /** [[decided]], each round's keys read by `readRound` together, their answers in the keys' order (a source that answers
+   *  a round side by side: [[HeldLookups.fetched]]), with the answers it ended holding: exactly the ones it read, each by
+   *  its key -- a decision's receipt. */
+  def rounds[K <: Key[?], R](readRound: Seq[K] => Seq[Any])(decide: HeldAnswers => R): (R, Map[Key[?], Any]) = {
     @tailrec def round(held: Map[Key[?], Any]): (R, Map[Key[?], Any]) = attempt(decide, held) match {
       case Right(decision) => (decision, held)
-      case Left(keys)      => round(held ++ keys.map(key => key -> read(key.asInstanceOf[K])))
+      case Left(keys)      => round(held ++ keys.zip(readRound(keys.map(_.asInstanceOf[K]))))
     }
     round(Map.empty)
   }

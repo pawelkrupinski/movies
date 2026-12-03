@@ -22,7 +22,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   private val agreed      = new AgreedTake(evidence, venueText, identities)
   private val posterVotes = new PosterVoteTake(evidence)
   private val broadcasts  = new BroadcastTake(evidence, candidates)
-  private val fills       = new FillTake(evidence, candidates, rules, venueText)
+  private val fills       = new FillTake(evidence, rules, venueText)
   private val catalogues  = new CatalogueTake(evidence, candidates)
 
   /** The clusters whose agreed take the last apply left pending ([[Take.Pending]]: a venue poster not
@@ -39,8 +39,8 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   def pieceOf(verdict: StoredVerdict, listings: Seq[Listing]): Option[String] = agreed.pieceOf(verdict, listings)
 
   /** The film the first selected fill rule takes for a cluster the families agreed on nothing for, filed with their
-   *  verdict ([[ClusterVerdicts]]): the fill take's rule ([[FillTake.filledOf]]). */
-  val filledOf = fills.filledOf
+   *  verdict ([[ClusterVerdicts]]): the fill take's rule ([[FillTake.filled]]). */
+  def filled(decision: ResolverDecision): FillTake.Decide = fills.filled(decision)
 
   /** What `cluster` (its key, its sorted listings and their digest; `showing`, those whose poster speaks for its film),
    *  a model no-match, is taken as on the families' `verdict` — the decision as the model left it while there is none.

@@ -57,4 +57,41 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     stage.apply(model, listingOf, version = 2).decisions.map(_.basis) shouldBe
       Seq(ResolverDecision.Basis.BelowThreshold, ResolverDecision.Basis.BelowThreshold)
   }
+
+  "A cluster's verdict" should "read its venue's page once, however many of its parts read it: as stated, as the fill measures it, the names" in {
+    import services.identity.IdentityLookups
+    import services.identity.measures.Listing
+    import services.identity.vocabulary.{CandidateQuery, DetailFacts, Hit}
+    // a namesake pair TMDB finds for a bare title, no family answering: the verdict weighs the families' none and fills
+    val namesakes = Seq(Hit(1321666, "Lalka", Some("Lalka"), Some(2026), 20.0), Hit(81315, "Lalka", Some("Lalka"), Some(1968), 3.0))
+    val records   = Map(
+      1321666 -> Film("Lalka", Some("Lalka"), Nil, Some(2026), Some(151), Some(Seq("Maciej Kawalski")), None, None),
+      81315   -> Film("Lalka", Some("Lalka"), Nil, Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None))
+    val tmdb = new IdentityLookups {
+      def hasDetail(listing: Listing): Boolean = false
+      def detail(listing: Listing) = Answer.Known(None)
+      def candidates(query: CandidateQuery) = Answer.Known(query match {
+        case CandidateQuery.Title(title) if title.equalsIgnoreCase("Lalka") => namesakes
+        case _ => Nil
+      })
+      def film(tmdbId: Int) = Answer.Known(records.get(tmdbId))
+    }
+    val lalka = listing(KinoMuza, "Lalka")
+    // the venue's page, every read of it counted
+    var pageReads = 0
+    val venues = new IdentityLookups {
+      def hasDetail(listing: Listing): Boolean = true
+      def detail(listing: Listing) = { pageReads += 1; Answer.Known(Some(DetailFacts(None, Nil, None, None, synopsis = Some("Marcin Dorociński gra.")))) }
+      def candidates(query: CandidateQuery) = Answer.Unknown
+      def film(tmdbId: Int) = Answer.Unknown
+    }
+    val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
+    val stage = AgreementStageFixture(families, venues, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
+      tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb))
+    val model = ModelResolution.of(ResolverDecision(Seq(lalka.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)())
+    stage.apply(model, Map(lalka.key -> lalka).get, version = 1)
+    // read by the cluster's digest, by each family's resolve (two), by the verdict ONCE -- the page as stated, the fill's
+    // measure of the listing and the venue's names one read (six reads in all before: each part its own) -- and by the take
+    pageReads shouldBe 5
+  }
 }

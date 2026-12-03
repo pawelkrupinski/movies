@@ -1655,11 +1655,14 @@ services.identity.agreement.FamilyPick	data
 services.identity.agreement.FamilyResolveKeys	collaborator
 services.identity.agreement.FamilyVerdict	data
 services.identity.agreement.FamilyVerdicts	collaborator
+services.identity.agreement.FillAnswers	collaborator
 services.identity.agreement.FillTake	collaborator
 services.identity.agreement.HeldAnswers	data
+services.identity.agreement.HeldLookups	collaborator
 services.identity.agreement.InMemoryAgreementKeys	collaborator
 services.identity.agreement.InMemoryAgreementVerdicts	collaborator
 services.identity.agreement.InlineAsker	collaborator
+services.identity.agreement.KeySource	collaborator
 services.identity.agreement.MongoAgreementKeys	collaborator
 services.identity.agreement.MongoAgreementVerdicts	collaborator
 services.identity.agreement.Noted	data

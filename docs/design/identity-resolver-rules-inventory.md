@@ -230,7 +230,7 @@ catalogue match; `broadcast.take` via `Broadcast.take`). Rules: the fill `venues
   `IdentityMeasures.Film.releasedIn` (spec only; `ReleaseVeto` reads `knownReleasedIn`).
 - Never read: `UnifiedRules.correct` (always empty).
 - Unreachable in production: the fill's `poster.vote`/`poster.match`/`poster.near`/`poster.otherMatches`/
-  `and.posterTakers` and the IMDb-find join of a family pick (`AgreementStage.filledOf` builds the evidence with no
+  `and.posterTakers` and the IMDb-find join of a family pick (`FillTake.filled` builds the evidence with no
   posters and `tmdbOf = _ => None`); the `poster.otherMatches` guard is always false there (the veto is applied after,
   in `filledTake`; kept on purpose, §5 F5). `title.namesIt` and `title.namesNone` are exact complements.
 - Offline only (not dead, not production; in worker/src/test since 2026-10-14): `UnifiedWeights`, `LogisticFit`, `TitleDecorationsLearner`, `DecorationScore`/`DecorationTokens`/`DecorationSegments`
@@ -314,12 +314,12 @@ loops' own overhead is the confirming `grow` round (grouping, `takenAlone` memo 
 - **F4 — the broadcast join twice. UNIFIED.** The stage took by `Broadcast.takeOrWait` (a credited production; waiting
   on undated records), the fill's `broadcast.take` signal by `Broadcast.take` (neither). Now one `Broadcast.take`
   returning `Either` (a `Left` while it waits); the fill's evidence carries the stage's productions read and its
-  undated-record wait (`ClusterEvidence.productions`/`undated`, wired in `AgreementStage.filledOf`), and a reader that
+  undated-record wait (`ClusterEvidence.productions`/`undated`, wired in `FillTake.filled`), and a reader that
   cannot wait reads a `Left` as no take. A correction's switch to a relay (`relayed`) reads it with no productions and
   no record wait, as before — except that a cluster whose screening days could not be read is now no take there either
   (fewer switches, never a new one). No selected fill rule or guard reads `broadcast.take` (it is a fitted feature
   only), so no production take moves: ratchet 507 right / 0 wrong before and after; FilmScheduleEndToEndSpec unchanged.
-- **F5 — the fill's poster guard. KEPT (investigated).** `AgreementStage.filledOf` builds the fill's evidence with
+- **F5 — the fill's poster guard. KEPT (investigated).** `FillTake.filled` builds the fill's evidence with
   no posters, so `poster.otherMatches` never rules a contender out before a rule picks; `filledTake` vetoes the picked
   film after and then takes nothing, where the offline fit picked the other contender (or, a rule firing on two, the
   one the poster leaves). WHY prod never has them: the fill is computed with the verdict (`resolved`) and stored in it,

@@ -33,8 +33,6 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  ([[waitsOn]])? What the stage's take and the fill's `broadcast.take` signal both wait on. */
   private[agreement] def undatedOf(lookups: IdentityLookups): Int => Boolean =
     film => lookups.releaseDay(film).isAwaited && waitsOn(film)
-  /** Is a record of the billed work dated by its year alone, as TMDB reads it ([[undatedOf]])? None is without TMDB. */
-  private[agreement] def undated(film: Int): Boolean = looked.exists(undatedOf(_)(film))
 
   /** The broadcast join ([[Broadcast.take]]) of the cluster's listings, as the model measures them ([[measured]]), over
    *  the `records` its evidence reaches — the house productions read for a production's credit ([[productionsOf]],
@@ -76,28 +74,8 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def productionsOf(listings: Seq[Listing], asked: mutable.Set[Question], receipt: Option[mutable.Map[Dependency, Long]]): Answer[Seq[services.identity.measures.Film]] = {
     val queries = listings.flatMap(listing => services.identity.measures.IdentityMeasures.searchQueries(measured(listing))).distinct
     val answers = evidence.answers
-    FamilyKeys.decidedOver(answers)(productionsIn(queries, answers.familiesInOrder.map(_._1), _, asked, receipt))
-  }
-
-  /** [[productionsOf]] of the listings' search `queries` over the `families`' answers `held`, in their order. */
-  private def productionsIn(queries: Seq[String], families: Seq[VoterFamily], held: VoterFamily => FamilyKeys.Held, asked: mutable.Set[Question],
-                            receipt: Option[mutable.Map[Dependency, Long]]): Answer[Seq[services.identity.measures.Film]] = {
-    var unknown = false
-    def noted[A](family: VoterFamily, question: String, answer: Answer[A]): Option[A] = {
-      // a verdict's fill reads them: in its receipt, answered or not
-      receipt.foreach(_(Dependency.Answer(Question.Family(family, question))) = Dependency.digest(answer))
-      val gap = Question.Family(family, question)
-      if (answer == Answer.Unknown) asked += gap
-      if (settled(gap, answer).isAwaited) unknown = true
-      answer.answered
-    }
-    val found = families.flatMap { family =>
-      queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).flatMap { text =>
-        noted(family, FamilyKeys.Titled(family, text).question, held(family).titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
-          .filter(hit => Broadcast.billsAProduction(hit.title)).map(family -> _.id)
-      }.distinct.flatMap { case (_, hit) => noted(family, FamilyKeys.Record(family, hit).question, held(family).record(hit)).flatten.map(_.film) }
-    }
-    if (unknown) Answer.Unknown else Answer.Known(found)
+    val found   = FamilyKeys.decidedOver(answers)(AgreementCandidates.productionsIn(queries, answers.familiesInOrder.map(_._1), _, asked, receipt))
+    if (found.gaps.exists(gap => settled(gap, Answer.Unknown).isAwaited)) Answer.Unknown else Answer.Known(found.films)
   }
 
   /** Does the take still wait on a record's day: its read again not attempted yet — the question memory's say (an answer
@@ -226,6 +204,31 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
 }
 
 private[agreement] object AgreementCandidates {
+  /** The house productions the listings' search `queries` find among the `families`' answers `held`, in their order
+   *  ([[productionsOf]]), and the questions not answered on the way (`gaps`, each noted in `asked`): `Unknown` while one of
+   *  them is not attempted yet ([[Agreement.settledBy]]) -- the caller's to read. */
+  private[agreement] def productionsIn(queries: Seq[String], families: Seq[VoterFamily], held: VoterFamily => FamilyKeys.Held,
+                                       asked: mutable.Set[Question], receipt: Option[mutable.Map[Dependency, Long]]): Productions = {
+    val gaps = mutable.ArrayBuffer.empty[Question]
+    def noted[A](family: VoterFamily, question: String, answer: Answer[A]): Option[A] = {
+      // a verdict's fill reads them: in its receipt, answered or not
+      receipt.foreach(_(Dependency.Answer(Question.Family(family, question))) = Dependency.digest(answer))
+      if (answer == Answer.Unknown) gaps += Question.Family(family, question)
+      answer.answered
+    }
+    val found = families.flatMap { family =>
+      queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).flatMap { text =>
+        noted(family, FamilyKeys.Titled(family, text).question, held(family).titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
+          .filter(hit => Broadcast.billsAProduction(hit.title)).map(family -> _.id)
+      }.distinct.flatMap { case (_, hit) => noted(family, FamilyKeys.Record(family, hit).question, held(family).record(hit)).flatten.map(_.film) }
+    }
+    asked ++= gaps
+    Productions(found, gaps.toSeq)
+  }
+
+  /** The house productions found ([[productionsIn]]), and the questions not answered on the way. */
+  private[agreement] final case class Productions(films: Seq[services.identity.measures.Film], gaps: Seq[Question])
+
   /** A cluster's candidates read at its listings' `digest` — `blindAt` the version they were read at while a TMDB search had
    *  no answer, to be read again at another — with what the read took (its receipt). */
   private[agreement] final case class CandidateFilms(digest: Long, films: Seq[Int], blindAt: Option[Long], reads: Map[Dependency, Long])

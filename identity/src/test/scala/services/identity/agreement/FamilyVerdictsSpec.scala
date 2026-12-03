@@ -128,7 +128,7 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val read   = mutable.ArrayBuffer.empty[HeldAnswers.Key[?]]
     val rounds = mutable.ArrayBuffer.empty[Seq[HeldAnswers.Key[?]]]
     val identification = new FamilyIdentification(normalizer, IdentityCalibration.resolver)
-    val (verdict, holding) = HeldAnswers.holding[FamilyResolveKeys.ResolveKey[?], Answer[FamilyVerdict]] { key => read += key; key.readFrom(FamilyResolveKeys.Source(held, NoVenueDetails)) } { now =>
+    val (verdict, holding) = HeldAnswers.rounds[FamilyResolveKeys.ResolveKey[?], Answer[FamilyVerdict]](_.map { key => read += key; key.readFrom(FamilyResolveKeys.Source(held, NoVenueDetails)) }) { now =>
       try identification.decided(bare, new FamilyResolveKeys.Held(held.family, now))
       catch { case unheld: HeldAnswers.Unheld => rounds += unheld.keys; throw unheld }
     }

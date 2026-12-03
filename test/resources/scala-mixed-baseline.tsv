@@ -76,7 +76,6 @@ mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala
 mixed	identity/src/main/scala/services/identity/agreement/FamilyCorrection.scala:FamilyCorrection.pickedFilm	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.noted	3
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
-mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledOf	4
 mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledTake	5
 mixed	identity/src/main/scala/services/identity/agreement/PosterCorrection.scala:PosterCorrection.against	5
 mixed	identity/src/main/scala/services/identity/agreement/PosterCorrection.scala:PosterCorrection.correctionPosters	5

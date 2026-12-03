@@ -39,7 +39,7 @@ object FamilyResolveKeys {
   }
 
   /** What `decide` -- a family's resolve -- comes to over what it reads of `source`, each read of it once, with the
-   *  answers it ended holding: exactly what it read ([[HeldAnswers.holding]]). */
+   *  answers it ended holding: exactly what it read ([[HeldAnswers.rounds]]). */
   def resolved[R](source: Source)(decide: Held => R): (R, Map[HeldAnswers.Key[?], Any]) =
-    HeldAnswers.holding[ResolveKey[?], R](_.readFrom(source))(held => decide(new Held(source.answers.family, held)))
+    HeldAnswers.rounds[ResolveKey[?], R](_.map(_.readFrom(source)))(held => decide(new Held(source.answers.family, held)))
 }

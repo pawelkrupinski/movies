@@ -63,15 +63,36 @@ resolver's candidate rounds whole before it is asked (`HeldAnswers.hold`: a roun
 takes four rounds, not one a question). What it ends holding is its receipt: `FamilyVerdicts` keeps a verdict by those
 keys (`Read`, the key read again to check it), and notes them as reading them afresh did (`FamilyVerdicts.noted`); the
 recording wrappers and the question strings' parse there are gone. Two `mixed` rows fell (`FamilyIdentification.verdict`, `FamilyLookups.candidates`).
-What is left: (1) the cluster's families and fill are still read as whole keys of their own (`ResolveKeys.Families`,
-`Fill`; `CorrectionKeys.ReadAfresh`): the families' verdicts through `FamilyVerdicts`' cache (its `verdict`, the kept
-verdict's check, stays the orchestrator's read), the fill through (2); (2) TMDB's and the venues' reads through
-`AgreementEvidence`'s noting lookups (`CorrectionRecords`, `VenueText`, `FillTake.filledOf` via `tmdbNodesOf`,
-`AgreementCandidates.candidatesOf`): the same shape as the families' resolves -- a held TMDB lookups over keys of a
-search, a record's aspect and a page, its rounds held whole -- read by the orchestrator through the noting lookups while
-the receipt is set, so the receipts stay as they are; (3) the posters (`posterRead`, `posterDistances`,
-`PosterCorrection`); (4) the family corrections over the families' verdicts (`FamilyCorrection.decided`,
-`familiesAgainst`, `pickedFilm`), which fall once their verdicts are keys of the correction's rounds. The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+Its fourth step (2026-12-03): a cluster's verdict reads no
+whole key but its inline ask. Each family's verdict is a key (`ResolveKeys.Verdict`, read a round at once and joined
+by `Noted.all`); TMDB's vote and the fill are decided inside the verdict over keys of TMDB's and the venues' lookups
+(`HeldLookups`: a search, a record's answer, release day, cast or overview, a page and its presence, each through its
+`Dependency.Via`), the families' answers (the house productions), the question memory's attempts
+(`ResolveKeys.Attempted`) and the listings as their pages state them (the venues' pages as keys). A decision reads
+them through a `HeldLookups` -- an `IdentityLookups` over what it holds, its resolver's rounds held whole, noting each
+read in its receipt as `AgreementEvidence`'s noting lookups do -- so its receipt is the one the noting lookups noted.
+The only resolve left in the read is TMDB's evidence nodes (`ResolveKeys.Nodes`, `VerdictSource.nodesOf`): the
+resolver over a `HeldLookups`, decided in rounds of its own by the orchestrator, as a family's resolve is. A source
+reads a round of any of these keys without asking what each is (`HeldAnswers.SourcedKey`, `KeySource`): TMDB's fetched
+side by side first (`HeldLookups.fetched`, which notes the apply's TMDB reads), each then read once. A verdict reads
+its venue page once, where its stated listings, the fill's measure and the venue's names each read it before
+(`OneVersionPerApplySpec`). `ResolveKeys.Families`, `Stated`, `Vote` and `Fill`, `VerdictSource.vote` and `fill`,
+`FillTake.filledOf`, `AgreementEvidence.tmdbNodesOf` and `castOf`, and `AgreementCandidates.undated` are gone; one
+`mixed` row fell (`FillTake.filledOf`), none rose. What is left, in order: (1) the correction's reads through the noting
+lookups -- `CorrectionRecords` (`named`, `record`, `title`, `contradicts`, `sharesDirector`), `VenueText.synopsisAgainst`
+(and its `candidatesOf` / `titledFilms`), `AgreementCandidates.candidatesOf` (its `Memo` of a cluster's candidates and
+receipt, kept by its own receipt: decide it over `HeldLookups` keys in rounds, as `VerdictSource.nodesOf` decides the
+nodes, the `Memo` the orchestrator's) -- and `CorrectionKeys.ReadAfresh`, still a whole key: the correction's parts
+(relay, posters, programmes, families) become keys of `CorrectionSource` as the verdict's did, `CorrectionSource`
+extending `KeySource` so `HeldLookups` keys and `FamilyKeys` read there too; `AgreementEvidence.UnknownNoting` and
+`knownNodesOf` go with `candidatesOf` (`HeldLookups.unknown` is the same check); (2) the posters (`posterRead`,
+`posterDistances`, `filmDistances`, `PosterCorrection`): posters as `SnapshotKey`s read through `KeySource.answers`;
+(3) the family corrections over the families' verdicts (`FamilyCorrection.decided`, `familiesAgainst`, `pickedFilm`),
+which fall once their verdicts are `ResolveKeys.Verdict`-style keys of the correction's rounds; (4) the takes
+(`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake`), which read through the noting
+lookups outside any decision's rounds; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
+off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and
+`ReplayLookups`; 5c: drift slices stored as snapshots). The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence
