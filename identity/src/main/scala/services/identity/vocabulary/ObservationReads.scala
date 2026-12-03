@@ -62,9 +62,12 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
     var held = readers.computeIfAbsent(key, ObservationReads.NewReaders)
     held.add(question)
     while (readers.get(key) ne held) { held = readers.computeIfAbsent(key, ObservationReads.NewReaders); held.add(question) }
-    var asked = keysOf.get(question)
-    if (asked == null) { keysOf.putIfAbsent(question, new Asked(0L, Set.empty)); asked = keysOf.get(question) }
+    // The question's entry is the one computeIfAbsent returns, never a get after a put: a forget (the question asked anew on
+    // another thread) between the two left null. A forget after it leaves this filing in a detached entry: filed again into
+    // the one now in the map, so the filing wins -- the question is being asked here now, its keys are tracked.
+    var asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked)
     asked.add(held.key)
+    while (keysOf.get(question) ne asked) { asked = keysOf.computeIfAbsent(question, ObservationReads.NewAsked); asked.add(held.key) }
   }
 
   /** Drop what `question` read: it is being asked anew. */
@@ -135,6 +138,8 @@ object ObservationReads {
   private val NewReaders: java.util.function.Function[String, Readers] = key => new Readers(key)
   /** A key's holder dropped once no question reads it. */
   private val DropEmpty: java.util.function.BiFunction[String, Readers, Readers] = (_, held) => if (held.questions.isEmpty) null else held
+
+  private val NewAsked: java.util.function.Function[Question, Asked] = _ => new Asked(0L, Set.empty)
 
   /** When a question began asking, and the keys it read: a set swapped by compare-and-set. */
   private[identity] final class Asked(val at: Long, initial: Set[String]) {

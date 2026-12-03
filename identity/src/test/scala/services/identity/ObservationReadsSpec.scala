@@ -90,4 +90,30 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
       questions.foreach(query => reads.tracks(Question.Candidate(query)) shouldBe false)
     } finally threads.shutdownNow()
   }
+
+  // `filed` made a question's entry with putIfAbsent and read it back with get: a `forget` (the question asked anew on
+  // another thread) between the two left get null, and `asked.add` threw a NullPointerException (IdentityDriftSlicesSpec,
+  // 2026-12-03). The map here runs that forget right after the first entry-making call, the one interleaving, no sleeps.
+  "a question forgotten while its first read is being filed" should "be filed again into a fresh entry, never throw" in {
+    val question = Question.Candidate(earlier)
+    val onFirstEntry = new java.util.concurrent.atomic.AtomicReference[Runnable](() => ())
+    val index = new ForgetsAfterFirstEntry(onFirstEntry)
+    val reads = new ObservationReads(index)
+    onFirstEntry.set(() => reads.forget(question))
+    reads.asking(question) { reads.forget(question); reads.read("k") }
+    reads.tracks(question) shouldBe true
+    reads.changedBy(Seq("k")).queries shouldBe Set(earlier)
+    reads.forget(question)
+    reads.keys shouldBe 0
+  }
+
+  /** A question index running `race` once, right after its first entry-making call returns: the other thread's forget. */
+  private final class ForgetsAfterFirstEntry(race: java.util.concurrent.atomic.AtomicReference[Runnable])
+      extends java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked] {
+    private val spent = new java.util.concurrent.atomic.AtomicBoolean()
+    private def raced[A](made: A): A = { if (spent.compareAndSet(false, true)) race.get.run(); made }
+    override def putIfAbsent(key: Question, value: ObservationReads.Asked) = raced(super.putIfAbsent(key, value))
+    override def computeIfAbsent(key: Question, make: java.util.function.Function[? >: Question, ? <: ObservationReads.Asked]) =
+      raced(super.computeIfAbsent(key, make))
+  }
 }
