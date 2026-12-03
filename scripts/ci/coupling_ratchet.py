@@ -271,7 +271,8 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
         print(f"  no rename credit: {r}")
     for rng in ranges:
         failed |= check_range(rng, baseline, fanouts, renamed, layers_path)
-    failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path)
+    risen = [key for (kind, key), value in current.items() if kind == "fanout" and value > baseline.get((kind, key), -1)]
+    failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen)
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",
                                              falls(current, baseline))
     if not failed:

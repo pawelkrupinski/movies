@@ -6,7 +6,7 @@ of every fan-out and abstractness count, so it is a loosening that needs its `Co
 from __future__ import annotations
 
 import os
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Mapping, Sequence, Set, Tuple
 
 import baseline_ratchet
 from coupling_growth import rises_recorded
@@ -56,6 +56,36 @@ def measured_verdicts(collaborators_text: str, types: List[str]) -> Verdicts:
     return {t: COLLABORATOR if known[t] else DATA for t in sorted(known)}
 
 
+LOGIC = "data type with logic"  # Coupling.Collaborators.logic's verdict text, `<LOGIC>: N methods, total cognitive C`
+
+
+def logic_whys(collaborators_text: str, types: List[str]) -> Dict[str, str]:
+    """Each top-level type that is a collaborator only because it is a DATA TYPE WITH LOGIC (too many methods or decisions
+    to count as data: Coupling.Collaborators.logic), with the measure's why (`data type with logic: 5 methods, ...`)."""
+    known = {t: False for t in types}
+    out: Dict[str, str] = {}
+    for cols in (line.split("\t") for line in collaborators_text.splitlines()):
+        if len(cols) >= 3 and cols[1] == COLLABORATOR and cols[2].startswith(LOGIC):
+            top = top_level(cols[0], known)
+            if top in known:
+                out.setdefault(top, cols[2])
+    return out
+
+
+def flip_causes(to_collaborator: List[str], whys: Mapping[str, str], risen: Sequence[str], targets: Mapping[str, Set[str]]) -> List[str]:
+    """For each type that flipped from data to collaborator through its logic: the fan-out rows that rose and reference it, so
+    a rise is named for its cause (the data type that gained a method), not only for the classes that rose."""
+    known = {t: False for t in to_collaborator}
+    out: List[str] = []
+    for t in to_collaborator:
+        if t not in whys:
+            continue
+        hit = [c for c in risen if any(top_level(x, known) == t for x in targets.get(c, ()))]
+        out.append(f"{t} is the cause of {len(hit)} fan-out row(s) rising ({whys[t]}): it was data and now counts as a collaborator in"
+                   f" {', '.join(hit) if hit else 'every class using it'}; cut a method from it (a pure helper beside it, a smaller type) to make it data again")
+    return out
+
+
 def flips(before: Verdicts, after: Verdicts) -> Tuple[List[str], List[str]]:
     """The types whose verdict changed between two verdict sets (a type in only one is new or gone, no flip): the ones
     that became DATA (the guarded direction) and the ones that became collaborators."""
@@ -73,7 +103,8 @@ def verdict_rises(before: str, after: str) -> List[str]:
     return [f"{t} was a collaborator, is data" for t in flips(parse_verdicts(before), parse_verdicts(after))[0]]
 
 
-def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_path: str, fanouts_path: str) -> bool:
+def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_path: str, fanouts_path: str,
+                   risen: Sequence[str] = ()) -> bool:
     """THE CLASSIFICATION: the types whose measured verdict flipped from the recorded one (test/resources/
     coupling-collaborators.tsv) are said; a collaborator that is data now is refused until the file records it, and a
     commit of a range recording it without its own `Coupling:` trailer is refused too. Whether any is refused."""
@@ -81,9 +112,12 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
     if not collaborators_path or fanouts is None or not os.path.exists(VERDICTS_PATH):
         return False
     recorded = parse_verdicts(open(VERDICTS_PATH).read())
-    to_data, to_collaborator = flips(recorded, measured_verdicts(open(collaborators_path).read(), sorted(fanouts[0])))
+    collaborators_text = open(collaborators_path).read()
+    to_data, to_collaborator = flips(recorded, measured_verdicts(collaborators_text, sorted(fanouts[0])))
     for t in to_collaborator:
         print(f"coupling: {t} is a collaborator now, was data: it counts in fan-out and abstractness")
+    for cause in flip_causes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
+        print(f"coupling: {cause}")
     if to_data:
         print(f"A TYPE MOVED INTO THE DATA BUCKET ({VERDICTS_PATH} still has it a collaborator): it drops out of every fan-out and"
               " abstractness count, so it is a loosening -- record it with scripts/coupling-report --update and commit that"

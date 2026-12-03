@@ -1106,6 +1106,17 @@ class DataGuardTest(RatchetHarness):
         self.assertEqual(0, rc, out)
         self.assertIn("models.Row is a collaborator now, was data", out)
 
+    def test_a_data_type_flipped_by_its_logic_is_named_as_the_cause_of_the_fan_out_rises(self):
+        self.record(**{"tools.ScanOutcome": "data", "services.a.User": "collaborator"})
+        collaborators = ("tools.ScanOutcome\tcollaborator\tdata type with logic: 5 methods, total cognitive 6\n"
+                         "services.a.User\tcollaborator\tstate: x\nservices.a.Other\tcollaborator\tstate: x\n")
+        fanouts = {"tools.ScanOutcome": 0, "services.a.User": ["tools.ScanOutcome", "a.B"], "services.a.Other": ["a.B"]}
+        rc, out = self.check(rows("fanout\tservices.a.User\t10", "fanout\tservices.a.Other\t10"), fanouts=fanouts, collaborators=collaborators)
+        cause = next(line for line in out.splitlines() if "is the cause of" in line)
+        self.assertIn("tools.ScanOutcome is the cause of 1 fan-out row(s) rising (data type with logic: 5 methods, total cognitive 6)", cause)
+        self.assertIn("services.a.User", cause)
+        self.assertNotIn("services.a.Other", cause)
+
     def test_a_new_or_deleted_type_is_no_flip(self):
         self.record(**{"services.a.Gone": "collaborator"})
         rc, out = self.verdict_check({"models.Fresh": "data"})
