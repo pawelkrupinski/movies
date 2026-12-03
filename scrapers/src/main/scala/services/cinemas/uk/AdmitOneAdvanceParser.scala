@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -31,8 +30,6 @@ object AdmitOneAdvanceParser {
   /** One card: the film with the screenings the card lists, and the event page that lists the rest when the card cut it short. */
   final case class Card(film: CinemaMovie, moreAt: Option[String])
 
-  private val Runtime = """Running time:\s*(\d+)""".r
-
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[Card] = {
     val page = Jsoup.parse(html, url)
     require(page.selectFirst("div#panels") != null, s"no '#panels' on the Admit One page $url — the template changed")
@@ -43,7 +40,7 @@ object AdmitOneAdvanceParser {
     Iterator.iterate(title.parent)(_.parent).takeWhile(_ != null).find(_.selectFirst("img[src]") != null).map { block =>
       Card(
         film = CinemaMovie(
-          movie     = Movie(title = title.text.collapsedSpaces, runtimeMinutes = Runtime.findFirstMatchIn(block.text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)),
+          movie     = Movie(title = title.text.collapsedSpaces, runtimeMinutes = AdmitOneSlot.runtimeMinutes(block)),
           cinema    = cinema,
           posterUrl = Option(block.selectFirst("img[src*=/filmimages/]")).map(_.attr("abs:src")).filter(_.nonEmpty),
           filmUrl   = Some(title.selectFirst("a[href]").attr("abs:href")),

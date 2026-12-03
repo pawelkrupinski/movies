@@ -4,7 +4,6 @@ import java.time.LocalDate
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -34,7 +33,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object AdmitOneAllFilmsParser {
 
-  private val Runtime  = """Running time:\s*(\d+)""".r
   /** A rating picture is named for the certificate and its size: `12Alrg.png`; `tbclrg.gif` and `LIVElrg.gif` state none. */
   private val Rating   = """/ratings/UK/([A-Za-z0-9]+?)(?:lrg|sml)?\.\w+""".r
   private val NoRating = Set("TBC", "LIVE")
@@ -55,15 +53,11 @@ object AdmitOneAllFilmsParser {
   }
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
-    CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = Runtime.findFirstMatchIn(card.text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)),
-      cinema    = cinema,
-      posterUrl = Option(card.selectFirst("img[src]")).map(_.attr("abs:src")).filter(src => src.nonEmpty && !src.contains("/ratings/")),
-      filmUrl   = Option(card.selectFirst("h1 a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
-      showtimes = showtimes,
+    AdmitOneSlot.film(title, card, showtimes, cinema,
+      poster    = Option(card.selectFirst("img[src]")).filterNot(_.attr("src").contains("/ratings/")),
+      link      = Option(card.selectFirst("h1 a[href]")),
       ageRating = Option(card.selectFirst("img[src*=/ratings/]")).flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1))
-        .filterNot(certificate => NoRating.contains(certificate.toUpperCase(Locale.ROOT))).flatMap(AgeRating.normalize)
-    )
+        .filterNot(certificate => NoRating.contains(certificate.toUpperCase(Locale.ROOT))).flatMap(AgeRating.normalize))
 
   /** A screening's tags, from the icon beside its time ("Subtitled icon"); the venue's other strands (a studio screening, a bar event, parent and
    *  baby) are no format `ScreeningTokens` keeps. */

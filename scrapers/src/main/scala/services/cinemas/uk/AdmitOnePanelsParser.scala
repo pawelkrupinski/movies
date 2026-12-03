@@ -4,7 +4,6 @@ import java.time.{Instant, LocalDate}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -32,7 +31,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object AdmitOnePanelsParser {
 
-  private val Runtime  = """Running time:\s*(\d+)""".r
   /** A panel index (0, 1 …) is no timestamp: a target is one only past this (1973). */
   private val Timestamp = 100000000L
   private val Panel    = """panel_?(\d+)""".r
@@ -101,14 +99,10 @@ object AdmitOnePanelsParser {
     Iterator.iterate(button.parent)(_.parent).takeWhile(_ != null).find(_.selectFirst("h2 a") != null)
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
-    CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = Runtime.findFirstMatchIn(card.text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)),
-      cinema    = cinema,
-      posterUrl = Option(card.selectFirst("img[src*=customFilmImages]")).map(_.attr("abs:src")).filter(_.nonEmpty),
-      filmUrl   = Option(card.selectFirst("h2 a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
-      showtimes = showtimes,
-      ageRating = Option(card.selectFirst("img[src*=/ratings/][alt]")).flatMap(img => AgeRating.normalize(img.attr("alt")))
-    )
+    AdmitOneSlot.film(title, card, showtimes, cinema,
+      poster    = Option(card.selectFirst("img[src*=customFilmImages]")),
+      link      = Option(card.selectFirst("h2 a[href]")),
+      ageRating = Option(card.selectFirst("img[src*=/ratings/][alt]")).flatMap(img => AgeRating.normalize(img.attr("alt"))))
 
   /** A screening's format tags: Arc's icons beside the time ("3D icon", "IMAX icon"), Movie House's red "SUBS" after it.
    *  The other icons (Arc's "Hypersense" brand, and the strands Kids Club, Arc Events, Silver Screen, Sensory Screening)

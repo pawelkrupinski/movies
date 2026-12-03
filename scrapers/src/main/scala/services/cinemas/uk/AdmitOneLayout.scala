@@ -3,6 +3,8 @@ package services.cinemas.uk
 import java.nio.charset.{Charset, StandardCharsets}
 import java.time.LocalDate
 
+import scala.util.Try
+
 import models.*
 import org.jsoup.nodes.Element
 import services.cinemas.common.SlotsToMovies
@@ -71,3 +73,21 @@ object AdmitOneLayout {
 
 /** One screening a layout read, with the film's card it sits in (the film's facts are read off the first of a film's). */
 private[uk] final case class AdmitOneSlot(title: String, card: Element, showtime: Showtime)
+
+private[uk] object AdmitOneSlot {
+  private val Runtime = """Running time:\s*(\d+)""".r
+
+  /** The film's running time, as the card prints it ("Running time: 117 mins"). */
+  def runtimeMinutes(card: Element): Option[Int] =
+    Runtime.findFirstMatchIn(card.text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
+
+  /** The film of a card: its poster and page from the `poster` and `link` elements the layout found, its age rating as it read it. */
+  def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema, poster: Option[Element], link: Option[Element], ageRating: Option[String]): CinemaMovie =
+    CinemaMovie(
+      movie     = Movie(title = title, runtimeMinutes = runtimeMinutes(card)),
+      cinema    = cinema,
+      posterUrl = poster.map(_.attr("abs:src")).filter(_.nonEmpty),
+      filmUrl   = link.map(_.attr("abs:href")).filter(_.nonEmpty),
+      showtimes = showtimes,
+      ageRating = ageRating)
+}
