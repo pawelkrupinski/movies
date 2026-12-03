@@ -1,8 +1,5 @@
 package services.identity.agreement
 
-import java.nio.file.Files
-import scala.util.chaining.*
-
 import org.scalatest.exceptions.TestFailedException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -152,7 +149,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
     Scenario("catalogue", PerformanceBudgets.AgreementCatalogueRounds, () => catalogue(), _.forall(_.film.contains(1318829))),
     Scenario("inline asks", PerformanceBudgets.AgreementInlineAskRounds, () => inlineAsks(), _.drop(1).forall(_.film.contains(tmdbFilm))))
 
-  private val spare = Files.createTempFile("round-allocation-budgets", ".tsv").tap(_.toFile.deleteOnExit())
+  private val spare = tools.TempDirectories.createFile("round-allocation-budgets", ".tsv")
 
   for (scenario <- scenarios) {
     s"the agreement's ${scenario.name} decided in rounds over $Clusters clusters" should "decide what it should, within its allocation budget" in {
