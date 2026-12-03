@@ -47,6 +47,14 @@ trait HttpFetch {
     CompletableFuture.supplyAsync(() => get(url))
 
   def post(url: String, body: String, contentType: String = "application/json"): String
+
+  /** POST with extra request headers (an API that names its tenant in one, the way `get(url, headers)` carries a GET's).
+   *  There is NO silent fallback to the header-less `post`: dropping a header the API needs sends the request to the
+   *  wrong tenant or none, so an implementation that cannot send headers says so. [[ForwardingHttpFetch]] and
+   *  [[FallbackHttpFetch]] pass them down; [[RealHttpFetch]] puts them on the wire. */
+  def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    if (headers.isEmpty) post(url, body, contentType)
+    else throw new UnsupportedOperationException(s"${getClass.getSimpleName} does not send POST headers (url=$url)")
 }
 
 /**

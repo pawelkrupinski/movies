@@ -68,6 +68,9 @@ class FallbackHttpFetch(
   override def post(url: String, body: String, contentType: String): String =
     tryEach("post", url, _.post(url, body, contentType))(identity)
 
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    tryEach("post", url, _.post(url, body, contentType, headers))(identity)
+
   /** Each backend in turn. A 2xx whose body is a bot-protection interstitial ([[ChallengePage]])
    *  is that leg FAILING, not answering: a challenged residential exit IP is exactly what the
    *  next route (Zyte) exists to get past, and returning the interstitial skipped it, failed the

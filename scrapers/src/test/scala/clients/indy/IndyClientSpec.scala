@@ -1,0 +1,129 @@
+package clients.indy
+
+import java.nio.file.{Files, Path}
+import java.time.{Instant, LocalDate, LocalDateTime}
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import models.{CinemaMovie, UkRoster}
+import org.scalatest.OptionValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import play.api.libs.json.Json
+import services.cinemas.uk.{IndyClient, IndyShowingsParser}
+import tools.HttpFetch
+
+import scala.jdk.CollectionConverters.*
+
+/**
+ * Replays REAL captured answers of the Indy Systems API (2026-12-03, nothing altered): Market Pavilion Blyth (site 107,
+ * a programme to 2027-12-12) and Jam Jar Cinema Whitley Bay (site 10). Each venue is its two answers, `datesWithShowing`
+ * and one `showingsForDate` query for those days. NEVER hits the network.
+ */
+class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+
+  private val at    = Instant.parse("2026-12-03T10:00:00Z")
+  private val today = LocalDate.of(2026, 12, 3)
+  private val tree  = Path.of("test/resources/fixtures/indy/api-uk.indy.systems")
+
+  /** One request the client made: where, what it asked and the headers it sent. */
+  private final case class Ask(url: String, query: String, headers: Map[String, String])
+
+  /** The captured answers of `venue`, whichever of the two questions is asked; every request is kept. */
+  private final class IndyApi(venue: String) extends HttpFetch {
+    val asked = new ConcurrentLinkedQueue[Ask]
+    override def get(url: String): String = throw new UnsupportedOperationException(s"the Indy API is read by POST ($url)")
+    override def post(url: String, body: String, contentType: String): String = post(url, body, contentType, Map.empty)
+    override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = {
+      val query = (Json.parse(body) \ "query").as[String]
+      asked.add(Ask(url, query, headers))
+      Files.readString(tree.resolve(s"$venue.${if (query.contains("datesWithShowing")) "days" else "showings"}.json"))
+    }
+    def requests: Seq[Ask] = asked.asScala.toSeq
+  }
+
+  private def blyth(api: HttpFetch) = new IndyClient(api, "107", "https://www.marketpavilion.co.uk/", UkRoster("MarketPavilionCinemaBlyth"), () => at)
+  private def whitleyBay(api: HttpFetch) = new IndyClient(api, "10", "https://www.jamjarcinema.com", UkRoster("JamJarCinema"), () => at)
+
+  private val blythApi = new IndyApi("market-pavilion-blyth")
+  private val pavilion = blyth(blythApi).fetch()
+  private val jamJarApi = new IndyApi("jam-jar-whitley-bay")
+  private val jamJar   = whitleyBay(jamJarApi).fetch()
+
+  private def film(films: Seq[CinemaMovie], title: String) = films.find(_.movie.title == title).value
+
+  "a venue's scrape" should "be two requests, the second asking every day the first listed, and name the venue's site" in {
+    blythApi.requests should have size 2
+    blythApi.requests.foreach { ask =>
+      ask.url shouldBe "https://api-uk.indy.systems/graphql"
+      ask.headers shouldBe Map("site-id" -> "107", "client-type" -> "consumer")
+    }
+    val days = IndyShowingsParser.days(Files.readString(tree.resolve("market-pavilion-blyth.days.json")))
+    days should have size 33
+    blythApi.requests(1).query shouldBe IndyShowingsParser.showingsQuery(days)
+    days.foreach(day => blythApi.requests(1).query should include (s"""showingsForDate(date: "$day")"""))
+    jamJarApi.requests.map(_.headers("site-id")).distinct shouldBe Seq("10")
+  }
+
+  it should "reach the programme months ahead that the venue sells (event cinema), to the last listed day" in {
+    val last = pavilion.flatMap(_.showtimes).map(_.dateTime).max
+    last shouldBe LocalDateTime.of(2027, 12, 12, 18, 30)
+    pavilion.flatMap(_.showtimes) should have size 178
+    pavilion should have size 24
+    jamJar.flatMap(_.showtimes) should have size 160
+    jamJar.flatMap(_.showtimes).map(_.dateTime).max shouldBe LocalDateTime.of(2027, 1, 20, 19, 0)
+  }
+
+  it should "read a showing's UTC instant as the venue's wall clock in the UK" in {
+    film(pavilion, "Hexed").showtimes.map(_.dateTime).head shouldBe LocalDateTime.of(2026, 12, 3, 11, 30)
+    IndyShowingsParser.films(
+      """{"data":{"d0":{"data":[{"id":"9","time":"2027-06-09T17:30:00Z","published":true,"screen":{"name":"Screen 1"},"showingBadges":[],
+        |"movie":{"id":"1","name":"Summer Film","urlSlug":"summer-film"}}]}}}""".stripMargin,
+      "https://x", UkRoster("MarketPavilionCinemaBlyth"), today).head.showtimes.head.dateTime shouldBe LocalDateTime.of(2027, 6, 9, 18, 30)
+  }
+
+  it should "carry the film's facts the venue prints, and link its page and checkout" in {
+    val hexed = film(pavilion, "Hexed")
+    hexed.movie.runtimeMinutes shouldBe Some(109)
+    hexed.movie.releaseYear shouldBe Some(2026)
+    hexed.movie.genres shouldBe Seq("Adventure")
+    hexed.movie.countries shouldBe Seq("US")
+    hexed.ageRating shouldBe Some("PG")
+    hexed.director shouldBe Seq("Fawn Veerasunthorn", "Jason Hand")
+    hexed.cast shouldBe Seq("Hailee Steinfeld", "Rashida Jones", "Jodie Foster")
+    hexed.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=UzCSjtS8RgU")
+    hexed.posterUrl.value should startWith ("https://indy-systems.imgix.net/")
+    hexed.synopsis.value should not include "<"
+    hexed.filmUrl shouldBe Some("https://www.marketpavilion.co.uk/movie/hexed")
+    hexed.showtimes.head.bookingUrl.value should startWith ("https://www.marketpavilion.co.uk/checkout/showing/hexed/")
+    hexed.showtimes.head.room shouldBe Some("Screen 2")
+  }
+
+  it should "tag the accessibility badges ScreeningTokens keeps, and no venue strand" in {
+    val formats = (pavilion ++ jamJar).flatMap(_.showtimes).flatMap(_.format).distinct
+    formats should contain ("Subtitled")
+    IndyShowingsParser.films(
+      """{"data":{"d0":{"data":[{"id":"9","time":"2026-12-04T19:00:00Z","published":true,"screen":{"name":"Screen 1"},
+        |"showingBadges":[{"title":"Audio Described"},{"title":"Audio Description Device"},{"title":"Captioned"}],
+        |"movie":{"id":"1","name":"Film","urlSlug":"film"}}]}}}""".stripMargin,
+      "https://x", UkRoster("JamJarCinema"), today).head.showtimes.head.format shouldBe List("Audio Described", "Subtitled")
+    formats should contain noneOf ("Christmas", "Reserved Seating", "Saver Seats From £4.95.")
+  }
+
+  "the parser" should "drop an unpublished showing, a day past and one beyond the horizon" in {
+    def answer(day: String, published: Boolean) =
+      s"""{"data":{"d0":{"data":[{"id":"9","time":"${day}T18:00:00Z","published":$published,"screen":{"name":"Screen 1"},"showingBadges":[],
+         |"movie":{"id":"1","name":"Film","urlSlug":"film"}}]}}}""".stripMargin
+    def read(day: String, published: Boolean) = IndyShowingsParser.films(answer(day, published), "https://x", UkRoster("JamJarCinema"), today)
+    read("2026-12-04", published = true) should have size 1
+    read("2026-12-04", published = false) shouldBe empty
+    read("2026-12-02", published = true) shouldBe empty
+    read("2028-12-04", published = true) shouldBe empty
+  }
+
+  it should "throw on an error the API answers with a 200, rather than read no programme" in {
+    val unknown = """{"data":{},"error":{"message":"Site not found. (Code: 104)","code":104}}"""
+    an[IllegalArgumentException] should be thrownBy IndyShowingsParser.days(unknown)
+    an[IllegalArgumentException] should be thrownBy IndyShowingsParser.films(unknown, "https://x", UkRoster("JamJarCinema"), today)
+    an[IllegalArgumentException] should be thrownBy IndyShowingsParser.days("""{"data":{"currentSite":null}}""")
+  }
+}

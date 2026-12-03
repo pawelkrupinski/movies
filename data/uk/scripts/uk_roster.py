@@ -43,6 +43,7 @@ PRIMARY_ARGS = {
     "scottCinemas": ("origin",),
     "wtwCinemas": ("origin",),
     "glitterfish": ("origin",),
+    "indy": ("site", "origin"),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),
     "spektrix": ("client", "building?"),

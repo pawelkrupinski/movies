@@ -29,6 +29,9 @@ final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attemp
   }
 
   override def post(url: String, body: String, contentType: String): String = underlying.post(url, body, contentType)
+
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    underlying.post(url, body, contentType, headers)
 }
 
 object RetryingHttpFetch {

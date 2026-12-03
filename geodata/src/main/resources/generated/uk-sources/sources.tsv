@@ -39,7 +39,7 @@ CineworldBoldonTyneWear	cineworld	x079v-cineworld-cinema-boldon-tyne-and-wear	ci
 CineworldNewcastle	cineworld	x06th-cineworld-cinema-newcastle-upon-tyne	cineworld-newcastle
 CustomsHouseCinemaSouthShields	flicks	customs-house-south-shields	
 EverymanCinemaNewcastle	everyman	X11KB	everyman-cinema-newcastle
-JamJarCinema	flicks	jam-jar-cinema	
+JamJarCinema	indy	10|https://www.jamjarcinema.com	jam-jar-cinema
 OdeonCinemaMetrocentre	odeon	980	odeon-cinema-tyne-wear-gateshead
 OdeonCinemaSilverlink	odeon	961	odeon-cinema-tyne-wear-wallsend
 OmniplexSunderlandFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/sunderland	empire-cinema-sunderland-tyne-wear
@@ -76,14 +76,14 @@ ShowcaseDeLuxPaisley	showcase	X06KC	showcase-de-lux-paisley
 TheTowerDigitalArtsCenterHelensburgh	flicks	the-tower-digital-arts-center-scottish-submarine-centre	
 WaterfrontGreenock	flicks	waterfront-greenock	
 IMCCinemaEnniskillen	flicks	imc-cinema-enniskillen	
-BirksAberfeldy	flicks	birks-aberfeldy	
-ChalmersFilmhouseArbroath	flicks	chalmers-arbroath-cinema	
+BirksAberfeldy	indy	3|https://tickets.birkscinema.co.uk	birks-aberfeldy
+ChalmersFilmhouseArbroath	indy	23|https://www.chalmersfilmhouse.co.uk	chalmers-arbroath-cinema
 CineworldDundee	cineworld	x07a0-cineworld-cinema-dundee	cineworld-dundee
 DundeeContemporaryArtsDCA	spektrix	dundeeca	dundee-contemporary-arts-dca-dundee
 NewPictureHouseStAndrews	flicks	new-picture-house-st-andrews	
 OdeonLuxeDundee	odeon	044	odeon-luxe-dundee
 PlayhouseCinemaPerth	flicks	playhouse-perth	
-TheMontrosePlayhouse	flicks	the-montrose-playhouse	
+TheMontrosePlayhouse	indy	2|https://tickets.montroseplayhouse.co.uk	the-montrose-playhouse
 AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	flicks	capitol-horsham	
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
@@ -148,7 +148,7 @@ VueCinemasColchester	vue	20004	vue-cinemas-colchester
 VueCinemasWestThurrock	vue	10045	vue-cinemas-west-thurrock
 CineworldSilverburnGlasgow	cineworld	x0vq1-cineworld-cinema-glasgow-silverburn	cineworld-silverburn-glasgow
 EverymanCinemaGlasgow	everyman	X11DQ	everyman-cinema-glasgow
-GlasgowFilmTheatre	flicks	glasgow-film-theatre-glasgow	
+GlasgowFilmTheatre	indy	103|https://www.glasgowfilm.org	glasgow-film-theatre-glasgow
 GrosvenorCinemaGlasgow	flicks	grosvenor-cinema-glasgow	
 IMAXAtGlasgowScienceCentre	flicks	imax-glasgow	
 LanternhouseCinema	spektrix	cumbernauldtheatretrust	cumbernauld-theatre-at-lanternhouse
@@ -176,12 +176,12 @@ WestwayCinemaFrome	flicks	westway-frome
 CineworldNewportIsleOfWight	cineworld	x07ad-cineworld-cinema-isle-of-wight	cineworld-newport-isle-of-wight
 CommodoreRydeIsleOfWight	flicks	commodore-ryde-isle-of-wight	
 CineworldChesterfield	cineworld	x06x8-cineworld-cinema-chesterfield	cineworld-chesterfield
-EliteCinemaAndTheatreAshbourne	flicks	elite-cinema-and-theatre-ashbourne	
-NorthernLightWirksworth	flicks	northern-light-wirksworth	
+EliteCinemaAndTheatreAshbourne	indy	95|https://www.elitecinemaandtheatre.co.uk	elite-cinema-and-theatre-ashbourne
+NorthernLightWirksworth	indy	94|https://www.tnlcinema.co.uk	northern-light-wirksworth
 OdeonCinemaSwadlincote	odeon	759	odeon-cinema-swadlincote
 OdeonLuxeDerby	odeon	917	odeon-luxe-derby
 QuadDerby	quadDerby		quad-derby
-RitzBelper	flicks	ritz-belper	
+RitzBelper	indy	141|https://ritz-belper.co.uk	ritz-belper
 ShowcaseCinemaDeLuxDerby	showcase	X08EM	showcase-cinema-de-lux-derby
 AstoriaCinemaAyr	admitOneSchedule	https://ayr.merlincinemas.co.uk/	astoria-cinema-ayr
 CinemaSaltcoatsPremierLeisure	savoy	https://cinema-saltcoats.co.uk/SaltcoatsCinema.dll/	premier-saltcoats
@@ -210,12 +210,12 @@ OdeonCinemaLoughborough	odeon	758	odeon-cinema-loughborough
 OdeonLuxeLeicester	odeon	505	odeon-luxe-leicester
 PhoenixCinemaAndArtCentreLeicester	savoyBoxOffice	https://tickets.phoenix.org.uk/PhoenixCinemaLeicester.dll/	phoenix-square-leicester
 PiccadillyCinemaLeicester	savoy	https://www.piccadillycinemas.co.uk/PiccadillyCinemas.dll/	piccadilly-leicester
-RegalMeltonMowbray	flicks	regal-melton-mowbray	
+RegalMeltonMowbray	indy	97|https://www.regalcinemamelton.com	regal-melton-mowbray
 ShowcaseDeLuxLeicester	showcase	X08NG	showcase-cinema-de-lux-leicester
 VueCinemasLeicester	vue	10026	vue-cinemas-leicester
 OmniplexDungannon	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/dungannon	omniplex-dungannon
 OmniplexOmagh	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/omagh	omniplex-omagh
-RitzMultiplexCookstown	flicks	ritz-multiplex-cookstown	
+RitzMultiplexCookstown	indy	29|https://www.ritzmultiplex.com	ritz-multiplex-cookstown
 AberystwythArtsCentre	flicks	aberystwyth-arts-centre	
 CommodoreCinemaAberystwyth	cinesync	https://www.commodorecinema.com	commodore-aberystwyth
 CrossHandsHallCinema	flicks	public-hall-cinema-cross-hands	
@@ -288,7 +288,7 @@ BfiLondonImax	flicks	bfi-london-imax
 BfiLondonSouthbank	bfiSouthbank		bfi-london-southbank
 CastleCinemaHackney	flicks	castle-cinema-hackney	
 SidcupStoryteller	flicks	sidcup-storyteller	
-ChiswickCinema	flicks	chiswick-cinema	
+ChiswickCinema	indy	170|https://www.chiswickcinema.co.uk	chiswick-cinema
 CineworldGreenwich	cineworld	x087g-cineworld-cinema-london-the-o2-greenwich	cineworld-greenwich
 CineworldBexleyheath	cineworld	x06x0-cineworld-cinema-london-bexleyheath	cineworld-bexleyheath
 CineworldEnfield	cineworld	x078z-cineworld-cinema-london-enfield	cineworld-enfield
@@ -380,7 +380,7 @@ PicturehouseGreenwich	picturehouse	021	picturehouse-greenwich
 PicturehouseHackney	picturehouse	010	picturehouse-hackney
 PicturehouseWestNorwood	picturehouse	023	picturehouse-west-norwood
 PrinceCharlesLondon	flicks	prince-charles-london	
-RegentStreetCinemaLondon	flicks	regent-street-cinema-london	
+RegentStreetCinemaLondon	indy	85|https://www.regentstreetcinema.com	regent-street-cinema-london
 RichMixBethnalGreen	spektrix	richmix	rich-mix-bethnal-green
 RioDalston	savoy	https://riocinema.org.uk/Rio.dll/	rio-dalston
 RiversideStudiosHammersmith	spektrix	riversidestudios	riverside-studios-hammersmith
@@ -420,7 +420,7 @@ OdeonCinemaSalisbury	odeon	220	odeon-cinema-salisbury
 OdeonCinemaTrowbridge	odeon	847	odeon-cinema-trowbridge
 ReelCinemaChippenhamAstoria	reelJacro	https://reelcinemas.co.uk/chippenham	astoria-chippenham
 RegalCinemaFordingbridge	savoy	https://theregalcinema.org/RegalFordingbridge.dll/	regal-fordingbridge
-TheParadeCinemaMarlborough	flicks	the-parade-cinema-marlborough	
+TheParadeCinemaMarlborough	indy	32|https://www.theparadecinema.com	the-parade-cinema-marlborough
 VueCinemasSwindon	vue	10098	vue-cinemas-swindon
 CineworldSheffield	cineworld	x079y-cineworld-cinema-sheffield	cineworld-sheffield
 OdeonLuxeSheffield	odeon	209	odeon-luxe-sheffield
@@ -482,9 +482,9 @@ NeuaddDwyforPwllheli	ticketsolve	neuadddwyfor	neuadd-dwyfor-pwllheli
 PontioArtsInnovationCentreBangor	flicks	pontio-arts-innovation-centre-bangor	
 TheatrDerekWilliams	flicks	theatr-derek-williams	
 CineworldEdinburgh	cineworld	x07a1-cineworld-cinema-edinburgh	cineworld-edinburgh
-DominionCinemaEdinburgh	flicks	dominion-edinburgh	
+DominionCinemaEdinburgh	indy	99|https://www.dominioncinema.co.uk	dominion-edinburgh
 EverymanCinemaEdinburgh	everyman	G018L	everyman-cinema-edinburgh
-FilmhouseEdinburgh	flicks	filmhouse-edinburgh	
+FilmhouseEdinburgh	indy	110|https://www.filmhouse.org.uk	filmhouse-edinburgh
 OdeonEdinburghFortKinnaird	odeon	850	odeon-cinema-edinburgh-fort-kinnaird
 OdeonEdinburghLothianRoad	odeon	750	odeon-cinema-edinburgh-lothian-road
 OdeonLuxeEdinburghEdinburghWest	odeon	841	odeon-luxe-edinburgh-edinburgh-west
@@ -510,7 +510,7 @@ RichardBoothSBookshopHayOnWye	flicks	richard-booth-s-cinema-hay-on-wye
 AnLanntairArtsCentreStornowayIsleOfLewis	flicks	an-lanntair-arts-centre-stornoway-isle-of-lewis	
 CromartyCinema	flicks	cromarty-cinema-cromarty	
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
-HighlandCinemaFortWilliam	flicks	highland-cinema-fort-william	
+HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
 LASPortRighArosCinemaPortree	flicks	aros-portree	
 MareelLerwickShetlandIslands	flicks	mareel-lerwick-shetland-islands	
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
@@ -523,7 +523,7 @@ ArcCinemaPreston	admitOnePanels	https://preston.arccinema.co.uk/	arc-cinema-pres
 CineworldBolton	cineworld	x079p-cineworld-cinema-bolton	cineworld-bolton
 CineworldBroughton	cineworld	x0vhp-cineworld-cinema-broughton	cineworld-broughton
 EverymanCinemaClitheroe	everyman	X11NR	everyman-cinema-clitheroe
-FlowerBowlEntertainmentCentrePreston	flicks	flower-bowl-entertainment-centre-preston	
+FlowerBowlEntertainmentCentrePreston	indy	27|https://cinema.theflowerbowl.uk	flower-bowl-entertainment-centre-preston
 LowtherPavilionLytham	spektrix	lowtherpavilion	lowther-pavilion-lytham
 OdeonCinemaPreston	odeon	925	odeon-cinema-preston
 OdeonCinemaRochdale	odeon	843	odeon-cinema-rochdale
@@ -562,7 +562,7 @@ ColiseumCinemaBrecon	flicks	coliseum-brecon
 OdeonCinemaWrexham	odeon	598	odeon-cinema-wrexham
 WyesideArtsCentreBuilthWells	ticketsolve	wyeside	wyeside-arts-centre-builth-wells
 ForumCinemaHexham	savoy	https://forumhexham.com/ForumHexham.dll/	forum-hexham
-MarketPavilionCinemaBlyth	flicks	market-pavillion-cinema-blyth	
+MarketPavilionCinemaBlyth	indy	107|https://www.marketpavilion.co.uk	market-pavillion-cinema-blyth
 TheMaltingsBerwickUponTweed	spektrix	maltingsberwick	the-maltings-berwick-upon-tweed
 VueCinemasCramlington	vue	10085	vue-cinemas-cramlington
 AssemblyRoomsLudlow	ticketsolve	ludlowassemblyrooms	assembly-rooms-ludlow
@@ -749,7 +749,7 @@ ArcCinemaPeterhead	admitOnePanels	https://peterhead.arccinema.co.uk/	arc-peterhe
 CineworldQueensLinkAberdeen	cineworld	x079z-cineworld-cinema-aberdeen-queens-links	cineworld-queens-link-aberdeen
 CineworldUnionSquareAberdeen	cineworld	x0fr5-cineworld-cinema-aberdeen-union-square	cineworld-union-square-aberdeen
 MorayPlayhouse	savoy	https://caledoniancinemas.co.uk/MorayPlayhouse.dll/	moray-playhouse-elgin
-Number30Huntly	flicks	number-30-huntly	
+Number30Huntly	indy	128|https://number30.org	number-30-huntly
 TheBarnBanchory	flicks	the-barn-banchory	
 VictoriaHallEllon	flicks	victoria-hall-ellon	
 CineworldSpeke	cineworld	x11bh-cineworld-cinema-speke	cineworld-speke
@@ -797,7 +797,7 @@ CineworldBracknell	cineworld	x104v-cineworld-cinema-bracknell	cineworld-bracknel
 CornExchangeNewburyScreenOne	flicks	screen-one-newbury	
 EverymanCinemaWokingham	everyman	X11NV	everyman-cinema-wokingham
 OdeonLuxeMaidenhead	odeon	962	odeon-cinema-luxe-maidenhead
-ReadingBiscuitFactory	flicks	reading-biscuit-factory	
+ReadingBiscuitFactory	indy	89|https://www.readingbiscuitfactory.co.uk	reading-biscuit-factory
 ShowcaseDeLuxReading	showcase	X06KD	showcase-cinema-de-lux-reading
 SouthHillParkArtsCentreBracknell	spektrix	southhillpark	south-hill-park-arts-centre-bracknell
 TheOldCourtWindsor	theOldCourt		
@@ -831,7 +831,7 @@ ReelCinemaPortTalbot	reelJacro	https://reelcinemas.co.uk/port-talbot	reel-port-t
 TaliesinArtsCentreSwansea	ticketsolve	taliesinartscentre	taliesin-arts-centre-swansea
 VueCinemasMerthyrTydfil	vue	10066	vue-cinemas-merthyr-tydfil
 VueCinemasSwansea	vue	10058	vue-cinemas-swansea
-CampbeltownPictureHouse	flicks	campbeltown-picture-house	
+CampbeltownPictureHouse	indy	11|https://www.campbeltownpicturehouse.co.uk	campbeltown-picture-house
 DiscoveryCentreCinemaRothesay	flicks	discovery-theatre-rothesay	
 OmniplexClydebankFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank	empire-cinema-clydebank
 StudioCinemaDunoon	flicks	studio-dunoon	

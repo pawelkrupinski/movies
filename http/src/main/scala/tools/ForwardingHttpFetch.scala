@@ -22,4 +22,6 @@ abstract class ForwardingHttpFetch extends HttpFetch {
   override def get(url: String, headers: Map[String, String]): String = around(url)(_.get(url, headers))
   override def getBytes(url: String): Array[Byte] = around(url)(_.getBytes(url))
   override def post(url: String, body: String, contentType: String): String = around(url)(_.post(url, body, contentType))
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    around(url)(_.post(url, body, contentType, headers))
 }

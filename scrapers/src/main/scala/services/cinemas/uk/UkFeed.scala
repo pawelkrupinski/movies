@@ -55,6 +55,8 @@ object UkFeed {
   final case class ScottCinemas(origin: String) extends OriginSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
+  /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
+  final case class Indy(siteId: String, origin: String) extends OriginSite
   /** An Omniplex cinema's page on the chain's own site (`omniplexcinemas.co.uk/cinema/showtimes/<venue>`) ([[OmniplexClient]]). */
   final case class Omniplex(origin: String) extends OriginSite
   /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
@@ -82,7 +84,7 @@ object UkFeed {
   def parse(kind: String, args: Seq[String]): UkFeed = (args match {
     case Seq()                                    => NoArgument.get(kind)
     case Seq(argument)                            => OneArgument.get(kind).map(_(argument))
-    case Seq(client, building) if kind == "spektrix" => Some(Spektrix(client, Some(building)))
+    case Seq(first, second)                       => TwoArguments.get(kind).map(_(first, second))
     case _                                        => None
   }).getOrElse(throw new IllegalArgumentException(s"no UK feed $kind(${args.mkString(", ")})"))
 
@@ -110,6 +112,12 @@ object UkFeed {
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),
     "ticketsolve"    -> (Ticketsolve(_))
+  )
+
+  /** [[parse]]'s kinds that take two: a Spektrix client and its building, an Indy venue's site id and origin. */
+  private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
+    "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
+    "indy"     -> (Indy(_, _))
   )
 
   /** [[parse]]'s kinds that take none: a client built for one venue. */

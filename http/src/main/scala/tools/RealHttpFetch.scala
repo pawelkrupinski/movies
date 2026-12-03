@@ -68,11 +68,14 @@ class RealHttpFetch(
       }
 
   override def post(url: String, body: String, contentType: String = "application/json"): String =
-    replies.body("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType))))
+    post(url, body, contentType, Map.empty)
+
+  override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
+    replies.body("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType, headers))))
 
   /** Package-private so the spec can assert what actually goes on the wire — the
    *  header a host policy demands is only observable on the built request. */
-  private[tools] def postRequest(url: String, body: String, contentType: String): HttpRequest = {
+  private[tools] def postRequest(url: String, body: String, contentType: String, extraHeaders: Map[String, String] = Map.empty): HttpRequest = {
     val builder = HttpRequest.newBuilder()
       .uri(URI.create(url))
       .timeout(requestTimeoutFor(url))
@@ -84,6 +87,7 @@ class RealHttpFetch(
       .POST(HttpRequest.BodyPublishers.ofString(body))
     // `setHeader` (overwrite), not `header` (append) — same reason as `buildRequest`.
     HostPolicies.headersFor(url).foreach { case (k, v) => builder.setHeader(k, v) }
+    extraHeaders.foreach { case (k, v) => builder.setHeader(k, v) }
     withProxyCredentials(builder).build()
   }
 

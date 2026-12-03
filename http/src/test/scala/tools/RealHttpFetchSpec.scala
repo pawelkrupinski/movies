@@ -162,6 +162,38 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
     request.headers.allValues("Content-Type") should contain only "application/sparql-query"
   }
 
+  it should "carry the caller's headers (an API naming its tenant in one), the caller's winning over a default" in {
+    val request = new RealHttpFetch().postRequest("https://api-uk.indy.systems/graphql", "{}", "application/json",
+      Map("site-id" -> "10", "client-type" -> "consumer", "User-Agent" -> "indy-test"))
+    request.headers.allValues("site-id") should contain only "10"
+    request.headers.allValues("client-type") should contain only "consumer"
+    request.headers.allValues("User-Agent") should contain only "indy-test"
+  }
+
+  "a decorator chain" should "pass a POST's headers down to the fetch that sends them, never drop them" in {
+    val seen = new java.util.concurrent.atomic.AtomicReference[Map[String, String]](Map.empty)
+    val leaf = new HttpFetch {
+      def get(url: String): String = ""
+      def post(url: String, body: String, contentType: String): String = ""
+      override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String = { seen.set(headers); "ok" }
+    }
+    val headers = Map("site-id" -> "10")
+    new RetryingHttpFetch(leaf, _ => (), attempts = 1).post("https://x/", "{}", "application/json", headers) shouldBe "ok"
+    seen.get shouldBe headers
+    seen.set(Map.empty)
+    new FallbackHttpFetch(Seq("leaf" -> leaf), new Stopwatch(() => 0L)).post("https://x/", "{}", "application/json", headers) shouldBe "ok"
+    seen.get shouldBe headers
+  }
+
+  it should "refuse a fetch that cannot send headers, rather than send the request without them" in {
+    val bare = new HttpFetch {
+      def get(url: String): String = ""
+      def post(url: String, body: String, contentType: String): String = ""
+    }
+    an[UnsupportedOperationException] should be thrownBy bare.post("https://x/", "{}", "application/json", Map("site-id" -> "10"))
+    bare.post("https://x/", "{}", "application/json", Map.empty) shouldBe ""
+  }
+
   "buildRequest" should "carry the host policy's headers on the GET path too" in {
     val request = new RealHttpFetch().buildRequest("https://caching.graphql.imdb.com/x")
     request.headers.allValues("x-imdb-client-name") should contain only "imdb-web-next"

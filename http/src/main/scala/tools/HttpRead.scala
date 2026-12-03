@@ -76,8 +76,9 @@ object HttpRead {
 
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL
    *  listing query): its body, and a throw for anything else, a challenge page included. */
-  def postPage(fetch: HttpFetch, url: String, body: String, contentType: String = "application/json"): String =
-    ReadOutcome.of(fetch.post(url, body, contentType)).flatMap { answer =>
+  def postPage(fetch: HttpFetch, url: String, body: String, contentType: String = "application/json",
+               headers: Map[String, String] = Map.empty): String =
+    ReadOutcome.of(fetch.post(url, body, contentType, headers)).flatMap { answer =>
       ChallengePage.detect(answer).fold[ReadOutcome[String]](ReadOutcome.Answered(answer))(vendor =>
         unexpected(url, s"a $vendor challenge page", answer))
     }.required

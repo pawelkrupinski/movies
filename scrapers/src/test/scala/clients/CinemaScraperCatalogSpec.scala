@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 195
+    retired should have size 174
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -430,6 +430,18 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     reel.flatMap(_.sourceUrl).distinct should have size 12
     reel.flatMap(_.scrapeHosts).toSet shouldBe Set("reelcinemas.co.uk")
     reel.find(_.cinema == UkRoster("ReelCinemaChippenhamAstoria")).value.sourceUrl.value shouldBe "https://reelcinemas.co.uk/chippenham/"
+  }
+
+  // Twenty-one of those venues run on the Indy Systems booking platform and read its API for their site id: two requests a
+  // venue, its days and all their showings (`IndyClientSpec`).
+  it should "read the Indy Systems venues off the platform's API, no longer awaiting a source" in {
+    val indy = catalog().all.collect { case client: IndyClient => client }
+    indy should have size 21
+    indy.foreach(_.awaitingSource shouldBe false)
+    indy.flatMap(_.sourceUrl).distinct should have size 21
+    indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
+    indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 21
+    indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
   }
 
   // Twenty-one of those venues are Omniplex cinemas (14 in Northern Ireland, 6 in England, Clydebank in Scotland) and

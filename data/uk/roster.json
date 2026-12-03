@@ -50,7 +50,7 @@
    {"object": "CineworldNewcastle", "displayName": "Cineworld Newcastle", "pillName": "Cineworld Newcastle", "flicks": "cineworld-newcastle", "primary": ["cineworld", "x06th-cineworld-cinema-newcastle-upon-tyne"]},
    {"object": "CustomsHouseCinemaSouthShields", "displayName": "Customs House Cinema, South Shields", "pillName": "Customs House , South Shields", "flicks": "customs-house-south-shields"},
    {"object": "EverymanCinemaNewcastle", "displayName": "Everyman Cinema Newcastle", "pillName": "Everyman Newcastle", "flicks": "everyman-cinema-newcastle", "primary": ["everyman", "X11KB"]},
-   {"object": "JamJarCinema", "displayName": "Jam Jar Cinema", "pillName": "Jam Jar", "flicks": "jam-jar-cinema"},
+   {"object": "JamJarCinema", "displayName": "Jam Jar Cinema", "pillName": "Jam Jar", "flicks": "jam-jar-cinema", "primary": ["indy", "10", "https://www.jamjarcinema.com"]},
    {"object": "OdeonCinemaMetrocentre", "displayName": "Odeon Cinema Metrocentre", "pillName": "Odeon Metrocentre", "flicks": "odeon-cinema-tyne-wear-gateshead", "primary": ["odeon", "980"]},
    {"object": "OdeonCinemaSilverlink", "displayName": "Odeon Cinema Silverlink", "pillName": "Odeon Silverlink", "flicks": "odeon-cinema-tyne-wear-wallsend", "primary": ["odeon", "961"]},
    {"object": "OmniplexSunderlandFormerlyEmpire", "displayName": "Omniplex Sunderland (formerly Empire)", "pillName": "Omniplex Sunderland (formerly Empire)", "flicks": "empire-cinema-sunderland-tyne-wear", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/sunderland"]},
@@ -99,14 +99,14 @@
    {"object": "IMCCinemaEnniskillen", "displayName": "IMC Cinema Enniskillen", "pillName": "IMC Enniskillen", "flicks": "imc-cinema-enniskillen"}
   ]},
   {"group": "tayside", "venues": [
-   {"object": "BirksAberfeldy", "displayName": "Birks Aberfeldy", "pillName": "Birks Aberfeldy", "flicks": "birks-aberfeldy"},
-   {"object": "ChalmersFilmhouseArbroath", "displayName": "Chalmers Filmhouse Arbroath", "pillName": "Chalmers Filmhouse Arbroath", "flicks": "chalmers-arbroath-cinema"},
+   {"object": "BirksAberfeldy", "displayName": "Birks Aberfeldy", "pillName": "Birks Aberfeldy", "flicks": "birks-aberfeldy", "primary": ["indy", "3", "https://tickets.birkscinema.co.uk"]},
+   {"object": "ChalmersFilmhouseArbroath", "displayName": "Chalmers Filmhouse Arbroath", "pillName": "Chalmers Filmhouse Arbroath", "flicks": "chalmers-arbroath-cinema", "primary": ["indy", "23", "https://www.chalmersfilmhouse.co.uk"]},
    {"object": "CineworldDundee", "displayName": "Cineworld Dundee", "pillName": "Cineworld Dundee", "flicks": "cineworld-dundee", "primary": ["cineworld", "x07a0-cineworld-cinema-dundee"]},
    {"object": "DundeeContemporaryArtsDCA", "displayName": "Dundee Contemporary Arts (DCA)", "pillName": "Dundee Contemporary Arts (DCA)", "flicks": "dundee-contemporary-arts-dca-dundee", "primary": ["spektrix", "dundeeca"]},
    {"object": "NewPictureHouseStAndrews", "displayName": "New Picture House St Andrews", "pillName": "New Picture House St Andrews", "flicks": "new-picture-house-st-andrews"},
    {"object": "OdeonLuxeDundee", "displayName": "Odeon Luxe Dundee", "pillName": "Odeon Luxe Dundee", "flicks": "odeon-luxe-dundee", "primary": ["odeon", "044"]},
    {"object": "PlayhouseCinemaPerth", "displayName": "Playhouse Cinema Perth", "pillName": "Playhouse Perth", "flicks": "playhouse-perth"},
-   {"object": "TheMontrosePlayhouse", "displayName": "The Montrose Playhouse", "pillName": "The Montrose Playhouse", "flicks": "the-montrose-playhouse"}
+   {"object": "TheMontrosePlayhouse", "displayName": "The Montrose Playhouse", "pillName": "The Montrose Playhouse", "flicks": "the-montrose-playhouse", "primary": ["indy", "2", "https://tickets.montroseplayhouse.co.uk"]}
   ]},
   {"group": "west-sussex", "venues": [
    {"object": "AtriumEastGrinstead", "displayName": "Atrium East Grinstead", "pillName": "Atrium East Grinstead", "flicks": "atrium-east-grinstead", "primary": ["spektrix", "electricbirmingham"]},
@@ -187,7 +187,7 @@
   {"group": "glasgow", "venues": [
    {"object": "CineworldSilverburnGlasgow", "displayName": "Cineworld (Silverburn) Glasgow", "pillName": "Cineworld (Silverburn) Glasgow", "flicks": "cineworld-silverburn-glasgow", "primary": ["cineworld", "x0vq1-cineworld-cinema-glasgow-silverburn"]},
    {"object": "EverymanCinemaGlasgow", "displayName": "Everyman Cinema Glasgow", "pillName": "Everyman Glasgow", "flicks": "everyman-cinema-glasgow", "primary": ["everyman", "X11DQ"]},
-   {"object": "GlasgowFilmTheatre", "displayName": "Glasgow Film Theatre", "pillName": "Glasgow Film Theatre", "flicks": "glasgow-film-theatre-glasgow"},
+   {"object": "GlasgowFilmTheatre", "displayName": "Glasgow Film Theatre", "pillName": "Glasgow Film Theatre", "flicks": "glasgow-film-theatre-glasgow", "primary": ["indy", "103", "https://www.glasgowfilm.org"]},
    {"object": "GrosvenorCinemaGlasgow", "displayName": "Grosvenor Cinema Glasgow", "pillName": "Grosvenor Glasgow", "flicks": "grosvenor-cinema-glasgow"},
    {"object": "IMAXAtGlasgowScienceCentre", "displayName": "IMAX at Glasgow Science Centre", "pillName": "IMAX at Glasgow Science Centre", "flicks": "imax-glasgow"},
    {"object": "LanternhouseCinema", "displayName": "Lanternhouse Cinema", "pillName": "Lanternhouse", "flicks": "cumbernauld-theatre-at-lanternhouse", "primary": ["spektrix", "cumbernauldtheatretrust"]},
@@ -221,12 +221,12 @@
   ]},
   {"group": "derbyshire", "venues": [
    {"object": "CineworldChesterfield", "displayName": "Cineworld Chesterfield", "pillName": "Cineworld Chesterfield", "flicks": "cineworld-chesterfield", "primary": ["cineworld", "x06x8-cineworld-cinema-chesterfield"]},
-   {"object": "EliteCinemaAndTheatreAshbourne", "displayName": "Elite Cinema and Theatre Ashbourne", "pillName": "Elite and Theatre Ashbourne", "flicks": "elite-cinema-and-theatre-ashbourne"},
-   {"object": "NorthernLightWirksworth", "displayName": "Northern Light Wirksworth", "pillName": "Northern Light Wirksworth", "flicks": "northern-light-wirksworth"},
+   {"object": "EliteCinemaAndTheatreAshbourne", "displayName": "Elite Cinema and Theatre Ashbourne", "pillName": "Elite and Theatre Ashbourne", "flicks": "elite-cinema-and-theatre-ashbourne", "primary": ["indy", "95", "https://www.elitecinemaandtheatre.co.uk"]},
+   {"object": "NorthernLightWirksworth", "displayName": "Northern Light Wirksworth", "pillName": "Northern Light Wirksworth", "flicks": "northern-light-wirksworth", "primary": ["indy", "94", "https://www.tnlcinema.co.uk"]},
    {"object": "OdeonCinemaSwadlincote", "displayName": "Odeon Cinema Swadlincote", "pillName": "Odeon Swadlincote", "flicks": "odeon-cinema-swadlincote", "primary": ["odeon", "759"]},
    {"object": "OdeonLuxeDerby", "displayName": "Odeon Luxe Derby", "pillName": "Odeon Luxe Derby", "flicks": "odeon-luxe-derby", "primary": ["odeon", "917"]},
    {"object": "QuadDerby", "displayName": "Quad Derby", "pillName": "Quad Derby", "flicks": "quad-derby", "primary": ["quadDerby"]},
-   {"object": "RitzBelper", "displayName": "Ritz Belper", "pillName": "Ritz Belper", "flicks": "ritz-belper"},
+   {"object": "RitzBelper", "displayName": "Ritz Belper", "pillName": "Ritz Belper", "flicks": "ritz-belper", "primary": ["indy", "141", "https://ritz-belper.co.uk"]},
    {"object": "ShowcaseCinemaDeLuxDerby", "displayName": "Showcase Cinema de Lux Derby", "pillName": "Showcase de Lux Derby", "flicks": "showcase-cinema-de-lux-derby", "primary": ["showcase", "X08EM"]}
   ]},
   {"group": "ayrshire-and-arran", "venues": [
@@ -263,14 +263,14 @@
    {"object": "OdeonLuxeLeicester", "displayName": "Odeon Luxe Leicester", "pillName": "Odeon Luxe Leicester", "flicks": "odeon-luxe-leicester", "primary": ["odeon", "505"]},
    {"object": "PhoenixCinemaAndArtCentreLeicester", "displayName": "Phoenix Cinema and Art Centre Leicester", "pillName": "Phoenix and Art Centre Leicester", "flicks": "phoenix-square-leicester", "primary": ["savoyBoxOffice", "https://tickets.phoenix.org.uk/PhoenixCinemaLeicester.dll/"]},
    {"object": "PiccadillyCinemaLeicester", "displayName": "Piccadilly Cinema Leicester", "pillName": "Piccadilly Leicester", "flicks": "piccadilly-leicester", "primary": ["savoy", "https://www.piccadillycinemas.co.uk/PiccadillyCinemas.dll/"]},
-   {"object": "RegalMeltonMowbray", "displayName": "Regal Melton Mowbray", "pillName": "Regal Melton Mowbray", "flicks": "regal-melton-mowbray"},
+   {"object": "RegalMeltonMowbray", "displayName": "Regal Melton Mowbray", "pillName": "Regal Melton Mowbray", "flicks": "regal-melton-mowbray", "primary": ["indy", "97", "https://www.regalcinemamelton.com"]},
    {"object": "ShowcaseDeLuxLeicester", "displayName": "Showcase de Lux Leicester", "pillName": "Showcase de Lux Leicester", "flicks": "showcase-cinema-de-lux-leicester", "primary": ["showcase", "X08NG"]},
    {"object": "VueCinemasLeicester", "displayName": "Vue Cinemas Leicester", "pillName": "Vue Leicester", "flicks": "vue-cinemas-leicester", "primary": ["vue", "10026"]}
   ]},
   {"group": "tyrone", "venues": [
    {"object": "OmniplexDungannon", "displayName": "Omniplex Dungannon", "pillName": "Omniplex Dungannon", "flicks": "omniplex-dungannon", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/dungannon"]},
    {"object": "OmniplexOmagh", "displayName": "Omniplex Omagh", "pillName": "Omniplex Omagh", "flicks": "omniplex-omagh", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/omagh"]},
-   {"object": "RitzMultiplexCookstown", "displayName": "Ritz Multiplex Cookstown", "pillName": "Ritz Multiplex Cookstown", "flicks": "ritz-multiplex-cookstown"}
+   {"object": "RitzMultiplexCookstown", "displayName": "Ritz Multiplex Cookstown", "pillName": "Ritz Multiplex Cookstown", "flicks": "ritz-multiplex-cookstown", "primary": ["indy", "29", "https://www.ritzmultiplex.com"]}
   ]},
   {"group": "dyfed", "venues": [
    {"object": "AberystwythArtsCentre", "displayName": "Aberystwyth Arts Centre", "pillName": "Aberystwyth Arts Centre", "flicks": "aberystwyth-arts-centre"},
@@ -357,7 +357,7 @@
    {"object": "BfiLondonSouthbank", "displayName": "BFI London Southbank", "pillName": "BFI London Southbank", "flicks": "bfi-london-southbank", "primary": ["bfiSouthbank"]},
    {"object": "CastleCinemaHackney", "displayName": "Castle Cinema Hackney", "pillName": "Castle Hackney", "flicks": "castle-cinema-hackney"},
    {"object": "SidcupStoryteller", "displayName": "Castle Sidcup", "pillName": "Castle Sidcup", "flicks": "sidcup-storyteller"},
-   {"object": "ChiswickCinema", "displayName": "Chiswick Cinema", "pillName": "Chiswick", "flicks": "chiswick-cinema"},
+   {"object": "ChiswickCinema", "displayName": "Chiswick Cinema", "pillName": "Chiswick", "flicks": "chiswick-cinema", "primary": ["indy", "170", "https://www.chiswickcinema.co.uk"]},
    {"object": "CineworldGreenwich", "displayName": "Cineworld at The O2 Greenwich", "pillName": "Cineworld at The O2 Greenwich", "flicks": "cineworld-greenwich", "primary": ["cineworld", "x087g-cineworld-cinema-london-the-o2-greenwich"]},
    {"object": "CineworldBexleyheath", "displayName": "Cineworld Bexleyheath", "pillName": "Cineworld Bexleyheath", "flicks": "cineworld-bexleyheath", "primary": ["cineworld", "x06x0-cineworld-cinema-london-bexleyheath"]},
    {"object": "CineworldEnfield", "displayName": "Cineworld Enfield", "pillName": "Cineworld Enfield", "flicks": "cineworld-enfield", "primary": ["cineworld", "x078z-cineworld-cinema-london-enfield"]},
@@ -449,7 +449,7 @@
    {"object": "PicturehouseHackney", "displayName": "Picturehouse Hackney", "pillName": "Picturehouse Hackney", "flicks": "picturehouse-hackney", "primary": ["picturehouse", "010"]},
    {"object": "PicturehouseWestNorwood", "displayName": "Picturehouse West Norwood", "pillName": "Picturehouse West Norwood", "flicks": "picturehouse-west-norwood", "primary": ["picturehouse", "023"]},
    {"object": "PrinceCharlesLondon", "displayName": "Prince Charles London", "pillName": "Prince Charles London", "flicks": "prince-charles-london"},
-   {"object": "RegentStreetCinemaLondon", "displayName": "Regent Street Cinema London", "pillName": "Regent Street London", "flicks": "regent-street-cinema-london"},
+   {"object": "RegentStreetCinemaLondon", "displayName": "Regent Street Cinema London", "pillName": "Regent Street London", "flicks": "regent-street-cinema-london", "primary": ["indy", "85", "https://www.regentstreetcinema.com"]},
    {"object": "RichMixBethnalGreen", "displayName": "Rich Mix Shoreditch", "pillName": "Rich Mix Shoreditch", "flicks": "rich-mix-bethnal-green", "primary": ["spektrix", "richmix"]},
    {"object": "RioDalston", "displayName": "Rio Cinema Dalston", "pillName": "Rio Dalston", "flicks": "rio-dalston", "primary": ["savoy", "https://riocinema.org.uk/Rio.dll/"]},
    {"object": "RiversideStudiosHammersmith", "displayName": "Riverside Studios Hammersmith", "pillName": "Riverside Studios Hammersmith", "flicks": "riverside-studios-hammersmith", "primary": ["spektrix", "riversidestudios"]},
@@ -491,7 +491,7 @@
    {"object": "OdeonCinemaTrowbridge", "displayName": "Odeon Cinema Trowbridge", "pillName": "Odeon Trowbridge", "flicks": "odeon-cinema-trowbridge", "primary": ["odeon", "847"]},
    {"object": "ReelCinemaChippenhamAstoria", "displayName": "Reel Cinema Chippenham (Astoria)", "pillName": "Reel Chippenham (Astoria)", "flicks": "astoria-chippenham", "primary": ["reelJacro", "https://reelcinemas.co.uk/chippenham"]},
    {"object": "RegalCinemaFordingbridge", "displayName": "Regal Cinema Fordingbridge", "pillName": "Regal Fordingbridge", "flicks": "regal-fordingbridge", "primary": ["savoy", "https://theregalcinema.org/RegalFordingbridge.dll/"]},
-   {"object": "TheParadeCinemaMarlborough", "displayName": "The Parade Cinema Marlborough", "pillName": "The Parade Marlborough", "flicks": "the-parade-cinema-marlborough"},
+   {"object": "TheParadeCinemaMarlborough", "displayName": "The Parade Cinema Marlborough", "pillName": "The Parade Marlborough", "flicks": "the-parade-cinema-marlborough", "primary": ["indy", "32", "https://www.theparadecinema.com"]},
    {"object": "VueCinemasSwindon", "displayName": "Vue Cinemas Swindon", "pillName": "Vue Swindon", "flicks": "vue-cinemas-swindon", "primary": ["vue", "10098"]}
   ]},
   {"group": "yorkshire", "venues": [
@@ -567,9 +567,9 @@
   ]},
   {"group": "edinburgh-and-lothians", "venues": [
    {"object": "CineworldEdinburgh", "displayName": "Cineworld Edinburgh", "pillName": "Cineworld Edinburgh", "flicks": "cineworld-edinburgh", "primary": ["cineworld", "x07a1-cineworld-cinema-edinburgh"]},
-   {"object": "DominionCinemaEdinburgh", "displayName": "Dominion Cinema Edinburgh", "pillName": "Dominion Edinburgh", "flicks": "dominion-edinburgh"},
+   {"object": "DominionCinemaEdinburgh", "displayName": "Dominion Cinema Edinburgh", "pillName": "Dominion Edinburgh", "flicks": "dominion-edinburgh", "primary": ["indy", "99", "https://www.dominioncinema.co.uk"]},
    {"object": "EverymanCinemaEdinburgh", "displayName": "Everyman Cinema Edinburgh", "pillName": "Everyman Edinburgh", "flicks": "everyman-cinema-edinburgh", "primary": ["everyman", "G018L"]},
-   {"object": "FilmhouseEdinburgh", "displayName": "Filmhouse Edinburgh", "pillName": "Filmhouse Edinburgh", "flicks": "filmhouse-edinburgh"},
+   {"object": "FilmhouseEdinburgh", "displayName": "Filmhouse Edinburgh", "pillName": "Filmhouse Edinburgh", "flicks": "filmhouse-edinburgh", "primary": ["indy", "110", "https://www.filmhouse.org.uk"]},
    {"object": "OdeonEdinburghFortKinnaird", "displayName": "Odeon Edinburgh (Fort Kinnaird)", "pillName": "Odeon Edinburgh (Fort Kinnaird)", "flicks": "odeon-cinema-edinburgh-fort-kinnaird", "primary": ["odeon", "850"]},
    {"object": "OdeonEdinburghLothianRoad", "displayName": "Odeon Edinburgh (Lothian Road)", "pillName": "Odeon Edinburgh (Lothian Road)", "flicks": "odeon-cinema-edinburgh-lothian-road", "primary": ["odeon", "750"]},
    {"object": "OdeonLuxeEdinburghEdinburghWest", "displayName": "Odeon Luxe Edinburgh (Edinburgh West)", "pillName": "Odeon Luxe Edinburgh (Edinburgh West)", "flicks": "odeon-luxe-edinburgh-edinburgh-west", "primary": ["odeon", "841"]},
@@ -601,7 +601,7 @@
    {"object": "AnLanntairArtsCentreStornowayIsleOfLewis", "displayName": "An Lanntair Arts Centre Stornoway, Isle of Lewis", "pillName": "An Lanntair Arts Centre Stornoway, Isle of Lewis", "flicks": "an-lanntair-arts-centre-stornoway-isle-of-lewis"},
    {"object": "CromartyCinema", "displayName": "Cromarty Cinema", "pillName": "Cromarty", "flicks": "cromarty-cinema-cromarty"},
    {"object": "EdenCourtTheatreInverness", "displayName": "Eden Court Theatre Inverness", "pillName": "Eden Court Theatre Inverness", "flicks": "eden-court-theatre-inverness"},
-   {"object": "HighlandCinemaFortWilliam", "displayName": "Highland Cinema Fort William", "pillName": "Highland Fort William", "flicks": "highland-cinema-fort-william"},
+   {"object": "HighlandCinemaFortWilliam", "displayName": "Highland Cinema Fort William", "pillName": "Highland Fort William", "flicks": "highland-cinema-fort-william", "primary": ["indy", "25", "https://tickets.highlandcinema.co.uk"]},
    {"object": "LASPortRighArosCinemaPortree", "displayName": "LAS Port Righ (Aros Cinema Portree)", "pillName": "LAS Port Righ (Aros Portree)", "flicks": "aros-portree"},
    {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands"},
    {"object": "MerlinCinemaThurso", "displayName": "Merlin Cinema Thurso", "pillName": "Merlin Thurso", "flicks": "merlin-thurso", "primary": ["admitOneSchedule", "https://thurso.merlincinemas.co.uk/"]},
@@ -616,7 +616,7 @@
    {"object": "CineworldBolton", "displayName": "Cineworld Bolton", "pillName": "Cineworld Bolton", "flicks": "cineworld-bolton", "primary": ["cineworld", "x079p-cineworld-cinema-bolton"]},
    {"object": "CineworldBroughton", "displayName": "Cineworld Broughton", "pillName": "Cineworld Broughton", "flicks": "cineworld-broughton", "primary": ["cineworld", "x0vhp-cineworld-cinema-broughton"]},
    {"object": "EverymanCinemaClitheroe", "displayName": "Everyman Cinema Clitheroe", "pillName": "Everyman Clitheroe", "flicks": "everyman-cinema-clitheroe", "primary": ["everyman", "X11NR"]},
-   {"object": "FlowerBowlEntertainmentCentrePreston", "displayName": "Flower Bowl Entertainment Centre Preston", "pillName": "Flower Bowl Entertainment Centre Preston", "flicks": "flower-bowl-entertainment-centre-preston"},
+   {"object": "FlowerBowlEntertainmentCentrePreston", "displayName": "Flower Bowl Entertainment Centre Preston", "pillName": "Flower Bowl Entertainment Centre Preston", "flicks": "flower-bowl-entertainment-centre-preston", "primary": ["indy", "27", "https://cinema.theflowerbowl.uk"]},
    {"object": "LowtherPavilionLytham", "displayName": "Lowther Pavilion Lytham", "pillName": "Lowther Pavilion Lytham", "flicks": "lowther-pavilion-lytham", "primary": ["spektrix", "lowtherpavilion"]},
    {"object": "OdeonCinemaPreston", "displayName": "Odeon Cinema Preston", "pillName": "Odeon Preston", "flicks": "odeon-cinema-preston", "primary": ["odeon", "925"]},
    {"object": "OdeonCinemaRochdale", "displayName": "Odeon Cinema Rochdale", "pillName": "Odeon Rochdale", "flicks": "odeon-cinema-rochdale", "primary": ["odeon", "843"]},
@@ -663,7 +663,7 @@
   ]},
   {"group": "northumberland", "venues": [
    {"object": "ForumCinemaHexham", "displayName": "Forum Cinema Hexham", "pillName": "Forum Hexham", "flicks": "forum-hexham", "primary": ["savoy", "https://forumhexham.com/ForumHexham.dll/"]},
-   {"object": "MarketPavilionCinemaBlyth", "displayName": "Market Pavilion Cinema Blyth", "pillName": "Market Pavilion Blyth", "flicks": "market-pavillion-cinema-blyth"},
+   {"object": "MarketPavilionCinemaBlyth", "displayName": "Market Pavilion Cinema Blyth", "pillName": "Market Pavilion Blyth", "flicks": "market-pavillion-cinema-blyth", "primary": ["indy", "107", "https://www.marketpavilion.co.uk"]},
    {"object": "TheMaltingsBerwickUponTweed", "displayName": "The Maltings Berwick-Upon-Tweed", "pillName": "The Maltings Berwick-Upon-Tweed", "flicks": "the-maltings-berwick-upon-tweed", "primary": ["spektrix", "maltingsberwick"]},
    {"object": "VueCinemasCramlington", "displayName": "Vue Cinemas Cramlington", "pillName": "Vue Cramlington", "flicks": "vue-cinemas-cramlington", "primary": ["vue", "10085"]}
   ]},
@@ -882,7 +882,7 @@
    {"object": "CineworldQueensLinkAberdeen", "displayName": "Cineworld (Queens Link) Aberdeen", "pillName": "Cineworld (Queens Link) Aberdeen", "flicks": "cineworld-queens-link-aberdeen", "primary": ["cineworld", "x079z-cineworld-cinema-aberdeen-queens-links"]},
    {"object": "CineworldUnionSquareAberdeen", "displayName": "Cineworld (Union Square) Aberdeen", "pillName": "Cineworld (Union Square) Aberdeen", "flicks": "cineworld-union-square-aberdeen", "primary": ["cineworld", "x0fr5-cineworld-cinema-aberdeen-union-square"]},
    {"object": "MorayPlayhouse", "displayName": "Moray Playhouse", "pillName": "Moray Playhouse", "flicks": "moray-playhouse-elgin", "primary": ["savoy", "https://caledoniancinemas.co.uk/MorayPlayhouse.dll/"]},
-   {"object": "Number30Huntly", "displayName": "Number 30 Huntly", "pillName": "Number 30 Huntly", "flicks": "number-30-huntly"},
+   {"object": "Number30Huntly", "displayName": "Number 30 Huntly", "pillName": "Number 30 Huntly", "flicks": "number-30-huntly", "primary": ["indy", "128", "https://number30.org"]},
    {"object": "TheBarnBanchory", "displayName": "The Barn Banchory", "pillName": "The Barn Banchory", "flicks": "the-barn-banchory"},
    {"object": "VictoriaHallEllon", "displayName": "Victoria Hall Ellon", "pillName": "Victoria Hall Ellon", "flicks": "victoria-hall-ellon"}
   ]},
@@ -942,7 +942,7 @@
    {"object": "CornExchangeNewburyScreenOne", "displayName": "Corn Exchange Newbury (Screen One)", "pillName": "Corn Exchange Newbury (Screen One)", "flicks": "screen-one-newbury"},
    {"object": "EverymanCinemaWokingham", "displayName": "Everyman Cinema Wokingham", "pillName": "Everyman Wokingham", "flicks": "everyman-cinema-wokingham", "primary": ["everyman", "X11NV"]},
    {"object": "OdeonLuxeMaidenhead", "displayName": "Odeon Luxe Maidenhead", "pillName": "Odeon Luxe Maidenhead", "flicks": "odeon-cinema-luxe-maidenhead", "primary": ["odeon", "962"]},
-   {"object": "ReadingBiscuitFactory", "displayName": "Reading Biscuit Factory", "pillName": "Reading Biscuit Factory", "flicks": "reading-biscuit-factory"},
+   {"object": "ReadingBiscuitFactory", "displayName": "Reading Biscuit Factory", "pillName": "Reading Biscuit Factory", "flicks": "reading-biscuit-factory", "primary": ["indy", "89", "https://www.readingbiscuitfactory.co.uk"]},
    {"object": "ShowcaseDeLuxReading", "displayName": "Showcase de Lux Reading", "pillName": "Showcase de Lux Reading", "flicks": "showcase-cinema-de-lux-reading", "primary": ["showcase", "X06KD"]},
    {"object": "SouthHillParkArtsCentreBracknell", "displayName": "South Hill Park Arts Centre Bracknell", "pillName": "South Hill Park Arts Centre Bracknell", "flicks": "south-hill-park-arts-centre-bracknell", "primary": ["spektrix", "southhillpark"]},
    {"object": "TheOldCourtWindsor", "displayName": "The Old Court Windsor", "pillName": "The Old Court Windsor", "flicks": null, "primary": ["theOldCourt"], "note": "The Old Court is NOT on Flicks — it is absent from the whole `sitemap-cinemas.xml`, and `the-screen-cinema-windsor` (the only Windsor slug Flicks has) is a different venue, so this venue was reading someone else's page and scraping to zero. Its own site carries the programme."},
@@ -984,7 +984,7 @@
    {"object": "VueCinemasSwansea", "displayName": "Vue Cinemas Swansea", "pillName": "Vue Swansea", "flicks": "vue-cinemas-swansea", "primary": ["vue", "10058"]}
   ]},
   {"group": "dunbartonshire-argyll-bute", "venues": [
-   {"object": "CampbeltownPictureHouse", "displayName": "Campbeltown Picture House", "pillName": "Campbeltown Picture House", "flicks": "campbeltown-picture-house"},
+   {"object": "CampbeltownPictureHouse", "displayName": "Campbeltown Picture House", "pillName": "Campbeltown Picture House", "flicks": "campbeltown-picture-house", "primary": ["indy", "11", "https://www.campbeltownpicturehouse.co.uk"]},
    {"object": "DiscoveryCentreCinemaRothesay", "displayName": "Discovery Centre Cinema Rothesay", "pillName": "Discovery Centre Rothesay", "flicks": "discovery-theatre-rothesay"},
    {"object": "OmniplexClydebankFormerlyEmpire", "displayName": "Omniplex Clydebank (formerly Empire)", "pillName": "Omniplex Clydebank (formerly Empire)", "flicks": "empire-cinema-clydebank", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank"]},
    {"object": "StudioCinemaDunoon", "displayName": "Studio Cinema Dunoon", "pillName": "Studio Dunoon", "flicks": "studio-dunoon"}
