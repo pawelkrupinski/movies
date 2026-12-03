@@ -121,8 +121,9 @@ private[agreement] object HeldLookups {
    *  searches, records and finds of IMDb ids ([[HeldAnswers.Found]]) noted among the apply's TMDB reads (its `tmdbReads`), as reading them outside a decision tracks them: what a source
    *  does before it reads them one by one. The venues' pages are read as they are met, as the venues answer them. A round
    *  of none of these (a verdict's or a correction's own keys, the families') makes no round of lookups. */
-  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = if (keys.exists(Round.reads)) {
-    val round = Round.of(keys)
+  def fetched(keys: Seq[HeldAnswers.Key[?]], source: KeySource): Unit = Round.of(keys).foreach(fetchedRound(_, source))
+
+  private def fetchedRound(round: Round, source: KeySource): Unit = {
     if (!round.tmdb.isEmpty) source.lookups(Dependency.Via.Tmdb).fetch(round.tmdb)
     round.searches.foreach(source.tmdbReads.queried)
     round.records.foreach(source.tmdbReads.record)
@@ -147,23 +148,20 @@ private[agreement] object HeldLookups {
   private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[Int],
                                            finds: Seq[String] = Nil)
   private[agreement] object Round {
-    /** No lookup and no find: most rounds (a kept verdict's receipt checks), which make no round of questions. */
-    private val Empty = Round(AnswerSource.Questions(), Nil, Nil)
     /** Is `key` a lookup or a find a round of lookups reads? */
-    def reads(key: HeldAnswers.Key[?]): Boolean = key match {
+    private def reads(key: HeldAnswers.Key[?]): Boolean = key match {
       case _: LookupKey[?] | _: HeldAnswers.Found => true
       case _                                      => false
     }
-    def of(keys: Seq[HeldAnswers.Key[?]]): Round = {
+    /** `keys`' round of lookups: none where no key is a lookup or a find -- most rounds (a kept verdict's receipt checks,
+     *  a correction's own keys, the families'), which make no round of questions. */
+    def of(keys: Seq[HeldAnswers.Key[?]]): Option[Round] = Option.when(keys.exists(reads)) {
       val lookups = keys.collect { case key: LookupKey[?] => key }
-      val finds   = keys.collect { case HeldAnswers.Found(imdb) => imdb }
-      if (lookups.isEmpty && finds.isEmpty) Empty else ofLookups(lookups, finds)
-    }
-    private def ofLookups(lookups: Seq[LookupKey[?]], finds: Seq[String]): Round = {
-      val tmdb = lookups.filter(_.via == Dependency.Via.Tmdb)
+      val tmdb    = lookups.filter(_.via == Dependency.Via.Tmdb)
       Round(AnswerSource.Questions(tmdb.collect { case Page(_, listing) => listing }, tmdb.collect { case Search(_, query) => query },
           tmdb.collect { case Record(_, id) => id }),
-        lookups.collect { case Search(_, query) => query }, lookups.collect { case record: RecordKey[?] => record.id }, finds)
+        lookups.collect { case Search(_, query) => query }, lookups.collect { case record: RecordKey[?] => record.id },
+        keys.collect { case HeldAnswers.Found(imdb) => imdb })
     }
   }
 }
