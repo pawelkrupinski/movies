@@ -89,7 +89,6 @@ mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala:GatsbyBoxOfficeClient.details	3
-mixed	scrapers/src/main/scala/services/cinemas/pl/KinoBulgarskaClient.scala:KinoBulgarskaClient.parseHtml	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/OdeonClient.scala:OdeonClient.authorisedPage	4
 mixed	scrapers/src/main/scala/tools/ParallelDetailFetch.scala:ParallelDetailFetch.timed	5
 mixed	web/src/main/scala/controllers/AgentJudgedCards.scala:AgentJudgedCards.nameFilms	3
@@ -123,7 +122,6 @@ mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.reco
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.attemptFor	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
-mixed	worker/src/main/scala/services/enrichment/RatingSiteLadder.scala:RatingSiteLadder.across	3
 mixed	worker/src/main/scala/services/enrichment/RottenTomatoesRatings.scala:RottenTomatoesRatings.read	3
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.recheck	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.rediscover	4
@@ -286,7 +284,7 @@ clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeControll
 clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.storeWhole	2
 clock-reads	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	2
 clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.apply	3
-clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start#task	2
+clock-reads	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.start#task	3
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	3
 clock-reads	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached.bootHydrate	2
@@ -295,14 +293,10 @@ clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.w
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut#task	2
 clock-reads	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	2
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
+clock-reads	worker/src/main/scala/services/tmdb/HostRecovery.scala:HostRecovery.heard	2
+clock-reads	worker/src/main/scala/services/tmdb/TmdbStoreSweep.scala:TmdbStoreSweep.sweep	2
 clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	4
 repeat-reads	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	4
-repeat-reads	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanBaseByCity	3
-repeat-reads	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.scrapeHosts	2
-repeat-reads	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:PolishScraperCatalog.scrapers	3
-repeat-reads	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scrapers	2
-repeat-reads	scrapers/src/main/scala/services/cinemas/pl/venues/MazowieckieVenues.scala:MazowieckieVenues.WarszawaVenues.venues	3
-repeat-reads	scrapers/src/main/scala/services/cinemas/pl/venues/WielkopolskieVenues.scala:WielkopolskieVenues.PoznanVenues.venues	5
 repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5
 repeat-reads	web/src/main/scala/controllers/ReviewReads.scala:ReviewReads.cards	5

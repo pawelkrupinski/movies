@@ -108,4 +108,9 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
       "com.mongodb.MongoException#hasErrorLabel", "java.net.http.HttpResponse#body", "play.api.libs.ws.StandaloneWSRequest#withHttpHeaders",
       "org.slf4j.Logger#info", "io.prometheus.metrics.core.metrics.Counter#inc").filter(MixedEffects.isIo) shouldBe empty
   }
+
+  "a call" should "never run a sibling's constructor, nor an ancestor's method its receiver type overrides" in {
+    sites.filter(s => s.method.contains("PureChild") || s.method.contains("Dispatching")) shouldBe empty
+    marked.keys should contain allOf ("sibling constructor", "overridden base")
+  }
 }

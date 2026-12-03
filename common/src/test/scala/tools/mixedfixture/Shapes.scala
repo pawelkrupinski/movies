@@ -95,3 +95,13 @@ object Handed {
 object Arming {
   def arm(pool: java.util.concurrent.Executor, clock: Clock): Unit = Handed.executed(pool, clock) // site: arming
 }
+
+/** A constructor runs in its own class and its super constructors, never in a sibling's: the parent's subtypes' are no targets. */
+open class Forwarding
+final class ClockedChild(clock: Clock) extends Forwarding { val born: Instant = clock.instant() } // site: sibling constructor
+final class PureChild extends Forwarding { val size: Int = 1 }
+
+/** A call dispatches to the receiver's static type and its overrides, never to an ancestor the type overrides. */
+trait ClockedBase { def reading(clock: Clock): Instant = clock.instant() } // site: overridden base
+class PureMid extends ClockedBase { override def reading(clock: Clock): Instant = Instant.EPOCH }
+object Dispatching { def viaMid(mid: PureMid, clock: Clock): Instant = mid.reading(clock) }

@@ -157,8 +157,10 @@ object MixedEffects {
       seen.toSeq
     }
 
-    /** The production methods a call `owner#name` may run (`owner#name()` read as `owner#name`): the owner's own or
-     *  an inherited one, and every subtype's override. */
+    /** The production methods a call `owner#name` may run (`owner#name()` read as `owner#name`): a method of the receiver's
+     *  static type -- its own, else the nearest ancestors' that it inherits -- and every subtype's override. A constructor,
+     *  a lambda and a private method are never virtual: they run in the one class that declares them (a subclass's
+     *  `$anonfun$1` is not its trait's, `Mid#reading` that overrides its parent's is not the parent's). */
     def targets(call: String): Seq[String] = memo.getOrElseUpdate(call, resolved(call))
     private val memo = scala.collection.mutable.Map.empty[String, Seq[String]]
     private def resolved(call: String): Seq[String] = {
@@ -167,8 +169,26 @@ object MixedEffects {
       val owner = call.substring(0, hash)
       val name = call.substring(hash + 1).stripSuffix("()")
       if (!classes.contains(owner)) return Nil
-      val declaring = (closure(owner, supertypes) ++ closure(owner, subtypes)).distinct
-      declaring.filter(c => methods(c).contains(name)).map(c => s"$c#$name")
+      if (nonVirtual(owner, name)) return if (methods(owner).contains(name)) Seq(s"$owner#$name") else Nil
+      val inherited = if (methods(owner).contains(name)) Seq(owner) else nearestDeclaring(owner, name)
+      (inherited ++ closure(owner, subtypes).filter(c => methods(c).contains(name))).distinct.map(c => s"$c#$name")
+    }
+
+    private def nonVirtual(owner: String, name: String): Boolean =
+      name == "<init>" || name == "<clinit>" || isLambda(name) ||
+        methods.get(owner).flatMap(_.get(name)).exists(_.forall(_.isPrivate))
+
+    /** The first ancestors (by distance) that declare `name`: the ones an inheriting class runs. */
+    private def nearestDeclaring(owner: String, name: String): Seq[String] = {
+      var frontier = supertypes.getOrElse(owner, Nil)
+      val seen = scala.collection.mutable.Set(owner)
+      while (frontier.nonEmpty) {
+        val found = frontier.filter(c => methods(c).contains(name))
+        if (found.nonEmpty) return found
+        seen ++= frontier
+        frontier = frontier.flatMap(supertypes.getOrElse(_, Nil)).filterNot(seen).distinct
+      }
+      Nil
     }
 
     /** Whether a call `owner#<init>` builds a production class taking a `scala.Function0` (a by-name parameter, a thunk). */
