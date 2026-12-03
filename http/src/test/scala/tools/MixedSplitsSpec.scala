@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.http.HttpConnectTimeoutException
-import java.net.{ConnectException, InetAddress}
+import java.net.ConnectException
 import java.time.{Duration, Instant}
 import java.util.concurrent.CompletableFuture
 
@@ -32,13 +32,14 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
   }
 
   "AddressOrder.ordered" should "put reachable addresses first and the longest-failed of the others next" in {
-    def address(last: Int) = InetAddress.getByAddress(Array[Byte](10, 0, 0, last.toByte))
-    val (a, b, c, d) = (address(1), address(2), address(3), address(4))
+    val (a, b, c, d) = ("a", "b", "c", "d")
     val at       = Instant.parse("2026-12-03T10:00:00Z")
     val remember = Duration.ofMinutes(30)
     val failures = Map(a -> at.minusSeconds(60), b -> at.minusSeconds(600), d -> at.minusSeconds(3600))
     // d failed longer ago than `remember`: reachable again, and keeps its place among the reachable.
     AddressOrder.ordered(Seq(a, b, c, d), failures.get, at, remember) shouldBe Seq(c, d, b, a)
+    AddressOrder.anyUntried(Seq(a, b), failures.get, at, remember) shouldBe false
+    AddressOrder.anyUntried(Seq(a, c), failures.get, at, remember) shouldBe true
   }
 
   "RememberingDetailFetch.toRemember" should "keep a body and a permanent failure, and nothing else" in {

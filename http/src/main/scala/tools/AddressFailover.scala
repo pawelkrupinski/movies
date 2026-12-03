@@ -105,13 +105,13 @@ private[tools] object AddressOrder {
   def failedRecently(failedAt: Instant, at: Instant, remember: Duration): Boolean = failedAt.plus(remember).isAfter(at)
 
   /** Whether any of `addresses` has not failed within `remember`. */
-  def anyUntried(addresses: Seq[InetAddress], failure: InetAddress => Option[Instant], at: Instant, remember: Duration): Boolean =
+  def anyUntried[A](addresses: Seq[A], failure: A => Option[Instant], at: Instant, remember: Duration): Boolean =
     addresses.exists(address => !failure(address).exists(failedRecently(_, at, remember)))
 
   /** Reachable first, each group in the resolver's order; of the unreachable, the longest-failed first. */
-  def ordered(addresses: Seq[InetAddress], failure: InetAddress => Option[Instant], at: Instant,
-              remember: Duration): Seq[InetAddress] = {
-    val recent     = (address: InetAddress) => failure(address).filter(failedRecently(_, at, remember))
+  def ordered[A](addresses: Seq[A], failure: A => Option[Instant], at: Instant,
+              remember: Duration): Seq[A] = {
+    val recent     = (address: A) => failure(address).filter(failedRecently(_, at, remember))
     val (down, up) = addresses.partition(recent(_).isDefined)
     up ++ down.sortBy(address => failure(address).get)
   }
