@@ -159,13 +159,14 @@ def sbt_missing(ev: Evidence) -> List[str]:
     return [f"an sbt server still runs for {ev.lane.root}: `scripts/sbt-warm --stop` in it"]
 
 
-def lane_for(repo: tool_git.GitRepo, target: str, runner: tool_process.Runner, env: Mapping[str, str]) -> Optional[Lane]:
-    root = os.path.realpath(target) if os.path.isdir(target) else next(
-        (w.path for w in repo.worktrees() if w.branch in (target, f"refs/heads/{target}")), None)
-    if root is None:
-        return None
-    own = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root))
-    head, base = own.resolve("HEAD"), own.merge_base("HEAD", "origin/main")
+def branch_root(repo: tool_git.GitRepo, branch: str) -> Optional[str]:
+    """The worktree checked out on `branch`."""
+    return next((w.path for w in repo.worktrees() if w.branch in (branch, f"refs/heads/{branch}")), None)
+
+
+def lane_in(repo: tool_git.GitRepo, root: str) -> Optional[Lane]:
+    """The lane whose worktree `repo` is: HEAD and its merge-base with origin/main."""
+    head, base = repo.resolve("HEAD"), repo.merge_base("HEAD", "origin/main")
     return Lane(root, base, head) if head and base else None
 
 
@@ -189,21 +190,7 @@ def parse(argv: Sequence[str]) -> Optional[tuple[str, List[str]]]:
     return (targets[0], logs) if len(targets) == 1 else None
 
 
-def check(argv: Sequence[str], environ: Mapping[str, str]) -> int:
-    asked = parse(argv)
-    if asked is None:
-        print("usage: scripts/lane-handback-check <worktree|branch> [--unit-log FILE]...", file=sys.stderr)
-        return 2
-    target, logs = asked
-    runner = tool_git.shared_runner()
-    env = {k: v for k, v in environ.items() if not k.startswith("GIT_")}
-    lane = lane_for(tool_git.SubprocessGitRepo.here("."), target, runner, env)
-    if lane is None:
-        print(f"lane-handback-check: no worktree or branch {target!r} with a base on origin/main", file=sys.stderr)
-        return 2
-    repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, lane.root))
-    gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
-    lacks = missing(Evidence(runner, env, tool_files.LocalDisk(), lane, repo, gh), logs)
+def report(lane: Lane, lacks: Sequence[str]) -> int:
     for why in lacks:
         print(f"MISSING: {why}")
     print(f"lane-handback-check: {lane.head[:12]} over {lane.base[:12]}: " + (f"{len(lacks)} missing" if lacks else "all evidence present"))
@@ -211,9 +198,25 @@ def check(argv: Sequence[str], environ: Mapping[str, str]) -> int:
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
+    """The composition root: the real runner, git, gh and disk, handed to the checks."""
     tool_cli.raise_on_signals()
+    asked = parse(argv)
+    if asked is None:
+        print("usage: scripts/lane-handback-check <worktree|branch> [--unit-log FILE]...", file=sys.stderr)
+        return 2
+    target, logs = asked
+    runner = tool_git.shared_runner()
+    env = {k: v for k, v in environ.items() if not k.startswith("GIT_")}
+    files = tool_files.LocalDisk()
+    root = os.path.realpath(target) if files.kind(target) == "directory" else branch_root(tool_git.SubprocessGitRepo.here("."), target)
+    lane = lane_in(tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root)), root) if root else None
+    if lane is None:
+        print(f"lane-handback-check: no worktree or branch {target!r} with a base on origin/main", file=sys.stderr)
+        return 2
+    repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root))
+    gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
     try:
-        return check(argv, environ)
+        return report(lane, missing(Evidence(runner, env, files, lane, repo, gh), logs))
     except tool_cli.Interrupted as e:
         return 128 + e.signum
 

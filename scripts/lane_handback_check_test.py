@@ -141,6 +141,9 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         fail_before.record_proven(disk, path, "abc123")
         fail_before.record_proven(disk, path, "def456")
         self.assertEqual({"abc123", "def456"}, fail_before.proven_commits(disk, path))
+        self.assertEqual(1, fail_before.recorded(1, disk, path, "bad789"))  # a failed proof is not kept
+        self.assertEqual(0, fail_before.recorded(0, disk, path, "good00"))
+        self.assertEqual({"abc123", "def456", "good00"}, fail_before.proven_commits(disk, path))
 
 
 if __name__ == "__main__":

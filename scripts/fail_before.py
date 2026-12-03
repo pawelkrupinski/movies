@@ -194,6 +194,13 @@ def record_proven(files: tool_files.Disk, path: str, sha: str) -> None:
     files.append(path, f"{sha}\n".encode())
 
 
+def recorded(code: int, files: tool_files.Disk, path: str, sha: str) -> int:
+    """`code`, the proof's exit status, after a yes/yes (0) is kept for scripts/lane-handback-check."""
+    if code == 0:
+        record_proven(files, path, sha)
+    return code
+
+
 def last_lines(path: str, count: int = 15) -> str:
     with open(path, errors="replace") as f:
         return "".join(f.readlines()[-count:])
@@ -458,9 +465,7 @@ def prove(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     if parent is None:
         raise Died(f"{options.commit} has no parent")
     code = Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options).run()
-    if code == 0:  # yes/yes: kept, for scripts/lane-handback-check
-        record_proven(tool_files.LocalDisk(), proven_path(env), sha.strip())
-    return code
+    return recorded(code, tool_files.LocalDisk(), proven_path(env), sha.strip())
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
