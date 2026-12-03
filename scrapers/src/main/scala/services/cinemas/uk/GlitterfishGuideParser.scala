@@ -26,21 +26,33 @@ import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeH
 object GlitterfishGuideParser {
 
   /** One screening with the film's facts it sits under. */
-  private final case class Slot(film: JsValue, dateTime: LocalDateTime, booking: Option[String], format: List[String]) extends BookedScreening
+  private final case class Slot(film: JsValue, dateTime: LocalDateTime, booking: Option[String], format: List[String], boid: Option[String])
+      extends BookedScreening
 
-  /** `origin` is the venue site's, without a trailing slash: it resolves the film pages. */
-  def parse(script: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+  /** The miniguide script's films; throws on anything else, a changed template being no empty programme. */
+  def miniguideFilms(script: String, origin: String): Seq[JsValue] = {
     val schedule = (data(script) \ "Schedule").asOpt[Seq[JsValue]]
     require(schedule.isDefined, s"no 'Schedule' in the Glitterfish miniguide of $origin — the script changed")
+    schedule.get
+  }
+
+  /** The miniguide alone. */
+  def parse(script: String, origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+    parse(miniguideFilms(script, origin), origin, cinema, today)
+
+  /** Film objects of the miniguide's shape, from any of the site's pages: a screening listed by two of them (same film
+   *  page, same BOID, same minute) is one. `origin` is the venue site's, without a trailing slash: it resolves the film pages. */
+  def parse(films: Seq[JsValue], origin: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val slots = for {
-      film    <- schedule.get
+      film    <- films
       date    <- (film \ "Dates").asOpt[Seq[JsValue]].getOrElse(Nil)
       day     <- (date \ "Key").asOpt[String].flatMap(key => scala.util.Try(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE)).toOption).toSeq
       if ScrapeHorizon.includes(today)(day)
       (group, session) <- sessionsOf(date)
       start   <- (session \ "Display").asOpt[String].flatMap(time => ScrapeClock.atClock(day, time.replace('.', ':'))).toSeq
-    } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session))
-    SlotsToMovies.fold(slots, slot => text(slot.film \ "Title").getOrElse(""), _.showtime)((title, group, showtimes) =>
+    } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session \ "BOID"))
+    val once = slots.distinctBy(slot => (text(slot.film \ "Url"), slot.boid, slot.dateTime, slot.booking))
+    SlotsToMovies.fold(once, slot => text(slot.film \ "Title").getOrElse(""), _.showtime)((title, group, showtimes) =>
       movie(title, group.head.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)
   }
 

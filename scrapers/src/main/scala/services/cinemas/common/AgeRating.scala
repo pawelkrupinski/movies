@@ -17,7 +17,7 @@ import java.util.Locale
  */
 object AgeRating {
 
-  private val Placeholders = Set("tbc", "unknown")
+  private val Placeholders = Set("tbc", "ctba", "unknown")
 
   // Polish "no age restriction" markers — a marker, not a rating, so a source
   // that spells "no restriction" as a value (rather than leaving the field
