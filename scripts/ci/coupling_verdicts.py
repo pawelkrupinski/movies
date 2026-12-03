@@ -77,6 +77,12 @@ def risen_fanouts(current: Mapping[Tuple[str, str], int], baseline: Mapping[Tupl
     return [key for (kind, key), value in current.items() if kind == "fanout" and value > baseline.get((kind, key), -1)]
 
 
+def flip_notes(to_collaborator: List[str], whys: Mapping[str, str], risen: Sequence[str], targets: Mapping[str, Set[str]]) -> List[str]:
+    """What the ratchet says of the types that became collaborators: each flip, then its cause for the rises."""
+    return [f"{t} is a collaborator now, was data: it counts in fan-out and abstractness" for t in to_collaborator] + \
+        flip_causes(to_collaborator, whys, risen, targets)
+
+
 def flip_causes(to_collaborator: List[str], whys: Mapping[str, str], risen: Sequence[str], targets: Mapping[str, Set[str]]) -> List[str]:
     """For each type that flipped from data to collaborator through its logic: the fan-out rows that rose and reference it, so
     a rise is named for its cause (the data type that gained a method), not only for the classes that rose."""
@@ -119,10 +125,8 @@ def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_p
     recorded = parse_verdicts(open(VERDICTS_PATH).read())
     collaborators_text = open(collaborators_path).read()
     to_data, to_collaborator = flips(recorded, measured_verdicts(collaborators_text, sorted(fanouts[0])))
-    for t in to_collaborator:
-        print(f"coupling: {t} is a collaborator now, was data: it counts in fan-out and abstractness")
-    for cause in flip_causes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
-        print(f"coupling: {cause}")
+    for note in flip_notes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
+        print(f"coupling: {note}")
     if to_data:
         print(f"A TYPE MOVED INTO THE DATA BUCKET ({VERDICTS_PATH} still has it a collaborator): it drops out of every fan-out and"
               " abstractness count, so it is a loosening -- record it with scripts/coupling-report --update and commit that"
