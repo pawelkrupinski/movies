@@ -24,13 +24,13 @@ import tools.JsonLdNodes
  */
 object CinesyncParser {
 
-  private val Location = """<loc>\s*([^<\s]+)\s*</loc>""".r
+  private val FilmPage = """<loc>\s*https?://[^/<\s]+(/movies/[^<\s]+)\s*</loc>""".r
   private val Room     = """ – ([^–]+)$""".r
 
   /** The paths of the venue's film pages (`/movies/<slug>`), from its sitemap. */
   def moviePaths(sitemap: String): Seq[String] = {
     require(sitemap.contains("<urlset"), "the Cinesync sitemap is no <urlset> — the site changed")
-    Location.findAllMatchIn(sitemap).map(m => Try(java.net.URI.create(m.group(1)).getPath).getOrElse("")).filter(_.startsWith("/movies/")).toSeq.distinct
+    FilmPage.findAllMatchIn(sitemap).map(_.group(1)).toSeq.distinct
   }
 
   /** The film a page describes with its screenings within the horizon of `today`; `None` when none is on sale. */
