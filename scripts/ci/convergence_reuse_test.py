@@ -550,6 +550,22 @@ class NoFalseGreen(unittest.TestCase):
         # the skip gate enforced still runs every takes row: its proof stands, the run decides
         self.assertEqual(reuse.incomplete(green_jobs(), TAKES_ROWS, inputs=dict(MAIN_INPUTS, **{"takes-skip": "enforce"})), [])
 
+    def test_drift_rows_the_drift_skip_gate_left_out_are_not_expected_and_the_run_is_no_reuse_source(self):
+        skipping = dict(MAIN_INPUTS, **{"drift-skip": "de,us"})
+        rows = reuse.expected_rows(WORKFLOW, "takes", skipping)
+        self.assertEqual([r for r in TAKES_ROWS if not re.match(r"takes-drift-[0-9]+ \((germany|united-states)\)", r)], rows)
+        self.assertIn("takes (germany)", rows)
+        self.assertEqual(reuse.incomplete(green_jobs(rows), rows, inputs=skipping), [])
+        # every other country's drift row still has to decide
+        missing = [j for j in green_jobs(rows) if j["name"] != "takes-drift-1 (poland)"]
+        self.assertEqual(reuse.incomplete(missing, rows, inputs=skipping), ["`takes-drift-1 (poland)` did not run"])
+        self.assertTrue(any(r.startswith("drift-skip") for r in reuse.inputs_unlike_main(skipping, "both")))
+        # and the plan hands the skipped countries no drift row
+        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), skipping, suite="takes")
+        phases = {r["code"]: json.loads(r["phases"]) for r in planned["include"]}
+        self.assertFalse([p for p in phases["de"] + phases["us"] if p.startswith("takes-drift-")])
+        self.assertIn("takes-drift-1", phases["pl"])
+
 
 class DriftTwice(unittest.TestCase):
     """G10: the daily run's determinism double-run is a leg input like the others, a boolean, false on every push's run."""

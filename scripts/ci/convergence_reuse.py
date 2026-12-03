@@ -127,6 +127,8 @@ INPUTS = {
     "takes-skip": ("INPUT_TAKES_SKIP", "shadow"),
     "drift-twice": ("INPUT_DRIFT_TWICE", "false"),
     "drift-explore": ("INPUT_DRIFT_EXPLORE", ""),
+    # the countries whose takes-drift rows the drift skip gate left out (enforced; scripts/ci/drift_skip_gate.py)
+    "drift-skip": ("INPUT_DRIFT_SKIP", ""),
 }
 BOOLEANS = {"profile", "takes-only", "drift-only", "takes-no-store", "drift-twice"}
 
@@ -199,8 +201,9 @@ def cmd_inputs(_: Opts) -> int:
 
 def cmd_complete(opts: Opts) -> int:
     try:
-        why = incomplete(run_jobs(opts["run"]), expected_rows(workflow_at(opts["sha"]), "takes"), opts.get("reused-from", ""),
-                         read_json(opts["inputs"]) if opts.get("inputs") else None, opts.get("order-phases", "both"))
+        inputs = read_json(opts["inputs"]) if opts.get("inputs") else None
+        why = incomplete(run_jobs(opts["run"]), expected_rows(workflow_at(opts["sha"]), "takes", inputs), opts.get("reused-from", ""),
+                         inputs, opts.get("order-phases", "both"))
     except (Unproven, subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         why = [f"could not read the run's rows: {e}"]
     if not why:

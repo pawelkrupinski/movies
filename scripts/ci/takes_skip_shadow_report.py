@@ -5,7 +5,10 @@ newest <commits> commits of a ref (default main, 300) -- how often the gate said
 (a DISAGREEMENT: the gate was wrong, and must never be enforced), and how often it said RUN. Enforcing the gate
 (the convergence workflows' `takes-skip: enforce`) waits for at least 20 SKIPs and none disagreeing.
 
-usage: takes-skip-shadow-report.sh [ref] [commits]     env: GH_REPO (owner/repo), GH_TOKEN
+THE DRIFT SKIP GATE's shadow is tallied alike (`--gate drift`: its `drift skip gate (<country>)` statuses, which Identity
+takes' `verdict complete` settles against the rows: scripts/ci/drift_skip_gate.py), on the same bar.
+
+usage: takes-skip-shadow-report.sh [--gate takes|drift] [ref] [commits]     env: GH_REPO (owner/repo), GH_TOKEN
 Prints one line a status, then the tally; exit 0 when there are >= 20 SKIPs and 0 disagreements (ready to enforce),
 1 otherwise, 2 when the statuses could not be read (a read that fails is never a clean tally).
 Tests: scripts/ci/takes_skip_shadow_report_test.py."""
@@ -22,14 +25,20 @@ from vcs import tool_github  # noqa: E402
 
 TOOL = "takes-skip-shadow-report"
 TIMEOUT = 60.0
-STATUS_FILTER = ('.[] | select(.context | startswith("takes skip gate (")) | '
-                 '"\\(.context)\\t\\(.state)\\t\\(.description)"')
+GATES = ("takes", "drift")
+
+
+def status_filter(gate: str) -> str:
+    """The jq that keeps the gate's per-country statuses, `context<TAB>state<TAB>description`."""
+    return (f'.[] | select(.context | startswith("{gate} skip gate (")) | '
+            '"\\(.context)\\t\\(.state)\\t\\(.description)"')
 Status = Tuple[str, str, str]  # context, state, description
 READY_SKIPS = 20
 
 
 @dataclass
 class Tally:
+    gate: str = "takes"
     seen: int = 0
     skip: int = 0
     disagree: int = 0
@@ -60,8 +69,8 @@ def say(line: str) -> None:
     print(f"{TOOL}: {line}", file=sys.stderr)
 
 
-def commit_lines(github: tool_github.GitHub, repo: str, sha: str) -> Optional[List[str]]:
-    answer = github.read(["api", f"repos/{repo}/commits/{sha}/statuses?limit=100&per_page=100", "--jq", STATUS_FILTER],
+def commit_lines(github: tool_github.GitHub, repo: str, sha: str, gate: str = "takes") -> Optional[List[str]]:
+    answer = github.read(["api", f"repos/{repo}/commits/{sha}/statuses?limit=100&per_page=100", "--jq", status_filter(gate)],
                          TIMEOUT)
     return None if answer is None else answer.splitlines()
 
@@ -74,7 +83,7 @@ def page_shas(github: tool_github.GitHub, repo: str, ref: str, page: int) -> Opt
 
 def count_commit(github: tool_github.GitHub, repo: str, sha: str, tally: Tally) -> bool:
     """The commit's statuses printed and counted; False when they could not be read."""
-    lines = commit_lines(github, repo, sha)
+    lines = commit_lines(github, repo, sha, tally.gate)
     if lines is None:
         say(f"could not read {sha[:9]}'s statuses")
         return False
@@ -113,12 +122,18 @@ def report(ref: str, tally: Tally) -> int:
 
 
 def main(argv: List[str], env: Mapping[str, str], github: tool_github.GitHub) -> int:
+    gate = "takes"
+    if argv[:1] == ["--gate"]:
+        gate, argv = (argv[1] if len(argv) > 1 else ""), argv[2:]
+    if gate not in GATES:
+        say(f"--gate {gate!r}: one of {', '.join(GATES)}")
+        return 2
     ref, want = (argv + ["main", "300"][len(argv):])[:2]
     repo = env.get("GH_REPO", "")
     if not repo:
         say("GH_REPO names no repository")
         return 2
-    tally = Tally()
+    tally = Tally(gate)
     return report(ref, tally) if scan(github, repo, ref, int(want), tally) else 2
 
 

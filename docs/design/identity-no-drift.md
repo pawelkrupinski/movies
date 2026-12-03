@@ -83,6 +83,29 @@ whichever unrelated commit drew its seed (`~/Desktop/claude docs/convergence-red
 - A newborn check's own findings go TEMPORARY on `identity-flips-allow.tsv` (`New-Check:`), never a flip that already
   exists.
 
+## The drift legs' cost: footprint, rotation, debounce, nightly sweep (the owner, 2026-12-03)
+
+Each `takes-drift-*` leg ran ~150 times a week for ~30-35 runner-hours, with 0 reds in that week. The owner's decision:
+cut the runner time without losing the check, in four steps. Each keeps the differential semantics above.
+
+**1. The drift skip gate** (`scripts/ci/drift_skip_gate.py`, Identity takes' preflight). A full run on main leaves out a
+country's drift rows when nothing in the range since the previous run can reach that country's replay. The previous
+run is the last one that ran and PASSED; it must have been a run of main's full suite (its own `drift skip gate` status
+names its run id) and replayed the same pinned pairs. The reach is the footprint `identity_impact.path_reach` (proved by
+`scripts/identity-impact-check`), applied to the replay's inputs (`identity_drift_check_store.replay_input`) less the
+other modules' specs and `it` configs that worker/Test never builds; only a footprint narrowed to named countries is
+trusted, so a replay input it says reaches none (`http/`, which the identity specs never build) reaches every country.
+The gate is fail-closed, like the takes skip gate. Any error, a red, running or partial previous run, moved pairs, or a
+change to the drift tooling (the harness's paths, the seeds, the files that plan or judge the rows, and every file the
+convergence workflows run: the generated block of `.github/convergence-paths.txt`) means RUN for every country. It never runs on the nightly sweep, a takes-only, drift-only or explorer run, or a named recording.
+`drift_skip_gate_mutation_test.py` proves that removing any one check lets a RUN case through.
+
+- *Shadow first.* Every row still runs. The preflight posts `drift skip gate (<country>)`, and `verdict complete`
+  settles each SKIP against the rows that ran: rows that failed mean DISAGREE.
+- *Enforce* once `scripts/ci/takes-skip-shadow-report.sh --gate drift` says READY, which means at least 20 SKIPs and
+  none disagreeing. Then the plan drops the skipped countries' rows (`convergence_rows.drift_planned`), and
+  `verdict complete` expects none of them. Such a run is never a reuse source.
+
 ## Fixing a drift or flip red (the owner, 2026-10-29)
 
 - **A red fix names and fixes the incremental state that diverges** — a lag, a budget, the queue's order, a cache, a

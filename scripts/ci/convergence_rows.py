@@ -65,15 +65,16 @@ def matrix_rows(workflow_text: str) -> List[Row]:
     return rows
 
 
-def expected_rows(workflow_text: str, suite: str = "convergence") -> List[str]:
+def expected_rows(workflow_text: str, suite: str = "convergence", inputs: Optional[Inputs] = None) -> List[str]:
     """`<phase> (<country>)` of every row main's run of `suite` expands to: PHASES_EXPRESSION with takes-only false,
     hermetic and both order phases (main's order-phases.sh answer) -- for convergence its convergence, order and next-day
     rows and the order comparisons, for takes the takes check's and every drift seed's rows. Not the harnesses' A/A rows
     (`takes-drift-aa` and its two passes, `takes-aa`, harness_aa.py): only a push that changed the harness runs it, and no
-    verdict reused from a landing check is one -- a reused run skips it with every other row."""
+    verdict reused from a landing check is one -- a reused run skips it with every other row. `inputs` (the run's legs'):
+    the drift rows the drift skip gate left out (drift_planned) are not among them."""
     out: List[str] = []
     for row in matrix_rows(workflow_text):
-        phases = matrix_phases(row, suite=suite)
+        phases = matrix_phases(row, suite=suite, inputs=inputs)
         if suite == "convergence" and _splits_order(row):
             # a split country's passes are compared by the callers' `order-independence-p01|p12` jobs, a row per pair named as the
             # two-pass row was
@@ -148,13 +149,14 @@ def order_matrix(matrix: Matrix, suite: str = "convergence") -> Matrix:
     return {"country": [r["country"] for r in kept], "include": kept}
 
 
-def matrix_phases(row: Row, order_phases: str = "both", harness_aa: bool = False, suite: str = "convergence") -> List[str]:
+def matrix_phases(row: Row, order_phases: str = "both", harness_aa: bool = False, suite: str = "convergence",
+                  inputs: Optional[Inputs] = None) -> List[str]:
     """The `convergence` matrix rows main's leg for `row` expands to in `suite` (PHASES_EXPRESSION, hermetic, neither
     takes-only nor drift-only; the A/A rows when the preflight decided them), in the workflow's order: convergence's
     convergence, order passes and next-day, takes' takes, takes-base and drift rows. The comparison jobs after them
     (the order comparisons, the A/A passes' `takes-drift-aa`) are not among them."""
     if suite == "takes":
-        return (["takes", "takes-base"] + drift_phases(row["code"])
+        return (["takes", "takes-base"] + drift_planned(row["code"], inputs)
                 + (["takes-drift-aa-pass0", "takes-drift-aa-pass1", "takes-aa"] if harness_aa else []))
     phases = ["convergence"]
     if row.get("order", ""):
@@ -171,6 +173,13 @@ def drift_phases(code: str, pins: str = "") -> List[str]:
     """The country's takes-drift rows (drift_seeds.rows_of): 1 and 2, and any further row its fixed seeds are spread
     over; a pinned dispatch's pinned rows alone."""
     return [f"takes-drift-{r}" for r in drift_seeds.rows_of(code, pins=pins)]
+
+
+def drift_planned(code: str, inputs: Optional[Inputs] = None) -> List[str]:
+    """The takes-drift rows main's run plans for the country: none where the drift skip gate left it out (the legs'
+    `drift-skip`, enforced: scripts/ci/drift_skip_gate.py), else drift_phases."""
+    skipped = {c.strip() for c in (inputs or {}).get("drift-skip", "").split(",") if c.strip()}
+    return [] if code in skipped else drift_phases(code)
 
 
 def suite_tails(rows: List[Row], suite: str, order_phases: str = "both", harness_aa: bool = False,
@@ -193,7 +202,7 @@ def main_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harne
     costs = convergence_slots.read_costs()
     twice = inputs.get("drift-twice") == "true"
     phases = {"convergence": {r["code"]: matrix_phases(r, order_phases, suite="convergence") for r in rows},
-              "takes": {r["code"]: matrix_phases(r, harness_aa=harness_aa, suite="takes") for r in rows}}
+              "takes": {r["code"]: matrix_phases(r, harness_aa=harness_aa, suite="takes", inputs=inputs) for r in rows}}
     tails = {"convergence": suite_tails(rows, "convergence", order_phases, costs=costs),
              "takes": suite_tails(rows, "takes", harness_aa=harness_aa, costs=costs)}
     return convergence_slots.plan_suites(phases, costs, tails_by_suite=tails, drift_twice=twice)

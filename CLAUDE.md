@@ -722,6 +722,12 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   seed. Divergences always fail. Head and base must replay the same SCENARIO per seed (the arrangement, and the fill
   draw of every question both ask: `scripts/ci/drift_scenario.py`); a mismatch is a HARNESS ERROR (exit 2), never flips.
   Details: `docs/design/identity-no-drift.md`, "The differential gate".
+- **The drift legs run only where a push can reach them** (the owner, 2026-12-03). The drift skip gate
+  (`scripts/ci/drift_skip_gate.py`, in Identity takes' preflight) leaves out a country's drift rows when the range since
+  the last green run reaches none of that country's replay inputs (by `identity_impact`'s footprint). It is fail-closed:
+  anything unknown, an error, or a change to the drift tooling runs every row. It starts in SHADOW and is enforced at 20
+  SKIPs with none disagreeing (`scripts/ci/takes-skip-shadow-report.sh --gate drift`). Details:
+  `docs/design/identity-no-drift.md`, "The drift legs' cost".
 - **The per-family convergence check is a nightly explorer, not a gate** (the owner, 2026-11-06, option A):
   `identity-family-explorer.yml` walks every family's population lattice over the pinned recording (`FamilyConvergence`, one
   row a country shard), outside THE GATE, never red for a commit. As a per-commit gate it cost +36% runner minutes (37 of

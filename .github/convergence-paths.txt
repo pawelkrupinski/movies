@@ -154,6 +154,7 @@ scripts/identity_fetch_recording.py
 .github/actions/seed-sbt-runner/action.yml
 .github/actions/setup-buildx/action.yml
 .github/actions/setup-sbt-build/action.yml
+.github/convergence-paths.txt
 .github/gating-checks.tsv
 .github/harness-aa-paths.txt
 .github/pinned-images.tsv
@@ -194,6 +195,7 @@ scripts/ci/drift_diff.py
 scripts/ci/drift_explorer.py
 scripts/ci/drift_scenario.py
 scripts/ci/drift_seeds.py
+scripts/ci/drift_skip_gate.py
 scripts/ci/fetch-verified.sh
 scripts/ci/free_disk.py
 scripts/ci/free_disk_test.py
@@ -206,6 +208,7 @@ scripts/ci/identity_drift_check_base.py
 scripts/ci/identity_drift_check_judge.py
 scripts/ci/identity_drift_check_replay.py
 scripts/ci/identity_drift_check_store.py
+scripts/ci/identity_impact.py
 scripts/ci/identity_judgements_lint.py
 scripts/ci/identity_takes.py
 scripts/ci/identity_takes_check.py

@@ -214,6 +214,11 @@ jobs:
             takes-skip: ${{ steps.legs.outputs.takes-skip }}
             drift-twice: ${{ steps.legs.outputs.drift-twice }}
             drift-explore: ${{ steps.legs.outputs.drift-explore }}
+            # THE DRIFT SKIP GATE (scripts/ci/drift_skip_gate.py): the countries whose drift rows the plan left out
+            # (enforced), and its answer in either mode, which `verdict complete` settles.
+            drift-skip: ${{ steps.legs.outputs.drift-skip }}
+            drift-skip-would: ${{ steps.driftskip.outputs.drift-skip-would || '' }}
+            drift-skip-mode: ${{ steps.driftskip.outputs.drift-skip-mode || '' }}
             # THE HARNESSES' A/A SELF-TEST (scripts/ci/harness_aa.py): `true` on a full run on main whose push changed a
             # path of .github/harness-aa-paths.txt -- each leg then adds the A/A rows and the `takes-drift-aa` job compares them.
             harness-aa: ${{ steps.aa.outputs.harness-aa || 'false' }}
@@ -244,9 +249,40 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # THE RUN'S PAIRS, ONCE (convergence-setup.sh `pins`): what each leg's rows replay, by name.
+            - name: Pin every leg's pair for the run
+              id: pins
+              if: ${{ inputs.recording == '' }}
+              continue-on-error: true
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  FIXTURE_RELEASE_TAG: convergence-fixtures
+                  CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
+              run: echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
+            # THE DRIFT SKIP GATE (scripts/ci/drift_skip_gate.py; docs/design/identity-no-drift.md, "The drift skip gate"):
+            # which countries' takes-drift rows this push may leave out, its range since the previous run reaching none of
+            # their replay's inputs. Main's full suite only -- never the nightly sweep (drift-twice), a takes-only, drift-only
+            # or explorer run, or a named recording. Fail-closed: this step failing leaves nothing out. SHADOW: every row
+            # still runs; each answer is a `drift skip gate (<country>)` status, settled by `verdict complete`.
+            - name: May this push leave a country's drift rows out?
+              id: driftskip
+              if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' }}
+              continue-on-error: true
+              timeout-minutes: 3
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PINNED: ${{ steps.pins.outputs.pinned-pairs }}
+              # The sparse checkout holds no rosters: a title-rules row naming a venue reads as every country (fail-closed).
+              run: |
+                  . scripts/ci/bounded-step.sh
+                  python3 scripts/ci/drift_skip_gate.py preflight --mode shadow --pairs "$PINNED" >> "$GITHUB_OUTPUT"
+            - if: ${{ always() }}
+              run: scripts/ci/bounded-step.sh --reap
             - name: What every leg is handed
               id: legs
               env:
+                  INPUT_DRIFT_SKIP: ${{ steps.driftskip.outputs.drift-skip }}
                   INPUT_PROFILE: ${{ inputs.profile }}
                   INPUT_JVM_OPTIONS: ${{ inputs.jvm-options }}
                   INPUT_RUNNER: ${{ inputs.runner }}
@@ -314,17 +350,6 @@ jobs:
                   CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
                   RECORDING: ${{ inputs.recording || '' }}
               run: scripts/ci/convergence-preflight.sh "$CODES" "$RECORDING"
-            # THE RUN'S PAIRS, ONCE (convergence-setup.sh `pins`): what each leg's rows replay, by name.
-            - name: Pin every leg's pair for the run
-              id: pins
-              if: ${{ inputs.recording == '' }}
-              continue-on-error: true
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  GH_REPO: ${{ github.repository }}
-                  FIXTURE_RELEASE_TAG: convergence-fixtures
-                  CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
-              run: echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
             # REUSE ONLY WHAT IS PROVEN (scripts/ci/convergence_reuse.py verify --suite takes): the takes run the named
             # convergence run dispatched covered every takes row this one would, over the same tree, pairs, inputs and takes
             # bases, and every row passed. Anything else -- this step failing included -- names no run, and every row runs.
@@ -499,6 +524,8 @@ jobs:
         permissions:
             contents: read
             actions: read
+            # the drift skip gate's statuses, settled (drift_skip_gate.py judge)
+            statuses: write
         steps:
             - uses: actions/checkout@v5
               with:
@@ -524,10 +551,21 @@ jobs:
                   INPUT_DRIFT_ONLY: ${{ needs.preflight.outputs.drift-only }}
                   INPUT_RECORDING: ${{ needs.preflight.outputs.recording }}
                   INPUT_TAKES_COUNTRIES: ${{ needs.preflight.outputs.takes-countries }}
+                  INPUT_DRIFT_SKIP: ${{ needs.preflight.outputs.drift-skip }}
               run: |
                   LEG_INPUTS_FILE="$RUNNER_TEMP/leg-inputs.json" python3 scripts/ci/convergence_reuse.py inputs > /dev/null
                   python3 scripts/ci/convergence_reuse.py complete --run "$RUN_ID" --sha "$GITHUB_SHA" --reused-from "$REUSED_FROM" \
                       --inputs "$RUNNER_TEMP/leg-inputs.json"
+            # Each SKIP the drift skip gate answered, settled against the rows that ran (a shadow SKIP whose rows failed:
+            # DISAGREE) -- the tally scripts/ci/takes-skip-shadow-report.sh --gate drift reads.
+            - name: Settle the drift skip gate's answers
+              if: ${{ always() && needs.preflight.outputs.drift-skip-would != '' }}
+              continue-on-error: true
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  WOULD: ${{ needs.preflight.outputs.drift-skip-would }}
+                  MODE: ${{ needs.preflight.outputs.drift-skip-mode }}
+              run: python3 scripts/ci/drift_skip_gate.py judge --mode "$MODE" --would "$WOULD" --run "$GITHUB_RUN_ID"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
