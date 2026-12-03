@@ -683,3 +683,19 @@ incidents:
     end: 2026-11-24T17:40:00Z
     grace: 10m
     expect_firing: [CiJobNearTimeout]
+
+  - id: identity-agreement-validation-drift-before-search-filings-2026-11
+    description: >-
+      Before per-search filings, full validation (Memo.verified) found kept agreement verdicts drifted every few hours
+      in all four countries: 48 episodes over the replayed 11-10..11-24, under 2 h each. Under the shared filing id a
+      person or film hit below a TMDB search moved no version (class B of docs/design/search-filing-ids.md), and a
+      restart trusted stored receipts that the previous pod's last filings had moved (class A). So a verdict stood on
+      an answer that changed unannounced until validation re-read it. IdentityAgreementValidationDrifted (548018c7a3,
+      12-02) was written after that period and replays it. The routes were closed by 4d6e7642e1 (classes A and B) and
+      b727bd6f4a (stage 2: each search filed under its own id), shipped by Main #3203 (def55c7dbf), green 12-03 06:48Z.
+      A drift after that window is a new missed route.
+    source: alert-backtest.json of Alert backtest run 47110512455 (noisy_episodes 11-10T21:10Z..11-24T01:06Z, us/uk/pl/de); commits 4d6e7642e1, b727bd6f4a; Main run 3203 (def55c7dbf) completed 2026-12-03T06:48Z
+    start: 2026-11-10T21:00:00Z
+    end: 2026-12-03T06:48:00Z
+    grace: 10m
+    expect_firing: [IdentityAgreementValidationDrifted]
