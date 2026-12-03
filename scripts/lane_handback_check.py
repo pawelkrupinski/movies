@@ -213,7 +213,7 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     if lane is None:
         print(f"lane-handback-check: no worktree or branch {target!r} with a base on origin/main", file=sys.stderr)
         return 2
-    repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root))
+    repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, lane.root))
     gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
     try:
         return report(lane, missing(Evidence(runner, env, files, lane, repo, gh), logs))
