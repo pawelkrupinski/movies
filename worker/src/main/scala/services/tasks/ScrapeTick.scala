@@ -66,10 +66,14 @@ class ScrapeTick(
       logger.warn(s"ScrapeReaper: waiting count unreadable (${exception.getMessage}) — admitting nothing this tick.")
       complete(TickRun.Incomplete)
       0
-    case scala.util.Success(outstanding) =>
-      val room = admission.room(outstanding)
-      if (enqueueSpread.value <= 1) enqueueAll(due.at(now), now, room, outstanding)
-      else enqueueSpreadOut(admission.admissible(due.at(now).take(admission.rampedCap(now)), room))
+    case scala.util.Success(outstanding) => admit(now, outstanding)
+  }
+
+  /** The tick's batch under the room `outstanding` waiting tasks leave: enqueued whole now, or spread across the interval. */
+  private def admit(now: Instant, outstanding: Int): Int = {
+    val room = admission.room(outstanding)
+    if (enqueueSpread.value <= 1) enqueueAll(due.at(now), now, room, outstanding)
+    else enqueueSpreadOut(admission.admissible(due.at(now).take(admission.rampedCap(now)), room))
   }
 
   /** Un-spread healthy path (the default): enqueue the whole capped batch now. */
@@ -89,12 +93,10 @@ class ScrapeTick(
   private def enqueueSpreadOut(batch: Vector[(String, String)]): Int = {
     val plan   = planSlices(batch, enqueueSpread.value)
     val spread = new SpreadTick(plan.size)
-    val enqueuedNow = plan.headOption.map { case (_, first) => enqueuer.enqueueUpTo(first, first.size, admission.unbounded) }.getOrElse(Enqueued.Zero)
+    val enqueuedNow = plan.headOption.fold(Enqueued.Zero) { case (_, first) => enqueuer.enqueueUpTo(first, first.size, admission.unbounded) }
     plan.drop(1).foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
     spread.ended(enqueuedNow.run)
-    val deferred = plan.drop(1).map(_._2.size).sum
-    if (enqueuedNow.added > 0 || deferred > 0)
-      logger.info(s"ScrapeReaper enqueued ${enqueuedNow.added} stale cinema(s) now, spreading $deferred more across the tick in ${plan.size - 1} slice(s).")
+    ScrapeTick.spreadSummary(enqueuedNow.added, plan).foreach(message => logger.info(message))
     enqueuedNow.added
   }
 
@@ -145,4 +147,12 @@ class ScrapeTick(
 object ScrapeTick {
   /** The tick's name, as [[tools.TickRecorder]] reports it. */
   val Name = "scrape-reaper"
+
+  /** What a spread tick logs once its first slice is in: `added` enqueued now, the later slices' venues deferred.
+   *  Nothing when the tick had nothing to enqueue. */
+  private[tasks] def spreadSummary(added: Int, plan: Vector[(FiniteDuration, Vector[(String, String)])]): Option[String] = {
+    val deferred = plan.drop(1).map(_._2.size).sum
+    Option.when(added > 0 || deferred > 0)(
+      s"ScrapeReaper enqueued $added stale cinema(s) now, spreading $deferred more across the tick in ${plan.size - 1} slice(s).")
+  }
 }

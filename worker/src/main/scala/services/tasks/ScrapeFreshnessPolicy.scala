@@ -102,17 +102,16 @@ class ScrapeFreshnessPolicy(
    *  its normal window, as before. */
   def failed(key: String, now: Instant, error: Option[Throwable] = None): Unit = {
     val streak = consecutiveFailures.merge(key, 1, (a, b) => a + b)
-    if (streak > immediateRetries) {
-      val onProxy = error.exists(tools.AllBackendsFailedException.legFailed(_, tools.ProxyChain.ProxyLeg)) &&
-        proxyParking.exists(_.parkIfProxyDown(key))
-      if (onProxy)
-        logger.warn(s"$key failed $streak consecutive scrapes on the residential proxy, which its probe says is down; " +
-          "parking it on the proxy's recovery (and on the normal freshness window, should that come first).")
-      else
-        logger.warn(s"$key failed $streak consecutive scrapes; parking it on the normal " +
-          "freshness window so it stops consuming the reaper's per-tick budget.")
-      freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
-    }
+    if (streak > immediateRetries) park(key, now, streak, error)
+  }
+
+  /** A venue past its retry budget: parked on the proxy's recovery when its failure was the proxy leg and the probe says
+   *  it is down, and stamped either way. */
+  private def park(key: String, now: Instant, streak: Int, error: Option[Throwable]): Unit = {
+    val onProxy = error.exists(tools.AllBackendsFailedException.legFailed(_, tools.ProxyChain.ProxyLeg)) &&
+      proxyParking.exists(_.parkIfProxyDown(key))
+    logger.warn(ScrapeFreshnessPolicy.parkedNote(key, streak, onProxy))
+    freshness.markFresh(key, FreshnessKind.CinemaScrape, now)
   }
 
   /** The recovery check (`ScrapeWiring.proxyParkingRecovery`, every `ProxyParking.ProbeInterval`): when the
@@ -125,9 +124,7 @@ class ScrapeFreshnessPolicy(
       consecutiveFailures.remove(key)
       freshness.invalidate(key)
     }
-    if (released.nonEmpty)
-      logger.warn(s"residential proxy recovered: un-parked ${released.size} cinema(s), due for scraping now " +
-        s"(${released.take(5).mkString(", ")}${if (released.size > 5) ", ..." else ""})")
+    ScrapeFreshnessPolicy.recoveredNote(released).foreach(note => logger.warn(note))
     released.size
   }
 
@@ -144,4 +141,19 @@ object ScrapeFreshnessPolicy {
   /** The key of a cinema's scrape: the dedup key of its `ScrapeCinema` task (so duplicate scrape tasks
    *  collapse) and the key this policy stamps its freshness under. */
   def scrapeKey(cinema: models.Cinema): String = s"scrape|${cinema.displayName}"
+
+  /** Why `key` is parked after `streak` consecutive failures: on the proxy's recovery, or on the normal freshness window. */
+  private[tasks] def parkedNote(key: String, streak: Int, onProxy: Boolean): String =
+    if (onProxy)
+      s"$key failed $streak consecutive scrapes on the residential proxy, which its probe says is down; " +
+        "parking it on the proxy's recovery (and on the normal freshness window, should that come first)."
+    else
+      s"$key failed $streak consecutive scrapes; parking it on the normal " +
+        "freshness window so it stops consuming the reaper's per-tick budget."
+
+  /** What the recovery check says of the `released` venues, none when none were parked. */
+  private[tasks] def recoveredNote(released: Seq[String]): Option[String] =
+    Option.when(released.nonEmpty)(
+      s"residential proxy recovered: un-parked ${released.size} cinema(s), due for scraping now " +
+        s"(${released.take(5).mkString(", ")}${if (released.size > 5) ", ..." else ""})")
 }

@@ -21,15 +21,19 @@ import services.tasktypes.TaskType
  * Every other method is [[ForwardingTaskQueue]]'s straight pass-through.
  */
 class MeteredTaskQueue(delegate: TaskQueue, metrics: TaskPipelineBinder) extends ForwardingTaskQueue(delegate) {
-  import WorkerTaskMetrics.EnqueueResult.{Added, Deduped, Failed}
 
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult = {
     val result = delegate.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
-    metrics.recordEnqueue(taskType, result match {
-      case EnqueueResult.Added     => Added
-      case EnqueueResult.Duplicate => Deduped
-      case EnqueueResult.Failed(_) => Failed
-    })
+    metrics.recordEnqueue(taskType, MeteredTaskQueue.labelOf(result))
     result
+  }
+}
+
+object MeteredTaskQueue {
+  /** The `result` label an enqueue's answer is counted under. */
+  def labelOf(result: EnqueueResult): String = result match {
+    case EnqueueResult.Added     => WorkerTaskMetrics.EnqueueResult.Added
+    case EnqueueResult.Duplicate => WorkerTaskMetrics.EnqueueResult.Deduped
+    case EnqueueResult.Failed(_) => WorkerTaskMetrics.EnqueueResult.Failed
   }
 }

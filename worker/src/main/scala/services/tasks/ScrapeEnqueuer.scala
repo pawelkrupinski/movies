@@ -40,14 +40,25 @@ final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, cloc
   def enqueueUpTo(due: Vector[(String, String)], cap: Int, room: ScrapeAdmission.Room): Enqueued = {
     var enqueued = Enqueued.Zero
     var spent    = 0.0
-    due.iterator.takeWhile { case (key, _) => enqueued.added < cap && room.fits(spent, key, first = enqueued.added == 0) }
+    val now      = clock.instant()
+    due.iterator.takeWhile { case (key, _) => ScrapeEnqueuer.admits(enqueued, spent, cap, room, key) }
       .foreach { case (key, displayName) =>
-        val result = queue.enqueued(TaskType.ScrapeCinema, key,
-          Map(ScrapeCinemaHandler.CinemaKey -> displayName), submittedAt = clock.instant())
-        if (result.added > 0) spent += admission.costOf(key)
+        val result = queue.enqueued(TaskType.ScrapeCinema, key, Map(ScrapeCinemaHandler.CinemaKey -> displayName), submittedAt = now)
+        spent = ScrapeEnqueuer.spentAfter(spent, result, admission.costOf(key))
         enqueued += result
       }
     if (enqueued.failed > 0) logger.warn(s"ScrapeReaper: ${enqueued.failed} scrape enqueue(s) failed; they stay due for the next tick.")
     enqueued
   }
+}
+
+object ScrapeEnqueuer {
+  /** Whether the venue `key` is still enqueued: under `cap` tasks added, and it fits what `spent` leaves of `room`
+   *  (the first task added is always admitted). */
+  def admits(enqueued: Enqueued, spent: Double, cap: Int, room: ScrapeAdmission.Room, key: String): Boolean =
+    enqueued.added < cap && room.fits(spent, key, first = enqueued.added == 0)
+
+  /** The budget spent once `result` is in: a venue that added a task costs `cost`, a deduplicated or failed one nothing. */
+  def spentAfter(spent: Double, result: Enqueued, cost: Double): Double =
+    if (result.added > 0) spent + cost else spent
 }

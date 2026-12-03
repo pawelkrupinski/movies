@@ -25,16 +25,17 @@ final class ChunkRunDeadlines(
 
   /** Arm `run`'s deadline in this process, unless it already has one here. */
   def arm(run: ChunkRun, now: Instant): Unit =
-    if (armed.add(run.runId)) {
-      val delay = math.max(0L, deadlineOf(run).toEpochMilli - now.toEpochMilli + 1)
-      try {
-        scheduler.schedule((() => ScheduledTick.logged(s"ChunkScrapeReaper deadline ${run.cinema}", logger) {
-          armed.remove(run.runId)
-          atDeadline(run.cinema, run.runId)
-        }): Runnable, delay, TimeUnit.MILLISECONDS)
-        ()
-      } catch { case _: RejectedExecutionException => armed.remove(run.runId); () } // stopping
-    }
+    if (armed.add(run.runId)) schedule(run, ChunkRunDeadlines.delayMillis(deadlineOf(run), now))
+
+  /** Run `run`'s deadline after `delay`; a scheduler already stopping takes none, and the run is left to the sweep. */
+  private def schedule(run: ChunkRun, delay: Long): Unit =
+    try {
+      scheduler.schedule((() => ScheduledTick.logged(s"ChunkScrapeReaper deadline ${run.cinema}", logger) {
+        armed.remove(run.runId)
+        atDeadline(run.cinema, run.runId)
+      }): Runnable, delay, TimeUnit.MILLISECONDS)
+      ()
+    } catch { case _: RejectedExecutionException => armed.remove(run.runId); () } // stopping
 
   /** The run's deadline has passed: reduce it if it is still the cinema's active run. */
   private def atDeadline(cinema: String, runId: String): Unit =
@@ -46,8 +47,9 @@ final class ChunkRunDeadlines(
   def sweep(): Enqueued = {
     val now = clock.instant()
     val n = store.activeRuns().foldLeft(Enqueued.Zero)(_ + reduceIfDue(_, now))
-    if (n.added > 0) logger.info(s"ChunkScrapeReaper enqueued ${n.added} reduce task(s).")
-    if (n.failed > 0) logger.warn(s"ChunkScrapeReaper: ${n.failed} reduce enqueue(s) failed; the next sweep tries again.")
+    val (info, warning) = ChunkRunDeadlines.sweepNotes(n)
+    info.foreach(message => logger.info(message))
+    warning.foreach(message => logger.warn(message))
     n
   }
 
@@ -63,4 +65,16 @@ final class ChunkRunDeadlines(
   }
 
   private def deadlineOf(run: ChunkRun): Instant = run.createdAt.plusMillis(staleAfter.value.toMillis)
+}
+
+object ChunkRunDeadlines {
+  /** Milliseconds from `now` to `deadline`, plus one so the timer fires after it, never before; zero once past. */
+  private[tasks] def delayMillis(deadline: Instant, now: Instant): Long =
+    math.max(0L, deadline.toEpochMilli - now.toEpochMilli + 1)
+
+  /** What a sweep that enqueued `n` says: its info line when reduces were added, its warning when enqueues failed. */
+  private[tasks] def sweepNotes(n: Enqueued): (Option[String], Option[String]) = (
+    Option.when(n.added > 0)(s"ChunkScrapeReaper enqueued ${n.added} reduce task(s)."),
+    Option.when(n.failed > 0)(s"ChunkScrapeReaper: ${n.failed} reduce enqueue(s) failed; the next sweep tries again.")
+  )
 }

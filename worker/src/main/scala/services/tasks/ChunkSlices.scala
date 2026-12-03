@@ -1,7 +1,7 @@
 package services.tasks
 
 import play.api.Logging
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson, ListingReads}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson, ListingReads, PagedChunkScraper}
 import tools.ReadOutcome
 
 /**
@@ -32,21 +32,22 @@ final class ChunkSlices(
         (CinemaMovieJson.encode(Nil), true)
     }
 
-  private def sliceOf(cinema: String, key: String, scraper: ChunkedCinemaScraper): String = scraper.pagedChunks match {
-    case Some(paged) =>
-      val page   = paged.fetchChunkPage(key)
-      val digest = ChunkPageMemo.digest(page)
-      val known  = pageMemo.recall(cinema, key)
-      ChunkPageMemo.judge(known, digest, paged.pageParser) match {
-        case ChunkPageMemo.Reuse(slice) =>
-          memoMetrics.recordPage(ChunkPageMemoMetrics.Hit)
-          slice
-        case ChunkPageMemo.Reparse(outcome) =>
-          memoMetrics.recordPage(outcome)
-          val slice = CinemaMovieJson.encode(paged.parseChunkPage(key, page))
-          pageMemo.remember(cinema, key, ChunkPageMemo.Entry(digest, paged.pageParser, slice))
-          slice
-      }
-    case None => CinemaMovieJson.encode(scraper.fetchChunk(key))
+  private def sliceOf(cinema: String, key: String, scraper: ChunkedCinemaScraper): String =
+    scraper.pagedChunks.fold(CinemaMovieJson.encode(scraper.fetchChunk(key)))(pagedSlice(cinema, key, _))
+
+  /** A page-at-a-time scraper's chunk: the page fetched, then its memo's verdict ([[ChunkPageMemo.judge]]) obeyed. */
+  private def pagedSlice(cinema: String, key: String, paged: PagedChunkScraper): String = {
+    val page   = paged.fetchChunkPage(key)
+    val digest = ChunkPageMemo.digest(page)
+    ChunkPageMemo.judge(pageMemo.recall(cinema, key), digest, paged.pageParser) match {
+      case ChunkPageMemo.Reuse(slice) =>
+        memoMetrics.recordPage(ChunkPageMemoMetrics.Hit)
+        slice
+      case ChunkPageMemo.Reparse(outcome) =>
+        memoMetrics.recordPage(outcome)
+        val slice = CinemaMovieJson.encode(paged.parseChunkPage(key, page))
+        pageMemo.remember(cinema, key, ChunkPageMemo.Entry(digest, paged.pageParser, slice))
+        slice
+    }
   }
 }
