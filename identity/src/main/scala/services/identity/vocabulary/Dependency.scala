@@ -88,9 +88,15 @@ object Dependency {
   }
 
   /** A search as a receipt names it: its sort key with the kind's NUL a colon, readable in a stored receipt. */
-  def queryId(query: CandidateQuery): String = query.sortKey.replaceFirst("\u0000", ":")
+  def queryId(query: CandidateQuery): String = replacedFirst(query.sortKey, '\u0000', ':')
   /** The search a [[queryId]] names. */
-  def queryOf(id: String): Option[CandidateQuery] = CandidateQuery.fromSortKey(id.replaceFirst(":", "\u0000"))
+  def queryOf(id: String): Option[CandidateQuery] = CandidateQuery.fromSortKey(replacedFirst(id, ':', '\u0000'))
+  /** `text` with its first `from` made `to`: no pattern compiled, as `replaceFirst` does on every call -- every kept
+   *  receipt's searches are named so on each apply that files anything (DE 2026-12-03: a fifth of a quiet tick). */
+  private def replacedFirst(text: String, from: Char, to: Char): String = {
+    val at = text.indexOf(from.toInt)
+    if (at < 0) text else { val chars = text.toCharArray; chars(at) = to; new String(chars) }
+  }
 
   private val YearId    = "clock"
   private val TriedId   = "tried"

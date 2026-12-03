@@ -22,7 +22,12 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
                                filled: Option[StoredFill] = None, correction: Option[StoredCorrection] = None,
                                /** Why no film was agreed on where a guard naming its reason refused the one the families
                                 *  would take ([[Agreement.weighed]]): the line the decision explains it by. */
-                               refused: Option[String] = None)
+                               refused: Option[String] = None) {
+  /** What its receipt read that no one had answered ([[Dependency.Unanswered]]), found once a verdict: each apply asks a
+   *  kept verdict's again ([[ClusterVerdicts.unreached]]), and walked the whole receipt for them (DE 2026-12-03: a
+   *  twentieth of a quiet tick). */
+  lazy val unanswered: Seq[Dependency] = reads.iterator.collect { case (read, Dependency.Unanswered) => read }.toSeq
+}
 
 /** A model take's correction as stored ([[Correction]], under the id `correction|<cluster>`): the film it switched to
  *  and the line explaining it — `line` none where the evidence corrects nothing — and whether it was still waiting on an

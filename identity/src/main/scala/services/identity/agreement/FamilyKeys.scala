@@ -45,6 +45,10 @@ object FamilyKeys {
     def programme(venue: String): Answer[Seq[Showing]]  = held(Programme(family, venue))
     def record(id: String): Answer[Option[SourceRecord]] = held(Record(family, id))
     def titled(text: String): Answer[Seq[SourceHit]]     = held(Titled(family, text))
+    /** The family's searches of `texts` held, and of its records `ids`: those not held yet read in one round
+     *  ([[HeldAnswers.hold]]). */
+    def holdSearches(texts: Iterable[String]): Unit      = held.hold(texts.map(Titled(family, _)))
+    def holdRecords(ids: Iterable[String]): Unit         = held.hold(ids.map(Record(family, _)))
   }
 
   /** What `decide` comes to over `answers`' family's answers it reads, each read of `answers` once ([[HeldAnswers.decided]]). */

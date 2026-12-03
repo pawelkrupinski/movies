@@ -112,7 +112,11 @@ decision's rounds -- `AgreementEvidence.knownNodesOf` and `UnknownNoting` stay u
 fold found that is simpler than the two -- the shared rule is one line (a page's presence held before its round), and a
 mixin needs three hooks naming the keys; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
 off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and
-`ReplayLookups`; 5c: drift slices stored as snapshots). The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
+`ReplayLookups`; 5c: drift slices stored as snapshots). A decision's cost is its rounds times its own work, so a decision
+reading many keys holds them a round at once: the house productions (`AgreementCandidates.productionsIn`) read a
+family's searches in one round and their records in the next, each hit's title parsed once a decision (`billedOnce`) --
+read a question a round, they re-parsed every hit before it each round, and the DE quiet agreement tick went from 26 MB
+(2026-12-01) to 105 MB; 28.6 MB after (`AgreementSearchFilingCost`; held by `PerformanceBudgets.AgreementProductionRounds`). The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
 ## 1. The problem, with evidence

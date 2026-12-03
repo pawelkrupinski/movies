@@ -144,9 +144,14 @@ private[agreement] object HeldLookups {
   /** A round's lookups: the questions TMDB is asked, and the searches and records it reads. */
   private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[Int])
   private[agreement] object Round {
+    /** No lookup: most rounds (a kept verdict's receipt checks), which make no round of questions. */
+    private val Empty = Round(AnswerSource.Questions(), Nil, Nil)
     def of(keys: Seq[HeldAnswers.Key[?]]): Round = {
       val lookups = keys.collect { case key: LookupKey[?] => key }
-      val tmdb    = lookups.filter(_.via == Dependency.Via.Tmdb)
+      if (lookups.isEmpty) Empty else ofLookups(lookups)
+    }
+    private def ofLookups(lookups: Seq[LookupKey[?]]): Round = {
+      val tmdb = lookups.filter(_.via == Dependency.Via.Tmdb)
       Round(AnswerSource.Questions(tmdb.collect { case Page(_, listing) => listing }, tmdb.collect { case Search(_, query) => query },
           tmdb.collect { case Record(_, id) => id }),
         lookups.collect { case Search(_, query) => query }, lookups.collect { case record: RecordKey[?] => record.id })

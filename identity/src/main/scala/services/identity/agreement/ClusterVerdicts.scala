@@ -85,7 +85,7 @@ private[agreement] final class ClusterVerdicts(evidence: AgreementEvidence, verd
    *  ([[Dependency.Unanswered]]) — read off the verdict found by its listings, never kept by a key, so a restart's
    *  keys lost or renumbered ask each cluster's own. */
   private[agreement] def unreached(verdict: StoredVerdict): Iterator[Question] =
-    verdict.reads.iterator.collect { case (read, Dependency.Unanswered) => read }.flatMap(evidence.staleOf)
+    verdict.unanswered.iterator.flatMap(evidence.staleOf)
 }
 
 private[agreement] object ClusterVerdicts {

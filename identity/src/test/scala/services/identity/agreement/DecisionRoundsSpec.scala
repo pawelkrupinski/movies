@@ -74,4 +74,36 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     read shouldBe Seq(CorrectionKeys.ReadAfresh, CorrectionKeys.Unasked(None))
     outcome shouldBe CorrectionRounds.Outcome(Some(afresh), spendsFresh = true, afresh = Some(CorrectionFiling(afresh, Map.empty, None)))
   }
+
+  // DE mirror 2026-12-03 (AgreementSearchFilingCost): a quiet tick allocated 26 MB before the productions were read in
+  // rounds, 92 MB after -- each title search and record its own round, and every round parsing again every hit before it
+  // for a house's banner (Broadcast.billsAProduction): half the tick. A family's searches are a round, then its records one,
+  // each title parsed once a decision.
+  private val works    = Seq("Aida", "Tosca", "Carmen", "Macbeth", "Otello", "Turandot", "Rigoletto", "Nabucco")
+  private val houses   = Seq("The Metropolitan Opera", "Royal Opera House")
+  private val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Metacritic)
+  private val produced: Map[VoterFamily, FamilyAnswers] = families.map(family => family -> new HeldFamilyAnswers(family,
+    (for (house <- houses; work <- works) yield s"$house-$work" -> SourceRecord(
+      services.identity.measures.Film(s"$house: $work", None, Nil, Some(2026), None, None, None, None))).toMap)).toMap
+  private val queries = for (house <- houses; work <- works) yield s"$house: $work"
+
+  /** The productions `queries` find among `produced`, decided in rounds: what it came to, and how many rounds it read. */
+  private def productions(): (AgreementCandidates.Productions, Int) = {
+    var rounds = 0
+    val bills  = AgreementCandidates.billedOnce()
+    val (found, _) = HeldAnswers.rounds[FamilyKeys.FamilyKey[?], AgreementCandidates.Productions] { keys =>
+      rounds += 1; keys.map(key => key.readFrom(produced(key.family)))
+    }(held => AgreementCandidates.productionsIn(queries, families, new FamilyKeys.Held(_, held), mutable.Set.empty, None, bills))
+    (found, rounds)
+  }
+
+  "A cluster's house productions" should "be read in two rounds a family, its searches then their records, within the rounds' allocation budget" in {
+    val bytes = tools.costs.AllocationMeter.median()(productions())
+    info(tools.costs.PerformanceBudgets.AgreementProductionRounds.render(bytes))
+    val (found, rounds) = productions()
+    found.films.map(_.title).distinct.sorted shouldBe queries.sorted
+    found.gaps shouldBe empty
+    rounds shouldBe 2 * families.size
+    tools.costs.PerformanceBudgets.AgreementProductionRounds.check(bytes)
+  }
 }
