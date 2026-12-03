@@ -15,7 +15,8 @@
 # WHO STARTS IT: Identity model convergence's preflight, for EVERY run it makes (scripts/ci/dispatch-takes.sh: the same ref,
 # its inputs, `parent-run` -- the title below), so whatever kicks off convergence kicks off this; and the takes-only and
 # drift-only requests that ask for no convergence row: scripts/identity-measure (takes-only) and scripts/identity-drift-ci
-# (drift-only). Nothing else dispatches it (IdentityTakesWiringSpec).
+# (drift-only); and the drift debounce's tail (identity-drift-debounce.yml, scripts/ci/drift_debounce.py), a full run on
+# main once a run left its drift rows out and the pushes stopped. Nothing else dispatches it (IdentityTakesWiringSpec).
 #
 # AND ONE CALLER, OUTSIDE THE GATE: the nightly drift explorer (identity-drift-explorer.yml) CALLS it (`workflow_call`,
 # drift-only, `drift-explore: auto`), so its rows run inside the explorer's own run, under the explorer's name. A run of
@@ -260,6 +261,24 @@ jobs:
                   FIXTURE_RELEASE_TAG: convergence-fixtures
                   CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
               run: echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
+            # THE DRIFT DEBOUNCE (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift legs' cost"):
+            # main's full suite leaves every country's takes-drift rows out (the takes rows still run) when the newest run that
+            # replayed them PASSED and ended under 30 minutes ago; the next drift run -- a push's, or identity-drift-debounce.yml's
+            # tail when the pushes stop -- covers this commit. A red drift run is never debounced. Such a run asks the skip gate
+            # nothing and posts no `drift skip gate` status, so the gate's next range starts before it. Fail-closed: this step
+            # failing replays the rows (drift-defer is printed before drift-skip).
+            - name: Did a drift run pass under 30 minutes ago?
+              id: debounce
+              if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' }}
+              continue-on-error: true
+              timeout-minutes: 2
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  . scripts/ci/bounded-step.sh
+                  python3 scripts/ci/drift_debounce.py preflight >> "$GITHUB_OUTPUT"
+            - if: ${{ always() }}
+              run: scripts/ci/bounded-step.sh --reap
             # THE DRIFT SKIP GATE (scripts/ci/drift_skip_gate.py; docs/design/identity-no-drift.md, "The drift skip gate"):
             # which countries' takes-drift rows this push may leave out, its range since the previous run reaching none of
             # their replay's inputs. Main's full suite only -- never the nightly sweep (drift-twice), a takes-only, drift-only
@@ -267,7 +286,7 @@ jobs:
             # still runs; each answer is a `drift skip gate (<country>)` status, settled by `verdict complete`.
             - name: May this push leave a country's drift rows out?
               id: driftskip
-              if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' }}
+              if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' && steps.debounce.outputs.drift-defer != 'true' }}
               continue-on-error: true
               timeout-minutes: 3
               env:
@@ -282,7 +301,8 @@ jobs:
             - name: What every leg is handed
               id: legs
               env:
-                  INPUT_DRIFT_SKIP: ${{ steps.driftskip.outputs.drift-skip }}
+                  # the debounce's (every country) or the skip gate's (enforced): the rows the plan leaves out
+                  INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip || steps.driftskip.outputs.drift-skip }}
                   INPUT_PROFILE: ${{ inputs.profile }}
                   INPUT_JVM_OPTIONS: ${{ inputs.jvm-options }}
                   INPUT_RUNNER: ${{ inputs.runner }}

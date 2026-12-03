@@ -82,7 +82,8 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
 
   /** NO CALLER STARTS ONLY ONE (the owner, 2026-11-08). Convergence takes no takes-only or drift-only input any more, so a
    *  dispatch asking it for takes rows alone is refused (422); and identity-takes.yml is dispatched only by convergence's
-   *  preflight (dispatch_takes.py) and by the requests that ask for no convergence row -- each of them takes-only or
+   *  preflight (dispatch_takes.py), by the drift debounce's tail (drift_debounce.py: main's full suite again, on a head
+   *  convergence already judged) and by the requests that ask for no convergence row -- each of them takes-only or
    *  drift-only. A new dispatcher of either workflow fails here until it is one of these. */
   it should "be dispatched by no caller that starts convergence's rows without it" in {
     Seq("takes-only:", "drift-only:", "drift-seeds:", "takes-countries:", "drift-explore:").foreach(
@@ -105,8 +106,12 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
       }
     }
     val takesDispatchers = sources.filter(p => dispatchedBy(p).contains("identity-takes.yml")).toSet
-    takesDispatchers shouldBe Set("scripts/ci/dispatch_takes.py", "scripts/identity_measure_cli_dispatch.py", "scripts/identity_drift_ci.py")
-    (takesDispatchers - "scripts/ci/dispatch_takes.py").foreach { path =>
+    takesDispatchers shouldBe Set("scripts/ci/dispatch_takes.py", "scripts/identity_measure_cli_dispatch.py", "scripts/identity_drift_ci.py",
+      "scripts/ci/drift_debounce.py")
+    // The drift debounce's tail (2026-12-03) re-runs main's full suite on a head convergence already judged, its drift rows
+    // covering the commits left-out runs passed over: no convergence row is owed, and it dispatches main alone.
+    RepoFile.read("scripts/ci/drift_debounce.py") should include("dispatcher.dispatch(WORKFLOW, \"main\")")
+    (takesDispatchers -- Set("scripts/ci/dispatch_takes.py", "scripts/ci/drift_debounce.py")).foreach { path =>
       withClue(s"$path dispatches identity-takes.yml itself, so it must ask for takes rows alone: ") {
         RepoFile.read(path) should (include("takes-only=true") or include("drift-only=true"))
       }
@@ -229,7 +234,8 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     // the pairs are pinned before it, and its answer reaches the legs' inputs, the plan and the verdict
     RepoFile.positionOf(preflight, "Pin every leg's pair for the run") should be < RepoFile.positionOf(preflight, "May this push leave")
     RepoFile.positionOf(preflight, "May this push leave") should be < RepoFile.positionOf(preflight, "What every leg is handed")
-    RepoFile.step(preflight, "What every leg is handed") should include("INPUT_DRIFT_SKIP: ${{ steps.driftskip.outputs.drift-skip }}")
+    RepoFile.step(preflight, "What every leg is handed") should include(
+      "INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip || steps.driftskip.outputs.drift-skip }}")
     val outputs = RepoFile.block(preflight, "outputs")
     outputs should include("drift-skip: ${{ steps.legs.outputs.drift-skip }}")
     outputs should include("drift-skip-would: ${{ steps.driftskip.outputs.drift-skip-would || '' }}")
@@ -239,5 +245,24 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     val settle = RepoFile.step(verdict, "Settle the drift skip gate's answers")
     settle should include("python3 scripts/ci/drift_skip_gate.py judge --mode \"$MODE\" --would \"$WOULD\" --run \"$GITHUB_RUN_ID\"")
     settle should include("always()")
+  }
+
+  /** THE DRIFT DEBOUNCE (2026-12-03, scripts/ci/drift_debounce.py): on main's full suite alone, before the skip gate, which a
+   *  deferred run never asks (its status would start the gate's next range at a run that replayed nothing); its every-country
+   *  `drift-skip` reaches the plan and `verdict complete` as the skip gate's does; and its tail runs every 15 minutes. */
+  it should "debounce main's drift rows before the skip gate, which a deferred run never asks, its tail covering a quiet main" in {
+    val preflight = RepoFile.jobs(workflow)("preflight")
+    val debounce  = RepoFile.step(preflight, "Did a drift run pass under 30 minutes ago?")
+    debounce should include("python3 scripts/ci/drift_debounce.py preflight >> \"$GITHUB_OUTPUT\"")
+    debounce should include("continue-on-error: true")
+    Seq("github.ref == 'refs/heads/main'", "inputs.drift-twice != true", "inputs.takes-only != true", "inputs.drift-only != true",
+        "inputs.drift-explore == ''", "inputs.recording == ''", "!inputs.measurement-lane").foreach(debounce should include(_))
+    RepoFile.positionOf(preflight, "Did a drift run pass") should be < RepoFile.positionOf(preflight, "May this push leave")
+    RepoFile.step(preflight, "May this push leave a country's drift rows out?") should include(
+      "steps.debounce.outputs.drift-defer != 'true'")
+    val tail = RepoFile.read(".github/workflows/identity-drift-debounce.yml")
+    tail should include("cron: '*/15 * * * *'")
+    RepoFile.jobs(tail)("tail") should include("run: python3 scripts/ci/drift_debounce.py tail")
+    RepoFile.block(RepoFile.jobs(tail)("tail"), "permissions") should include("actions: write")
   }
 }

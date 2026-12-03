@@ -1,0 +1,86 @@
+# Purpose: The drift debounce's tail: every 15 minutes, a run of Identity takes on main once a run left the drift rows out and the pushes stopped
+# THE DRIFT DEBOUNCE'S TAIL (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift legs' cost"):
+# main's Identity takes leaves its takes-drift rows out of a run within 30 minutes of a green drift run, and the next run
+# that replays them covers every commit since. When the pushes stop, no next run comes: every 15 minutes this asks
+# whether the newest run on main left the drift rows out and passed, nothing is queued or running, and the newest drift
+# run ended 30 minutes ago -- and then dispatches a full run of Identity takes on main (takes and drift rows), whose
+# drift rows cover the commits the left-out runs passed over. It judges nothing itself: the dispatched run is the gate's.
+# (IdentityTakesWiringSpec: this and convergence's preflight are the dispatchers of a full run.)
+name: Identity drift debounce
+
+on:
+    schedule:
+        - cron: '*/15 * * * *'
+    workflow_dispatch:
+
+# One tick at a time; a newer tick replaces a waiting one (it reads the same runs, later).
+concurrency:
+    group: identity-drift-debounce
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+
+env:
+    # ci-runner's job image sets no locale where a hosted VM sets C.UTF-8 (SelfHostedRunnersSpec).
+    LANG: C.UTF-8
+
+jobs:
+    tail:
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            actions: write
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  # cone mode: the tool and what it imports
+                  sparse-checkout: |
+                      scripts/ci
+                      scripts/lib
+                      .github
+            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - name: Do the drift rows owe main a run?
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 scripts/ci/drift_debounce.py tail
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+
+    # A failed scheduled tick becomes an issue assigned to the owner, closed on the next pass --
+    # see .github/actions/report-scheduled-run (ScheduledRunReportSpec).
+    report:
+        name: report (scheduled run)
+        needs: [tail]
+        if: always() && !cancelled() && github.event_name == 'schedule'
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            issues: write
+        steps:
+            - uses: actions/checkout@v5
+            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - uses: ./.github/actions/report-scheduled-run
+              with:
+                  failed: ${{ contains(needs.*.result, 'failure') }}
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}

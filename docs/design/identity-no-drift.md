@@ -106,6 +106,25 @@ convergence workflows run: the generated block of `.github/convergence-paths.txt
   none disagreeing. Then the plan drops the skipped countries' rows (`convergence_rows.drift_planned`), and
   `verdict complete` expects none of them. Such a run is never a reuse source.
 
+**3. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight, beside the skip gate). Main's runs ran back
+to back (2026-11-25..12-03: a median 1.3 minutes from one run's end to the next one's start), each replaying every drift
+row. A run of main's full suite now leaves every country's drift rows out -- its takes rows still run -- when the newest
+run that replayed them PASSED and ended under 30 minutes ago; the next run that replays them, on the newest main, covers
+every commit since. Replayed over that week's runs, 96 of 199 would have replayed the drift rows (52% left out).
+
+- *Still a gate.* A red drift run is never debounced: every run after it replays the rows until one passes, so a run that
+  left them out never turns a drift red green. Such a run posts no `drift skip gate` status, so the skip gate's next range
+  starts at the run it last answered for (`since_of` walks past it) and covers its commits.
+- *The tail.* When the pushes stop, no next run comes: `identity-drift-debounce.yml` asks every 15 minutes whether the
+  newest run on main left the drift rows out and passed, nothing is queued or running, and the newest drift run ended 30
+  minutes ago, and then dispatches a full run of Identity takes on main.
+- *The culprit.* A debounced red's range spans several commits. agentctl's blame reads it from the newest green run that
+  RAN the red's row (`drift_judged_runs`, lib/agentctl/blameopen.py), never from a green run that left it out, and
+  bisects the covered commits with the red run's own seeds (`scripts/identity-drift-ci --for-red`), so a red still names
+  its commit, the commit's lander and the revert.
+- Fail-closed: an unread run or job list replays the rows. Never the nightly sweep, a takes-only, drift-only or explorer
+  run, or a named recording.
+
 **4. The nightly drift sweep** (`convergence-daily.yml`, the existing 03:23 slot). Every day one run replays every
 drift seed of every country, twice (`drift-twice`): the skip gate never answers for it, and it is always its own run --
 a push's run in flight for the same commit may have left drift rows out, so it is never taken for the day's (until

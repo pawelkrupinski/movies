@@ -726,8 +726,11 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   (`scripts/ci/drift_skip_gate.py`, in Identity takes' preflight) leaves out a country's drift rows when the range since
   the last green run reaches none of that country's replay inputs (by `identity_impact`'s footprint). It is fail-closed:
   anything unknown, an error, or a change to the drift tooling runs every row. It starts in SHADOW and is enforced at 20
-  SKIPs with none disagreeing (`scripts/ci/takes-skip-shadow-report.sh --gate drift`). Details:
-  `docs/design/identity-no-drift.md`, "The drift legs' cost".
+  SKIPs with none disagreeing (`scripts/ci/takes-skip-shadow-report.sh --gate drift`). **And at most once per 30
+  minutes** (`scripts/ci/drift_debounce.py`): a run within 30 minutes of a GREEN drift run leaves every drift row out
+  (its takes rows run), the next drift run covering its commits; a red drift run is never debounced, a quiet main gets
+  its run from `identity-drift-debounce.yml`'s tail, and agentctl's blame bisects the covered commits from the newest
+  green run that ran the red's row. Details: `docs/design/identity-no-drift.md`, "The drift legs' cost".
 - **The per-family convergence check is a nightly explorer, not a gate** (the owner, 2026-11-06, option A):
   `identity-family-explorer.yml` walks every family's population lattice over the pinned recording (`FamilyConvergence`, one
   row a country shard), outside THE GATE, never red for a commit. As a per-commit gate it cost +36% runner minutes (37 of

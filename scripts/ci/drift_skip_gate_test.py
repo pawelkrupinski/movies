@@ -11,7 +11,7 @@ import io
 import os
 import sys
 import unittest
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -124,18 +124,32 @@ class SinceTest(unittest.TestCase):
             {"databaseId": 9, "headSha": "d" * 40, "status": "completed", "conclusion": "cancelled"},
             {"databaseId": 11, "headSha": "e" * 40, "status": "queued", "conclusion": ""}]
 
-    def test_the_newest_earlier_run_that_ran_and_passed(self) -> None:
-        self.assertEqual(SINCE, gate.since_of(10, self.RUNS)["headSha"])
+    @staticmethod
+    def answered(*ids: int) -> Callable[[Dict[str, Any]], str]:
+        """The pairs each run's own `drift skip gate` status records: only the runs `ids` posted one."""
+        return lambda run: "p" if int(run["databaseId"]) in ids else ""
+
+    def test_the_newest_earlier_run_the_gate_answered_for_and_passed(self) -> None:
+        found, pairs = gate.since_of(10, self.RUNS, self.answered(7, 8))
+        self.assertEqual((SINCE, "p"), (found["headSha"] if found else "", pairs))
 
     def test_a_red_previous_run_leaves_nothing_to_skip_from(self) -> None:
         runs = self.RUNS + [{"databaseId": 9, "headSha": "f" * 40, "status": "completed", "conclusion": "failure"}]
-        self.assertIsNone(gate.since_of(10, runs))
+        self.assertEqual((None, ""), gate.since_of(10, runs, self.answered(7, 8, 9)))
+
+    def test_a_run_that_answered_nothing_is_walked_past_to_the_one_that_did(self) -> None:
+        """The drift debounce's run (every drift row left out, no status of its own), red or green: the range starts
+        at the run before it that the gate answered for, and covers its commits too."""
+        runs = self.RUNS + [{"databaseId": 9, "headSha": "f" * 40, "status": "completed", "conclusion": "failure"}]
+        found, _pairs = gate.since_of(10, runs, self.answered(7, 8))
+        self.assertEqual(SINCE, found["headSha"] if found else "")
 
     def test_a_previous_run_still_running_leaves_nothing_to_skip_from(self) -> None:
-        self.assertIsNone(gate.since_of(12, self.RUNS))
+        self.assertEqual((None, ""), gate.since_of(12, self.RUNS, self.answered(7, 8)))
 
-    def test_no_earlier_run(self) -> None:
-        self.assertIsNone(gate.since_of(7, self.RUNS))
+    def test_no_earlier_run_the_gate_answered_for(self) -> None:
+        self.assertEqual((None, ""), gate.since_of(7, self.RUNS, self.answered(7, 8)))
+        self.assertEqual((None, ""), gate.since_of(10, self.RUNS, self.answered()))
 
 
 class PairsOfStatusTest(unittest.TestCase):
@@ -236,6 +250,14 @@ class PreflightTest(unittest.TestCase):
         forge = self.forge()
         forge._runs = [dict(forge._runs[0], databaseId=18)]  # the status names run 19, a full run of another commit
         self.assertEqual("", self.preflight("enforce", forge)["drift-skip-would"])
+
+    def test_a_debounced_run_between_is_walked_past(self) -> None:
+        forge = self.forge()
+        forge._runs = [dict(forge._runs[0]), {"databaseId": 18, "headSha": "f" * 40, "status": "completed",
+                                               "conclusion": "success"}]
+        forge._runs[0]["databaseId"] = 17
+        forge._status = f"pairs {gate.pairs_hash(PAIRS)}; run 17; shadow; ..."
+        self.assertEqual(",".join(gate.CODES), self.preflight("enforce", forge)["drift-skip"])
 
     def test_an_unreadable_run_list_leaves_nothing_out(self) -> None:
         self.assertEqual("", self.preflight("enforce", FakeForge(None))["drift-skip"])

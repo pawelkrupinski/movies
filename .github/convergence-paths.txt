@@ -191,6 +191,7 @@ scripts/ci/dispatch-takes.sh
 scripts/ci/download-run-artifacts.sh
 scripts/ci/drift-explorer-publish.sh
 scripts/ci/drift-replays-compare.sh
+scripts/ci/drift_debounce.py
 scripts/ci/drift_diff.py
 scripts/ci/drift_explorer.py
 scripts/ci/drift_scenario.py

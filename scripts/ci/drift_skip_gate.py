@@ -9,10 +9,11 @@ country. It never decides a verdict itself.
 
 SKIP for country C needs ALL of:
   1. the mode is shadow or enforce (off, unset, anything else: RUN);
-  2. `since` -- the head of the previous run of Identity takes on main that ran (never a cancelled or skipped one) -- is
-     named, that run CONCLUDED success (a red or undecided run before this one: RUN, so a red is never skipped green),
-     and it was a run of main's full suite: its own `drift skip gate` status names it (`run <id>`), which only this
-     gate's preflight posts (a takes-only, drift-only or named-recording run before this one: RUN);
+  2. `since` -- the head of the previous run of Identity takes on main this gate answered for (its own `drift skip gate`
+     status names it, `run <id>`, which only this gate's preflight posts on main's full suite; runs between that posted
+     none -- the drift debounce's, a takes-only, drift-only or named-recording run -- walked past, never a cancelled or
+     skipped one) -- is named, and that run CONCLUDED success (a red or undecided run: RUN, so a red is never skipped
+     green);
   3. since and head are distinct full commit names, since is an ancestor of head, and git can diff them;
   4. both runs replay the same pinned pairs (the preflight's `pinned-pairs`, hashed; the previous run's from its
      `drift skip gate` status): a re-pinned recording is a new input of every replay;
@@ -65,7 +66,7 @@ COUNTRY = {"pl": "poland", "de": "germany", "uk": "united-kingdom", "es": "spain
 CODES = list(identity_impact.COUNTRIES)
 HARNESS_PATHS = ".github/harness-aa-paths.txt"
 # the drift tooling beyond the harness's own paths: what plans, runs or judges a takes-drift row, and the footprint
-TOOLING = ("scripts/ci/drift_skip_gate.py", "scripts/ci/identity_impact.py", "scripts/ci/run_drift_row.py",
+TOOLING = ("scripts/ci/drift_skip_gate.py", "scripts/ci/drift_debounce.py", "scripts/ci/identity_impact.py", "scripts/ci/run_drift_row.py",
            "scripts/ci/convergence_rows.py", "scripts/ci/convergence_judge.py", "scripts/ci/convergence_reuse.py",
            "scripts/ci/drift_scenario.py", "test/resources/fixtures/drift-gate-seeds.tsv",
            "test/resources/fixtures/identity-drift-allow.tsv", "test/resources/fixtures/identity-flips-allow.tsv",
@@ -153,15 +154,25 @@ def decide(mode: str, since: str, head: str, pairs: str, since_pairs: str, chang
         return Decision([], f"RUN every country: the footprint failed ({type(e).__name__}: {e})")
 
 
-def since_of(run_id: int, runs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The previous run that ran (harness_aa.since: never a cancelled or skipped one) -- when it CONCLUDED success, else
-    None: a red, running or undecided run before this one leaves nothing to skip from."""
-    earlier = [r for r in runs if int(r.get("databaseId") or 0) < run_id
-               and (r.get("conclusion") or "") not in ("cancelled", "skipped")]
-    if not earlier:
-        return None
-    newest = max(earlier, key=lambda r: int(r["databaseId"]))
-    return newest if newest.get("status") == "completed" and newest.get("conclusion") == "success" else None
+SINCE_WALK = 10  # earlier runs walked for the newest this gate answered for
+
+
+def since_of(run_id: int, runs: List[Dict[str, Any]], pairs_of: Callable[[Dict[str, Any]], str]) -> "tuple[Optional[Dict[str, Any]], str]":
+    """(the previous run this gate ANSWERED for, the pairs its status records) -- its own `drift skip gate` status names
+    it (pairs_of(run) is not empty) -- when it CONCLUDED success, else (None, ""): a red one leaves nothing to skip from.
+    Runs between that posted no answer of their own -- the drift debounce's (drift_debounce.py: every drift row left out),
+    a takes-only or drift-only run -- are walked past, at most SINCE_WALK runs (never a cancelled or skipped one): the
+    range from the answered run covers their commits too. A run before this one still running: (None, "")."""
+    earlier = sorted((r for r in runs if int(r.get("databaseId") or 0) < run_id
+                      and (r.get("conclusion") or "") not in ("cancelled", "skipped")),
+                     key=lambda r: int(r["databaseId"]), reverse=True)
+    for run in earlier[:SINCE_WALK]:
+        if run.get("status") != "completed":
+            return None, ""
+        pairs = pairs_of(run)
+        if pairs:
+            return (run, pairs) if run.get("conclusion") == "success" else (None, "")
+    return None, ""
 
 
 def pairs_of_status(description: str, run_id: int) -> str:
@@ -221,7 +232,7 @@ class Forge:
     def runs(self) -> Optional[List[Dict[str, Any]]]:
         """Identity takes' newest runs on main (the previous run that ran is among them)."""
         answer = self.github.json(["run", "list", "--repo", self.repo, "--workflow", "identity-takes.yml", "--branch", "main",
-                                   "--limit", "30", "--json", "databaseId,headSha,status,conclusion"], TIMEOUT)
+                                   "--limit", "30", "--json", "databaseId,headSha,status,conclusion,updatedAt"], TIMEOUT)
         return answer if isinstance(answer, list) else None
 
     def jobs(self, run: str) -> Optional[List[Dict[str, Any]]]:
@@ -256,9 +267,9 @@ def cmd_preflight(opts: Mapping[str, str], forge: Forge, repo: tool_git.GitRepo,
     """Read (the previous run, its status, the range) -> decide -> post and print."""
     mode, head, pairs = opts.get("mode", ""), forge.sha, opts.get("pairs", "")
     runs = forge.runs()
-    found = since_of(run_id, runs) if runs is not None else None
+    found, since_pairs = since_of(run_id, runs, lambda run: pairs_of_status(
+        forge.status(str(run.get("headSha") or ""), CONTEXT), int(run["databaseId"]))) if runs is not None else (None, "")
     since = str(found.get("headSha") or "") if found else ""
-    since_pairs = pairs_of_status(forge.status(since, CONTEXT), int(found["databaseId"])) if found and since else ""
     changed = changed_or_none(repo, since, head) if since else None
     decision = decide(mode, since, head, pairs, since_pairs, changed, harness,
                       lambda path: identity_impact.path_reach(path, since, head, ".", repo))
