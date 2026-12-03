@@ -125,18 +125,18 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   /** The inline asks: an apply past the first meeting 100 clusters of a new shape, each asked inline and read again with
    *  the answer filed, in the rounds of [[InlineAsker.askedInline]]. */
   private def inlineAsks() = {
-    @volatile var answered = false
+    val answered = new java.util.concurrent.atomic.AtomicBoolean(false)
     val rt = new FamilyAnswers {
       val family: VoterFamily = VoterFamily.RottenTomatoes
       private val held = new HeldFamilyAnswers(family, Map("klondike_2022" -> SourceRecord(Film("Klondike", None, Nil, Some(2022), Some(100), Some(Seq("Maryna Er Gorbach")), None, None))))
-      def titled(text: String)     = if (answered) held.titled(text) else Answer.Unknown
-      def directedBy(name: String) = if (answered) held.directedBy(name) else Answer.Unknown
-      def record(id: String)       = if (answered) held.record(id) else Answer.Unknown
-      override def fresh(question: String) = answered
+      def titled(text: String)     = if (answered.get) held.titled(text) else Answer.Unknown
+      def directedBy(name: String) = if (answered.get) held.directedBy(name) else Answer.Unknown
+      def record(id: String)       = if (answered.get) held.record(id) else Answer.Unknown
+      override def fresh(question: String) = answered.get
     }
     val dune   = FilmTable.listing(KinoMuza, "Dune", year = Some(2021))
     val first  = Seq(Seq(dune) -> Option(438631))
-    val s      = stage(agreeing() + (VoterFamily.RottenTomatoes -> rt), tmdbOf = klondikeFind, askNow = (_, _) => answered = true)
+    val s      = stage(agreeing() + (VoterFamily.RottenTomatoes -> rt), tmdbOf = klondikeFind, askNow = (_, _) => answered.set(true))
     decide(s, first)
     val groups = first ++ single("Klondike", Some(2022))
     () => decide(s, groups, version = 2L)
