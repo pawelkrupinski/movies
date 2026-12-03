@@ -200,10 +200,9 @@ final class LookupFill(
   /** The rate the next round runs at: the configured one, less any back-off still in force. */
   def effectiveRate: IdentityLookupFillRate = current.filter(_.perMinute < rate.perMinute).getOrElse(rate)
 
-  /** One round, on the calling thread. */
-  def round(): LookupFillRound = {
+  /** One round at `now`, the unit's one clock read: its gaps, memory, renewals and tick completion all take it. */
+  def round(now: java.time.Instant): LookupFillRound = {
     val at     = effectiveRate
-    val now    = clock.instant()
     val span   = lastRound.fold(window.value)(was => FiniteDuration(java.time.Duration.between(was, now).toMillis.max(0L),
       java.util.concurrent.TimeUnit.MILLISECONDS).min(window.value))
     lastRound  = Some(now)
@@ -234,6 +233,9 @@ final class LookupFill(
     } finally budget.close()
   }
 
+  /** One round, on the calling thread, at the instant it reads once. */
+  def round(): LookupFillRound = round(clock.instant())
+
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
   private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget, now: java.time.Instant): Unit =
     tools.HttpPath.within(tools.HttpPath.Refresh)(renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
@@ -249,7 +251,7 @@ final class LookupFill(
   def start(): Unit =
     if (running.compareAndSet(false, true))
       executor.execute { () =>
-        try round() catch {
+        try round(clock.instant()) catch {
           case _: InterruptedException => Thread.currentThread().interrupt()
           case NonFatal(e)             => logger.warn("identity lookup fill: round failed", e)
         }
