@@ -103,6 +103,16 @@ class CommitRulesCiTest(cli_harness.ToolCase):
         self.assertEqual(1, self.ci(), self.out)
         self.assertRegex(self.out, r"driftguards: .*RULE code")
 
+    def test_the_landing_check_judges_the_allow_lists_alone(self) -> None:
+        # the owner, 2026-12-03: the drift guards run after landing, on Main's commit rules (and in land-precheck)
+        self.verify(self.base)
+        self.commit("identity/src/main/scala/services/identity/FeedLink.scala", "rule", "overruled\n\nFixes-Red: 2473")
+        self.assertEqual(0, self.ci("--base", self.base, "--rules", "allowlists"), self.out)
+        self.assertIn("  allowlists: every commit holds", self.out)
+        self.assertNotIn("driftguards", self.out)
+        self.assertEqual(2, self.ci("--rules", "everything"), self.out)
+        self.assertIn("commit-rules-ci: no rule set everything", self.out)
+
     def test_a_gating_checks_registry_out_of_step_fails(self) -> None:
         self.verify(self.base)
         self.sandbox("repo", "scripts/ci/gating_checks.py")

@@ -141,6 +141,33 @@ class PlanTest(PlanCase):
         self.assertPlans(["nosync", "sbt"], ["web/src/main/scala/A.scala"])
 
 
+class AfterLandingTest(PlanCase):
+    """AFTER LANDING, ON MAIN (the owner, 2026-12-03): the identity area, the integration rows, ESLint, the snapshot stamp,
+    the drift guards, actionlint and the roster drift are never selected unless PREPUSH_AFTER_LANDING asks for them --
+    Main's rows run each after landing. The other cases ask for all of them (pre_push_fixture.ASK_ALL)."""
+    DEFAULT = {"PREPUSH_AFTER_LANDING": None}
+
+    def test_none_is_selected_by_default(self):
+        heavy = {**self.DEFAULT, "PREPUSH_HEAVY_ROWS": "1"}
+        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"], heavy))
+        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["worker/src/main/scala/A.scala"], heavy))
+        self.assertEqual(["jsquality", "sbt"], self.plan("--plan", ["web/src/main/assets/js/a.js"], self.DEFAULT))
+        self.assertEqual(["newchecks", "schedules", "shellgate", "catalogue", "sbt"],
+                         self.plan("--plan", [".github/workflows/x.yml"], self.DEFAULT))
+        self.assertEqual([], self.plan("--plan", ["test/resources/fixtures/08-06-2026/a.json"], self.DEFAULT))
+        self.assertEqual(["mobilequality", "nosync"],
+                         self.plan("--plan", ["android/app/src/main/java/pl/kinowo/model/City.kt"], self.DEFAULT))
+
+    def test_the_identity_area_alone_brings_no_sbt_check(self):
+        self.assertEqual(["flipbacklog"], self.plan("--plan", ["test/resources/fixtures/identity-slices/a/b.tsv"], self.DEFAULT))
+
+    def test_asked_for_by_name(self):
+        asked = {"PREPUSH_AFTER_LANDING": "identity itrest", "PREPUSH_HEAVY_ROWS": "1"}
+        self.assertEqual(["nosync", "sbt", "identity", "itrest"],
+                         self.plan("--plan", ["identity/src/main/scala/A.scala"], asked))
+        self.assertEqual(["eslint"], self.plan("--plan", ["package.json"], {"PREPUSH_AFTER_LANDING": "eslint nonsense"}))
+
+
 class CorpusOutsideBasicTest(PlanCase):
     """With `basic` not running build.sbt's e2eCorpus specs, the identity row brings e2e (corpus)."""
     EXTRA = {"scripts/hooks/local-tests.txt": "basic sbt Test/compile\nidentity sbt worker/testOnly services.identity.*\n"}

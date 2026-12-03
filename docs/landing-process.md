@@ -36,8 +36,8 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    message's LAST paragraph, directly above `Co-Authored-By:` with no blank line between (a line above a blank line is
    prose to git; 2 of 2026-11-19's 3 claims were lost that way). `NOT PURE` names the edits: move them to a commit of
    their own, then check the move again. Such a commit owes
-   no what-if, its identity paths select no identity area in the landing check (the hook's `puremove` check re-proves
-   it instead) and it may join a backlog batch like any non-identity change. Keep moves and edits in separate commits:
+   no what-if (the hook's `puremove` check re-proves it instead; no landing check has run the identity area since
+   2026-12-03) and it may join a backlog batch like any non-identity change. Keep moves and edits in separate commits:
    only the edits then pay for identity.
 5. **Identity code changed beyond a move:** `scripts/identity-what-if` (it skips a pure move by itself; its base side
    is kept per mirror moment, so a second run is the head side only). 0 takes moved in every country -> land. Any take
@@ -49,8 +49,8 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    the range's patch-id: a rebase over identity code refuses the row).
 6. **Local layers, narrowed:** `scripts/sbt-warm "<module>/testOnly <the specs you touched or that read it>"`, the
    module's `testUnit` only when you changed shared code, `scripts/run-script-tests --changed origin/main` for any
-   script. The landing check runs the rest on CI (ci-runner; the identity shards on GitHub's hosted runners) -- don't
-   run it twice on the laptop.
+   script. The landing check runs the rest on CI (ci-runner), and Main the identity area and the integration rows after
+   landing -- don't run them twice on the laptop.
 7. **Rebase onto origin/main, then land:** `~/bin/agentctl land --until-done > <scratchpad>/land-<lane>-<n>.log 2>&1`
    (Bash `run_in_background=true`). Conflicts in the generated baselines resolve themselves (the queue merges or
    regenerates them): every baseline an `--update` command writes -- coupling, complexity / length / duplication,
@@ -77,8 +77,10 @@ locally (unless it takes longer than 15 mins) then / otherwise merge to main and
   branch stay, exit 3 = still running, collect with `--run <id>`; `--cancel-on-timeout` cancels instead.
 - **Before merging: the basic tests**, locally, by the pre-push hook: the path-selected lints and checks (stage 3) and
   `local-tests.txt`'s `basic` set, riding the `sbt` check.
-- **An area touched: its local tests**, if they fit in 15 minutes on the laptop, warm: `identity` (measured times in
-  stage 3). What does not fit (convergence, the takes measure, the integration suites) is main's.
+- **An area touched: its local tests -- none left before landing.** The `identity` area (`local-tests.txt`'s
+  `identity` lines, measured times in stage 3) ran here until 2026-12-03, and now runs after landing, on Main (below);
+  `PREPUSH_AFTER_LANDING=identity` runs it on demand. Convergence, the takes measure and the integration suites were
+  always main's.
 - **The page tests and `e2e (rest)` run after landing, on Main** (the owner, 2026-11-17, "B1": a week of landing checks
   saw 0 failures in 14 page-area runs, 317 runner-minutes, and 0 in 95 `e2e` runs, 303). The `page` area left the hook
   and `local-tests.txt`, `check (page)` and the `e2e` heavy row left the landing check. Main's `page-tests-*` and
@@ -91,6 +93,21 @@ locally (unless it takes longer than 15 mins) then / otherwise merge to main and
   IdentityDriftSlices, FamilyConvergenceSlices, the four ReadSetClosure parts: 0 catches no other spec made in 356
   landing checks over 14 days, ~1,750 of the shards' ~3,750 suite-seconds; Main's worker rows run them). A failure
   there is a normal gate red with a fixer.
+- **After landing, on Main (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict` over a week of
+  landing checks: 0.4-1.4 real catches per 100 changes, each also caught by a Main or Identity takes row -- 1.3-5.1 Main
+  reds a week if removed, 0 silent escapes -- and 0 catches for the last two):** the hook's `identity` area and the
+  landing check's `check (identity k/4)` shards (Main's `test (worker-identity)`, `(worker-identity-2)`, `(heavy1)`,
+  `(heavy2)`, `(rest)`), the heavy rows `itrest` / `itidentity` (Main's `integration-test (rest)` / `(identity)`),
+  `eslint` (`e2e (corpus)`'s `npm run lint`), `snapshot`, `drift` and `actionlint` (`test (heavy1)`'s steps),
+  `driftguards` (Main's `commit rules`) and `identitydrift` (Identity takes' `takes-drift` rows). The hook never selects
+  them (`pre_push_plan.AFTER_LANDING`; `PREPUSH_AFTER_LANDING="<checks>"` or `all` asks for them by name, on demand), the
+  landing check has no plan job and no identity shards and judges only the allow-lists of the commit rules, and every
+  one of those Main rows is a gate row. KEPT LOCAL: `scripts/land-precheck`'s rules step asks for `driftguards` and
+  `actionlint` (p50 0 s each in a landing check, the rules step p50 1 s): a commit message Main's commit rules would
+  refuse is mended before the queue rather than by a `Drift-Slice-For:` commit after it. The identity what-if stays a
+  lane rule (step 5 above), not a check. The landing check's expected time (agentctl's records, 635 checks over a
+  week, the moved checks' own step times taken off): p50 8.2 -> 7.1 min, p90 15.8 -> 12.3, mean 9.5 -> 7.9; for the 196
+  that ran identity shards p50 13.1 -> 8.2, p90 19.2 -> 15.0 -- and ~100 hosted runner-hours a week of shards gone.
 - **Merge on green = main green**: the red gate (stage 3, step 3). Tools-only commits and `Fixes-Red:` fixes land
   while red, as before. A production change while main is red WAITS: "when waiting for main to go green, merge all
   waiting changes into one waiting branch (always use the same name) and merge it when main is green" (the owner,
@@ -111,7 +128,7 @@ flowchart TD
     G -- yes --> WB["its own --checks-only, then WAITING SHA<br/>the batch: pre-push --checks-only over the waiting changes as one"]
     WB --> WP["main green → rebuilt on main; checked again only if<br/>its checks read what main changed; ONE push"]
     WP --> V
-    G -- no --> D["scripts/hooks/pre-push --range origin/main..SHA<br/>red gate, path checks, basic + area tests"]
+    G -- no --> D["scripts/hooks/pre-push --range origin/main..SHA<br/>red gate, path checks, basic tests"]
     D -- fails --> N[NOT LANDED + the tail]
     D -- passes --> H["git push origin SHA:refs/heads/main<br/>→ the hook again: the stored pass is reused"]
     H --> V[LANDED SHA; lock released]
@@ -351,30 +368,31 @@ changes are verified and pushed TOGETHER (`~/bin/AGENTCTL.md`, "THE PUSH BATCH")
    specs the change reaches; one reaching none runs nothing, not even the slice coverage. The page
    paths (`web/src/main/assets/`, `web/src/main/twirl/`, `web/src/page/`) select `sbt` only: no `page` area since
    2026-11-17. The hook no longer asks for an identity-landing-check LANDABLE.
-9. **The path checks**, in this order; a failure is recorded and the rest still run:
+9. **The path checks**, in this order; a failure is recorded and the rest still run. The rows marked *after landing*
+   are never selected since 2026-12-03 (stage 1, "After landing, on Main") unless `PREPUSH_AFTER_LANDING` names them:
 
 | Check | Runs when the push changes | What it runs | Typical time |
 |---|---|---|---|
 | `judgements` | `identity-judgements.tsv`, `identity-unmatched/*.tsv`, `expected-hard-clusters-*`, `scripts/ci/identity_{judgements,takes}*.py` | `scripts/ci/identity_judgements_lint.py`; for a judgements change also against the takes the newest convergence legs served | seconds (+ a cached artifact download) |
 | `allowlists` | a registered allow-list (`.github/allow-lists.txt`), the registry, `scripts/ci/commit_rules*.py` | `scripts/ci/commit_rules.py allowlists`: a row only at a check's birth (`New-Check:`, TEMPORARY); the known-flips baseline only shrinks | seconds |
-| `driftguards` | the identity paths, `worker/src/main/`, the drift harness (`is_drift_path`), or any pushed commit carrying `Fixes-Red:` (CI judges every one) | `scripts/ci/commit_rules.py driftguards`: a red fix touching rule code names its `Identity-Design:` doc; a harness change carries its self-test; a gate/hold/settle/ask change ships its gauges first (`Gauges-Shipped: <sha>`) | seconds |
+| `driftguards` (*after landing*) | the identity paths, `worker/src/main/`, the drift harness (`is_drift_path`), or any pushed commit carrying `Fixes-Red:` (CI judges every one) | `scripts/ci/commit_rules.py driftguards`: a red fix touching rule code names its `Identity-Design:` doc; a harness change carries its self-test; a gate/hold/settle/ask change ships its gauges first (`Gauges-Shipped: <sha>`) | seconds |
 | `stampcarry` | a change to `test/resources/identity-stamp-carry.tsv` | `scripts/identity-stamp-carry verify <range>`: every carry row added or changed, proven again for exactly its base and head (pure-move-check re-run, or the recorded whole 5-country what-if re-read; both raw digests rebuilt). A row it cannot prove refuses the push | seconds when the trees are compiled |
 | `puremove` | any pushed commit carrying `Pure-Move:`, whatever it touches | `scripts/pure-move-check <sha>^..<sha>` over each such commit: the trailer reads `Pure-Move: verified` and the commit only moves code (files, packages, classes renamed; path lists and baselines following them). Optional: required of no commit, verified when present | seconds a commit |
 | `flipbacklog` | `identity-flip-backlog.tsv`, `identity-flips-struck.tsv`, `drift-gate-seeds.tsv`, `drift-slices/`, `identity-slices/`, `scripts/ci/population_walk_diff*.py` | every slice the change brings (its files or its `population` rows differ from the merge base's) walked with `PopulationMonotonicitySpec.main` and judged on the known rows alone, as main's spec judges it: a flip no row names refuses with the row to add (Main #2515). `scripts/identity-slice --emit-drift-slice` files those rows itself | none without a slice brought; ~10 s warm for one |
-| `identitydrift` | to main: a drift path (`.github/identity-drift-paths.txt`) with `Fixes-Red:`, or a gate file (`.github/identity-drift-gate-paths.txt`, deletions too), or `New-Check:` | `scripts/identity-drift-ci --for-red <run>` / `--against main` on ci-runner; not from a CI job | ~12-40 min per run |
-| `eslint` | `web/src/main/assets/js`, page-test JS, `eslint.config.js`, `eslint-rules/`, `package*.json`, Playwright specs | `npm run lint` (`npm ci` once per worktree) | seconds |
-| `drift` | `*/src/main/scala/models/*`, `data/`, the City models, the drift script | `scripts/ci/generated-artefacts-drift.sh` | seconds |
-| `snapshot` | `test/resources/fixtures/08-06-2026/`, its inputs script | `scripts/read-model-snapshot-inputs.sh check` | seconds |
+| `identitydrift` (*after landing*) | to main: a drift path (`.github/identity-drift-paths.txt`) with `Fixes-Red:`, or a gate file (`.github/identity-drift-gate-paths.txt`, deletions too), or `New-Check:` | `scripts/identity-drift-ci --for-red <run>` / `--against main` on ci-runner; not from a CI job | ~12-40 min per run |
+| `eslint` (*after landing*) | `web/src/main/assets/js`, page-test JS, `eslint.config.js`, `eslint-rules/`, `package*.json`, Playwright specs | `npm run lint` (`npm ci` once per worktree) | seconds |
+| `drift` (*after landing*) | `*/src/main/scala/models/*`, `data/`, the City models, the drift script | `scripts/ci/generated-artefacts-drift.sh` | seconds |
+| `snapshot` (*after landing*) | `test/resources/fixtures/08-06-2026/`, its inputs script | `scripts/read-model-snapshot-inputs.sh check` | seconds |
 | `dashboards` | `infra/nix/files/monitoring/`, `infra/test/test_dashboards.py` | `infra/test/test_dashboards.py` | < 1 s |
 | `metricalerts` | the rule files, the Grafana alerts, `infra/test/app-metrics-catalogue/`, `*/src/main/*etrics*`, the fleet exporters (an `infra/nix` `*.sh`/`*.nix` or `scripts/ci/*.py` echoing `# TYPE kinowo_`), `test/resources/metrics-without-alerts.tsv` | `infra/test/test_metric_alert_coverage.py`: every `kinowo_*` family and recording rule read by an alert, or a row (metric, reason, owner) in the TSV; PyYAML from `scripts/python-venv`'s pinned venv | ~1 s |
 | `scripttests` | `scripts/`, `.github/scripts`, `.github/actions`, `android/scripts`, `ios/scripts`, `infra/bin`, `data/`, or a path matching a glob a self-test declares it reads (`# script-test-reads:`; `scripts/run-script-tests --reads`: every workflow, `.py` and Scala spec) | `scripts/run-script-tests --changed <base>`; beside it the same on Linux in Docker (`linux`; not when the hook already runs on Linux, as ci-runner's landing checks do); and the floor bash 3.2 in its own scope (`--bash`: every bash file the push touches parsed by it, its added lines held to the constructs 3.2 lacks, their own self-tests re-run under it; `scripts/floor-bash`: a Mac's `/bin/bash`, on Linux -- ci-runner -- the GNU 3.2.57 `--install` builds; none BLOCKS, `PREPUSH_SKIP=floor`). A test leaving anything in the checkout fails as POLLUTE, named (run-script-tests' THE TREE IS LEFT AS FOUND). Opt-in, `PREPUSH_STRESS=N`: the concurrency-heavy tests selected (`# script-test-stress:`) run N times at once beside CPU burners (`--stress`; minutes of CPU, so never by default) | seconds to minutes |
-| `actionlint` | workflow files, composite actions | actionlint (+ shellcheck on `run:` blocks) | seconds |
+| `actionlint` (*after landing*) | workflow files, composite actions | actionlint (+ shellcheck on `run:` blocks) | seconds |
 | `catalogue` | every file `docs/tools.md` is rendered from: a tool, workflow, git hook, `CLAUDE.md`, skill, `scripts/tool-catalogue/`, the page itself (`scripts/lib/tool_catalogue_inputs.py`'s `is_input`) | `scripts/tool_catalogue.py --check`: the page is not stale (a rise in a caller count included) |
 | `schedules` | workflow files, `infra/nix/files/scheduled-workflows.json`, `infra/nix/files/scheduled_dispatch.py` | `infra/nix/files/scheduled_dispatch.py check`: monitoring-1's dispatch timers match the workflows' own crons, and every covered workflow treats the external scheduler's `repository_dispatch` as its schedule | < 1 s |
 | `shellcheck` | `*.sh`, `scripts/hooks/*`, any extensionless tool whose shebang names a shell (`scripts/sbt-warm`, ...) | shellcheck; fails only on warnings the push adds | seconds |
 | `sbt` (+ basic) | Scala/Java, `build.sbt`, `project/`, Grafana dashboards, templates and browser assets (`web/src/main/{twirl,assets}/`, `web/src/page/`), scripts/workflows under `scripts/`, `.github/`, `infra/`; and anything the lint specs read (`scripts/`, `.github/`, `.claude/`, `CLAUDE.md`, `build.sbt`, `project/`, `*/src/test/`, `*/src/it/`, page specs, worker fixtures, `testkit/`) | one sbt run: the Test/It/Page compiles of every touched module and its dependants (`--compile-plan`), the five standing lints, and on a repo-read change every `deploy/*Spec` and `tools/{No*,*Lint*}Spec` (`--lint-plan`) bar the server-booting ones; GitOps-reading specs only after `infra/bin/fetch-gitops` succeeds; then THE BASIC TESTS, `local-tests.txt`'s `basic` lines, in the same run | lints ~30 s + basic ~5 min warm; more cold |
 | `sbt`'s coupling step | a deployed module's `src/main` (`geodata base http common identity scrapers worker web`), `build.sbt`, `coupling.sbt`, `project/*.scala`, `test/resources/coupling-baseline.tsv`, `test/resources/coupling-layers.tsv`, `test/resources/coupling-exemptions.tsv`, `test/resources/coupling-fanout-refs.tsv`, `test/resources/coupling-collaborators.tsv`, `scripts/ci/coupling_ratchet.py` and its `coupling_*.py` modules (`--coupling-plan < paths` prints them) | in the sbt check's one run, `couplingReport` (the production class graph from Zinc's analyses, `project/Coupling.scala`), then `scripts/ci/coupling_ratchet.py check`: ANY package cycle edge refuses (named with its class references; no trailer or baseline row excuses one), as do an edge into a higher layer or, inside the ordered services and composition-root layers, a higher rank (`test/resources/coupling-layers.tsv`, naming the direction allowed) and a package without its layer or rank; against the baseline, a new cross-module edge kind, a package's Ce -- the outside packages it uses -- past its row (a package without one: past 8), a class's fan-out (its collaborators) or a package's distance D past its frozen row refuses, and so does a class newly past the fan-out limit (9) or a package of 8+ types newly past the distance limit (0.20), which only an exemption row admits (`test/resources/coupling-exemptions.tsv`), never `--update` or a trailer; the data limits (below) refuse a data type referencing more than 9 types (`databag`) or a class using more than 15 data types (`datafanout`) past its frozen row or newly past the limit, which no exemption admits, and a type measured as data that `test/resources/coupling-collaborators.tsv` records as a collaborator (the file then updated by `--update` and committed with `Coupling: <why it is data>`); so does a baseline grown, a layer table loosened (an `allow` row, a moved layer or rank) or an exemption table loosened (a row added, a limit changed), in the pushed range unless a commit changing it carries `Coupling: <why>`. Falls are said and pass (`scripts/coupling-report --update` records them, no trailer). `PREPUSH_SKIP=coupling` skips it | ~0.2 s after the compiles warm (all eight modules' Compile analyses; an out-of-date module compiles first) |
-| `identity` | the identity paths (step 8) | FIRST `scripts/identity-slice-coverage` (local-tests.txt's `identity first` line: SLICE ANSWER COVERAGE -- every pinned slice case and drift slice replayed at the pushed code, every request one asks that its fixture lacks named at once; a failure ends the area there, naming each slice, request and `scripts/identity-slice-coverage --repin`, which pins them all from their recordings), then `scripts/hooks/local-tests.txt`'s `identity` sbt lines, one `scripts/sbt-warm` call -- less the slowest specs that caught nothing no other did (FamilyIndexCompleteness, the four IdentityDriftSlices, FamilyConvergenceSlices, the four ReadSetClosure parts: Main runs them, after landing, since 2026-11-21); in the landing check four shards of it, `check (identity k/4)` | coverage ~30 s warm (~2.5 min under load); then ~5 min warm (`identity/test` 52 s; the services.identity.*/titles.rules.*/scripts.* aggregate ~4 min; the scraper specs the change reaches, ~12 s: a title-rule change reaches every scraper spec that cleans titles with the rules, Main #2266) |
+| `identity` (*after landing*) | the identity paths (step 8) | FIRST `scripts/identity-slice-coverage` (local-tests.txt's `identity first` line: SLICE ANSWER COVERAGE -- every pinned slice case and drift slice replayed at the pushed code, every request one asks that its fixture lacks named at once; a failure ends the area there, naming each slice, request and `scripts/identity-slice-coverage --repin`, which pins them all from their recordings), then `scripts/hooks/local-tests.txt`'s `identity` sbt lines, one `scripts/sbt-warm` call -- less the slowest specs that caught nothing no other did (FamilyIndexCompleteness, the four IdentityDriftSlices, FamilyConvergenceSlices, the four ReadSetClosure parts: Main runs them, after landing, since 2026-11-21); on demand only since 2026-12-03 (`PREPUSH_AFTER_LANDING=identity`; Main's worker-identity rows run it after landing), the landing check's four shards, `check (identity k/4)`, gone | coverage ~30 s warm (~2.5 min under load); then ~5 min warm (`identity/test` 52 s; the services.identity.*/titles.rules.*/scripts.* aggregate ~4 min; the scraper specs the change reaches, ~12 s: a title-rule change reaches every scraper spec that cleans titles with the rules, Main #2266) |
 | `sbt`'s quality step | a deployed module's `src/main` Scala, `quality/**`, `project/Dependencies.scala`, `test/resources/{complexity,length,duplication}-baseline.tsv`, `test/resources/quality-data-tables.tsv`, `scripts/ci/quality_ratchet.py` (`--quality-plan < paths` prints them) | in the sbt check's one run, `quality/runMain quality.QualityReport` (every production method measured from its source with scalameta: no compile of what it measures), then `scripts/ci/quality_ratchet.py check` against the baselines: a method past a limit with no baseline row (cognitive 10, cyclomatic 10, inner defs 2, 50 lines) or a source past 500 lines, or either past its frozen row, refuses, and so does a new clone group of 50+ tokens (PMD CPD, `package`/`import` lines blanked, run beside the parse) or a group gaining a copy; so does a baseline grown in the pushed range unless a commit changing it carries its trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`). A declared data table (`test/resources/quality-data-tables.tsv`) counts as no method and none of its source's lines, and must read as data (no def, branch, lambda or block; `quality.DataTables`; checked by `scripts/design-rules/data_tables.py`, after the ratchet in the same step), its row linted (a specific why, an `added` date) and, when added, under `Length: <why>`. Falls are said and pass (`scripts/quality-report --update` records them, no trailer). `PREPUSH_SKIP=quality` skips it | ~7 s warm (CPD's one thread the long pole) |
 | `jsquality` | the production JS/TS (`web/src/main/assets/js/`, `infra/version-dashboard/src/`), `test/resources/js-quality-baseline.tsv`, `scripts/ci/js_quality_ratchet.py`, `scripts/js-quality/`, `scripts/js-quality-report` (`--js-quality-plan < paths` prints them); never a test, page test, Playwright spec or script (reported by `scripts/js-quality-report`, not gated) | `scripts/js-quality-report --check` (`npm ci` once per lock, outside the tree in `~/.cache/kinowo/js-quality/<lock hash>`; npm or node missing BLOCKS): the production areas (`scripts/js-quality/ratchet-areas.tsv`) measured -- cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clone sets of 50+ tokens, fan-out 9, directory D 0.20, no module or directory cycle -- and `scripts/ci/js_quality_ratchet.py check` holds them to the baseline: a new row past a limit or a frozen row rising refuses, and so does a baseline grown in the pushed range unless the commit changing it carries the kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling: <why>`). Falls are said and pass (`scripts/js-quality-report --update` records them). `PREPUSH_SKIP=jsquality` skips it | ~2-3 s |
 | `ios` | `ios/` | `scripts/ios-compile-check.sh` | minutes |
@@ -420,24 +438,24 @@ SELECTION paths: agentctl compares, for the change's paths, the hook's `--plan` 
 rest|identity|plan` runs, at the full check's tip and the rebased tip -- only a check added (the verify round runs
 added compile, unit and lint plans itself) forces the full round. No shared file but an sbt module both sides touch
 (MODULE OVERLAP) -> the verify round PLUS the area tests: the branch is `check/verifyareas-<full base>-<id>`, on which
-`precommit-share.sh` gives the `identity` share `PREPUSH_MODE=--checks-only` over `<full base>..HEAD` (the plan names it,
-so `check (identity k/4)` runs; the rest is the verify round's). Disjoint modules -> the plain verify round.
+`precommit-share.sh` gives the `identity` share `PREPUSH_MODE=--checks-only` over `<full base>..HEAD` -- which selects
+nothing since the identity area moved to Main (2026-12-03), so such a round is the plain verify round. Disjoint modules
+-> the plain verify round.
 
-**The landing check** (`precommit-check.yml`, agentctl's remote checks) runs the hook's checks in parallel
-jobs: `check (rest)` on ci-runner and `check (identity k/4)` (the identity area's specs, beside the rest since
-2026-11-01, in four shards since 2026-11-21: two ran ~13 min each) on GitHub's hosted runners (`ubuntu-26.04`) since
-2026-11-21, the owner's call: ci-runner's ~3 check containers were the landing's binding constraint and the shards
-queued p50 9.6 / p90 28 min there for a ~10-min run. The measure lanes stay on ci-runner. `check (oldrefs)` is gone (2026-11-21): identity-slice's old-ref
-compile runs after landing, on Main. `check (rest)` runs the script self-tests beside its other checks (`scripts/ci/hook-beside.sh`:
-the hook twice at once, since 2026-11-18) and, after its sbt check, each of Main's heavy rows the change can move
-(`PREPUSH_HEAVY_ROWS=1`; their own job until 2026-11-18, which waited up to 17 min for a slot): `itrest` / `itidentity`
-(`IT_ROW=<row> sbt itAll` against a throwaway MongoDB named to them alone, `PREPUSH_HEAVY_MONGODB_URI`; `itidentity`, the
-hard-cluster convergence, ~40 s, for the identity paths and what the identity specs read, the build, `worker/src/main/`
-and the convergence's own harness `worker/src/it/scala/HardCluster*` -- since 2026-11-21: Main #2712/#2716/#2717 went
-red there while the harness's fix and every other worker change ran `itrest` alone) and `e2ecorpus`
-(`sbt e2eCorpus`, only while `basic` does not already run its spec: it does, so it is not selected). `check (page)` and the `e2e` row (`sbt e2eRest`) are gone since 2026-11-17: Main runs them after landing.
-Before 2026-10-30 Main was the first place those rows ran, and 8 of
-its 14 code reds in five days were there. The laptop's own push never selects them.
+**The landing check** (`precommit-check.yml`, agentctl's remote checks) runs the hook's checks in one job, `check
+(rest)`, on ci-runner. `check (identity k/4)` (the identity area's specs, beside the rest since 2026-11-01, in four
+shards on GitHub's hosted runners since 2026-11-21) and the plan job that created them are gone since 2026-12-03: the
+area runs after landing, on Main (stage 1). `check (oldrefs)` is gone (2026-11-21): identity-slice's old-ref compile
+runs after landing, on Main. `check (rest)` runs the script self-tests beside its other checks (`scripts/ci/hook-beside.sh`:
+the hook twice at once, since 2026-11-18), the allow-list ratchet over the change's commits (`commit-rules-ci.sh --rules
+allowlists`: the drift guards half is Main's since 2026-12-03) and, after its sbt check, each of Main's heavy rows the
+change can move (`PREPUSH_HEAVY_ROWS=1`): only `e2ecorpus` (`sbt e2eCorpus`, only while `basic` does not already run
+its spec: it does, so it is not selected) since 2026-12-03, when `itrest` / `itidentity` (`IT_ROW=<row> sbt itAll`
+against a throwaway MongoDB; Main #2712/#2716/#2717's hard-cluster convergence reds were why `itidentity` ran for
+worker code from 2026-11-21) moved to Main's `integration-test` rows. `check (page)` and the `e2e` row (`sbt e2eRest`)
+are gone since 2026-11-17: Main runs them after landing. Before 2026-10-30 Main was the first place those rows ran, and
+8 of its 14 code reds in five days were there; the owner's 2026-12-03 reading is that Main catching them after landing,
+as a gate red with a fixer, costs less than every landing waiting for them. The laptop's own push never selects them.
 
 **Check-only mode.** `scripts/hooks/pre-push --range A..B` runs the whole hook — gate and checks — over the commits in
 `A..B`, judged as a push to main, pushing nothing. A `<remote>/main..HEAD` base reads that remote's runs, so the push
@@ -602,8 +620,9 @@ reports. Its first green run proves it: `scripts/ci/gating_checks.py prove --wor
   `Fixes-Red:` commit touching rule code needs `Identity-Design: <doc>`), and is not closed until its listing's drift
   slice is committed (`scripts/identity-slice <cc> --venue V --title T --emit-drift-slice`) or the fix says
   `Drift-Slice: none -- <why>` (for one already on main, a later commit says `Drift-Slice-For: <sha> none -- <why>`); a change to the drift harness carries its
-  capture-replay self-test (or `Drift-Harness-Refactor: <why>`). Pre-push's `driftguards` check
-  (`scripts/ci/commit_rules.py`) holds both; `docs/design/identity-no-drift.md`, "Fixing a drift or flip red".
+  capture-replay self-test (or `Drift-Harness-Refactor: <why>`). The `driftguards` rules
+  (`scripts/ci/commit_rules.py`: in `scripts/land-precheck`'s rules step before the queue, Main's `commit rules` row
+  after landing; no longer the landing check's, 2026-12-03) hold both; `docs/design/identity-no-drift.md`, "Fixing a drift or flip red".
 - **Gauges before behaviour** (review 2026-11-06, P4): a change to what the worker serves over time -- the identity
   model's input gate, holds, settle, asks (`SERVING_FILES` in `scripts/ci/commit_rules.py`) -- ships the gauges, alert
   and dashboard that see it in the same commit, or in an EARLIER push named by `Gauges-Shipped: <sha>` (an ancestor

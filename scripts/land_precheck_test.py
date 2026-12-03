@@ -23,7 +23,7 @@ case "$1" in
                  [ "${PREPUSH_GITOPS:-}" = 1 ] && printf 'worker:deploy.AGitopsSpec\n'; exit 0 ;;
     --coupling-plan|--quality-plan) grep -q '\.scala$' && echo selected; exit 0 ;;
 esac
-echo "hook $* only=$PREPUSH_ONLY reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
+echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 [ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
@@ -98,12 +98,12 @@ class LandPrecheckTest(cli_harness.ToolCase):
         hooks = self.log_lines("hook")
         self.assertEqual(2, len(hooks), self.logged())
         self.assertRegex(hooks[0], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=allowlists driftguards newchecks "
-                                   r"judgements shellcheck actionlint reuse=1 ratchets=")
+                                   r"judgements shellcheck actionlint asked=driftguards actionlint reuse=1 ratchets=")
         self.assertNotRegex(self.logged(), "trailers|redgate")
 
     def test_the_sbt_ratchets_run_alone_as_a_landing_checks_jvm_when_production_scala_changed(self) -> None:
         self.precheck()
-        self.assertRegex(self.log_lines("hook")[1], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=sbt reuse=1 "
+        self.assertRegex(self.log_lines("hook")[1], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=sbt asked= reuse=1 "
                                                     r"ratchets=1 class=check")
         self.assertEqual(1, self.count(r"^precheck ratchets PASS"))
 
@@ -127,6 +127,12 @@ class LandPrecheckTest(cli_harness.ToolCase):
         done = self.precheck()
         self.assertEqual(1, self.count(r"^precheck ratchets SKIP \([0-9]+ s\)$"), done.output)
         self.assertEqual(1, len(self.log_lines("hook")))
+
+    def test_it_asks_for_the_two_cheap_checks_that_run_after_landing(self) -> None:
+        # the owner, 2026-12-03: the drift guards and actionlint left the landing check for Main's rows; at seconds a
+        # change they stay here, so a commit message Main's commit rules would refuse comes back before the queue
+        self.precheck()
+        self.assertIn("asked=driftguards actionlint ", self.log_lines("hook")[0])
 
     def test_the_selected_lints_run_in_one_sbt_warm_call_admitted_as_a_landing_checks_jvm(self) -> None:
         self.precheck()

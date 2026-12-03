@@ -1,5 +1,6 @@
 """WHICH CHECKS A SET OF CHANGED PATHS SELECTS (scripts/hooks/pre-push --plan; the hook's header says what each check
-guards): the check names in run order, and the heavy rows the landing check adds (PREPUSH_HEAVY_ROWS=1). What the
+guards): the check names in run order, and the heavy rows the landing check adds (PREPUSH_HEAVY_ROWS=1), less the
+checks that run AFTER LANDING, ON MAIN (AFTER_LANDING) unless PREPUSH_AFTER_LANDING asks for them. What the
 selection reads besides the paths -- the globs the self-tests declare they read, the lint registry's files, the
 allow-lists, local-tests.txt, build.sbt, a file's first line -- comes in as a `Tree`."""
 from __future__ import annotations
@@ -15,6 +16,16 @@ from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
          "mobilequality", "configquality", "nosync", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
+# AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per
+# 100 changes, each also caught by a Main / Identity takes row -- 1.3-5.1 Main reds a week if removed, 0 silent escapes --
+# and 0 catches for drift and identitydrift): never selected for a push, a landing dry run or the landing check, as the
+# page tests and e2e (rest) since 2026-11-17 ("B1"). Main's rows run each after landing: the identity area -> test
+# (worker-identity / worker-identity-2 / heavy1 / heavy2 / rest), itrest / itidentity -> integration-test (rest) /
+# (identity), eslint -> e2e (corpus)'s `npm run lint`, snapshot / drift / actionlint -> test (heavy1)'s steps,
+# driftguards -> commit rules, identitydrift -> Identity takes' takes-drift rows. PREPUSH_AFTER_LANDING="<checks>" (or
+# `all`) asks for them by name, on demand: scripts/land-precheck keeps the two that cost seconds (driftguards, actionlint).
+AFTER_LANDING = ("identity", "itrest", "itidentity", "eslint", "snapshot", "driftguards", "actionlint", "drift",
+                 "identitydrift")
 
 
 @dataclass(frozen=True)
@@ -26,6 +37,7 @@ class Tree:
     identity_tests: bool               # local-tests.txt names identity tests
     corpus_in_basic: bool              # `basic` already runs build.sbt's e2eCorpus specs
     heavy_rows: bool                   # PREPUSH_HEAVY_ROWS=1
+    asked: Set[str]                    # PREPUSH_AFTER_LANDING: the AFTER_LANDING checks asked for by name
     first_line: FirstLine
     exports_metrics: Callable[[str], bool]  # a fleet exporter: it echoes a `# TYPE kinowo_` header
 
@@ -129,8 +141,20 @@ def path_checks(path: str, tree: Tree) -> Set[str]:
     return found | {check for check, rule in RULES if check not in found and rule(path, tree)}
 
 
+def asked_for(value: str) -> Set[str]:
+    """The AFTER_LANDING checks PREPUSH_AFTER_LANDING's words ask for (`all`: every one)."""
+    words = set(value.split())
+    return set(AFTER_LANDING) if "all" in words else words & set(AFTER_LANDING)
+
+
+def before_landing(checks: Sequence[str], asked: Set[str]) -> List[str]:
+    """`checks` less those that run after landing, on Main, unless asked for."""
+    return [c for c in checks if c not in AFTER_LANDING or c in asked]
+
+
 def plan(changed: Sequence[str], tree: Tree) -> List[str]:
-    """The checks the paths select, in run order, then the heavy rows (landing check only, with the sbt check)."""
+    """The checks the paths select, in run order, then the heavy rows (landing check only, with the sbt check); none
+    that runs after landing unless asked for."""
     found: Set[str] = set()
     for path in changed:
         found |= path_checks(path, tree)
@@ -138,11 +162,12 @@ def plan(changed: Sequence[str], tree: Tree) -> List[str]:
         found.add("pyquality")
     if not tree.identity_tests:
         found.discard("identity")
+    found = set(before_landing(sorted(found), tree.asked))
     if "identity" in found:
         found.add("sbt")
     selected = [check for check in ORDER if check in found]
     if tree.heavy_rows and "sbt" in found:
-        selected += heavy_rows(changed, tree.corpus_in_basic)
+        selected += before_landing(heavy_rows(changed, tree.corpus_in_basic), tree.asked)
     return selected
 
 

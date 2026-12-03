@@ -30,7 +30,8 @@ import scala.util.{Failure, Success, Try}
  * It runs inside the checkout's kept sbt server (`runMain` is not forked there), so it never calls `sys.exit` -- that ended
  * the server: a failure is [[Failed]] thrown, the run's task failing. Succeeds when every slice holds every answer it asks
  * (or, `--repin`, every lacking one was re-pinned).
- * The pre-push hook's identity area runs it first (scripts/hooks/local-tests.txt, scripts/identity-slice-coverage).
+ * The pre-push hook's identity area runs it first (scripts/hooks/local-tests.txt, scripts/identity-slice-coverage), on
+ * demand since 2026-12-03 (PREPUSH_AFTER_LANDING=identity): after landing, Main's IdentitySliceCasesSpec holds each case.
  */
 object IdentitySliceCoverage {
 

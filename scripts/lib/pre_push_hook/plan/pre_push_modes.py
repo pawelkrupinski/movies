@@ -74,6 +74,7 @@ class Checkout:
             identity_tests=bool(re.search(r"(?m)^identity[ \t]+(sbt|sh|first)[ \t]", local_tests)),
             corpus_in_basic=planning.is_corpus_in_basic(self.table("../../build.sbt"), local_tests),
             heavy_rows=self.env.get("PREPUSH_HEAVY_ROWS") == "1",
+            asked=planning.asked_for(self.env.get("PREPUSH_AFTER_LANDING", "")),
             first_line=self.first_line, exports_metrics=self.says_metrics)
 
     def worker_rows(self) -> List[Tuple[str, str]]:

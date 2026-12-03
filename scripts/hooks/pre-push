@@ -7,7 +7,18 @@
 # About one CI failure in nine over four weeks (2026-08-27 → 09-24) was a lint or a generated
 # artefact: nothing a ten-minute pipeline needed to discover. Each check below runs only when the
 # push touches the paths it guards, so a typical push costs a few seconds and a Scala push well
-# under a minute on a warm build:
+# under a minute on a warm build.
+#
+# AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches
+# per 100 changes, each also a Main or Identity takes red, 0 silent escapes; 0 catches for `drift` and `identitydrift`):
+# `identity`, `itrest`, `itidentity`, `eslint`, `snapshot`, `driftguards`, `actionlint`, `drift` and `identitydrift`
+# below are NEVER SELECTED -- not for a push, a landing dry run (--range, --checks-only) or the landing check -- unless
+# PREPUSH_AFTER_LANDING="<checks>" (or `all`) asks for them by name (pre_push_plan.AFTER_LANDING). Main's rows run each
+# after landing, as gate rows: test (worker-identity / worker-identity-2 / heavy1 / heavy2 / rest), integration-test
+# (rest / identity), e2e (corpus)'s ESLint, test (heavy1)'s snapshot stamp, roster drift and actionlint, commit rules,
+# Identity takes' takes-drift rows. scripts/land-precheck asks for `driftguards` and `actionlint` (seconds a change),
+# so a commit message the commit rules would refuse is still mended before the queue. As the page area and e2e (rest)
+# before them (2026-11-17, "B1"). The checks:
 #
 #   `eslint`      web/src/main/assets/js/**, web/src/page/resources/**/*.js, eslint.config.js, eslint-rules/** (the repo's own rules), package*.json + page-tests-playwright/tests/*.ts + lint-flake-patterns*.mjs (the page-spec flake lint)
 #   `jsquality`   THE JS/TS QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to the production JS/TS
@@ -142,7 +153,8 @@
 #                 landing checks, at a p90 of 20 min)
 #   `itrest` `itidentity` `e2ecorpus`  THE HEAVY ROWS, in the landing check only (PREPUSH_HEAVY_ROWS=1, precommit-check.yml's
 #                 `check (rest)` job, after its sbt check): Main's `integration-test (rest)` and `(identity)` (`IT_ROW=<row> sbt itAll`,
-#                 against the job's throwaway MongoDB, $PREPUSH_HEAVY_MONGODB_URI: theirs alone) and, with the identity row, `e2e (corpus)`
+#                 against a throwaway MongoDB, $PREPUSH_HEAVY_MONGODB_URI: theirs alone; AFTER LANDING since 2026-12-03, above:
+#                 the landing check starts no MongoDB for them any more) and, with the identity row, `e2e (corpus)`
 #                 (`sbt e2eCorpus`), selected by the paths each row can move (pre_push_plan.heavy_rows). 8 of Main's 14
 #                 code reds in the five days to 2026-10-30 were in rows nothing ran before main (ci-failures-2026-10-30
 #                 §2.1). Never on the laptop: off CI the variable is unset and none is selected. `e2e (rest)` is no longer
@@ -152,7 +164,7 @@
 #                 IntegrationTest compiles, FilmScheduleEndToEnd + ReadModelSnapshot, the worker's DocCommentPlacement,
 #                 RegisteredCollectionLists and deploy specs) ride the `sbt` check's one sbt run, whenever it runs --
 #                 the basic tests before every merge (once the merge queue's pre-check list)
-#   `identity`    local-tests.txt's `identity` lines, on a change to the identity paths (pre_push_paths.IDENTITY) or to what the
+#   `identity`    (AFTER LANDING since 2026-12-03, above) local-tests.txt's `identity` lines, on a change to the identity paths (pre_push_paths.IDENTITY) or to what the
 #                 identity specs read by class alone, common's production code and the testkit (is_identity_reach_path): the identity
 #                 specs that run in under 15 min on the laptop (measured there); convergence and the takes measure
 #                 are main's CI's. FIRST, its `first` line: SLICE ANSWER COVERAGE (scripts/identity-slice-coverage,

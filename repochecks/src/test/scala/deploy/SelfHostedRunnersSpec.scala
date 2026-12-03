@@ -93,25 +93,13 @@ class SelfHostedRunnersSpec extends AnyFlatSpec with Matchers {
   private def landing(ref: String, vars: Map[String, String] = SelfHosted): Map[String, String] =
     labels("precommit-check.yml", ctx(ref, vars).copy(runId = RunId))
 
-  /** The identity shards' job: on GitHub's hosted runners whatever MOVIES_CI_RUNNERS says (the owner, 2026-11-21). */
-  private val Identity = "check-identity"
-
-  "a landing check" should "run the rest on ci-runner's movies-check slots, pinned to its run, its plan on the light lane" in {
+  "a landing check" should "run its one job on ci-runner's movies-check slots, pinned to its run" in {
     // OLDEST FIRST (2026-11-17, runner_scheduling PIN_PREFIX): the run's pin lets the scheduler start a runner that
-    // can take this run's jobs alone, for the oldest queued one; the plan job, on the light lane, is not pinned
+    // can take this run's jobs alone, for the oldest queued one. No plan job and no identity shards (on GitHub's hosted
+    // runners since 2026-11-21): the identity area runs after landing, on Main (the owner, 2026-12-03)
     val check = landing("refs/heads/check/x")
-    check.keySet shouldBe Set("plan", "check", Identity)
-    check("plan") shouldBe "movies"
+    check.keySet shouldBe Set("check")
     check("check") shouldBe s"movies-check,movies-run-$RunId"
-  }
-
-  it should "run the identity shards on GitHub's hosted runners, ci-runner on or off (the owner, 2026-11-21)" in {
-    // ci-runner's check CPU (~3 check containers) was the landing's binding constraint: the shards queued p50 9.6 / p90
-    // 28 min for ~10 min of work; hosted, they take none of its check slots. A plain label, no expression: nothing a
-    // run's variables or its plan's outputs say can put them back on ci-runner
-    runsOn("precommit-check.yml")(Identity) shouldBe "ubuntu-26.04"
-    for (ref <- Seq("refs/heads/check/x", "refs/heads/check/red-x"); vars <- Seq(SelfHosted, Map.empty[String, String]))
-      withClue(s"$ref, $vars: ")(landing(ref, vars)(Identity) shouldBe "ubuntu-26.04")
   }
 
   it should "run a gate-red fix's on the red-fix check lane, served first (runner_scheduling CHECK_LANES, 2026-11-17)" in {

@@ -25,22 +25,35 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     }
     names should not be empty
     names.filterNot(n => globs.exists(matches(_, n))) shouldBe empty
-    // an expanded matrix name is one too
-    Seq("check (identity 1/4)").filterNot(n => globs.exists(matches(_, n))) shouldBe empty
   }
 
-  "the landing check" should "run identity in jobs of its own, each with a cap of its own" in {
-    Map("check" -> "rest", "check-identity" -> "identity").foreach { case (job, share) =>
-      jobs(job) should include(s"SHARE: $share")
-      jobs(job) should include("""scripts/ci/precommit-share.sh env "$SHARE" >> "$GITHUB_ENV"""")
-      jobs(job) should include("timeout --kill-after=60 80m ")
-      jobs(job) should include("""scripts/hooks/pre-push "$PREPUSH_MODE" "$PREPUSH_RANGE"""")
-    }
-    val share = RepoFile.read("scripts/ci/precommit_share.py") // precommit-share.sh is a thin exec of it
-    // identity is another job's only for a change's own checks (--checks-only): the fast-only and verify-only sets
-    // carry no identity area, and verify-only's identity unit tests ride the rest's sbt
-    share should include("""elsewhere = "identity" if mode == CHECKS_ONLY else """"")
-    share should include(""""PREPUSH_LIST": "1"""")
+  /** The owner, 2026-12-03 (agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per 100 changes, each a
+   *  Main red at worst, 0 silent escapes; 0 for the roster drift and the identity drift check): the identity area, the
+   *  integration rows (itrest, itidentity), ESLint, the snapshot stamp, the roster drift, the drift guards and actionlint
+   *  run after landing, on Main's rows, never in the landing check -- no identity shards, no plan to create them, no
+   *  MongoDB for the integration rows. Each has its Main row, and THE GATE reads it (.github/gating-checks.tsv). */
+  "the landing check" should "leave the identity area, the integration rows and the cheap lints to Main, after landing" in {
+    jobs.keySet shouldBe Set("check")
+    val rest = jobs("check")
+    rest should not include "start-mongo-replset"
+    rest should not include "PREPUSH_HEAVY_MONGODB_URI"
+    rest should include("scripts/ci/commit-rules-ci.sh --base \"$(git merge-base HEAD origin/main)\" --rules allowlists")
+    val plan = RepoFile.read("scripts/lib/pre_push_hook/plan/pre_push_plan.py")
+    plan should include("""AFTER_LANDING = ("identity", "itrest", "itidentity", "eslint", "snapshot", "driftguards", "actionlint", "drift",""")
+    plan should include(""""identitydrift")""")
+    RepoFile.read("scripts/land_precheck.py") should include("""AFTER_LANDING = "driftguards actionlint"""")
+    val gate = RepoFile.read(".github/gating-checks.tsv")
+    Seq("test (worker-identity)", "test (worker-identity-2)", "test (heavy1)", "test (heavy2)", "test (rest)",
+        "integration-test (identity)", "integration-test (rest)", "e2e (corpus)", "commit rules")
+      .foreach(row => gate should include(s"main.yml\t$row\t"))
+    gate should include("identity-takes.yml\ttakes-drift-1 (poland)\t")
+    val ci = RepoFile.jobs(RepoFile.read(".github/workflows/ci.yml"))
+    ci("test") should include("scripts/read-model-snapshot-inputs.sh check HEAD")
+    ci("test") should include("scripts/ci/generated-artefacts-drift.sh")
+    ci("test") should include("actionlint")
+    ci("e2e") should include("run: npm run lint")
+    ci("integration-test") should include("run: sbt itAll")
+    ci("commit-rules") should include("run: scripts/ci/commit-rules-ci.sh")
   }
 
   /** The owner, 2026-11-21 ("(5)"): identity-slice's old-ref compile caught 1 change in 27 landing checks, at a p90 of
@@ -48,7 +61,6 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
    *  before: no landing-check job, no hook check, no land-precheck rule. */
   "the landing check" should "leave identity-slice's old-ref compile to Main, after landing" in {
     jobs.keySet should not contain "check-oldrefs"
-    jobs("plan") should not include "outputs.oldrefs"
     RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_registry.py") should not include "\"oldrefs\""
     RepoFile.read("scripts/land-precheck") should not include " oldrefs\""
     RepoFile.jobs(RepoFile.read(".github/workflows/main.yml"))("old-ref-compile") should include(
@@ -62,8 +74,6 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
    *  runs both, and THE GATE reads their rows (.github/gating-checks.tsv). */
   "the landing check" should "leave the page tests and e2e (rest) to Main, after landing" in {
     jobs.keySet should not contain "check-page"
-    jobs("plan") should not include "outputs.page"
-    jobs("check") should include("grep -qxE 'itrest|itidentity'")
     RepoFile.read("scripts/ci/precommit_share.py") should include("""SHARES = ("rest", "identity", "plan")""")
     RepoFile.read("scripts/hooks/local-tests.txt").linesIterator.filter(_.startsWith("page ")).toSeq shouldBe empty
     // every check is Python's since the hook's stage 6: no `page` or `e2e` check registered, none planned
@@ -78,48 +88,22 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     ci should include("cmd: e2eRest")
   }
 
-  /** A job sets up sbt, Node and the tools only when the hook would run a check of its share there (the hook's own
-   *  selection, PREPUSH_LIST=1: precommit-share.sh); its hook step always runs, so a selection the cheap step missed
-   *  fails there rather than going unchecked. The jobs the plan does not name (identity) are skipped. */
-  "every check job" should "set up only for a share with checks, its hook step never skipped" in {
-    Seq("check", "check-identity").foreach { job =>
-      RepoFile.step(jobs(job), "The pre-push hook's checks of the change") should not include "if:"
-      jobs(job) should include("if: steps.share.outputs.checks != ''")
-    }
-    jobs("check-identity") should include("if: ${{ needs.plan.outputs.identity == 'true' }}")
-  }
-
-  /** The identity module's tests ran after the sbt check in the rest's job: 292 s then 585 s, a 15.9-minute job (run
-   *  41276112019; docs/investigations/2026-11-01-twenty-runners.md), then in one job of their own (~12.5 min), then three
-   *  shards, then two (2026-11-17: an identity landing ran 7 check jobs on ci-runner's ~4 check slots, in waves). FOUR
-   *  since 2026-11-21 (the owner's "(3)"): two shards ran ~13 min each over ~5,500 tests, the landing's longest job; a
-   *  quarter runs ~6.5 min, and the identity landings are 41% of all (2026-11-19..21). Created only for a
-   *  change the plan gives an identity check, each a quarter of the selected specs (scripts/ci/shard_tests.py). */
-  "the identity check" should "run in four shards beside the rest, only when the plan names it" in {
-    val identity = jobs("check-identity")
-    identity should include("needs: [ plan ]")
-    identity should include("if: ${{ needs.plan.outputs.identity == 'true' }}")
-    identity should include("shard: [1, 2, 3, 4]")
-    identity should include("PREPUSH_IDENTITY_SHARD: ${{ matrix.shard }}/4")
-    identity should include("name: check (identity ${{ matrix.shard }}/4)")
-    RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_area.py") should include(""""scripts/ci/shard_tests.py", "--shard", shard""")
+  /** The job sets up sbt, Node and the tools only when the hook would run a check there (the hook's own selection,
+   *  PREPUSH_LIST=1: precommit-share.sh); its hook step always runs, so a selection the cheap step missed fails there
+   *  rather than going unchecked. */
+  "the check job" should "set up only for a share with checks, its hook step never skipped" in {
+    RepoFile.step(jobs("check"), "The pre-push hook's checks of the change") should not include "if:"
+    jobs("check") should include("if: steps.share.outputs.checks != ''")
   }
 
   /** 8 of Main's 14 code reds in the five days to 2026-10-30 were in integration-test or e2e rows nothing ran before the
-   *  push (ci-failures-2026-10-30 §2.1): the landing check runs the ones the change can move, as Main runs them -- in the
-   *  rest's job since 2026-11-18. A job of their own was created only after the plan and then waited for a slot (one
-   *  run's `heavy rows` queued 10:09-10:45Z, p50 ~11 min over 2026-11-17); behind the rest's sbt check they also share
-   *  its compile. Their MongoDB is named to them alone: the basic set's e2e specs run with none, as Main's do. */
-  "the landing check" should "run every heavy row the change can move in the rest's job, with no slot of its own" in {
+   *  push (ci-failures-2026-10-30 §2.1): the landing check ran the ones the change can move, as Main runs them -- in the
+   *  rest's job since 2026-11-18. The integration rows run after landing since 2026-12-03 (above): the one left is
+   *  e2e (corpus), which needs no MongoDB, as Main's e2e rows run with none. */
+  "the landing check" should "run the heavy row the change can move in the rest's job, with no slot of its own" in {
     jobs.keySet should not contain "heavy"
-    jobs("plan") should not include "heavy="
-    val rest = jobs("check")
     RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", elsewhere)]""")
-    rest should include("scripts/ci/start-mongo-replset.sh")
-    rest should include("|| 'ubuntu-22.04' }}")
-    rest should include("PREPUSH_HEAVY_MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true")
-    rest.linesIterator.map(_.trim).filter(_.startsWith("MONGODB_URI:")).toSeq shouldBe empty
-    RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_heavy.py") should include("""return split_value(c, "PREPUSH_HEAVY_MONGODB_URI") or c.repo.env.get("MONGODB_URI", "")""")
+    jobs("check").linesIterator.map(_.trim).filter(_.startsWith("MONGODB_URI:")).toSeq shouldBe empty
   }
 
   "the heavy rows" should "run Main's own commands" in {

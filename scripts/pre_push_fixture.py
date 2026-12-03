@@ -18,6 +18,9 @@ from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 ROOT = cli_harness.ROOT
 HOOK = "scripts/hooks/pre-push"
+# The checks that run after landing, on Main (the owner, 2026-12-03: pre_push_plan.AFTER_LANDING), asked for by name in
+# every case, which holds their selection; AfterLandingTest unsets it (None) to hold the default: none selected.
+ASK_ALL = {"PREPUSH_AFTER_LANDING": "all"}
 # What the hook runs from its own tree, copied into every scratch checkout (globs from the repository root)
 COPIED = ["scripts/hooks/*", "scripts/hooks-path.sh", "scripts/stall-watch", "scripts/stall_watch.py", "scripts/lib/**/*.py",
           "scripts/pre_push.py", "scripts/identity-tools", "scripts/identity_tools*.py"]
@@ -179,8 +182,8 @@ class PlanCase(cli_harness.ToolCase):
 
     def hook(self, *args: str, stdin: Optional[str] = None, env: Optional[Mapping[str, Optional[str]]] = None
              ) -> cli_harness.Done:
-        return self.run_tool(*args, env=env, cwd=self.checkout, stdin=stdin if stdin is not None else "",
-                             tool=f"{self.checkout}/{HOOK}")
+        return self.run_tool(*args, env={**ASK_ALL, **(env or {})}, cwd=self.checkout,
+                             stdin=stdin if stdin is not None else "", tool=f"{self.checkout}/{HOOK}")
 
     def plan(self, mode: str, paths: Sequence[str], env: Optional[Mapping[str, Optional[str]]] = None,
              *extra: str) -> List[str]:
@@ -209,7 +212,7 @@ class PushCase(cli_harness.ToolCase):
     def hook(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None, stdin: Optional[str] = None,
              bound: float = cli_harness.HANG_BOUND) -> cli_harness.Done:
         full: Dict[str, Optional[str]] = {"PREPUSH_NO_REUSE": "1", "PREPUSH_GATE_RETRY_SECONDS": "0",
-                                          "HOME": self.path("home")}
+                                          "HOME": self.path("home"), **ASK_ALL}
         full.update(env or {})
         return self.run_tool(*args, env=full, cwd=self.checkout, stdin=stdin,
                              tool=f"{self.checkout}/{HOOK}", bound=bound)

@@ -60,6 +60,14 @@ class ListTest(PushCase):
         head = self.change("a fix\n\nFixes-Red: 123", {"docs/a.md": "x"})
         self.assertEqual(["driftguards"], self.listed("--checks-only", f"{self.base}..{head}"))
 
+    def test_a_landing_dry_run_runs_no_identity_area_and_no_integration_rows(self):
+        # the owner, 2026-12-03: they run after landing, on Main's worker-identity and integration-test rows
+        head = self.change("an identity fix\n\nFixes-Red: 123", {"identity/src/main/scala/A.scala": "x"})
+        default = {"PREPUSH_AFTER_LANDING": None, "PREPUSH_HEAVY_ROWS": "1"}
+        self.assertEqual(["nosync", "sbt"], self.listed("--checks-only", f"{self.base}..{head}", env=default))
+        self.assertEqual(["nosync", "sbt"], self.listed("--range", f"{self.base}..{head}",
+                                                        env={**default, "PREPUSH_SKIP": "redgate"}))
+
     def test_a_pure_move_claim_drops_the_identity_area(self):
         head = self.change("a move\n\nPure-Move: verified", {"identity/src/main/scala/A.scala": "x"})
         done = self.hook("--checks-only", f"{self.base}..{head}", env={"PREPUSH_LIST": "1"})

@@ -14,6 +14,7 @@ from processes import machine
 from pre_push_hook import pre_push_checks as running
 from pre_push_hook import pre_push_gate as gating
 from pre_push_hook.plan import pre_push_modes as modes
+from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
 from pre_push_hook import pre_push_reuse as reuse
 from pre_push_hook import pre_push_tree as where
@@ -208,9 +209,11 @@ class Run:
         if self.push.fast_only:
             self.checks = pushed.fast_select(self.repo, self.plan, self.checks, self.paths, self.head)
         self.verify_extras()
-        self.checks = pushed.with_trailer_checks(self.repo, self.push.ranges, self.checks)
+        asked = planning.asked_for(self.env.get("PREPUSH_AFTER_LANDING", ""))
+        # the checks a message brings (a Fixes-Red's drift guards and drift rows) run after landing too, unless asked for
+        self.checks = planning.before_landing(pushed.with_trailer_checks(self.repo, self.push.ranges, self.checks), asked)
         self.checks = pushed.without_moved_areas(self.repo, self.say, self.plan, self.push.ranges, self.checks)
-        self.drift_check()
+        self.drift_check(asked)
         self.checks = pushed.split(self.say, self.env, self.checks)
 
     def verify_extras(self) -> None:
@@ -235,7 +238,11 @@ class Run:
     def reader_globs(self, runner: str) -> List[str]:
         return machine.output([runner, "--reads"], cwd=self.repo.cwd, env=self.env)[1].split("\n")
 
-    def drift_check(self) -> None:
+    def drift_check(self, asked: "set[str]") -> None:
+        """The drift rows a Fixes-Red or a check's birth claims (`identitydrift`): after landing, on Main's Identity takes
+        rows (the owner, 2026-12-03), so judged here only when asked for."""
+        if "identitydrift" not in asked:
+            return
         claims = pushed.drift_claims(self.repo, self.say, self.files.is_file, self.push, self.drift)
         if claims is None:
             raise Ended(1)

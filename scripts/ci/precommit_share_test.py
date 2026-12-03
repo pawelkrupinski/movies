@@ -52,7 +52,8 @@ class PrecommitShareTest(cli_harness.ToolCase):
 
     def share(self, what: str, share: str, ref: Optional[str] = "check/x") -> cli_harness.Done:
         return self.run_tool(what, share, cwd=self.checkout, env={
-            "GITHUB_REF_NAME": ref, "PREPUSH_ONLY": None, "PREPUSH_ELSEWHERE": None, "PREPUSH_HEAVY_ROWS": None})
+            "GITHUB_REF_NAME": ref, "PREPUSH_ONLY": None, "PREPUSH_ELSEWHERE": None, "PREPUSH_HEAVY_ROWS": None,
+            "PREPUSH_AFTER_LANDING": None})
 
     def checks(self, share: str, ref: str = "check/x") -> str:
         done = self.share("checks", share, ref)
@@ -67,11 +68,12 @@ class PrecommitShareTest(cli_harness.ToolCase):
     def merge_base(self) -> str:
         return self.git(self.checkout, "merge-base", "HEAD", "origin/main")
 
-    def test_an_identity_change_leaves_identity_to_its_own_jobs(self) -> None:
+    def test_an_identity_change_runs_neither_the_area_nor_the_integration_rows(self) -> None:
+        # the owner, 2026-12-03: the identity area, itrest, itidentity and the drift guards run after landing, on Main
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("driftguards nosync sbt itrest itidentity", self.checks("rest"))
-        self.assertEqual("identity", self.checks("identity"))
-        self.assertEqual("driftguards nosync sbt identity", self.checks("plan"))
+        self.assertEqual("nosync sbt", self.checks("rest"))
+        self.assertEqual("", self.checks("identity"))
+        self.assertEqual("nosync sbt", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
                          "PREPUSH_ELSEWHERE=identity", self.env_of("rest"))
         self.assertTrue(self.env_of("identity").endswith("PREPUSH_ONLY=identity"))
@@ -95,12 +97,12 @@ class PrecommitShareTest(cli_harness.ToolCase):
         self.change("identity/src/main/scala/services/identity/Other.scala")
         areas = f"check/verifyareas-{full}-x"
         self.assertEqual(self.checks("rest", f"check/verify-{full}-x"), self.checks("rest", areas))
-        self.assertEqual("identity", self.checks("identity", areas))
-        self.assertIn("identity", self.checks("plan", areas).split(" "))
+        self.assertEqual("", self.checks("identity", areas))  # the area runs after landing (2026-12-03)
+        self.assertNotIn("identity", self.checks("plan", areas).split(" "))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={full}..HEAD PREPUSH_ONLY=identity",
                          self.env_of("identity", areas))
         self.assertEqual(self.env_of("rest", f"check/verify-{full}-x"), self.env_of("rest", areas))
-        self.assertEqual("identity", self.checks("identity", f"check/red-verifyareas-{full}-x"))
+        self.assertEqual("", self.checks("identity", f"check/red-verifyareas-{full}-x"))
 
     def test_a_branch_naming_no_commit_fails(self) -> None:
         self.change("docs/notes.md")
@@ -110,7 +112,7 @@ class PrecommitShareTest(cli_harness.ToolCase):
 
     def test_a_page_change_has_no_share_of_its_own(self) -> None:
         self.change("web/src/main/twirl/views/x.scala.html")
-        self.assertEqual("jsquality configquality sbt itrest|", f"{self.checks('rest')}|{self.checks('identity')}")
+        self.assertEqual("jsquality configquality sbt|", f"{self.checks('rest')}|{self.checks('identity')}")
 
     def test_a_docs_change_has_no_identity_or_heavy_share(self) -> None:
         self.change("docs/notes.md")

@@ -27,10 +27,16 @@ CI is the safety net, not the test plan: land once the layers are green locally,
 **The page layers and e2e run after landing, on Main** (the owner, 2026-11-17, "B1": in a week of landing checks the
 page area failed 0 of 14, ~23 min each, and `e2e (rest)` 0 of 95). **So do identity-slice's old-ref compile and the
 identity area's slowest specs** (the owner, 2026-11-21: FamilyIndexCompleteness, the IdentityDriftSlices, FamilyConvergenceSlices,
-the ReadSetClosure parts; `local-tests.txt` lists them). Neither the pre-push hook nor the landing check runs
-them, and landing does not require them; Main's `page-tests-*`, `e2e (*)`, worker and `identity-slice old-ref compile`
-rows are gate rows, so a failure there is a normal gate red with a fixer. Before landing the identity area runs in four
-shards, and the landing check's `itidentity` row (the hard-cluster convergence) runs for worker code too. When you change UI, still run the page layer you touched locally as cheap insurance
+the ReadSetClosure parts; `local-tests.txt` lists them). **And, since 2026-12-03, the whole identity area, the integration
+rows, ESLint, the snapshot stamp, the roster drift, the drift guards, actionlint and the identity drift check** (the owner,
+from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per 100 changes, each also a Main red, 0 silent
+escapes; 0 for the last two; `pre_push_plan.AFTER_LANDING`): Main's `test (worker-identity*|heavy*|rest)`,
+`integration-test (*)`, `e2e (corpus)` (`npm run lint`), `test (heavy1)` (snapshot, roster drift, actionlint),
+`commit rules` and Identity takes' `takes-drift` rows run them. Neither the pre-push hook nor the landing check runs
+them, and landing does not require them; Main's `page-tests-*`, `e2e (*)`, worker, `integration-test (*)`, `commit rules`
+and `identity-slice old-ref compile` rows are gate rows, so a failure there is a normal gate red with a fixer. On demand:
+`PREPUSH_AFTER_LANDING="identity eslint ..."` (or `all`) asks the hook for them by name; `scripts/land-precheck` asks for
+the drift guards and actionlint, seconds a change. An identity change still owes its what-if (a lane rule, below). When you change UI, still run the page layer you touched locally as cheap insurance
 (`scripts/page-tests-local`, `web/PageTest/test`) -- and the commit gate's fail-before/pass-after test for a visible
 change is still a PageTest or Playwright test you run yourself.
 
@@ -146,7 +152,7 @@ Many agents work this repository at once (mechanics and tools: `agent-ops` skill
   branch (`identity-investigation` skill); and `scripts/mobile-ship.sh` pushes only the release commit it cut in its
   own detached worktree.
 - **Landing:** all relevant layers green → `~/bin/agentctl land` from your own worktree (it rebases; the hook runs
-  the basic tests and the touched area's tests locally; no pre-merge CI) → remove the worktree and delete your own
+  the basic tests; no pre-merge CI) → remove the worktree and delete your own
   merged branch with `git branch -d` (refuses an unmerged branch; never `-D`).
 - **Subagents** land with `agentctl land` in the background and act on its watch verdict (`WATCH RED` → fix forward);
   they never wait on a branch CI run.
@@ -173,9 +179,10 @@ narrowed layers, keep working while queued) instead of re-deriving it from the s
 green branch); if some specific area (browser / page, identity) is touched, run tests specific to that locally (unless
 it takes longer than 15 mins), then merge to main and test everything there". So every change — identity included —
 lands with `agentctl land`: the pre-push hook runs the basic tests (path-selected lints, generated artefacts, every
-test config compiled, the snapshot and deploy specs) and, when the push touches an AREA, that area's local tests
-(`scripts/hooks/local-tests.txt`: `identity`, under 15 min warm -- the `page` area moved to Main on 2026-11-17, above; the identity set narrowed to the specs and
-countries the change can reach, `scripts/ci/identity_impact.py`, proved by `scripts/identity-impact-check`). Merge on green means MAIN green: the
+test config compiled, the snapshot and deploy specs). The AREA tests ran there too, until each moved to Main, after
+landing (above): the `page` area on 2026-11-17, the `identity` area (`scripts/hooks/local-tests.txt`'s `identity` lines,
+narrowed to the specs and countries the change can reach, `scripts/ci/identity_impact.py`) on 2026-12-03 -- still run
+on demand with `PREPUSH_AFTER_LANDING=identity`. Merge on green means MAIN green: the
 red gate below; while main is red, a production change waits on the one local `waiting` branch (`land` prints
 `WAITING <sha>`, keeps running, and lands it with the others in one push once main is green). Nothing waits for a branch CI run; `scripts/identity-landing-check` and `identity-measure` are optional
 tools for your own confidence, not merge requirements. The merge queue (`agentctl queue`) is retired.
@@ -183,8 +190,8 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 
 1. `eval "$(~/bin/agentctl env --print)"`: puts sbt and java on PATH. A locked vault prints the `! secrets unlock` line for the user.
 2. Work and commit in your own worktree.
-3. `~/bin/agentctl land` (Bash `run_in_background=true` when an area's tests will run): waits for the repository's
-   landing lock, fetches, rebases, runs the pre-push hook as a dry run (basic + area tests), pushes, verifies. Ends
+3. `~/bin/agentctl land` (Bash `run_in_background=true`): waits for the repository's
+   landing lock, fetches, rebases, runs the pre-push hook as a dry run (the basic tests), pushes, verifies. Ends
    `LANDED <sha>` or `NOT LANDED: <why>`.
 4. `~/bin/agentctl wait run <id> [--until landable]`: run it in the background, then end your turn. It prints only the verdict.
 5. `~/bin/agentctl ci-why`: when main is red or the gate refused. It shows the failed jobs, infra vs test, and how to clear it.
@@ -733,7 +740,8 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   the drift HARNESS (IdentityDrift, IdentityLiveDrift, TakeFlips, identity-drift-check.sh) carries, in the same commit,
   a capture-replay case proving the replay behaves as the worker does (IdentityDriftSpec, CorrectionFlipReplaySpec,
   TakeFlipsSpec, the check's own test), or `Drift-Harness-Refactor: <why>` for a pure refactor. Both enforced by
-  pre-push's `driftguards` (`scripts/ci/commit_rules.py`); details: `docs/design/identity-no-drift.md`, "Fixing a drift
+  the `driftguards` rules (`scripts/ci/commit_rules.py`: `scripts/land-precheck` before the queue, Main's `commit rules`
+  row after landing); details: `docs/design/identity-no-drift.md`, "Fixing a drift
   or flip red".
 - Read `docs/identity-experiments.md` and the entries in `docs/identity-experiments/` before a resolver change; add an
   entry FILE (`<YYYY-MM-DD>-<slug>.md`) for every experiment you drop or park, its code kept as an `experiment/<name>`

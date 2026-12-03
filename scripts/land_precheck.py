@@ -11,7 +11,9 @@ Four steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
           driftguards (Fixes-Red / Drift-Slice / Drift-Harness-Refactor / Identity-Design), newchecks, judgements,
-          the shellcheck and actionlint checks (the old refs compile after landing, on Main, since 2026-11-21);
+          the shellcheck and actionlint checks (the old refs compile after landing, on Main, since 2026-11-21); the
+          drift guards and actionlint left the landing check for Main on 2026-12-03 and are asked for here by name
+          (PREPUSH_AFTER_LANDING): seconds a change;
           the stranded-trailer rule runs too. Not the red gate: a red main makes a change WAIT, not fail.
   ratchets the sbt ratchets that need no test run, when the paths select them (production Scala): the coupling report,
           the effect sites and the quality report over the classes the kept server holds, and their ratchets
@@ -51,6 +53,9 @@ import tool_process  # noqa: E402
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
 RULE_CHECKS = "allowlists driftguards newchecks judgements shellcheck actionlint"
+# the two of them that run after landing, on Main (the owner, 2026-12-03; pre_push_plan.AFTER_LANDING), asked for here:
+# seconds a change, and a commit message Main's commit rules would refuse cannot be mended on main, only answered later
+AFTER_LANDING = "driftguards actionlint"
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 DETAIL_LINES = 40
@@ -198,7 +203,7 @@ class Precheck:
     def rules(self, base_sha: str, head_sha: str) -> None:
         """The hook's own checks, alone."""
         since = machine.monotonic()
-        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": RULE_CHECKS}
+        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": RULE_CHECKS, "PREPUSH_AFTER_LANDING": AFTER_LANDING}
         code, text = self.logged("rules", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
                                  self.bound("PRECHECK_RULES_SECONDS", "300"))
         self.report("rules", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,

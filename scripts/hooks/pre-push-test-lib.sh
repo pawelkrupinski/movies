@@ -17,6 +17,9 @@ unset PREPUSH_ONLY PREPUSH_ELSEWHERE PREPUSH_HEAVY_ROWS
 # next case instead of its checks. Reuse is off here, and on only in its own cases, with a cache of their own.
 export PREPUSH_NO_REUSE=1
 unset PREPUSH_REUSE_DIR
+# The checks that run after landing, on Main (the owner, 2026-12-03: pre_push_plan.AFTER_LANDING) are asked for by name
+# here, so their cases run them on demand; the default -- none selected -- is held by pre_push_test.py's AfterLandingTest.
+export PREPUSH_AFTER_LANDING=all
 # run by the hook's scripttests check, it inherits the hook's stall marks (stall-watch): its own stalls are no stall of
 # that check
 unset KINOWO_STALL_FILE KINOWO_PROGRESS_FILE

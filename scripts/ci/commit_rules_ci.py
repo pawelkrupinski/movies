@@ -12,9 +12,11 @@ leased push of a new marker: a slower, older run never moves it back). It used t
 forge", which broke three ways in a week: 1,392 commits back after the forge move, a measurement run taken for main's,
 and a red Main holding the range open for every other check.
 
-usage: scripts/ci/commit-rules-ci.sh [--base <commit>]
+usage: scripts/ci/commit-rules-ci.sh [--base <commit>] [--rules <set>[,<set>]]
   --base   the range's start (precommit-check: the merge-base with main); default refs/verified/commit-rules, else
            $BEFORE (the push's own, before the ref's first advance); none of them (a dispatch): nothing to judge, said
+  --rules  the rule sets judged (default both): the landing check judges `allowlists` alone, the drift guards running
+           after landing, on Main (the owner, 2026-12-03), and in scripts/land-precheck
 A run on main ($GITHUB_REF refs/heads/main, a push) whose rules hold advances the ref to HEAD; it failing to is an error
 (exit 2), never a silent stale base. A NEW CHECK GATES ONLY ONCE IT HAS BEEN GREEN: the gating-checks registry is held
 in step with the gate's workflows here too (scripts/ci/gating_checks.py lint).
@@ -24,7 +26,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Mapping, Optional, Sequence
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
@@ -42,16 +44,22 @@ class Usage(Exception):
     pass
 
 
-def base_option(argv: Sequence[str]) -> str:
-    base, rest = "", list(argv)
+def options(argv: Sequence[str]) -> Tuple[str, Tuple[str, ...]]:
+    """(--base's commit or "", the rule sets --rules names or every one)."""
+    found: Dict[str, str] = {}
+    rest = list(argv)
     while rest:
         arg = rest.pop(0)
-        if arg != "--base":
+        if arg not in ("--base", "--rules"):
             raise Usage(f"commit-rules-ci: unknown argument {arg}")
         if not rest or not rest[0]:
-            raise Usage("commit-rules-ci: --base needs a commit")
-        base = rest.pop(0)
-    return base
+            raise Usage(f"commit-rules-ci: {arg} needs a value")
+        found[arg] = rest.pop(0)
+    rules = tuple(found["--rules"].split(",")) if "--rules" in found else RULE_SETS
+    unknown = [r for r in rules if r not in RULE_SETS]
+    if unknown:
+        raise Usage(f"commit-rules-ci: no rule set {unknown[0]} (of {', '.join(RULE_SETS)})")
+    return found.get("--base", ""), rules
 
 
 class CommitRules:
@@ -99,9 +107,9 @@ class CommitRules:
         found = (self.git.out("merge-base", base, "HEAD", quiet=True) or "").strip()
         return found or None
 
-    def rule_sets(self, base: str) -> int:
+    def rule_sets(self, base: str, sets: Sequence[str]) -> int:
         rc = 0
-        for rules in RULE_SETS:
+        for rules in sets:
             r = self.python(os.path.join(HERE, "commit_rules.py"), rules, "--range", f"{base}..HEAD")
             if r == 0:
                 print(f"  {rules}: every commit holds", flush=True)
@@ -131,7 +139,7 @@ class CommitRules:
         sys.stderr.write(done.stderr)
         return 0 if done.code == 0 else 2
 
-    def check(self, named: str) -> int:
+    def check(self, named: str, sets: Sequence[str] = RULE_SETS) -> int:
         base = self.base(named)
         if base is None:
             return 2
@@ -152,7 +160,7 @@ class CommitRules:
         head = (self.git.out("rev-parse", "--short=9", "HEAD") or "").strip()
         count = (self.git.out("rev-list", "--count", f"{base}..HEAD") or "").strip()
         print(f"commit rules over {base[:9]}..{head} ({count} commit(s))", flush=True)
-        rc = self.rule_sets(base)
+        rc = self.rule_sets(base, sets)
         return self.finish(1 if self.gating_checks() else rc)
 
     def finish(self, rc: int) -> int:
@@ -162,11 +170,11 @@ class CommitRules:
 
 def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
     try:
-        named = base_option(argv)
+        named, sets = options(argv)
     except Usage as why:
         print(why, file=sys.stderr)
         return 2
-    return CommitRules(tool_process.SubprocessRunner(), env, files).check(named)
+    return CommitRules(tool_process.SubprocessRunner(), env, files).check(named, sets)
 
 
 if __name__ == "__main__":
