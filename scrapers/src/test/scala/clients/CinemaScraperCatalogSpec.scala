@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 238
+    retired should have size 233
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -442,7 +442,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.sourceUrl.value shouldBe "https://book.ilkleycinema.co.uk/IlkleyCinema.dll/"
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
-    savoyVenues should have size 64
+    savoyVenues should have size 69
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months

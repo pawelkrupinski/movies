@@ -1,0 +1,3737 @@
+<!DOCTYPE html>
+<html lang="en" id="HTMLBooking">
+<head><title>Palace Cinema Felixstowe</title><meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1"/>
+
+<STYLE type="text/css">
+
+@import url('https://fonts.googleapis.com/css?family=Lato');
+
+@font-face {
+  font-family: 'icomoon';
+  src:url('/PalaceCinemaFelixstowe/fonts/icomoon/icomoon.eot?-jueuzf');
+  src:url('/PalaceCinemaFelixstowe/fonts/icomoon/icomoon.eot?#iefix-jueuzf') format('embedded-opentype'),
+    url('/PalaceCinemaFelixstowe/fonts/icomoon/icomoon.woff?-jueuzf') format('woff'),
+    url('/PalaceCinemaFelixstowe/fonts/icomoon/icomoon.ttf?-jueuzf') format('truetype'),
+    url('/PalaceCinemaFelixstowe/fonts/icomoon/icomoon.svg?-jueuzf#icomoon') format('svg');
+  font-weight: normal;
+  font-style: normal;
+}
+
+[class^="icon-"], [class*=" icon-"] {
+  font-family: 'icomoon';
+  speak: none;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+
+  /* Better Font Rendering =========== */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.icon-home:before {
+  content: "\e900";
+}
+
+.icon-pencil:before {
+  content: "\e905";
+}
+
+.icon-images:before {
+  content: "\e90e";
+}
+
+.icon-video-camera:before {
+  content: "\e914";
+}
+
+.icon-ticket:before {
+  content: "\e939";
+}
+
+.icon-cart:before {
+  content: "\e93a";
+}
+
+.icon-credit-card:before {
+  content: "\e93f";
+}
+
+.icon-envelop:before {
+  content: "\e945";
+}
+
+.icon-compass:before {
+  content: "\e949";
+}
+
+.icon-stopwatch:before {
+  content: "\e952";
+}
+
+.icon-calendar:before {
+  content: "\e953";
+}
+
+.icon-user:before {
+  content: "\e971";
+}
+
+.icon-users:before {
+  content: "\e972";
+}
+
+.icon-enlarge:before {
+  content: "\e989";
+}
+
+.icon-shrink:before {
+  content: "\e98a";
+}
+
+.icon-key:before {
+  content: "\e98d";
+}
+
+.icon-lock:before {
+  content: "\e98f";
+}
+
+.icon-unlocked:before {
+  content: "\e990";
+}
+
+.icon-cog:before {
+  content: "\e994";
+}
+
+.icon-gift:before {
+  content: "\e99f";
+}
+
+.icon-glass:before {
+  content: "\e9a0";
+}
+
+.icon-bin:before {
+  content: "\e9ac";
+}
+
+.icon-menu:before {
+  content: "\e9bd";
+}
+
+.icon-plus:before {
+  content: "\ea0a";
+}
+
+.icon-minus:before {
+  content: "\ea0b";
+}
+
+.icon-cross:before {
+  content: "\ea0f";
+}
+
+.icon-checkmark:before {
+  content: "\ea10";
+}
+
+.icon-arrow-right:before {
+  content: "\ea34";
+}
+
+.icon-arrow-left:before {
+  content: "\ea38";
+}
+
+.icon-facebook:before {
+  content: "\ea8c";
+}
+
+.icon-facebook2:before {
+  content: "\ea8d";
+}
+
+.icon-facebook3:before {
+  content: "\ea8e";
+}
+
+.icon-twitter:before {
+  content: "\ea91";
+}
+
+.icon-twitter2:before {
+  content: "\ea92";
+}
+
+.icon-twitter3:before {
+  content: "\ea93";
+}
+
+.icon-youtube:before {
+  content: "\ea97";
+}
+
+.icon-youtube2:before {
+  content: "\ea98";
+}
+
+.icon-youtube3:before {
+  content: "\ea99";
+}
+
+.icon-vimeo:before {
+  content: "\ea9c";
+}
+
+.icon-vimeo2:before {
+  content: "\ea9d";
+}
+
+.icon-vimeo3:before {
+  content: "\ea9e";
+}
+
+.icon-dribbble:before {
+  content: "\eaa6";
+}
+
+.icon-dribbble2:before {
+  content: "\eaa7";
+}
+
+.icon-dribbble3:before {
+  content: "\eaa8";
+}
+
+/* ! normalize.css v1.0.0 | MIT License | git.io/normalize */
+
+/* ==========================================================================
+HTML5 display definitions
+========================================================================== */
+
+/* * Corrects `block` display not defined in IE 6/7/8/9 and Firefox 3. */
+
+article, aside, details, figcaption, figure, footer, header, hgroup, nav, section, summary { display: block; }
+/* * Corrects `inline-block` display not defined in IE 6/7/8/9 and Firefox 3. */
+audio, canvas, video { display: inline-block; *display: inline; *zoom: 1; }
+/* * Prevents modern browsers from displaying `audio` without controls.
+* Remove excess height in iOS 5 devices. */
+audio:not([controls]) { display: none; height: 0; }
+/* * Addresses styling for `hidden` attribute not present in IE 7/8/9, Firefox 3, * and Safari 4.
+* Known issue:no IE 6 support. */
+[hidden] { display: none; }
+/* ==========================================================================
+Base
+========================================================================== */
+/* * 1. Corrects text resizing oddly in IE 6/7 when body `font-size` is set using
+*    `em` units.
+* 2. Prevents iOS text size adjust after orientation change, without disabling
+*    user zoom. */
+
+html { font-size: 100%; /* 1 */
+  -webkit-text-size-adjust: 100%; /* 2 */
+-ms-text-size-adjust: 100%; /* 2 */ }
+html, html a { -webkit-font-smoothing: antialiased; text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.004); }
+/* * Addresses `font-family` inconsistency between `textarea` and other form
+* elements. */
+html, button, input, select, textarea { font-family: 'Varela Round', sans-serif; }
+/* * Addresses margins handled incorrectly in IE 6/7. */
+body { margin: 0; font-family: 'Varela Round', sans-serif; background: #FFF; }
+/* ==========================================================================
+Links
+========================================================================== */
+/* * Addresses `outline` inconsistency between Chrome and other browsers. */
+
+a:focus { outline: thin dotted; }
+/* * Improves readability when focused and also mouse hovered in all browsers. */
+a:active, a:hover { outline: 0; }
+/* ==========================================================================
+Typography
+========================================================================== */
+/* * Addresses font sizes and margins set differently in IE 6/7.
+* Addresses font sizes within `section` and `article` in Firefox 4+, Safari 5, * and Chrome. */
+main {background: #FFF;}
+main h1 { font-size: 2em; margin: 0.67em 0; color: #353535; }
+main h2 { font-size: 1.5em; margin: 0.83em 0; }
+main h3 { font-size: 1.17em; margin: 1em 0; }
+main h4 { font-size: 1em; margin: 1.33em 0; }
+main h5 { font-size: 0.83em; margin: 1.67em 0; }
+main h6 { font-size: 0.75em; margin: 2.33em 0; }
+/* * Addresses styling not present in IE 7/8/9, Safari 5, and Chrome. */
+main abbr[title] { border-bottom: 1px dotted; }
+/* * Addresses style set to `bolder` in Firefox 3+, Safari 4/5, and Chrome. */
+main b, strong { font-weight: bold; }
+main blockquote { margin: 1em 40px; }
+/* * Addresses styling not present in Safari 5 and Chrome. */
+main dfn { font-style: italic; }
+/* * Addresses styling not present in IE 6/7/8/9. */
+main mark { background: #ff0; color: #000; }
+/* * Addresses margins set differently in IE 6/7. */
+main p, pre { margin: 1em 0; }
+/* * Corrects font family set oddly in IE 6, Safari 4/5, and Chrome. */
+code, kbd, pre, samp { font-family: monospace, serif; _font-family: 'courier new', monospace; font-size: 1em; }
+/* * Improves readability of pre-formatted text in all browsers. */
+pre { white-space: pre; white-space: pre-wrap; word-wrap: break-word; }
+/* * Addresses CSS quotes not supported in IE 6/7. */
+q { quotes: none; }
+/* * Addresses `quotes` property not supported in Safari 4. */
+q:before, q:after { content: ''; content: none; }
+small { font-size: 75%; }
+/* * Prevents `sub` and `sup` affecting `line-height` in all browsers. */
+sub, sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+sup { top: -0.5em; }
+sub { bottom: -0.25em; }
+/* ==========================================================================
+Lists
+========================================================================== */
+/* * Addresses margins set differently in IE 6/7. */
+
+dl, menu, ol, ul { margin: 1em 0; }
+dd { margin: 0 0 0 40px; }
+/* * Addresses paddings set differently in IE 6/7. */
+menu, ol, ul { padding: 0 0 0 40px; }
+/* * Corrects list images handled incorrectly in IE 7. */
+nav ul, nav ol { list-style: none; list-style-image: none; }
+/* ==========================================================================
+Embedded content
+========================================================================== */
+/* * 1. Removes border when inside `a` element in IE 6/7/8/9 and Firefox 3.
+* 2. Improves image quality when scaled in IE 7. */
+
+img { border: 0; /* 1 */
+-ms-interpolation-mode: bicubic; /* 2 */ }
+/* * Corrects overflow displayed oddly in IE 9. */
+svg:not(:root) { overflow: hidden; }
+/* ==========================================================================
+Figures
+========================================================================== */
+/* * Addresses margin not present in IE 6/7/8/9, Safari 5, and Opera 11. */
+
+figure { margin: 0; }
+/* ==========================================================================
+Forms
+========================================================================== */
+/* * Corrects margin displayed oddly in IE 6/7. */
+
+form { margin: 0; }
+/* * Define consistent border, margin, and padding. */
+fieldset { border: 1px solid #c0c0c0; margin: 0 2px; padding: 0.35em 0.625em 0.75em; }
+/* * 1. Corrects color not being inherited in IE 6/7/8/9.
+* 2. Corrects text not wrapping in Firefox 3.
+* 3. Corrects alignment displayed oddly in IE 6/7. */
+legend { border: 0; /* 1 */
+  padding: 0; white-space: normal; /* 2 */
+*margin-left: -7px; /* 3 */ }
+/* * 1. Corrects font size not being inherited in all browsers.
+* 2. Addresses margins set differently in IE 6/7, Firefox 3+, Safari 5, *    and Chrome.
+* 3. Improves appearance and consistency in all browsers. */
+button, input, select, textarea { font-size: 100%; /* 1 */
+  margin: 0; /* 2 */
+  vertical-align: baseline; /* 3 */
+*vertical-align: middle; /* 3 */ }
+/* * Addresses Firefox 3+ setting `line-height` on `input` using ` !important` in
+* the UA stylesheet. */
+button, input { line-height: normal; }
+/* * 1. Avoid the WebKit bug in Android 4.0.* where (2) destroys native `audio`
+*    and `video` controls.
+* 2. Corrects inability to style clickable `input` types in iOS.
+* 3. Improves usability and consistency of cursor style between image-type
+*    `input` and others.
+* 4. Removes inner spacing in IE 7 without affecting normal text inputs.
+*    Known issue:inner spacing remains in IE 6. */
+button, html input[type="button"], /* 1 */
+input[type="reset"], input[type="submit"] { -webkit-appearance: button; /* 2 */
+  cursor: pointer; /* 3 */
+*overflow: visible; /* 4 */ }
+/* * Re-set default cursor for disabled elements. */
+button[disabled], input[disabled] { cursor: default; }
+/* * 1. Addresses box sizing set to content-box in IE 8/9.
+* 2. Removes excess padding in IE 8/9.
+* 3. Removes excess padding in IE 7.
+*    Known issue:excess padding remains in IE 6. */
+input[type="checkbox"], input[type="radio"] { box-sizing: border-box; /* 1 */
+  padding: 0;
+  margin-right: 3px;  /* 2 */
+  *height: 13px; /* 3 */
+*width: 13px; /* 3 */ }
+/* * 1. Addresses `appearance` set to `searchfield` in Safari 5 and Chrome.
+* 2. Addresses `box-sizing` set to `border-box` in Safari 5 and Chrome
+*    (include `-moz` to future-proof). */
+input[type="search"] { -webkit-appearance: textfield; /* 1 */
+  -moz-box-sizing: content-box; -webkit-box-sizing: content-box; /* 2 */
+box-sizing: content-box; }
+/* * Removes inner padding and search cancel button in Safari 5 and Chrome
+* on OS X. */
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+/* * Removes inner padding and border in Firefox 3+. */
+button::-moz-focus-inner, input::-moz-focus-inner { border: 0; padding: 0; }
+/* * 1. Removes default vertical scrollbar in IE 6/7/8/9.
+* 2. Improves readability and alignment in all browsers. */
+textarea { overflow: auto; /* 1 */
+vertical-align: top; /* 2 */ }
+
+*, *:after, *:before { border-box; box-sizing: border-box; }
+.clearfix:before, .clearfix:after { content: ''; display: table; }
+.clearfix:after { clear: both; }
+
+.container {
+padding-left: 20px;
+padding-right: 20px;
+}
+
+.row, #WizardSteps, #Content {
+width: 100%;
+max-width: 1170px;
+margin: 0 auto;
+/*overflow: hidden;*/
+}
+
+#Content {
+display: block;
+min-height: 600px;
+padding: 30px;
+}
+.onecol, .twocol, .threecol, #SideBar, .fourcol, .fivecol, .sixcol, .sevencol, .eightcol, .ninecol, #Detail, .tencol, .elevencol {
+margin-right: 3.8%;
+float: left;
+min-height: 1px;
+}
+
+.onecol {
+width: 4.85%;
+}
+
+.twocol {
+width: 13.45%;
+}
+
+.threecol, #SideBar{
+width: 22.05%;
+}
+
+.fourcol {
+width: 30.75%;
+}
+
+.fivecol {
+width: 39.45%;
+}
+
+.sixcol {
+width: 48%;
+}
+
+.sevencol {
+width: 56.75%;
+}
+
+.eightcol {
+width: 65.4%;
+}
+
+.ninecol, #Detail{
+width: 74.05%;
+}
+
+.tencol {
+width: 82.7%;
+}
+
+.elevencol {
+width: 91.35%;
+}
+
+.twelvecol {
+width: 100%;
+float: left;
+}
+
+.last, #Detail {
+margin-right: 0px;
+}
+
+img, object, embed {
+max-width: 100%;
+}
+
+img {
+height: auto;
+}
+
+
+/* Smaller screens */
+
+@media only screen and (max-width: 1023px) {
+
+body {
+font-size: 0.8em;
+line-height: 1.5em;
+}
+
+.row, body, .container, #WizardSteps, #Content  {
+width: 100%;
+min-width: 0;
+margin-left: 0px;
+margin-right: 0px;
+padding-left: 10px;
+padding-right: 10px;
+}
+
+}
+
+
+/* Mobile */
+
+@media handheld, only screen and (max-width: 767px) {
+
+body {
+font-size: 16px;
+-webkit-text-size-adjust: none;
+}
+
+.row, body, .container, #WizardSteps, #Content  {
+width: 100%;
+min-width: 0;
+margin-left: 0px;
+margin-right: 0px;
+padding-left: 10px;
+padding-right: 10px;
+}
+
+.onecol, .twocol, .threecol, #SideBar, .fourcol, .fivecol, .sixcol, .sevencol, .eightcol, .ninecol, #Detail, .tencol, .elevencol, .twelvecol {
+width: auto;
+float: none;
+margin-left: 0px;
+margin-right: 0px;
+padding-left: 0px;
+padding-right: 0px;
+}
+
+.hide-for-small{
+  display: none;
+}
+}
+
+html {
+
+}
+
+body{
+  background:#fff;
+  color:#060606;
+  font:normal 15px "Lato",arial,sans-serif;
+  font-weight:300;
+  line-height: 1.6em;
+}
+
+#Main{
+  padding: 0 10px;
+}
+
+@media (max-width: 767px) {
+  #Main{
+    padding: 0;
+  }
+}
+
+/* ------------------------------------------------------
+  HEADER
+-------------------------------------------------------*/
+
+#Header{
+  padding-top: 0px;
+  padding-bottom: 0px;
+}
+
+A:link       {color: #003845;}
+A:visited    {color: #003845;}
+A:hover      {color: #FF0000;}
+
+#Logo{
+
+}
+
+@media (max-width: 767px) {
+  #Header{
+    padding-bottom: 0;
+    padding-top: 60px;
+  }
+}
+
+/* --------------------------------------------------------
+  WIZARD STEPS
+---------------------------------------------------------*/
+#WizardSteps > ul{
+  width: 100%;
+  float: left;
+  display: flex;
+  list-style: outside none none;
+  flex-flow: row wrap;
+  justify-content: center;
+  text-transform: uppercase;
+  padding: 20px 0 10px;
+  clear: both;
+}
+
+#WizardSteps > ul > li{
+  position: relative;
+  z-index: 1;
+  display: block;
+  text-align: center;
+  flex: 1 1 0%;
+  margin: 0px 2px;
+  background-color: #F7F7F7;
+  color: #74777B;
+  transition: background-color 0.2s ease 0s, color 0.2s ease 0s;
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 2.5;
+  font-size: 0.8em;
+}
+
+#WizardSteps > ul > li.CurrentWizardStep{
+  color: #FFF;
+  background: #CCCCCC;
+}
+
+#WizardSteps > ul > li > span.Order{
+ margin: 0 3px; 
+}
+#WizardSteps > ul > li > span.Number{
+  z-index: 10;
+  display: inline-block;
+  margin: 0px 0.4em 0px 0px;
+  vertical-align: middle;
+  text-transform: none;
+  font-weight: normal;
+  font-variant: normal;
+  font-size: 1.3em;
+  line-height: 1;
+  color: #CCC;
+}
+#WizardSteps > ul > li > span.Number:before{
+  font-family: 'icomoon';
+  margin-right: 5px;
+  color: #FFF;
+}
+#TSelectItems > span.Number:before{
+  content: "\e939";
+}
+#TDeliveryOptions > span.Number:before{
+  content: "\e945";
+}
+#TGiftAid > span.Number:before{
+  content: "\e971";
+}
+#TNameAndAddress > span.Number:before{
+  content: "\e905";
+}
+#TFurtherDetails > span.Number:before{
+  content: "\e905";
+}
+#TDiscounts > span.Number:before{
+  content: "\e99f";
+}
+#TPayment > span.Number:before{
+  content: "\e93a";
+}
+
+.UnrequiredWizardStep {
+    display: none !important;
+}
+#WizardSteps > ul > li > span.Order{
+ margin: 0 3px;
+   display: none;
+}
+
+@media (max-width: 767px) {
+  #WizardSteps > ul{
+    padding: 10px 0;
+    margin: 0;
+  }
+  #WizardSteps > ul > li {
+    float: left;
+    padding: 0 10px;
+    margin: 0;
+  }
+  #WizardSteps > ul > li {
+    display: none;
+  }
+
+
+  #WizardSteps > ul > li.CurrentWizardStep{
+    display: block;
+    width: 100%;
+  }
+}
+
+
+/* ---------------------------------------------------------
+  CONTENT
+----------------------------------------------------------*/
+
+#Content{
+
+}
+
+/* ---------------------------------------------------------
+  SIDEBAR
+----------------------------------------------------------*/
+
+#SideBar{
+  margin-bottom: 20px;
+}
+
+#SideBarHeader {
+
+}
+
+.SideBarMenu {
+
+}
+
+.SideBarFirstHeading, .SideBarHeading {
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+  color: #c50505;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 0px 0px 10px;
+  font-size: 20px;
+  text-transform: uppercase;
+  font-weight: 400;
+  text-align: center;
+  width: 65%;
+}
+
+.SideBarHeading {
+  margin-top: 30px;
+}
+
+.SideBarItem{
+  display: block;
+  text-align: center;
+  width: 65%;
+  padding-bottom: 4px;
+}
+
+.SideBarItem a{
+  color: black;
+  text-decoration: none !important;
+}
+
+.SideBarItem:hover {
+    border-bottom: 4px solid #ffcc30;
+    bottom: -4px;
+    padding-bottom: 0;
+    background-color: #ebebeb;
+  }
+
+.SideBarFirstHeading, DIV.SideBarHeading{
+
+}
+#SideBarFooter {
+
+}
+
+#SideBarToggleMenu{
+  display: none;
+}
+@media (min-width: 767px) {
+  #SideBar{
+    display: block !important;
+  }
+}
+@media (max-width: 767px) {
+  #SideBar{
+    display: none;
+      position: fixed;
+    top: 46px;
+    width: 100%;
+    left: 0px;
+    z-index: 9;
+    background: #FFF;
+  }
+  .SideBarFirstHeading, .SideBarHeading {
+    display: none;
+  }
+
+  .SideBarItem a{
+    text-indent: 5px;
+    display: block;
+    background: #EFEFEF;
+    text-decoration: none;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+    text-align: center;
+    line-height: 2.5em;
+  }
+
+  .SideBarItem a:hover {
+    background: #CCC;
+    color: #060606;
+  }
+
+  .SideBarToggle{
+    display: block;
+    width: 100%;
+    position: relative;
+    margin: 0;
+    cursor: pointer;
+    padding: 10px;
+    background: #EFEFEF;
+    text-transform: uppercase;
+    color: #EFEFEF;
+  }
+  .SideBarToggle:hover{
+    background: #CCC;
+  }
+  .SideBarToggle span{
+    position: absolute;
+    right: 5px;
+    font-size: 2.5em;
+    line-height: 2em;
+    line-height: 0.6em;
+    color: #666;
+  }
+  #SideBarToggleMenu{
+    display: block;
+    margin-bottom: 20px;
+    position: fixed;
+    top: 0px;
+    width: 100%;
+    left: 0px;
+    z-index: 9;
+  }
+}
+
+/* ---------------------------------------------------------
+  DETAIL
+----------------------------------------------------------*/
+
+#Detail{
+ min-height: 40em;
+}
+
+.DetailHeading{
+  display: inline-block;
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  color: #c50505;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 0px 0px 10px;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.WebTab{
+  position: relative;
+  padding: 5px;
+  z-index: 1;
+  text-align: center;
+  flex: 1 1 0%;
+  margin: 0 5px 0 0;
+  background-color: #F7F7F7;
+  color: #060606;
+  transition: background-color 0.2s ease 0s, color 0.2s ease 0s;
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 2.5;
+  text-transform: uppercase;
+}
+
+.WebTab a{
+  text-decoration: none !important;
+}
+
+
+.SelectedWebTab a{
+  position: relative;
+  padding: 5px;
+  z-index: 1;
+  text-align: center;
+  flex: 1 1 0%;
+  margin: 0 5px 0 0;
+  background-color: #c50505;
+  color: #FFF;
+  transition: background-color 0.2s ease 0s, color 0.2s ease 0s;
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 2.5;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.LoyaltySchemeHeading {
+  font-weight: bold; margin-top: 20px;
+}
+.RegisteredCardHeading {
+  font-weight: bold; margin-top: 20px;
+}
+.RegisteredCardNumber {
+  font-style: italic;
+}
+
+.DiscountHeading {
+  font-weight: bold; margin-bottom: 2px;
+}
+.DiscountSection button {
+  margin-top: 10px; margin-bottom: 5px;
+}
+.DiscountSection {
+  margin-top: 20px;
+}
+.DiscountSubHeading {
+  font-weight: bold; margin: 10px 0;
+}
+
+.MembershipSaleHeading {
+  margin-left: 20px; 
+}
+.TicketMembershipPatron {
+  display: block; margin: 0 10px;
+}
+.TicketForMember {
+  font-weight: bold; margin-top: 10px; margin-left: 20px; margin-bottom: 5px;
+}
+.TicketMembershipPatrons {
+  display: flex; margin: 0; padding-left: 20px;
+}
+.OrGuest {
+  font-size: 8pt;
+}
+
+@media handheld, only screen and (max-width: 767px) {
+  .DetailSubHeading, .EditPatronHeading{
+    display: inline-block !important;
+   }
+  .SelectedWebTab{
+    float: left;
+  margin: 0 5px 0 0;
+  padding: 5px;
+  background: #c50505;
+  }
+  .WebTab{
+    float: left;
+  margin-bottom: 3px;
+  }
+  
+}
+/* ---------------------------------------------------------
+  PROGRAMME TEMPLATE
+----------------------------------------------------------*/
+
+.programme{
+  padding-bottom: 10px;
+  border-bottom: 1px solid #E9E9E9;
+  margin: 20px 0;
+}
+
+.programme > h1.title{
+  display: block;
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  color: #060606;
+  font-style: normal;
+  line-height: 1.7em;
+  margin: 0px 0px 10px;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  font-weight: 400;
+}
+
+.programme > h1.title a{
+  text-decoration: none;
+  font-size: 30px;
+  font-weight: bold;
+}
+
+.programme > .showtimes > h2.subtitle{
+  display: block;
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  color: #060606;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 5px 0px 10px;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  font-weight: 400;
+}
+
+.programme .PerformanceListDate{
+  width: 100%;
+}
+
+.programme .StartTimeAndStatus a, .programme .StartTimeAndStatus b a{
+  padding: 2px 5px;
+  text-decoration: none;
+  font-weight: 300;
+  margin: 3px;
+  line-height: 2em;
+}
+
+/* ---------------------------------------------------------
+  FOOTER
+----------------------------------------------------------*/
+
+#Footer {
+  border-top: solid 1px #E9E9E9;
+  padding-top: 40px;
+}
+
+#Footer .savoy{
+  text-align: right;
+  padding: 0 0 20px 0;
+}
+
+/* ---------------------------------------------------------
+  BUTTONS
+----------------------------------------------------------*/
+.PrevNext{
+  margin: 10px 0;
+  float: left;
+  width: 100%;
+}
+
+.Button{
+  background: #c50505;
+  color: #fff !important;
+  border: none;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+input[type="submit"]{
+  margin: 10px 0;
+}
+
+.Button:hover{
+  background: #d7533e;
+}
+
+.Button:active{
+  background: #ba4735;
+}
+
+.Button{
+  padding: 5px 15px;
+  overflow: hidden;
+  width: auto;
+}
+
+.Button:before{
+  left: auto;
+  right: 10px;
+  z-index: 2;
+}
+
+.Button:after{
+  width: 30%;
+  height: 200%;
+  background: rgba(255,255,255,0.1);
+  z-index: 1;
+  right: 0;
+  top: 0;
+  -webkit-transform-origin: 0 0;
+  -webkit-transform: rotate(-20deg);
+  -moz-transform-origin: 0 0;
+  -moz-transform: rotate(-20deg);
+  -ms-transform-origin: 0 0;
+  -ms-transform: rotate(-20deg);
+  transform-origin: 0 0;
+  transform: rotate(-20deg);
+}
+
+.OrderDelete a{
+  font-size: 0.8em;
+}
+
+.ContinueButton{
+  float: right;
+}
+.BackButton{
+  float: left;
+  background:#FFF;
+  color: #c50505 !important;
+}
+
+.BackButton:hover{
+  font-weight: bold;
+  background: #FFF;
+}
+
+
+.Edit.Button, .OrderDelete .Button{
+font-family: 'icomoon' !important;
+speak: none;
+font-style: normal;
+font-weight: normal;
+font-variant: normal;
+text-transform: none;
+line-height: 1;
+font-size: 0;
+background: none;
+background-image: none !important; 
+padding: 1px !important; 
+}
+.Edit.Button::before, .OrderDelete .Button::before {
+font-size: 1rem;
+font-weight: bold;
+background: #c50505;
+margin-left: 3px;
+padding: 10px; 
+}
+.Edit.Button:hover, .OrderDelete .Button:hover {
+  text-decoration: none;
+  color: #666 !important;
+}
+.OrderDelete .Button::before{
+content: "\e9ac";
+}
+.Edit.Button::before {
+content: "\e905";
+}
+
+/* ---------------------------------------------------------
+  POPUP MESSAGES
+----------------------------------------------------------*/
+
+#PopupException, .PopupDialogBox {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 10vh; /* 10/100 viewport heights - 0r 10% of the height of the screen */
+  width: 95%;
+    max-width: 500px;
+    margin: auto;
+    z-index: 10000;
+  background: #F0F0F0;
+  padding: 20px 20px 80px 20px;
+  line-height: 1.5em;
+  min-height: 180px;
+}
+
+#PopupException .Button.Close, .PopupDialogBox .Button.Close {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+}
+
+.PopupDialogHeading {
+  font-weight: bold; margin-bottom: 2px;
+}
+
+@media (max-width: 767px) {
+  #PopupException, .PopupDialogBox {
+    top: 10%;
+  }
+}
+
+#PopupException .EmailAddress{
+  font-weight: 600;
+  color: #333;
+  font-size: 1.2em;
+}
+#PopupException .Login, #PopupException .PasswordReset{
+  margin: 10px 0;
+}
+#PopupException .ExceptionMessage{
+  margin: 10px 0;
+  max-height: 10em;
+  overflow: hidden; /* or scroll? */
+  color: #990000;
+}
+
+#Overlay{
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9;
+  background: #333;
+  display: none;
+  /* IE 8 */
+  -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=90)";
+  /* IE 5-7 */
+  filter: alpha(opacity=90);
+  /* Netscape */
+  -moz-opacity: 0.9;
+  /* Safari 1.x */
+  -khtml-opacity: 0.9;
+  /* Good browsers */
+  opacity: 0.9;
+}
+
+/* ---------------------------------------------------------
+  FORM ELEMENTS
+----------------------------------------------------------*/
+
+input[type=text], input[type=password], input[type=email]{
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin: 5px 0;
+  width: 100%;
+  vertical-align: top;
+  background: #F0F0F0;
+  border: solid 1px #CCC;;
+  padding: 0.5em;
+}
+input[type=text]:focus, input[type=password]:focus, input[type=email]:focus{
+  border: solid 1px #2672EC;
+  background: #EFEFEF;
+}
+select{
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin: 5px 0;
+  width: 100%;
+  vertical-align: top;
+  background: #F0F0F0;
+  border: solid 1px #CCC;;
+  padding: 0.5em;
+}
+::-webkit-input-placeholder, input:-moz-placeholder, ::-moz-placeholder, :-ms-input-placeholder {
+  color:#CCC;
+  font-style: italic;
+}
+label.SelectLabel, label.TextLabel {
+  display: block;
+  padding: 0;
+  width: 100%;
+  color: #696969;
+  font-weight: bold;
+  font-size: 70.25%;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+#PatronDetails .RadioGroup{
+  font-size: 0.8em;
+  border: none;
+  background: #F0F0F0;
+  margin: 2px;
+  border: solid 1px #CCC;
+  padding: 5px;
+  color: #060606;
+}
+#PatronDetails .RadioGroup input{
+  margin-left: 5px;
+  margin-right: 3px;
+}
+.PersonType select{
+  width: 100%;
+  max-width: 100px;
+}
+.DetailSubHeading, .EditPatronHeading{
+  clear: both;
+  display: block;
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  color: #060606;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 5px 0px 10px;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  font-weight: 400;
+  margin-top: 20px;
+}
+.EditPatronHeading{
+  margin-top: 40px;
+}
+.InlineValidationMessage{
+  font-size: 0.8em;
+  color: #FFF;
+  background: #990000;
+  width: 100%;
+  position: relative;
+  top: -5px;
+  padding: 3px;
+}
+@media (max-width: 767px) {
+  label.SelectLabel, label.TextLabel {
+    text-align: right;
+    font-size: 1.2em;
+    line-height: 2.5em;
+    margin-right: 10px;
+  }
+#CardMMYY .sixcol{
+  float: left; width: 45%;
+}
+#CardMMYY .sixcol.last{
+  float: right; width: 45%;
+}
+}
+.DateInputLabel {
+  display: inline;
+}
+.PaymentHeading {
+  font-weight: bold; margin-bottom: 2px;
+}
+.PaymentPageSeparator {
+  margin-bottom: 10px; clear: both;
+}
+@media (min-width: 767px) {
+  .ToolTip {
+    visibility:hidden;
+    opacity:0; /* http://www.greywyvern.com/?post=337 */
+    -webkit-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -moz-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -ms-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -o-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    opacity:0;
+    visibility:hidden;
+    position: absolute;
+    background: #333;
+    color: #FFF;
+    font-size: 10px;
+    border-radius: 5px;
+    padding: 5px;
+    width: 160px;
+    margin: 10px 0 0 3px;
+    z-index: 9;
+    line-height: 2em;
+  }
+  .ToolTip:before {
+     border:5px solid transparent;
+     border-right-color:#333;
+     content:"";
+     display:block;
+     width:0;
+     height:0;
+     position:absolute;
+     top:3px;
+     left:-10px;
+     z-index:2;
+  }
+  .ClickPayOnce{
+    visibility:hidden;
+    opacity:0; /* http://www.greywyvern.com/?post=337 */
+    -webkit-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -moz-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -ms-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    -o-transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    transition:visibility 0s linear 0.3s,opacity 0.3s linear;
+    opacity:0;
+    visibility:hidden;
+    position: absolute;
+    background: #333;
+    color: #FFF;
+    font-size: 10px;
+    border-radius: 5px;
+    padding: 5px;
+    width: 200px;
+    margin: 10px 0 0 3px;
+    z-index: 9;
+    line-height: 2em;
+  }
+  .ClickPayOnce:before {
+     border:5px solid transparent;
+     border-right-color:#333;
+     content:"";
+     display:block;
+     width:0;
+     height:0;
+     position:absolute;
+     top:3px;
+     left:-10px;
+     z-index:2;
+  }
+  .ConfirmAndPay{
+    margin-bottom: 20px;
+  }
+  input#confirm:hover + .ClickPayOnce, input#confirm:active + .ClickPayOnce, input#confirm:focus + .ClickPayOnce, input:focus + .ToolTip {
+    visibility:visible;
+    opacity:1;
+    -webkit-transition-delay:0s;
+    -moz-transition-delay:0s;
+    -ms-transition-delay:0s;
+    -o-transition-delay:0s;
+    transition-delay:0s;
+  }
+}
+@media (max-width: 766px) {
+  .ToolTip {
+    position: relative;
+    background: #333;
+    color: #FFF;
+    font-size: 10px;
+    border-radius: 0 0 5px 5px;
+    padding: 5px;
+    width: 100%;
+    margin: -5px 0 10px 0;
+    z-index: 9;
+    line-height: 2em;
+  }
+
+  input:focus + .ToolTip {
+    display: block;
+  }
+
+  .ClickPayOnce{
+    display: block;
+    position: relative;
+    background: #333;
+    color: #FFF;
+    font-size: 10px;
+    border-radius: 5px 5px;
+    padding: 5px;
+    width: 100%;
+    margin: -5px 0 10px 0;
+    z-index: 9;
+    line-height: 2em;
+  }
+}
+.MaestroSolo{
+  background: #F0F0F0;
+  padding: 10px;
+}
+.MaestroSolo input{
+
+}
+@media (max-width: 767px) {
+  label.SelectLabel, label.TextLabel {
+    display: none;
+  }
+  .ToolTip {
+    display: none;
+  }
+}
+.PersonType select{
+  max-width: 100px;
+}
+.PersonType .PersonTypeDescription{
+  font-size: 1em;
+  display: inline-block;
+  width: 50%;
+  line-height: 1.2em;
+  margin-left: 10px;
+  line-height: 3em;
+}
+@media (max-width: 767px) {
+  .PersonType select{
+    max-width: 100px;
+  }
+  .PersonType .PersonTypeDescription{
+    font-size: 1em;
+    display: inline-block;
+    width: 50%;
+    line-height: 1.2em;
+  }
+}
+.EditPatronHeading:before, .clearfix:after { content: ''; display: table; }
+.EditPatronHeading:after { clear: both; }
+
+input[name="PatronFlag1"], input[name="PatronFlag2"], input[name="PatronFlag3"] {
+  margin-bottom: 25px;
+}
+
+.checkbox:focus, .radio:focus, input[type="checkbox"]:focus, input[type="radio"]:focus { outline:1px dotted #36393b; }
+
+DIV.ProgrammeLink{ font-size: 12pt; font-weight: bold; padding-top: 10px; }
+SPAN.Rating{ font-size: 12pt; font-weight: bold; }
+
+SPAN.PerformanceNotesSmall{
+  font-size: 8pt;
+  white-space: nowrap;
+  display: block;
+}
+
+SPAN.PerformanceStatusSmall{
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+SPAN.ConditionsOfEntry{
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+DIV.PersonType{ padding-top: 6px; }
+DIV.SeatType{ padding-top: 20px; font-size: 12pt; font-weight: bold; }
+
+DIV.PerformanceDate { padding-top: 5px; font-size: 12pt; font-weight: bold; }
+SPAN.PerformanceEndTime { font-size: 8pt; font-weight: normal; }
+SPAN.PerformanceSection { font-size: 12pt; font-weight: bold; }
+DIV.PerformanceStatus { padding-top: 15px; font-size: 12pt; font-weight: bold; }
+
+DIV.SaleItem{ min-height: 30px; padding: 5px; }
+TD.SaleItemDescription{ width: 150px; }
+TD.SaleItemPromptText{ padding-right: 5px; width: 30px; text-align: right; }
+TD.SaleItemInput{ padding-right: 5px; }
+TD.SaleItemPriceText{ }
+
+/* ---------------------------------------------------------
+  CALENDAR
+----------------------------------------------------------*/
+
+DIV.CalendarViewDays {
+  padding-left: 110px;
+  padding-top: 5px;
+}
+
+SPAN.CalendarViewDays { padding-right: 20px; }
+  TD.NonDay {
+  background: #E9E9E9;
+  width: 30px;
+  text-align: center;
+  color: #fff;
+}
+
+TD.SelectedDay {
+  text-align: center;
+  width: 30px;
+  background: #c50505;
+}
+
+TD.Day { background: #C2C2C2; text-align: center; width: 20px; }
+
+TD.OrderItem { width: 90px; }
+TD.OrderDetails { width: 450px; }
+TD.OrderPriceToPay { width: 45px; }
+TD.OrderDelete { width: 45px; }
+
+DIV.ConfirmationEmail { padding-top: 10px; }
+TABLE.MaestroSolo { background: #E9E9E9; border: 0; }
+TD.MaestroSolo { background: #E9E9E9; }
+
+DIV.RadioGroup{ border: 1px solid #FFFFCC; }
+
+.Exception{
+  color: rgb(255, 0, 0);
+  font-weight: 600;
+  width: 100%;
+  display: block;
+  clear: both;
+  color: #99000;
+  margin-bottom: 10px;
+  line-height: 1.2em;
+  text-transform: uppercase;
+  -webkit-animation: bounce 1.2s ease-out;
+  -moz-animation: bounce 400ms ease-out;
+  -o-animation: bounce 400ms ease-out;
+  animation: bounce 1.2s ease-out;
+}
+
+SPAN.TicketReservationsExpired{ color:#FF0000; font-weight: bold; }
+
+#SynopsisBody { background: #EDE2A6; color: #5f6f79; font-family: Arial, Helvetica, sans-serif; font-style: normal; }
+#Synopsis { background: #EDE2A6; color: #5f6f79; height: 300px; padding: 10px; }
+DIV.SynopsisProgrammeTitle { font-size: 12pt; font-weight: bold; margin-bottom: 10px; }
+DIV.SynopsisRating { font-size: 12pt; font-weight: bold; margin-bottom: 10px; }
+DIV.SynopsisDetail { font-size: 10pt; font-weight: normal; }
+DIV.MembershipHistory { }
+TD.MembershipHistoryDescription { width: 150px; padding-right: 15px; }
+TD.MembershipHistoryValidity { width: 320px; }
+TD.MembershipHistoryRenew { }
+TD.ProgrammeImage img{ width: 136px; height: 184px; overflow: hidden; }
+ TD.ProgrammeImage { width: 136px; height: 184px; overflow: hidden; margin: 5px; background; #CCC;}
+DIV.MembershipAvailableForActivation { font-size: 12pt; font-weight: bold; margin-top: 10px; margin-bottom: 5px; }
+DIV.MembershipActivation { }
+SPAN.MembershipActivationDescription { width: 80px; padding-right: 15px; }
+SPAN.MembershipActivationFromTo { width: 180px; padding-right: 15px; }
+SPAN.MembershipActivationValidationCodePrompt { width: 100px; padding-right: 15px; }
+SPAN.MembershipActivationValidationCode { width: 100px; padding-right: 15px; }
+SPAN.MembershipActivationActivate { }
+DIV.DeliveryOptionsHeader { margin-bottom: 10px; }
+DIV.DeliveryOptionSaleItem{ float: left; width: 250px; font-weight: bold; }
+DIV.DeliveryOptionPrompt{ float: left; width: 150px; text-align: right; padding-right: 10px; }
+DIV.DeliveryOptionInput{ float: left; width: 155px; }
+DIV.DeliveryOptionInput SELECT { width: 150px; }
+DIV.DeliveryOptionSelected{ float: left; width: 155px; font-weight: bold; }
+DIV.DeliveryOptionSeparator{ clear: both; margin-top: 10px; }
+DIV.DeliveryOptionsFooter{}
+DIV.TransactionViewDeliveryOption{ font-size: 8pt; color: red; }
+DIV.DeliverTo { margin-top: 5px; margin-bottom: 5px; font-weight: normal; }
+DIV.DeliveryNameAndAddress { margin-left: 50px; margin-bottom: 5px; font-weight: bold; }
+DIV.PaymentMethod { margin-top: 5px; margin-bottom: 10px; }
+DIV.PaymentMethodPasswordLabel { float: left; margin-left: 20px; width: 140px; }
+DIV.PaymentMethodPasswordInput { }
+DIV.PaymentMethodSeparator { clear: both; }
+SPAN.DiscountDetail { color: red; }
+
+/* ---------------------------------------------------------
+  SEAT SELECTION
+----------------------------------------------------------*/
+
+.SeatAvailabilityGraph {
+  display: none;
+}
+.SAGSold { }
+.SAGReserved { }
+.SAGAvailable { }
+
+/* Price Table */
+
+.PriceGroup{
+  clear: both;
+  color: rgb(34, 34, 34);
+  font-weight: 300;
+}
+
+.PriceGroupSeatType{
+  float: left;
+  padding: 5px;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  font-weight: 400;
+}
+
+.PriceGroupSeatType tr{
+  border-bottom: 1px solid #E9E9E9;
+}
+
+.PriceGroupSeatTypeHeading{
+  display: block;
+  color: #060606;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 0px 0px 10px;
+  text-transform: uppercase;
+}
+
+.PriceGroupPersonTypeQuantity{
+  text-align: center;
+  background: #CCC;
+}
+
+.PriceGroupPersonTypeDescription, .PriceGroupPersonTypePrice{
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+/* Seating Plan */
+
+.SelectPersonTypeOverlay {
+  background: white;
+  width: 380px;
+  padding: 10px;
+  border: 2px solid 060606;
+  -webkit-box-shadow: 1px 0px 5px 1px rgba(0,0,0,0.75);
+  -moz-box-shadow: 1px 0px 5px 1px rgba(0,0,0,0.75);
+  box-shadow: 1px 0px 5px 1px rgba(0,0,0,0.75);
+}
+
+.SelectPersonTypeOverlayPrompt {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.SelectPersonTypeOverlaySeatNumber {
+  padding: 5px;
+  border: 2px solid #E9E9E9;
+  border-top: none;
+  display: inline;
+  line-height: 2.8em;
+}
+
+.SelectPersonTypeOverlaySeatType {
+  display: block;
+  color: #060606;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 0px 0px 10px;
+  border-bottom: 1px solid #E9E9E9;
+  text-transform: uppercase;
+}
+
+.PersonTypeOverlayPersonTypeAndPrice {
+  line-height: 2em;
+  height: 2em;
+  margin-bottom: 5px;
+}
+
+.PersonTypeOverlayPersonTypeAndPrice a {
+  text-indent: 5px;
+  display: inline-block;
+  padding: 0 10px;
+  background: #EFEFEF;
+  text-decoration: none;
+  font-weight: 600;
+  text-transform: uppercase;
+
+}
+
+.PersonTypeOverlayPersonTypeAndPrice a:hover {
+  background: #CCC;
+  color: #060606;
+}
+
+.PersonTypeOverlayConditionsOfEntry {
+  color: black;
+  font-size: 8pt;
+  margin-left: 10px;
+}
+
+.SelectPersonTypeOverlayCancel {
+  margin-top: 35px;
+}
+
+DIV.SelectPersonTypeOverlayCancel a {
+  color: #FFF;
+  display: block;
+  text-align: center;
+  font-weight: 600;
+}
+
+DIV.SelectedSeat {
+  background: black;
+  color: white;
+  line-height: 1.2em;
+}
+
+DIV.SelectedSeat SPAN {
+  display: block;
+  margin-left: -1px;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  DIV.SelectPersonTypeOverlay {
+    position: fixed !important;
+    left: 1% !important;
+    top: 20px !important;
+    width: 98% !important;
+    font-size: 1.2em;
+    line-height: 1.5em;
+  }
+  #SeatingPlanDiv{
+    /*width: 100% !important;*/
+  }
+  .SeatingPlanProtector{
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    height: 100% !important;
+    background: #333;
+    /* IE 8 */
+    -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=50)";
+    /* IE 5-7 */
+    filter: alpha(opacity=50);
+    /* Netscape */
+    -moz-opacity: 0.5;
+    /* Safari 1.x */
+    -khtml-opacity: 0.5;
+    /* Good browsers */
+    opacity: 0.5;
+  }
+  .PersonTypeOverlayPersonTypeAndPrice a {
+    display: inline-block;
+    padding: 0 10px;
+  }
+}
+
+.UnsubscribeFromENewsDescription {font-size: 10pt; font-weight: bold; margin-top: 16px; margin-bottom: 6px;}
+.UnsubscribeFromENewsCheckBox {margin-bottom: 5px;}
+.UnsubscribeFromENewsError {}
+DIV.PatronGiftAidFormRow {font-weight: bold; margin-top: 3px; margin-bottom: 3px; float: left; clear: both;}
+DIV.PatronGiftAidFormDescription {width: 250px; float: left;}
+DIV.PatronGiftAidFormSignedDate {width: 150px; float: left;}
+DIV.PatronGiftAidFormViewHideSign {width: 150px; float: left;}
+DIV.SignedPatronGiftAidForm {width: 90%; border: 2px solid black; padding: 10px; margin-top: 5px; margin-bottom: 25px; clear: both;}
+DIV.PatronGiftAidFormToSign {width: 90%; border: 2px solid black; padding: 10px; margin-top: 5px; margin-bottom: 25px; clear: both;}
+
+.hidden {
+  display: none;
+}
+/*----------------------------------------------------------------------
+APPLY MEMBERSHIP PAGE
+----------------------------------------------------------------------*/
+.MembershipSection{
+margin-bottom: 20px;
+font-size: 0.8em;
+background: #00000048;
+}
+.member{
+margin-bottom: 10px;
+}
+.MembershipSectionHeading{
+display: block;
+padding: 5px;
+font-weight: bold;
+background: #00000099;
+line-height: 2em;
+float: left;
+width: 100%;
+color: #FFF;
+}
+.MembershipSectionHeading span{
+float: left;
+}
+.MembershipSectionHeading .Button{
+float: left;
+}
+.MembershipSection .Button{
+padding: 5px !important;
+margin: 0 !important;
+margin-right: 10px !important;
+line-height: 20px;
+text-align: center;
+display: inline-block;
+min-width: 30px;
+line-height: 1em;
+font-size: 1em;
+}
+.MembershipSectionHeading .minus.Button{
+display: none;
+}
+.MembershipSectionHeading.expanded .plus.Button{
+display: none;
+}
+.MembershipSectionHeading.expanded .minus.Button{
+display: inline-block;
+}
+.MembershipSectionHeading .plus.Button{
+display: inline-block;
+}
+.selectable_benefit_membership_details{
+display: inline-block;
+}
+.selectable_benefit_membership{
+display: inline-block;
+}
+.selectable_benefit_membership_info{
+display: inline-block;
+}
+.MembershipSectionContent{
+padding: 10px;
+}
+.member_name{
+font-weight: bold;
+margin-bottom: 5px;
+}
+.ticket_sale_heading{
+font-weight: bold;
+margin-bottom: 5px;
+}
+.selectable_benefit_heading{
+font-weight: bold;
+margin-bottom: 5px;
+}
+.membership_sale{
+padding: 5px 10px;
+margin: 0 0 10px 0;
+}
+.ticket_sale{
+padding: 5px 10px;
+margin: 0 0 10px 0;
+}
+.selectable_benefit{
+padding: 5px 10px;
+margin: 0 0 10px 0;
+}
+.membership_type{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_description{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_joint_with{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_period{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_renew{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_status{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_info{
+display: inline-block;
+float: left;
+margin-right: 10px;
+}
+.membership_status{font-weight: bold;}
+.membership_status_expired{color: red;}
+.membership_status_cancelled{color: red;}
+.membership_status_active{color: green;}
+.membership_status_expring_soon{color: orange;}
+.membership_status_not_yet_active{color: purple;}
+.info_non_member_has_been_assigned_to_ticket {}
+.info_member_has_been_assigned_to_ticket {color: green; font-weight: bold;}
+.error_member_has_not_been_assigned_to_ticket {color: red; font-weight: bold;}
+.MembershipSectionContent ul{
+list-style: none;
+margin: 0;
+padding: 0;
+}
+@media(max-width: 768px){
+.ticket_sale_heading{
+display: none;
+}
+.selectable_benefit_heading{
+display: none;
+}
+}
+.CreditCardPayment { font-style: italic; }
+.MiscPayment { font-style: italic; }
+.RedeemVoucher { font-style: italic; }
+
+/*----------------------------------------------------------------------
+HPP Iframe and Loader
+----------------------------------------------------------------------*/
+#CardstreamHPPIFRAME{
+border: none;
+width: 100%;
+max-width: 630px;
+height: 798px;
+visibility: hidden;
+overflow-y: hidden;
+display: block;
+margin-top: 10px;
+}
+
+#RealexHPPIFRAME{
+border: none;
+width: 100%;
+max-width: 600px;
+min-height: 550px;
+visibility: hidden;
+overflow-y: hidden;
+display: block;
+margin-top: 10px;
+}
+
+#HPPPaymentError {
+font-size: 1.2em;
+margin-top: 20px;
+font-weight: bold;
+padding: 20px;
+border: 1px solid red;
+}
+
+#HPPPaymentErrorMessage {
+color: red;
+}
+
+#HPPLoader {
+margin: 100px auto 0;
+width: 70px;
+text-align: center;
+}
+
+#HPPLoader > div {
+width: 18px;
+height: 18px;
+background-color: grey;
+border-radius: 100%;
+border: 1px solid white;
+display: inline-block;
+-webkit-animation: sk-bouncedelay 1.4s infinite ease-in-out both;
+animation: sk-bouncedelay 1.4s infinite ease-in-out both;
+}
+
+#HPPbounce1 {
+-webkit-animation-delay: -0.32s;
+animation-delay: -0.32s;
+}
+
+#HPPbounce2 {
+-webkit-animation-delay: -0.16s;
+animation-delay: -0.16s;
+}
+
+@-webkit-keyframes sk-bouncedelay {
+0%{
+-webkit-transform: scale(0)
+}
+80% {
+-webkit-transform: scale(0)
+}
+100% {
+-webkit-transform: scale(0)
+}
+
+40% {
+-webkit-transform: scale(1.0)
+}
+}
+
+@keyframes sk-bouncedelay {
+0% {
+-webkit-transform: scale(0);
+transform: scale(0);
+}
+
+80% {
+-webkit-transform: scale(0);
+transform: scale(0);
+}
+100% {
+-webkit-transform: scale(0);
+transform: scale(0);
+}
+40% {
+-webkit-transform: scale(1.0);
+transform: scale(1.0);
+}
+}
+
+#HPPEarmarkTimeoutPageOverlay {
+position: fixed;
+left: 0;
+top: 0;
+width: 100%;
+height: 100%;
+display: block;
+background: #333;
+opacity: 0.8;
+}
+#HPPTimeoutErrorMessageContainer {
+position: relative;
+width: 50%;
+height: auto;
+margin: 0 auto;
+display: block;
+margin-top: 50px;
+color: red;
+font-size: 1.2em;
+font-weight: bold;
+line-height: 1.5em;
+text-align: center;
+background: #FFF;
+opacity: 1;
+padding: 20px;
+}
+@media(max-width: 768px){
+#HPPTimeoutErrorMessageContainer {
+width: 80%;
+}
+}
+#HPPReturnToMyOrderButton {
+display: block;
+margin: auto;
+margin-top: 10px;
+}
+
+.coming-soon{
+  margin-right: 15px;
+}
+
+.UserDefined .DetailHeading{
+  display: block;
+}
+/*---------------------*/
+/*---- Month View -----*/
+/*---------------------*/
+
+.week, .days-of-week {
+  display: flex;
+}
+
+.day {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+}
+
+.calendar-nav {
+  margin: 1em;
+  text-align: center;
+  font-size: 2em;
+}
+.calendar-nav > div{
+  display: inline-block;
+}
+#current-month{
+  min-width: 8em;
+}
+.month {
+  margin-top: 0;
+  padding-top: 0;
+  display: none;
+}
+.month.active{
+  display: block;
+}
+.week {
+  min-height: 10em;
+}
+.day {
+  color: black;
+  font-weight: bold;
+  padding: 5px;
+  background-color: #eee;
+  border: solid 1px #000;
+}
+.day span.date {
+  display:block;
+}
+.date-display{
+  opacity: 0.6;
+}
+.day a {
+  font-size: 0.8em;
+  display: block;
+  background: rgba(0, 0, 0, 0.4);
+  margin: 2px;
+  padding: 5px 8px;
+  line-height: 1.2em;
+}
+
+#prev-month, #next-month {
+  cursor: pointer;
+  background: white;
+  line-height: 1.5em;
+  border-radius: 50%;
+  height: 1.5em;
+  width: 1.5em;
+  display: inline-block;
+  visibility: hidden;
+}
+#prev-month.active, #next-month.active {
+  visibility: visible !important;
+}
+.day-in-past {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(0,0,0,0),
+    rgba(0,0,0,0) 10px,
+    rgba(0,0,0,0.15) 10px,
+    rgba(0,0,0,0.15) 20px
+  );
+}
+
+.day-in-past span{
+  color: #aaa;
+}
+
+.day.non-day{
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.today {
+  background: rgba(255, 0, 0, 0.2);
+}
+
+.day .mobile{
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .days-of-week {
+    display: none;
+  }
+
+  .week {
+    display: block;
+    height: auto;
+    min-height: 0px;
+  }
+
+  .day {
+    margin: 0 auto 5px !important;
+    display: block;
+    font-size: 1.3em;
+  }
+
+  .day > span{
+    font-size: 0.8em;
+  }
+
+  .day-in-past {
+    display: none;
+  }
+
+  .month-view-nav {
+    margin-bottom: 10px;
+    font-size: 1.5em;
+  }
+
+  .day .mobile{
+    display: inline;
+  }
+}
+.SocialDistanceSeatInTheirBubble, .SocialDistanceSeatInMyBubble {
+  border-radius: 50%;
+  background-color: rgba(136, 201, 252, 0.5);
+}
+
+.SocialDistanceSeatInMyBubble {
+  position: absolute;
+  height: 20px;
+  width: 20px;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+DIV.SelectedSeat {
+  z-index: 2;
+}
+
+/*-----------------------------
+ONLINE RETAIL
+-----------------------------*/
+
+.retail-item{
+    text-align: center;
+    margin-bottom: 5px;
+    padding: 10px;
+    background: #f2f2f2;
+    max-width: 400px;
+    display: inline-block;
+    margin-left: 5px;
+  }
+
+  .retail-item-details{
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+
+  .retail-item-input input{
+    max-width: 50px;
+  }
+
+  .retail-item-image{
+    max-width: 160px;
+  }
+
+  .image-and-header{
+    display: flex;
+  }
+
+@media (max-width: 767px) {
+.retail-item-details{
+    flex-direction: column;
+  }
+
+  .retail-item{
+    max-width: unset;
+  }
+
+  .retail-price-input{
+    display: flex;
+    justify-content: space-evenly;
+  }
+  .retail-item-image{
+    text-align: center;
+    max-width: unset;
+  }
+}
+
+.NewStyleWebTab{
+flex-direction: row;
+flex-wrap: wrap;
+width: 100%;
+}
+
+.SaleItem .Button{
+line-height: 3em;
+position: relative;
+padding: 0.5em 1em;
+}
+
+.RetailItemComponent{
+background: rgba(0, 0, 0, 0.1);
+padding: 10px;
+margin-bottom: 10px;
+}
+
+.RetailItemComponent .subtitle{
+font-size: 0.8em;
+}
+
+.SaleItem .Button.option{
+display: inline-block;
+line-height: 1em;
+font-size: 0.8em;
+margin: 2px 5px;
+background: #555;
+}
+
+.SaleItem .Button.option.activeoption{
+background: #c50505;
+}
+
+DIV.SaleItem{
+  background: rgba(0,0,0,0.1);
+  padding: 10px;
+  min-height: 14em !important;
+  margin-bottom: 10px;
+  border: solid 2px #000;
+  margin: 5px;
+}
+
+.SaleItem h1.title{
+  display: block;
+  border-bottom: 1px solid #E9E9E9;
+  padding-bottom: 10px;
+  font-style: normal;
+  line-height: 1.17em;
+  margin: 0px 0px 10px;
+  font-size: 1.2em;
+  text-transform: uppercase;
+  font-weight: 400;
+}
+
+.SaleItem:nth-child(even){
+margin-right: 0 !important;
+}
+
+.ViewOrder input[type="submit"]{
+clear: both;
+display: block;
+}
+
+.PopupDialogBox.SaleItemPrompt{
+height: 80vh;
+padding-left: 0;
+padding-right: 0;
+padding-top: 45px; /* the height of SaleItemDescription */
+padding-bottom: 60px; /* the height of SaleItemConfirmOptions */
+box-shadow: 0 0 0 999em rgba(0,0,0,0.6);
+}
+
+.SaleItemDescription{
+position: absolute;
+width: 100%;
+background: rgba(0,0,0,0.3);
+top: 0;
+left: 0;
+padding: 10px;
+height: 45px;
+}
+
+.SaleAddedItem .Button.Close{
+  position: absolute !important;
+  top: 5px;
+  right: 5px;
+}
+
+.SaleItemPrompt.PopupDialogBox .SaleItemDescription .Button.Close {
+-webkit-appearance: none;
+background-color: rgba(10,10,10,.2);
+border: none;
+border-radius: 290486px;
+cursor: pointer;
+pointer-events: auto;
+display: inline-block;
+flex-grow: 0;
+flex-shrink: 0;
+font-size: 0;
+height: 20px;
+max-height: 20px;
+max-width: 20px;
+min-height: 20px;
+min-width: 20px;
+outline: 0;
+position: absolute;
+vertical-align: top;
+width: 20px;
+right: 20px;
+bottom: auto;
+left: auto;
+}
+.SaleItemPrompt.PopupDialogBox .SaleItemDescription .Button.Close::before, .SaleItemPrompt.PopupDialogBox .SaleItemDescription .Button.Close::after {
+    background-color: #FFF;
+    content: "";
+    display: block;
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transform: translateX(-50%) translateY(-50%) rotate(45deg);
+    transform-origin: center center;
+    height: 2px;
+    width: 50%;
+}
+.SaleItemPrompt.PopupDialogBox .SaleItemDescription .Button.Close::after {
+    transform: translateX(-50%) translateY(-50%) rotate(-45deg);
+}
+
+.SaleItemPromptItems{
+padding: 20px;
+position: relative;
+height: 100%;
+overflow-y: scroll;
+}
+
+.SaleItemConfirmOptions{
+position: absolute;
+width: 100%;
+background: rgba(0,0,0,0.3);
+bottom: 0;
+left: 0;
+padding: 10px;
+height: 60px;
+}
+
+
+@media (max-width: 767px) {
+  .SaleItem img{
+
+  }
+
+  .upsell-image{
+    width: 13.45% !important;
+    float:left !important;
+  }
+
+  .upsell-detail{
+    width: 82.7% !important;
+    float:left !important;
+  }
+}
+.upsell-detail{
+  font-size: 0.8em;
+  line-height: 1em;
+}
+.SaleItem{
+  position: relative;
+}
+
+.SaleItemInput input{
+width: 30px;
+padding: 4px;
+text-align: center;
+border: none;
+cursor: default;
+background: none;
+}
+
+
+.SaleItemAddedItems{
+  line-height: 1em;
+  font-size: 0.8em;
+  positions: relative;
+}
+.SaleAddedItem{
+  position: relative;
+  background: #FFF;
+  padding: 5px;
+  margin-top: 5px;
+  padding-right: 50px;
+}
+.itemPrice{
+  float: right;
+}
+.totalPrice{
+border-top: solid 1px black;
+margin-top: 5px;
+padding-top: 5px;
+}
+.SaleAddedItem .Button.Close{
+  position: absolute !important;
+  top: 5px;
+  right: 5px;
+}
+
+@media(max-width: 767px){
+
+  .upsell-image {
+     margin-right: 10px;
+  }
+
+}
+
+.allergen {
+  color: #77216d;
+  text-decoration: underline;
+}
+.SaleItem:nth-child(2n) {
+    margin-right: 0 !important;
+}
+.EndOfSaleItems{
+  clear: both;
+}
+
+#dlgTurnOnAutoRenewMembership {
+  max-width: 600px;
+  top: 60px;
+  min-height: 400px;
+}
+
+.TurnOnAutoRenewMembershipVerifyCardIframe {
+  min-height: 300px;
+}
+
+#dlgTurnOnAutoRenewMembership iframe {
+  width: 100%;
+  height: 300px;
+}
+
+#PromoCode, #SecureVoucherNumber, #OrangeWednesdaysPIN {
+  background: white !important;
+}
+
+ #MyOrderSimpleMenu { display: none; } .LoginToJoinWaitingList.ListNotFull.PatronLoggedIn { display: none; }
+.LoginToJoinWaitingList.ListNotFull.PatronNotLoggedIn { display: block; }
+.LoginToJoinWaitingList.ListFull { display: none; }
+.WaitingListIsFull.ListFull { display: block; }
+.WaitingListIsFull.ListNotFull { display: none; }
+</STYLE>
+
+<script>
+  function showOverlayAndPopup(aPopupElementID) { 
+    document.getElementById(aPopupElementID).style.display = "block";
+    if (document.getElementById("Overlay"))
+      document.getElementById("Overlay").style.display = "block";
+  }
+  function hideOverlayAndPopup(aPopupElementID) {
+    document.getElementById(aPopupElementID).style.display = "none";
+    if (document.getElementById("Overlay"))
+      document.getElementById("Overlay").style.display = "none";
+  }
+</script>
+<script>
+  function getXMLHttp() { 
+    if (window.XMLHttpRequest) 
+      return(new XMLHttpRequest()) // code for IE7+, Firefox, Chrome, Opera, Safari 
+    else 
+      return(new ActiveXObject("Microsoft.XMLHTTP")); // code for IE6, IE5 
+  }
+</script><script type="text/javascript">
+
+  function ShowSaleItemPrompt(itemid) {
+    var elem = document.getElementById("SaleItem" + itemid + "_Prompt");
+    var spans = elem.querySelectorAll("span");
+    for(var i = 0; i < spans.length; i++) {
+      if (spans[i].classList.contains("activeoption"))
+        spans[i].classList.remove("activeoption");
+      if (spans[i].getAttribute("_def") == "1")
+        spans[i].classList.add("activeoption");
+    }
+    var divs = elem.querySelectorAll("div.ProductComponents");
+    for(var i = 0; i < divs.length; i++) {
+      if (divs[i].getAttribute("_def") == "0")
+        divs[i].style.display = 'none';
+    }
+    var err = elem.querySelectorAll(".Error");
+    if (err.length > 0)
+      err[0].textContent = "";
+    elem.style.display = 'block';
+  }
+  function SaleItemQuantity(itemid, qty) {
+    var q = parseInt(document.getElementById(itemid).value);
+    q += qty;
+    if (q < 0) q = 0;
+    document.getElementById(itemid).value = q;
+  }
+  function PostbackBasketToServer() {
+  }
+
+  function RemoveSaleItem(itemid, inputid, itemnum, itemprice) {
+    var elem = document.getElementById("SaleItem" + itemid + "_" + itemnum);
+    if (elem != null) {
+      elem.parentNode.removeChild(elem);
+      var input = document.getElementById(inputid);
+      if (input)
+        input.parentNode.removeChild(input);
+      var bCounts = document.getElementsByClassName("basket-count");
+      for (i = 0; i < bCounts.length; i++)
+        bCounts[i].textContent = parseInt(bCounts[i].textContent) - 1;
+      var bTotal = document.getElementById("basket-total");
+      if (bTotal)
+        bTotal.textContent = (parseFloat(bTotal.textContent) - itemprice).toFixed(2);
+      PostbackBasketToServer();
+    }
+  }
+
+  function AddSaleItemWithOptions(itemid, name, baseprice, shouldPostback) {
+    var values = "";
+    var options = [];
+    var prices = [];
+    var i = 0;
+    do {
+      var container = document.getElementById("SaleItem" + itemid + "_Option" + i);
+      if (container == null) break;
+      if (container.parentNode.style.display != 'none') {
+        var children = container.getElementsByClassName("option");
+        var selOptions = 0;
+        var minOptions = 0;
+        for (var j = 0; j < children.length; j++) {
+          minOptions = parseInt(children[j].getAttribute("_min"));
+          if (children[j].classList.contains("activeoption")) {
+            values += children[j].getAttribute("_value") + "_";
+            prices.push(parseFloat(children[j].getAttribute("_price")));
+            options.push(children[j].getAttribute("_name"));
+            selOptions++;
+          }
+        }
+        if (selOptions < minOptions) {
+          var errDiv = document.getElementById("SaleItem" + itemid + "_Error");
+          errDiv.textContent = "Error - please select at least " + minOptions + " option(s) before continuing";
+          container.classList.add("is-danger");
+          return;
+        }
+      }
+      i++;
+    } while (true);
+    values = values.substring(0, values.length - 1);
+    AddSaleItem(itemid, name, values, baseprice, prices, options, shouldPostback);
+  }
+
+  function AddSaleItem(itemid, name, optionvalues, baseprice, optionprices, optionnames, shouldPostback) {
+    var TheAddToOrderButton = document.getElementById("SaleItem" + itemid + "_button");
+    TheAddToOrderButton.classList.add("is-loading");
+    var parent = document.getElementById("basket-items");
+    var formParent = document.getElementById("SaleItemAddedItems" + itemid);
+    if (parent == null)
+      parent = formParent;
+
+    var itemCount = 1;
+    while (document.getElementById("SaleItem" + itemid + "_" + itemCount) != null)
+      itemCount++;
+
+    var itemDiv = document.createElement("div");
+    itemDiv.className = "SaleAddedItem";
+    itemDiv.id = "SaleItem" + itemid + "_" + itemCount;
+    var itemInput = document.createElement("input");
+    itemInput.id = "RetailItemPopup" + "_" + itemid + "_" + itemCount;
+    itemInput.name = itemInput.id;
+    itemInput.type = "hidden";
+    if (optionvalues == "")
+      itemInput.value = "_";
+    else
+      itemInput.value = optionvalues;
+    formParent.appendChild(itemInput);
+
+    var nameDiv = document.createElement("div");
+    nameDiv.className = "basketItemName";
+    itemDiv.appendChild(nameDiv);
+    var nameSpan = document.createElement("span");
+    nameSpan.textContent = name;
+    nameDiv.appendChild(nameSpan);
+    nameSpan = document.createElement("span");
+    nameSpan.textContent = String.fromCharCode(163) + baseprice.toFixed(2);
+    nameSpan.className = "itemPrice";
+    nameDiv.appendChild(nameSpan);
+
+    var descDiv = document.createElement("div");
+    descDiv.className = "basketItemOptions";
+    itemDiv.appendChild(descDiv);
+    var optDiv = document.createElement("div");
+    descDiv.appendChild(optDiv);
+    var price = baseprice;
+
+    var lastID = "";
+    var options = optionvalues.split('_');
+    for (var i = 0; i < optionprices.length; i++) {
+      var pID = options[i].split('-')[0];
+      if (lastID != "") {
+        if ((pID != lastID) && (lastID != "")) {
+          var optDiv = document.createElement("div");
+          descDiv.appendChild(optDiv);
+        }
+      }
+      lastID = pID;
+      var optSpan = document.createElement("span");
+      optDiv.appendChild(optSpan);
+      optSpan.textContent = optionnames[i];
+      if (optionprices[i] > 0) {
+        var priceSpan = document.createElement("span");
+        priceSpan.textContent += " (+" + String.fromCharCode(163) + optionprices[i].toFixed(2) + ") ";
+        priceSpan.className = "itemPrice";
+        optSpan.appendChild(priceSpan);
+      }
+      price += optionprices[i];
+    }
+    var optDiv = document.createElement("div");
+    optDiv.classList.add("totalPrice");
+    optDiv.textContent = "Total price "
+    descDiv.appendChild(optDiv);
+    var priceSpan = document.createElement("span");
+    priceSpan.textContent += String.fromCharCode(163) + price.toFixed(2);
+    priceSpan.className = "itemPrice";
+    optDiv.appendChild(priceSpan);
+    var span = document.createElement("span");
+    span.className = "basketItemRemove";
+    span.textContent = "X";
+    span.setAttribute("onclick", "RemoveSaleItem('" + itemid + "', '" + itemInput.id + "', '" + itemCount + "', " + price + ")");
+    span.className = "Button Close";
+    itemDiv.appendChild(span);
+
+    parent.appendChild(itemDiv);
+    setTimeout(function(){
+      TheAddToOrderButton.classList.add("complete");
+      TheAddToOrderButton.classList.remove("is-loading");
+      setTimeout(function(){
+        document.getElementById("SaleItem" + itemid + "_Prompt").style.display = 'none';
+        TheAddToOrderButton.classList.remove("complete");
+      }, 0);
+    }, 0);
+
+    var bCounts = document.getElementsByClassName("basket-count");
+    for (i = 0; i < bCounts.length; i++)
+      bCounts[i].textContent = parseInt(bCounts[i].textContent) + 1;
+
+    var bTotal = document.getElementById("basket-total");
+    if (bTotal)
+        bTotal.textContent = (parseFloat(bTotal.textContent) + price).toFixed(2);
+    if (shouldPostback)
+      PostbackBasketToServer();
+  }
+  function SetActiveTab(num) {
+    var x = document.getElementsByClassName("NewStyleWebTab");
+    for (var i = 0; i < x.length; i++) {
+      document.getElementById("span_tab" + i).classList.remove("SelectedWebTab");
+      document.getElementById("span_tab" + i).classList.remove("WebTab");
+
+      if (x[i].id == "div_tab" + num) {
+        x[i].style.display = "flex";
+        document.getElementById("span_tab" + i).classList.add("SelectedWebTab");
+      } else {
+        x[i].style.display = "none";
+        document.getElementById("span_tab" + i).classList.add("WebTab");
+      }
+    }
+  }
+
+  function SelectSaleItemOptionMulti(itemid, optnumber, optvalue, numoptions) {
+    var container = document.getElementById("SaleItem" + itemid + "_Option" + optnumber);
+    var children = container.getElementsByClassName("option");
+    var selected = 0;
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].classList.contains("activeoption")) {
+        selected++;
+        if (children[i].getAttribute("_value") == optvalue) {
+          //deselect
+          children[i].classList.remove("activeoption");
+          SetDisplay(children[i].getAttribute("_prompt"), false);
+          return;
+        }
+      }
+    }
+    if (selected < numoptions) {
+      for (var i = 0; i < children.length; i++)
+        if (children[i].getAttribute("_value") == optvalue) {
+          children[i].classList.add("activeoption");
+          SetDisplay(children[i].getAttribute("_prompt"), true);
+        }
+    }
+  }
+
+  function SetDisplay(which, isVisible) {
+      var elem = document.getElementById(which);
+      if (elem != null) {
+        if (isVisible)
+          elem.style.display = 'block';
+        else
+          elem.style.display = 'none';
+      }
+  }
+
+  function SelectSaleItemOption(itemid, optnumber, optvalue) {
+    var container = document.getElementById("SaleItem" + itemid + "_Option" + optnumber);
+    container.classList.remove("is-danger");
+    var children = container.getElementsByClassName("option");
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].getAttribute("_value") == optvalue) {
+          children[i].classList.add("activeoption");
+          SetDisplay(children[i].getAttribute("_prompt"), true);
+      } else {
+          children[i].classList.remove("activeoption");
+          SetDisplay(children[i].getAttribute("_prompt"), false);
+      }
+    }
+  }
+  function ShowUpsellPopup() {
+    var theForm = document.getElementById("UpsellForm");
+    var popupContainer = document.getElementById("UpsellPopupFormContainer");
+    if (theForm && popupContainer) {
+      var placeholderDiv = document.createElement("div");
+      placeholderDiv.id = "UpsellFormPlaceholder";
+      theForm.parentElement.insertBefore(placeholderDiv, theForm);
+      popupContainer.appendChild(theForm);
+    }
+
+    showOverlayAndPopup("UpsellPopup");
+  }
+
+  function HideUpsellPopup() {
+    var theForm = document.getElementById("UpsellForm");
+    var placeholderDiv = document.getElementById("UpsellFormPlaceholder");
+    if (theForm && placeholderDiv) {
+      placeholderDiv.parentElement.replaceChild(theForm, placeholderDiv);
+    }
+
+    hideOverlayAndPopup("UpsellPopup");
+  }
+</script>
+<script type="text/javascript">
+
+function ValidateMembershipPatronDetails(aPatronNumberOrEmailAddress, aPatronPostcode, aOnComplete) { 
+  var xmlhttp = getXMLHttp(); 
+  xmlhttp.onreadystatechange = function () {
+      if ((xmlhttp.readyState == 4) && (xmlhttp.status == 200)) {
+        var TheResponse = JSON.parse(xmlhttp.responseText);
+        if (TheResponse.Response == "OK") 
+          aOnComplete(true, TheResponse.PatronFullName, TheResponse.PatronNumber);
+        else
+          aOnComplete(false, "", "");
+      }
+  }
+  xmlhttp.open("POST", "https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/ValidatePatronDetails");
+  xmlhttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded')
+  xmlhttp.send("PatronNumberOrEmailAddress=" + encodeURI(aPatronNumberOrEmailAddress) + "&PatronPostcode=" + encodeURI(aPatronPostcode), true);
+}
+            var membershipItem = {
+                isRenewal: null,
+                autoRenew: null,
+                priceToPay: null,
+                startDate: null,
+                isForMe: null,
+                otherPatronNumber: null,
+                otherPatronPostCode: null,
+                otherPatronFullName: null,
+                validationCode: null,
+                shouldCreatePatron: null
+            }
+
+            function AddMembershipDiv(aParentElement, aId, aClassName, aInnerHTML) {
+                var div = document.createElement('div');
+                div.id = aId;
+                div.className = aClassName
+                div.innerHTML = aInnerHTML;
+
+                aParentElement.appendChild(div);
+
+                return div;
+            }
+
+            function AddMembershipLabelledInput(aParentElement, aInputType, aId, aName, aLabelHTML, aValue) {
+                var div = document.createElement('div');
+                div.classList.add("field");
+
+                var label = document.createElement('label');
+                label.innerHTML = aLabelHTML;
+                label.classList.add("label");
+                label.setAttribute('for', aId);
+
+                var input = document.createElement('input');
+                if ((aInputType !== 'checkbox') && (aInputType !== 'radio')){
+                  input.classList.add("input");
+                  input.setAttribute("placeholder", aLabelHTML);
+                }
+                input.type = aInputType;
+                input.id = aId;
+                input.name = aName;
+                input.value = aValue;
+                var Control = document.createElement("div");
+                Control.classList.add("control");
+                if ((aInputType == 'checkbox') || (aInputType == 'radio')) {
+                    Control.appendChild(label);
+                    label.classList.add("checkbox");
+                    label.prepend(input);
+                }
+                else {
+                    div.appendChild(label);
+                    Control.appendChild(input);
+                }
+                div.appendChild(Control);
+
+                aParentElement.appendChild(div);
+
+                return input;
+            }
+
+            function AddMembershipButton(aParentElement, aCaption, aOnClick) {
+                var button = document.createElement('a');
+                button.innerHTML = aCaption;
+                button.classList.add("Button");
+                button.classList.add("button");
+                button.addEventListener('click', aOnClick);
+
+                var div = document.createElement('div');
+                div.appendChild(button);
+
+                aParentElement.appendChild(div);
+
+                return button;
+            }
+
+            function InitMembershipDialog(aDialogContentId, aHeading) {
+                divContent = document.getElementById(aDialogContentId);
+                divContent.innerHTML = '';
+
+                AddMembershipDiv(divContent, '', 'PopupDialogHeading', aHeading);
+                AddMembershipDiv(divContent, aDialogContentId + 'dialogErrorMessage', 'DialogErrorMessage', '');
+
+                return divContent;
+            }
+
+            function SetMembershipDialogErrorMessage(aDialogContentId, aErrorMessageHTML) {
+                document.getElementById(aDialogContentId + 'dialogErrorMessage').innerHTML = aErrorMessageHTML;
+            }
+
+
+            function ShowMembershipPageOne(aDialogContentId, aMembershipType, aIsRenewal, aStartDate, aIsForMe, aOtherPatronNumber, aOtherPatronPostCode, aOtherPatronFullName) {
+                // Reset everything
+                membershipItem.isRenewal = aIsRenewal;
+                membershipItem.autoRenew = null;
+                membershipItem.priceToPay = null;
+                membershipItem.startDate = aStartDate;
+                membershipItem.isForMe = aIsForMe;
+                membershipItem.otherPatronNumber = aOtherPatronNumber;
+                membershipItem.otherPatronPostCode = aOtherPatronPostCode;
+                membershipItem.otherPatronFullName = aOtherPatronFullName;
+                membershipItem.validationCode = "";
+                membershipItem.shouldCreatePatron = null;
+
+                var divContent = InitMembershipDialog(aDialogContentId, '');
+
+                // Start Date (if editable)
+                if (aMembershipType.allowEditStartDate) {
+                    var inputStartDate = AddMembershipLabelledInput(divContent, 'date', 'Membership_StartDate', '', 'Start Date');
+                    inputStartDate.addEventListener('input', () => UpdateDuration(aMembershipType));
+                    inputStartDate.value = membershipItem.startDate;
+                }
+
+                // Duration
+                AddMembershipDiv(divContent, 'Membership_Duration', 'duration', MembershipDurationFmt(aMembershipType, membershipItem, ''));
+
+                // Auto-Renew (if allowed)
+                if (aMembershipType.allowAutoRenew) {
+
+                    chkAutoRenew = AddMembershipLabelledInput(divContent, 'checkbox', 'Membership_AutoRenew', '',  'Automatically Renew');
+
+                }
+
+                // Overpaymnet (if allowed)
+                if (aMembershipType.allowOverpayment) {
+                    inputPriceToPay = AddMembershipLabelledInput(divContent, 'input', 'Membership_PriceToPay', '',  'Price to Pay', aMembershipType.currentPrice.toFixed(2));
+                }
+
+                // Validation Code (if required)
+                if (aMembershipType.isValidationCodeRequired) {
+                    inputValidationCode = AddMembershipLabelledInput(divContent, 'input', 'Membership_ValidationCode', '',  aMembershipType.validationCodePromptText, '');
+                }
+
+                var shouldSkipPrompts =   !aMembershipType.allowEditStartDate &&   !aMembershipType.allowOverpayment &&   !aMembershipType.isValidationCodeRequired &&   !membershipItem.isRenewal &&   !aMembershipType.isJoint &&   !aMembershipType.allowPurchaseForSomeoneElse &&   !aMembershipType.allowAutoRenew; 
+                // Next button
+                var doNext = () => {
+                    if (aMembershipType.isValidationCodeRequired && (inputValidationCode.value.trim() == '')) {
+                        SetMembershipDialogErrorMessage(aDialogContentId, aMembershipType.validationCodePromptText + ' is required');
+                        return;
+                    }
+                    if (aMembershipType.allowEditStartDate && (inputStartDate.value == '')) {
+                        SetMembershipDialogErrorMessage(aDialogContentId, 'Start Date is required');
+                        return;
+                    }
+                    membershipItem.autoRenew = aMembershipType.allowAutoRenew && chkAutoRenew.checked;
+
+                    if (aMembershipType.allowEditStartDate)
+                        membershipItem.startDate = inputStartDate.value;
+
+                    if (aMembershipType.allowOverpayment) 
+                        membershipItem.priceToPay = parseFloat(inputPriceToPay.value);
+
+                    if (aMembershipType.isValidationCodeRequired) 
+                        membershipItem.validationCode = inputValidationCode.value;
+
+                    if (membershipItem.isRenewal) 
+                        ShowMembershipPage_Summary(aDialogContentId, aMembershipType, false);
+                    else if (!aMembershipType.isJoint && membershipItem.autoRenew) {
+                        membershipItem.isForMe = true;
+                        ShowMembershipPage_Summary(aDialogContentId, aMembershipType, false);
+                    }
+                    else if (aMembershipType.isJoint) {
+                        membershipItem.isForMe = true;
+                        ShowMembershipPage_SelectPatron(aDialogContentId, aMembershipType);
+                    }
+                    else {
+                      if (aMembershipType.allowPurchaseForSomeoneElse)
+                        ShowMembershipPage_SelectForMeOrSomeoneElse(aDialogContentId, aMembershipType);
+                      else {
+                        membershipItem.isForMe = true;
+                        ShowMembershipPage_Summary(aDialogContentId, aMembershipType, shouldSkipPrompts);
+                      }
+                    }
+                };
+                if (shouldSkipPrompts) 
+                  doNext();
+                else 
+                  AddMembershipButton(divContent, 'Next', doNext);
+            }
+
+            function ShowMembershipPage_SelectForMeOrSomeoneElse(aDialogContentId, aMembershipType) {
+                var divContent = InitMembershipDialog(aDialogContentId, 'Who is the Membership for?');
+
+                // Membership is for me
+                rdoForMe = AddMembershipLabelledInput(divContent, 'radio', 'ForMe', 'ForWhom', 'Membership is for me', 'Y');
+                // Membership is for someone else
+                rdoForSomeoneElse = AddMembershipLabelledInput(divContent, 'radio', 'ForSomeoneElse', 'ForWhom', 'Membership is for someone else', 'N');
+
+                // Next button
+                AddMembershipButton(divContent, 'Next', () => {
+                    if (!rdoForMe.checked && !rdoForSomeoneElse.checked) {
+                        SetMembershipDialogErrorMessage(aDialogContentId, 'Please choose who the Membership is for');
+                        return;
+                    }
+
+                    membershipItem.isForMe = rdoForMe.checked;
+
+                    if (rdoForMe.checked)
+                        ShowMembershipPage_Summary(aDialogContentId, aMembershipType, false)
+                    else
+                        ShowMembershipPage_SelectPatron(aDialogContentId, aMembershipType);
+                });
+            }            
+
+            function ShowMembershipPage_SelectPatron(aDialogContentId, aMembershipType) {
+
+                var divContent = InitMembershipDialog(aDialogContentId, aMembershipType.isJoint ? 'Choose Joint Member' : 'Choose Member');
+
+                var blurb = document.createElement('div');
+                blurb.classList.add('SelectOtherPatronBlurb');
+                divContent.appendChild(blurb);
+
+                if (aMembershipType.isJoint)
+                  blurb.innerHTML = 'NB: The Patron with whom you are becoming a joint member must already have an Account on the system';
+                else
+                  blurb.innerHTML = 'NB: The Patron for whom you are purchasing this membership must already have an Account on the system';
+
+                var inputPatronNumberOrEmailAddress = AddMembershipLabelledInput(divContent, 'text', '', '', 'Patron Number / Email Address', '');
+                var inputPostCode = AddMembershipLabelledInput(divContent, 'text', '', '', 'Post Code', '');
+
+                var divProgress = AddMembershipDiv(divContent, '', '', 'Please wait...');
+                divProgress.style.visibility = 'hidden';
+
+                // Next button
+                AddMembershipButton(divContent, 'Check Details', () => {
+                    if (inputPatronNumberOrEmailAddress.value == '') {
+                        SetMembershipDialogErrorMessage(aDialogContentId,
+                            'Please specify the ' + (aMembershipType.isJoint ? 'Joint ' : '') + 'Member\'s Patron Number / Email Address');
+                        return;
+                    }
+
+                    if (inputPostCode.value == '') {
+                        SetMembershipDialogErrorMessage(aDialogContentId,
+                            'Please specify the ' + (aMembershipType.isJoint ? 'Joint ' : '') + 'Member\'s Post Code');
+                        return;
+                    }
+
+                    divProgress.style.visibility = 'visible';
+
+                    ValidateMembershipPatronDetails(inputPatronNumberOrEmailAddress.value, inputPostCode.value,   (aDoesPatronExist, aPatronFullName, aPatronNumber) => {
+                         if (aDoesPatronExist) {
+                            membershipItem.otherPatronNumber = aPatronNumber;
+                            membershipItem.otherPatronPostCode = inputPostCode.value;
+                            membershipItem.otherPatronFullName = aPatronFullName;
+
+                            ShowMembershipPage_Summary(aDialogContentId, aMembershipType, false);
+                        }
+                        else {
+                            ShowMembershipPage_TryAgainSelectPatronOrCreateNew(aDialogContentId, aMembershipType);
+                        }
+                    });
+                });
+            }
+
+            function ShowMembershipPage_TryAgainSelectPatronOrCreateNew(aDialogContentId, aMembershipType) {
+                var divContent = InitMembershipDialog(aDialogContentId, 'Check Failed');
+
+                AddMembershipDiv(divContent, '', '', 'We were unable to find a match in the system');
+
+                AddMembershipButton(divContent, 'Try Again', () => {
+                    ShowMembershipPage_SelectPatron(aDialogContentId, aMembershipType);
+                });
+
+            }
+
+            function ShowMembershipPage_Summary(aDialogContentId, aMembershipType, aAddAndGoToBasketImmediately) {
+                var divContent = InitMembershipDialog(aDialogContentId, 'Summary');
+
+                AddMembershipDiv(divContent, '', '', MembershipItemFmt(aMembershipType, membershipItem, '<br/>'))
+                if (membershipItem.autoRenew){
+                  var blurb = document.createElement('div');
+                  blurb.classList.add('AutoRenewMembershipBlurb');
+                  blurb.classList.add('notification');
+                  divContent.appendChild(blurb);
+                  blurb.innerHTML = 'By selecting Automatically Renew I accept that the Credit/Debit Card I use to complete this purchase will be charged again every time my Membership expires';
+                }
+
+                // Add to Order button
+                var doAdd = () => {
+                    aMembershipType.doAddMembership(aMembershipType, membershipItem);
+                    hideOverlayAndPopup(aMembershipType.popupId);
+                };
+                if (aAddAndGoToBasketImmediately) 
+                  doAdd();
+                else 
+                  AddMembershipButton(divContent, 'Add to Order', doAdd); 
+            }
+   function ForCommaText(aString) {
+            return (aString == null ? null : '"' + aString.replace('"', '""') + '"');
+        }
+   function DateToStr_(aDate) {
+       var d = new Date(aDate),
+           month = '' + (d.getMonth() + 1),
+           day = '' + d.getDate(),
+           year = d.getFullYear();
+
+       if (month.length < 2)
+           month = '0' + month;
+       if (day.length < 2)
+           day = '0' + day;
+       return [year, month, day].join('-');
+   }
+   function DateFmtDMMMYYYY(aDate) {
+     var ShortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+     return aDate.getDate() + ' ' + ShortMonths[aDate.getMonth()] + ' ' + aDate.getFullYear();
+   }
+   function getAutoRenewPrice(aDate, aMembershipType) {
+     var theDate = new Date(aDate);
+     for (var i = 0; i < aMembershipType.autoRenewPricingRules.length; i++) {
+       var startDate = new Date(aMembershipType.autoRenewPricingRules[i].start);
+       var endDate = new Date(aMembershipType.autoRenewPricingRules[i].end);
+       if ((theDate >= startDate) && (theDate <= endDate))
+         return aMembershipType.autoRenewPricingRules[i].price;
+     }
+     return aMembershipType.autoRenewPricingRules[0].price;
+   }
+   function IntDiv(a,b) {
+     var result = a/b;
+     if(result >= 0)
+       return Math.floor(result);
+     else
+       return Math.ceil(result);
+   }
+   function IsLeapYear(aYear) {
+     return (aYear % 4 == 0) && ((aYear % 100 != 0) || (aYear % 400 == 0));
+   }
+   function IncMonths(aDate, aNumberOfMonths) {
+     var sign = aNumberOfMonths >= 0 ? 1 : -1;
+     var year = aDate.getFullYear() + IntDiv(aNumberOfMonths, 12);
+     var month = aDate.getMonth() + aNumberOfMonths % 12;
+     if (month > 11) {
+       year = year + sign;
+       month = month -12 * sign;
+     }
+    var MonthDays;
+    if (IsLeapYear(year))
+   	   MonthDays = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+     else
+       MonthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+     var day = aDate.getDate();
+     if (day > MonthDays[month])
+       day = MonthDays[month];
+     return new Date(year, month, day);
+   }
+   function getEndDate(aStartDate, aMembershipType) {
+     var result = new Date(aStartDate);
+     if (aMembershipType.validityType == 'DAYS')
+       result.setDate(result.getDate() + aMembershipType.validityNumPeriods);
+     else if (aMembershipType.validityType == 'WEEKS')
+       result.setDate(result.getDate() + 7 * aMembershipType.validityNumPeriods);
+     else if (aMembershipType.validityType == 'MONTHS')
+       result = IncMonths(result, aMembershipType.validityNumPeriods);
+     else if (aMembershipType.validityType == 'YEARS')
+       result = IncMonths(result, aMembershipType.validityNumPeriods * 12);
+     result.setDate(result.getDate() - 1);
+     return result;
+   }
+function MembershipDurationFmt(aMembershipType, aMembershipItem, aDelimiter) {
+    details = aMembershipType.durationIfFixedFmt;
+    if (aMembershipType.allowEditStartDate) {
+        if (aMembershipItem.startDate != '') {
+            var startDate = new Date(aMembershipItem.startDate);
+            details += DateFmtDMMMYYYY(startDate) + ' to ' + DateFmtDMMMYYYY(getEndDate(startDate, aMembershipType));
+        } else {
+            details += '&nbsp;';
+        }
+    }
+    if (details != '') details = aDelimiter + details;
+    return details;
+}
+function UpdateDuration(aMembershipType) {
+    membershipItem.startDate =  document.getElementById('Membership_StartDate').value;
+    document.getElementById('Membership_Duration').innerHTML = MembershipDurationFmt(aMembershipType, membershipItem, '');
+}
+function MembershipItemFmt(aMembershipType, aMembershipItem, aDelimiter) {
+    var details = "Price: \xA3";
+    if (aMembershipType.allowOverpayment)
+        details += aMembershipItem.priceToPay.toFixed(2);
+    else if (aMembershipItem.autoRenew)
+        details += getAutoRenewPrice(aMembershipItem.startDate, aMembershipType).toFixed(2);
+    else
+        details += aMembershipType.currentPrice.toFixed(2);
+    details += aDelimiter + "For ";
+    if (aMembershipItem.isForMe && !aMembershipType.isJoint) details += "me";
+    if (aMembershipItem.isForMe && aMembershipType.isJoint) details += "me and " + aMembershipItem.otherPatronFullName;
+    if (!aMembershipItem.isForMe) details += aMembershipItem.otherPatronFullName;
+    details += MembershipDurationFmt(aMembershipType, aMembershipItem, aDelimiter);
+    if (aMembershipItem.autoRenew) details += " (Auto-renew)";
+    return details;
+}
+function EncodeAddMembershipRenewalParameters(aMembershipType, aMembershipItem) {
+    details = '.';
+    details += (aMembershipItem.autoRenew ? 'Y' : 'N');
+    details += DateToStr_(aMembershipItem.startDate);
+    details += '.';
+    if (aMembershipType.allowOverpayment)
+        details += (aMembershipItem.priceToPay * Math.pow(10, 2)).toFixed(0);
+    else if (aMembershipItem.autoRenew)
+        details += (getAutoRenewPrice(aMembershipItem.startDate, aMembershipType) * Math.pow(10, 2)).toFixed(0);
+    else
+        details += (aMembershipType.currentPrice * Math.pow(10, 2)).toFixed(0);
+    details += '.';
+    details += encodeURI(aMembershipItem.validationCode);
+    return details;
+}
+function AddMembershipItemToPageAndCreateHiddenInput(aMembershipType, aMembershipItem) {
+    const MEMBERSHIP_ITEMS_FOR_MEMBERSHIP_TYPE_ID_PREFIX = 'MembershipItemsForType';
+
+    var parent = document.getElementById(MEMBERSHIP_ITEMS_FOR_MEMBERSHIP_TYPE_ID_PREFIX + aMembershipType.membershipTypeUniqueId);
+
+    var itemIndex = 1;
+    while (document.getElementById(aMembershipType.membershipItemUniqueIDPrefix + itemIndex) != null)
+        itemIndex++;
+
+    var divMembershipItem = document.createElement("div");
+    divMembershipItem.className = "MembershipSaleAddedItem SaleAddedItem";
+    divMembershipItem.id = aMembershipType.membershipItemUniqueIDPrefix + itemIndex;
+
+    var hiddenInput = document.createElement("input");
+    hiddenInput.type = "hidden";
+    hiddenInput.name = aMembershipType.membershipItemUniqueIDPrefix + itemIndex;
+    hiddenInput.value =
+        "AutoRenew=" + (aMembershipItem.autoRenew ? "Y" : "N") +
+        ",IsForMe=" + (aMembershipItem.isForMe ? "Y" : "N") +
+        ",OtherPatronNumber=" + aMembershipItem.otherPatronNumber +
+        ",OtherPatronPostCode=" + ForCommaText(aMembershipItem.otherPatronPostCode) +
+        ",PriceToPay=" + aMembershipItem.priceToPay +
+        ",ValidationCode=" + ForCommaText(aMembershipItem.validationCode) +
+        ",StartDate=" + DateToStr_(aMembershipItem.startDate);
+    divMembershipItem.appendChild(hiddenInput);
+
+    parent.appendChild(divMembershipItem);
+}
+
+</script>
+</head>
+<body  class="loggedout"  onload="">
+<div id="Main">
+<div id="Header" class="row">
+  <div id="Logo" class="twocol">
+    <a href="http://www.palacecinemafelixstowe.com"><img src="/PalaceCinemaFelixstowe/logo.png" border="none"/></a>
+  </div>
+  <div class="sixcol"></div>
+  <div class="fourcol basket last"></div>
+</div>
+<div class="clearfix"></div>
+<div  id="WizardSteps"  ><ul><li class="CurrentWizardStep" id="TSelectItems"><span class="Number"></span><span class="Order">1</span><span class="Caption">Select Items</span></li><li class="UnrequiredWizardStep" id="TDeliveryOptions"><span class="Number"></span><span class="Order">2</span><span class="Caption">Delivery Options</span></li><li class="RequiredWizardStep" id="TNameAndAddress"><span class="Number"></span><span class="Order">3</span><span class="Caption">Name & Address</span></li><li class="UnrequiredWizardStep" id="TFurtherDetails"><span class="Number"></span><span class="Order">4</span><span class="Caption">Further Details</span></li><li class="UnrequiredWizardStep" id="TDiscounts"><span class="Number"></span><span class="Order">5</span><span class="Caption">Discounts</span></li><li class="RequiredWizardStep" id="TPayment"><span class="Number"></span><span class="Order">6</span><span class="Caption">Payment</span></li></ul></div><div class="clearfix"></div>
+<div id="Content"><div  id="SideBarToggleMenu"  ><div id="opener" class="SideBarToggle"  onclick="return showSideBar('SideBar');">Menu<span class="icon icon-menu"></span></div>
+<div id="closer" class="SideBarToggle" style="display: none;"  onclick="return hideSideBar('SideBar');">Menu<span class="icon icon-menu"></span></div>
+<script type="text/javascript">
+function showSideBar(DivID) {
+  document.getElementById(DivID).style.display='block';
+  document.getElementById('opener').style.display='none';
+  document.getElementById('closer').style.display='block';
+}
+function hideSideBar(DivID) {
+  document.getElementById(DivID).style.display='none';
+  document.getElementById('opener').style.display='block';
+  document.getElementById('closer').style.display='none';
+}
+</script>
+</div><div  id="SideBar"  ><div  id="SideBarHeader"  ></div><div  ID="UserDefinedMenu"  class="SideBarMenu"><div   class="SideBarFirstHeading " >What's On</div><div   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303">Now Showing</a></div><div   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_350287.TcsWebTab_350288">Event Cinema</a></div><div   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_886694.TcsWebTab_886695"><div class="hidden">3D Glasses</div></a></div></div><div  class="SideBarMenu"><div   class="SideBarHeading " >Info</div><div   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_2897774.TcsWebTab_2897775">Film Ratings</a></div><div   class="SideBarItem hidden" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3880087.TcsWebTab_3880088">Retail</a></div></div><div  ID="MyOrderMenu"  class="SideBarMenu"><div   class="SideBarHeading " >My Order</div><div   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsSummary">Basket is Empty</a></div><div  id="MyOrderSimpleMenu"   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsSummary">Basket (0)</a></div></div><div  ID="MyAccountMenu"  class="SideBarMenu"><div  id="AccountNotLoggedIn"   class="SideBarHeading " >My Account</div><div  id="AccountLogIn"   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waLoginPrompt">Log In</a></div><div  id="AccountPasswordReset"   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waPasswordResetRequestPrompt">Password Reset</a></div><div  id="AccountCreateAnAccount"   class="SideBarItem" ><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waRegisterPrompt">Create an Account</a></div></div><div  ID="PoweredByMenu"  class="SideBarMenu"><div   class="SideBarHeading " >Powered By</div><div   class="SideBarItem" ><a href="http://www.savoysystems.co.uk" target="_blank">Savoy Systems Ltd</a></div></div><div  id="SideBarFooter"  ></div></div> <div  id="Detail"   class="PerformanceList" ><div   class="DetailHeading" >What's On</div><div   class="DetailSubHeading" ><span class="SelectedWebTab "><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303">Sort by Date</a></span><span class="WebTab "><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_695904">Sort by Name</a></span><span class="WebTab "><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_1192247">Calendar</a></span><span class="WebTab "><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_1192248">Event Cinema</a></span><span class="WebTab "><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3010936">Early Bird</a></span></div><p><h1> Welcome to the Palace Cinema Felixstowe</h1></p>
+
+<p><b>All times listed are for doors open, with the main feature expected to start 30 minutes afterwards.</b></p>
+<div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4167282">Ebenezer</a> (12A)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4167281.jpg" alt="Ebenezer"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Tale of an elderly miser who embarks on a supernatural journey after visits from the ghost of his former business partner and the Spirits of Christmas Past, Present, and Yet to Come force him to confront his past and fight for a second chance at happiness.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 4 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222387.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222386.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 5 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222388.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222390.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 6 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222391.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222392.TcsSection_1986" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4227278.TcsSection_1843" title="Click to Book">17:00</a></span></td></tr><tr><td class="PeformanceListDate">Monday 7 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222393.TcsSection_1843" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 8 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222394.TcsSection_1843" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 9 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222395.TcsSection_1843" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 10 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222396.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222398.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4208092">The Nightmare Before Christmas</a> (PG)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4208091.jpg" alt="The Nightmare Before Christmas"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Tired of scaring humans every October 31 with the same old bag of tricks, Jack Skellington, the spindly Pumpkin King of Halloween Town, kidnaps Santa Claus and plans to deliver shrunken heads and other ghoulish gifts to children on Christmas morning in his place. But, as the holiday approaches, Jack's rag-doll girlfriend Sally tries to foil his well-meaning yet misguided plans.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 4 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208093.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 5 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208095.TcsSection_1986" title="Click to Book">10:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 6 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208096.TcsSection_1986" title="Click to Book">10:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4183890">Focker-in-Law</a> (12A)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4183889.jpg" alt="Focker-in-Law"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Henry, son of Greg and Pam Focker, faces family chaos when he decides to marry a strong-willed woman who appears to be his complete mismatch.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 4 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183947.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183946.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 5 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222389.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183951.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183950.TcsSection_1843" title="Click to Book">20:15</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 6 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183952.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183953.TcsSection_1843" title="Click to Book">20:15</a></span></td></tr><tr><td class="PeformanceListDate">Monday 7 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183955.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183954.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 8 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183956.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183957.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 9 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183959.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183958.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 10 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4222397.TcsSection_1986" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183960.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4183961.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4215583">Ghost Soldier</a> (15)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4215582.jpg" alt="Ghost Soldier"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Henry “Fitz” Fitzgerald has spent years living quietly off the grid, hiding from a past few people know anything about. But when a powerful foreign corporation moves into his hometown to seize his neighbors’ land for a massive payday, Fitz is forced to reveal who he really is: a former Special Forces soldier and advanced weapons developer. Armed with experimental technology, lethal combat skills, and an unwavering code of justice, Fitz wages a one-man war against an enemy that never saw him coming.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 4 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221195.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 5 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221193.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 6 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221196.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Monday 7 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221197.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 9 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221198.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 10 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4221199.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4078326">Andre Rieu's 2026 Christmas Concert Let It Snow</a> (PG)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4078335.jpg" alt="Andre Rieu's 2026 Christmas Concert Let It Snow"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment-->This holiday season, celebrate the most wonderful time of the year on the big screen with
+Andre Rieu's 2026 Christmas Concert - Let It Snow. This heartwarming festive spectacular,
+filled with beloved Christmas classics, enchanting waltzes, and magical surprises, will
+leave you smiling long after the final encore.&nbsp;<br><br>Joined by his world-famous Johann Strauss Orchestra, exceptional sopranos, and a
+powerful 120-voice male choir, Andre brings the spirit of Christmas to life in an
+unforgettable musical event. Overflowing with music, laughter, and holiday cheer, this
+concert is perfect for the whole family.&nbsp;<br><br>Whether you're surrounded by snow or simply dreaming of it, experience the magic of
+Christmas on the big screen with those you love. Wrap up your year with Let It Snow - only
+in cinemas!<!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Saturday 5 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4078328.TcsSection_1843" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 6 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4078330.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 8 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4078332.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3242094">Elf</a> (PG)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCG/3150763.jpg" alt="Elf"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment-->When young Buddy falls into Santa's gift sack on Christmas Eve, he's transported back to the North Pole and raised as a toy-making elf by Santa's helpers. But as he grows into adulthood, he can't shake the nagging feeling that he doesn't belong. Buddy vows to visit Manhattan and find his real dad, a workaholic.<!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 11 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208099.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 12 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208100.TcsSection_1986" title="Click to Book">10:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 13 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4208101.TcsSection_1986" title="Click to Book">10:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_2726048">The Polar Express</a> (U)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3289600.jpg" alt="The Polar Express"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p style="text-align: left; text-indent: 0px; padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px;"><span style=" ignore-font-size: 10pt; ignore-font-family: 'Arial', 'Helvetica', sans-serif; font-style: normal; font-weight: normal; ignore-color: #000000; background-color: transparent; text-decoration: none;">When a doubting young boy takes an extraordinary train ride to the North Pole, he embarks on a journey of self-discovery that shows him that the wonder of life never fades for those who believe.</span></p>
+
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Friday 11 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216447.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 13 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216452.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 15 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216453.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 17 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216455.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_2727190">Home Alone</a> (PG)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/2727188.jpg" alt="Home Alone"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p style="text-align: left; text-indent: 0px; padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px;"><span style=" ignore-font-size: 10pt; ignore-font-family: 'Arial', 'Helvetica', sans-serif; font-style: normal; font-weight: normal; ignore-color: #000000; background-color: transparent; text-decoration: none;">Eight-year-old Kevin McCallister makes the most of the situation after his family unwittingly leaves him behind when they go on Christmas vacation. But when a pair of bungling burglars set their sights on Kevin's house, the plucky kid stands ready to defend his territory. By planting booby traps galore, adorably mischievous Kevin stands his ground as his frantic mother attempts to race home before Christmas Day.</span></p>
+
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Saturday 12 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216449.TcsSection_1986" title="Click to Book">13:30</a></span></td></tr><tr><td class="PeformanceListDate">Monday 14 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216451.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 16 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216454.TcsSection_1986" title="Click to Book">16:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 17 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216461.TcsSection_1843" title="Click to Book">17:00</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993074">RBO: THE NUTCRACKER 2026</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993072.jpg" alt="RBO: THE NUTCRACKER 2026"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW142148332 BCX2"><p class="Paragraph SCXW142148332 BCX2" paraid="1993207456" paraeid="{cd4f180f-edda-49cc-b4f2-a9ae2bc2808e}{10}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW261042258 BCX2"><p class="Paragraph SCXW261042258 BCX2" paraid="347595241" paraeid="{6205f34b-ca2b-4e4d-99fc-2b3a126c72dd}{195}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW261042258 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW261042258 BCX2">Approximate runtime: 2h 20min / 140min, One Interval</span></span><span class="EOP SCXW261042258 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW142148332 BCX2" paraid="1993207456" paraeid="{cd4f180f-edda-49cc-b4f2-a9ae2bc2808e}{10}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW142148332 BCX2"><span class="NormalTextRun SCXW142148332 BCX2"><br>At a cosy Christmas party, young Clara meets the mysterious magician </span><span class="NormalTextRun SCXW142148332 BCX2">Drosselmeyer</span><span class="NormalTextRun SCXW142148332 BCX2">, who gives her a nutcracker doll. When the guests have </span><span class="NormalTextRun SCXW142148332 BCX2">departed</span><span class="NormalTextRun SCXW142148332 BCX2"> and the house is asleep, Clara </span><span class="NormalTextRun SCXW142148332 BCX2">sneaks</span><span class="NormalTextRun SCXW142148332 BCX2"> downstairs in search of the doll. Instead, she finds Drosselmeyer, who whisks her away on a journey into </span><span class="NormalTextRun SCXW142148332 BCX2">a whole world</span><span class="NormalTextRun SCXW142148332 BCX2">
+ of enchantment: fantastical landscapes of flurried snow and glittering 
+confection where toys come alive and the magic never stops.&nbsp;</span></span><span class="EOP SCXW142148332 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><div class="OutlineElement Ltr SCXW142148332 BCX2"><p class="Paragraph SCXW142148332 BCX2" paraid="903608507" paraeid="{cd4f180f-edda-49cc-b4f2-a9ae2bc2808e}{12}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW142148332 BCX2"><span class="NormalTextRun SCXW142148332 BCX2"><br>Peter
+ Wright’s production of this festive family favourite sparkles to the 
+wondrous swell of Tchaikovsky’s orchestral score, alongside the glow and
+ grandeur of Julia Trevelyan Oman’s period designs.</span><span class="NormalTextRun SCXW142148332 BCX2">&nbsp;</span></span><span class="EOP SCXW142148332 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Sunday 13 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048182.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4141469">Dune: Part Three</a> (12A)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4141468.jpg" alt="Dune: Part Three"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Emperor Paul Atreides faces the fallout from his ascent to power as political plots and a galaxy-wide holy war endanger the future only he can see.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Tuesday 15 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4141470.TcsSection_1843" title="Click to Book">19:00</a></span></td></tr><tr><td class="PeformanceListDate">Friday 18 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4141472.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4141474.TcsSection_1986" title="Click to Book">17:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4141473.TcsSection_1843" title="Click to Book">20:00</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 19 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179429.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179428.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179427.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179426.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 20 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179442.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179441.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179440.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179439.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Monday 21 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179450.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179449.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179448.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179447.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 22 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179458.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179457.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179456.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179455.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 23 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179466.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179465.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179464.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179463.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 24 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179474.TcsSection_1843" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179472.TcsSection_1986" title="Click to Book">14:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4179473.TcsSection_1843" title="Click to Book">17:00</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_4216468">Avengers: Doomsday</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/4216467.jpg" alt="Avengers: Doomsday"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<p>Beloved heroes from three distinct universes are set on a deadly collision course and face an existential threat unlike anything they've ever encountered.</p>
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Wednesday 16 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216509.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216510.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 17 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216511.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216535.TcsSection_1986" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216549.TcsSection_1843" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Friday 18 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216518.TcsSection_1986" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216517.TcsSection_1843" title="Click to Book">16:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216519.TcsSection_1986" title="Click to Book">20:00</a></span></td></tr><tr><td class="PeformanceListDate">Saturday 19 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216523.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216524.TcsSection_1986" title="Click to Book">15:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216525.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 20 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216526.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216527.TcsSection_1986" title="Click to Book">15:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216528.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Monday 21 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216531.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216530.TcsSection_1986" title="Click to Book">15:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216529.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Tuesday 22 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216532.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216533.TcsSection_1986" title="Click to Book">15:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216534.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Wednesday 23 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216561.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216562.TcsSection_1986" title="Click to Book">15:00</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216563.TcsSection_1986" title="Click to Book">19:30</a></span></td></tr><tr><td class="PeformanceListDate">Thursday 24 Dec 2026</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216564.TcsSection_1986" title="Click to Book">10:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216565.TcsSection_1843" title="Click to Book">13:30</a></span><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4216566.TcsSection_1986" title="Click to Book">17:00</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993077">MET: LA FANCIULLA DEL WEST 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993076.jpg" alt="MET: LA FANCIULLA DEL WEST 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW183614917 BCX2"><p class="Paragraph SCXW183614917 BCX2" paraid="1296222987" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{50}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW182818588 BCX2"><p class="Paragraph SCXW182818588 BCX2" paraid="53257705" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{9}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW182818588 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW182818588 BCX2">Approximate runtime: 3h 15min / 195min, One Interval</span></span><span class="EOP SCXW182818588 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><div class="OutlineElement Ltr SCXW182818588 BCX2"><p class="Paragraph SCXW182818588 BCX2" paraid="1659212874" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{11}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW182818588 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW182818588 BCX2">Sung in Italian with English subtitles.</span></span><span class="EOP SCXW182818588 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW183614917 BCX2" paraid="1296222987" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{50}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW183614917 BCX2"><span class="NormalTextRun SCXW183614917 BCX2"><br>Puccini’s
+ exhilarating drama of the Wild West returns in a new staging by 
+celebrated British director Richard Jones, marking the company’s first 
+new production of </span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW183614917 BCX2"><span class="NormalTextRun SCXW183614917 BCX2">La </span><span class="NormalTextRun SpellingErrorV2Themed SCXW183614917 BCX2">Fanciulla</span><span class="NormalTextRun SCXW183614917 BCX2"> del West</span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW183614917 BCX2"><span class="NormalTextRun SCXW183614917 BCX2">
+ in more than 30 years. Soprano Sondra Radvanovsky adds to her already 
+remarkable Met repertoire, making her role debut as Minnie, the tough 
+tavern owner with a heart of gold who finds love when she least expects 
+it. Tenor </span><span class="NormalTextRun SpellingErrorV2Themed SCXW183614917 BCX2">SeokJong</span><span class="NormalTextRun SCXW183614917 BCX2">
+ Baek is the dashing bandit who rambles into the remote California 
+mining town to steal her heart, opposite baritone Christopher Maltman as
+ the </span><span class="NormalTextRun SCXW183614917 BCX2">lawman</span><span class="NormalTextRun SCXW183614917 BCX2">
+ determined to deliver rough justice—and win Minnie for himself. Maestro
+ Keri-Lynn Wilson takes the podium to conduct one of opera’s most 
+action-packed adventures, live from the Met stage to cinemas worldwide. 
+This production is part of the Met’s award-winning </span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW183614917 BCX2"><span class="NormalTextRun SCXW183614917 BCX2">Live in HD</span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW183614917 BCX2"><span class="NormalTextRun SCXW183614917 BCX2"> series, bringing opera to cinemas across the globe.</span></span><span class="EOP SCXW183614917 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Tuesday 26 Jan 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048185.TcsSection_1843" title="Click to Book">17:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993080">RBO: GÖTTERDÄMMERUNG 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993079.jpg" alt="RBO: GÖTTERDÄMMERUNG 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW230359197 BCX2"><p class="Paragraph SCXW230359197 BCX2" paraid="775370371" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{134}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW137109194 BCX2"><p class="Paragraph SCXW137109194 BCX2" paraid="895932977" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{74}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW137109194 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW137109194 BCX2">Approximate runtime: 5h 50min / 350min, Two Intervals&nbsp;</span></span><span class="EOP SCXW137109194 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><div class="OutlineElement Ltr SCXW137109194 BCX2"><p class="Paragraph SCXW137109194 BCX2" paraid="1171088215" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{76}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW137109194 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW137109194 BCX2">Sung in German with English subtitles.</span></span><span class="EOP SCXW137109194 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW230359197 BCX2" paraid="775370371" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{134}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW230359197 BCX2"><span class="NormalTextRun SCXW230359197 BCX2"><br>An earth in ruin. The twilight of the Gods.&nbsp;</span></span><span class="EOP SCXW230359197 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW230359197 BCX2"><p class="Paragraph SCXW230359197 BCX2" paraid="389216720" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{136}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW230359197 BCX2"><span class="NormalTextRun SCXW230359197 BCX2">Deception
+ leads to treachery, then devastation, when Siegfried is tricked into 
+betraying Brünnhilde. Learning the truth of her beloved’s innocence, 
+Brünnhilde at last returns the ring to the </span><span class="NormalTextRun SpellingErrorV2Themed SCXW230359197 BCX2">Rhinemaidens</span><span class="NormalTextRun SCXW230359197 BCX2">,
+ before ordering that Valhalla be swallowed in flames. For the 
+long-awaited finale of Wagner’s epic saga, director Barrie Kosky 
+situates the rich apocalyptic drama in a contemporary world of 
+dream-like turmoil. Antonio Pappano, Conductor Laureate of The Royal 
+Opera, returns to take on the impassioned, otherworldly music – 
+including Siegfried’s transporting Funeral March and Brünnhilde’s 
+electrifying Immolation Scene. The brilliant cast is led by Elisabet 
+Strid, Andreas Schager and Mika Kares, who together with the full forces
+ of the Orchestra of the Royal Opera House and the Royal Opera Chorus 
+bring opera’s greatest journey to its shattering end.</span></span><span class="EOP SCXW230359197 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Wednesday 3 Feb 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048187.TcsSection_1843" title="Click to Book">16:15</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 7 Feb 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048188.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993083">RBO: COSÌ FAN TUTTE 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993082.jpg" alt="RBO: COSÌ FAN TUTTE 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW213478312 BCX2"><p class="Paragraph SCXW213478312 BCX2" paraid="1628152317" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{195}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW30553014 BCX2"><p class="Paragraph SCXW30553014 BCX2" paraid="1852515022" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{148}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW30553014 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW30553014 BCX2">Approximate runtime: 3h 30min / 210min, One Interval</span></span><span class="EOP SCXW30553014 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><div class="OutlineElement Ltr SCXW30553014 BCX2"><p class="Paragraph SCXW30553014 BCX2" paraid="522397666" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{150}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW30553014 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW30553014 BCX2">Sung in Italian with English subtitles.</span></span><span class="EOP SCXW30553014 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW213478312 BCX2" paraid="1628152317" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{195}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW213478312 BCX2"><span class="NormalTextRun SCXW213478312 BCX2"><br>Spurred
+ on by a bet, two young men hatch a plan to test the fidelity of their 
+girlfriends. What follows is a slippery game of seduction and power, the
+ four lovers plunging into a dizzying world of shifting reality, where 
+truth becomes increasingly unstable.&nbsp;</span></span><span class="EOP SCXW213478312 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW213478312 BCX2"><p class="Paragraph SCXW213478312 BCX2" paraid="374491237" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{197}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW213478312 BCX2"><span class="NormalTextRun SpellingErrorV2Themed SCXW213478312 BCX2">Così</span><span class="NormalTextRun SCXW213478312 BCX2"> fan tutte</span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW213478312 BCX2"><span class="NormalTextRun SCXW213478312 BCX2">
+ has lost none of its sting since it first scandalised audiences in 
+1790. In her Main Stage debut, Netia Jones, Associate Director of The 
+Royal Opera, reimagines Mozart’s comedy of manners through a sharp 
+contemporary lens, where 18th-century romantic trickery meets deeply 
+satirical high-tech deceit. Taking on the roles of the lovers is an 
+exciting young cast led by Louise Alder, Simone McIntosh, Mingjie Lei 
+and Huw Montague Rendall, with Gerald Finley as their manipulative 
+game-master Don Alfonso and Emily Pogorelc as Despina. Thomas 
+Hengelbrock conducts, bringing out the exquisite melodies that underpin 
+the provocative, and resolutely modern, themes at the heart of the 
+opera.</span></span><span class="EOP SCXW213478312 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Tuesday 23 Feb 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048191.TcsSection_1843" title="Click to Book">18:15</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 28 Feb 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048192.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993086">RBO: ALICE’S ADVENTURES IN WONDERLAND 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993085.jpg" alt="RBO: ALICE’S ADVENTURES IN WONDERLAND 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW167994815 BCX2"><p class="Paragraph SCXW167994815 BCX2" paraid="1837463033" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{13}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW260784336 BCX2"><p class="Paragraph SCXW260784336 BCX2" paraid="861617443" paraeid="{fa5fd33c-4134-4068-bb7d-e78bfe85e440}{218}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW260784336 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW260784336 BCX2">Approximate runtime: 2h 50min / 170min, Two Intervals</span></span><span class="EOP SCXW260784336 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW167994815 BCX2" paraid="1837463033" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{13}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW167994815 BCX2"><span class="NormalTextRun SCXW167994815 BCX2"><br>At
+ a garden party on a sunny afternoon, Alice is surprised to see her 
+parents’ friend Lewis Carroll transform into a white rabbit. When she 
+follows him down a rabbit hole, events become curiouser and curiouser…As
+ Alice journeys through Wonderland, she </span><span class="NormalTextRun SCXW167994815 BCX2">encounters</span><span class="NormalTextRun SCXW167994815 BCX2"> countless strange creatures. </span><span class="NormalTextRun SCXW167994815 BCX2">She’s</span><span class="NormalTextRun SCXW167994815 BCX2"> swept off her feet by the charming Knave of Hearts, </span><span class="NormalTextRun SCXW167994815 BCX2">who’s</span><span class="NormalTextRun SCXW167994815 BCX2"> on the run for stealing the tarts. Confusion piles upon confusion. Then Alice wakes with a start. Was it all a daydream?&nbsp;</span></span><span class="EOP SCXW167994815 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW167994815 BCX2"><p class="Paragraph SCXW167994815 BCX2" paraid="873189322" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{15}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW167994815 BCX2"><span class="NormalTextRun SCXW167994815 BCX2">Christopher Wheeldon’s </span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW167994815 BCX2"><span class="NormalTextRun SCXW167994815 BCX2">Alice’s Adventures in Wonderland</span></span><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW167994815 BCX2"><span class="NormalTextRun SCXW167994815 BCX2"> burst onto the stage in 2011 in an explosion of colour, stage </span><span class="NormalTextRun SCXW167994815 BCX2">magic</span><span class="NormalTextRun SCXW167994815 BCX2"> and inventive, sophisticated choreography. Joby Talbot’s score combines contemporary </span><span class="NormalTextRun SpellingErrorV2Themed SCXW167994815 BCX2">soundworlds</span><span class="NormalTextRun SCXW167994815 BCX2"> with sweeping melodies that gesture to ballet scores of the 19th century. Bob Crowley’s wildly imaginative, </span><span class="NormalTextRun SCXW167994815 BCX2">eye-popping</span><span class="NormalTextRun SCXW167994815 BCX2">
+ designs draw on everything from puppetry to projections to make 
+Wonderland wonderfully real. The result shows The Royal Ballet at its 
+best, bringing together world-class dance with enchanting family 
+entertainment and ingenious music and design.</span></span><span class="EOP SCXW167994815 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Tuesday 23 Mar 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048195.TcsSection_1843" title="Click to Book">18:45</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 28 Mar 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048196.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993089">RBO: SWAN LAKE 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993088.jpg" alt="RBO: SWAN LAKE 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW96986260 BCX2"><p class="Paragraph SCXW96986260 BCX2" paraid="1578389064" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{66}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW195488833 BCX2"><p class="Paragraph SCXW195488833 BCX2" paraid="841883824" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{32}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW195488833 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW195488833 BCX2">Approximate runtime: 3h 25min / 205min, Two Intervals</span></span><span data-contrast="none" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW195488833 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW195488833 BCX2"> </span></span><span class="EOP SCXW195488833 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW96986260 BCX2" paraid="1578389064" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{66}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW96986260 BCX2"><span class="NormalTextRun SCXW96986260 BCX2"><br>Princess
+ Odette is bound by a curse, turned into a swan by the evil sorcerer Von
+ Rothbart. The spell can only be broken by a pledge of eternal love. 
+When she meets Prince Siegfried, he is </span><span class="NormalTextRun SCXW96986260 BCX2">immediately</span><span class="NormalTextRun SCXW96986260 BCX2">
+ enamoured by her fragile beauty and pledges to free her. But freedom is
+ not promised for Odette as Von Rothbart conspires to thwart the lovers’
+ plans.</span></span><span class="EOP SCXW96986260 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW96986260 BCX2"><p class="Paragraph SCXW96986260 BCX2" paraid="1275856821" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{68}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW96986260 BCX2"><span class="NormalTextRun SCXW96986260 BCX2">Liam
+ Scarlett’s production for The Royal Ballet brings together 
+Tchaikovsky’s towering score and John Macfarlane’s picturesque designs 
+to create an enduring ballet spectacle of love, </span><span class="NormalTextRun SCXW96986260 BCX2">treachery</span><span class="NormalTextRun SCXW96986260 BCX2"> and forgiveness.</span></span><span class="EOP SCXW96986260 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Thursday 22 Apr 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048199.TcsSection_1843" title="Click to Book">18:45</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 25 Apr 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048200.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993092">RBO: TOSCA 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993091.jpg" alt="RBO: TOSCA 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW41373506 BCX2"><p class="Paragraph SCXW41373506 BCX2" paraid="117856506" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{134}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW218913669 BCX2"><p class="Paragraph SCXW218913669 BCX2" paraid="2145039502" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{85}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW218913669 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW218913669 BCX2">Approximate runtime: 3h 15min / 195min, Two Intervals</span></span><span class="EOP SCXW218913669 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><div class="OutlineElement Ltr SCXW218913669 BCX2"><p class="Paragraph SCXW218913669 BCX2" paraid="72201033" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{87}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW218913669 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW218913669 BCX2">Sung in Italian with English subtitles.</span></span><span class="EOP SCXW218913669 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW41373506 BCX2" paraid="117856506" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{134}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW41373506 BCX2"><span class="NormalTextRun SCXW41373506 BCX2"><br>Floria
+ Tosca and Mario Cavaradossi live for each other and for their art. But 
+when Cavaradossi helps an escaped prisoner, the lovers make a deadly 
+enemy in the form of Baron Scarpia, Chief of Police. At the mercy of 
+Scarpia’s twisted desires, Tosca is forced to make a horrific bargain: 
+sleeping with the man she hates, </span><span class="NormalTextRun AdvancedProofingIssueV2Themed SCXW41373506 BCX2">in order to</span><span class="NormalTextRun SCXW41373506 BCX2"> save the </span><span class="NormalTextRun ContextualSpellingAndGrammarErrorV2Themed SCXW41373506 BCX2">man</span><span class="NormalTextRun SCXW41373506 BCX2"> she loves. Can she find a way out?</span></span><span class="EOP SCXW41373506 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW41373506 BCX2"><p class="Paragraph SCXW41373506 BCX2" paraid="428876652" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{136}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW41373506 BCX2"><span class="NormalTextRun SCXW41373506 BCX2">Oliver
+ Mears’s acclaimed production returns, setting Puccini’s operatic 
+thriller in a contemporary, war-torn Rome. Daniel Oren conducts 
+Aleksandra Kurzak, who returns to the title role, joined by Saimir Pirgu
+ as Cavaradossi and Christopher Maltman as Baron Scarpia.</span></span><span class="EOP SCXW41373506 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Wednesday 5 May 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048203.TcsSection_1843" title="Click to Book">18:30</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 9 May 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048204.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div><div class="programme twelvecol">
+	<h1 class="title"><a href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsProgramme_3993095">RBO: ROMEO AND JULIET 2027</a> (TBC)</h1>
+	<div class="twocol">
+		<img src="https://images.savoysystems.co.uk/PCF/3993094.jpg" alt="RBO: ROMEO AND JULIET 2027"/>
+	</div>
+	<div class="fourcol synopsis hide-for-small">
+		<!--StartFragment--><div class="OutlineElement Ltr SCXW80126912 BCX2"><p class="Paragraph SCXW80126912 BCX2" paraid="125860956" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{218}"><!--StartFragment--></p><div class="OutlineElement Ltr SCXW59299350 BCX2"><p class="Paragraph SCXW59299350 BCX2" paraid="898395035" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{159}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW59299350 BCX2" style="font-weight: bold; font-style: italic;"><span class="NormalTextRun SCXW59299350 BCX2">Approximate runtime: 2h 50min / 170min, Two Intervals</span></span><span class="EOP SCXW59299350 BCX2" data-ccp-props="{&quot;335559739&quot;:0}" style="font-weight: bold; font-style: italic;">&nbsp;</span></p></div><!--EndFragment--><p class="Paragraph SCXW80126912 BCX2" paraid="125860956" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{218}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW80126912 BCX2"><span class="NormalTextRun SCXW80126912 BCX2"><br>The
+ Capulets and Montagues are sworn enemies. Yet it is love at first sight
+ for Romeo Montague and Juliet Capulet when they meet each other at the 
+Capulet ball, into which Romeo has snuck. The two fall in love and they 
+profess their devotion to each other at Juliet’s balcony. They secretly 
+get married</span><span class="NormalTextRun SCXW80126912 BCX2">.&nbsp;&nbsp;</span><span class="NormalTextRun SCXW80126912 BCX2">&nbsp;</span></span><span class="EOP SCXW80126912 BCX2" data-ccp-props="{}">&nbsp;<br><br></span></p></div><div class="OutlineElement Ltr SCXW80126912 BCX2"><p class="Paragraph SCXW80126912 BCX2" paraid="1731165071" paraeid="{b0ebe87c-b833-4c76-ae2e-2c0fbb3c6c14}{220}"><span data-contrast="auto" xml:lang="EN-GB" lang="EN-GB" class="TextRun SCXW80126912 BCX2"><span class="NormalTextRun SCXW80126912 BCX2">The
+ stakes are raised for the young couple when Romeo avenges the death of 
+his friend Mercutio who has been killed by Tybalt, Juliet’s cousin. For 
+this, Romeo is exiled from Verona. Meanwhile, Juliet’s parents are 
+forcing her to marry another suitor. </span><span class="NormalTextRun AdvancedProofingIssueV2Themed SCXW80126912 BCX2">In order to</span><span class="NormalTextRun SCXW80126912 BCX2"> be together, Romeo and Juliet must risk it all</span><span class="NormalTextRun SCXW80126912 BCX2">.&nbsp;&nbsp;</span></span><span class="EOP SCXW80126912 BCX2" data-ccp-props="{}">&nbsp;</span></p></div><!--EndFragment-->
+	</div>
+	<div class="sixcol showtimes last">
+		<h2 class="subtitle">Book Tickets - Doors Open</h2>
+		<div>
+			<table cellpadding="0"><tr valign="top"><td><table cellpadding="0"><tr><td class="PeformanceListDate">Tuesday 25 May 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048207.TcsSection_1843" title="Click to Book">18:45</a></span></td></tr><tr><td class="PeformanceListDate">Sunday 30 May 2027</td><td width="10px"></td><td class="PeformanceListTimes"><span class="StartTimeAndStatus"><a class="Button" href="https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_3302.TcsWebTab_3303.TcsPerformance_4048208.TcsSection_1843" title="Click to Book">13:30</a></span></td></tr></table></td></tr></table>
+		</div>
+	</div>
+</div>
+<div class="clearfix"></div></div><div id="PageTrackingStageElementId" style="display:none;">waSelectItemsPrompt</div></div>
+<div class="clearfix"></div>
+<div id="Footer" class="row">
+  <div class="eightcol"></div>
+  <div class="fourcol savoy last">Powered by <a href="http://savoysystems.co.uk">Savoy Systems</a></div>
+</div>
+</div>
+<script type="text/javascript" src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script>
+  $( ".add" ).click(function() {
+    var CurrentValue = $(this).closest(".SaleItem").find("input[type='text']").val();
+
+    CurrentValue++;
+
+    $(this).closest(".SaleItem").find("input[type='text']").val(CurrentValue);
+      return false;
+  });
+
+  $(".minus").click(function(){
+    var CurrentValue = $(this).closest(".SaleItem").find("input[type='text']").val();
+
+    if (CurrentValue==0) {
+      CurrentValue=0;
+    }else{
+      CurrentValue=CurrentValue-1;
+    }
+    $(this).closest(".SaleItem").find("input[type='text']").val(CurrentValue);
+      return false;
+    if ($(".SaleItem").length !== 0){
+      $("#upsell").show();
+    }                                             
+  });
+
+  if ($(".SaleItem").length != 0){
+    $("#upsell").css("display","block");
+  }
+</script><div id="Overlay"></div><script>
+  function DoWebsiteTracking(){
+
+function getQueryVariable(aVariable) {
+  let query = window.location.search.substring(1);
+  let vars = query.split("&");
+  for (let i=0;i<vars.length;i++) {
+    let pair = vars[i].split("=");
+    if (decodeURIComponent(pair[0]) == aVariable) {
+      return decodeURIComponent(pair[1]);
+    }
+  }
+  return(false);
+}
+function getCookieValue(aName) {
+  let name = aName + "=";
+  let decodedCookie = decodeURIComponent(document.cookie);
+  let ca = decodedCookie.split(";");
+  for(let i = 0; i <ca.length; i++) {
+    let c = ca[i];
+    while (c.charAt(0) == " ") {
+      c = c.substring(1);
+    }
+    if (c.indexOf(name) == 0) {
+      return c.substring(name.length, c.length);
+    }
+  }
+  return "";
+}
+function addCustomField(aName, aElement) {
+  if (aElement)
+    _CustomFields.push([aName + '=' + aElement.innerHTML]);
+}
+var WebTrackAccountName="PalaceCinemaFelixstowe";
+var _CustomFields = _CustomFields || [];
+var WebTrackSessionIdFromQueryField = getQueryVariable("WebTrackSessionId");
+if (WebTrackSessionIdFromQueryField) {
+  WebTrackSessionId = WebTrackSessionIdFromQueryField;
+  document.cookie = "WebTrackSessionId=" + WebTrackSessionId
+} else {
+  WebTrackSessionId = getCookieValue("WebTrackSessionId");
+}
+addCustomField('Stage', document.getElementById("PageTrackingStageElementId"));
+addCustomField('BasketTotal', document.getElementById("PageTrackingBasketTotalElementId"));
+addCustomField('TotalPaid', document.getElementById("PageTrackingTotalPaidElementId"));
+function httpReadyStateChange() {
+  // continue if the process is completed
+  if (x.readyState == 4) {
+    // continue only if HTTP status is "OK"
+    if (x.status == 200 || x.status == 0) {
+    // alert('status=' + x.status + ' response=' + x.responseText);
+     var theWebTrackSessionId = parseInt(x.responseText);
+      if (!isNaN(theWebTrackSessionId))
+       document.cookie = "WebTrackSessionId=" + theWebTrackSessionId;
+    }
+  }
+}
+function trackme(TrackName) {
+  h = window.screen.availHeight;
+  w = window.screen.availWidth;
+  TrackName = TrackName || "";
+  var trackerURL = "https://" + "webtrack.savoysystems.co.uk/WebTrack.dll/TrackPage" + "?WebTrackAccountName=" + WebTrackAccountName + "&Version=1" + "&PageName=" + document.URL + "&ElementName=" + TrackName + "&Height=" + h + "&Width=" + w + "&CustomFields=" + _CustomFields + "&WebTrackSessionId=" + WebTrackSessionId;
+  x = new XMLHttpRequest();
+  x.open("POST", trackerURL, true);
+  x.onreadystatechange = httpReadyStateChange;
+  x.withCredentials = "true";
+  x.send();
+}
+trackme("");}
+DoWebsiteTracking();
+</script></body>
+</html>

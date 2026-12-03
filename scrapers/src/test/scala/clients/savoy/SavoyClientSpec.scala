@@ -224,4 +224,20 @@ class SavoyBoxOfficeSpec extends AnyFlatSpec with Matchers with OptionValues {
     an[IllegalArgumentException] should be thrownBy
       SavoyClient.BoxOffice.parse("<html><body>Maintenance</body></html>", IlkleyBase, UkRoster("IlkleyCinema"), today)
   }
+
+  // 2026-12-03 captures of two booking-only Savoy hosts' root pages (`palacecinemafelixstowe.savoysystems.co.uk`,
+  // `palacecinemabroadstairs.savoysystems.co.uk`): their `WhatsOn` page is an empty shell, the box office's root lists every film.
+  private def boxOffice(base: String, venue: String) =
+    new SavoyClient(new FakeHttpFetch("savoy"), base, UkRoster(venue), LocalDate.of(2026, 12, 3), SavoyClient.BoxOffice).fetch()
+
+  "The booking-only Savoy hosts" should "read each film's dated rows off the box office's root page, to the last day it sells" in {
+    val felixstowe = boxOffice("https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/", "PalaceCinemaFelixstowe")
+    felixstowe should have size 18
+    felixstowe.flatMap(_.showtimes) should have size 118
+    felixstowe.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 5, 1)
+    val kent = boxOffice("https://palacecinemabroadstairs.savoysystems.co.uk/PalaceCinemaBroadstairs.dll/", "PalaceCinemaKent")
+    kent should have size 10
+    kent.flatMap(_.showtimes) should have size 40
+    all(kent.flatMap(_.showtimes).map(_.bookingUrl.value)) should include("TcsPerformance_")
+  }
 }

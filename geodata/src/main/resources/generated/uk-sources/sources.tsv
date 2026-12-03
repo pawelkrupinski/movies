@@ -24,7 +24,7 @@ EverymanCinemaCardiff	everyman	X11NU	everyman-cinema-cardiff
 OdeonCinemaCardiff	odeon	954	odeon-cinema-cardiff
 ShowcaseCinemaCardiff	showcase	X06JS	showcase-cardiff
 BreweryArtsCentreKendal	spektrix	breweryarts	brewery-arts-centre-kendal
-GaietyCinemaWhitehaven	flicks	gaiety-cinema-whitehaven	
+GaietyCinemaWhitehaven	savoy	https://gaietycinema.co.uk/GaietyCinema.dll/	gaiety-cinema-whitehaven
 KeswickAlhambra	savoy	https://keswickalhambra.co.uk/KeswickAlhambra.dll/	alhambra-keswick
 LonsdaleAlhambraPenrith	savoy	https://penrithcinema.co.uk/LonsdalePenrith.dll/	lonsdale-alhambra-penrith
 ParkwayWorkington	glitterfish	https://workington.parkwaycinemas.co.uk	plaza-workington
@@ -272,7 +272,7 @@ KinoHawkhurst	flicks	kino-hawkhurst
 OdeonCinemaChatham	odeon	050	odeon-cinema-chatham
 OdeonCinemaMaidstone	odeon	159	odeon-cinema-maidstone
 OdeonCinemaTunbridgeWells	odeon	512	odeon-cinema-tunbridge-wells
-PalaceCinemaKent	flicks	palace-cinema-broadstairs	
+PalaceCinemaKent	savoyBoxOffice	https://palacecinemabroadstairs.savoysystems.co.uk/PalaceCinemaBroadstairs.dll/	palace-cinema-broadstairs
 RoyalCinemaFaversham	flicks	royal-faversham	
 ShowcaseDeLuxBluewater	showcase	X06JR	showcase-cinema-de-lux-dartford
 SilverScreenFolkestone	savoyBoxOffice	https://silverscreenfolkestone.savoysystems.co.uk/SilverScreenFolkestone.dll/	silver-screen-folkestone
@@ -550,10 +550,10 @@ ElectricPicturePalaceSouthwold	flicks	electric-picture-palace-southwold
 EverymanBuryStEdmunds	everyman	G0210	everyman-bury-st-edmunds
 FilmTheatreLeiston	savoyBoxOffice	https://leistonfilmtheatre.savoysystems.co.uk/LeistonFilmTheatre.dll/	film-theatre-leiston
 HaverhillArtsCentre	spektrix	haverhillartscentre	haverhill-arts-centre-haverhill
-KingStreetCinema	flicks	ipswich-film-theatre-ipswich	
+KingStreetCinema	savoyBoxOffice	https://ipswichfilmtheatre.savoysystems.co.uk/IpswichFilmTheatre.dll/	ipswich-film-theatre-ipswich
 KingsCinemaNewmarket	savoy	https://kingscinema.co.uk/KingsCinema.dll/	kings-cinema-newmarket
 OmniplexIpswichFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/ipswich	empire-cinema-ipswich
-PalaceCinemaFelixstowe	flicks	palace-cinema-felixstowe	
+PalaceCinemaFelixstowe	savoyBoxOffice	https://palacecinemafelixstowe.savoysystems.co.uk/PalaceCinemaFelixstowe.dll/	palace-cinema-felixstowe
 RegalStowmarket	savoy	https://regalstowmarket.co.uk/RegalStowmarket.dll/	regal-stowmarket
 RiversideTheatreWoodbridge	savoyBoxOffice	https://riversidewoodbridge.savoysystems.co.uk/RiversideWoodbridge.dll/	riverside-theatre-woodbridge
 CineworldLuton	cineworld	x06xf-cineworld-cinema-luton	cineworld-luton
@@ -639,7 +639,7 @@ BroadwayCinemaNottingham	spektrix	broadwaynottingham	broadway-nottingham
 OdeonCinemaMansfield	odeon	842	odeon-cinema-mansfield
 OdeonCinemaNewark	odeon	757	odeon-cinema-newark
 ReelCinemaScalaIlkeston	flicks	scala-ilkeston	
-SavoyCinemaNottingham	flicks	savoy-nottingham	
+SavoyCinemaNottingham	savoy	https://savoyonline.co.uk/SavoyNottingham.dll/	savoy-nottingham
 SavoyWorksop	savoy	https://savoyworksop.co.uk/SavoyWorksop.dll/	savoy-worksop
 ShowcaseDeLuxNottingham	showcase	X06JN	showcase-cinema-nottingham
 VueCinemasNottingham	vue	20003	cineworld-nottingham
