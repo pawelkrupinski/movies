@@ -418,7 +418,7 @@ effect	scripts/lib/script_tests/select/script_tests_select.py:files	1
 effect	scripts/lib/script_tests/select/script_tests_tree.py:files	4
 effect	scripts/lib/tool_process.py:files	2
 effect	scripts/lib/vcs/gh_download.py:files	14
-effect	scripts/lib/vcs/tool_dispatch.py	2
+effect	scripts/lib/vcs/tool_dispatch.py	1
 effect	scripts/lib/vcs/tool_github.py	1
 effect	scripts/lib/vcs/tool_github.py:files	5
 effect	scripts/linux-tree-sync.py	2

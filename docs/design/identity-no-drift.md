@@ -106,6 +106,11 @@ convergence workflows run: the generated block of `.github/convergence-paths.txt
   none disagreeing. Then the plan drops the skipped countries' rows (`convergence_rows.drift_planned`), and
   `verdict complete` expects none of them. Such a run is never a reuse source.
 
+**4. The nightly drift sweep** (`convergence-daily.yml`, the existing 03:23 slot). Every day one run replays every
+drift seed of every country, twice (`drift-twice`): the skip gate never answers for it, and it is always its own run --
+a push's run in flight for the same commit may have left drift rows out, so it is never taken for the day's (until
+2026-12-03 it was, run 3656's 54-minute wait). Whatever the per-push reductions leave out is replayed within a day.
+
 ## Fixing a drift or flip red (the owner, 2026-10-29)
 
 - **A red fix names and fixes the incremental state that diverges** — a lag, a budget, the queue's order, a cache, a

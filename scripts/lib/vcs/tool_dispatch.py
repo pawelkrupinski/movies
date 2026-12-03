@@ -24,26 +24,19 @@ shell's scripts/ci/dispatch.sh and its rules): every gh call bounded, and a fail
 The selections are gh's `--jq`: what gh answers is the answer, a run id or the figures.
   backoff_next(seconds, cap)              the next poll's delay: x1.5, at least 1, at most the cap (DISPATCH_BACKOFF_CAP)
 
-A workflow step asks from its shell (convergence-daily.yml):
-  python3 scripts/lib/vcs/tool_dispatch.py in-flight <workflow> <ref> <sha>   the run's id on stdout (nothing: none);
-                                          exit 1 when the list cannot be read (the caller dispatches), 64 usage
-
-DISPATCH_GH (gh) is the gh a CLI call runs, DISPATCH_GH_TIMEOUT (60 s) bounds each gh call. Tested by
+DISPATCH_GH_TIMEOUT (60 s) bounds each gh call. Tested by
 tool_dispatch_test.py against a fake gh."""
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 import time
 from dataclasses import dataclass
-from typing import Callable, List, Mapping, Optional, Protocol, Sequence
+from typing import Callable, Mapping, Optional, Protocol, Sequence
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # run as a script: scripts/lib is not there
-from cli import tool_cli  # noqa: E402
-from vcs import tool_github  # noqa: E402
-import tool_process  # noqa: E402
+from cli import tool_cli
+import tool_process
 
 class GhCalls(Protocol):
     def call(self, args: Sequence[str], timeout: float, quiet: bool = False) -> tool_process.Captured: ...
@@ -180,19 +173,3 @@ class Dispatcher:
             return None
         return f"~{figures[0]} min (median of {figures[1]} recent runs)"
 
-
-def main(argv: List[str], env: Mapping[str, str]) -> int:
-    if len(argv) != 4 or argv[0] != "in-flight":
-        raise tool_cli.UsageError("usage: tool_dispatch.py in-flight <workflow> <ref> <sha>")
-    settings = Settings.of(env)
-    gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, env.get("DISPATCH_GH") or "gh")
-    found = Dispatcher(gh, settings).in_flight(argv[1], argv[2], argv[3])
-    if found is None:
-        return 1
-    if found:
-        print(found)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(tool_cli.run_main(lambda: main(sys.argv[1:], os.environ)))

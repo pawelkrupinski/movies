@@ -168,6 +168,18 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     RepoFile.read(".github/workflows/convergence-daily.yml") should include("-f drift-twice=true")
   }
 
+  // THE NIGHTLY DRIFT SWEEP (the owner, 2026-12-03): the daily slot's run is always its own, every drift row of every
+  // country -- a push's run in flight for the same commit may have left drift rows out (the drift skip gate), so it is
+  // never taken for the day's.
+  it should "dispatch the nightly drift sweep itself, never deferring to a push's run in flight" in {
+    val daily = RepoFile.read(".github/workflows/convergence-daily.yml")
+    daily should include("gh workflow run identity-model-convergence.yml --ref main -f takes-skip=shadow -f drift-twice=true")
+    daily should not include "in-flight"
+    // and the skip gate never answers for it
+    RepoFile.step(RepoFile.jobs(workflow)("preflight"), "May this push leave a country's drift rows out?") should
+      include("inputs.drift-twice != true")
+  }
+
   // THE DRIFT HARNESS'S A/A ROW (review 2026-11-06 P5, scripts/ci/harness_aa.py): decided once, in the preflight, for
   // main's full suite alone, and handed on as drift-twice is -- a preflight output compared with 'true' in the call.
   it should "add the harness's A/A row only on a push to main that changed the harness, decided in the preflight" in {
