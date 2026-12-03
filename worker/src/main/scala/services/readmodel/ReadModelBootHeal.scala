@@ -45,8 +45,8 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
     val projected = missing.flatMap { row =>
       continuing(s"read model: healing ${row.id} at boot failed")(projection.exclusively(projection.heal(row.id, row.metadataHash, row.absentCards, row.absentVenues)))
         .flatten.map(written => (row.id.value, written, row.refile)) }
-    val (refiledRows, lostRows) = projected.collect { case (id, true, refile) => (id, refile) }.partition(_._2)
-    reportBootHeals(lostRows.map(_._1), refiledRows.map(_._1), complete)
+    val (lost, refiled) = ReadModelBootHeal.lostAndRefiled(projected)
+    reportBootHeals(lost, refiled, complete)
   }.recover { case exception => logger.warn(s"read-model missing-card check failed, skipped: ${exception.getMessage}") }
 
   /** The ready rows one of whose cards or venues the read model lacks, and whether the source read
@@ -102,6 +102,13 @@ private[readmodel] object ReadModelBootHeal {
     val absentVenues = served.venues.fold(Seq.empty[String])(has => screeningIds.filterNot(has))
     Option.when(absentCards.nonEmpty || absentVenues.nonEmpty)(
       MissingAtBoot(id, metadataHash, absentCards, absentVenues, absentCards.isEmpty && absentVenues.forall(refiled(served.filed, filmIds, _))))
+  }
+
+  /** The rows a boot heal wrote, as (id, written, refile): those lost (a write was missing) and those refiled (a venue
+   *  moved city). A row not written is neither. */
+  def lostAndRefiled(projected: Seq[(String, Boolean, Boolean)]): (Seq[String], Seq[String]) = {
+    val (refiledRows, lostRows) = projected.collect { case (id, true, refile) => (id, refile) }.partition(_._2)
+    (lostRows.map(_._1), refiledRows.map(_._1))
   }
 
   private def refiled(filed: Set[(String, String)], filmIds: Seq[String], venue: String): Boolean =

@@ -29,4 +29,9 @@ class BootHealMissingSpec extends AnyFlatSpec with Matchers {
     val served = ReadModelBootHeal.Served(Set("f1"), None, Set.empty)
     ReadModelBootHeal.missingOf(served, id, Seq("f1"), Seq("f1|poznan|Muza"), 7) shouldBe None
   }
+
+  "A boot heal's written rows" should "split into those lost and those refiled, dropping rows not written" in {
+    ReadModelBootHeal.lostAndRefiled(Seq(("a", true, false), ("b", true, true), ("c", false, true), ("d", false, false))) shouldBe
+      ((Seq("a"), Seq("b")))
+  }
 }

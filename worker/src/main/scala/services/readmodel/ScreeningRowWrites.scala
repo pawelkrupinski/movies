@@ -46,21 +46,11 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
    *  inputs (and a row whose stored content drifted is the content check's, as it is under any
    *  venue apply). Every venue of `changed` has a row already (the venue plan declines one appearing). */
   def applyVenues(card: String, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
-    var upserted = 0
-    val updated  = changed.map { venue =>
-      val input = venue.inputHash
-      val prior = lastScreenings.get(card, venue._id).get
-      if (prior.input.contains(input)) venue._id -> prior
-      else {
-        val screening = venue.screening
-        val output    = screening.##
-        if (output != prior.output) { writer.upsertScreening(screening); upserted += 1 }
-        venue._id -> WrittenScreening(output, Some(input))
-      }
-    }
-    if (upserted > 0) metrics.recordWrite(Target.Screening, Op.Upsert, upserted)
+    val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id).get, changed)
+    applied.upserts.foreach(writer.upsertScreening)
+    if (applied.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)
     metrics.recordVenueProjection(rebuilt = changed.size, reused = lastScreenings.size(card) - changed.size)
-    lastScreenings.updateRows(card, updated)
+    lastScreenings.updateRows(card, applied.updated)
   }
 }
 
@@ -72,6 +62,28 @@ private[readmodel] object ScreeningRowWrites {
   /** The writes taking a card from what was `previous`ly written to `next`: a rebuilt row is written only when its
    *  hash moved; a row not rebuilt keeps its remembered output (`plan` only skips a venue whose entry vouches for
    *  its row); a venue no longer planned is deleted. */
+  /** What a venue-only apply writes: the memo rows it leaves, and the screenings whose document moved. */
+  final case class VenuesApplied(updated: Seq[(String, WrittenScreening)], upserts: Seq[CityScreening])
+
+  /** A venue whose input hash is the one remembered is kept as it stands; any other is rebuilt, and written only when
+   *  its output differs from the remembered one. `prior` is the memo's row for a venue. */
+  def venuesApplied(prior: ReadModelProjection.VenueScreening => WrittenScreening,
+                    changed: Seq[ReadModelProjection.VenueScreening]): VenuesApplied = {
+    val upserts = Seq.newBuilder[CityScreening]
+    val updated = changed.map { venue =>
+      val input = venue.inputHash
+      val known = prior(venue)
+      if (known.input.contains(input)) venue._id -> known
+      else {
+        val screening = venue.screening
+        val output    = screening.##
+        if (output != known.output) upserts += screening
+        venue._id -> WrittenScreening(output, Some(input))
+      }
+    }
+    VenuesApplied(updated, upserts.result())
+  }
+
   def changesOf(previous: Map[String, WrittenScreening], next: Seq[PlannedScreening]): Changes = {
     val upserts = Seq.newBuilder[CityScreening]
     val memory = next.map { planned =>

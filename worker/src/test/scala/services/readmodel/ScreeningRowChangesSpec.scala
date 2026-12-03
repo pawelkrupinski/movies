@@ -1,6 +1,8 @@
 package services.readmodel
 
-import models.CityScreening
+import java.time.LocalDateTime
+
+import models.{CityScreening, Showtime, SourceData, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -32,5 +34,28 @@ class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {
   it should "upsert every row of a card written for the first time" in {
     val a = row("A")
     ScreeningRowWrites.changesOf(Map.empty, Seq(planned(a, 1))).upserts shouldBe Seq(a)
+  }
+
+  private def venue(url: String, day: Int): ReadModelProjection.VenueScreening =
+    ReadModelProjection.venueOf(UkRoster("PrinceCharlesLondon"),
+      SourceData(title = Some("Troy"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 11, day, 11, 45), bookingUrl = Some(url)))), "troy|2004").get
+
+  "A venue-only apply" should "keep a venue whose input is the remembered one and write nothing" in {
+    val v     = venue("https://a", 14)
+    val known = WrittenScreening(1, Some(v.inputHash))
+    val applied = ScreeningRowWrites.venuesApplied(_ => known, Seq(v))
+    applied.updated shouldBe Seq(v._id -> known)
+    applied.upserts shouldBe Nil
+  }
+
+  it should "rebuild a venue whose input moved, writing it only when its output differs" in {
+    val v       = venue("https://a", 14)
+    val written = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(1, Some(0)), Seq(v))
+    written.upserts shouldBe Seq(v.screening)
+    written.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
+
+    val unchanged = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(v.screening.##, Some(0)), Seq(v))
+    unchanged.upserts shouldBe Nil
+    unchanged.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
   }
 }

@@ -183,13 +183,12 @@ mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueR
 mixed	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	5
 mixed	worker/src/main/scala/services/readmodel/OrphanPrune.scala:OrphanPrune.pruneOrphanCards	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
-mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	4
+mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.fromReadModel	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.arm	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
-mixed	worker/src/main/scala/services/readmodel/ScreeningRowWrites.scala:ScreeningRowWrites.applyVenues	4
 mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.admit	6
 mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.withShareCard	3
 mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.catchUp	3
