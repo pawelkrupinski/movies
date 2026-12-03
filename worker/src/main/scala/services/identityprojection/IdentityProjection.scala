@@ -297,12 +297,9 @@ final class IdentityProjection(
                                 p: IdentityProjection.Planned): ProjectionTick = {
     val scope       = p.drafted.scope
     val scopeStored = IdentityProjection.storedIn(scope, run.stored)
-    val verdict     = ShrinkVerdict.of(run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored,
-      LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored)), progress.get.consecutiveShrinks, ProjectionGuard.Grace)
-    verdict match {
-      case ShrinkVerdict.Hold(why, refusal) => heldBack(run, p, why, refusal)
-      case ShrinkVerdict.Write(warned)      => written(run, counters, p, scopeStored, warned)
-    }
+    val refusal     = run.phases("guard")(ProjectionGuard.refusal(p.drafted.draft, scopeStored,
+      LocalDateTime.ofInstant(p.at, ZoneOffset.UTC), corpus = run.stored))
+    progress.get.guarded(refusal, ProjectionGuard.Grace)(heldBack(run, p, _, _), written(run, counters, p, scopeStored, _))
   }
 
   /** The guard held the projection back as the `refusal`-th in a row: what moved under it is still to project. */
@@ -331,19 +328,19 @@ final class IdentityProjection(
     val tick  = writer(p.resolution, p.scoped.index, p.drafted.detailed, plan, run.stored, run.listed, films, run.started, run.phases, patch = !scope.whole,
       movedElsewhere = p.scoped.movedElsewhere, at = run.at)
     metrics.projected(films, run.listed, plan.regroupings, run.started.seconds)
-    val after = AfterWrite.of(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, tick.declined)
-    // the corpus's suspect takes, of a projection of the whole of it once written — what is served, never what the
-    // guard held back — handed to a count of its own, off this projection's path: never a reason to stop one
-    if (after.handsSuspects) Try(suspects(p.resolution, run.read)).failed.foreach(e =>
-      logger.warn("identity projection: handing the suspect takes to their count failed", e))
-    after.reconciled.foreach(measured => metrics.reconciled(measured))
-    if (after.checksDrift) p.scoped.moved.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored))
-    // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
-    // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
     val wrote = writer.written(tick.changed)
-    takeReports(scoping.written(wrote, plan.retired, run.at), p.resolution, run.stored, wrote, scoping.live, trigger, progress.get.ownTakes,
-      fresh = run.previous.isEmpty, at = run.at.toEpochMilli)
-    if (after.commits) committed(run, counters.size + plan.counterAdditions.size, scope.whole)
+    AfterWrite.of(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, tick.declined).run(
+      // the corpus's suspect takes, of a projection of the whole of it once written — what is served, never what the
+      // guard held back — handed to a count of its own, off this projection's path: never a reason to stop one
+      suspects   = Try(suspects(p.resolution, run.read)).failed.foreach(e =>
+        logger.warn("identity projection: handing the suspect takes to their count failed", e)),
+      reconciled = measured => metrics.reconciled(measured),
+      drift      = p.scoped.moved.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored)),
+      // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
+      // declined write the next projection builds it afresh, so it is moved here only to read the change list off it.
+      told       = takeReports(scoping.written(wrote, plan.retired, run.at), p.resolution, run.stored, wrote, scoping.live, trigger,
+        progress.get.ownTakes, fresh = run.previous.isEmpty, at = run.at.toEpochMilli),
+      commit     = committed(run, counters.size + plan.counterAdditions.size, scope.whole))
     tick
   }
 

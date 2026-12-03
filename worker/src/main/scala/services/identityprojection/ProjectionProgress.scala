@@ -15,6 +15,14 @@ private[services] final case class ProjectionProgress(consecutiveShrinks: Int = 
   /** A refusal wrote nothing: with `keep`, what the last projection left (`previous`) is still what the stored films are of. */
   def refused(keep: Boolean, previous: Option[ProjectionProgress.Last]): ProjectionProgress = if (keep) copy(last = previous) else this
 
+  /** What the shrink guard's `refusal` (none: nothing shrinks) makes of the projection, `grace` the most shrinks held back in a
+   *  row: `held` (the refusal and its number in the row) or `written` (the refusal the grace let through, if any). */
+  def guarded[A](refusal: Option[String], grace: Int)(held: (String, Int) => A, written: Option[String] => A): A =
+    ShrinkVerdict.of(refusal, consecutiveShrinks, grace) match {
+      case ShrinkVerdict.Hold(why, number) => held(why, number)
+      case ShrinkVerdict.Write(warned)     => written(warned)
+    }
+
   /** The guard held a shrink back. */
   def shrunk: ProjectionProgress = copy(consecutiveShrinks = consecutiveShrinks + 1)
 
@@ -49,12 +57,21 @@ private[services] object ShrinkVerdict {
 }
 
 /** What a written projection goes on to do, decided from its scope and its write's answer. */
-private[services] final case class AfterWrite(handsSuspects: Boolean, reconciled: Option[Boolean], checksDrift: Boolean, commits: Boolean)
+private[services] final case class AfterWrite(handsSuspects: Boolean, reconciled: Option[Boolean], checksDrift: Boolean, commits: Boolean) {
+  /** Do it, in order: `suspects` counted, a reconcile `reconciled` (measured or not) and its `drift` checked, then `told` (the take
+   *  reports, which follow what was written), and `commit` what the next projection builds on only when no write was declined. */
+  def run(suspects: => Unit, reconciled: Boolean => Unit, drift: => Unit, told: => Unit, commit: => Unit): Unit = {
+    if (handsSuspects) suspects
+    this.reconciled.foreach(reconciled)
+    if (checksDrift) drift
+    told
+    if (commits) commit
+  }
+}
 
 private[services] object AfterWrite {
   /** Of a projection of the whole corpus (`whole`) run on the period (`periodic`) that `reconciling` (with a scope to measure
-   *  its drift against: `reconcile`) and left `declined` films unwritten: its suspect takes are counted, a reconcile reported
-   *  (`reconciled`: measured or not) and its drift checked, and what the next builds on moved only when none was declined. */
+   *  its drift against: `reconcile`) and left `declined` films unwritten. */
   def of(whole: Boolean, periodic: Boolean, reconciling: Boolean, reconcile: Boolean, declined: Int): AfterWrite =
     AfterWrite(whole && periodic, Option.when(reconciling)(reconcile), reconcile, declined == 0)
 }

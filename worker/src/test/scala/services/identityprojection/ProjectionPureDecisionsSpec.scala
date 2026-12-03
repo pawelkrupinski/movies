@@ -45,6 +45,22 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
       AfterWrite(handsSuspects = false, reconciled = None, checksDrift = false, commits = true)
   }
 
+  it should "do what it decided in order: suspects, reconcile, drift, the take reports, and the commit last" in {
+    val done = scala.collection.mutable.ListBuffer.empty[String]
+    AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = true, declined = 0).run(
+      done += "suspects", measured => done += s"reconciled $measured", done += "drift", done += "told", done += "commit")
+    done.toList shouldBe List("suspects", "reconciled true", "drift", "told", "commit")
+    done.clear()
+    AfterWrite.of(whole = false, periodic = false, reconciling = false, reconcile = false, declined = 1).run(
+      done += "suspects", measured => done += s"reconciled $measured", done += "drift", done += "told", done += "commit")
+    done.toList shouldBe List("told")
+  }
+
+  "the progress's guard" should "dispatch a held shrink with its number and a written one with its warning" in {
+    ProjectionProgress(consecutiveShrinks = 1).guarded(Some("empties"), grace = 2)((why, n) => s"held $why $n", w => s"written $w") shouldBe "held empties 2"
+    ProjectionProgress(consecutiveShrinks = 2).guarded(Some("empties"), grace = 2)((why, n) => s"held $why $n", w => s"written $w") shouldBe "written Some(empties)"
+  }
+
   "a mode" should "read its listings where it is asked to, and reconcile as its kind says" in {
     IdentityProjection.Mode.Changed.listingsFrom(() => "changed", () => "whole")() shouldBe "changed"
     IdentityProjection.Mode.Periodic.listingsFrom(() => "changed", () => "whole")() shouldBe "whole"
