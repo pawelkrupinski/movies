@@ -569,3 +569,62 @@ groups:
             Either `fleet.heapDumps.enable` is off here or its units were never switched in --
             auto-apply refuses the switch that first introduces them; docs/heap-dumps.md has the
             command. AN ABSENT SERIES IS NOT A NODE WITH NO DUMPS.
+
+  # HOW MUCH HEAP THE WORKER ALLOCATES A SECOND, AND WHETHER IT HAS DOUBLED AGAINST ITS OWN WEEK. On 2026-12-03 a refactor
+  # of the agreement stage quadrupled what one apply allocates (26 -> 105 MB on the DE mirror) and only a manual profile saw
+  # it: every functional test, the heap and the GC share stayed green. The allocation BUDGETS (tools.costs.PerformanceBudgets,
+  # RoundAllocationBudgetsSpec) stop the next one before it lands; this is the net for what no fixture reaches in production.
+  #
+  # `jvm_memory_pool_allocated_bytes_total` is the Prometheus client's own counter (JvmMetrics, registered for both tiers by
+  # services.metrics.JvmProcessMetrics, summed over its pools it is the heap the JVM allocated, counted at each collection),
+  # so a worker's rate over 30 minutes is every thread's allocation -- the identity projections, the scrapes, the enrichment
+  # -- and a copy per verdict shows in it long before the heap or the pause share move. Recorded per country over 30 minutes,
+  # so the alert reads its own 7-day median of it (`quantile_over_time` over the recording: a rate cannot be taken over a week
+  # of counters at each evaluation).
+  - name: jvm-allocation-recorded
+    rules:
+      # The workers' alone: the counter is the web tier's too, so it is joined to the worker targets (the start time is the one
+      # series every worker target has), read through `last_over_time` so a restart's gap does not open one in the recording.
+      - record: kinowo:worker_jvm_allocation_rate_bytes:30m
+        expr: >-
+          sum by (country) (
+            rate(jvm_memory_pool_allocated_bytes_total[30m])
+              and on (instance) last_over_time(process_start_time_seconds{job="kinowo-worker"}[15m])
+          )
+
+  - name: jvm-allocation
+    rules:
+      # TWICE ITS WEEK, FOR HALF AN HOUR. The 30-minute rate above twice the median of the last seven days of that rate, and
+      # above 20 MB/s (a worker idling at a few MB/s doubling is noise). Not in the hour after a worker start: a boot's first
+      # projections are whole ones and allocate cold; the 30-minute hold lets that rate leave the window. The 30-minute rate
+      # reads a counter, so a restart's gap and reset are bridged by `rate` itself; `last_over_time(...[10m])` carries the
+      # start time across the gap, as IdentityAgreementCostRegression does. A new worker is watched once it has a week of
+      # its own: before, the median is its young self's, and the rule is a comparison with that.
+      #
+      # THE 2x AND THE 20 MB/s FLOOR ARE UNMEASURED ON PROD: the fleet Prometheus was not reachable to this change (its SOCKS
+      # proxy needs the owner's Touch ID), so they are the identity-agreement allocation alert's own (2x its week) and a floor
+      # chosen under a busy worker's rate. Backtest them (infra/bin/backtest-alerts) once the series has a week, and move the
+      # floor to what an idle worker allocates.
+      - alert: WorkerAllocationRateRegression
+        expr: |
+          (
+            kinowo:worker_jvm_allocation_rate_bytes:30m
+              > 2 * quantile_over_time(0.5, kinowo:worker_jvm_allocation_rate_bytes:30m[7d])
+            and
+            kinowo:worker_jvm_allocation_rate_bytes:30m > 20e6
+          )
+          unless on (country)
+          (time() - max by (country) (last_over_time(process_start_time_seconds{job="kinowo-worker"}[10m]))) < 3600
+        for: 30m
+        labels:
+          severity: warning
+          domain: platform
+        annotations:
+          summary: "{{ $labels.country }}: the worker allocates {{ $value | humanize1024 }}B/s, over twice its 7-day median"
+          description: >-
+            The worker JVM's 30-minute allocation rate has stayed above twice the median of its last week: something
+            started copying more per unit of work (the agreement stage once did, 26 -> 105 MB an apply, 2026-12-03). The
+            worker diagnostics dashboard draws the rate against its week; compare the builds deployed between, then the
+            allocation budgets in tools.costs.PerformanceBudgets and the identity agreement phase's allocation
+            (IdentityAgreementAllocationRegression), which says whether it is that stage. A planned corpus or country
+            addition raises it too.
