@@ -143,8 +143,6 @@ mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStre
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.deleteRows	4
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweep	3
 mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweepRead	5
-mixed	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	5
-mixed	worker/src/main/scala/services/readmodel/OrphanPrune.scala:OrphanPrune.pruneOrphanCards	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.fromReadModel	3
@@ -152,11 +150,6 @@ mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModel
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.arm	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
-mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.admit	6
-mixed	worker/src/main/scala/services/readmodel/ShareCardGate.scala:ShareCardGate.withShareCard	3
-mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.catchUp	3
-mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.CatchUpPass.run	3
-mixed	worker/src/main/scala/services/readmodel/SweepCatchUp.scala:SweepCatchUp.catchUpUndelivered	5
 mixed	worker/src/main/scala/services/refresh/RatingRefreshSource.scala:RatingRefreshSource.refresh	5
 mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	7
 mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	3
@@ -164,11 +157,6 @@ mixed	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	3
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.fetchAndCache	4
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.enqueueWithinBacklog	6
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.onTaskFinished	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.sweep	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.topUp	3
-mixed	worker/src/main/scala/services/sharecards/ShareCardHandlers.scala:ShareCardFollowUp.onTaskFinished	5
 mixed	worker/src/main/scala/services/sharecards/ShareCardJanitor.scala:ShareCardJanitor.run	4
 mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQueue.enqueue	4
 mixed	worker/src/main/scala/services/tasks/ChunkFanOut.scala:ChunkFanOut.enqueue	4

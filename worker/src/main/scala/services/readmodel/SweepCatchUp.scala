@@ -5,6 +5,7 @@ import play.api.Logging
 import services.evidence.LatestTitleYear
 import services.movies.MovieRepository
 import tools.ChangeStreamLiveness
+import tools.concurrent.AtomicState
 
 /** THE SELF-HEAL FOR A SILENT CHANGE STREAM, run by each prune sweep ([[CorpusSweep]]). A terminal
  *  cursor error reopens itself; a cursor that is open and delivering nothing — a server-side stall,
@@ -35,37 +36,67 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
   /** Re-project what the `movies` cursor has not delivered, holding the projection a row at a time. */
   def catchUpUndelivered(kind: String)(using LatestTitleYear): Unit = {
     val liveness = projection.movieRepository.changeStreamLiveness
-    if (liveness.isWatching(ChangeStreamLiveness.Movies)) {
-      val readFrom = liveness.now()
-      val pass = new CatchUpPass(kind, liveness.catchUpFloor(ChangeStreamLiveness.Movies), liveness.appliedThrough(liveness.lastTicket))
-      if (pass.run().isComplete && !pass.failed) liveness.caughtUp(ChangeStreamLiveness.Movies, readFrom)
-      projection.metrics.recordCatchUp(pass.caughtUp)
-      if (pass.caughtUp > 0)
-        logger.warn(s"read-model $kind sweep: re-projected ${pass.caughtUp} row(s) written since the movies change stream last " +
-          s"delivered (${pass.floor}) — the cursor is open but not delivering them.")
-    }
+    if (liveness.isWatching(ChangeStreamLiveness.Movies)) passOver(kind, liveness)
   }
+
+  private def passOver(kind: String, liveness: ChangeStreamLiveness)(using LatestTitleYear): Unit = {
+    val readFrom = liveness.now()
+    val pass     = new CatchUpPass(kind, liveness.catchUpFloor(ChangeStreamLiveness.Movies), liveness.appliedThrough(liveness.lastTicket))
+    val tally    = pass.run()
+    if (tally.caughtUpAll) liveness.caughtUp(ChangeStreamLiveness.Movies, readFrom)
+    projection.metrics.recordCatchUp(tally.caughtUp)
+    reportCaughtUp(kind, tally.caughtUp, pass.floor)
+  }
+
+  private def reportCaughtUp(kind: String, caughtUp: Int, floor: java.time.Instant): Unit =
+    if (caughtUp > 0)
+      logger.warn(s"read-model $kind sweep: re-projected $caughtUp row(s) written since the movies change stream last " +
+        s"delivered ($floor) — the cursor is open but not delivering them.")
 
   /** One [[catchUpUndelivered]]'s reads past `floor`. `backlogApplied`: every event the cursors delivered before it
    *  had been applied when it began — else an overlap row may be a LIVE cursor's, its apply still queued, no miss. */
   private final class CatchUpPass(kind: String, val floor: java.time.Instant, backlogApplied: Boolean) {
-    var (caughtUp, failed) = (0, false)
-    private val past = scala.collection.mutable.Set.empty[String]
+    // The pass's tally: an immutable value, changed by its own pure steps and read once at the end.
+    private val tally = new AtomicState(CatchUpTally.empty)
 
     /** Every row stamped past the floor: what the cursor has not been seen to deliver. …and the overlap under it: a
      *  write stamped under the floor may have committed after the last catch-up's scan (`MovieRepository.CatchUpOverlap`).
      *  A row there the stream or the last catch-up already projected writes nothing again; only one whose projection was
-     *  stale counts as caught up, and only while no delivered event still waits for its apply (`backlogApplied`). */
-    def run()(using LatestTitleYear): tools.ScanOutcome =
-      projection.movieRepository.foreachRecordUpdatedSince(floor) { row => past += row.id.value; catchUp(row)(_ => true) }
+     *  stale counts as caught up, and only while no delivered event still waits for its apply (`backlogApplied`).
+     *  The tally of the pass, whose scans were complete or not. */
+    def run()(using LatestTitleYear): CatchUpTally = {
+      val scanned = projection.movieRepository.foreachRecordUpdatedSince(floor) { row => tally.modify(t => (t.seen(row.id.value), ())); catchUp(row)(_ => true) }
         .andThen(projection.movieRepository.foreachRecordUpdatedSince(floor.minus(MovieRepository.CatchUpOverlap)) { row =>
-          if (!past(row.id.value)) catchUp(row)(written => written > 0 && backlogApplied)
+          if (tally.get.unseen(row.id.value)) catchUp(row)(CatchUpTally.countsOverlap(_, backlogApplied))
         })
+      tally.get.scanned(scanned.isComplete)
+    }
 
     private def catchUp(row: StoredMovieRecord)(counted: Int => Boolean)(using LatestTitleYear): Unit =
-      if (row.readyToProject)
-        continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
-          if (counted(projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)))) caughtUp += 1 }
-          .getOrElse { failed = true }
+      if (row.readyToProject) {
+        val written = continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
+          projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)) }
+        tally.modify(t => (t.projected(written.map(counted)), ()))
+      }
   }
+}
+
+/** What one catch-up pass has seen and done: the rows it read, how many it re-projected, whether a projection threw,
+ *  and whether its scans were complete. */
+private[readmodel] final case class CatchUpTally(past: Set[String], caughtUp: Int, failed: Boolean, complete: Boolean) {
+  def unseen(row: String): Boolean                       = !past(row)
+  def seen(row: String): CatchUpTally                    = copy(past = past + row)
+  /** After a row's projection: `counted` is None when it threw. */
+  def projected(counted: Option[Boolean]): CatchUpTally  = counted.fold(copy(failed = true))(c => if (c) copy(caughtUp = caughtUp + 1) else this)
+  def scanned(complete: Boolean): CatchUpTally           = copy(complete = complete)
+  /** Whether the floor may rise: every row read was re-projected. */
+  def caughtUpAll: Boolean                               = complete && !failed
+}
+
+private[readmodel] object CatchUpTally {
+  val empty: CatchUpTally = CatchUpTally(Set.empty, 0, failed = false, complete = false)
+
+  /** Whether a row of the overlap, whose re-projection wrote `written` documents, was a miss: it wrote something, and no
+   *  delivered event still waits for its apply (`backlogApplied`). */
+  def countsOverlap(written: Int, backlogApplied: Boolean): Boolean = written > 0 && backlogApplied
 }
