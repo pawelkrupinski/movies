@@ -1,9 +1,11 @@
 package services.cinemas.uk
 
+import java.time.Instant
+
 import scala.concurrent.duration.*
 
 import services.cinemas.uk.PicturehouseParser.ScheduledFilm
-import tools.{HttpFetch, HttpRead, Stopwatch}
+import tools.{HttpFetch, HttpRead}
 import tools.concurrent.ExpiringSnapshot
 
 /**
@@ -13,15 +15,14 @@ import tools.concurrent.ExpiringSnapshot
  * by the next scrape to ask (one at a time: the rest are answered from the last one meanwhile); one whose fetch fails
  * throws for that scrape, which keeps the venue's last listing.
  */
-final class PicturehouseSchedule(http: HttpFetch, stopwatch: Stopwatch) {
-  // The schedule and the monotonic reading it was fetched at (a stopwatch, not the wall clock: the age of a body is a
-  // duration, and the scrape's own clock reads stay the client's one `today`).
-  private val held = new ExpiringSnapshot[(Long, Seq[ScheduledFilm])]
+final class PicturehouseSchedule(http: HttpFetch) {
+  private val held = new ExpiringSnapshot[(Instant, Seq[ScheduledFilm])]
 
-  /** The schedule, fetched anew when none is held or the held one is older than [[Ttl]]. */
-  def films(): Seq[ScheduledFilm] = {
-    val at    = stopwatch.nanoTime()
-    val stale = (current: Option[(Long, Seq[ScheduledFilm])]) => current.forall { case (fetchedAt, _) => at - fetchedAt > PicturehouseSchedule.Ttl.toNanos }
+  /** The schedule as of `at` (the scrape's one reading of the clock): fetched anew when none is held or the held one
+   *  is older than [[Ttl]]. */
+  def films(at: Instant): Seq[ScheduledFilm] = {
+    val stale = (current: Option[(Instant, Seq[ScheduledFilm])]) =>
+      current.forall { case (fetchedAt, _) => fetchedAt.plusMillis(PicturehouseSchedule.Ttl.toMillis).isBefore(at) }
     held.get(stale)(Some((at, PicturehouseParser.parse(HttpRead.postPage(http, PicturehouseSchedule.Url, "", "application/x-www-form-urlencoded")))))
       .map(_._2).getOrElse(throw new IllegalStateException("Picturehouse schedule not available"))
   }

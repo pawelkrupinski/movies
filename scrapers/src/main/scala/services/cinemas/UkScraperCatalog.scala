@@ -25,7 +25,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private val odeonFetch     = egress.odeon
   private val odeonBearer    = egress.odeonBearer
   /** Picturehouse's one chain-wide schedule, fetched once for all its venues. */
-  private val picturehouse   = new PicturehouseSchedule(http, tools.Stopwatch.System)
+  private val picturehouse   = new PicturehouseSchedule(http)
 
   /** Today in the UK, asked afresh at every read. */
   private def today: LocalDate = venueClock.today(TimeZones.UnitedKingdom)
@@ -61,7 +61,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Odeon(id) => new OdeonClient(odeonFetch, id, cinema, odeonBearer, today = today)
     // Picturehouse's own endpoint answered a direct fetch (2026-12-03), so it rides `http`; a challenge on our
     // egress throws: the scrape fails and the venue keeps its last listing.
-    case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, today = today)
+    case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant)
   }
 
   // UK independents read off their own box office (Savoy Systems, Spektrix, Ticketsolve — and

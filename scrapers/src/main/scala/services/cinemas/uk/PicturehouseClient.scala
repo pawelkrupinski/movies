@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 
 import models.*
 import services.cinemas.common.{CinemaScraper, ListingFeed}
@@ -18,7 +18,7 @@ class PicturehouseClient(
   schedule:            PicturehouseSchedule,
   val cinemaId:        String,
   override val cinema: Cinema,
-  today:               => LocalDate
+  now:                 () => Instant
 ) extends CinemaScraper {
 
   override def listingFeed: ListingFeed = ListingFeed.Chain
@@ -28,7 +28,11 @@ class PicturehouseClient(
   // The schedule's cinema ids have no public page of ours to link to; the key is the chain's own venue id.
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(PicturehouseClient.Domain)}/cinemas/$cinemaId")
 
-  def fetch(): Seq[CinemaMovie] = PicturehouseParser.moviesAt(schedule.films(), cinemaId, cinema, today)
+  /** The scrape's one reading of the clock: the schedule's age and the day its sessions are cut from are both its. */
+  def fetch(): Seq[CinemaMovie] = {
+    val at = now()
+    PicturehouseParser.moviesAt(schedule.films(at), cinemaId, cinema, LocalDate.ofInstant(at, TimeZones.UnitedKingdom))
+  }
 }
 
 object PicturehouseClient {
