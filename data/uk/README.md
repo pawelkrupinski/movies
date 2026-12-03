@@ -25,7 +25,9 @@ A venue is added, renamed or re-sourced by editing its `roster.json` row —
 venue's whole programme), `["glitterfish", "<venue site origin>"]` (The Light / Parkway sites: one miniguide script is the
 venue's whole programme), `["admitOneAdvance", "<site /whatson URL>"]` (a Reel Admit One site: its what's-on window, its
 advance-bookings page and the event page of each film that page cuts short) and `["reelJacro", "<venue origin>"]` (a Reel
-Jacro site: its what's-on window, its coming-soon page and the film page of each film that may run past the window) and the rest name
+Jacro site: its what's-on window, its coming-soon page and the film page of each film that may run past the window),
+`["omniplex", "<venue page URL>"]` (an Omniplex venue's page on omniplexcinemas.co.uk: one request for its calendar, one more
+for each other day it has screenings on) and the rest name
 its own-site client — and rerunning `generate_roster.py`, which refuses a duplicate
 object, display name or slug, an unknown source, and a venue on no page.
 

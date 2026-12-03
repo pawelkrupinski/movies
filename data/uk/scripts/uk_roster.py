@@ -36,6 +36,7 @@ PRIMARY_ARGS = {
     "admitOneSchedule": ("url",),
     "admitOneAdvance": ("url",),
     "reelJacro": ("origin",),
+    "omniplex": ("origin",),
     "glitterfish": ("origin",),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),

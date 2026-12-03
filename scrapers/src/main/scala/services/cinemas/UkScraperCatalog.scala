@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -65,10 +65,11 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   }
 
   // A venue's own cinema site answers a direct fetch (2026-12-03). Glitterfish's miniguide script is the venue's whole
-  // scrape with a few listing pages beside it; a Reel Jacro site is read from its what's-on, coming-soon and film pages.
+  // scrape with a few listing pages beside it; a Reel Jacro site is read from its what's-on, coming-soon and film pages; an Omniplex venue from its calendar's days.
   private def originScraper(site: UkFeed.OriginSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.ReelJacro(origin)   => new ReelJacroClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.Omniplex(origin)    => new OmniplexClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // UK independents read off their own box office (Savoy Systems, Spektrix, Ticketsolve — and

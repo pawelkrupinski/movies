@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 305
+    retired should have size 284
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -409,6 +409,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     reel.flatMap(_.sourceUrl).distinct should have size 12
     reel.flatMap(_.scrapeHosts).toSet shouldBe Set("reelcinemas.co.uk")
     reel.find(_.cinema == UkRoster("ReelCinemaChippenhamAstoria")).value.sourceUrl.value shouldBe "https://reelcinemas.co.uk/chippenham/"
+  }
+
+  // Twenty-one of those venues are Omniplex cinemas (14 in Northern Ireland, 6 in England, Clydebank in Scotland) and
+  // read the chain's own site, one venue page and one request for each other day of its calendar (`OmniplexClientSpec`).
+  it should "read the Omniplex venues off the chain's own site, no longer awaiting a source" in {
+    val omniplex = catalog().all.collect { case client: OmniplexClient => client }
+    omniplex should have size 21
+    omniplex.foreach(_.awaitingSource shouldBe false)
+    omniplex.flatMap(_.sourceUrl).distinct should have size 21
+    omniplex.flatMap(_.scrapeHosts).toSet shouldBe Set("www.omniplexcinemas.co.uk")
+    omniplex.find(_.cinema == UkRoster("OmniplexDundonald")).value.sourceUrl.value shouldBe "https://www.omniplexcinemas.co.uk/cinema/showtimes/belfast"
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

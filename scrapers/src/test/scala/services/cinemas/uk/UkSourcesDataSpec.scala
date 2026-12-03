@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "551fa9d51c51f099a6d944e6733dcf02c86f106594d200fc819191ce7e46eab6"
+    digest.map("%02x".format(_)).mkString shouldBe "4da5f764312a4ef0a5baafec6c80a5aeb0c8e737b26b54490650a566d8441cf4"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -35,6 +35,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       UkFeed.Spektrix("leeds", Some("Hyde Park Picture House"))
     UkFeed.parse("glitterfish", Seq("https://x.thelight.co.uk")) shouldBe UkFeed.Glitterfish("https://x.thelight.co.uk")
     UkFeed.parse("reelJacro", Seq("https://reelcinemas.co.uk/x")) shouldBe UkFeed.ReelJacro("https://reelcinemas.co.uk/x")
+    UkFeed.parse("omniplex", Seq("https://x.omniplexcinemas.co.uk/x")) shouldBe UkFeed.Omniplex("https://x.omniplexcinemas.co.uk/x")
     UkFeed.parse("admitOneAdvance", Seq("https://x.reelcinemas.co.uk/x/whatson")) shouldBe UkFeed.AdmitOneAdvance("https://x.reelcinemas.co.uk/x/whatson")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
   }
