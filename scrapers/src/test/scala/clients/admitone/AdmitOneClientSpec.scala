@@ -32,6 +32,11 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val barnsley  = client("https://barnsley.parkwaycinemas.co.uk/", AdmitOneLayout.Panels, "ParkwayBarnsley").fetch()
   private val prestatyn = client("https://prestatyn.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "MerlinScalaPrestatyn").fetch()
 
+  private val dorchester = client("https://dorchester.picturedromecinemas.co.uk/whatson", AdmitOneLayout.Panels, "PlazaCinemaDorchester").fetch()
+  private val wareham    = client("https://www.therex.co.uk/whatson", AdmitOneLayout.Panels, "TheRexCinemaWareham").fetch()
+  private val liphook    = client("https://www.thelivingroomcinema.co.uk/whatson", AdmitOneLayout.Panels, "TheLivingRoomCinemaLiphook").fetch()
+  private val torquay    = client("https://torquay.merlincinemas.co.uk/", AdmitOneLayout.FullSchedule, "NewCentralCinemaTorquay").fetch()
+
   "the panels layout (Arc)" should "read every kept day's panel: each film with its times, booking links and day" in {
     val days = rotherham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
     days.head shouldBe today
@@ -76,7 +81,28 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     barnsley.flatMap(_.showtimes).map(_.bookingUrl.value).distinct.size shouldBe barnsley.flatMap(_.showtimes).size
   }
 
-  "the full-schedule layout (Merlin)" should "read each film's rows from the full frame, not the per-day frames' repeat" in {
+  "the panels layout (Picturedrome, the Living Room, the Rex)" should "read the venue's what's-on page, which runs months past its home page's window" in {
+    val days = dorchester.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+    days.head shouldBe today.plusDays(1)
+    days.last should be > LocalDate.of(2027, 5, 1)   // the far day's panel (the home page ends in January: the venues' /whatson is the whole programme)
+    val bookings = dorchester.flatMap(_.showtimes).map(_.bookingUrl.value)
+    bookings.head should startWith("https://pddorch.admit-one.eu/tickets/?perfCode=")
+    bookings.distinct.size shouldBe bookings.size
+  }
+
+  it should "read the Living Room and Rex Wareham sites' day panels the same way" in {
+    liphook.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://livingroomcinema.admit-one.co.uk/")
+    wareham.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://therex.admit-one.eu/")
+    all(Seq(liphook, wareham, dorchester).map(_.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min)) shouldBe today.plusDays(1)
+  }
+
+  "the full-schedule layout (Merlin)" should "read a venue whose booking host is the admit-one.eu variant" in {
+    torquay.map(_.movie.title) should not be empty
+    torquay.flatMap(_.showtimes).map(_.bookingUrl.value).head should startWith("https://merlintorquay.admit-one.eu/?p=tickets&perfCode=")
+    torquay.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe today.plusDays(1)
+  }
+
+  "the full-schedule layout (Merlin Prestatyn)" should "read each film's rows from the full frame, not the per-day frames' repeat" in {
     prestatyn.map(_.movie.title) should contain("Hexed")
     val hexed = prestatyn.find(_.movie.title == "Hexed").value
     hexed.showtimes.map(_.dateTime).head shouldBe LocalDateTime.of(2026, 12, 3, 16, 45)

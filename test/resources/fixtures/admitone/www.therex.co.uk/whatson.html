@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="EN" class="">
+    <head>
+        <base href="">
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta data-a1serv="A1WEB-FE8" />
+
+        <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/apple-icon-57x57.png">
+        <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/apple-icon-60x60.png">
+        <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/apple-icon-72x72.png">
+        <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/apple-icon-76x76.png">
+        <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/apple-icon-114x114.png">
+        <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-icon-120x120.png">
+        <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/apple-icon-144x144.png">
+        <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/apple-icon-152x152.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-icon-180x180.png">
+        <link rel="icon" type="image/png" sizes="192x192"  href="/assets/icons/android-icon-192x192.png">
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+        <link rel="manifest" href="/assets/icons/manifest.json">
+        <meta name="msapplication-TileColor" content="#ffffff">
+        <meta name="msapplication-TileImage" content="/assets/icons/ms-icon-144x144.png">
+        <meta name="theme-color" content="#ffffff">
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+        <script>var sitecode = 'THEREX';</script>
+        
+        
+        <!-- <meta name="apple-mobile-web-app-title" content="" /> -->
+        
+        <x-head/>
+        <title>What&apos;s On | The Rex Cinema</title>
+        <meta name="desciption" content="">
+        <meta name="keywords" content="">
+        <x-styles/>
+        <link rel="stylesheet" href="/splide/css/splide-core.min.css">
+        <link rel="stylesheet" href="/css/global.css">
+        <link rel="stylesheet" href="/stylesheet.css">        
+    </head>
+    <body>
+<header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4 " style="z-index: 25;">
+    <div class="container mx-auto">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 py-2 md:py-2">
+            <div class="flex justify-start items-center">
+                <div class="mr-6">
+                    <a href="https://www.therex.co.uk">
+                        <img class="a1-header-logo" src="/assets/images/logo_large.png" alt="Site Logo">
+                    </a>
+                </div>
+                <div class="ml-4 hidden lg:block">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                        <li class="lg:pr-0 xl:pr-8">
+                            <!-- <i class="icon-a1-common-location-solid text-white items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                            <select class="cinemaSelect" id="cinemaSelect" onchange="cinemaSelect()">
+                                                                    <option value="https://" selected="selected">The Rex</option>
+                                                            </select> -->
+                        </li>
+                                            
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Whats On                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Now Showing</a>
+                                                                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Coming Soon</a>
+                                                                                    <a href="/whatson/live" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Live Events</a>
+                                                                                    <a href="/whatson/subtitled" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Subtitled</a>
+                                                                                    <a href="/whatson/midmorning" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Mid-Morning Movies</a>
+                                                                                    <a href="/whatson/purbeck-film-festival" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Purbeck Film Festival</a>
+                                                                                    <a href="/whatson/silent-films" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Silents Film Festival</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        About                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/news/7424" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Prices</a>
+                                                                                    <a href="/news/7396" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">History</a>
+                                                                                    <a href="/news/16741" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Friends of the Rex</a>
+                                                                                    <a href="/news/17374" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Food & Drink Policy</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="">
+                                                                <a href="https://therex.admit-one.eu/?p=voucher" class="text-sm a1-header-color font-medium" >Gift vouchers</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/contact" class="text-sm a1-header-color font-medium" >Contact</a>
+                                                                                    </li>
+                                            </ul>
+                </div>
+            </div>
+            <div class="flex-initial">
+                <div class="flex items-center justify-end lg:hidden">
+                    
+                                        <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                        <i class="icon icon-a1-common-menu-burger"></i>
+                    </span>
+                </div>
+                <div class="hidden xl:flex xl:justify-end">
+                    <a class="whatsOnButton_header inline-block btn-primary font-body text-center text-white text-sm px-5 py-2 font-medium" href="contact">
+                        Get in Touch
+                    </a>
+                                                        </div>
+                            </div>
+        </nav>
+    </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-white fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="border-b-2 py-4 px-12">
+        <span id="closeMenu" class="toggleMenu text-secondary mt-1">
+            <i class="icon icon-a1-common-cross text-sm align-bottom mr-2"></i>
+            Menu
+        </span>
+    </div>
+    <div class="py-8 px-16">
+        <ul class="list-none test">
+            <li class="mb-8">
+                <i id="cin_loc" class="a1-common2-a1-common-location-solid text-accent items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                <select class="cinemaSelectMob" id="cinemaSelectMob" onchange="cinemaSelectMob()">
+                                            <option value="https://" selected="selected">The Rex</option>
+                                    </select>
+            </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Whats On                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-up"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Now Showing</a>
+                                    
+                                <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Coming Soon</a>
+                                    
+                                <a href="/whatson/live" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Live Events</a>
+                                    
+                                <a href="/whatson/subtitled" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Subtitled</a>
+                                    
+                                <a href="/whatson/midmorning" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Mid-Morning Movies</a>
+                                    
+                                <a href="/whatson/purbeck-film-festival" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Purbeck Film Festival</a>
+                                    
+                                <a href="/whatson/silent-films" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Silents Film Festival</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            About                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-up"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/news/7424" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Prices</a>
+                                    
+                                <a href="/news/7396" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">History</a>
+                                    
+                                <a href="/news/16741" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Friends of the Rex</a>
+                                    
+                                <a href="/news/17374" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Food & Drink Policy</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="https://therex.admit-one.eu/?p=voucher" class="text-sm text-secondary font-medium" >Gift vouchers</a>
+                        
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/contact" class="text-sm text-secondary font-medium" >Contact</a>
+                        
+                </li>
+                      
+        </ul>
+        <div class="absolute bottom-0 mb-16">
+            <p class="text-sm">Stay connected</p>
+            <div class="flex justify-start mt-4">
+                                    <a href="https://www.facebook.com/REXWAREHAM/?locale=en_GB" class="flex-1"><i class="icon icon-a1-common-facebook"></i></a>
+                                    <a href="https://www.instagram.com/rexwareham/" class="flex-1"><i class="icon icon-a1-common-instagram"></i></a>
+                            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- START OF SEARCH MODAL -->
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-3"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search.." class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                          <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/117213">To Hold a mountain</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/115286">A Talent for Murder</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/112616">GIANT - The Play</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/113257">EBENEZER</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/113217">I Play Rocky</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110365">RBO 2026-27: The Royal Ballet – The Nutcracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/112291">Hexed</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/116511">BEHEMOTH!</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/105951">Dune: Part Three</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/115788">NT Live: Hay Fever</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110368">RBO 2026-27: The Royal Opera – Così Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110369">RBO 2026-27: The Royal Ballet – Alice’s Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110370">RBO 2026-27: The Royal Ballet – Swan Lake</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110371">RBO 2026-27: The Royal Opera – Tosca</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="https:///event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+                                </li>
+                                                      </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+<!-- END OF SEARCH MODAL -->
+<!-- START OF MODAL -->
+<aside id="modalSitePicker" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+        <div id="modal-overlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+            <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto rounded-xl shadow-lg z-50 overflow-y-auto bg-white" style="max-width:400px">
+                <div id="modal-content" class="modal-content text-center">
+                    <div id="modal-login" class="modal-login modal-body-header py-4 px-6">
+                        <div class="flex flex-col">
+                            <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                                <p id="" class="font-display text-2xl font-bold text-primary">Welcome to <br/> LANDING_CIRCUIT_NAME</p>
+                            </div>
+                        <div class="flex flex-col my-2">
+                            <p>Chose your local cinema</p>
+                            <div class="input-select flex items-center mt-1 bg-white text-gray-600 placeholder-gray-700 focus:ring-gray-700 ">
+                                <select class="cinemaSelectModal my-2 w-full h-full p-2 bg-white" id="cinemaSelectModal">
+                                    <option id="disabled_input" value="" selected="true" disabled="disabled">Select a Cinema</option>
+                                                                            <option value="https://" selected="selected">The Rex</option>
+                                                                    </select>
+                                <!-- <i class="icon-a1-common-down -ml-6 cursor-pointer pointer-events-none text-gray-600"></i> -->
+                            </div>
+                        </div>
+                        <div class="flex flex-col mb-4">
+                            <span id="cinemaSelectButton" onclick="cinemaSelectModal()" class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</span>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <!-- END OF MODAL -->
+
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+
+<script type="application/javascript">
+    let openMenu = document.getElementById('openMenu');
+    let closeMenu = document.getElementById('closeMenu');
+    document.querySelectorAll('.toggleMenu').forEach(element => {
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            let menuAside = document.getElementById('menuAside');
+            let menuOverlay = document.getElementById('menuOverlay');
+            menuAside.classList.toggle('translate-x-0');
+            menuOverlay.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.dropdown').forEach(element => {
+        element.addEventListener('click', (event) => {
+            if(!event.target.matches('.dropdown-link')) {
+                event.preventDefault();
+                let dropdownContent = element.getElementsByClassName('dropdown-content')[0];
+                let dropdownIcon = element.getElementsByClassName('dropdown-icon')[0];
+                dropdownContent.classList.toggle('hidden');
+                dropdownIcon.classList.toggle('icon-a1-common-down');
+                dropdownIcon.classList.toggle('icon-a1-common-up');
+            }
+        });
+    });
+    window.onclick = (event) => {
+        if (!event.target.matches('.dropdown-selector') && !event.target.matches('.dropdown-content')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(!element.classList.contains('hidden')){
+                    element.classList.add('hidden');
+                }
+            });
+            document.querySelectorAll('.dropdown-icon').forEach(element => {
+                if(!element.classList.contains('icon-a1-common-down')){
+                    element.classList.toggle('icon-a1-common-down');
+                    element.classList.toggle('icon-a1-common-up');
+                }
+            });
+        }
+    };
+    //This allows you to switch sites usign the selcet drop down in the header
+    function cinemaSelect() {
+        var x = document.getElementById("cinemaSelect").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectMob() {
+        var x = document.getElementById("cinemaSelectMob").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+</script>
+    <div class="bg-white dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4">
+            <div class="flex justify-between items-center py-4">
+                <h1 class="text-accent text-xl dark:text-white leading-tight">Now Showing</h1>
+                <p class="text-accent dark:text-white font-semibold">2026</p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4" style="padding-bottom: 10px;">
+            <div id="OLCT_seatInstructText" class="flex bg-accent text-white py-4 px-4">
+                <i class="flex icon-a1-common-information" style="margin-right:10px;"></i>
+                <div class="flex font-display text-left text-sm font-extralight">
+                    Please note that the events below ARE sorted in alphabetical order
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="">
+    <div class="bg-gray-100 dark:bg-accent">
+        <div class="container mx-auto">
+            <div id="date_slider" class="splide">
+                <div id="scheduleTabs" class="tabs flex flex-row overflow-x-auto overflow-y-hidden md:overflow-x-hidden">
+                    <div class="splide__track">
+                        <div class="splide__list">
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="0" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none relative font-bold activeScheduleItem">
+                                                Tomorrow
+                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="1" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 05 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="2" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 06 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="3" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 07 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="4" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 08 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="5" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 09 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="6" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 10 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="7" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 11 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="8" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 12 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="9" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 13 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="10" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 14 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="11" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 15 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="12" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 16 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="13" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 17 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="14" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 18 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="15" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 19 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="16" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 20 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="17" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 21 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="18" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 22 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="19" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 23 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="20" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 24 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="21" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 26 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="22" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 27 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="23" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 28 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="24" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 29 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="25" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 30 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="26" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 31 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="27" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 01 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="28" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 02 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="29" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 03 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="30" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 04 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="31" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 05 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="32" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 06 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="33" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 07 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="34" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 24 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="35" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 28 Feb                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="36" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 28 Mar                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="37" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 25 Apr                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="38" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 09 May                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="39" class="tab text-gray-600 dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 30 May                                            </button>
+                                                                            </div>
+                                                        </div>
+                    </div>
+                </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700 showTimeKey">
+        <div id="panels" class="container mx-auto py-4 md:px-4">
+            <div class="inline-block px-4">
+                <p class="text-accent dark:text-white inline-block">Available</p><span class="keyColor bg-primary inline-block"></span>
+            </div>
+            <div class="inline-block px-4 text-accent dark:text-white">
+            <p class="text-accent dark:text-white inline-block">Sold Out</p><span class="keyColor inline-block bg-secondary soldOutOverride_color"></span>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-gray-700">
+        <div id="panels" class="container mx-auto px-4 md:px-0">
+                            <div id="panel0" class="panel-0 tab-content divide-y block">
+                <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/117213.jpg" alt="To Hold a mountain">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/117213">To Hold a mountain</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/117213" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7494" style="display:inherit;">                    
+                        15:00                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/115286.jpg" alt="A Talent for Murder">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/115286">A Talent for Murder</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/15sml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">106 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115286" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7480" style="display:inherit;">                    
+                        19:10                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel1" class="panel-1 tab-content divide-y hidden">
+                <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/117213.jpg" alt="To Hold a mountain">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/117213">To Hold a mountain</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/117213" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7495" style="display:inherit;">                    
+                        15:00                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/115286.jpg" alt="A Talent for Murder">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/115286">A Talent for Murder</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/15sml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">106 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115286" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7482" style="display:inherit;">                    
+                        19:10                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel2" class="panel-2 tab-content divide-y hidden">
+                <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/112616.jpg" alt="GIANT - The Play">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/112616">GIANT - The Play</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/tbcsml.gif" alt="">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">135 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/112616" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-gray-700 font-semibold">Live</p>
+                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7271" style="display:inherit;">                    
+                                14:30                            </a>
+                        </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/115286.jpg" alt="A Talent for Murder">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/115286">A Talent for Murder</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/15sml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">106 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115286" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-gray-700 font-semibold">HOH Captioned to be confirmed</p>
+                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7483" style="display:inherit;">                    
+                                19:05                            </a>
+                        </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel3" class="panel-3 tab-content divide-y hidden">
+                <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/115286.jpg" alt="A Talent for Murder">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/115286">A Talent for Murder</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/15sml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">106 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115286" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7484" style="display:inherit;">                    
+                        15:00                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/117213.jpg" alt="To Hold a mountain">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/117213">To Hold a mountain</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('qfAFf8n0l-Y')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/117213" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                        <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7496" style="display:inherit;">                    
+                        19:10                      </a>
+                </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            <div id="panel39" class="panel-39 tab-content divide-y hidden">
+                <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                                                        <div class="py-4 px-4 md:p-4 bg-white dark:bg-gray-700 md:border md:dark:border-0 dark:bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                    <img class="object-contain object-left-top rounded-br-xl" src="/filmimages/small/110372.jpg" alt="RBO 2026-27: The Royal Ballet – Romeo & Juliet">
+            </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-accent dark:text-white"><a href="event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/tbcsml.gif" alt="12A as live">
+        </div>
+        <p class="text-black dark:text-white">Running time: <span class="text-base text-secondary">170 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-secondary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/110372" class="font-body font-semibold text-base text-secondary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+    .soldOutOverride_color {
+        background-color: rgba(200, 200, 200, 1) !important;
+        border-width: 1px !important;
+        border-style: solid !important;
+        border-color: rgba(229, 229, 229, 1) !important;  
+        text-decoration: line-through;
+    }
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                </div>
+                            <p class="text-black dark:text-white py-1 mt-4 mb-2 px-2 bg-gray-100 dark:bg-gray-700 font-semibold">Live</p>
+                            <div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+                                                    <a class="block btn-primary font-body text-center px-3 py-3 lg:py-1 perfButton content-center align-middle" href="https://therex.admit-one.eu/seats/?perfCode=7218" style="display:inherit;">                    
+                                14:00                            </a>
+                        </div>
+        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                    </div>
+    </div>
+</div>
+<script>
+    window.onload = function() {
+        const tabs = document.getElementById('scheduleTabs').getElementsByClassName('tab');
+        for (let i = 0; i < tabs.length; i++) {
+            let target = tabs[i].dataset.target;
+            tabs[i].addEventListener('click', function(elements) {
+                for (let j = 0; j < tabs.length; j++) {
+                    let target = tabs[j].dataset.target;
+                    if(document.getElementById('panel' + target) != null) {
+                        document.getElementById('panel' + target).classList.remove("block");
+                        document.getElementById('panel' + target).classList.add("hidden");
+                    }
+                    tabs[j].classList.remove('relative', 'font-bold', 'activeScheduleItem');
+                }
+                let id = this.dataset.target;
+                if(document.getElementById('panel' + id) != null) {
+                    document.getElementById('panel' + id).classList.remove("hidden");
+                    document.getElementById('panel' + id).classList.add("block");
+                } else {
+                    document.getElementById('panel0').classList.remove("hidden");
+                    document.getElementById('panel0').classList.add("block");
+                }
+                this.classList.add('relative', 'font-bold', 'activeScheduleItem');
+            });
+        }
+    }
+</script>
+<script type="application/javascript">
+    document.addEventListener("DOMContentLoaded", function() {
+        let bannerCarousel = new Splide('#date_slider');
+        var options = {
+            fixedWidth : '9.5rem',
+            gap        : false,
+            cover      : false,
+            arrows     : true,
+            arrowPath  : 'M0,18.53h32.97L22.66,7.28l2.81-2.58L40,20.48L25.31,36.42l-2.81-2.58l10.39-11.41H0V18.53z',
+            pagination : false,
+            breakpoints: {
+                480: {
+                    perPage    : 2,
+                },
+                568: {
+                    perPage    : 2,
+                },
+                838: {
+                    perPage    : 4,
+                },
+                964: {
+                    perPage    : 5,
+                },
+                1200: {
+                    perPage    : 6,
+                },
+            },
+            classes   : {
+                arrows      : 'date_splide splide__arrows splide__splideCarousel date_carousel',
+                arrow       : 'splide__arrow splide__splideCarousel',
+                page        : 'splide__pagination__page splide__splideCarousel',
+            }
+        };
+        bannerCarousel.options = options;        
+        bannerCarousel.mount();
+    });
+</script>
+  <footer id="a1web-footer" class="bg-gray-100 ">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h4 class="font-display font-bold text-sm uppercase mb-2">Follow Us to be regularly informed</h4>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.facebook.com/REXWAREHAM/?locale=en_GB" target="_blank" class="w-5 h-5 text-center">
+                                    <i class="icon-a1-common-facebook text-accent"></i>
+                                </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-accent rounded-full mr-2">
+                                <a href="https://www.instagram.com/rexwareham/" target="_blank" class="w-5 h-5 text-center">
+                                    <i class="icon-a1-common-instagram text-accent"></i>
+                                </a>
+                            </div>
+                                            </div>
+                                <div class="flex flex-row justify-start mt-6 gap-x-6">
+                    <div class="flex flex-col">
+                                                                            
+                            <a href="/news/17374" class="my-2 text-secondary text-md" >Terms & Conditions</a>
+                                                        
+                            <a href="/news/8305" class="my-2 text-secondary text-md" >Privacy Policy</a>
+                                            </div>
+                </div>
+            </div>
+            <!-- <div class="flex flex-col">
+                <h4 class="font-display font-bold text-sm tracking-tight uppercase mb-4 md:mb-2">Receive our latest releases and offers</h4>
+                                <form action="https://therex.admit-one.eu/newsletter/" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="validate" target="_blank" novalidate="">
+                    <div class="mb-4">
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="mce-EMAIL" type="email" name="EMAIL" placeholder="Your Email Address">
+                    </div>
+                    <div id="mce-responses" class="clear">
+                        <div class="response" id="mce-error-response" style="display:none"></div>
+                        <div class="response" id="mce-success-response" style="display:none"></div>
+                    </div>
+                    <div style="position: absolute; left: -5000px;"><input type="text" name="" tabindex="-1" value=""></div>
+                    <div>
+                        <input type="submit" value="Subscribe" name="subscribe" id="mc-embedded-subscribe" class="w-full inline-block btn-primary font-body text-center text-white text-sm px-3 py-3 cursor-pointer">
+                    </div>
+                </form>
+            </div> -->
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0">
+        <div class="border-t-2 border-white flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-secondary mb-2">
+                    &copy; 2026 14 West Street, Wareham, Dorset, BH20 4JX                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<script type="application/javascript">
+    let trailerOverlay = document.getElementById('trailerOverlay');
+    let showTrailer = (trailerID) => {
+        let trailerIframe = document.getElementById('trailerIframe');
+        if(window.innerWidth > 375) {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+            trailerIframe.style.marginTop = '50px;';
+        } else if(window.innerWidth > 768) {
+            trailerIframe.style.width = '600px';
+            trailerIframe.style.height = '338px';
+        } else {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+        }
+        trailerIframe.src = 'https://www.youtube.com/embed/' + trailerID;
+        trailerIframe.src += '?autoplay=1';
+        console.log(trailerIframe.style);
+        trailerOverlay.classList.toggle("hidden");
+    }
+    trailerOverlay.addEventListener('click', function(e) {
+        e.preventDefault();
+        trailerIframe.src = '/loading';
+        trailerOverlay.classList.toggle("hidden");
+    });
+
+    //Modal JS START
+    var modal = document.getElementById("modalSitePicker");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        function showModal(){
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+        }
+
+        // model_span.onclick = function() {
+        //     hideModal();
+        // }
+        // window.onclick = function(event) {
+        //     if (event.target == modal) {
+        //     hideModal();
+        //     }
+        // }
+
+        //USE ME --------
+        function hideModal(){
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+        }
+        
+        if(1 == '2'){
+            showModal();
+        }
+    //Modal JS END
+</script>
+
+<style>#cookieManage{max-height: 325px}@media(min-width:768px){#cookieManage{max-height: 480px}}#cookieOverlay{z-index: 999;}#a1CookieBar{z-index: 9999;}.no-scrollbar::-webkit-scrollbar{display: none;}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}</style>
+
+<!-- <div id="updateCookiePrefsContainer" class="fixed bottom-0 cursor-pointer right-0 p-2 text-white bg-black">
+  <p onclick="showCookieManager()">Manage Cookies</p>
+</div> -->
+
+<!-- A1 Cookie Manager Start ===========================================  -->
+<div id="cookieOverlay" class="hidden fixed inset-0 bg-black/50 transition-opacity"></div>
+<img src="" id="cookiePixel" alt="Cookie Pixel" width="1" height="1" style="display:none;" />
+<div id="a1CookieBar" class=" hidden w-full p-2 fixed bottom-0 bg-white">
+  <div id="cookieBar" class="flex flex-col md:flex-row items-center justify-between">
+    <div class="p-3">
+      <p class="text-black">We use cookies on our website to personalise and improve your experience and ensure the website works correctly. View our Cookie Policy.</p>
+    </div>
+    <div class="flex p-3">
+      <button id="all_cookies" onclick="setCookieCookie('ALL')"
+        class="btn-primary px-3 py-3 m-2">Accept All</button>
+      <button id="save_cookies" onclick="checkCookiePrefs()"
+        class="btn-primary px-3 py-3 m-2 hidden">Save Preferences</button>
+      <button id="manage_cookies" onclick="manageCookies()"
+        class="btn-primary px-3 ml-2 py-3 m-2">Manage</button>
+          </div>
+  </div>
+  <div id="cookieManage" class="hidden overflow-scroll no-scrollbar">
+    <div id="cookieOptions">
+                        <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Necessary')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Necessary"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Necessary</h3>
+                  <p class="text-black">Necessary cookies are required to enable the basic features of this site, such as providing secure log-in or adjusting your consent preferences. These cookies do not store any personally identifiable data.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Necessary" title="Necessary" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    disabled>
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Necessary" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  A1WCC</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  This cookie is stored to understand how our users would like us to use their cookies according to their preferences.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  PHPSESSID</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  SESSION</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The PHPSESSID cookie is vital as it allows us to keep a user's order tied to their session throughout the entire booking process.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE-URI</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Analytics')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Analytics"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Analytics</h3>
+                  <p class="text-black">Analytical cookies are used to understand how visitors interact with the website. These cookies help provide information on metrics such as the number of visitors, bounce rate, traffic source, etc.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Analytics" title="Analytics" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    >
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Analytics" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _ga</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GA cookie description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _gid</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 day</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GID Cookie Description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _fbp</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 Year +</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The _fbp cookie is set by Facebook to identify browsers for delivering targeted advertising and tracking user interactions across websites using the Facebook Pixel.</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                              <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Performance')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Performance"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Performance</h3>
+                  <p class="text-black">Performance cookies are used to understand and analyze the key performance indexes of the website which helps in delivering a better user experience for the visitors.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Performance" title="Performance" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    >
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Performance" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  TEST</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  TEST</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  TEST</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                              </div> <!-- END cookieOptions -->
+  </div> <!-- END cookieManage" -->
+</div> <!-- END a1CookieBar -->
+<!-- A1 Cookie Manager End  ==============================================  -->
+
+<script>
+  function deleteCookie(name, domain, path) {
+    if (domain) {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;domain=${domain};path=${path || '/'}`;
+    } else {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=${path || '/'}`;
+    }
+  }
+
+  function clearAllCookies() {
+    console.log('start clear cookie');
+    const cookies = document.cookie.split(";");
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i];
+      const eqPos = cookie.indexOf("=");
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+
+      // Skip these cookies
+      const skipNames = new Set(['PHPSESSID']);
+      if (skipNames.has(name)) {
+        continue;
+      }
+
+      deleteCookie(name);
+      deleteCookie(name, window.location.hostname, '/');
+      deleteCookie(name, window.location.hostname, '/path');
+      const parts = window.location.hostname.split('.');
+      if (parts.length > 2) {
+        const parentDomain = parts.slice(parts.length - 2).join('.');
+        deleteCookie(name, parentDomain, '/');
+        deleteCookie(name, parentDomain, '/path');
+      }
+    }
+    console.log('end clear cookie');
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const cookieStatus = getCookie('a1wcc');
+    if (cookieStatus) {
+      updateCheckboxes(cookieStatus);
+    } else {
+      showCookieManager();
+    }
+
+    // Check what cookie value is and check is any tracking cookies remain
+    const cookieValue = cookieStatus.split(',');
+    let shouldRun = true;
+    cookieValue.forEach(value => {
+      if (value === 'ALL' || value === 'ANALYTICS') {
+        shouldRun = false;
+      }
+    });
+
+    if (shouldRun) {
+      console.log('hit');
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i];
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        if (name.includes("_ga")) {
+          deleteCookie(name);
+          deleteCookie(name, window.location.hostname, '/');
+          deleteCookie(name, window.location.hostname, '/path');
+          const parts = window.location.hostname.split('.');
+          if (parts.length > 2) {
+            parts.shift();
+          }
+          const newHostname = parts.join('.');
+          deleteCookie(name, newHostname, '/');
+          deleteCookie(name, newHostname, '/path');
+        }
+      }
+    }
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+
+  function updateCheckboxes(cookieValue) {
+    const categories = cookieValue.split(', ');
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (cookieValue === "ALL") {
+        checkbox.checked = true;
+      } else {
+        checkbox.checked = categories.includes(checkbox.id.toUpperCase());
+      }
+    });
+  }
+  
+  function setBECookie() {
+    var URL = 'https://therex.admit-one.eu/cookieajax/?a1wcc=ALL';    
+    
+    /*$.post(
+      URL, 
+  
+      { a1wcc: 'ALL' }, 
+                       
+      function(data) {   
+      }).done(function(data) {
+       console.log('setBECookie OK ' + data);
+      }).fail(function(data) {
+       console.log('setBECookie FAILED ' + data);
+      });*/
+      
+    /*$.post(URL, { a1wcc: 'ALL' })
+    .done(function( data ) {
+      alert( "Data Loaded: " + data );
+    });*/
+    document.getElementById('cookiePixel').src = URL;
+    // alert(URL);
+  }
+
+  function setCookieCookie(status) {
+    const currentDate = new Date();
+    currentDate.setFullYear(currentDate.getFullYear() + 1);
+    document.cookie = `a1wcc=${status}; expires=${currentDate.toUTCString()}; path=/`;
+    hideCookieManager();
+    
+  }
+
+  function rejectAllCookie() {
+   if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function checkCookiePrefs() {
+    const cookieCategories = [];
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (checkbox.checked) {
+        cookieCategories.push(checkbox.id.toUpperCase());
+      }
+    });
+    setCookieCookie(cookieCategories.join(', '));
+  }
+
+  function showCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'hidden';
+    document.body.style.pointerEvents = 'none';
+
+    cookieManagerOverlay.classList.remove('hidden');
+    cookieManager.classList.remove('hidden');
+    cookieManager.style.pointerEvents = 'auto';
+
+    clearAllCookies();
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function toggleDropdown(categoryName) {
+    const dropdownId = `cookieBreakdown_${categoryName}`;
+    const dropdownToggleId = `dropdownToggle_${categoryName}`;
+    const dropdown = document.getElementById(dropdownId);
+    const dropdownToggle = document.getElementById(dropdownToggleId);
+    const allDropdowns = document.querySelectorAll('.cookieFurtherInfo');
+    const allDropdownToggles = document.querySelectorAll('.dropdownToggle');
+    const isHidden = dropdown.classList.contains('hidden');
+
+    allDropdowns.forEach(d => d.classList.add('hidden'));
+    allDropdownToggles.forEach(d => {
+      d.classList.add('icon-a1-common-up');
+      d.classList.remove('icon-a1-common-down');
+    });
+
+    if (isHidden) {
+      dropdown.classList.remove('hidden');
+      dropdownToggle.classList.remove('icon-a1-common-up');
+      dropdownToggle.classList.add('icon-a1-common-down');
+    } else {
+      dropdown.classList.add('hidden');
+      dropdownToggle.classList.add('icon-a1-common-up');
+      dropdownToggle.classList.remove('icon-a1-common-down');
+    }
+  }
+
+  function manageCookies() {
+    const cookieManager = document.getElementById('cookieManage');
+    const allCookiesButton = document.getElementById('all_cookies');
+    const saveCookiesButton = document.getElementById('save_cookies');
+    cookieManager.classList.toggle("hidden");
+    allCookiesButton.classList.toggle("hidden");
+    saveCookiesButton.classList.toggle("hidden");
+  }
+
+  // ---- Params can set Cookies ---------------------------------
+  function getURLParameter(name) {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get(name);
+  }
+
+  function setCookie(name, value, days) {
+    const currentDate = new Date();
+    currentDate.setTime(currentDate.getTime() + (days * 24 * 60 * 60 * 1000));
+    const expires = "expires=" + currentDate.toUTCString();
+    document.cookie = name + "=" + value + ";" + expires + ";path=/";
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function checkAndSetCookie() {
+    const cvValue = getURLParameter('cv');
+    const currentCookieStatus = getCookie('a1wcc');
+    if (cvValue) {
+      if (!currentCookieStatus || currentCookieStatus !== cvValue) {
+        clearAllCookies();
+        setCookieCookie(cvValue);
+      }
+    } else {
+      if (!currentCookieStatus) {
+        clearAllCookies();
+        showCookieManager();
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', checkAndSetCookie);
+
+</script>
+
+        <x-scripts/>
+        <!--<script src="/assets/script/app.js" type="module"></script>-->
+        <script src="/assets/script/splide.js"></script>
+        <script src="/splide/js/splide.min.js"></script>
+                  <!-- <script src="/assets\script\cookies.js?v=1796333351"></script> -->
+            </body>
+</html>
+

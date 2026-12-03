@@ -1,0 +1,2583 @@
+
+<script>
+  // Utility function to append schema to head - use when schema requires page specific information and cannot be rendered directly in head via PHP "renderSchemaInHead" method
+	function appendGEOSchemaToHead(schema) {
+		const script = document.createElement('script');
+		script.type = 'application/ld+json';
+		if (typeof schema === 'string') {
+			script.text = schema;
+		} else {
+			script.text = JSON.stringify(schema, null, 2);
+		}
+		document.head.appendChild(script);
+	}
+</script>
+<!DOCTYPE html>
+<html lang="EN" class="">
+    <head>
+        <base href="">
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta data-a1serv="A1Web-FE6" />
+        <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/LIVINGROOM/apple-icon-57x57.png">
+        <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/LIVINGROOM/apple-icon-60x60.png">
+        <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/LIVINGROOM/apple-icon-72x72.png">
+        <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/LIVINGROOM/apple-icon-76x76.png">
+        <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/LIVINGROOM/apple-icon-114x114.png">
+        <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/LIVINGROOM/apple-icon-120x120.png">
+        <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/LIVINGROOM/apple-icon-144x144.png">
+        <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/LIVINGROOM/apple-icon-152x152.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/LIVINGROOM/apple-icon-180x180.png">
+        <link rel="icon" type="image/png" sizes="192x192"  href="/assets/icons/LIVINGROOM/android-icon-192x192.png">
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/LIVINGROOM/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/LIVINGROOM/favicon-96x96.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/LIVINGROOM/favicon-16x16.png">
+        <link rel="manifest" href="/assets/icons/LIVINGROOM/manifest.json">
+        <meta name="msapplication-TileColor" content="#ffffff">
+        <meta name="msapplication-TileImage" content="/assets/icons/LIVINGROOM/ms-icon-144x144.png">
+        <meta name="theme-color" content="#ffffff">
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+        <script>var sitecode = 'LIVINGROOM';</script>
+        
+	<script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": "https://www.thelivingroomcinema.co.uk/",
+    "name": "The Living Room Cinema Liphook",
+    "url": "https://www.thelivingroomcinema.co.uk/",
+    "telephone": "",
+    "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "The Living Room Cinema, The Square",
+        "addressLocality": "Liphook",
+        "addressRegion": "Hampshire",
+        "postalCode": "GU30 7AH",
+        "addressCountry": "UK"
+    },
+    "openingHours": "open hours str",
+    "logo": "https://www.thelivingroomcinema.co.uk/assets/images/LIVINGROOM/logo_large.png",
+    "sameAs": [
+        "https://facebook.com/thelivingroomcinema",
+        "https://www.instagram.com/thelivingroomcinemaliphook/",
+        "https://www.tiktok.com/@thelivingroomcinema"
+    ]
+}</script><script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Living Room Cinema",
+    "url": "https://www.thelivingroomcinema.co.uk/",
+    "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.thelivingroomcinema.co.uk/assets/images/LIVINGROOM/logo_large.png"
+    }
+}</script>  <!-- <meta name="apple-mobile-web-app-title" content="" /> -->
+  
+  <!------------------------------------------------------------------>
+  <meta property="og:title" content="The Living Room Cinema Liphook | Cinema listings, times and online tickets">
+  <meta property="og:description" content="Enjoy the latest films in comfort at The Living Room Cinema. With great screens, sound, and snacks, it's the perfect place for a night at the movies.">
+  <meta property="og:image" content="https://www.thelivingroomcinema.co.uk/assets/images/LIVINGROOM/ogDefault.png">
+  <meta name="twitter:title" content="The Living Room Cinema Liphook | Cinema listings, times and online tickets">
+  <meta name="twitter:description" content="Enjoy the latest films in comfort at The Living Room Cinema. With great screens, sound, and snacks, it's the perfect place for a night at the movies.">
+  <meta name="twitter:image" content="https://www.thelivingroomcinema.co.uk/assets/images/LIVINGROOM/ogDefault.png">
+  <!------------------------------------------------------------------>
+  
+  <x-head />
+  <title>What&apos;s On | The Living Room Cinema Liphook</title>
+  <meta name="description" content="">
+  <meta name="keywords" content="">
+  <x-styles />  
+  
+
+        <link rel="stylesheet" href="/splide/css/splide-core.min.css">
+        <link rel="stylesheet" href="/css/global.css?v=20260106_01">
+        <link rel="stylesheet" href="/stylesheet.css?v=20260106_01"> 
+
+                
+            </head>
+
+    <script>
+      // Working on a way of carry over cookies 
+      
+      // function isExternal(url) {
+      //   const domain = (new URL(url)).hostname;
+      //   return domain !== window.location.hostname;
+      // }
+      // document.addEventListener('click', function (event) {
+      //   const linkElement = event.target.closest('a');
+      //   function getCookieA1WCC(cookieName) {
+      //     let name = cookieName + "=";
+      //     let decodedCookie = decodeURIComponent(document.cookie);
+      //     let cookieArray = decodedCookie.split(';');
+          
+      //     for (let i = 0; i < cookieArray.length; i++) {
+      //       let cookie = cookieArray[i].trim();
+      //       if (cookie.indexOf(name) === 0) {
+      //         return cookie.substring(name.length, cookie.length);
+      //       }
+      //     }
+      //     return null;
+      //   }
+      //   if (linkElement && linkElement.href) {
+      //     const link = linkElement.href;
+
+      //     if (isExternal(link)) {
+      //       event.preventDefault();
+
+      //       let cookieValue = getCookieA1WCC('a1wcc');
+      //       if (cookieValue) {
+      //         let params = new URLSearchParams({
+      //           cv: cookieValue
+      //         });
+      //         let newUrl = link + (link.includes('?') ? '&' : '?') + params.toString();
+      //         window.location.href = newUrl;
+      //       } else {
+      //         console.log("Cookie 'a1wcc' not found");
+      //       }
+      //     }
+      //   }
+      // });
+    </script>
+
+
+    <body>
+<header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4 " style="z-index: 25;">
+    <div class="container mx-auto md:max-w-[1500px] lg:max-w-0">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 py-4 md:py-6">
+            <div class="flex justify-start items-center">
+                <div class="mr-2">
+                    <a href="https://www.thelivingroomcinema.co.uk">
+                        <img class="a1-header-logo !h-[4.25rem] !md:h-14" src="/assets/images/LIVINGROOM/logo_large.png" alt="Site Logo">
+                    </a>
+                </div>
+                <div class="ml-4 hidden lg:block">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                        <li class="lg:pr-0 xl:pr-8 bg-primary text-accent font-display mt-1">
+                            <i class="icon-a1-common-location-solid text-accent" style="font-size: 14px; margin-right: 1px;"></i>
+                            Liphook                        </li>
+                                            
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium font-display" id="1">
+                                        Films                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down font-display" id="1"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max" id="1">
+                                                                                    <a href="/whatson/all" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Whats On - All Films</a>
+                                                                                    <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Whats On - By Date</a>
+                                                                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Coming Soon</a>
+                                                                                    <a href="/whatson/eventcinema" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Event Cinema</a>
+                                                                                    <a href="/whatson/qna" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">In Conversation With</a>
+                                                                                    <a href="/whatson/little-living-room" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Little Living Room</a>
+                                                                                    <a href="/whatson/living-room-presents" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Living Room Presents</a>
+                                                                                    <a href="/whatson/parentandbaby" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Parent and Baby</a>
+                                                                                    <a href="/whatson/silverscreen" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Silver Screen</a>
+                                                                                    <a href="/whatson/Subtitled" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Subtitled</a>
+                                                                                    <a href="/Whatson/living-room-events" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">The Living Room Cinema Events</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium font-display" id="9">
+                                        About Us                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down font-display" id="9"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max" id="9">
+                                                                                    <a href="/About-Us" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">About Us</a>
+                                                                                    <a href="/Accessibility" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Accessibility</a>
+                                                                                    <a href="/Find-Us" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Find Us</a>
+                                                                                    <a href="/news" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">News</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium font-display" id="29">
+                                        Membership                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down font-display" id="29"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max" id="29">
+                                                                                    <a href="/membership" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Membership</a>
+                                                                                    <a href="/under-25-membership" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium font-display">Under 25 Membership</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="">
+                                                                <a href="/Cafebar" class="text-sm a1-header-color font-medium font-display" >Cafe-Bar</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/private-hire" class="text-sm a1-header-color font-medium font-display" >Private Hire</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/Gift-Cards" class="text-sm a1-header-color font-medium font-display" >Gift Cards</a>
+                                                                                    </li>
+                                            </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                 
+                    <div class="flex items-center justify-center">
+                        <a class="flex items-center justify-end mr-4" href="https://livingroomcinema.admit-one.co.uk/payment">
+                            <i class="icon icon-a1-common-basket text-accent text-2xl"></i>
+                        </a>
+                    </div>
+                                <div class="flex-initial">
+                    <div class="flex items-center justify-end lg:hidden">
+                        
+                         
+                            <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 mr-2 flex items-center justify-center" href="https://livingroomcinema.admit-one.co.uk/account">
+                                <i class="icon icon-a1-common-account text-accent"></i>
+                            </a>
+                                                                            <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 mr-4  flex items-center justify-center" onclick="showSearchModal()">
+                                <i class="icon icon-a1-common-search text-accent"></i>
+                            </a>
+                                                <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                            <i class="icon icon-a1-common-menu-burger"></i>
+                        </span>
+                    </div>
+                    <div class="hidden lg:flex xl:hidden xl:justify-end">
+                                                    <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 ml-2 flex items-center justify-center" href="https://livingroomcinema.admit-one.co.uk/account">
+                                <i class="icon icon-a1-common-account text-accent"></i>
+                            </a>
+                                                                            <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 ml-2 flex items-center justify-center" onclick="showSearchModal()">
+                                <i class="icon icon-a1-common-search text-accent"></i>
+                            </a>
+                                                                            <a class="whatsOnButton_header inline-block btn-accent ml-2 font-body text-center text-white text-sm px-5 py-2 font-medium mt-1" href="/contact">
+                                Get in Touch
+                            </a>
+                                            </div>
+                </div>
+            </div>
+        </nav>
+    </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-accent fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="flex flex-col h-full">    
+        <div class="border-b-2 py-4 px-12">
+            <span id="closeMenu" class="toggleMenu text-primary text-md font-display items-center">
+                <i class="icon icon-a1-common-cross align-middle text-md mr-2 text-primary"></i>
+                Menu
+            </span>
+        </div>
+        <div class="flex flex-col flex-grow py-8 px-16">
+            <ul class="list-none test">
+                <li class="mb-8 text-primary font-display text-lg">
+                    <i class="icon-a1-common-location-solid text-primary" style="font-size: 14px; margin-right: 1px;"></i>
+                    Liphook                </li>
+                                    <li class="mb-8 dropdown">
+                                            <a href="/" class="dropdown-selector flex justify-between text-sm text-primary font-medium font-display">
+                                Films                                <i class="dropdown-icon text-primary font-medium align-middle icon-a1-common-down"></i>
+                            </a>
+                                            <div class="dropdown-content grid grid-cols-1 place-content-center hidden font-display">
+                                        
+                                    <a href="/whatson/all" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Whats On - All Films</a>
+                                        
+                                    <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Whats On - By Date</a>
+                                        
+                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Coming Soon</a>
+                                        
+                                    <a href="/whatson/eventcinema" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Event Cinema</a>
+                                        
+                                    <a href="/whatson/qna" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">In Conversation With</a>
+                                        
+                                    <a href="/whatson/little-living-room" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Little Living Room</a>
+                                        
+                                    <a href="/whatson/living-room-presents" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Living Room Presents</a>
+                                        
+                                    <a href="/whatson/parentandbaby" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Parent and Baby</a>
+                                        
+                                    <a href="/whatson/silverscreen" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Silver Screen</a>
+                                        
+                                    <a href="/whatson/Subtitled" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Subtitled</a>
+                                        
+                                    <a href="/Whatson/living-room-events" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">The Living Room Cinema Events</a>
+                                                            </div>
+                                    
+                    </li>
+                                    <li class="mb-8 dropdown">
+                                            <a href="/" class="dropdown-selector flex justify-between text-sm text-primary font-medium font-display">
+                                About Us                                <i class="dropdown-icon text-primary font-medium align-middle icon-a1-common-down"></i>
+                            </a>
+                                            <div class="dropdown-content grid grid-cols-1 place-content-center hidden font-display">
+                                        
+                                    <a href="/About-Us" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">About Us</a>
+                                        
+                                    <a href="/Accessibility" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Accessibility</a>
+                                        
+                                    <a href="/Find-Us" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Find Us</a>
+                                        
+                                    <a href="/news" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">News</a>
+                                                            </div>
+                                    
+                    </li>
+                                    <li class="mb-8 dropdown">
+                                            <a href="/" class="dropdown-selector flex justify-between text-sm text-primary font-medium font-display">
+                                Membership                                <i class="dropdown-icon text-primary font-medium align-middle icon-a1-common-down"></i>
+                            </a>
+                                            <div class="dropdown-content grid grid-cols-1 place-content-center hidden font-display">
+                                        
+                                    <a href="/membership" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Membership</a>
+                                        
+                                    <a href="/under-25-membership" class="dropdown-link grid-span-1 place-self-start text-sm text-primary font-medium ml-5 my-4">Under 25 Membership</a>
+                                                            </div>
+                                    
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="/Cafebar" class="text-sm text-primary font-medium font-display" >Cafe-Bar</a>
+                            
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="/private-hire" class="text-sm text-primary font-medium font-display" >Private Hire</a>
+                            
+                    </li>
+                                    <li class="mb-8 ">
+                                            <a href="/Gift-Cards" class="text-sm text-primary font-medium font-display" >Gift Cards</a>
+                            
+                    </li>
+                     
+            </ul>
+                            <div class="relative bottom-0 mb-8 text-primary font-display">
+                     <p class="text-sm ">Stay connected</p>
+                    <div class="flex justify-start mt-4">
+                                                    <a href="https://facebook.com/thelivingroomcinema" class="flex-1"><i class="icon icon-a1-common-facebook"></i></a> 
+                                                    <a href="https://www.instagram.com/thelivingroomcinemaliphook/" class="flex-1"><i class="icon icon-a1-common-instagram"></i></a> 
+                                                    <a href="https://www.tiktok.com/@thelivingroomcinema" class="flex-1"><i class="icon icon-tiktok"></i></a> 
+                                            </div>
+                </div>
+                    </div>
+
+        <div class="sticky bottom-0 pb-4">
+            <div class="grid grid-cols-2">
+                <div class="pl-2 pr-1">
+                    <a class="whatsOnButton_header inline-block btn-primary font-body text-center text-accent text-sm w-full px-5 py-2 font-medium" href="/contact">
+                        Get in touch
+                    </a>
+                </div>
+                <div class="pl-1 pr-2">
+                    <a class="whatsOnButton_header inline-block btn-accent font-body text-center text-sm w-full px-5 py-2 font-medium" href="https://livingroomcinema.admit-one.co.uk/account/">
+                        Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- START OF SEARCH MODAL -->
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg font-display">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-3"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search" class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                          <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115582">Festive Fun with Peppa Cinema Experience</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113257">Ebenezer</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116511">Behemoth!</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/112607">Focker-In-Law</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117397">Behemoth! Gala Screening</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116467">Arthur Christmas 15th Anniversary</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/43644">How the Grinch Stole Christmas</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115441">Merry Christmas Aubrey Flint</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/83339">Cheese, Wine & Love Actually</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116405">You Can See Everything</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116709">Bauble & Sip - Last Christmas</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/50833">Last Christmas</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/112291">Hexed</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/9017">Die Hard</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110365">RBO 2026-27: The Royal Ballet – The Nutcracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117733">Raye: This Symphony May Contain Hope live from Royal Albert Hall</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117138">Merry Christmas Aubrey Flint - Silver Screen</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117139">Merry Christmas Aubrey Flint - Parent & Baby</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/52675">Love Actually</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/48612">Batman Returns</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/105951">Dune: Part Three</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116847">Cocktail Workshop - The Holiday</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/72902">The Holiday</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/92902">The Polar Express - Pyjama Party</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117708">Cocktail Workshop - Elf</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/83595">Boozy Elf - Adults Only</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/20806">Carol</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116848">Carol - Silver Screen</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/44796">Elf</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/36332">Home Alone</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/98722">The Gruffalo's Child  & Stick Man - Double Bill</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/72906">The Muppets Christmas Carol 30th Anniversary</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/7323">It's a Wonderful Life</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/105952">Avengers: Doomsday</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113969">De Gaulle: Resistance - Part One</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113616">De Gaulle: Liberte - Part Two</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116618">Fatherland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115788">NT Live: Hay Fever</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111052">Exhibition On Screen: Renoir & Love</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117127">La Bola Negra</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110366">RBO 2026-27: The Met Opera – La Fanciulla Del West</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110367">RBO 2026-27: The Royal Opera – Götterdämmerung</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110368">RBO 2026-27: The Royal Opera – Così Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111675">The Met Opera 2026-7 Season: SILENT NIGHT - Met Premiere</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110369">RBO 2026-27: The Royal Ballet – Alice’s Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111676">The Met Opera 2026-7 Season: MANON - Revival</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110370">RBO 2026-27: The Royal Ballet – Swan Lake</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110371">RBO 2026-27: The Royal Opera – Tosca</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111053">Exhibition On Screen: Monet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111677">The Met Opera 2026-7 Season: PARSIFAL - Revival</a>
+                                </li>
+                                                      </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+    <script>
+        //Modal JS START
+        var modal = document.getElementById("modalSearchBar");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        var search_bar = document.getElementById("searchBarInput");
+        
+        function showSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+            search_bar.focus();
+        }
+
+        function hideSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+            search_bar.blur();
+        }
+        //Modal JS END
+        //SearchBar Functionality START
+        function searchForPerformance() {
+        var input, filter, ul, li, a, i, txtValue, shownCount, listAmount;
+        input = document.getElementById('searchBarInput');
+        filter = input.value.toUpperCase();
+        ul = document.getElementById("performanceList");
+        li = ul.getElementsByTagName('li');
+        a = 0;
+        shownCount = 0;
+        
+        listAmount = 5; // Set this to decide how many show on the search list
+
+        //This is where you set the style of searched Strings
+        boldText = '<span class="font-bold text-primary">' + filter + '</span>';
+
+        // Loop through all list items, and hide those who don't match the search query
+        for (i = 0; i <= li.length; i++) {
+            a = li[i].getElementsByTagName("a")[0];
+
+            txtValue = a.textContent || a.innerText;
+
+            txtValueUpper = txtValue.toUpperCase();
+            newText = txtValueUpper.replace(filter, boldText);
+        
+            if (document.getElementById('searchBarInput').value != "") { // Hide all events when nothing has been entered
+            if ((txtValue.toUpperCase().indexOf(filter) > -1) && (shownCount < listAmount)) { // Limit amount of events shown
+                li[i].style.display = "";
+                a.innerHTML = newText;
+                shownCount++;
+            } else {
+                li[i].style.display = "none";
+            }
+            } else {
+            li[i].style.display = "none";
+            }
+        }
+        }
+        //SearchBar Functionality END
+    </script>
+<!-- END OF SEARCH MODAL -->
+
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+
+<script type="application/javascript">
+   let openMenu = document.getElementById('openMenu');
+    let closeMenu = document.getElementById('closeMenu');
+    document.querySelectorAll('.toggleMenu').forEach(element => {
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            let menuAside = document.getElementById('menuAside');
+            let menuOverlay = document.getElementById('menuOverlay');
+            menuAside.classList.toggle('translate-x-0');
+            menuOverlay.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.dropdown').forEach(element => {
+        element.addEventListener('click', (event) => {
+            if(!event.target.matches('.dropdown-link')) {
+                event.preventDefault();
+                let dropdownContent = element.getElementsByClassName('dropdown-content')[0];
+                let dropdownIcon = element.getElementsByClassName('dropdown-icon')[0];
+                dropdownContent.classList.toggle('hidden');
+                dropdownIcon.classList.toggle('icon-a1-common-down');
+                dropdownIcon.classList.toggle('icon-a1-common-up');
+            }
+        });
+    });
+   
+    window.onclick = (event) => {
+        if (!event.target.matches('.dropdown-selector') && !event.target.matches('.dropdown-content') && !event.target.matches('.dropdown-icon')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(!element.classList.contains('hidden')){
+                    element.classList.add('hidden');
+                }
+            });
+            document.querySelectorAll('.dropdown-icon').forEach(element => {
+                if(!element.classList.contains('icon-a1-common-down')){
+                    element.classList.toggle('icon-a1-common-down');
+                    element.classList.toggle('icon-a1-common-up');
+                }
+            });
+        }
+
+        if (event.target.matches('.dropdown-selector')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(element.id != event.target.id){
+                    element.classList.add('hidden');
+                }
+            });
+        }
+
+        if (event.target.matches('.dropdown-icon')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(element.id != event.target.id){
+                    element.classList.add('hidden');
+                }
+            });          
+        }
+    };
+    //This allows you to switch sites usign the selcet drop down in the header
+    function cinemaSelect() {
+        var x = document.getElementById("cinemaSelect").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectMob() {
+        var x = document.getElementById("cinemaSelectMob").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+</script>    <div class="bg-primary dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4">
+            <div class="flex justify-between items-center py-4">
+                <h1 class="text-accent text-xl dark:text-white leading-tight normal-case">What's On</h1>
+                <p class="text-accent dark:text-white font-semibold">2026</p>
+            </div>
+        </div>
+    </div>
+    <!-- <div class="bg-secondary dark:bg-gray-700">
+        <div class="container mx-auto px-4 md:px-4" style="padding-bottom: 10px;">
+            <div id="OLCT_seatInstructText" class="flex bg-accent text-white py-4 px-4">
+                <i class="flex icon-a1-common-information" style="margin-right:10px;"></i>
+                <div class="flex font-display text-left text-sm font-extralight">
+                    Please note that the events below ARE sorted in alphabetical order
+                </div>
+            </div>
+        </div>
+    </div> -->
+    <div class="">
+    <div class="bg-accent dark:bg-accent">
+        <div class="container mx-auto">
+            <div id="date_slider" class="splide">
+                <div id="scheduleTabs" class="tabs flex flex-row overflow-x-auto overflow-y-hidden md:overflow-x-hidden">
+                    <div class="splide__track">
+                        <div class="splide__list">
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="0" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none relative font-bold activeScheduleItem">
+                                                Tomorrow
+                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="1" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 05 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="2" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 06 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="3" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 07 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="4" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 08 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="5" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 09 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="6" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 10 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="7" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 11 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="8" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 12 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="9" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 13 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="10" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 14 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="11" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 15 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="12" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 16 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="13" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 17 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="14" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Fri 18 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="15" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 19 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="16" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 20 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="17" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 21 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="18" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 22 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="19" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 23 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="20" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 24 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="21" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 26 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="22" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 27 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="23" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 28 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="24" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 29 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="25" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 30 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="26" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 31 Dec                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="27" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 04 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="28" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 05 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="29" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 07 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="30" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 12 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="31" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 13 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="32" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 14 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="33" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 19 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="34" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 20 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="35" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 23 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="36" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 24 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="37" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Mon 25 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="38" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 26 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="39" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 27 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="40" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 28 Jan                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="41" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 03 Feb                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="42" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 23 Feb                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="43" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 20 Mar                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="44" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 23 Mar                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="45" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 03 Apr                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="46" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Thu 22 Apr                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="47" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Wed 05 May                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="48" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 11 May                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="49" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sun 16 May                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="50" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Tue 25 May                                            </button>
+                                                                            </div>
+                                                                    <div class="splide__slide">
+                                                                                    <button data-target="51" class="tab text-primary font-display dark:text-gray-100 whitespace-nowrap p-4 md:px-6 block focus:outline-none ">
+                                                Sat 05 Jun                                            </button>
+                                                                            </div>
+                                                        </div>
+                    </div>
+                </div>
+        </div>
+    </div>
+    <div class="bg-primary dark:bg-gray-700 showTimeKey">
+        <div id="panels" class="container mx-auto py-4 md:px-4">
+            <div class="inline-block px-4">
+                <p class="text-accent dark:text-white inline-block font-display">Available</p><span class="keyColor bg-primary border border-accent inline-block"></span>
+            </div>
+            <div class="inline-block px-4 text-accent dark:text-white">
+            <p class="text-accent dark:text-white inline-block font-display">Sold Out</p><span class="keyColor inline-block bg-secondary soldOutOverride_color"></span>
+            </div>
+        </div>
+    </div>
+    <div class="bg-primary dark:bg-gray-700">
+        <div id="panels" class="container mx-auto px-4 md:px-0">
+                            <div id="panel0" class=" panel-0 tab-content divide-y block">
+                                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//115582_0.jpg" alt="Festive Fun with Peppa Cinema Experience">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/115582">Festive Fun with Peppa Cinema Experience</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/Usml.png" alt="U">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">60 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('HLvY51d7umU')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115582" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10253/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      10:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//113257_0.jpg" alt="Ebenezer">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/113257">Ebenezer</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">116 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('A7lyvgnDuDE')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/113257" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10022/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      11:45    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//116511_0.jpg" alt="Behemoth!">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/116511">Behemoth!</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">127 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('Y0ts0B64h1E')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/116511" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10089/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      14:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//112607_0.jpg" alt="Focker-In-Law">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/112607">Focker-In-Law</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/112607" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10020/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      17:15    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//117397_0.jpg" alt="Behemoth! Gala Screening">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/117397">Behemoth! Gala Screening</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">127 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('Y0ts0B64h1E')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/117397" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10219/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      19:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel1" class=" panel-1 tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//116467_0.jpg" alt="Arthur Christmas 15th Anniversary">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/116467">Arthur Christmas 15th Anniversary</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/Usml.png" alt="U">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">97 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/116467" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10060/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      09:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//115582_0.jpg" alt="Festive Fun with Peppa Cinema Experience">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/115582">Festive Fun with Peppa Cinema Experience</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/Usml.png" alt="U">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">60 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('HLvY51d7umU')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115582" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10239/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      11:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//112607_0.jpg" alt="Focker-In-Law">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/112607">Focker-In-Law</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/112607" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10257/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      12:40    </span>
+  </a>
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10221/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      17:15    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//113257_0.jpg" alt="Ebenezer">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/113257">Ebenezer</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">116 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('A7lyvgnDuDE')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/113257" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10256/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      14:50    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//116511_0.jpg" alt="Behemoth!">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/116511">Behemoth!</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">127 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('Y0ts0B64h1E')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/116511" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10220/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      19:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel2" class=" panel-2 tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//115582_0.jpg" alt="Festive Fun with Peppa Cinema Experience">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/115582">Festive Fun with Peppa Cinema Experience</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/Usml.png" alt="U">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">60 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('HLvY51d7umU')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115582" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10240/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      09:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//43644_0.jpg" alt="How the Grinch Stole Christmas">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/43644">How the Grinch Stole Christmas</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">104 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('YQV5Pr7pWtM')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/43644" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/9839/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      10:15    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//112607_0.jpg" alt="Focker-In-Law">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/112607">Focker-In-Law</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/112607" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10026/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      12:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//113257_0.jpg" alt="Ebenezer">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/113257">Ebenezer</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">116 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('A7lyvgnDuDE')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/113257" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10092/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      14:45    </span>
+  </a>
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10027/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      17:20    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//116511_0.jpg" alt="Behemoth!">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/116511">Behemoth!</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">127 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('Y0ts0B64h1E')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/116511" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10093/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      20:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            <div id="panel3" class=" panel-3 tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//112607_0.jpg" alt="Focker-In-Law">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/112607">Focker-In-Law</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/12Asml.png" alt="12A">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">105 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('vyISuWUWcFs')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/112607" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10223/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      09:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/filmimages/small/115441.jpg" alt="Merry Christmas Aubrey Flint">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/115441">Merry Christmas Aubrey Flint</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/PGsml.png" alt="PG">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">98 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/115441" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10056/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      12:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//116511_0.jpg" alt="Behemoth!">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/116511">Behemoth!</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">127 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('Y0ts0B64h1E')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/116511" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10094/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      14:45    </span>
+  </a>
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10095/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      17:30    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                            <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//83339_0.jpg" alt="Cheese, Wine & Love Actually">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/83339">Cheese, Wine & Love Actually</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/15sml.png" alt="15">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">195 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/83339" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/10207/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      19:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            <div id="panel51" class=" panel-51 tab-content divide-y hidden">
+                                    <div class="grid grid-cols-none  md:grid-cols-2 gap-4 py-3">
+                    
+                                                <div class="py-4 px-4 md:p-4 bg-accent dark:bg-gray-700 md:border md:dark:border-0 bg-accent">
+                                    <div class="grid grid-cols-3 grid-rows-auto grid-flow-col gap-4 place-content-start">
+    <div class="row-start-1 col-span-1 row-span-1 md:row-span-2">
+                <img class="object-contain object-left-top rounded-br-xl text-primary" src="/customFilmImages//LIVINGROOM//111677_0.jpg" alt="The Met Opera 2026-7 Season: PARSIFAL - Revival">
+    </div>
+    <div class="row-start-1 col-span-2">
+        <div class="flex flex-row justify-between items-center">
+            <h2 class="text-primary dark:text-white"><a href="event/111677">The Met Opera 2026-7 Season: PARSIFAL - Revival</a></h2>
+            <img class="object-scale-down h-6 w-6" src="https://images.admit-one.eu//ratings/UK/TBCsml.gif" alt="TBC">
+        </div>
+        <p class="text-primary dark:text-white font-display font-bold">Running time: <span class="text-base text-primary">365 mins</span></p>
+        <div class="flex flex-row justify-between items-center">
+            <a class="font-body font-semibold text-base text-primary" onclick="showTrailer('')">
+                Watch trailer
+                <i class="icon icon-a1-common-play align-middle ml-1"></i>
+            </a>
+            <a href="event/111677" class="font-body font-semibold text-base text-primary">
+                Details
+                <i class="icon-a1-icons-a1-shop-information align-middle ml-1"></i>
+            </a>
+        </div>
+    </div>
+            <div class="row-start-2 col-start-1 col-span-3 row-span-1 md:row-start-auto md:col-start-auto">
+            <style>
+.soldOutOverride_color {
+  background-color: rgba(200, 200, 200, 1) !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(229, 229, 229, 1) !important;
+  text-decoration: line-through;
+}
+</style>
+
+<div class="grid grid-cols-3 gap-x-2 gap-y-3  md:grid-cols-3 lg:grid-cols-4">
+    <a class="block btn-primary font-body text-center  perfButton content-center align-middle"
+    href="https://livingroomcinema.admit-one.co.uk/performance/8949/" style="display:inherit;">
+        <span
+      class=" text-primary bg-accent border-primary border-solid border-2"
+      style="border-radius: 10px 10px 0 0;">
+            <i class="a1-event-wheelchair-solid"></i>
+                            </span>
+        <span class="px-3 py-3 lg:py-1 border-primary border-solid border-2" style="border-radius: 10px;">
+      17:00    </span>
+  </a>
+  </div>        </div>
+    </div>
+                                </div>
+                                                                        </div>
+                </div>
+                    </div>
+    </div>
+</div>
+<script>
+    window.onload = function() {
+        const tabs = document.getElementById('scheduleTabs').getElementsByClassName('tab');
+        for (let i = 0; i < tabs.length; i++) {
+            let target = tabs[i].dataset.target;
+            tabs[i].addEventListener('click', function(elements) {
+                for (let j = 0; j < tabs.length; j++) {
+                    let target = tabs[j].dataset.target;
+                    if(document.getElementById('panel' + target) != null) {
+                        document.getElementById('panel' + target).classList.remove("block");
+                        document.getElementById('panel' + target).classList.add("hidden");
+                    }
+                    tabs[j].classList.remove('relative', 'font-bold', 'activeScheduleItem');
+                }
+                let id = this.dataset.target;
+                if(document.getElementById('panel' + id) != null) {
+                    document.getElementById('panel' + id).classList.remove("hidden");
+                    document.getElementById('panel' + id).classList.add("block");
+                } else {
+                    document.getElementById('panel0').classList.remove("hidden");
+                    document.getElementById('panel0').classList.add("block");
+                }
+                this.classList.add('relative', 'font-bold', 'activeScheduleItem');
+            });
+        }
+    }
+</script>
+<script type="application/javascript">
+    document.addEventListener("DOMContentLoaded", function() {
+        let bannerCarousel = new Splide('#date_slider');
+        var options = {
+            fixedWidth : '9.5rem',
+            gap        : false,
+            cover      : false,
+            arrows     : true,
+            arrowPath  : 'M0,18.53h32.97L22.66,7.28l2.81-2.58L40,20.48L25.31,36.42l-2.81-2.58l10.39-11.41H0V18.53z',
+            pagination : false,
+            breakpoints: {
+                480: {
+                    perPage    : 2,
+                },
+                568: {
+                    perPage    : 2,
+                },
+                838: {
+                    perPage    : 4,
+                },
+                964: {
+                    perPage    : 5,
+                },
+                1200: {
+                    perPage    : 6,
+                },
+            },
+            classes   : {
+                arrows      : 'date_splide splide__arrows splide__splideCarousel date_carousel',
+                arrow       : 'splide__arrow splide__splideCarousel',
+                page        : 'splide__pagination__page splide__splideCarousel',
+            }
+        };
+        bannerCarousel.options = options;        
+        bannerCarousel.mount();
+    });
+</script>
+        <div id="ppb_bottom" class="bg-secondary dark:bg-accent">
+            <div class="container mx-auto px-4 py-6 md:px-4">
+                <div class="grid grid-cols-3 place-content-center text-primary dark:text-white">
+    <div class="col-span-3 md:col-span-2 font-display">
+        <h2>Give the gift of cinema</h2>
+        <p>The perfect gift for the film lover in your life</p>
+    </div>
+    <div class="col-span-3 md:col-span-1 place-self-start md:place-self-end pt-2 md:pt-0 flex items-center h-full">
+        <a class="inline-block btn-primary font-body text-white text-sm px-3 py-3" href="/gift-cards">
+            Learn More
+        </a>
+    </div>
+</div>
+            </div>
+        </div>
+      <footer id="a1web-footer" class="bg-accent ">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h4 class="font-display font-bold text-sm uppercase mb-2"></h4>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-primary rounded-full mr-2">
+                                <a href="https://facebook.com/thelivingroomcinema" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-facebook text-primary"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-primary rounded-full mr-2">
+                                <a href="https://www.instagram.com/thelivingroomcinemaliphook/" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-instagram text-primary"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-primary rounded-full mr-2">
+                                <a href="https://www.tiktok.com/@thelivingroomcinema" target="_blank" class="w-5 h-5 text-center">
+                                                                           <svg class="text-primary fill-current" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>TikTok</title><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+                                                                    </a>
+                            </div>
+                                            </div>
+                                <div class="flex flex-row justify-start mt-6 gap-x-6">
+                    <div class="flex flex-col">
+                                                                            
+                            <a href="/terms" class="my-2 text-primary text-medium font-display font-bold" >Terms and Conditions</a>
+                                                        
+                            <a href="/cookies" class="my-2 text-primary text-medium font-display font-bold" >Cookies Policy</a>
+                                                        
+                            <a href="/privacy" class="my-2 text-primary text-medium font-display font-bold" >Privacy Policy</a>
+                                                            </div>
+                                    <div class="flex flex-col">
+                                                        
+                            <a href="/FAQ" class="my-2 text-primary text-medium font-display font-bold" >FAQs</a>
+                                            </div>
+                </div>
+            </div>
+            <div class="flex flex-col font-display">
+                <h4 class="font-display font-bold text-medium tracking-tight text-primary mb-4 md:mb-2 normal-case">Sign up to our mailing list</h4>
+                                <form action="https://livingroomcinema.admit-one.co.uk/newsletter/" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="validate" target="_blank" novalidate="">
+                    <div class="mb-4">
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline font-display" id="mce-EMAIL" type="email" name="EMAIL" placeholder="Your Email Address">
+                    </div>
+                    <div id="mce-responses" class="clear">
+                        <div class="response" id="mce-error-response" style="display:none"></div>
+                        <div class="response" id="mce-success-response" style="display:none"></div>
+                    </div>
+                    <div style="position: absolute; left: -5000px;"><input type="text" name="" tabindex="-1" value=""></div>
+                    <div>
+                        <input type="submit" value="Subscribe" name="subscribe" id="mc-embedded-subscribe" class="w-full inline-block btn-primary font-body text-center text-white text-sm px-3 py-3 cursor-pointer">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0 font-display">
+        <div class="border-t-2 border-primary flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-primary mb-2">
+                    &copy; The Living Room Cinema, The Square, Liphook GU30 7                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<script type="application/javascript">
+    let trailerOverlay = document.getElementById('trailerOverlay');
+    let showTrailer = (trailerID) => {
+        let trailerIframe = document.getElementById('trailerIframe');
+        if(window.innerWidth > 375) {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+            trailerIframe.style.marginTop = '50px;';
+        } else if(window.innerWidth > 768) {
+            trailerIframe.style.width = '600px';
+            trailerIframe.style.height = '338px';
+        } else {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+        }
+        trailerIframe.src = 'https://www.youtube.com/embed/' + trailerID;
+        trailerIframe.src += '?autoplay=1';
+        console.log(trailerIframe.style);
+        trailerOverlay.classList.toggle("hidden");
+    }
+    trailerOverlay.addEventListener('click', function(e) {
+        e.preventDefault();
+        trailerIframe.src = '/loading';
+        trailerOverlay.classList.toggle("hidden");
+    });
+
+    //Modal JS START
+    var modal = document.getElementById("modalSitePicker");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        function showModal(){
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+        }
+
+        // model_span.onclick = function() {
+        //     hideModal();
+        // }
+        // window.onclick = function(event) {
+        //     if (event.target == modal) {
+        //     hideModal();
+        //     }
+        // }
+
+        //USE ME --------
+        function hideModal(){
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+        }
+        
+        if(1 == '2'){
+            showModal();
+        }
+    //Modal JS END
+</script>
+
+  <x-scripts/>
+  <!--<script src="/assets/script/app.js" type="module"></script>-->
+  <script src="/assets/script/splide.js"></script>
+  <script src="/splide/js/splide.min.js"></script>
+      <!-- <script src="/assets\script\cookies.js?v=1796333058"></script> -->
+      
+<style>#cookieManage{max-height: 325px}@media(min-width:768px){#cookieManage{max-height: 480px}}#cookieOverlay{z-index: 999;}#a1CookieBar{z-index: 9999;}.no-scrollbar::-webkit-scrollbar{display: none;}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}</style>
+
+<!-- <div id="updateCookiePrefsContainer" class="fixed bottom-0 cursor-pointer right-0 p-2 text-white bg-black">
+  <p onclick="showCookieManager()">Manage Cookies</p>
+</div> -->
+
+<!-- A1 Cookie Manager Start ===========================================  -->
+<div id="cookieOverlay" class="hidden fixed inset-0 bg-black/50 transition-opacity"></div>
+<img src="" id="cookiePixel" alt="Cookie Pixel" width="1" height="1" style="display:none;" />
+<div id="a1CookieBar" class=" hidden w-full p-2 fixed bottom-0 bg-accent">
+  <div id="cookieBar" class="flex flex-col md:flex-row items-center justify-between">
+    <div class="p-3">
+      <p class="text-primary font-display">We use cookies on our website to personalise and improve your experience and ensure the website works correctly. View our Cookie Policy.</p>
+    </div>
+    <div class="flex p-3">
+      <button id="all_cookies" onclick="setCookieCookie('ALL')"
+        class="btn-primary font-display px-3 py-3 m-2">Accept All</button>
+      <button id="save_cookies" onclick="checkCookiePrefs()"
+        class="btn-primary font-display px-3 py-3 m-2 hidden">Save Preferences</button>
+      <button id="manage_cookies" onclick="manageCookies()"
+        class="btn-primary font-display px-3 ml-2 py-3 m-2">Manage</button>
+            <button id="reject_all" onclick="rejectAllCookie()"
+        class="btn-accent border-primary border-2 font-display px-3 ml-2 py-3 m-2">Reject All</button>
+          </div>
+  </div>
+  <div id="cookieManage" class="hidden overflow-scroll no-scrollbar">
+    <div id="cookieOptions">
+                        <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Necessary')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Necessary"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-primary font-display">Necessary</h3>
+                  <p class="text-primary font-display">Necessary cookies are required to enable the basic features of this site, such as providing secure log-in or adjusting your consent preferences. These cookies do not store any personally identifiable data.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Necessary" title="Necessary" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    disabled>
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Necessary" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  A1WCC</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  This cookie is stored to understand how our users would like us to use their cookies according to their preferences.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  PHPSESSID</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  SESSION</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The PHPSESSID cookie is vital as it allows us to keep a user's order tied to their session throughout the entire booking process.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE-URI</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Analytics')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Analytics"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-primary font-display">Analytics</h3>
+                  <p class="text-primary font-display">Analytical cookies are used to understand how visitors interact with the website. These cookies help provide information on metrics such as the number of visitors, bounce rate, traffic source, etc.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Analytics" title="Analytics" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                                        >
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Analytics" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _ga</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GA cookie description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _gid</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 day</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GID Cookie Description</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                                                          </div> <!-- END cookieOptions -->
+  </div> <!-- END cookieManage" -->
+</div> <!-- END a1CookieBar -->
+<!-- A1 Cookie Manager End  ==============================================  -->
+
+<script>
+  function deleteCookie(name, domain, path) {
+    if (domain) {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;domain=${domain};path=${path || '/'}`;
+    } else {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=${path || '/'}`;
+    }
+  }
+
+  function clearAllCookies() {
+    console.log('start clear cookie');
+    const cookies = document.cookie.split(";");
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i];
+      const eqPos = cookie.indexOf("=");
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+
+      // Skip these cookies
+      const skipNames = new Set(['PHPSESSID']);
+      if (skipNames.has(name)) {
+        continue;
+      }
+
+      deleteCookie(name);
+      deleteCookie(name, window.location.hostname, '/');
+      deleteCookie(name, window.location.hostname, '/path');
+      const parts = window.location.hostname.split('.');
+      if (parts.length > 2) {
+        const parentDomain = parts.slice(parts.length - 2).join('.');
+        deleteCookie(name, parentDomain, '/');
+        deleteCookie(name, parentDomain, '/path');
+      }
+    }
+    console.log('end clear cookie');
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const cookieStatus = getCookie('a1wcc');
+    if (cookieStatus) {
+      updateCheckboxes(cookieStatus);
+    } else {
+      showCookieManager();
+    }
+
+    // Check what cookie value is and check is any tracking cookies remain
+    const cookieValue = cookieStatus.split(',');
+    let shouldRun = true;
+    cookieValue.forEach(value => {
+      if (value === 'ALL' || value === 'ANALYTICS') {
+        shouldRun = false;
+      }
+    });
+
+    if (shouldRun) {
+      console.log('hit');
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i];
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        if (name.includes("_ga")) {
+          deleteCookie(name);
+          deleteCookie(name, window.location.hostname, '/');
+          deleteCookie(name, window.location.hostname, '/path');
+          const parts = window.location.hostname.split('.');
+          if (parts.length > 2) {
+            parts.shift();
+          }
+          const newHostname = parts.join('.');
+          deleteCookie(name, newHostname, '/');
+          deleteCookie(name, newHostname, '/path');
+        }
+      }
+    }
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+
+  function updateCheckboxes(cookieValue) {
+    const categories = cookieValue.split(', ');
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (cookieValue === "ALL") {
+        checkbox.checked = true;
+      } else {
+        checkbox.checked = categories.includes(checkbox.id.toUpperCase());
+      }
+    });
+  }
+  
+  function setBECookie() {
+    var URL = 'https://livingroomcinema.admit-one.co.uk/cookieajax/?a1wcc=ALL';    
+    
+    /*$.post(
+      URL, 
+  
+      { a1wcc: 'ALL' }, 
+                       
+      function(data) {   
+      }).done(function(data) {
+       console.log('setBECookie OK ' + data);
+      }).fail(function(data) {
+       console.log('setBECookie FAILED ' + data);
+      });*/
+      
+    /*$.post(URL, { a1wcc: 'ALL' })
+    .done(function( data ) {
+      alert( "Data Loaded: " + data );
+    });*/
+    document.getElementById('cookiePixel').src = URL;
+    // alert(URL);
+  }
+
+  function setCookieCookie(status) {
+    const currentDate = new Date();
+    currentDate.setFullYear(currentDate.getFullYear() + 1);
+    document.cookie = `a1wcc=${status}; expires=${currentDate.toUTCString()}; path=/`;
+    hideCookieManager();
+    
+    
+    window.location.reload();
+  }
+
+  function rejectAllCookie() {
+   if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function checkCookiePrefs() {
+    const cookieCategories = [];
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (checkbox.checked) {
+        cookieCategories.push(checkbox.id.toUpperCase());
+      }
+    });
+    setCookieCookie(cookieCategories.join(', '));
+  }
+
+  function showCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'hidden';
+    document.body.style.pointerEvents = 'none';
+
+    cookieManagerOverlay.classList.remove('hidden');
+    cookieManager.classList.remove('hidden');
+    cookieManager.style.pointerEvents = 'auto';
+
+    clearAllCookies();
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function toggleDropdown(categoryName) {
+    const dropdownId = `cookieBreakdown_${categoryName}`;
+    const dropdownToggleId = `dropdownToggle_${categoryName}`;
+    const dropdown = document.getElementById(dropdownId);
+    const dropdownToggle = document.getElementById(dropdownToggleId);
+    const allDropdowns = document.querySelectorAll('.cookieFurtherInfo');
+    const allDropdownToggles = document.querySelectorAll('.dropdownToggle');
+    const isHidden = dropdown.classList.contains('hidden');
+
+    allDropdowns.forEach(d => d.classList.add('hidden'));
+    allDropdownToggles.forEach(d => {
+      d.classList.add('icon-a1-common-up');
+      d.classList.remove('icon-a1-common-down');
+    });
+
+    if (isHidden) {
+      dropdown.classList.remove('hidden');
+      dropdownToggle.classList.remove('icon-a1-common-up');
+      dropdownToggle.classList.add('icon-a1-common-down');
+    } else {
+      dropdown.classList.add('hidden');
+      dropdownToggle.classList.add('icon-a1-common-up');
+      dropdownToggle.classList.remove('icon-a1-common-down');
+    }
+  }
+
+  function manageCookies() {
+    const cookieManager = document.getElementById('cookieManage');
+    const allCookiesButton = document.getElementById('all_cookies');
+    const saveCookiesButton = document.getElementById('save_cookies');
+    cookieManager.classList.toggle("hidden");
+    allCookiesButton.classList.toggle("hidden");
+    saveCookiesButton.classList.toggle("hidden");
+  }
+
+  // ---- Params can set Cookies ---------------------------------
+  function getURLParameter(name) {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get(name);
+  }
+
+  function setCookie(name, value, days) {
+    const currentDate = new Date();
+    currentDate.setTime(currentDate.getTime() + (days * 24 * 60 * 60 * 1000));
+    const expires = "expires=" + currentDate.toUTCString();
+    document.cookie = name + "=" + value + ";" + expires + ";path=/";
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function checkAndSetCookie() {
+    const cvValue = getURLParameter('cv');
+    const currentCookieStatus = getCookie('a1wcc');
+    if (cvValue) {
+      if (!currentCookieStatus || currentCookieStatus !== cvValue) {
+        clearAllCookies();
+        setCookieCookie(cvValue);
+      }
+    } else {
+      if (!currentCookieStatus) {
+        clearAllCookies();
+        showCookieManager();
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', checkAndSetCookie);
+
+</script>
+  </body>
+</html>
+

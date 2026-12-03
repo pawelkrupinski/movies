@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 284
+    retired should have size 261
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -384,19 +384,23 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       "https://louth.parkwaycinemas.co.uk/resource/services/miniguide/data.ashx"
   }
 
-  // Twenty-three of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
-  // (`<town>.arccinema.co.uk`), Parkway Barnsley (`barnsley.parkwaycinemas.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`), Movie House
+  // Forty-six of those venues run on the Admit One booking platform and read their own site: Arc Cinemas
+  // (`<town>.arccinema.co.uk`), Parkway Barnsley (`barnsley.parkwaycinemas.co.uk`), Merlin Cinemas (`<town>.merlincinemas.co.uk`, 14 more of them
+  // now), Picturedrome Cinemas (`<town>.picturedromecinemas.co.uk/whatson`), the Living Room cinemas, the Rex Wareham and Movie House
   // (`moviehouse.co.uk/<town>/whatson`), each one page for the whole programme (`AdmitOneClientSpec`), and three Reel
   // Cinemas (`<town>.reelcinemas.co.uk`), each its window, advance-bookings and event pages (`ReelClientSpec`).
-  it should "read the Arc, Parkway Barnsley, Merlin, Movie House and Reel venues off their own Admit One pages, no longer awaiting a source" in {
+  it should "read the Arc, Parkway Barnsley, Merlin, Picturedrome, Movie House and Reel venues off their own Admit One pages, no longer awaiting a source" in {
     val admitOne = catalog().all.collect { case client: AdmitOneClient => client }
-    admitOne should have size 23
+    admitOne should have size 46
     admitOne.foreach(_.awaitingSource shouldBe false)
-    admitOne.map(_.url).distinct should have size 23
+    admitOne.map(_.url).distinct should have size 46
     admitOne.flatMap(_.scrapeHosts).toSet shouldBe Set("moviehouse.co.uk", "barnsley.parkwaycinemas.co.uk") ++
       Seq("hull", "morecambe", "quinton").map(_ + ".reelcinemas.co.uk") ++
       Seq("rotherham", "greatyarmouth", "blackpool", "preston", "daventry", "hucknall", "beeston", "peterhead").map(_ + ".arccinema.co.uk") ++
-      Seq("prestatyn", "wellington", "thurso", "bodmin", "redruth", "penzance", "coleford").map(_ + ".merlincinemas.co.uk")
+      Seq("prestatyn", "wellington", "thurso", "bodmin", "redruth", "penzance", "coleford").map(_ + ".merlincinemas.co.uk") ++
+      Seq("torquay", "redcar", "rhyl", "cromer", "tiverton", "helston", "ilfracombe", "wsm", "ayr", "falmouth", "kingsbridge", "okehampton", "st-ives", "galashiels").map(_ + ".merlincinemas.co.uk") ++
+      Seq("westgate-on-sea", "blackwood", "dorchester", "bognor-regis", "wisbech", "clacton-on-sea").map(_ + ".picturedromecinemas.co.uk") ++
+      Set("www.thelivingroomcinema.co.uk", "thelivingroomcinemachippy.co.uk", "www.therex.co.uk")
     admitOne.find(_.cinema == UkRoster("MovieHouseCitySideBelfast")).value.url shouldBe "https://moviehouse.co.uk/cityside-belfast/whatson"
   }
 
