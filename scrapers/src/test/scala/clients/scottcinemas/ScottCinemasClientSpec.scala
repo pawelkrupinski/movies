@@ -1,0 +1,83 @@
+package clients.scottcinemas
+
+import java.time.{Instant, LocalDate, LocalDateTime}
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import clients.tools.FakeHttpFetch
+import models.{CinemaMovie, UkRoster}
+import org.scalatest.OptionValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.cinemas.common.ScrapeHorizon
+import services.cinemas.uk.{ScottCinemasClient, ScottCinemasParser}
+
+import scala.jdk.CollectionConverters.*
+
+/**
+ * Replays a REAL captured page of Scott Cinemas Exmouth (`exmouth.scottcinemas.co.uk/nowshowing`, 2026-12-03 at 23:10: the
+ * showings section only, the head, menus, footer and the cookie notice removed and leading whitespace dropped, nothing else
+ * altered). NEVER hits the network.
+ */
+class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+
+  private val at    = Instant.parse("2026-12-03T23:10:00Z")
+  private val today = LocalDate.of(2026, 12, 3)
+  private val site  = "https://exmouth.scottcinemas.co.uk"
+  private val venue = UkRoster("SavoyScottCinemasExmouth")
+
+  private val queue = new ConcurrentLinkedQueue[String]
+  private val counting = new FakeHttpFetch("scott-cinemas") {
+    override def get(url: String): String = { queue.add(url); super.get(url) }
+  }
+  private val films: Seq[CinemaMovie] = new ScottCinemasClient(counting, site, venue, () => at).fetch()
+  private val asked: Seq[String]      = queue.asScala.toSeq
+  private val days: Seq[LocalDate]    = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
+
+  "a Scott Cinemas venue" should "read its whole programme off ONE page, never a request for a day" in {
+    asked shouldBe Seq(s"$site/nowshowing")
+  }
+
+  it should "reach the screenings on sale months past the three weeks the day panels show" in {
+    days.min shouldBe today.plusDays(1)   // every performance of today has passed at 23:10
+    days.max shouldBe LocalDate.of(2027, 8, 29)
+    days.count(_.isAfter(LocalDate.of(2026, 12, 31))) should be > 5
+    days.foreach(ScrapeHorizon.includes(today)(_) shouldBe true)
+    val gaming = films.find(_.movie.title.startsWith("RBO 26-27: SWAN LAKE")).value
+    gaming.showtimes.map(_.dateTime.toLocalDate.getYear).distinct shouldBe Seq(2027)
+  }
+
+  it should "give each film once, with every screening of every day, its room, booking page and formats" in {
+    films.map(_.movie.title).distinct should have size films.size
+    val dune = films.find(_.movie.title == "Dune: Part Three").value
+    dune.showtimes should have size 18
+    dune.movie.runtimeMinutes shouldBe Some(151)
+    dune.ageRating shouldBe Some("12A")
+    dune.posterUrl.value should startWith ("https://www.scottcinemas.co.uk/media/films/")
+    val first = dune.showtimes.minBy(_.dateTime)
+    first.dateTime.toLocalDate shouldBe LocalDate.of(2026, 12, 15)
+    first.room.value should startWith ("Screen ")
+    first.bookingUrl.value should startWith (s"$site/book-now/dune-part-three/")
+    val formats = films.flatMap(_.showtimes).flatMap(_.format).distinct
+    formats should contain ("Subtitled")
+    formats should contain ("AD")
+    formats.toSet.subsetOf(Set("Subtitled", "AD", "ATMOS")) shouldBe true
+  }
+
+  it should "leave out a passed performance and list a sold-out one without its booking page" in {
+    val hexed = films.find(_.movie.title == "Hexed").value
+    hexed.showtimes.map(_.dateTime).min should be >= LocalDateTime.of(2026, 12, 4, 0, 0)   // today's 13:00 and 17:30 have passed
+    val soldOut = films.flatMap(_.showtimes).filter(_.bookingUrl.isEmpty)
+    soldOut should not be empty
+    soldOut.foreach(_.room should not be empty)
+  }
+
+  it should "keep a synopsis the site cut short for matching only" in {
+    val hexed = films.find(_.movie.title == "Hexed").value
+    hexed.synopsis shouldBe None
+    hexed.synopsisExcerpt.value should startWith ("An impulsive and unconventional teenage girl")
+  }
+
+  it should "refuse a page that is no longer the Scott Cinemas template" in {
+    an [IllegalArgumentException] should be thrownBy ScottCinemasParser.films("<html></html>", site, venue, today)
+  }
+}

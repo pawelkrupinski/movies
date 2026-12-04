@@ -168,7 +168,7 @@ OdeonCinemaBath	odeon	355	odeon-cinema-bath
 OdeonCinemaTaunton	odeon	453	odeon-cinema-taunton
 PlazaCinemaWestonSuperMare	admitOneSchedule	https://wsm.merlincinemas.co.uk/	plaza-cinema-weston-super-mare
 RitzBurnhamOnSea	flicks	ritz-burnham-on-sea	
-ScottCinemasBridgwater	flicks	scott-bridgwater	
+ScottCinemasBridgwater	scottCinemas	https://bridgwater.scottcinemas.co.uk	scott-bridgwater
 TauntonBrewhouse	spektrix	brewhousetaunton	taunton-brewhouse
 TheAvenueCinemaMinehead	flicks	the-avenue-cinema-minehead	
 TheWellsFilmCentre	flicks	the-wells-film-centre	
@@ -611,9 +611,9 @@ CineworldFalkirk	cineworld	x06xa-cineworld-cinema-falkirk	cineworld-falkirk
 HippodromeBoNess	spektrix	falkirkcommunitytrust|Hippodrome	hippodrome-bo-ness
 MacrobertArtCentreStirling	spektrix	macrobert	macrobert-art-centre-stirling
 VueCinemasStirling	vue	10064	vue-cinemas-stirling
-AlexandraNewtonAbbot	flicks	alexandra-newton-abbot	
+AlexandraNewtonAbbot	scottCinemas	https://newtonabbot.scottcinemas.co.uk	alexandra-newton-abbot
 BarnCinemaDartingtonArtCentre	spektrix	dartington	dartington-art-centre-totnes
-CentralCinemaBarnstaple	flicks	central-barnstaple	
+CentralCinemaBarnstaple	scottCinemas	https://barnstaple.scottcinemas.co.uk	central-barnstaple
 EmbassyCinemaIlfracombe	admitOneSchedule	https://ilfracombe.merlincinemas.co.uk/	embassy-ilfracombe
 EverymanCinemaPlymouth	everyman	G01RJ	everyman-cinema-plymouth
 KingsCinemaKingsbridge	admitOneSchedule	https://kingsbridge.merlincinemas.co.uk/	kings-kingsbridge
@@ -624,8 +624,8 @@ OdeonCinemaExeter	odeon	086	odeon-cinema-exeter
 PavilionsTeignmouth	savoyBoxOffice	http://pavilionsteignmouth.savoysystems.co.uk/PavilionsTeignmouth.dll/	pavilions-teignmouth
 PicturehouseExeter	picturehouse	007	picturehouse-exeter
 PloughArtsCentreTorrington	spektrix	theploughartscentre	plough-arts-centre-torrington
-RadwaySidmouth	flicks	radway-sidmouth	
-SavoyScottCinemasExmouth	flicks	savoy-exmouth	
+RadwaySidmouth	scottCinemas	https://sidmouth.scottcinemas.co.uk	radway-sidmouth
+SavoyScottCinemasExmouth	scottCinemas	https://exmouth.scottcinemas.co.uk	savoy-exmouth
 TheBeehiveHoniton	savoyBoxOffice	http://thebeehive.savoysystems.co.uk/TheBeehive.dll/	the-beehive-honiton
 TheFlavel	savoy	https://theflavel.org.uk/TheFlavel.dll/	flavel-dartmouth
 TheWatermarkIvybridge	ticketsolve	ivybridgewatermark	the-watermark-ivybridge
@@ -774,7 +774,7 @@ OmniplexLondonderry	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/
 CubeCinemaBristol	flicks	cube-bristol	
 EverymanCinemaBristol	everyman	X0X3Q	everyman-cinema-bristol
 OdeonCabotCircus	odeon	315	odeon-cabot-circus
-ScottCinemasBristolWestburyPark	flicks	orpheus-bristol	
+ScottCinemasBristolWestburyPark	scottCinemas	https://bristolwestburypark.scottcinemas.co.uk	orpheus-bristol
 ShowcaseBristolAvonmeads	showcase	X06JH	showcase-cinema-bristol
 VueCinemasBristolCribbsCauseway	vue	10018	vue-cinemas-cribbs-causeway-bristol
 VueCinemasBristolLongwellGreen	vue	10019	vue-cinemas-longwell-green-bristol

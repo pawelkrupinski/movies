@@ -49,6 +49,8 @@ object UkFeed {
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
   final case class Cinesync(origin: String) extends OriginSite
+  /** A Scott Cinemas site (`<town>.scottcinemas.co.uk`): its `/nowshowing` page ([[ScottCinemasClient]]). */
+  final case class ScottCinemas(origin: String) extends OriginSite
   /** An Omniplex cinema's page on the chain's own site (`omniplexcinemas.co.uk/cinema/showtimes/<venue>`) ([[OmniplexClient]]). */
   final case class Omniplex(origin: String) extends OriginSite
   /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
@@ -97,6 +99,7 @@ object UkFeed {
     "reelJacro"      -> (ReelJacro(_)),
     "omniplex"       -> (Omniplex(_)),
     "cinesync"       -> (Cinesync(_)),
+    "scottCinemas"   -> (ScottCinemas(_)),
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),

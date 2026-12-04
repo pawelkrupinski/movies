@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 219
+    retired should have size 213
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -438,6 +438,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     cinesync.flatMap(_.sourceUrl).distinct should have size 6
     cinesync.flatMap(_.scrapeHosts).toSet shouldBe Set("www.lumiereromford.com", "www.oxfordcinema.co.uk", "www.fakenhamcinema.co.uk", "www.haverfordwestcinema.co.uk", "www.commodorecinema.com", "www.scalailkeston.co.uk")
     cinesync.find(_.cinema == UkRoster("TheOxfordCinemaCafe")).value.sourceUrl.value shouldBe "https://www.oxfordcinema.co.uk/"
+  }
+
+  // Six of those venues are Scott Cinemas (Bridgwater, Newton Abbot, Barnstaple, Sidmouth, Exmouth, Bristol Westbury Park) and read their own
+  // site, one `/nowshowing` page each (`ScottCinemasClientSpec`).
+  it should "read the Scott Cinemas venues off their own sites, no longer awaiting a source" in {
+    val scott = catalog().all.collect { case client: ScottCinemasClient => client }
+    scott should have size 6
+    scott.foreach(_.awaitingSource shouldBe false)
+    scott.flatMap(_.sourceUrl).distinct should have size 6
+    scott.flatMap(_.scrapeHosts).toSet shouldBe Seq("bridgwater", "newtonabbot", "barnstaple", "sidmouth", "exmouth", "bristolwestburypark").map(_ + ".scottcinemas.co.uk").toSet
+    scott.find(_.cinema == UkRoster("RadwaySidmouth")).value.sourceUrl.value shouldBe "https://sidmouth.scottcinemas.co.uk/"
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

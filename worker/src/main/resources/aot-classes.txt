@@ -9860,6 +9860,9 @@ services.cinemas.uk.SavoyClient$Programme$
 services.cinemas.uk.SavoyClient$Slot
 services.cinemas.uk.SavoyClient$Slot$
 services.cinemas.uk.SavoyClient$WhatsOn$
+services.cinemas.uk.ScottCinemasClient
+services.cinemas.uk.ScottCinemasParser
+services.cinemas.uk.ScottCinemasParser$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1
@@ -9916,6 +9919,8 @@ services.cinemas.uk.UkFeed$Savoy$
 services.cinemas.uk.UkFeed$SavoyBoxOffice
 services.cinemas.uk.UkFeed$SavoyBoxOffice$
 services.cinemas.uk.UkFeed$SavoyHost
+services.cinemas.uk.UkFeed$ScottCinemas
+services.cinemas.uk.UkFeed$ScottCinemas$
 services.cinemas.uk.UkFeed$Showcase
 services.cinemas.uk.UkFeed$Showcase$
 services.cinemas.uk.UkFeed$Spektrix

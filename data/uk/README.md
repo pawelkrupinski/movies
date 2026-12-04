@@ -28,7 +28,8 @@ advance-bookings page and the event page of each film that page cuts short), `["
 Jacro site: its what's-on window, its coming-soon page and the film page of each film that may run past the window),
 `["omniplex", "<venue page URL>"]` (an Omniplex venue's page on omniplexcinemas.co.uk: one request for its calendar, one more
 for each other day it has screenings on), `["cinesync", "<venue origin>"]` (a CINEsync site: its sitemap and the JSON-LD of each film page,
-which lists every screening of the film) and the rest name
+which lists every screening of the film),
+`["scottCinemas", "<venue origin>"]` (a Scott Cinemas site: its `/nowshowing` page's "All Films / Advance Booking" panel is the venue's whole programme) and the rest name
 its own-site client — and rerunning `generate_roster.py`, which refuses a duplicate
 object, display name or slug, an unknown source, and a venue on no page.
 
