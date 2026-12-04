@@ -36,6 +36,8 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
     }
   }
 
+  private val noPages: GetOnlyHttpFetch = new GetOnlyHttpFetch { def get(url: String): String = throw new UnsupportedOperationException(url) }
+
   "parse" should "read every film with its sessions across cinemas" in {
     films.size shouldBe 11
     films.flatMap(_.sessions).size shouldBe 31
@@ -105,7 +107,7 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
     val posts = new AtomicInteger(0)
     val now      = new AtomicReference(Instant.parse("2026-12-03T10:00:00Z"))
     val schedule = new PicturehouseSchedule(serving(body, posts))
-    val scrapers = Seq("003" -> littleTheatre, "005" -> cameo).map { case (id, c) => new PicturehouseClient(schedule, id, c, () => now.get()) }
+    val scrapers = Seq("003" -> littleTheatre, "005" -> cameo).map { case (id, c) => new PicturehouseClient(schedule, id, c, () => now.get(), noPages) }
 
     scrapers.map(_.fetch().size) shouldBe Seq(4, 3)
     posts.get shouldBe 1
@@ -116,11 +118,11 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
 
   it should "throw for a scrape whose fetch fails, so the venue keeps its last listing" in {
     val schedule = new PicturehouseSchedule(serving(throw new java.io.IOException("403")))
-    an[java.io.IOException] should be thrownBy new PicturehouseClient(schedule, "003", littleTheatre, () => at).fetch()
+    an[java.io.IOException] should be thrownBy new PicturehouseClient(schedule, "003", littleTheatre, () => at, noPages).fetch()
   }
 
   "PicturehouseClient" should "name its host and a source key per cinema, as a chain feed" in {
-    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body)), "003", littleTheatre, () => at)
+    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body)), "003", littleTheatre, () => at, noPages)
     client.scrapeHosts shouldBe Set("www.picturehouses.com")
     client.sourceKey.value shouldBe "picturehouses.com/cinemas/003"
     client.listingFeed shouldBe ListingFeed.Chain

@@ -51,7 +51,8 @@ object PicturehouseParser {
         posterUrl   = film.posterUrl,
         showtimes   = showtimes,
         externalIds = Map("picturehouse" -> film.id),
-        trailerUrl  = film.trailerUrl
+        trailerUrl  = film.trailerUrl,
+        filmUrl     = Some(PicturehouseClient.filmUrl(film.id))
       ))
     }
 

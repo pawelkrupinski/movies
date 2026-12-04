@@ -5,6 +5,7 @@ import java.time.Clock
 import scala.concurrent.duration.*
 
 import models.*
+import services.cinemas.uk.PicturehouseClient
 import services.cinemas.common.{CineamoClient, FlicksClient, FlicksMarket, KinoheldClient, KinoprogrammClient, SecondFeedFacts, WixEventsClient}
 import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexSchifferstadtClient}
@@ -94,7 +95,10 @@ class CinemaScraperCatalog(
   val flicksFilmPages: HttpFetch = chainDetailCache("flicks", flicksFetch, FlicksClient.DetailTtl)
 
   /** The UK's hand-wired venues. */
-  val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks)
+  /** Where every Picturehouse venue reads its films' pages: one chain-wide cache (keyed by the one page URL a film has)
+   *  serves them all, across worker servers. */
+  val picturehouseFilmPages: HttpFetch = chainDetailCache("picturehouse", egress.direct, PicturehouseClient.DetailTtl)
+  val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages)
 
   // ── Germany (AlloCiné/Filmstarts website-JSON) ───────────────────────────
   private def filmstarts(theaterId: String, cinema: Cinema): WebediaShowtimesClient =

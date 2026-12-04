@@ -3,6 +3,7 @@ package services.cinemas
 import java.time.LocalDate
 
 import models.*
+import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
 import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, CurzonClient, GlitterfishGuideClient, IndyClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ImcCinemasClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
 
@@ -18,7 +19,8 @@ import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient,
  * scraped, its stored listing and its films' details kept, until it gets an own-site client. No own-site venue
  * falls back to Flicks.
  */
-final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient) {
+final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient,
+                            picturehouseFilmPages: HttpFetch) {
   private val http           = egress.direct
   private val flicksFetch    = egress.flicks
   private val vueFetch       = egress.vue
@@ -65,7 +67,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Curzon(id) => new CurzonClient(vistaFetch, id, cinema, curzonBearer, today = today)
     // Picturehouse's own endpoint answered a direct fetch (2026-12-03), so it rides `http`; a challenge on our
     // egress throws: the scrape fails and the venue keeps its last listing.
-    case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant)
+    case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant, picturehouseFilmPages)
   }
 
   // A venue's own cinema site answers a direct fetch (2026-12-03). Glitterfish's miniguide script is the venue's whole
