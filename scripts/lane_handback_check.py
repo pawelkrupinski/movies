@@ -30,7 +30,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -129,7 +129,7 @@ def fail_before_missing(ev: Evidence) -> List[str]:
             f"`scripts/fail-before {newest[:12]} -- <test command>`"]
 
 
-def carried_proof(ev: Evidence, proven: Sequence[str], newest: str) -> Optional[str]:
+def carried_proof(ev: Evidence, proven: Set[str], newest: str) -> Optional[str]:
     """The recorded fail-before commit of an earlier head whose proof still stands for `newest`."""
     return next((p for p in sorted(proven) if ev.repo.resolve(p) and ev.carries(p, ev.lane.base, newest)), None)
 
