@@ -1336,6 +1336,8 @@ services.cinemas.uk.VistaBearer	collaborator
 services.cinemas.uk.VistaChain	data
 services.cinemas.uk.VistaClient	collaborator
 services.cinemas.uk.VistaParser	collaborator
+services.cinemas.uk.WtwCinemasClient	collaborator
+services.cinemas.uk.WtwCinemasParser	collaborator
 services.cinemas.us.AlamoDrafthouseClient	collaborator
 services.cinemas.us.AlamoDrafthouseParser	collaborator
 services.cinemas.us.AmcClient	collaborator

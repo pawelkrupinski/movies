@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "915dfc2c736eea1631b8bd13856283fb12f125bdb555eebf57782614c3aaa6d6"
+    digest.map("%02x".format(_)).mkString shouldBe "c7cd8245effc536ead00920bca332410bb0ce298e62170b738b31ab6ece0322d"
   }
 
   it should "hold the roster's own venue instances, each once" in {
