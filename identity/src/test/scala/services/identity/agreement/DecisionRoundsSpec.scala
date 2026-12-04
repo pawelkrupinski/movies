@@ -168,7 +168,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case HeldAnswers.Attempted(_)                   => false
       case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(1001, 1002), None, Map.empty)
       case HeldLookups.Record(Dependency.Via.Tmdb, _) => Answer.Known(None)
-    }(held => TakePosters.distancesOver(held, hasTmdb = true, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
+    }(held => PosterReading.distancesOver(held, hasTmdb = true, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
     read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
       posterKeys(film(1001), PosterKeys.Film(1001)) ++ posterKeys(film(1002), PosterKeys.Film(1002))
     asked shouldBe empty

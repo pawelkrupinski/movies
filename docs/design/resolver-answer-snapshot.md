@@ -134,11 +134,11 @@ limits, `ClusterVerdicts`' fan-out 12 -> 11. Measured over the DE mirror (`Agree
 ticks, two runs each, 2026-12-03): a quiet tick 23.2 / 23.7 MB, a search filed 21.2 / 21.7 MB, against
 main's (8324692722) 23.1 / 23.2 and 21.2 / 21.3 MB: no growth past the runs' noise. Its eighth step (2026-12-04): a
 take's venue poster distances and the model input gate's posters of a listing alone are decided in rounds over keys
-(`AgreementCandidates.distancesOver`): the posters, the cluster's candidates (`CorrectionKeySource.Candidates`) or the
+(`PosterReading.distancesOver`): the posters, the cluster's candidates (`CorrectionKeySource.Candidates`) or the
 listing's searched films (`HeldLookups.knownIn`, which replaced `searchedFilms` there), and TMDB's records of the
 candidates, held a round at once (`PosterReading.distances` takes the candidates and a records reader alone);
 `FamilyLookups`' and `HeldLookups`' round holding is one base, `HeldRoundLookups` (each names its keys: `presenceOf`,
-`roundOf`). Measured over the DE mirror (`AgreementSearchFilingCost`, medians of 30 ticks, 2026-12-04, base 6ace3fc7b1 vs head): a quiet tick 22.5 MB at the base, 23.2 / 23.2 MB at the head (two runs); a search filed 20.7 MB at the base, 21.3 / 21.2 MB at the head; the first apply 9792 MB at the base, 9823 / 9788 MB at the head. A steady +0.5 to +0.7 MB (about 3%) a tick, a little past the runs' own noise (0.5 MB) and far inside the budget's 1.5x ceilings; wall time unchanged (31-35 ms). What is left, in order:
+`roundOf`). Measured over the DE mirror (`AgreementSearchFilingCost`, medians of 30 ticks, 2026-12-04, base 6ace3fc7b1 vs head): a quiet tick 22.5 MB at the base, 23.2 / 23.2 MB at the head (two runs); a search filed 20.7 MB at the base, 21.3 / 21.2 MB at the head; the first apply 9792 MB at the base, 9823 / 9788 MB at the head. A steady +0.5 to +0.7 MB (about 3%) a tick, a little past the runs' own noise (0.5 MB) and far inside the budget's 1.5x ceilings; wall time unchanged (31-35 ms). Its cause (2026-12-04): the distances read TMDB's records through a `HeldLookups` made for each round, which noted every record's digest into a receipt no one read; read as held (`PosterReading.distancesOver`, a take notes no receipt of them), a quiet tick is 22.4 / 22.7 MB and a search filed 20.5 / 21.0 MB, the base's again, and `TakePosters`' fan-out 11 -> 9 (its exemption gone). What is left, in order:
 (1) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
 `uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`, `PosterVoteTake`'s record, `AgreedTake`'s find), which
 read through the tracked lookups outside any decision's rounds: a take decided in rounds of its own must first return

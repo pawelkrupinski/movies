@@ -3,7 +3,7 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import services.identity.measures.{FallbackIds, Listing, PosterEvidence}
-import services.identity.vocabulary.{Answer, PosterHash, PosterQuestion, Question}
+import services.identity.vocabulary.{Answer, Dependency, PosterHash, PosterQuestion, Question}
 
 /** The posters' answers a decision holds (`held`: [[PosterKeys]], whether one was given up on read of `held` itself),
  *  the question memory's say on each, and what a decision reads of them: a poster's answer by the settle rule
@@ -79,4 +79,19 @@ object PosterReading {
    *  `source` once ([[HeldAnswers.decided]]): one unit of work's posters, read before it decides. */
   private[agreement] def decided[R](source: KeySource)(decide: PosterReading => R): R =
     HeldAnswers.decided[HeldAnswers.SourcedKey[?, KeySource], R](_.readIn(source))(held => decide(new PosterReading(held)))
+
+  /** The nearest each of a cluster's `candidates` (read only where a venue poster is shown) and `also` come to each of the
+   *  venue posters `showing` show ([[distances]]), over what `held` holds: the posters, the question memory's say on them,
+   *  and TMDB's records of the candidates ([[HeldLookups.Record]], all held a round at once, read as held: a take notes
+   *  no receipt of them) -- a function of `held`, with the posters it asks. What a take's distances and the model input
+   *  gate's posters are decided over ([[TakePosters]]). */
+  private[agreement] def distancesOver(held: HeldAnswers, hasTmdb: Boolean, showing: Seq[Listing], also: Option[Int])(
+      candidates: => Seq[Int]): (Answer[Seq[Map[Int, Option[Int]]]], Set[Question]) = {
+    val asking = mutable.Set.empty[Question]
+    val records: Seq[Int] => Int => Option[services.identity.measures.Film] = films => {
+      held.hold(films.map(HeldLookups.Record(Dependency.Via.Tmdb, _)))
+      film => held(HeldLookups.Record(Dependency.Via.Tmdb, film)).answered.flatten
+    }
+    (new PosterReading(held).distances(hasTmdb, records)(showing, also, asking, candidates), asking.toSet)
+  }
 }
