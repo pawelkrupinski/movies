@@ -57,6 +57,12 @@ jobs:
                   token: ${{ github.token }}
             - id: coursier
               uses: ./.github/actions/coursier-launcher
+            # The build's own JDK: Steward loads the sbt build, and project/ needs 21+ (Warmup.scala's Thread.ofPlatform).
+            # Without it the job ran on the image's default Temurin 17 and failed to load the build (Scala Steward #196).
+            - uses: ./.github/actions/setup-jdk
+              with:
+                  distribution: temurin
+                  java-version: 27
 
             - name: Scala Steward
               uses: scala-steward-org/scala-steward-action@v2
