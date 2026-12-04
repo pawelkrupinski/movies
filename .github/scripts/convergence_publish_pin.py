@@ -8,9 +8,15 @@ scrapes-<code>-<run>.tar.gz on the permanent RECORDING_ARCHIVE_TAG release (defa
 convergence-setup, convergence-preflight.sh and identity-fetch-recording.sh read it once the artifact is gone.
 
 ONE DEADLINE, VERIFIED_PIN_SECONDS (default 1200) from the start, kept under the pin step's `timeout-minutes`: each
-corpus download gets what is left of it (600 s at most), and a country with none left is refused."""
+corpus download gets what is left of it (600 s at most), and a country with none left is refused.
+
+THE MOVE LOG: every country whose pin moves to another run appends `<UTC time> <code> <old run> <new run>` (tab-separated,
+`none` for a first pin) to the release's pin-moves.tsv, AFTER its marker: the pin stands even if the log could not be
+written (a warning). Identity takes' summary and `scripts/ci/identity_ci_staleness.py` (a pin older than 10 days) point
+at it, so a takes shift right after a move is read against the move."""
 from __future__ import annotations
 
+import datetime
 import os
 import re
 import shutil
@@ -24,6 +30,7 @@ import convergence_release  # noqa: E402
 import tool_process  # noqa: E402
 
 DOWNLOAD_MOST = 600
+MOVES = "pin-moves.tsv"
 
 
 class Releases(Protocol):
@@ -88,13 +95,45 @@ class Pin:
                           f"{self.publish.tag()}")
         self.archive_corpus(code)
         marker = f"hermetic-{code}.txt"
+        before = self.pinned_run(marker)
         with open(marker, "w") as f:
             f.write(f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")
         if self.publish.release("upload", self.publish.tag(), marker, "--clobber") != 0:
             raise convergence_release.Exit(1)
         self.publish.say(f"pinned recording {self.run} ({tree}) as {code}'s hermetic pair: its verify on main's code was"
                          " green with no finding")
+        self.log_move(code, before)
         self.publish.prune_pairs(code)
+
+    def asset_text(self, name: str) -> Optional[str]:
+        """The release asset's text, None when it is absent; ReadFailed when it could not be read."""
+        with tempfile.TemporaryDirectory() as directory:
+            if not self.publish.github.optional("release", "download", self.publish.tag(), "--pattern", name, "--dir",
+                                                directory, "--clobber", timeout="120"):
+                return None
+            with open(os.path.join(directory, name)) as f:
+                return f.read()
+
+    def pinned_run(self, marker: str) -> str:
+        """The run the country's pair is pinned at now (`none`: a first pin, or a marker that could not be read)."""
+        try:
+            return ((self.asset_text(marker) or "").split() or ["none"])[0]
+        except convergence_release.ReadFailed:
+            return "none"
+
+    def log_move(self, code: str, before: str) -> None:
+        if before == self.run:
+            return
+        try:
+            moves = self.asset_text(MOVES) or ""
+        except convergence_release.ReadFailed:
+            self.publish.say(f"::warning::could not read {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
+            return
+        stamp = datetime.datetime.fromtimestamp(self.now(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(MOVES, "w") as f:
+            f.write(f"{moves}{stamp}\t{code}\t{before}\t{self.run}\n")
+        if self.publish.release("upload", self.publish.tag(), MOVES, "--clobber") != 0:
+            self.publish.say(f"::warning::could not write {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
 
     def findings_files(self, code: str) -> List[str]:
         return sorted(os.path.join(top, f) for top, _, files in os.walk(self.directory) for f in files
@@ -157,15 +196,11 @@ class Pin:
 
     def recorded(self, code: str) -> str:
         """The recording's own time as its leg wrote it into prod-latest, else the run's start."""
-        with tempfile.TemporaryDirectory() as latest:
-            self.publish.runner.capture(tool_process.Command(
-                ["gh", "release", "download", self.publish.tag(), "--pattern", f"prod-latest-{code}.txt", "--dir", latest,
-                 "--clobber"], self.publish.env))
-            try:
-                with open(os.path.join(latest, f"prod-latest-{code}.txt")) as f:
-                    rows = [line.split() for line in f]
-            except OSError:
-                rows = []
+        try:
+            text = self.asset_text(f"prod-latest-{code}.txt") or ""
+        except convergence_release.ReadFailed:
+            text = ""
+        rows = [line.split() for line in text.splitlines()]
         recorded = next((r[1] for r in rows if len(r) > 1 and r[0] == self.run), "")
         return recorded or self.publish.github.created_at(self.run)
 

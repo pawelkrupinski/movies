@@ -268,7 +268,12 @@ jobs:
                   GH_REPO: ${{ github.repository }}
                   FIXTURE_RELEASE_TAG: convergence-fixtures
                   CODES: ${{ (inputs.takes-only == true || inputs.takes-only == 'true' || inputs.drift-only == true || inputs.drift-only == 'true') && inputs.takes-countries || 'pl,de,uk,es,us' }}
-              run: echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
+              run: |
+                  echo "pinned-pairs=$(.github/scripts/convergence-setup.sh pins "$CODES")" >> "$GITHUB_OUTPUT"
+                  # THE PIN MOVES (weekly, convergence_publish_pin.py): a takes shift right after one is read against it.
+                  { echo "Latest pin moves (time, country, old run, new run; all: release $FIXTURE_RELEASE_TAG, asset pin-moves.tsv):"
+                    gh release download "$FIXTURE_RELEASE_TAG" --pattern pin-moves.tsv --output - | tail -n 5 | sed 's/^/    /'
+                  } >> "$GITHUB_STEP_SUMMARY" || true
             # THE DRIFT DEBOUNCE AND THE ROTATION (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift
             # legs' cost"). When the rows run, each country's seed group (`drift-groups`): the one after its newest drift
             # row's, the same after a red, every group where none is read (drift_seeds.py next_group).

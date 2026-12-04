@@ -72,9 +72,10 @@ on:
                 description: >-
                     Also make this recording the HERMETIC PAIR every verdict leg and identity measure replays
                     (the landing bar) -- once its verify on main's code is green with no served-corpus finding, per
-                    country (Verify scrape recording's `pin` job; refused, the pair stays). Off by default and always
-                    off on the nightly cron: a complete recording is published under its run and marked prod-latest
-                    (`--recording prod-latest`, scripts/identity-repro) without moving the landing bar.
+                    country (Verify scrape recording's `pin` job; refused, the pair stays). Off by default; the nightly
+                    cron pins by itself only in the Monday-Warsaw recording (the weekly pin), every other night's is
+                    published under its run and marked prod-latest (`--recording prod-latest`, scripts/identity-repro)
+                    without moving the landing bar.
                 required: false
                 type: boolean
                 default: false
@@ -109,9 +110,11 @@ jobs:
             # Every scheduled run records the resolver's query set too (a schedule has no inputs, so it cannot read
             # the dispatch default): the gate is kept met, not met once.
             identity-lookups: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') || inputs.identity-lookups == true }}
-            # Off on the cron (a schedule has no inputs): nightlies become prod-latest, not the hermetic pair. Handed to
-            # the verify this run dispatches, which pins only what it proved; the legs never pin.
-            pin-hermetic: ${{ github.event_name == 'workflow_dispatch' && inputs.pin-hermetic == true }}
+            # THE WEEKLY PIN (the owner, 2026-12-04): a dispatch pins when it asks (the input); the nightly cron's run
+            # pins on Mondays Warsaw time only (`weekly`), every other night's becomes prod-latest, not the hermetic pair.
+            # Handed to the verify this run dispatches, which pins only what it proved -- a country it refuses keeps its
+            # pair, and `Identity CI staleness` says so once a pair is 10 days old; the legs never pin.
+            pin-hermetic: ${{ (github.event_name == 'workflow_dispatch' && inputs.pin-hermetic == true) || (github.event_name != 'workflow_dispatch' && steps.weekly.outputs.window == 'true') }}
             # The capture's legs on ci-runner's measurement slots (the owner, 2026-11-06: off main's critical path, so
             # off GitHub's 20); ubuntu-22.04 (mongod's kernel, MongoServerVersionParitySpec) while ci-runner is off.
             runner: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}
@@ -137,6 +140,13 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # Sunday 12:00 to Monday 12:00 UTC holds exactly one nightly slot (23:31 Sunday = Monday 00:31 Warsaw), even
+            # one the scheduler starts hours late. %u%H reads 712..723 and 100..111 there.
+            - name: Is this the weekly pin's recording?
+              id: weekly
+              run: |
+                  day_hour=$(date -u +%u%H)
+                  if [ "$day_hour" -ge 712 ] || [ "$day_hour" -lt 112 ]; then echo "window=true" >> "$GITHUB_OUTPUT"; else echo "window=false" >> "$GITHUB_OUTPUT"; fi
             - name: Which measure lane does a consumer row queue in?
               id: lane
               run: scripts/ci/measure-lane.sh consumer >> "$GITHUB_OUTPUT"

@@ -74,7 +74,7 @@ if verb == "delete-asset":
         os.remove(p)
     exit(0)
 if verb == "download":
-    if env.get("STUB_DOWNLOAD_FAILS"):
+    if env.get("STUB_DOWNLOAD_FAILS") or flag(rest, "--pattern") == env.get("STUB_DOWNLOAD_FAILS_FOR"):
         err("HTTP 502: Bad Gateway"); exit(1)
     p = os.path.join(release, flag(rest, "--pattern"))
     if not os.path.isfile(p):
@@ -187,9 +187,10 @@ class ConvergencePublishTest(cli_harness.ToolCase):
         self.assertIn("hermetic-pl.txt", uploads[archived + 1], "the corpus archived before the marker")
         kept = [f"enrichment-pl-{n}.tar.zst" for n in range(3, 8)] + ["enrichment-pl.tar.zst", "enrichment-uk-1.tar.zst"]
         kept += [f"fill-pl-{n}-900.tar.zst" for n in range(3, 8)] + ["fill-uk-1-900.tar.zst", "hermetic-pl.txt",
-                                                                       "prod-latest-pl.txt"]
+                                                                       "pin-moves.tsv", "prod-latest-pl.txt"]
         kept += [f"refetch-pl-{n}-900.tsv" for n in range(3, 8)] + [f"refused-pl-{n}-900-2-takes.tsv" for n in range(3, 8)]
         self.assertEqual(" ".join(sorted(kept)), self.assets())
+        self.assertRegex(self.read("release/pin-moves.tsv"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\tpl\tnone\t7\n$")
 
     def test_a_first_pin_with_no_fills_to_prune_passes(self) -> None:
         # record run 161, Spain: the prune's grep found nothing, which under pipefail failed the step after the pin
@@ -289,6 +290,27 @@ class ConvergencePublishTest(cli_harness.ToolCase):
         self.assertEqual(0, self.pin("900", "de", "success", diag), self.output)
         self.assertEqual("900 2026-11-14T23:31:00Z enrichment-de-900.tar.zst\n", self.read("release/hermetic-de.txt"),
                          "timed by the run's start when prod-latest names another recording")
+
+    def moves(self) -> list[str]:
+        """pin-moves.tsv without its times: `<code> <old> <new>` per line."""
+        return [" ".join(line.split("\t")[1:]) for line in self.read("release/pin-moves.tsv").splitlines()]
+
+    def test_every_country_that_moves_is_logged_with_the_run_it_left(self) -> None:
+        diag = self.guard_release()
+        self.assertEqual(0, self.pin("900", "pl,de", "success", diag), self.output)
+        self.assertEqual(["pl 573 900", "de 573 900"], self.moves())
+        self.assertEqual(0, self.pin("900", "pl", "success", diag), self.output)
+        self.assertEqual(["pl 573 900", "de 573 900"], self.moves(), "a pin at the run it already names is no move")
+
+    def test_a_refused_country_is_not_logged_and_an_unreadable_log_leaves_the_pin_standing(self) -> None:
+        diag = self.guard_release()
+        self.assertEqual(1, self.pin("900", "pl", "failure", diag))
+        self.assertFalse(os.path.exists(self.path("release/pin-moves.tsv")))
+        self.write("release/pin-moves.tsv", "old\n")
+        self.assertEqual(0, self.pin("900", "pl", "success", diag, STUB_DOWNLOAD_FAILS_FOR="pin-moves.tsv"), self.output)
+        self.assertEqual("900", self.first_word("hermetic-pl.txt"))
+        self.assertEqual("old\n", self.read("release/pin-moves.tsv"))
+        self.assertIn("is not logged", self.output)
 
     def test_an_unknown_command_is_refused(self) -> None:
         self.assertEqual(64, self.run_publish("publish", "pl"))

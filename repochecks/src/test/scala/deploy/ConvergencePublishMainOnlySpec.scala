@@ -68,7 +68,8 @@ class ConvergencePublishMainOnlySpec extends AnyFlatSpec with Matchers {
     leg should not include "pin-hermetic"
     val recorder = RepoFile.read(".github/workflows/record-scrape-fixtures.yml")
     // Decided in the recorder's plan job (WorkflowPlanSpec), handed to the verify it dispatches -- never to its legs.
-    recorder should include("pin-hermetic: ${{ github.event_name == 'workflow_dispatch' && inputs.pin-hermetic == true }}")
+    recorder should include("pin-hermetic: ${{ (github.event_name == 'workflow_dispatch' && inputs.pin-hermetic == true) || " +
+      "(github.event_name != 'workflow_dispatch' && steps.weekly.outputs.window == 'true') }}")
     RepoFile.block(recorder, "enrichment") should not include "pin-hermetic"
     RepoFile.step(recorder, "Dispatch the hermetic verify of this recording") should include("-f pin-hermetic=\"$PIN_HERMETIC\"")
     val verify = RepoFile.read(".github/workflows/verify-scrape-recording.yml")

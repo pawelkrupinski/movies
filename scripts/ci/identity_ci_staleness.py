@@ -17,7 +17,10 @@ The checks, each against `gh run list` and, for coverage, this checkout's histor
                     landed over CONVERGENCE_UNRUN_HOURS (3) ago and no convergence run that is queued, running or
                     decided (not cancelled) is at it or a descendant of it;
   takes-red, takes-unrun   the same two of `Identity takes`;
-  recording-stale   no `Record scrape fixtures` run on main has succeeded in RECORDING_STALE_HOURS (36).
+  recording-stale   no `Record scrape fixtures` run on main has succeeded in RECORDING_STALE_HOURS (36);
+  pin-stale         a country's hermetic pair (the release's `hermetic-<cc>.txt`) was last written over PIN_STALE_HOURS (240,
+                    10 days) ago: the weekly pin (record-scrape-fixtures.yml, Mondays' recording) was refused for it twice
+                    or did not run. The moves are logged in the release's `pin-moves.tsv` (convergence_publish_pin.py).
 
 A stale check is work OVERDUE, not a regression: it prints `::warning::`, writes `overdue=true` to $GITHUB_OUTPUT and
 exits 0 (the workflow's `report` job files the issue). Exit 1 only when the checker cannot judge (gh, git or the run
@@ -43,6 +46,7 @@ import tool_process  # noqa: E402
 
 RUN_FIELDS = "headSha,status,conclusion,createdAt,updatedAt,url"
 HOUR = 3600
+PINS_JQ = '.assets[] | select(.name | test("^hermetic-[a-z]+[.]txt$")) | [.name, .createdAt] | @tsv'
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,7 @@ class Limits:
     red_hours: float
     unrun_hours: float
     recording_hours: float
+    pin_hours: float
 
 
 Judge = Callable[[Sequence[Run], Limits], Tuple[str, str]]
@@ -212,6 +217,25 @@ class Staleness:
             return
         self.verdicts.judge(check, state, why)
 
+    def pins(self, tag: str) -> None:
+        """Each country's pin by the age of its marker; a marker the release lacks entirely is stale too."""
+        check = "pin-stale"
+        text = self.gh.read(["release", "view", tag, "--json", "assets", "--jq", PINS_JQ], timeout=60)
+        if text is None:
+            self.verdicts.unjudged(check, f"could not list release {tag}'s assets")
+            return
+        rows = [line.split("\t") for line in text.splitlines() if "\t" in line]
+        if not rows:
+            self.verdicts.judge(check, "stale", f"release {tag} holds no hermetic-<cc>.txt pin")
+        for name, created in rows:
+            try:
+                age = (self.limits.now - epoch(created)) // HOUR
+            except ValueError:
+                self.verdicts.unjudged(check, f"{name}'s time {created!r} is no timestamp")
+                continue
+            state = "stale" if age >= self.limits.pin_hours else "fresh"
+            self.verdicts.judge(check, state, f"{name} written {age}h ago (moves: release {tag}, asset pin-moves.tsv)")
+
     def unrun(self, label: str, workflow: str, text: Optional[str]) -> None:
         check, pipeline = f"{label}-unrun", self.pipeline
         if not pipeline.read:
@@ -244,7 +268,7 @@ def main(env: Mapping[str, str], out: TextIO) -> int:
     verdicts = Verdicts(tool_actions.Actions(env, out))
     limits = Limits(int(env.get("NOW") or datetime.datetime.now(datetime.timezone.utc).timestamp()),
                     float(env.get("CONVERGENCE_RED_HOURS", "6")), float(env.get("CONVERGENCE_UNRUN_HOURS", "3")),
-                    float(env.get("RECORDING_STALE_HOURS", "36")))
+                    float(env.get("RECORDING_STALE_HOURS", "36")), float(env.get("PIN_STALE_HOURS", "240")))
     git = tool_git.Git(runner, env, os.getcwd())
     paths = env.get("CONVERGENCE_PATHS_FILE") or os.path.join(os.path.dirname(HERE), "..", ".github", "convergence-paths.txt")
     check = Staleness(tool_github.GitHub(runner, env), git, verdicts, limits, Pipeline(git, paths))
@@ -253,6 +277,7 @@ def main(env: Mapping[str, str], out: TextIO) -> int:
     check.gating("convergence", env.get("CONVERGENCE_WORKFLOW", "identity-model-convergence.yml"))
     check.gating("takes", env.get("TAKES_WORKFLOW", "identity-takes.yml"))
     check.judged("recording-stale", recording, recording_text, recording_verdict)
+    check.pins(env.get("FIXTURE_RELEASE_TAG") or "convergence-fixtures")
     tool_actions.Actions(env, out).output("overdue", "true" if verdicts.stale else "false")
     return 1 if verdicts.broken else 0
 

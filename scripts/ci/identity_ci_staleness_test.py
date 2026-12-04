@@ -21,6 +21,7 @@ TOOL = cli_harness.tool_path("scripts/ci/identity_ci_staleness.py", "scripts/ci/
 NOW = 1792065600  # 2026-10-14T12:00:00Z
 GH = r"""
 [ -n "${STUB_GH_FAILS:-}" ] && exit 1
+[ "$1" = release ] && { [ -n "${STUB_PINS_FAIL:-}" ] && exit 1; cat "$STUB_RUNS/pins.tsv"; exit 0; }
 while [ $# -gt 0 ] && [ "$1" != --workflow ]; do shift; done
 cat "$STUB_RUNS/$2.json" 2>/dev/null || echo '[]'
 """
@@ -57,6 +58,12 @@ class IdentityCiStalenessTest(cli_harness.ToolCase):
         self.pipeline = self.commit("worker/src/main/A.scala", 4)
         self.docs = self.commit("docs/notes.md", 1)
         self.green_recording()
+        self.pins(0, 0, 0, 0, 0)
+
+    def pins(self, *hours_ago: int) -> None:
+        """The release's five markers (`gh release view --jq` rows), each written that many hours before NOW."""
+        rows = [f"hermetic-{cc}.txt\t{iso(at(h))}" for cc, h in zip(("pl", "de", "uk", "es", "us"), hours_ago)]
+        self.write("runs/pins.tsv", "\n".join(rows) + "\n")
 
     def commit(self, file: str, hours_ago: int) -> str:
         """A commit of `file` (a changed line) made that many hours before NOW: its sha."""
@@ -183,6 +190,18 @@ class IdentityCiStalenessTest(cli_harness.ToolCase):
     def test_recording_no_success_at_all_is_stale(self) -> None:
         self.runs(RECORDING, run_json(self.base, "completed", "failure", 2, 1))
         self.assertEqual("stale", self.verdicts("recording-stale"))
+
+    def test_pin_a_week_old_pair_is_fresh_and_one_over_ten_days_is_stale_naming_its_country(self) -> None:
+        self.pins(7 * 24, 7 * 24, 9 * 24, 0, 0)
+        self.assertEqual("ok ok ok ok ok", self.verdicts("pin-stale"))
+        self.pins(7 * 24, 11 * 24, 9 * 24, 0, 0)
+        self.assertEqual("ok stale ok ok ok", self.verdicts("pin-stale"))
+        self.assertIn("hermetic-de.txt written 264h ago", self.run_tool(env=self.tool_env(), cwd=self.repo_dir).stdout)
+
+    def test_pin_a_release_with_no_marker_or_one_that_cannot_be_read_is_stale(self) -> None:
+        self.write("runs/pins.tsv", "")
+        self.assertEqual("stale", self.verdicts("pin-stale"))
+        self.assertEqual(1, self.exit_code(STUB_PINS_FAIL="fail"), "an unreadable release is the checker failing")
 
     def test_all_fresh_exits_zero_with_nothing_overdue(self) -> None:
         self.runs(CONVERGENCE, run_json(self.docs, "completed", "success", 1, 0))

@@ -261,6 +261,15 @@ resolve --, base JVM 34 s, head 25 s); a `.` change reaching no take 1 s (was 79
 worktree 42 s (seeded compile 12 s, was 66-72 s unseeded), its rerun 14 s. The stage settle was
 254 s on ES until the mirror's family answers were read in one batch (now 5-24 s a country).
 
+## The pinned pair moves weekly
+
+Every gate leg and `identity-measure` replays the pinned recording (`hermetic-<cc>.txt` on the `convergence-fixtures` release).
+It moves by itself each Monday (the Sunday-night nightly recording sets `pin-hermetic`; its verify pins each country it
+proves, a refused country keeps its pair), and on a manual `gh workflow run record-scrape-fixtures.yml -f pin-hermetic=true`.
+**Takes, expected-takes or drift baselines shifting right after a move are the data moving, not the code:** read
+`gh release download convergence-fixtures --pattern pin-moves.tsv -O -` (time, country, old run, new run; the last five are
+on the Identity takes run's summary) before blaming a commit. A pair over 10 days old files the `pin-stale` overdue issue.
+
 ## poster-eval
 
 `scripts/poster-eval` measures the venue-poster vote and veto (`PosterEvidence`) on prod's REAL candidate sets: every

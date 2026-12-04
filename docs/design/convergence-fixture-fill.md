@@ -162,5 +162,14 @@ of them held every production landing. Now each phase owns one question:
   diagnostics show no served-corpus finding -- standing ones included, since the gate's strict legs would fail every
   push on them (`convergence-publish.sh verified-pin`). The takes and takes-drift rows judge base against head over one
   pair, so a pair alone moves none of them; no extra run: the verify is the measurement. The capture's legs never pin.
+- **The pin moves weekly by itself (the owner, 2026-12-04).** The nightly recording whose start falls in Sunday 12:00 to
+  Monday 12:00 UTC (the 23:31 Sunday slot, Monday 00:31 Warsaw; `weekly` in `record-scrape-fixtures.yml`'s plan job) sets
+  `pin-hermetic` itself, so its verify's `pin` job moves every country it proves; a country it refuses keeps its pair and the
+  next Monday tries again. A manual `-f pin-hermetic=true` dispatch still moves it at once. **Each move is logged**: one
+  line per country, `time, country, old run, new run`, appended to `pin-moves.tsv` on the `convergence-fixtures` release
+  (`convergence_publish_pin.py`), and the last five are on the Identity takes run's summary; a takes or drift-baseline shift
+  right after a move is the data moving, read against that log first. **A pair older than 10 days alerts**:
+  `Identity CI staleness`' `pin-stale` check (scripts/ci/identity_ci_staleness.py, `PIN_STALE_HOURS`) files the overdue
+  issue when any `hermetic-<cc>.txt` was written over 240 hours ago.
 - **Left in the capture:** the UK's record-mode order row (a gap-filled replay with no capture purpose, now
   non-failing) — verify runs the UK's order passes hermetically, so it can go.
