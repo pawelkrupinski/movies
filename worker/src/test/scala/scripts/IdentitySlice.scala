@@ -195,6 +195,10 @@ object IdentitySlice {
     // the lookups a newer ref added, which no wrapper here overrides (an overview's words): the recording's, as the
     // capture's fill read them
     lazy val lookups: IdentityLookups = OlderRefs.passing(classOf[IdentityLookups], asking, recorded, OlderRefs.NewerLookups)
+    /** [[asking]] as a slice's decisions read it: the recording and prod's filed answers are all the world a replay has,
+     *  so a question neither answers is GIVEN UP ON ([[OlderRefs.givenUp]]), decided without, never waited on (R1). */
+    lazy val settling = new Asking(filedLookups.getOrElse(recorded), OlderRefs.givenUp)
+    lazy val settled: IdentityLookups = OlderRefs.passing(classOf[IdentityLookups], settling, recorded, OlderRefs.NewerLookups)
     /** The filed IMDb finds read ([[filedFind]]): a drift slice keeps them as it keeps every other filed answer it read. */
     val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
     /** Prod's filed find of `imdb`, read noted. */
@@ -208,11 +212,13 @@ object IdentitySlice {
       new MetacriticFamily(new services.enrichment.MetacriticClient(fetch))).filter(s => families.contains(s.family)).map(s => s.family -> s).toMap
   }
 
-  /** `inner`, every question it leaves unanswered noted as a trace renders it (`imdb "When Pigs Fly"`, `tmdb 149933`).
-   *  Overrides only what every ref this file is dropped into has (no `released`, no `prefetchAnswered`). */
-  final class Asking(inner: IdentityLookups) extends IdentityLookups {
+  /** `inner`, every question it leaves unanswered noted as a trace renders it (`imdb "When Pigs Fly"`, `tmdb 149933`) and
+   *  read as `unanswered` (`Unknown`, or given up on: [[Reads.settling]]). Overrides only what every ref this file is
+   *  dropped into has (no `released`, no `prefetchAnswered`). */
+  final class Asking(inner: IdentityLookups, unansweredAs: Answer[Nothing] = Answer.Unknown) extends IdentityLookups {
     val unanswered: java.util.Set[String] = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
-    private def noted[A](answer: Answer[A], question: => String): Answer[A] = { if (answer == Answer.Unknown) unanswered.add(question); answer }
+    private def noted[A](answer: Answer[A], question: => String): Answer[A] =
+      if (answer == Answer.Unknown) { unanswered.add(question); unansweredAs } else answer
     override def hasDetail(listing: Listing): Boolean = inner.hasDetail(listing)
     override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(inner.detail(listing), s"page ${listing.page.getOrElse(listing.key.venue)}")
@@ -253,13 +259,13 @@ object IdentitySlice {
                            changed: Set[String] => Resolution = _ => Resolution(Nil, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty))
 
   def decide(core: Seq[Listing], context: Seq[Listing], reads: Reads, label: String): Decided =
-    agree(IdentitySlicing.resolve(core, context, reads.lookups, reads.normalizer, OlderRefs.resolveInputs(reads.prod.pins)), core, reads, label)
+    agree(IdentitySlicing.resolve(core, context, reads.settled, reads.normalizer, OlderRefs.resolveInputs(reads.prod.pins)), core, reads, label)
 
   /** The slice's listings handed to the INCREMENTAL model in a shuffled order, a few batches at a time — as scrapes reach
    *  the worker's model — and its decisions on the core: what P1 says equals [[IdentitySlicing.resolve]]'s. */
   def incrementally(core: Seq[Listing], context: Seq[Listing], reads: Reads, seed: Long): Seq[ResolverDecision] = {
     val (calibration, pins, decorations) = OlderRefs.resolveInputs(reads.prod.pins)
-    val model = new IncrementalResolver(reads.lookups, reads.normalizer, calibration, pins, decorations)
+    val model = new IncrementalResolver(reads.settled, reads.normalizer, calibration, pins, decorations)
     // the one replay world's order: each listing placed by the seed and its own key, so one more or fewer moves none other
     val all   = tools.ReplayOrder.of(core ++ context, seed)(l => models.ListingKey.serialised(l.key))
     all.grouped(math.max(1, all.size / 3 + 1)).foreach(model.batch(_, Nil, AnswersChanged.Empty))
@@ -276,16 +282,19 @@ object IdentitySlice {
       id => reads.tmdb.posters(id, also = Seq("en")), reads.country.language.getLanguage)
     val catalogue = new CatalogueFill(store, reads.clock, reads.fetch)
     val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
-    // the recording's find first; one it does not hold, prod's filed one where there is
+    // the recording's find first; one it does not hold, prod's filed one where there is; else given up on
     def tmdbOf(imdb: String): Answer[Option[Int]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
-      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[Int]]](Answer.Unknown) { found => findsRead.put(imdb, found); Answer.Known(found) }
+      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[Int]]](OlderRefs.givenUp) { found => findsRead.put(imdb, found); Answer.Known(found) }
       case known          => known
     }
-    val periodic = OlderRefs.agreementStage(reads.families.map(f => f -> store.answers(f)).toMap, reads.lookups, reads.normalizer, IdentityCalibration.resolver,
+    val periodic = OlderRefs.agreementStage(reads.families.map(f => f -> store.answers(f)).toMap, reads.settled, reads.normalizer, IdentityCalibration.resolver,
       tmdbOf = tmdbOf, stored = storedOf(reads.prod), clock = reads.clock,
-      posters = posters, tmdb = Some(reads.lookups), identities = OlderRefs.call(OlderRefs.projectionWiring, "identities", reads.country.code).get,
+      posters = posters, tmdb = Some(reads.settled), identities = OlderRefs.call(OlderRefs.projectionWiring, "identities", reads.country.code).get,
       catalogue = catalogue.answers, listedOn = OlderRefs.call(OlderRefs.projectionWiring, "listedOn", reads.country.code).get,
-      correctionPostersAtOnce = Int.MaxValue, correctionsPerApply = Int.MaxValue)
+      correctionPostersAtOnce = Int.MaxValue, correctionsPerApply = Int.MaxValue,
+      // the recording and prod's filed answers are the replay's whole world, and the rounds below file every answer it
+      // holds, each filing reading its takes again: so no question is waited on, each counts as attempted (R1)
+      attempted = _ => true)
     val byKey      = core.map(l => l.key -> l).toMap
     val resolution = UnmatchedClusters.resolutionOf(model)
     // a periodic projection: every listing read, nothing to build on
@@ -944,7 +953,7 @@ object IdentitySlice {
       val context   = selection.context.flatMap(ours.get).toSeq.sortBy(_.sortKey)
       val reads     = readsOf(opened, opened.fetch, opened.gaps, recording.recordedAt, Some(filed), prod)
       val decided   = decide(core, context, reads, s"faithfulness $i")
-      val asked     = reads.asking.unanswered.asScala.toSeq
+      val asked     = reads.settling.unanswered.asScala.toSeq
       val mine      = decided.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
       val theirs    = legOf.get(key).map(filmOf).getOrElse("missing")
       val same      = mine == theirs

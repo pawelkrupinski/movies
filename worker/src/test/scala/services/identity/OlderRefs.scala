@@ -133,27 +133,40 @@ object OlderRefs {
   /** An agreement stage over these sources, every other role at its default: through the specs' builder
    *  (`agreement.AgreementStageFixture`, testkit) where the ref has it (2026-11-20, when the stage came to take its
    *  pipeline whole), else the stage's own constructor, which took them itself. Both take them at the same positions (the
-   *  builder keeps the constructor's order), so each is called by position, every argument not given its own default. */
+   *  builder keeps the constructor's order), so each is called by position, every argument not given its own default.
+   *  `attempted`: has a question been asked (a ref whose stage takes no such function keeps its own default). */
   def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: String => Answer[Option[Int]], stored: AnyRef,
                      clock: AnyRef, posters: AnyRef, tmdb: AnyRef, identities: AnyRef, catalogue: AnyRef, listedOn: AnyRef,
-                     correctionPostersAtOnce: Int, correctionsPerApply: Int): agreement.AgreementStage = {
+                     correctionPostersAtOnce: Int, correctionsPerApply: Int, attempted: Any => Boolean): agreement.AgreementStage = {
     val passed = Map(0 -> families, 1 -> venuePages, 2 -> normalizer, 3 -> calibration, 4 -> tmdbOf, 5 -> stored, 8 -> clock,
       10 -> posters, 11 -> tmdb, 12 -> identities, 14 -> catalogue, 15 -> listedOn,
       16 -> Int.box(correctionPostersAtOnce), 17 -> Int.box(correctionsPerApply))
     def module(name: String): Option[AnyRef] = scala.util.Try(Class.forName(name).getField("MODULE$").get(null)).toOption
-    def arguments(count: Int, owner: AnyRef, defaultGetter: String): Array[AnyRef] = Array.tabulate(count) { i =>
-      passed.getOrElse(i, owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
+    // `attempted` is the parameter right after `askNow` in every ref that takes it (since 2026-10-24: 19th, then 20th), so
+    // it is placed by askNow's type, not by a number; a ref without askNow keeps its own default
+    def arguments(types: Array[Class[?]], owner: AnyRef, defaultGetter: String): Array[AnyRef] = {
+      val attemptedAt = types.indexWhere(_.getName.endsWith("AgreementStage$AskNow")) match { case -1 => -1; case askNow => askNow + 1 }
+      Array.tabulate(types.length) { i =>
+        (if (i == attemptedAt) Some(attempted) else passed.get(i)).getOrElse(owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
+      }
     }
     module("services.identity.agreement.AgreementStageFixture$") match {
       case Some(builder) =>
         val build = builder.getClass.getMethods.filter(_.getName == "apply").maxBy(_.getParameterCount)
-        build.invoke(builder, arguments(build.getParameterCount, builder, "apply$default$")*).asInstanceOf[agreement.AgreementStage]
+        build.invoke(builder, arguments(build.getParameterTypes, builder, "apply$default$")*).asInstanceOf[agreement.AgreementStage]
       case None =>
         val construct = classOf[agreement.AgreementStage].getConstructors.maxBy(_.getParameterCount)
-        construct.newInstance(arguments(construct.getParameterCount, module("services.identity.agreement.AgreementStage$").get,
+        construct.newInstance(arguments(construct.getParameterTypes, module("services.identity.agreement.AgreementStage$").get,
           "$lessinit$greater$default$")*).asInstanceOf[agreement.AgreementStage]
     }
   }
+
+  /** What a replay reads for a question its world -- the recording, and prod's filed answers -- holds no answer to: GIVEN
+   *  UP ON, `Answer.Failed` (fix 4b), as the worker's question memory settles one past its tries. The recording is all the
+   *  world a replay has, so its first try is its last (R1, the owner, 2026-12-04: every wait ends). Read by name because
+   *  the old refs this file compiles into predate `Answer.Failed`; there it is `Unknown`, as those refs read a miss. */
+  def givenUp[A]: Answer[A] =
+    scala.util.Try(Answer.getClass.getField("Failed").get(null)).getOrElse(Answer.Unknown).asInstanceOf[Answer[A]]
 
   /** The lookups added after the oldest ref a tool runs under, which its wrappers pass to their source ([[passing]]). */
   val NewerLookups: Set[String] = Set("overview", "numbersFilmsByTmdbId")

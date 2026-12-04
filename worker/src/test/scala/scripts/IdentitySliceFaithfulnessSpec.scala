@@ -4,7 +4,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity._
 import services.identity.measures.DecisionTrace
-import services.identity.vocabulary.{Answer, CandidateQuery}
+import services.identity.vocabulary.{Answer, CandidateQuery, Question}
+import services.lookupfill.{LiveAsks, StoredFirstLookups}
+import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 
 /** identity-slice --faithfulness: why this code's model decides a captured listing otherwise — the questions it left
  *  unanswered, and whether the capture could have held them ([[IdentitySlice.modelMovedWhy]], [[IdentitySlice.Asking]]). */
@@ -24,6 +26,20 @@ class IdentitySliceFaithfulnessSpec extends AnyFlatSpec with Matchers {
     asking.film(149933) shouldBe Answer.Unknown
     asking.unanswered.toArray.toSeq.map(_.toString).sorted shouldBe
       Seq(DecisionTrace.renderQuery(CandidateQuery.Imdb("When Pigs Fly")), "tmdb 149933").sorted
+  }
+
+  "A slice's decisions" should "read a question their recording does not answer as the worker reads one given up on" in {
+    // the recording is all the world a replay has: its first try is its last, as the worker's memory past its give-up count
+    val pigs   = CandidateQuery.Imdb("When Pigs Fly")
+    val memory = new QuestionMemory(new InMemoryTmdbDocuments, "de-DE")
+    val at     = java.time.Instant.parse("2026-12-04T12:00:00Z")
+    (1 to QuestionPolicies.giveUpFailures(Question.Candidate(pigs).kind)).foreach(_ => memory.failed(Seq(Question.Candidate(pigs)), at))
+    val worker = new StoredFirstLookups(recording, recording, java.time.Clock.fixed(at, java.time.ZoneOffset.UTC), LiveAsks.remembered(memory))
+    val slice  = new IdentitySlice.Asking(recording, OlderRefs.givenUp)
+    slice.candidates(pigs) shouldBe Answer.Failed
+    slice.candidates(pigs) shouldBe worker.candidates(pigs)
+    slice.candidates(CandidateQuery.Title("Heat")) shouldBe Answer.Known(Nil)
+    slice.unanswered.toArray.toSeq shouldBe Seq(DecisionTrace.renderQuery(pigs))
   }
 
   "A model that moved" should "be the CODE's move when every question was answered" in {
