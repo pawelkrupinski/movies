@@ -1,5 +1,6 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.{BeforeAndAfterAll, Suite}
 import tools.FixtureTestWiring
 
@@ -83,15 +84,14 @@ object SharedFixtureBoot {
 
 /** A suite reading the shared fixture boot: acquired on first use, released after the suite's last test. */
 trait ReadsSharedFixtureBoot extends BeforeAndAfterAll { this: Suite =>
-  @volatile private var held = false
-
+  private val held = new AtomicBoolean(false)
   protected lazy val sharedFixtureBoot: FixtureTestWiring = {
     val wiring = SharedFixtureBoot.acquire()
-    held = true
+    held.set(true)
     wiring
   }
 
   override protected def afterAll(): Unit =
-    try if (held) { held = false; SharedFixtureBoot.release() }
+    try if (held.get) { held.set(false); SharedFixtureBoot.release() }
     finally super.afterAll()
 }

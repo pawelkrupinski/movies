@@ -1,5 +1,7 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import models.StoredMovieRecord
 
 import controllers.FilmSchedule
@@ -55,15 +57,16 @@ final case class ReplayCorpus(
  */
 final class CorpusComparison {
 
+  // A lock, not an atomic: the invariant is "at most one pass's corpus beside the baseline in heap", i.e. materialise + diff run
+  // one at a time -- a compute-bound section no atomic or queue expresses more simply.
   private val lock = new ReentrantLock()
-  @volatile private var baseline: Option[(Int, ReplayCorpus)] = None
+  private val baseline = new AtomicReference[Option[(Int, ReplayCorpus)]](None)
   private val found = mutable.ListBuffer.empty[String]
-  @volatile private var submitted = 0
-
+  private val submitted = new AtomicInteger(0)
   /** How many passes were folded in. No divergence between fewer passes than were replayed is no claim about the
    *  missing ones: the caller holds this to the number it started, so the comparison cannot pass on passes that never
    *  arrived. */
-  def folded: Int = submitted
+  def folded: Int = submitted.get
 
   /** Materialise pass `pass`'s corpus and fold it into the comparison. The first
    *  caller in becomes the baseline and is retained; every later one is compared
@@ -77,9 +80,9 @@ final class CorpusComparison {
     lock.lock()
     try {
       val corpus = materialise()
-      submitted += 1
-      baseline match {
-        case None                   => baseline = Some(pass -> corpus)
+      submitted.addAndGet(1)
+      baseline.get match {
+        case None                   => baseline.set(Some(pass -> corpus))
         case Some((base, baseCorpus)) => found ++= diff(base, baseCorpus, pass, corpus)
       }
     } finally lock.unlock()
@@ -88,7 +91,7 @@ final class CorpusComparison {
   /** The corpus every other pass was compared against — the caller's handle for
    *  what the run actually produced (that it is non-empty, and how big it is). */
   def reference: ReplayCorpus =
-    baseline.map(_._2).getOrElse(throw new IllegalStateException("no replay pass was submitted"))
+    baseline.get.map(_._2).getOrElse(throw new IllegalStateException("no replay pass was submitted"))
 
   /** One entry per axis per diverging pass, ready to go straight into a clue. */
   def divergences: List[String] = {

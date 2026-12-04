@@ -1,5 +1,6 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicReference
 import models.StoredMovieRecord
 
 import services.titles.TitleNormalizer
@@ -107,12 +108,11 @@ abstract class CountryConvergenceBehaviour(
    *  set once the corpus is read. Every failure carries its verdict, so a red leg says up
    *  front whether the DATA moved under it (run 35948292875's UK leg went red on new data
    *  and was bisected through commits first). */
-  @volatile private var corpusProvenance: Option[Alongside.Started[CorpusProvenance]] = None
-
+  private val corpusProvenance = new AtomicReference[Option[Alongside.Started[CorpusProvenance]]](None)
   override def withFixture(test: NoArgTest): Outcome =
     super.withFixture(test) match {
       case Failed(e: TestFailedException) =>
-        corpusProvenance.flatMap(p => Try(p.join()).toOption)
+        corpusProvenance.get.flatMap(p => Try(p.join()).toOption)
           .fold(Failed(e))(p => Failed(e.modifyMessage(_.map(m => s"$m\n${p.verdict}"))))
       case other => other
     }
@@ -132,13 +132,13 @@ abstract class CountryConvergenceBehaviour(
    *  parses the green leg's whole corpus, ~7 s of the US recording's critical path before its first
    *  scrape (run 37111868620), for a verdict nothing reads until the boot is done or a claim fails. */
   private def readCorpusProvenance(rows: Seq[models.ArchivedScrape]): Unit =
-    corpusProvenance = Some(Alongside.start(s"corpus-provenance-$corpusKey")(CorpusProvenance.of(corpusKey, rows, harness)))
+    corpusProvenance.set(Some(Alongside.start(s"corpus-provenance-$corpusKey")(CorpusProvenance.of(corpusKey, rows, harness))))
 
   /** Reported ONCE, by whichever of the shared boot and the order-independence replays gets there first. */
   private val provenanceReported = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   private def reportCorpusProvenance(): Unit =
-    corpusProvenance.filter(_ => provenanceReported.compareAndSet(false, true)).map(_.join()).foreach { provenance =>
+    corpusProvenance.get.filter(_ => provenanceReported.compareAndSet(false, true)).map(_.join()).foreach { provenance =>
       info(s"${country.displayName}: ${provenance.verdict}")
       harness.stepSummaryFile.foreach { summary =>
         Try(java.nio.file.Files.writeString(summary.value,
@@ -155,7 +155,7 @@ abstract class CountryConvergenceBehaviour(
   override def afterAll(): Unit = {
     // Replays still running — their test timed out, or never ran — still name gaps and write their databases: waited
     // for, bounded, before the list is written and the databases closed under them.
-    OrderReplays.settle(orderReplays, replayGuard + 5.minutes)
+    OrderReplays.settle(orderReplays.get, replayGuard + 5.minutes)
     // What the next leg's `fill` row fetches (country-convergence-leg.yml), beside the tree.
     missingFixtures.foreach(_.writeRefetches(MissingFixtures.refetchListBeside(java.nio.file.Paths.get(fixtureRoot.of(fixtureDirectory)))))
     missingFixtures.filterNot(_.isEmpty).foreach { m =>
@@ -1157,8 +1157,7 @@ abstract class CountryConvergenceBehaviour(
 
   /** The order replays, once started. */
   private val orderStart = new tools.concurrent.SerialRunner
-  @volatile private var orderReplays: Option[Alongside.Started[CorpusComparison]] = None
-
+  private val orderReplays = new AtomicReference[Option[Alongside.Started[CorpusComparison]]](None)
   /**
    * The order-independence replays BESIDE the boot rather than after it.
    *
@@ -1182,7 +1181,7 @@ abstract class CountryConvergenceBehaviour(
   private def orderTestName: String = s"the ${country.displayName} corpus should $OrderTest"
 
   private def startOrderReplays(): Alongside.Started[CorpusComparison] = orderStart.run {
-    orderReplays.getOrElse {
+    orderReplays.get.getOrElse {
       val started = harness.orderPassIn.fold(replayOrderPasses()) { in =>
         // The comparison job: the passes were replayed in rows of their own; fold their corpora in, in pass order.
         Alongside.start(s"order-compare-${country.code}") {
@@ -1192,7 +1191,7 @@ abstract class CountryConvergenceBehaviour(
           comparison
         }
       }
-      orderReplays = Some(started)
+      orderReplays.set(Some(started))
       started
     }
   }
