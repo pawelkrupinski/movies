@@ -251,4 +251,14 @@ class SavoyBoxOfficeSpec extends AnyFlatSpec with Matchers with OptionValues {
     malton should have size 13
     all(malton.flatMap(_.showtimes).map(_.bookingUrl.value)) should include("TcsPerformance_")
   }
+
+  // A trimmed 2026-12-04 capture of Forum Hexham's WhatsOn (four of its 47 events, the Events literal only): the
+  // venue fills in each film's `Genre`, which the other captured venues leave empty.
+  it should "read the genres a venue fills in, whichever way it separates them" in {
+    val hexham = new SavoyClient(new FakeHttpFetch("savoy"), "https://forumhexham.com/ForumHexham.dll/", UkRoster("ForumCinemaHexham"),
+      LocalDate.of(2026, 12, 4)).fetch().map(cm => cm.movie.title -> cm.movie.genres).toMap
+    hexham("Spider-Man: 'BRAND NEW' Brand New Day") shouldBe Seq("Action", "Adventure")
+    hexham("Arthur Christmas (15th Anniversary)") shouldBe Seq("Animation", "Comedy")
+    hexham("A Talent for Murder") shouldBe Seq("Thriller")
+  }
 }

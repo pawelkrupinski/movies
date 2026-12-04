@@ -170,7 +170,8 @@ object SavoyClient {
           title          = title,
           runtimeMinutes = (event \ "RunningTime").asOpt[Int].filter(_ > 0),
           releaseYear    = text("Year").flatMap(ScraperParse.yearIn).orElse(credits.year),
-          countries      = credits.countries
+          countries      = credits.countries,
+          genres         = text("Genre").toSeq.flatMap(ScraperParse.listItems)   // "Action / Adventure", "Animation, Comedy": a venue that fills it in (Forum Hexham)
         ),
         cinema      = cinema,
         posterUrl   = text("ImageURL"),
