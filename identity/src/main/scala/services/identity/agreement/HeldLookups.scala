@@ -10,7 +10,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailF
  *  ([[Dependency.digest]]): a decision's view, made for it alone, each of its resolver's candidate rounds -- the
  *  pages' presence, the pages, the searches, the records -- held whole before it is asked ([[HeldRoundLookups]]), so a
  *  round not held yet is read in one, as a family's resolve's are ([[FamilyLookups]]). */
-private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Via, receipt: mutable.Map[Dependency, Long])
+private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Via, receipt: Option[mutable.Map[Dependency, Long]])
     extends HeldRoundLookups[HeldAnswers.Key[?]](held.hold) {
   import HeldLookups.*
 
@@ -20,7 +20,7 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
   def unknown: Boolean = gap
   private def noted[A](key: NotedKey[A]): Answer[A] = {
     val answer = held(key)
-    key.dependency.foreach(receipt(_) = Dependency.digest(answer))
+    for (dependency <- key.dependency; noted <- receipt) noted(dependency) = Dependency.digest(answer)
     answer
   }
   private def gapNoted[A](key: NotedKey[A]): Answer[A] = {
@@ -130,7 +130,7 @@ private[agreement] object HeldLookups {
    *  evidence nodes a fill weighs, [[VerdictSource.nodes]]; a cluster's candidates, [[ClusterCandidates.read]]). */
   def knownIn[A](held: HeldAnswers)(read: IdentityLookups => A): Noted[Option[A]] = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
+    val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, Some(receipt))
     val value   = read(tmdb)
     Noted(Option.unless(tmdb.unknown)(value), reads = receipt.toMap)
   }

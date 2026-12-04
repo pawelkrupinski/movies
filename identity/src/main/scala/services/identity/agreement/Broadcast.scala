@@ -24,6 +24,10 @@ object Broadcast {
   /** A record the cluster's screenings take, and why. */
   final case class Taken(film: Int, line: String)
 
+  /** Does [[take]] read what each of `listings` bills (each `measured`): every listing's days read, none
+   *  [[ScreeningDays.Unknown]]? */
+  def readsBilling(listings: Seq[Listing]): Boolean = !listings.exists(_.screenings.isUnknown)
+
   /** Whether one of `listings` states a day it screens on: a cluster stating none names no broadcast ([[take]]). */
   def onScreeningDays(listings: Seq[Listing]): Boolean = listings.exists(!_.screenings.isEmpty)
 
@@ -45,7 +49,7 @@ object Broadcast {
   def take(listings: Seq[Listing], measured: Listing => MeasuredListing, records: Seq[(Int, Film)],
            productions: () => Answer[Seq[Film]] = () => Answer.Known(Nil))(
       undated: Int => Boolean = _ => false): Either[Seq[Int], Option[Taken]] =
-    if (listings.exists(_.screenings.isUnknown)) Left(Nil)
+    if (!readsBilling(listings)) Left(Nil)
     else billed(listings, measured).fold[Either[Seq[Int], Option[Taken]]](Right(None)) { (days, billing) =>
       credited(billing, records, productions).failedAs(Nil) match {
         case Answer.Unknown | Answer.Failed => Left(Nil) // failedAs leaves no Failed

@@ -17,9 +17,12 @@ private[agreement] final class CatalogueTake(hasTmdb: Boolean) {
    *  titles' picks ([[titlePicks]]). */
   def catalogued(decision: ResolverDecision, listings: Seq[Listing], families: Set[VoterFamily], held: HeldAnswers,
                  asked: mutable.Set[Question]): Option[ResolverDecision] = {
-    held.hold(listings.map(HasPage(Dependency.Via.Venues, _)))
-    held.hold(listings.filter(listing => held(HasPage(Dependency.Via.Venues, listing))).map(Page(Dependency.Via.Venues, _)))
-    val stated = listings.map(listing => AgreementEvidence.statedBy(listing, held(HasPage(Dependency.Via.Venues, listing)), held(Page(Dependency.Via.Venues, listing))))
+    // the venue pages the listings state, read only where a catalogue id is named ([[Catalogue.take]]'s `statedOf`)
+    def stated: Seq[Listing] = {
+      held.hold(listings.map(HasPage(Dependency.Via.Venues, _)))
+      held.hold(listings.filter(listing => held(HasPage(Dependency.Via.Venues, listing))).map(Page(Dependency.Via.Venues, _)))
+      listings.map(listing => AgreementEvidence.statedBy(listing, held(HasPage(Dependency.Via.Venues, listing)), held(Page(Dependency.Via.Venues, listing))))
+    }
     Catalogue.take(listings, stated, new CatalogueKeys.Held(held), families, () => titlePicks(held, listings), asked,
       question => held(HeldAnswers.Attempted(question))).answered.flatten.map(taken(decision, _))
   }

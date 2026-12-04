@@ -91,7 +91,8 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     val model = ModelResolution.of(ResolverDecision(Seq(lalka.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)())
     stage.apply(model, Map(lalka.key -> lalka).get, version = 1)
     // read by the cluster's digest, by each family's resolve (two), by the verdict ONCE -- the page as stated, the fill's
-    // measure of the listing and the venue's names one read (six reads in all before: each part its own) -- and by the take
-    pageReads shouldBe 5
+    // measure of the listing and the venue's names one read (six reads in all before: each part its own) -- and not by the
+    // take: its catalogue reads the page as stated only where a catalogue id is named (stage 4b step 11), and none is
+    pageReads shouldBe 4
   }
 }

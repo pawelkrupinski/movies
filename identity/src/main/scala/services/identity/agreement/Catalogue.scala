@@ -56,9 +56,12 @@ object Catalogue {
       case Answer.Failed       => asked += question; None
     }
     // the ids each listing carries, then those its venue's page links (marked: the explanation says where it came from)
-    val ids: Seq[(CatalogueId, Boolean)] = (listings.flatMap(_.catalogueIds).map(_ -> false) ++ listings.flatMap(_.page).distinct.flatMap { page =>
+    val pages = listings.flatMap(_.page).distinct
+    held.holdLinked(pages)
+    val ids: Seq[(CatalogueId, Boolean)] = (listings.flatMap(_.catalogueIds).map(_ -> false) ++ pages.flatMap { page =>
       known(held.linked(page), Question.Catalogue(CatalogueQuestion.Page(page))).getOrElse(Nil).map(_ -> true)
     }).filter { case (id, _) => CatalogueSources.mappable(id) }.distinctBy(_._1)
+    held.holdMapped(ids.map(_._1).filter(_.source != CatalogueSources.Imdb))
     val hits: Seq[(CatalogueId, Boolean, CatalogueHit)] = ids.flatMap { case (id, linked) =>
       if (id.source == CatalogueSources.Imdb) Seq((id, linked, CatalogueHit(None, None, Some(id.id), "TMDB's find")))
       else known(held.mapped(id), Question.Catalogue(CatalogueQuestion.Id(id))).getOrElse(Nil).map(hit => (id, linked, hit))
@@ -77,13 +80,15 @@ object Catalogue {
     }
 
   /** What the cluster's catalogue ids name, to take: `Known(None)` for no take, `Unknown` while a question is open — each
-   *  one noted in `asked`: a catalogue question, a family's record, TMDB's find of an IMDb id. `stated`: the listings with what their venue's own pages state — the year and director a record must
+   *  one noted in `asked`: a catalogue question, a family's record, TMDB's find of an IMDb id. `statedOf`: the listings with what their venue's own pages state — the year and director a record must
    *  not contradict (PL Kinoteka's "Czarne zombie" page credits Bedward's 2026 film, and links Corman's 1963 one).
    *  `titlePicks`: the films the listings' own titles pick, each search's most popular hit ([[AgreementStage]]), read
    *  only for a feed's id ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. Over the
    *  catalogue's, the `families`' and TMDB's finds' answers `held`, read before it decides ([[CatalogueKeys.decidedOver]]). */
-  def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[Int],
-           asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
+  def take(listings: Seq[Listing], statedOf: => Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[Int],
+           asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] = {
+    // read only where a catalogue id is named: a cluster of none states no page's facts to read
+    lazy val stated = statedOf
     // a feed's ids alone, and nothing that could corroborate the film they name: no question worth asking
     if (uncorroborable(listings, stated, titlePicks)) Answer.Known(None)
     else namedIn(listings, held, asked, attempted).flatMap {
@@ -99,6 +104,7 @@ object Catalogue {
           case Some(facts) => takenOn(film, facts, listings, stated, held.found, titlePicks, asked, attempted)
         })
     }
+  }
 
   /** What the catalogue's `film` takes on the record whose `facts` the listings do not contradict: its TMDB film, else the
    *  record it stands on. */
@@ -131,7 +137,7 @@ object Catalogue {
 
   /** Could nothing corroborate what the listings' ids name ([[corroborated]]): every id they carry a feed's, no venue page
    *  to link another, no listing whose venue states a year, and no title search picking a film? */
-  private def uncorroborable(listings: Seq[Listing], stated: Seq[Listing], titlePicks: () => Set[Int]): Boolean = {
+  private def uncorroborable(listings: Seq[Listing], stated: => Seq[Listing], titlePicks: () => Set[Int]): Boolean = {
     val ids = listings.flatMap(_.catalogueIds).filter(CatalogueSources.mappable)
     ids.nonEmpty && ids.forall(id => !SourceReliability.linkDecides(id)) && listings.forall(_.page.isEmpty) &&
       stated.forall(listing => SourceReliability.stated(listing, Trust.Decide).year.isEmpty) && titlePicks().isEmpty

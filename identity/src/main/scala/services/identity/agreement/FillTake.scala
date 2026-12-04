@@ -30,7 +30,7 @@ private[agreement] final class FillTake(evidence: AgreementEvidence, rules: serv
                          nodes: Seq[services.identity.IdentityResolver.NodeEvidence], nodesRead: Map[Dependency, Long]): Noted[Answer[Option[StoredFill]]] = {
     val receipt = mutable.Map.from(nodesRead)
     val asked   = mutable.Set.empty[Question]
-    val reads   = new FillAnswers(held, receipt)
+    val reads   = new FillAnswers(held, Some(receipt))
     import unfilled.listings
     // the `broadcast.take` signal read as the stage's own take reads the join: the same productions, the same wait
     val cluster = UnifiedEvidence.ClusterEvidence(listings, decision, nodes, unfilled.verdicts, Nil, _ => None, unfilled.thisYear,

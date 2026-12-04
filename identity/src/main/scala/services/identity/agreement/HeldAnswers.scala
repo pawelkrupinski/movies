@@ -113,6 +113,37 @@ object HeldAnswers {
     round(Map.empty)
   }
 
+  /** Each of `holds` made ([[HeldAnswers.hold]], or a reader's own holds over it): those not held yet end the round
+   *  together, read in one round -- the rounds of questions a decision knows it reads side by side (each family's
+   *  searches), one round for all instead of one each. */
+  def holdTogether(holds: Iterable[() => Unit]): Unit = {
+    val unheld = holds.toSeq.flatMap(hold => try { hold(); Nil } catch { case Unheld(keys) => keys }).distinct
+    if (unheld.nonEmpty) throw Unheld(unheld)
+  }
+
+  /** A part of one decision decided ONCE however many rounds the decision takes: what it came to the first round it
+   *  ended in, and the questions it noted then, by `K`. A part is a function of the answers it reads, and a later round
+   *  holds each of them as the round it ended in did, so deciding it again comes to the same -- but a key a later part
+   *  reads re-runs the whole decision, and with it each part before it (DE 2026-12-04: a take's synopsis, broadcast and
+   *  catalogue read in its rounds took a quiet tick from 1.02 rounds a take to 1.29, its broadcast join decided 17 times
+   *  a tick to 83, 22.7 MB to 38). Made for one decision, outside its rounds; a part that ends the round keeps nothing. */
+  final class Once[K, A] {
+    // a decision's own, one thread's: an immutable map, none made for a decision whose parts decide nothing
+    private var decided = Map.empty[K, (A, Set[Question])]
+    /** `part`'s answer for `key`, decided the first round it ends in, the questions it noted then noted in `asked` each
+     *  round it is read. */
+    def apply(key: K, asked: scala.collection.mutable.Set[Question])(part: scala.collection.mutable.Set[Question] => A): A = {
+      val (answer, noted) = decided.getOrElse(key, {
+        val noting   = scala.collection.mutable.Set.empty[Question]
+        val decision = (part(noting), noting.toSet)
+        decided += key -> decision
+        decision
+      })
+      asked ++= noted
+      answer
+    }
+  }
+
   private def attempt[R](decide: HeldAnswers => R, held: Map[Key[?], Any]): Either[Seq[Key[?]], R] =
     try Right(decide(new HeldAnswers(held, asked = 0))) catch { case Unheld(keys) => Left(keys) }
 }

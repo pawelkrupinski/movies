@@ -91,7 +91,8 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   // DE mirror 2026-12-03 (AgreementSearchFilingCost): a quiet tick allocated 26 MB before the productions were read in
   // rounds, 92 MB after -- each title search and record its own round, and every round parsing again every hit before it
   // for a house's banner (Broadcast.billsAProduction): half the tick. A family's searches are a round, then its records one,
-  // each title parsed once a decision.
+  // each title parsed once a decision. DE 2026-12-04: a round a family still re-ran a take's broadcast join over every family
+  // before it -- every family's searches are one round, then all their records one.
   private val works    = Seq("Aida", "Tosca", "Carmen", "Macbeth", "Otello", "Turandot", "Rigoletto", "Nabucco")
   private val houses   = Seq("The Metropolitan Opera", "Royal Opera House")
   private val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Metacritic)
@@ -110,13 +111,13 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     (found, rounds)
   }
 
-  "A cluster's house productions" should "be read in two rounds a family, its searches then their records, within the rounds' allocation budget" in {
+  "A cluster's house productions" should "be read in two rounds, every family's searches then all their records, within the rounds' allocation budget" in {
     val bytes = tools.costs.AllocationMeter.median()(productions())
     info(tools.costs.PerformanceBudgets.AgreementProductionRounds.render(bytes))
     val (found, rounds) = productions()
     found.films.map(_.title).distinct.sorted shouldBe queries.sorted
     found.gaps shouldBe empty
-    rounds shouldBe 2 * families.size
+    rounds shouldBe 2
     tools.costs.PerformanceBudgets.AgreementProductionRounds.check(bytes)
   }
 
@@ -231,5 +232,25 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     read shouldBe Seq(HeldLookups.Page(Dependency.Via.Venues, listing), HeldLookups.Overview(tmdb, 855156), CorrectionKeySource.Candidates(cluster),
       HeldLookups.Overview(tmdb, 577285), HeldLookups.Cast(tmdb, 855156), HeldLookups.Record(tmdb, 855156), HeldLookups.Record(tmdb, 577285))
     refused shouldBe Some("no agreement on 'Binti' (2021): the venue's synopsis names 2 words of 'Binti' (2019)'s TMDB description and none of its own")
+  }
+
+  // stage 4b step 11 (DE 2026-12-04): each key a later part of a take reads re-ran the whole take, and every part before it
+  // -- the agreed take, the poster vote, the broadcast join -- a quiet tick's rounds 1.02 -> 1.29 a take, its broadcast join
+  // decided 17 times a tick to 83 and its allocation 22.7 -> 38 MB. A part is a function of the answers it reads, held
+  // alike by every later round: decided once ([[HeldAnswers.Once]]), its questions noted again each round.
+  "A part of a decision decided once" should "be decided the round it ends in and never again, however many rounds follow, its questions noted each round" in {
+    val once   = new HeldAnswers.Once[String, Int]
+    var starts = 0
+    val noted  = mutable.ArrayBuffer.empty[Set[Question]]
+    def found(held: HeldAnswers, imdb: String) = held(HeldAnswers.Found(imdb)).answered.flatten.getOrElse(0)
+    val (sum, read) = rounds[HeldAnswers.Key[?], Int] { case HeldAnswers.Found(imdb) => Answer.Known(Some(imdb.drop(2).toInt)) } { held =>
+      val asked = mutable.Set.empty[Question]
+      val part  = once("first", asked) { noting => starts += 1; noting += gap; found(held, "tt1") }
+      noted += asked.toSet
+      part + found(held, "tt2") + found(held, "tt3")
+    }
+    (sum, read) shouldBe ((6, Seq(HeldAnswers.Found("tt1"), HeldAnswers.Found("tt2"), HeldAnswers.Found("tt3"))))
+    starts shouldBe 2                         // the round it ended (tt1 not held), then the round it was decided in
+    noted.toSeq shouldBe Seq.fill(3)(Set(gap)) // the three rounds after: its question noted in each, the part not run again
   }
 }

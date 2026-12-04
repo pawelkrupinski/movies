@@ -13,9 +13,9 @@ import services.identity.vocabulary.{Answer, Dependency, Question}
  *  reading ([[CorrectionKeySource.Candidates]]) -- each noted in `receipt` as reading it afresh notes it. Whether a read met
  *  an answer not given yet ([[blind]]): the correction that met one is read again rather than kept. */
 private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmdb: Boolean, receipt: mutable.Map[Dependency, Long]) {
-  private val venues = new HeldLookups(held, Dependency.Via.Venues, receipt)
+  private val venues = new HeldLookups(held, Dependency.Via.Venues, Some(receipt))
   /** TMDB's lookups as the reading holds them: none where the stage reads no TMDB. */
-  val tmdb: Option[HeldLookups] = Option.when(readsTmdb)(new HeldLookups(held, Dependency.Via.Tmdb, receipt))
+  val tmdb: Option[HeldLookups] = Option.when(readsTmdb)(new HeldLookups(held, Dependency.Via.Tmdb, Some(receipt)))
 
   private var blindRead = false
   /** Did a read of TMDB's answers meet one not answered yet — a search, a record, the candidates' — as it read them? */

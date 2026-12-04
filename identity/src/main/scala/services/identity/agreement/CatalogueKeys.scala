@@ -20,6 +20,9 @@ object CatalogueKeys {
 
   /** The catalogue's answers `held`, and the families' records and TMDB's finds a catalogue take reads beside them. */
   final class Held(held: HeldAnswers) {
+    /** The pages' links and the ids' films held in one round each: read one by one, each unheld answer ends a round. */
+    def holdLinked(pages: Seq[String]): Unit = held.hold(pages.map(Linked(_)))
+    def holdMapped(ids: Seq[CatalogueId]): Unit = held.hold(ids.map(Mapped(_)))
     def linked(page: String): Answer[Seq[CatalogueId]]                      = held(Linked(page))
     def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]]                  = held(Mapped(id))
     def record(family: VoterFamily, id: String): Answer[Option[SourceRecord]] = held(FamilyKeys.Record(family, id))

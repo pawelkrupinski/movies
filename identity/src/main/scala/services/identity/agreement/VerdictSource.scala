@@ -72,7 +72,7 @@ private[agreement] object VerdictSource {
    *  holds them (`tmdb`), else the venues' (which know no film), as the verdict's receipt notes it. */
   def voted(held: HeldAnswers, decision: ResolverDecision, tmdb: Boolean): Noted[Option[SourceRecord]] = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val vote    = new HeldLookups(held, if (tmdb) Dependency.Via.Tmdb else Dependency.Via.Venues, receipt).voteOn(decision)
+    val vote    = new HeldLookups(held, if (tmdb) Dependency.Via.Tmdb else Dependency.Via.Venues, Some(receipt)).voteOn(decision)
     Noted(vote, reads = receipt.toMap)
   }
 

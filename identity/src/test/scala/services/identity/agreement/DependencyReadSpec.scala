@@ -66,9 +66,9 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
       evidence.answering(evidence.snapshot())
       val reads = mutable.Map.from(HeldAnswers.rounds(KeySource.read(evidence)) { held =>
         val receipt = mutable.Map.empty[Dependency, Long]
-        val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
+        val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, Some(receipt))
         tmdb.film(film); tmdb.releaseDay(film); tmdb.cast(film); tmdb.overview(film); tmdb.candidates(query)
-        new HeldLookups(held, Dependency.Via.Venues, receipt).detail(listing)
+        new HeldLookups(held, Dependency.Via.Venues, Some(receipt)).detail(listing)
         receipt.toMap
       }._1)
       val recording = AgreementEvidence.recording(answers, mutable.Set.empty, reads)
