@@ -231,4 +231,18 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     barn should have size 12
     barn.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > onDec3
   }
+
+  // Each client names its properties as it likes ("YouTube", "Trailer", "video", "Rhaglun/Trailer"), so a trailer is the
+  // property whose value is a YouTube link; a certificate property says the age where the title does not.
+  it should "carry the trailer a show's property links, whatever the client names it" in {
+    byTitle("Forgotten Island").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=f7mFVeWnVLw")
+    scrape("chapter", UkRoster("ChapterCardiff")).find(_.movie.title == "Verity").value.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=xdPMKhjMSFs")
+    scrape("pontardaweartscentre", UkRoster("PontardaweArtsCentre")).find(_.movie.title == "Sense and Sensibility").value.trailerUrl shouldBe
+      Some("https://www.youtube.com/watch?v=mcrwcvad84U&t=2s")
+  }
+
+  it should "take the age rating from a certificate property where the title carries none" in {
+    scrape("pocklingtonartscentre", UkRoster("PocklingtonArtsCentre")).find(_.movie.title == "Pressure").value.ageRating shouldBe Some("PG")
+    scrape("pontardaweartscentre", UkRoster("PontardaweArtsCentre")).find(_.movie.title == "Hadestown: The Musical").value.ageRating shouldBe Some("12A")
+  }
 }

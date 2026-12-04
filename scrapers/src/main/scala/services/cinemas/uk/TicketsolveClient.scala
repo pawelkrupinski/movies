@@ -147,10 +147,28 @@ object TicketsolveClient {
         synopsis    = child(show, "description").map(Jsoup.parse(_).text.trim).filter(_.nonEmpty),
         showtimes   = showtimes,
         externalIds = Option(show.attr("id")).filter(_.nonEmpty).map("ticketsolve" -> _).toMap,
-        ageRating   = group.flatMap(_.certificate).headOption.flatMap(AgeRating.normalize)
+        trailerUrl  = properties(show).collectFirst { case (_, value) if Video.findFirstIn(value).isDefined => value },
+        ageRating   = group.flatMap(_.certificate).headOption.orElse(propertyCertificate(show)).flatMap(AgeRating.normalize)
       )
     }
   }
+
+  /** A trailer is a property whose value is a YouTube link, whatever the client names it ("YouTube", "Trailer", "video",
+   *  "Rhaglun/Trailer", or the film's own title): each client words its properties as it likes. */
+  private val Video = """^https?://(?:www\.)?(?:youtube\.com/watch|youtu\.be/)\S+$""".r
+
+  /** The show's certificate property ("Film Certificate", "certificate", "Cert"), where its name carries none. */
+  private val CertificateProperty = """(?i)^(?:film\s+)?cert(?:ificate)?$""".r
+
+  /** The show's `<properties>`: each property's name and value. */
+  private def properties(show: Element): Seq[(String, String)] =
+    show.select("> properties > property").asScala.toSeq.flatMap(p => for {
+      name  <- child(p, "name")
+      value <- child(p, "value")
+    } yield name -> value)
+
+  private def propertyCertificate(show: Element): Option[String] =
+    properties(show).collectFirst { case (name, value) if CertificateProperty.findFirstIn(name).isDefined => value }
 
   /** Subtitled by the show's category ("Access - Cinema Subtitled") or by the event's own flag: Mwldan's
    *  `<event_attribute>` "Subtitled", Watershed's `<comment>` "This screening has descriptive subtitles". */
