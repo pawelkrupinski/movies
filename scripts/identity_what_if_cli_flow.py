@@ -31,6 +31,7 @@ class WhatIf:
 
     def main(self) -> int:
         o = self.ctx.o
+        stale = self.stale_base()
         if pure_move(self.ctx):
             return 0
         if o.recording:
@@ -57,14 +58,40 @@ class WhatIf:
                 rc = country.run(cc)
                 status = rc if rc != 0 else status
         finally:
-            self.summarise(o.ccs, country.ran)
+            self.summarise(o.ccs, country.ran, stale)
         return status
 
-    def summarise(self, named: List[str], ran: List[Tuple[str, int]]) -> None:
+    def stale_base(self) -> str:
+        """The check at argument time: a head branched from an OLDER main does not contain the base, so main's newer
+        commits would count as the change's moves (43,550 phantom UK moves, 2026-12-04). Refused, naming the commits the
+        head lacks; `--allow-stale-base` runs on and tags every SUMMARY line. Returns that tag ('' when the head holds
+        the base)."""
+        o = self.ctx.o
+        if o.bisect_good or o.recording:
+            return ""
+        base = self.commit(o.base)
+        head = self.commit("HEAD" if o.head == "." else o.head)
+        joint = self.ctx.git("merge-base", base, head).stdout.strip()
+        if joint == base:
+            return ""
+        missing = self.ctx.git("log", "--oneline", "--max-count=20", f"{head}..{base}").stdout.rstrip()
+        count = self.ctx.git("rev-list", "--count", f"{head}..{base}").stdout.strip()
+        if o.allow_stale_base:
+            self.ctx.log(f"WARNING: the head lacks {count} commit(s) of the base {base[:12]}: their effects show as the "
+                         "change's moves")
+            return f"  [STALE BASE ALLOWED: head lacks {count} commit(s) of base {base[:12]}; moves include main's own]"
+        print(f"identity-what-if: the head {head[:12]} does not contain the base {base[:12]}: it lacks {count} commit(s) of the "
+              f"base (newest first, at most 20):\n{missing}\nthose would be counted as the change's moves. Rebase the "
+              f"head onto the base, or pass --base $(git merge-base {o.base} {o.head}); --allow-stale-base runs anyway.",
+              file=sys.stderr)
+        raise Exit(2)
+
+    def summarise(self, named: List[str], ran: List[Tuple[str, int]], stale: str) -> None:
         """One line a country named: ran, with its takes moved, or NOT RUN -- so a reader sees every country did."""
         done = dict(ran)
         for cc in named:
-            print(f"SUMMARY {cc}: " + (f"ran, {done[cc]} take(s) moved" if cc in done else "NOT RUN"), flush=True)
+            print(f"SUMMARY {cc}: " + (f"ran, {done[cc]} take(s) moved" if cc in done else "NOT RUN") + stale,
+                  flush=True)
 
     def recording(self) -> None:
         """A CI recording, replayed by CI's own two tools (scripts/identity-measure-local): the measure's numbers."""

@@ -16,6 +16,8 @@ served take beside each.
                  named runs, the list is printed up front and a `SUMMARY <cc>: ...` line each ends the run. An unknown,
                  empty or repeated country is refused (exit 2), never narrowed to one.
   --base REF     the code the change is measured against (default origin/main)
+  --allow-stale-base  run although the head does not contain the base (refused by default: main's newer commits would
+                 show as the change's moves); every SUMMARY line then says STALE BASE ALLOWED
   --head REF|.   the change: a commit, or `.` (default) for this checkout's code with its uncommitted edits
   --at ISO       the mirror moment both sides resolve (default: the newest snapshot the base already resolved within
                  --max-age hours, 6 by default, else now)

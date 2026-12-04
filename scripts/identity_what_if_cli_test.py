@@ -83,6 +83,29 @@ class CountriesTest(WhatIfCase):
         self.assertIn("empty country", done.stderr)
 
 
+class StaleBaseTest(WhatIfCase):
+    """A head branched from an older main does not hold the base: main's own commits would be its moves (2026-12-04)."""
+
+    def test_a_head_behind_its_base_is_refused_naming_the_missing_commits(self) -> None:
+        done = self.what_if("c3", "c1", "2026-11-08T10:00:00Z", "--no-serve")
+        self.assertEqual(2, done.code, done.output)
+        self.assertRegex(done.stderr, r"does not contain the base .* lacks 2 commit")
+        self.assertIn("after it", done.stderr)
+        self.assertIn("--allow-stale-base", done.stderr)
+        self.assertEqual("", self.calls())
+
+    def test_a_head_on_its_base_runs(self) -> None:
+        done = self.what_if("c0", "c1", "2026-11-08T11:00:00Z", "--no-serve")
+        self.assertEqual(0, done.code, done.output)
+        self.assertNotIn("STALE BASE", done.stdout)
+
+    def test_the_flag_runs_it_with_a_loud_warning_in_the_verdict_line(self) -> None:
+        done = self.what_if("c3", "c1", "2026-11-08T12:00:00Z", "--no-serve", "--allow-stale-base")
+        self.assertEqual(0, done.code, done.output)
+        self.assertRegex(done.stdout, r"(?m)^SUMMARY uk: ran, .*STALE BASE ALLOWED")
+        self.assertIn("WARNING", done.stderr)
+
+
 class MainPathTest(WhatIfCase):
     def test_an_inert_change_resolves_the_base_once_and_starts_no_head(self) -> None:
         done = self.what_if("c0", "c1", "2026-11-06T10:00:00Z")

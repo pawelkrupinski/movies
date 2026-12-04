@@ -31,6 +31,7 @@ class Options:
     max_age: str = "6"
     all: str = "auto"  # auto, 1 (--all) or 0 (--selection)
     verify: bool = False
+    allow_stale_base: bool = False
     threads: str = "6"
     out: str = ""
     json: bool = False
@@ -52,7 +53,7 @@ VALUED = {"--base": "base", "--head": "head", "--at": "at", "--max-age": "max_ag
           "--out": "out", "--judgements": "judgements", "--answers-dir": "answers_dir", "--listing": "listing",
           "--since": "since", "--recording": "recording", "--countries": "countries"}
 SWITCHES: Dict[str, Dict[str, object]] = {
-    "--all": {"all": "1"}, "--selection": {"all": "0"}, "--verify": {"verify": True}, "--json": {"json": True},
+    "--all": {"all": "1"}, "--selection": {"all": "0"}, "--verify": {"verify": True}, "--allow-stale-base": {"allow_stale_base": True}, "--json": {"json": True},
     "--offline": {"answers": "offline"}, "--model-only": {"final": False}, "--no-serve": {"serve": False}}
 
 
