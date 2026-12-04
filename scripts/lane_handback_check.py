@@ -22,7 +22,8 @@ that applies and is absent; exit 0 only when none is:
   5. the landing check's cheap gates (the pyquality, jsquality, catalogue, nosync ... ratchets and generated-file checks, selected by
      the changed paths by the pre-push hook's own plan) pass: `scripts/land-precheck --gates-only` over the range (~1 min with a
      Python change; 2026-12-04: a fifth of `check (rest)` refusals were one of them);
-  6. no sbt server runs for the worktree (`scripts/sbt-warm --status`; stop it with `scripts/sbt-warm --stop`).
+  6. the worktree is clean (no uncommitted or untracked file that is not gitignored): commit a wip checkpoint first;
+  7. no sbt server runs for the worktree (`scripts/sbt-warm --status`; stop it with `scripts/sbt-warm --stop`).
 Git, gh, files and processes go through scripts/lib's ports; $KINOWO_GH names the gh binary."""
 from __future__ import annotations
 
@@ -254,6 +255,12 @@ def gates_missing(ev: Evidence) -> List[str]:
     return [f"the landing check's gates (scripts/land-precheck --gates-only) {verdict}: {(done.stdout or done.stderr).strip()[-600:]}"]
 
 
+def dirty_missing(ev: Evidence) -> List[str]:
+    """Uncommitted work (tracked or untracked, never a gitignored file) is no hand-back."""
+    changed = ev.run("git", "status", "--porcelain").stdout.splitlines()
+    return [f"the worktree has {len(changed)} uncommitted change(s) (e.g. {changed[0][3:]}): commit a wip checkpoint first"] if changed else []
+
+
 def sbt_missing(ev: Evidence) -> List[str]:
     said = ev.run("scripts/sbt-warm", "--status").stdout.splitlines()
     if said and ": no server" in said[0]:
@@ -273,7 +280,7 @@ def lane_in(repo: tool_git.GitRepo, root: str) -> Optional[Lane]:
 
 
 def missing(ev: Evidence, logs: Sequence[str]) -> List[str]:
-    return [*fail_before_missing(ev), *what_if_missing(ev), *unit_missing(ev, logs), *rules_missing(ev), *gates_missing(ev), *sbt_missing(ev)]
+    return [*fail_before_missing(ev), *what_if_missing(ev), *unit_missing(ev, logs), *rules_missing(ev), *gates_missing(ev), *dirty_missing(ev), *sbt_missing(ev)]
 
 
 def parse(argv: Sequence[str]) -> Optional[tuple[str, List[str]]]:

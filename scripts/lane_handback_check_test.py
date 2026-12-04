@@ -48,6 +48,7 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
             self.write(f"repo/{name}", text)
         os.chmod(self.path("repo/scripts/sbt-warm"), 0o755)
         os.chmod(self.path("repo/scripts/land-precheck"), 0o755)
+        self.write("repo/.git/info/exclude", ".*\n")  # the cases' marker files are no work of the lane
         self.commit_tree(self.checkout, "base")
         self.git(self.checkout, "push", "-q", "origin", "main")
         self.git(self.checkout, "fetch", "-q", "origin")
@@ -238,12 +239,22 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
     def test_the_gates_run_over_the_lanes_own_range(self) -> None:
         self.write("repo/scripts/land-precheck", "#!/bin/sh\necho \"$@\" > \"$GATES_ARGS\"\n")
         os.chmod(self.path("repo/scripts/land-precheck"), 0o755)
+        self.git(self.checkout, "update-index", "--assume-unchanged", "scripts/land-precheck")  # a stand-in, no work of the lane
         self.env_extra["GATES_ARGS"] = self.path("gates-args")
         self.assertEqual(0, self.check().code)
         with open(self.path("gates-args")) as f:
             words = f.read().split()
         self.assertEqual(["--gates-only", "--base", "--head"], [words[0], words[1], words[3]])
         self.assertEqual(self.head, words[4])
+
+    def test_uncommitted_or_untracked_work_is_missing_but_ignored_files_are_not(self) -> None:
+        self.write("repo/.ignored-marker", "")
+        self.assertEqual(0, self.check().code)
+        self.write("repo/notes.txt", "wip\n")
+        self.assertMissing(self.check(), "commit a wip checkpoint first")
+        os.remove(self.path("repo/notes.txt"))
+        self.write("repo/web/src/main/Foo.scala", "object Foo // edited\n")
+        self.assertMissing(self.check(), "commit a wip checkpoint first")
 
     def test_a_running_sbt_server_is_missing(self) -> None:
         self.write("repo/.sbt-up", "")
