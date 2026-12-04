@@ -84,7 +84,9 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
   }
 
   // The store a fetch's round reads holds its documents until `prefetchAnswered` (`StoredTmdbLookups`); a second region's
-  // round released them under the first's asks (the `held.clear` NPE of the 2026-09-30 parallel-regions experiment).
+  // round released them under the first's asks (the `held.clear` NPE of the 2026-09-30 parallel-regions experiment). The
+  // second region's round waits its turn -- parked on its own round's result, no monitor -- and never enters the store
+  // while the first is inside it.
   it should "hand the store one round at a time" in {
     val reads   = new ObservationReads
     val inside  = new java.util.concurrent.atomic.AtomicInteger()
@@ -106,11 +108,15 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
       entered.await()
       val asker  = new java.util.concurrent.atomic.AtomicReference[Thread]()
       val second = regions.submit(TrackedLookupsSpec.task { asker.set(Thread.currentThread); searched(lookups, queries.slice(2, 4)) })
-      TrackedLookupsSpec.until(calls.get == 2 || Option(asker.get).exists(_.getState == Thread.State.BLOCKED) || second.isDone)
+      TrackedLookupsSpec.until(calls.get == 2 || second.isDone ||
+        Option(asker.get).exists(thread => Set(Thread.State.BLOCKED, Thread.State.WAITING)(thread.getState)))
+      // queued behind the first's store reads, never blocked on a monitor the first holds across them
+      val queued = Option(asker.get).map(_.getState)
       release.countDown()
       first.get(); second.get()
       most.get shouldBe 1
       calls.get shouldBe 2
+      queued should not contain Thread.State.BLOCKED
     } finally { release.countDown(); val _ = regions.shutdownNow() }
   }
 

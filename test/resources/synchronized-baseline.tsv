@@ -11,7 +11,6 @@ limit	sync-use	0
 limit	lock-use	0
 limit	volatile-use	0
 limit	thread-new	0
-sync-use	identity/src/main/scala/services/identity/TrackedLookups.scala	1
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1

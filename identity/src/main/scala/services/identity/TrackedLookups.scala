@@ -17,7 +17,10 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, O
 final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
                            pool: Option[java.util.concurrent.ExecutorService] = None,
                            batchReads: BatchReads = BatchReads.Off) extends ForwardingIdentityLookups(inner) {
-  private val prefetchingInner = new Object
+  // `inner` is handed one round at a time: its prefetch's holding is one value, which a second round's prefetch or release
+  // replaces under the first's asks (each then read from the store one by one). A single-writer queue, no lock: a region
+  // whose round is queued waits on its own round's result, and the round runs, store reads and all, on the thread draining.
+  private val rounds = new tools.concurrent.SerialRunner
 
   // Where a model's reading goes: asks made in a fetch's parallel rounds, asks made one by one, and the wall
   // time of each kind -- what a take-up's log line reports.
@@ -97,7 +100,7 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
    *  ask failed there asked again here, one by one, as an ask the prefetch did not serve was. */
   private def round[Q, A](kind: String, asked: Seq[Q], threads: java.util.concurrent.ExecutorService)
                          (announce: Seq[Q] => Unit)(ask: Q => A): Map[Q, A] =
-    if (asked.isEmpty) Map.empty else prefetchingInner.synchronized {
+    if (asked.isEmpty) Map.empty else rounds.run {
       import scala.jdk.CollectionConverters._
       try {
         val tasks = asked.map(question => (() => ask(question)): java.util.concurrent.Callable[A])
