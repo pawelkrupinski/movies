@@ -1,5 +1,6 @@
 package clients.vue
 
+import java.util.concurrent.atomic.AtomicBoolean
 import services.cinemas.common.ListingFeed
 import clients.tools.{FakeHttpFetch, FixtureFile, RequestLogHttpFetch}
 import models.UkRoster
@@ -202,14 +203,13 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   /** The live API's token gate: every films GET 401s, as an `HttpStatusException`, until the token POST has been
    *  sent through this leg (its cookie jar then holds the token). */
   private class TokenGated(delegate: HttpFetch) extends HttpFetch {
-    @volatile private var minted = false
-
+    private val minted = new AtomicBoolean(false)
     def get(url: String): String =
-      if (minted) delegate.get(url) else throw new tools.HttpStatusException(401, "GET", url, None)
+      if (minted.get) delegate.get(url) else throw new tools.HttpStatusException(401, "GET", url, None)
 
     def post(url: String, body: String, contentType: String): String = {
       val answer = delegate.post(url, body, contentType)
-      minted = true
+      minted.set(true)
       answer
     }
   }

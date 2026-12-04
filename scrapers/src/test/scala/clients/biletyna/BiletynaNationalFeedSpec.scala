@@ -122,6 +122,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     }))
     val now   = new AtomicLong(0L)
     val loads = new java.util.concurrent.ConcurrentLinkedQueue[Thread]()
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
     val feed  = new BiletynaNationalFeed(http, venues.map(_._2).toSet, (load: Runnable) => { loads.add(Thread.ofVirtual().start(load)); () },
       ticker = () => now.get)
     val (cinema, page) = venues.head

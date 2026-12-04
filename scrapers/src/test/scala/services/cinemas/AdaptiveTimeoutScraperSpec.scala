@@ -1,6 +1,6 @@
 package services.cinemas
 
-import tools.SpecTimeouts
+import tools.{DedicatedThreads, SpecTimeouts}
 
 import clients.tools.{FakeHttpFetch, WriteCineamo}
 import tools.{DaemonExecutors, HostScrapeStats, LogCapture, RealHttpFetch}
@@ -77,11 +77,9 @@ class AdaptiveTimeoutScraperSpec extends AnyFlatSpec with Matchers {
     // Counted once the accepted socket is held: the cut returns on the test thread while this thread may not yet have
     // added it (Main #2407: `held.size` read 0 the instant the cut returned).
     val accepted = new CountDownLatch(1)
-    val acceptor = new Thread(() => {
+    DedicatedThreads.execute(() => {
       scala.util.Try(while (true) { held.add(listener.accept()); accepted.countDown() }); ()
     })
-    acceptor.setDaemon(true)
-    acceptor.start()
     val executor = DaemonExecutors.virtualThreadEC("test-adaptive-timeout")
     try {
       val fetch  = new RealHttpFetch()
