@@ -33,6 +33,14 @@ object AdmitOneLayout {
       AdmitOnePanelsParser.parse(read(url), url, cinema, today)
   }
 
+  /** Orion Cinemas' sites (Dereham, Burgess Hill): the same panels a day, but the pages are windows-1252 bytes ("André Rieu"). */
+  case object Windows1252Panels extends AdmitOneLayout {
+    override def charset: Charset = Charset.forName("windows-1252")
+
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+      Panels.moviesOf(read, url, cinema, today)
+  }
+
   /**
    * Reel Cinemas' Admit One sites (`<town>.reelcinemas.co.uk/<town>/whatson`): the same panels, but the what's-on page
    * runs a rolling window (to 2026-12-31, from 2026-12-03) while the venue sells event cinema (RBO, NT Live, André
@@ -64,6 +72,17 @@ object AdmitOneLayout {
       AdmitOneAllFilmsParser.parse(read(url), url, cinema, today)
   }
 
+  /**
+   * The Mallard Guernsey's site, on the platform's older markup: `/whatson/all` is one block a film with a table of every day it plays
+   * (to 2027-01-07, the latest of its event pages' days, checked 2026-12-04), one request for the whole programme. windows-1252 bytes.
+   */
+  case object TimesTable extends AdmitOneLayout {
+    override def charset: Charset = Charset.forName("windows-1252")
+
+    def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
+      AdmitOneTimesParser.parse(read(url), url, cinema, today)
+  }
+
   /** Merlin Cinemas' sites (`<town>.merlincinemas.co.uk`): one "full schedule" card a film, a row a day. */
   case object FullSchedule extends AdmitOneLayout {
     def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
@@ -75,9 +94,9 @@ object AdmitOneLayout {
 private[uk] final case class AdmitOneSlot(title: String, card: Element, showtime: Showtime)
 
 private[uk] object AdmitOneSlot {
-  private val Runtime = """Running time:\s*(\d+)""".r
+  private val Runtime = """Run(?:ning)? [Tt]ime:\s*(\d+)""".r
 
-  /** The film's running time, as the card prints it ("Running time: 117 mins"). */
+  /** The film's running time, as the card prints it ("Running time: 117 mins", "Run Time: 165 mins."). */
   def runtimeMinutes(card: Element): Option[Int] =
     Runtime.findFirstMatchIn(card.text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 

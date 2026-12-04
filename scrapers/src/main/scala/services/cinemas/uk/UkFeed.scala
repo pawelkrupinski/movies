@@ -43,6 +43,10 @@ object UkFeed {
   final case class AdmitOneSchedule(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.FullSchedule }
   /** An Admit One site whose `/whatson/all` page prints a card per film with every day (Dome Worthing, Genesis). */
   final case class AdmitOneAllFilms(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.AllFilms }
+  /** An Orion Cinemas site (Dereham, Burgess Hill): a panel a day, windows-1252 pages. */
+  final case class AdmitOneLatinPanels(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.Windows1252Panels }
+  /** An Admit One site on the older markup whose `/whatson/all` page is a times table a film (The Mallard). */
+  final case class AdmitOneTimes(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.TimesTable }
   /** A venue read off its own cinema site, by the site's origin (the venue's base URL). */
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
@@ -102,6 +106,8 @@ object UkFeed {
     "admitOneSchedule" -> (AdmitOneSchedule(_)),
     "admitOneAdvance"  -> (AdmitOneAdvance(_)),
     "admitOneAllFilms" -> (AdmitOneAllFilms(_)),
+    "admitOneLatinPanels" -> (AdmitOneLatinPanels(_)),
+    "admitOneTimes"    -> (AdmitOneTimes(_)),
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
     "omniplex"       -> (Omniplex(_)),

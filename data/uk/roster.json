@@ -115,7 +115,7 @@
    {"object": "ConnaughtTheatreStudioWorthing", "displayName": "Connaught Theatre & Studio Worthing", "pillName": "Connaught Theatre & Studio Worthing", "flicks": "connaught-theatre-studio-worthing"},
    {"object": "DomeWorthing", "displayName": "Dome Worthing", "pillName": "Dome Worthing", "flicks": "dome-worthing", "primary": ["admitOneAllFilms", "https://www.domecinema.co.uk/whatson/all"]},
    {"object": "EverymanCinemaHorsham", "displayName": "Everyman Cinema Horsham", "pillName": "Everyman Horsham", "flicks": "everyman-cinema-horsham", "primary": ["everyman", "X11LP"]},
-   {"object": "OrionBurgessHill", "displayName": "Orion Burgess Hill", "pillName": "Orion Burgess Hill", "flicks": "orion-burgess-hill"},
+   {"object": "OrionBurgessHill", "displayName": "Orion Burgess Hill", "pillName": "Orion Burgess Hill", "flicks": "orion-burgess-hill", "primary": ["admitOneLatinPanels", "https://orioncinema.com/whatson"]},
    {"object": "PicturedromeBognorRegis", "displayName": "Picturedrome Bognor Regis", "pillName": "Picturedrome Bognor Regis", "flicks": "picturedrome-bognor-regis", "primary": ["admitOnePanels", "https://bognor-regis.picturedromecinemas.co.uk/whatson"]},
    {"object": "WindmillLittlehampton", "displayName": "Windmill Littlehampton", "pillName": "Windmill Littlehampton", "flicks": "windmill-littlehampton", "primary": ["savoy", "https://windmillcinema.co.uk/WindmillCinema.dll/"]}
   ]},
@@ -254,7 +254,7 @@
   ]},
   {"group": "guernsey", "venues": [
    {"object": "BeauSejourLeisureCentreGuernsey", "displayName": "Beau Séjour Leisure Centre, ​Guernsey", "pillName": "Beau Séjour Leisure Centre, ​Guernsey", "flicks": "beau-sejour-cinema-st-peter-port-guernsey"},
-   {"object": "TheMallardCinemaGuernsey", "displayName": "The Mallard Cinema, Guernsey", "pillName": "The Mallard , Guernsey", "flicks": "the-mallard-cinema-guernsey"}
+   {"object": "TheMallardCinemaGuernsey", "displayName": "The Mallard Cinema, Guernsey", "pillName": "The Mallard , Guernsey", "flicks": "the-mallard-cinema-guernsey", "primary": ["admitOneTimes", "https://mallardcinema.admit-one.co.uk/whatson/all"]}
   ]},
   {"group": "leicestershire", "venues": [
    {"object": "CineworldHinckley", "displayName": "Cineworld Hinckley", "pillName": "Cineworld Hinckley", "flicks": "cineworld-hinckley", "primary": ["cineworld", "x0wef-cineworld-cinema-hinckley"]},
@@ -497,7 +497,7 @@
   {"group": "yorkshire", "venues": [
    {"object": "CineworldSheffield", "displayName": "Cineworld Sheffield", "pillName": "Cineworld Sheffield", "flicks": "cineworld-sheffield", "primary": ["cineworld", "x079y-cineworld-cinema-sheffield"]},
    {"object": "OdeonLuxeSheffield", "displayName": "Odeon Luxe Sheffield", "pillName": "Odeon Luxe Sheffield", "flicks": "odeon-luxe-sheffield", "primary": ["odeon", "209"]},
-   {"object": "ParamountPenistone", "displayName": "Paramount Penistone", "pillName": "Paramount Penistone", "flicks": "paramount-penistone"},
+   {"object": "ParamountPenistone", "displayName": "Paramount Penistone", "pillName": "Paramount Penistone", "flicks": "paramount-penistone", "primary": ["admitOneAllFilms", "https://penistoneparamount.co.uk/whatson/all"]},
    {"object": "ShowroomSheffield", "displayName": "Showroom Sheffield", "pillName": "Showroom Sheffield", "flicks": "showroom-sheffield", "primary": ["spektrix", "showroomworkstation"]},
    {"object": "TheLightSheffield", "displayName": "The Light Sheffield", "pillName": "The Light Sheffield", "flicks": "the-light-cinemas-sheffield", "primary": ["glitterfish", "https://sheffield.thelight.co.uk"]},
    {"object": "VueCinemasSheffield", "displayName": "Vue Cinemas Sheffield", "pillName": "Vue Sheffield", "flicks": "vue-cinemas-sheffield", "primary": ["vue", "10042"]}
@@ -518,7 +518,7 @@
    {"object": "MajesticKingSLynn", "displayName": "Majestic King's Lynn", "pillName": "Majestic King's Lynn", "flicks": "majestic-king-s-lynn", "primary": ["admitOneAllFilms", "https://www.majestic-cinema.co.uk/whatson/all"]},
    {"object": "MarinaTheatreLowestoft", "displayName": "Marina Theatre Lowestoft", "pillName": "Marina Theatre Lowestoft", "flicks": "marina-theatre-lowestoft", "primary": ["spektrix", "marinatheatre"]},
    {"object": "OdeonNorwich", "displayName": "Odeon Cinema Norwich", "pillName": "Odeon Norwich", "flicks": "odeon-cinema-norwich", "primary": ["odeon", "957"]},
-   {"object": "OrionDereham", "displayName": "Orion Dereham", "pillName": "Orion Dereham", "flicks": "orion-dereham"},
+   {"object": "OrionDereham", "displayName": "Orion Dereham", "pillName": "Orion Dereham", "flicks": "orion-dereham", "primary": ["admitOneLatinPanels", "https://oriondereham.co.uk/whatson"]},
    {"object": "PalaceCinemaGorlestonOnSea", "displayName": "Palace Cinema Gorleston-on-Sea", "pillName": "Palace Gorleston-on-Sea", "flicks": "palace-cinema-gorleston-on-sea", "primary": ["savoyBoxOffice", "https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/"]},
    {"object": "CinemaCityPicturehouseNorwich", "displayName": "Picturehouse Cinema City Norwich", "pillName": "Picturehouse City Norwich", "flicks": "cinema-city-picturehouse-norwich", "primary": ["picturehouse", "001"]},
    {"object": "RegalMovieplexCromer", "displayName": "Regal Movieplex Cromer", "pillName": "Regal Movieplex Cromer", "flicks": "regal-movieplex-cromer", "primary": ["admitOneSchedule", "https://cromer.merlincinemas.co.uk/"]},
@@ -762,7 +762,7 @@
   {"group": "gloucestershire", "venues": [
    {"object": "CineworldCheltenham", "displayName": "Cineworld Cheltenham", "pillName": "Cineworld Cheltenham", "flicks": "cineworld-cheltenham", "primary": ["cineworld", "x07p5-cineworld-cinema-cheltenham"]},
    {"object": "CineworldGloucesterQuays", "displayName": "Cineworld Gloucester Quays", "pillName": "Cineworld Gloucester Quays", "flicks": "cineworld-gloucester", "primary": ["cineworld", "x079m-cineworld-cinema-gloucester-quays"]},
-   {"object": "ElectricPictureHouseWottonUnderEdge", "displayName": "Electric Picture House Wotton-Under-Edge", "pillName": "Electric Picture House Wotton-Under-Edge", "flicks": "electric-picture-house-wotton-under-edge"},
+   {"object": "ElectricPictureHouseWottonUnderEdge", "displayName": "Electric Picture House Wotton-Under-Edge", "pillName": "Electric Picture House Wotton-Under-Edge", "flicks": "electric-picture-house-wotton-under-edge", "primary": ["admitOneAllFilms", "https://wottoncinema.com/whatson/all"]},
    {"object": "EverymanCheltenham", "displayName": "Everyman Cheltenham", "pillName": "Everyman Cheltenham", "flicks": "tivoli-cheltenham", "primary": ["everyman", "G01VU"]},
    {"object": "GuildhallCinemaGloucester", "displayName": "Guildhall Cinema Gloucester", "pillName": "Guildhall Gloucester", "flicks": "guildhall-cinema-gloucester", "primary": ["ticketsolve", "gloucesterguildhall"]},
    {"object": "MerlinStudioColeford", "displayName": "Merlin Studio Coleford", "pillName": "Merlin Studio Coleford", "flicks": "studio-coleford", "primary": ["admitOneSchedule", "https://coleford.merlincinemas.co.uk/"]},
@@ -872,7 +872,7 @@
    {"object": "RitzCinemaThirsk", "displayName": "Ritz Cinema Thirsk", "pillName": "Ritz Thirsk", "flicks": "ritz-thirsk", "primary": ["savoy", "https://ritzcinema.co.uk/RitzCinemaThirsk.dll/"]},
    {"object": "RoxyMoviesMiddlesbrough", "displayName": "Roxy Movies Middlesbrough", "pillName": "Roxy Movies Middlesbrough", "flicks": "roxy-movies-middlesbrough"},
    {"object": "SavoyCinemaCatterickGarrison", "displayName": "Savoy Cinema Catterick Garrison", "pillName": "Savoy Catterick Garrison", "flicks": "savoy-cinema-catterick-garrison", "primary": ["savoy", "https://savoycatterick.co.uk/SavoyCatterick.dll/"]},
-   {"object": "StationCinemaRichmond", "displayName": "Station Cinema Richmond", "pillName": "Station Richmond", "flicks": "station-richmond"},
+   {"object": "StationCinemaRichmond", "displayName": "Station Cinema Richmond", "pillName": "Station Richmond", "flicks": "station-richmond", "primary": ["admitOneAllFilms", "https://stationcinema.com/whatson/all"]},
    {"object": "StephenJosephTheatreScarborough", "displayName": "Stephen Joseph Theatre Scarborough", "pillName": "Stephen Joseph Theatre Scarborough", "flicks": "stephen-joseph-theatre-scarborough"},
    {"object": "TheForumNorthallerton", "displayName": "The Forum Northallerton", "pillName": "The Forum Northallerton", "flicks": "the-forum-northallerton", "primary": ["savoy", "https://forumnorthallerton.org.uk/ForumNorthallerton.dll/"]},
    {"object": "VueCinemasYork", "displayName": "Vue Cinemas York", "pillName": "Vue York", "flicks": "vue-cinemas-york", "primary": ["vue", "10048"]}

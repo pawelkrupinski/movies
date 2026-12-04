@@ -9774,6 +9774,8 @@ services.cinemas.uk.AdmitOneLayout$
 services.cinemas.uk.AdmitOneLayout$AllFilms$
 services.cinemas.uk.AdmitOneLayout$FullSchedule$
 services.cinemas.uk.AdmitOneLayout$Panels$
+services.cinemas.uk.AdmitOneLayout$TimesTable$
+services.cinemas.uk.AdmitOneLayout$Windows1252Panels$
 services.cinemas.uk.AdmitOneLayout$WithAdvance$
 services.cinemas.uk.AdmitOnePanelsParser
 services.cinemas.uk.AdmitOnePanelsParser$
@@ -9781,6 +9783,8 @@ services.cinemas.uk.AdmitOneScheduleParser
 services.cinemas.uk.AdmitOneScheduleParser$
 services.cinemas.uk.AdmitOneSlot
 services.cinemas.uk.AdmitOneSlot$
+services.cinemas.uk.AdmitOneTimesParser
+services.cinemas.uk.AdmitOneTimesParser$
 services.cinemas.uk.BfiSouthbankClient
 services.cinemas.uk.BfiSouthbankClient$
 services.cinemas.uk.BfiSouthbankClient$$anon$1
@@ -9883,10 +9887,14 @@ services.cinemas.uk.UkFeed$AdmitOneAdvance
 services.cinemas.uk.UkFeed$AdmitOneAdvance$
 services.cinemas.uk.UkFeed$AdmitOneAllFilms
 services.cinemas.uk.UkFeed$AdmitOneAllFilms$
+services.cinemas.uk.UkFeed$AdmitOneLatinPanels
+services.cinemas.uk.UkFeed$AdmitOneLatinPanels$
 services.cinemas.uk.UkFeed$AdmitOnePanels
 services.cinemas.uk.UkFeed$AdmitOnePanels$
 services.cinemas.uk.UkFeed$AdmitOneSchedule
 services.cinemas.uk.UkFeed$AdmitOneSchedule$
+services.cinemas.uk.UkFeed$AdmitOneTimes
+services.cinemas.uk.UkFeed$AdmitOneTimes$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$Chain

@@ -14,7 +14,7 @@ import tools.Whitespace.collapsedSpaces
 /**
  * Pure parser for the Admit One venue sites whose home page shows only the next few days as panels (Dome Worthing, Forest
  * Walthamstow, Genesis Whitechapel, The Island Lytham, Lockworks Wolverhampton, Majestic King's Lynn, Royal Sutton Coldfield,
- * Wellington Orbit) but whose `/whatson/all` page prints a card per film with EVERY day it plays: one request is the venue's
+ * Wellington Orbit; since then Penistone Paramount, Station Richmond and Wotton) but whose `/whatson/all` page prints a card per film with EVERY day it plays: one request is the venue's
  * whole programme.
  *
  * {{{
@@ -45,12 +45,15 @@ object AdmitOneAllFilmsParser {
       card     <- page.select("div.grid-cols-10:has(h1)").asScala.toSeq
       title    <- Option(card.selectFirst("h1")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq
       day      <- card.select("div:has(> div.grid > a.btn-primary)").asScala.toSeq
-      date     <- AdmitOneScheduleParser.dayOf(day.ownText, today).toSeq if ScrapeHorizon.includes(today)(date)
+      date     <- AdmitOneScheduleParser.dayOf(headingOf(day), today).toSeq if ScrapeHorizon.includes(today)(date)
       button   <- day.select("> div.grid > a.btn-primary[href]").asScala.toSeq
       start    <- ScrapeClock.atClock(date, button.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = formats(button)))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
   }
+
+  /** A day's heading: the text of its `<div>` (Dome, Station) or of the `<p>` inside it (Penistone). */
+  private def headingOf(day: Element): String = s"${day.ownText} ${day.select("> p").text}".trim
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
     AdmitOneSlot.film(title, card, showtimes, cinema,

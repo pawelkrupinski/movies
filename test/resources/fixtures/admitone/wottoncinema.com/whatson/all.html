@@ -1,0 +1,1077 @@
+<!-- <script>
+  // Dark Mode ON
+  document.documentElement.classList.add('dark');
+  localStorage.theme = 'dark';
+  localStorage.removeItem('theme');
+</script> -->
+
+
+<!DOCTYPE html>
+<html lang="EN" class="">
+    <head>        
+        
+        <base href="">
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+        <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/apple-icon-57x57.png">
+        <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/apple-icon-60x60.png">
+        <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/apple-icon-72x72.png">
+        <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/apple-icon-76x76.png">
+        <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/apple-icon-114x114.png">
+        <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-icon-120x120.png">
+        <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/apple-icon-144x144.png">
+        <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/apple-icon-152x152.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-icon-180x180.png">
+        <link rel="icon" type="image/png" sizes="192x192"  href="/assets/icons/android-icon-192x192.png">
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+        <link rel="manifest" href="/assets/icons/manifest.json">
+        <meta name="msapplication-TileColor" content="#ffffff">
+        <meta name="msapplication-TileImage" content="/assets/icons/ms-icon-144x144.png">
+        <meta name="theme-color" content="#ffffff">
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+        <script>var sitecode = 'WOTTONEPH';</script>
+        <meta data-a1serv="A1Web-FE9" />
+        
+        <!-- <meta name="apple-mobile-web-app-title" content="" /> -->
+        
+        <x-head/>
+        <title>What&apos;s On | Wotton Electric Picture House</title>
+        <meta name="desciption" content="">
+        <meta name="keywords" content="">
+        <x-styles/>
+        <link rel="stylesheet" href="/splide/css/splide-core.min.css">
+        <link rel="stylesheet" href="/css/global.css">
+        <link rel="stylesheet" href="/stylesheet.css"> 
+        
+        
+    </head>
+    <body>
+      <header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4 " style="z-index: 25;">
+    <div class="container mx-auto">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 py-4 md:py-6">
+            <div class="flex justify-start items-center">
+                <div class="mr-6">
+                    <a href="https://wottoncinema.com">
+                        <img class="a1-header-logo" src="/assets/images/logo_large.png" alt="Site Logo">
+                    </a>
+                </div>
+                <div class="ml-4 hidden lg:block">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                        <li class="lg:pr-0 xl:pr-8 text-accent">
+                            <i class="icon-a1-common-location-solid text-accent items-center justify-center align-middle text-accent" style="font-size: 14px; margin-right: 1px;"></i>
+                            Wotton
+                        </li>
+                                            
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Whats On                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Now Showing</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Information                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/information" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Tickets & Info</a>
+                                                                                    <a href="/giftcards" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Gift Cards</a>
+                                                                                    <a href="/loyalty" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Loyalty Scheme</a>
+                                                                                    <a href="/filmratings" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Film Ratings</a>
+                                                                                    <a href="/staysafe" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Stay Safe</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="">
+                                                                <a href="/history" class="text-sm a1-header-color font-medium " >History</a>
+                                                                                    </li>
+                                            </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <div class="flex items-center justify-center">
+                    <a class="flex items-center justify-end mr-4" href="https://wottoneph.admit-one.eu/payment">
+                        <i class="icon icon-a1-common-basket text-accent text-2xl"></i>
+                    </a>
+                </div>
+                <div class="flex-initial">
+                    <div class="flex items-center justify-end lg:hidden">
+                        
+                                                    <a class="bg-opacity-25 bg-secondary rounded-full px-3 py-2 mr-4 flex items-center justify-center" href="https://wottoneph.admit-one.eu/account">
+                                <i class="icon icon-a1-common-account text-accent"></i>
+                            </a>
+                                                <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                            <i class="icon icon-a1-common-menu-burger"></i>
+                        </span>
+                    </div>
+                    <div class="hidden lg:flex xl:hidden xl:justify-end">
+                                                    <a class="bg-opacity-25 bg-secondary rounded-full px-3 py-2 flex items-center justify-center" onclick="showSearchModal()">
+                                <i class="icon icon-a1-common-search text-accent"></i>
+                            </a>
+                                                <a class="whatsOnButton_header inline-block btn-primary rounded-lg ml-2 font-body text-center text-accent text-sm px-5 py-2 font-medium" href="https://wottoneph.admit-one.eu/account">
+                            Login
+                        </a>
+                        <a class="whatsOnButton_header inline-block btn-secondary rounded-lg ml-2 font-body text-center text-accent text-sm px-5 py-2 font-medium" href="https://wottoneph.admit-one.eu/schemepurchase">
+                            Register
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-white fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="border-b-2 py-4 px-12">
+        <span id="closeMenu" class="toggleMenu text-accent mt-1">
+            <i class="icon icon-a1-common-cross text-sm align-bottom mr-2"></i>
+            Menu
+        </span>
+    </div>
+    <div class="py-8 px-16">
+        <ul class="list-none test">
+            <li class="mb-8 text-accent">
+                <i id="cin_loc" class="a1-common2-a1-common-location-solid text-accent items-center justify-center align-middle" style="font-size: 14px; margin-right: 1px;"></i>
+                Wotton
+            </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-accent font-medium">
+                            Whats On                            <i class="dropdown-icon text-accent font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Now Showing</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-accent font-medium">
+                            Information                            <i class="dropdown-icon text-accent font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/information" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Tickets & Info</a>
+                                    
+                                <a href="/giftcards" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Gift Cards</a>
+                                    
+                                <a href="/loyalty" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Loyalty Scheme</a>
+                                    
+                                <a href="/filmratings" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Film Ratings</a>
+                                    
+                                <a href="/staysafe" class="dropdown-link grid-span-1 place-self-start text-sm text-accent font-medium ml-5 my-4">Stay Safe</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/history" class="text-sm text-accent font-medium" >History</a>
+                        
+                </li>
+                      
+        </ul>
+        <div class="absolute bottom-0 mb-16">
+            <p class="text-sm">Stay connected</p>
+            <div class="flex justify-start mt-4">
+                                    <a href="https://www.facebook.com/WottonCinema" class="flex-1"><i class="icon icon-a1-common-facebook"></i></a>
+                                    <a href="https://www.instagram.com/wottoncinema/" class="flex-1"><i class="icon icon-a1-common-instagram"></i></a>
+                                    <a href="https://www.tiktok.com/@wottoncinema" class="flex-1"><i class="icon icon-tiktok"></i></a>
+                                    <a href="https://www.threads.com/@wottoncinema" class="flex-1"><i class="icon icon-threads"></i></a>
+                            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- START OF SEARCH MODAL -->
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-3"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search.." class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                          <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/114404">It's A Wonderful Life - 80th Anniversary</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110080">Andre Rieu’s 2026 Christmas Concert: Let It Snow</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115316">Derek vs Derek</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113257">Ebenezer</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/111052">Exhibition On Screen: Renoir & Love</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/112291">Hexed</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113217">I Play Rocky</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115952">La Bayadère</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117127">La bola negra</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115441">Merry Christmas Aubrey Flint</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115953">Notre-Dame De Paris</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115788">NT Live: Hay Fever</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/84788">NT Live: The Motive and the Cue</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/117010">Persona</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110369">RBO 2026-27: The Royal Ballet – Alice's Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110370">RBO 2026-27: The Royal Ballet – Swan Lake</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110365">RBO 2026-27: The Royal Ballet – The Nutcracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110368">RBO 2026-27: The Royal Opera Cosi Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110371">RBO 2026-27: The Royal Opera – Tosca</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116405">You can see everything</a>
+                                </li>
+                                                      </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+    <script>
+        //Modal JS START
+        var modal = document.getElementById("modalSearchBar");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        var search_bar = document.getElementById("searchBarInput");
+        
+        function showSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+            search_bar.focus();
+        }
+
+        function hideSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+            search_bar.blur();
+        }
+        //Modal JS END
+        //SearchBar Functionality START
+        function searchForPerformance() {
+        var input, filter, ul, li, a, i, txtValue, shownCount, listAmount;
+        input = document.getElementById('searchBarInput');
+        filter = input.value.toUpperCase();
+        ul = document.getElementById("performanceList");
+        li = ul.getElementsByTagName('li');
+        a = 0;
+        shownCount = 0;
+        
+        listAmount = 5; // Set this to decide how many show on the search list
+
+        //This is where you set the style of searched Strings
+        boldText = '<span class="font-bold text-primary">' + filter + '</span>';
+
+        // Loop through all list items, and hide those who don't match the search query
+        for (i = 0; i <= li.length; i++) {
+            a = li[i].getElementsByTagName("a")[0];
+
+            txtValue = a.textContent || a.innerText;
+
+            txtValueUpper = txtValue.toUpperCase();
+            newText = txtValueUpper.replace(filter, boldText);
+        
+            if (document.getElementById('searchBarInput').value != "") { // Hide all events when nothing has been entered
+            if ((txtValue.toUpperCase().indexOf(filter) > -1) && (shownCount < listAmount)) { // Limit amount of events shown
+                li[i].style.display = "";
+                a.innerHTML = newText;
+                shownCount++;
+            } else {
+                li[i].style.display = "none";
+            }
+            } else {
+            li[i].style.display = "none";
+            }
+        }
+        }
+        //SearchBar Functionality END
+    </script>
+<!-- END OF SEARCH MODAL -->
+<!-- START OF MODAL -->
+<aside id="modalSitePicker" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+        <div id="modal-overlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+            <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto rounded-xl shadow-lg z-50 overflow-y-auto bg-white" style="max-width:400px">
+                <div id="modal-content" class="modal-content text-center">
+                    <div id="modal-login" class="modal-login modal-body-header py-4 px-6">
+                        <div class="flex flex-col">
+                            <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                                <p id="" class="font-display text-2xl font-bold text-primary">Welcome to <br/> LANDING_CIRCUIT_NAME</p>
+                            </div>
+                        <div class="flex flex-col my-2">
+                            <p>Chose your local cinema</p>
+                            <div class="input-select flex items-center mt-1 bg-white text-gray-600 placeholder-gray-700 focus:ring-gray-700 ">
+                                <select class="cinemaSelectModal my-2 w-full h-full p-2 bg-white" id="cinemaSelectModal">
+                                    <option id="disabled_input" value="" selected="true" disabled="disabled">Select a Cinema</option>
+                                                                    </select>
+                                <!-- <i class="icon-a1-common-down -ml-6 cursor-pointer pointer-events-none text-gray-600"></i> -->
+                            </div>
+                        </div>
+                        <div class="flex flex-col mb-4">
+                            <span id="cinemaSelectButton" onclick="cinemaSelectModal()" class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</span>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <!-- END OF MODAL -->
+
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+
+<script type="application/javascript">
+    let openMenu = document.getElementById('openMenu');
+    let closeMenu = document.getElementById('closeMenu');
+    document.querySelectorAll('.toggleMenu').forEach(element => {
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            let menuAside = document.getElementById('menuAside');
+            let menuOverlay = document.getElementById('menuOverlay');
+            menuAside.classList.toggle('translate-x-0');
+            menuOverlay.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.dropdown').forEach(element => {
+        element.addEventListener('click', (event) => {
+            if(!event.target.matches('.dropdown-link')) {
+                event.preventDefault();
+                let dropdownContent = element.getElementsByClassName('dropdown-content')[0];
+                let dropdownIcon = element.getElementsByClassName('dropdown-icon')[0];
+                dropdownContent.classList.toggle('hidden');
+                dropdownIcon.classList.toggle('icon-a1-common-down');
+                dropdownIcon.classList.toggle('icon-a1-common-up');
+            }
+        });
+    });
+    window.onclick = (event) => {
+        if (!event.target.matches('.dropdown-selector') && !event.target.matches('.dropdown-content')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(!element.classList.contains('hidden')){
+                    element.classList.add('hidden');
+                }
+            });
+            document.querySelectorAll('.dropdown-icon').forEach(element => {
+                if(!element.classList.contains('icon-a1-common-down')){
+                    element.classList.toggle('icon-a1-common-down');
+                    element.classList.toggle('icon-a1-common-up');
+                }
+            });
+        }
+    };
+    //This allows you to switch sites usign the selcet drop down in the header
+    function cinemaSelect() {
+        var x = document.getElementById("cinemaSelect").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectMob() {
+        var x = document.getElementById("cinemaSelectMob").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+</script>
+
+<div class="bg-white">
+  <div class="container mx-auto my-3 ">
+    <h1 class="mx-2">Showtimes</h1>
+  </div>
+</div>
+  <div class="bg-white odd:bg-gray-100">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://images.admit-one.eu//filmimages/small/114404.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2"> It's A Wonderful Life - 80th Anniversary </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/Ulrg.png" alt="">
+                <span class="text-gray-400 dark:text-white">Running time: </span><span class="text-gray-400 dark:text-white">130 mins</span>
+            </p>
+            <p class="text-gray-500 dark:text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div>Tuesday 15 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7394">14:00</a></div></div><div>Saturday 19 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7395">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div>Tuesday 15 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7394">14:00</a></div></div><div>Saturday 19 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7395">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white odd:bg-gray-100">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://images.admit-one.eu//filmimages/small/110080.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2"> Andre Rieu’s 2026 Christmas Concert: Let It Snow </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/PGlrg.png" alt="">
+                <span class="text-gray-400 dark:text-white">Running time: </span><span class="text-gray-400 dark:text-white">165 mins</span>
+            </p>
+            <p class="text-gray-500 dark:text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div>Saturday 05 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7277">14:00</a></div></div><div>Sunday 06 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7278">14:00</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div>Saturday 05 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7277">14:00</a></div></div><div>Sunday 06 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7278">14:00</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white odd:bg-gray-100">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://images.admit-one.eu//filmimages/small/115316.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2"> Derek vs Derek </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/15lrg.png" alt="">
+                <span class="text-gray-400 dark:text-white">Running time: </span><span class="text-gray-400 dark:text-white">88 mins</span>
+            </p>
+            <p class="text-gray-500 dark:text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div>Friday 04 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7419">19:30</a></div></div><div>Tuesday 08 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7420">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div>Friday 04 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7419">19:30</a></div></div><div>Tuesday 08 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7420">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white odd:bg-gray-100">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://images.admit-one.eu//filmimages/small/110372.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2"> RBO 2026-27: The Royal Ballet – Romeo & Juliet </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/tbclrg.gif" alt="">
+                <span class="text-gray-400 dark:text-white">Running time: </span><span class="text-gray-400 dark:text-white">170 mins</span>
+            </p>
+            <p class="text-gray-500 dark:text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div>Tuesday 25 May 2027<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7143">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div>Tuesday 25 May 2027<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7143">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white odd:bg-gray-100">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://images.admit-one.eu//filmimages/small/116405.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2"> You can see everything </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/15lrg.png" alt="">
+                <span class="text-gray-400 dark:text-white">Running time: </span><span class="text-gray-400 dark:text-white">174 mins</span>
+            </p>
+            <p class="text-gray-500 dark:text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div>Friday 11 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7421">19:30</a></div></div><div>Tuesday 15 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7425">19:30</a></div></div><div>Thursday 17 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7427">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div>Friday 11 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7421">19:30</a></div></div><div>Tuesday 15 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7425">19:30</a></div></div><div>Thursday 17 December 2026<div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://wottoneph.admit-one.eu/tickets/?perfCode=7427">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+<footer id="a1web-footer" class="bg-accent ">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4 text-white">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h4 class="font-display font-bold text-sm uppercase mb-2">Join the conversation</h4>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.facebook.com/WottonCinema" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-facebook text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.instagram.com/wottoncinema/" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-instagram text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.tiktok.com/@wottoncinema" target="_blank" class="w-5 h-5 text-center">
+                                                                           <svg class="text-white fill-current" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>TikTok</title><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+                                                                     </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.threads.com/@wottoncinema" target="_blank" class="w-5 h-5 text-center">
+                                                                           <svg class="text-white fill-current" role="img" viewBox="0 0 192 192" xmlns="http://www.w3.org/2000/svg"><title>Threads</title><path d="M141.537 88.9883C140.71 88.5919 139.87 88.2104 139.019 87.8451C137.537 60.5382 122.616 44.905 97.5619 44.745C97.4484 44.7443 97.3355 44.7443 97.222 44.7443C82.2364 44.7443 69.7731 51.1409 62.102 62.7807L75.881 72.2328C81.6116 63.5383 90.6052 61.6848 97.2286 61.6848C97.3051 61.6848 97.3819 61.6848 97.4576 61.6855C105.707 61.7381 111.932 64.1366 115.961 68.814C118.893 72.2193 120.854 76.925 121.825 82.8638C114.511 81.6207 106.601 81.2385 98.145 81.7233C74.3247 83.0954 59.0111 96.9879 60.0396 116.292C60.5615 126.084 65.4397 134.508 73.775 140.011C80.8224 144.663 89.899 146.938 99.3323 146.423C111.79 145.74 121.563 140.987 128.381 132.296C133.559 125.696 136.834 117.143 138.28 106.366C144.217 109.949 148.617 114.664 151.047 120.332C155.179 129.967 155.42 145.8 142.501 158.708C131.182 170.016 117.576 174.908 97.0135 175.059C74.2042 174.89 56.9538 167.575 45.7381 153.317C35.2355 139.966 29.8077 120.682 29.6052 96C29.8077 71.3178 35.2355 52.0336 45.7381 38.6827C56.9538 24.4249 74.2039 17.11 97.0132 16.9405C119.988 17.1113 137.539 24.4614 149.184 38.788C154.894 45.8136 159.199 54.6488 162.037 64.9503L178.184 60.6422C174.744 47.9622 169.331 37.0357 161.965 27.974C147.036 9.60668 125.202 0.195148 97.0695 0H96.9569C68.8816 0.19447 47.2921 9.6418 32.7883 28.0793C19.8819 44.4864 13.2244 67.3157 13.0007 95.9325L13 96L13.0007 96.0675C13.2244 124.684 19.8819 147.514 32.7883 163.921C47.2921 182.358 68.8816 191.806 96.9569 192H97.0695C122.03 191.827 139.624 185.292 154.118 170.811C173.081 151.866 172.51 128.119 166.26 113.541C161.776 103.087 153.227 94.5962 141.537 88.9883ZM98.4405 129.507C88.0005 130.095 77.1544 125.409 76.6196 115.372C76.2232 107.93 81.9158 99.626 99.0812 98.6368C101.047 98.5234 102.976 98.468 104.871 98.468C111.106 98.468 116.939 99.0737 122.242 100.233C120.264 124.935 108.662 128.946 98.4405 129.507Z"/></svg>
+                                                                    </a>
+                            </div>
+                                            </div>  
+                                <div class="flex flex-row justify-start mt-6 gap-x-6">
+                    <div class="flex flex-col">
+                                                                            
+                            <a href="/cookies" class="my-2 text-secondary text-md" >Cookie Policy</a>
+                                                        
+                            <a href="/privacy" class="my-2 text-secondary text-md" >Privacy Policy</a>
+                                                        
+                            <a href="/terms" class="my-2 text-secondary text-md" >Terms & Conditions</a>
+                                                            </div>
+                                    <div class="flex flex-col">
+                                            </div>
+                </div>
+            </div>
+            <div class="flex flex-col">
+                <h4 class="font-display font-bold text-sm tracking-tight uppercase mb-4 md:mb-2">Receive our latest releases and offers</h4>
+                                <form action="https://wottoneph.admit-one.eu/newsletter/" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="validate" target="_blank" novalidate="">
+                    <div class="mb-4">
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="mce-EMAIL" type="email" name="EMAIL" placeholder="Your Email Address">
+                    </div>
+                    <div id="mce-responses" class="clear">
+                        <div class="response" id="mce-error-response" style="display:none"></div>
+                        <div class="response" id="mce-success-response" style="display:none"></div>
+                    </div>
+                    <div style="position: absolute; left: -5000px;"><input type="text" name="" tabindex="-1" value=""></div>
+                    <div>
+                        <input type="submit" value="Subscribe" name="subscribe" id="mc-embedded-subscribe" class="w-full inline-block btn-primary font-body text-center text-white text-sm px-3 py-3 cursor-pointer">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0">
+        <div class="border-t-2 border-white flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-secondary mb-2">
+                    &copy; 2026 18A Market Street, Wotton-Under-Edge                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<script type="application/javascript">
+    let trailerOverlay = document.getElementById('trailerOverlay');
+    let showTrailer = (trailerID) => {
+        let trailerIframe = document.getElementById('trailerIframe');
+        if(window.innerWidth > 375) {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+            trailerIframe.style.marginTop = '50px;';
+        } else if(window.innerWidth > 768) {
+            trailerIframe.style.width = '600px';
+            trailerIframe.style.height = '338px';
+        } else {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+        }
+        trailerIframe.src = 'https://www.youtube.com/embed/' + trailerID;
+        trailerIframe.src += '?autoplay=1';
+        console.log(trailerIframe.style);
+        trailerOverlay.classList.toggle("hidden");
+    }
+    trailerOverlay.addEventListener('click', function(e) {
+        e.preventDefault();
+        trailerIframe.src = '/loading';
+        trailerOverlay.classList.toggle("hidden");
+    });
+
+    //Modal JS START
+    var modal = document.getElementById("modalSitePicker");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        function showModal(){
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+        }
+
+        // model_span.onclick = function() {
+        //     hideModal();
+        // }
+        // window.onclick = function(event) {
+        //     if (event.target == modal) {
+        //     hideModal();
+        //     }
+        // }
+
+        //USE ME --------
+        function hideModal(){
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+        }
+        
+        if(1 == '2'){
+            showModal();
+        }
+    //Modal JS END
+</script>
+
+<style>#cookieManage{max-height: 325px}@media(min-width:768px){#cookieManage{max-height: 480px}}#cookieOverlay{z-index: 999;}#a1CookieBar{z-index: 9999;}.no-scrollbar::-webkit-scrollbar{display: none;}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}</style>
+
+<!-- <div id="updateCookiePrefsContainer" class="fixed bottom-0 cursor-pointer right-0 p-2 text-white bg-black">
+  <p onclick="showCookieManager()">Manage Cookies</p>
+</div> -->
+
+<!-- A1 Cookie Manager Start ===========================================  -->
+<div id="cookieOverlay" class="hidden fixed inset-0 bg-black/50 transition-opacity"></div>
+<img src="" id="cookiePixel" alt="Cookie Pixel" width="1" height="1" style="display:none;" />
+<div id="a1CookieBar" class=" hidden w-full p-2 fixed bottom-0 bg-white">
+  <div id="cookieBar" class="flex flex-col md:flex-row items-center justify-between">
+    <div class="p-3">
+      <p class="text-black">We use cookies on our website to personalise and improve your experience and ensure the website works correctly. View our Cookie Policy.</p>
+    </div>
+    <div class="flex p-3">
+      <button id="all_cookies" onclick="setCookieCookie('ALL')"
+        class="btn-primary px-3 py-3 m-2">Accept All</button>
+      <button id="save_cookies" onclick="checkCookiePrefs()"
+        class="btn-primary px-3 py-3 m-2 hidden">Save Preferences</button>
+      <button id="manage_cookies" onclick="manageCookies()"
+        class="btn-primary px-3 ml-2 py-3 m-2">Manage</button>
+            <button id="reject_all" onclick="rejectAllCookie()"
+        class="btn-secondary px-3 ml-2 py-3 m-2">Reject All</button>
+          </div>
+  </div>
+  <div id="cookieManage" class="hidden overflow-scroll no-scrollbar">
+    <div id="cookieOptions">
+                        <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Necessary')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Necessary"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Necessary</h3>
+                  <p class="text-black">Necessary cookies are required to enable the basic features of this site, such as providing secure log-in or adjusting your consent preferences. These cookies do not store any personally identifiable data.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Necessary" title="Necessary" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                    checked                    disabled>
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Necessary" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  A1WCC</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  This cookie is stored to understand how our users would like us to use their cookies according to their preferences.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  PHPSESSID</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  SESSION</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  The PHPSESSID cookie is vital as it allows us to keep a user's order tied to their session throughout the entire booking process.</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  SITECODE-URI</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  Used to ensure user is kept on the correct site</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                <div id="cookieOption">
+            <div id="cookieSwitch" class="flex justify-between items-center p-2">
+              <div
+                class="flex-1 flex items-center hover:bg-gray-200 hover:text-black"
+                onclick="toggleDropdown('Analytics')">
+                <div class="p-2">
+                  <i id="dropdownToggle_Analytics"
+                    class="dropdownToggle text-xs icon-a1-common-up align-middle"></i>
+                </div>
+                <div class="p-2">
+                  <h3 class="text-black">Analytics</h3>
+                  <p class="text-black">Analytical cookies are used to understand how visitors interact with the website. These cookies help provide information on metrics such as the number of visitors, bounce rate, traffic source, etc.</p>
+                </div>
+              </div>
+              <div class="p-2 mx-4">
+                <div class="cookiePrefs_input flex items-center justify-between">
+                  <input id="Analytics" title="Analytics" type="checkbox"
+                    class="bg-gray-300 border-gray-400 ring-gray-400 checked:bg-primary checked:hover:bg-primary checked:focus:bg-primary checked:active:bg-primary checked:ring-primary checked:focus:ring-primary checked:active:ring-primary disabled:opacity-60 disabled:cursor-not-allowedrounded h-6 w-6 cursor-pointer"
+                                        >
+                </div>
+              </div>
+            </div> 
+            <div id="cookieBreakdown_Analytics" class="cookieFurtherInfo hidden">
+                                          <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _ga</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 year</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GA cookie description</li>
+              </ul>
+                            <ul
+                class='cookieTable w-full bg-gray-100  text-black  p-4 mx-4 my-2'>
+                <li class="text-black">
+                  <strong>Cookie:</strong>
+                  _gid</li>
+                <li class="text-black">
+                  <strong>Duration::</strong>
+                  1 day</li>
+                <li class="text-black">
+                  <strong>Description:</strong>
+                  GID Cookie Description</li>
+              </ul>
+                                        </div> <!-- END cookieBreakdown -->
+          </div> <!-- END cookieOption -->
+                                                                          </div> <!-- END cookieOptions -->
+  </div> <!-- END cookieManage" -->
+</div> <!-- END a1CookieBar -->
+<!-- A1 Cookie Manager End  ==============================================  -->
+
+<script>
+  function deleteCookie(name, domain, path) {
+    if (domain) {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;domain=${domain};path=${path || '/'}`;
+    } else {
+      document.cookie = name + `=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=${path || '/'}`;
+    }
+  }
+
+  function clearAllCookies() {
+    console.log('start clear cookie');
+    const cookies = document.cookie.split(";");
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i];
+      const eqPos = cookie.indexOf("=");
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+
+      // Skip these cookies
+      const skipNames = new Set(['PHPSESSID']);
+      if (skipNames.has(name)) {
+        continue;
+      }
+
+      deleteCookie(name);
+      deleteCookie(name, window.location.hostname, '/');
+      deleteCookie(name, window.location.hostname, '/path');
+      const parts = window.location.hostname.split('.');
+      if (parts.length > 2) {
+        const parentDomain = parts.slice(parts.length - 2).join('.');
+        deleteCookie(name, parentDomain, '/');
+        deleteCookie(name, parentDomain, '/path');
+      }
+    }
+    console.log('end clear cookie');
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const cookieStatus = getCookie('a1wcc');
+    if (cookieStatus) {
+      updateCheckboxes(cookieStatus);
+    } else {
+      showCookieManager();
+    }
+
+    // Check what cookie value is and check is any tracking cookies remain
+    const cookieValue = cookieStatus.split(',');
+    let shouldRun = true;
+    cookieValue.forEach(value => {
+      if (value === 'ALL' || value === 'ANALYTICS') {
+        shouldRun = false;
+      }
+    });
+
+    if (shouldRun) {
+      console.log('hit');
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i];
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        if (name.includes("_ga")) {
+          deleteCookie(name);
+          deleteCookie(name, window.location.hostname, '/');
+          deleteCookie(name, window.location.hostname, '/path');
+          const parts = window.location.hostname.split('.');
+          if (parts.length > 2) {
+            parts.shift();
+          }
+          const newHostname = parts.join('.');
+          deleteCookie(name, newHostname, '/');
+          deleteCookie(name, newHostname, '/path');
+        }
+      }
+    }
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+    return null;
+  }
+
+  function updateCheckboxes(cookieValue) {
+    const categories = cookieValue.split(', ');
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (cookieValue === "ALL") {
+        checkbox.checked = true;
+      } else {
+        checkbox.checked = categories.includes(checkbox.id.toUpperCase());
+      }
+    });
+  }
+  
+  function setBECookie() {
+    var URL = 'https://wottoneph.admit-one.eu/cookieajax/?a1wcc=ALL';    
+    
+    /*$.post(
+      URL, 
+  
+      { a1wcc: 'ALL' }, 
+                       
+      function(data) {   
+      }).done(function(data) {
+       console.log('setBECookie OK ' + data);
+      }).fail(function(data) {
+       console.log('setBECookie FAILED ' + data);
+      });*/
+      
+    /*$.post(URL, { a1wcc: 'ALL' })
+    .done(function( data ) {
+      alert( "Data Loaded: " + data );
+    });*/
+    document.getElementById('cookiePixel').src = URL;
+    // alert(URL);
+  }
+
+  function setCookieCookie(status) {
+    const currentDate = new Date();
+    currentDate.setFullYear(currentDate.getFullYear() + 1);
+    document.cookie = `a1wcc=${status}; expires=${currentDate.toUTCString()}; path=/`;
+    hideCookieManager();
+    
+  }
+
+  function rejectAllCookie() {
+   if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function checkCookiePrefs() {
+    const cookieCategories = [];
+    document.querySelectorAll('.cookiePrefs_input input[type="checkbox"]').forEach((checkbox) => {
+      if (checkbox.checked) {
+        cookieCategories.push(checkbox.id.toUpperCase());
+      }
+    });
+    setCookieCookie(cookieCategories.join(', '));
+  }
+
+  function showCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'hidden';
+    document.body.style.pointerEvents = 'none';
+
+    cookieManagerOverlay.classList.remove('hidden');
+    cookieManager.classList.remove('hidden');
+    cookieManager.style.pointerEvents = 'auto';
+
+    clearAllCookies();
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function toggleDropdown(categoryName) {
+    const dropdownId = `cookieBreakdown_${categoryName}`;
+    const dropdownToggleId = `dropdownToggle_${categoryName}`;
+    const dropdown = document.getElementById(dropdownId);
+    const dropdownToggle = document.getElementById(dropdownToggleId);
+    const allDropdowns = document.querySelectorAll('.cookieFurtherInfo');
+    const allDropdownToggles = document.querySelectorAll('.dropdownToggle');
+    const isHidden = dropdown.classList.contains('hidden');
+
+    allDropdowns.forEach(d => d.classList.add('hidden'));
+    allDropdownToggles.forEach(d => {
+      d.classList.add('icon-a1-common-up');
+      d.classList.remove('icon-a1-common-down');
+    });
+
+    if (isHidden) {
+      dropdown.classList.remove('hidden');
+      dropdownToggle.classList.remove('icon-a1-common-up');
+      dropdownToggle.classList.add('icon-a1-common-down');
+    } else {
+      dropdown.classList.add('hidden');
+      dropdownToggle.classList.add('icon-a1-common-up');
+      dropdownToggle.classList.remove('icon-a1-common-down');
+    }
+  }
+
+  function manageCookies() {
+    const cookieManager = document.getElementById('cookieManage');
+    const allCookiesButton = document.getElementById('all_cookies');
+    const saveCookiesButton = document.getElementById('save_cookies');
+    cookieManager.classList.toggle("hidden");
+    allCookiesButton.classList.toggle("hidden");
+    saveCookiesButton.classList.toggle("hidden");
+  }
+
+  // ---- Params can set Cookies ---------------------------------
+  function getURLParameter(name) {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get(name);
+  }
+
+  function setCookie(name, value, days) {
+    const currentDate = new Date();
+    currentDate.setTime(currentDate.getTime() + (days * 24 * 60 * 60 * 1000));
+    const expires = "expires=" + currentDate.toUTCString();
+    document.cookie = name + "=" + value + ";" + expires + ";path=/";
+  }
+
+  function hideCookieManager() {
+    const cookieManagerOverlay = document.getElementById('cookieOverlay');
+    const cookieManager = document.getElementById('a1CookieBar');
+
+    document.body.style.overflow = 'auto';
+    document.body.style.pointerEvents = 'auto';
+
+    cookieManagerOverlay.classList.add('hidden');
+    cookieManager.classList.add('hidden');
+  }
+
+  function checkAndSetCookie() {
+    const cvValue = getURLParameter('cv');
+    const currentCookieStatus = getCookie('a1wcc');
+    if (cvValue) {
+      if (!currentCookieStatus || currentCookieStatus !== cvValue) {
+        clearAllCookies();
+        setCookieCookie(cvValue);
+      }
+    } else {
+      if (!currentCookieStatus) {
+        clearAllCookies();
+        showCookieManager();
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', checkAndSetCookie);
+
+</script>
+
+
+        <x-scripts/>
+        <!--<script src="/assets/script/app.js" type="module"></script>-->
+        <script src="/assets/script/splide.js"></script>
+        <script src="/splide/js/splide.min.js"></script>
+                  <!-- <script src="/assets\script\cookies.js?v=1796355756"></script> -->
+            </body>
+</html>
+

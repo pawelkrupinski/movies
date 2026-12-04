@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "32818c74edb7bf5f09fdb371abcee65497a11b01b4d788fc4da2988aa42e17fa"
+    digest.map("%02x".format(_)).mkString shouldBe "20cb31f79a4da21709428612743f846e144da88fd651cd263dd666d2a35aab3d"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -43,6 +43,8 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("wtwCinemas", Seq("https://wtwcinemas.co.uk/x")) shouldBe UkFeed.WtwCinemas("https://wtwcinemas.co.uk/x")
     UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon("SOH1")
     UkFeed.parse("indy", Seq("10", "https://www.jamjarcinema.com")) shouldBe UkFeed.Indy("10", "https://www.jamjarcinema.com")
+    UkFeed.parse("admitOneLatinPanels", Seq("https://x.example/whatson")) shouldBe UkFeed.AdmitOneLatinPanels("https://x.example/whatson")
+    UkFeed.parse("admitOneTimes", Seq("https://x.example/whatson/all")) shouldBe UkFeed.AdmitOneTimes("https://x.example/whatson/all")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
   }
 

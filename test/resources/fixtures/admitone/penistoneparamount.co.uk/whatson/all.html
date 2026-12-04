@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="EN" class="">
+    <head>
+        <base href="">
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta data-a1serv="A1Web-FE9" />
+        <link rel="apple-touch-icon" sizes="57x57" href="/assets/icons/apple-icon-57x57.png">
+        <link rel="apple-touch-icon" sizes="60x60" href="/assets/icons/apple-icon-60x60.png">
+        <link rel="apple-touch-icon" sizes="72x72" href="/assets/icons/apple-icon-72x72.png">
+        <link rel="apple-touch-icon" sizes="76x76" href="/assets/icons/apple-icon-76x76.png">
+        <link rel="apple-touch-icon" sizes="114x114" href="/assets/icons/apple-icon-114x114.png">
+        <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-icon-120x120.png">
+        <link rel="apple-touch-icon" sizes="144x144" href="/assets/icons/apple-icon-144x144.png">
+        <link rel="apple-touch-icon" sizes="152x152" href="/assets/icons/apple-icon-152x152.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-icon-180x180.png">
+        <link rel="icon" type="image/png" sizes="192x192"  href="/assets/icons/android-icon-192x192.png">
+        <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96x96.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+        <link rel="manifest" href="/assets/icons/manifest.json">
+        <meta name="msapplication-TileColor" content="#ffffff">
+        <meta name="msapplication-TileImage" content="/assets/icons/ms-icon-144x144.png">
+        <meta name="theme-color" content="#ffffff">
+        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+        <script>var sitecode = 'PENISTONE';</script>
+        
+        
+        <!-- <meta name="apple-mobile-web-app-title" content="" /> -->
+        
+        <x-head/>
+        <title>What&apos;s On | Penistone Paramount</title>
+        <meta name="desciption" content="">
+        <meta name="keywords" content="">
+        <x-styles/>
+        <link rel="stylesheet" href="/splide/css/splide-core.min.css">
+        <link rel="stylesheet" href="/css/global.css">
+        <link rel="stylesheet" href="/stylesheet.css"> 
+        
+        
+    </head>
+    <body>
+<header id="a1web-header" class="sticky top-0 a1-header-bg a1-header-border px-4" style="z-index: 25;">
+    <div class="container mx-auto">
+        <nav class="flex justify-between items-center a1-header-bg px-4 md:px-1 py-4 md:py-6">
+            <div class="flex justify-start items-center">
+                <div class="mr-6">
+                    <a href="https://penistoneparamount.co.uk">
+                        <img class="a1-header-logo" src="/assets/images/logo_large.png" alt="Site Logo">
+                    </a>
+                </div>
+                <div class="ml-4 hidden lg:block">
+                    <ul class="list-none flex justify-evenly items-center space-x-8">
+                                            
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Whats On                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">All</a>
+                                                                                    <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Coming Soon</a>
+                                                                                    <a href="/whatson/films" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Films</a>
+                                                                                    <a href="/whatson/live" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Live Events</a>
+                                                                                    <a href="/whatson/event" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Event Cinema</a>
+                                                                                    <a href="/whatson/relaxed" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Relaxed Screenings</a>
+                                                                                    <a href="/whatson/subtitled" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Subtitled</a>
+                                                                                    <a href="/whatson/warmer" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Winter Warmer</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="">
+                                                                <a href="/whatson/films" class="text-sm a1-header-color font-medium" >Films</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/whatson/live" class="text-sm a1-header-color font-medium" >Live Events</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="/whatson/event" class="text-sm a1-header-color font-medium" >Event Cinema</a>
+                                                                                    </li>
+                                                    <li class="">
+                                                                <a href="https://penistone.admit-one.eu/?p=donations" class="text-sm a1-header-color font-medium" >Donate</a>
+                                                                                    </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Gift Cards                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/giftcard" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Gift Card</a>
+                                                                                    <a href="https://penistone.admit-one.eu/?p=giftcardbalance" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Balance Check</a>
+                                                                            </div>
+                                                          </li>
+                                                    <li class="dropdown">
+                                                                <a href="/" class="dropdown-selector text-sm a1-header-color font-medium">
+                                        Cinema Info                                        <i class="a1-header-color text-xs align-middle dropdown-icon icon-a1-common-down"></i>
+                                    </a>
+                                                                                            <div class="dropdown-content absolute a1-header-bg grid grid-cols-1 hidden min-w-max">
+                                                                                    <a href="/aboutus" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">About Us</a>
+                                                                                    <a href="/accessibility" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Accessibility</a>
+                                                                                    <a href="/news/2826" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">The Bar</a>
+                                                                                    <a href="/loyalty" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Membership</a>
+                                                                                    <a href="/contact" class="dropdown-link grid-span-1 place-self-start text-sm a1-header-color m-4 font-medium">Contact</a>
+                                                                            </div>
+                                                          </li>
+                                            </ul>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <div class="flex items-center justify-center">
+                    <a class="flex items-center justify-end mr-4" href="https://penistone.admit-one.eu/payment">
+                        <i class="icon icon-a1-common-basket text-white text-2xl"></i>
+                    </a>
+                </div>
+                <div class="flex-initial">
+                    <div class="flex items-center justify-end lg:hidden">
+                        
+                                                    <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 mr-4 flex items-center justify-center" href="https://penistone.admit-one.eu/account">
+                                <i class="icon icon-a1-common-account text-white"></i>
+                            </a>
+                                                <span id="openMenu" class="toggleMenu a1-header-color mt-1">
+                            <i class="icon icon-a1-common-menu-burger"></i>
+                        </span>
+                    </div>
+                    <div class="hidden lg:flex xl:hidden xl:justify-end">
+                                                    <a class="bg-opacity-25 bg-white rounded-full px-3 py-2 ml-2 flex items-center justify-center" onclick="showSearchModal()">
+                                <i class="icon icon-a1-common-search text-white"></i>
+                            </a>
+                                                                                                    <a class="bg-white text-primary px-3 py-2 ml-2 flex items-center justify-center" href="https://penistone.admit-one.eu/account">
+                                Login
+                            </a> 
+                            <a class="bg-primary text-white border-white border px-3 py-2 ml-2 flex items-center justify-center" href="https://penistone.admit-one.eu/schemepurchase">
+                                Register
+                            </a>
+                                            </div>
+                </div>
+            </div>
+        </nav>
+    </div>
+</header>
+<aside id="menuAside" class="transform top-0 right-0 w-5/6 bg-white fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full" style="z-index:9999;">
+    <div class="border-b-2 py-4 px-12">
+        <span id="closeMenu" class="toggleMenu text-secondary mt-1">
+            <i class="icon icon-a1-common-cross text-sm align-bottom mr-2"></i>
+            Menu
+        </span>
+    </div>
+    <div class="py-8 px-16">
+        <ul class="list-none test">
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Whats On                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/whatson" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">All</a>
+                                    
+                                <a href="/comingsoon" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Coming Soon</a>
+                                    
+                                <a href="/whatson/films" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Films</a>
+                                    
+                                <a href="/whatson/live" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Live Events</a>
+                                    
+                                <a href="/whatson/event" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Event Cinema</a>
+                                    
+                                <a href="/whatson/relaxed" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Relaxed Screenings</a>
+                                    
+                                <a href="/whatson/subtitled" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Subtitled</a>
+                                    
+                                <a href="/whatson/warmer" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Winter Warmer</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/whatson/films" class="text-sm text-secondary font-medium" >Films</a>
+                        
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/whatson/live" class="text-sm text-secondary font-medium" >Live Events</a>
+                        
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="/whatson/event" class="text-sm text-secondary font-medium" >Event Cinema</a>
+                        
+                </li>
+                            <li class="mb-8 ">
+                                    <a href="https://penistone.admit-one.eu/?p=donations" class="text-sm text-secondary font-medium" >Donate</a>
+                        
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Gift Cards                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/giftcard" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Gift Card</a>
+                                    
+                                <a href="https://penistone.admit-one.eu/?p=giftcardbalance" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Balance Check</a>
+                                                    </div>
+                                
+                </li>
+                            <li class="mb-8 dropdown">
+                                    <a href="/" class="dropdown-selector flex justify-between text-sm text-secondary font-medium">
+                            Cinema Info                            <i class="dropdown-icon text-secondary font-medium align-middle icon-a1-common-down"></i>
+                        </a>
+                                    <div class="dropdown-content grid grid-cols-1 place-content-center hidden">
+                                    
+                                <a href="/aboutus" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">About Us</a>
+                                    
+                                <a href="/accessibility" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Accessibility</a>
+                                    
+                                <a href="/news/2826" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">The Bar</a>
+                                    
+                                <a href="/loyalty" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Membership</a>
+                                    
+                                <a href="/contact" class="dropdown-link grid-span-1 place-self-start text-sm text-secondary font-medium ml-5 my-4">Contact</a>
+                                                    </div>
+                                
+                </li>
+                      
+        </ul>
+        <div class="relative bottom-0 mb-8">
+            <p class="text-sm">Stay connected</p>
+            <div class="block justify-start mt-4">
+                                    <a href="https://www.facebook.com/PeniParamount" class="flex-1 mr-1"><i class="icon icon-a1-common-facebook"></i></a>
+                                    <a href="https://twitter.com/peniparamount" class="flex-1 mr-1"><i class="icon icon-a1-common-twitter"></i></a>
+                                    <a href="https://www.instagram.com/peniparamount/" class="flex-1 mr-1"><i class="icon icon-a1-common-instagram"></i></a>
+                            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- START OF SEARCH MODAL -->
+<aside id="modalSearchBar" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+    <div id="closeSearch" class="absolute z-50 w-8 h-8 bg-white text-center pt-1.5 top-12 right-20 rounded-full">
+        <i onclick="hideSearchModal()" class="icon icon-a1-common-cross"></i>
+    </div>
+    <div id="modal-overlay" onclick="hideSearchModal()" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+        <div class="absolute modal-container max-h-4/5 w-full md:w-3/5 mx-auto top-28 shadow-lg z-50 overflow-y-auto bg-white">
+            <div id="modal-content" class="modal-content text-center">
+                <div id="modal-login" class="modal-login modal-body-header">
+                    <div class="flex flex-col text-lg">
+                      <div class="text-2xl">
+                        <i class="icon icon-a1-common-search absolute right-3 top-3"></i>
+                        <input type="text" id="searchBarInput" onkeyup="searchForPerformance()" placeholder="Search.." class="w-full border-b-2 py-2 px-4" autocomplete="off">
+                      </div>
+                        <div class="flex w-full text-left text-black text-2xl">
+                          <ul id="performanceList">
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/28296">Simon and Garfunkel Through The Years</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/5319">Disney's A Christmas Carol</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/11375">A Compton Christmas Cracker</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115286">A Talent for Murder</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116406">Aladdin The Pantomime</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/109016">André Rieu’s 2026 Christmas Concert: Let It Snow</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115771">ANDREW LLOYD WEBBER'S STARLIGHT EXPRESS - LIVE ON STAGE</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/116511">BEHEMOTH!</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113249">Cinderella: Relaxed Pantomime</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113248">Cinderella: The Pantomime</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/91344">Desperados : The Music & Legacy of Eagles</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113257">EBENEZER</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/44796">Elf</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/114525">Fred Dinenage’s Ronnie, Reggie and me</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/23553">Genesis Connected</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/11223">Grand Christmas Concert</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113436">Hadestown: The Musical</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/112291">Hexed</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/568">Home Alone</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113217">I Play Rocky</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/4520">It's a Wonderful Life</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/10987">Last Laugh Comedy Club</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/86524">LOUIS - ELVIS FOR EVERYONE!</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115441">Merry Christmas Aubrey Flint</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115475">Paul Jones and Dave Kelly from the Blues Band</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/95496">Ralph Shaw’s Big 60's, 70's, 80's Singalong!</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110366">RBO 2026-27: The Met Opera – La Fanciulla Del West</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110369">RBO 2026-27: The Royal Ballet – Alice’s Adventures In Wonderland</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110372">RBO 2026-27: The Royal Ballet – Romeo & Juliet</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110370">RBO 2026-27: The Royal Ballet – Swan Lake</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110368">RBO 2026-27: The Royal Opera – Così Fan Tutte</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110367">RBO 2026-27: The Royal Opera – Götterdämmerung</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/110371">RBO 2026-27: The Royal Opera – Tosca</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/17125">St. Agnes Fountain</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/70814">The Big Christmas Sing –a–long at The Paramount</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/100429">The Cat In The Hat</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/39151">The Grinch</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113815">THE MAKINGS OF A MURDERER: FATAL MISTAKE</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/98139">The Snowman – Live with Yorkshire Imps</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115620">The South</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/45028">The Upbeat Beatles</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/115136">The Wizard of Oz Youth Edition</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/73821">White Christmas WINTER WARMER</a>
+                                </li>
+                                                            <li style="display: none;">
+                                    <a class="p-3 block" href="/event/113270">Yourythmics</a>
+                                </li>
+                                                      </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+    <script>
+        //Modal JS START
+        var modal = document.getElementById("modalSearchBar");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        var search_bar = document.getElementById("searchBarInput");
+        
+        function showSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+            search_bar.focus();
+        }
+
+        function hideSearchModal(){
+            var modal = document.getElementById("modalSearchBar");
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+            search_bar.blur();
+        }
+        //Modal JS END
+        //SearchBar Functionality START
+        function searchForPerformance() {
+        var input, filter, ul, li, a, i, txtValue, shownCount, listAmount;
+        input = document.getElementById('searchBarInput');
+        filter = input.value.toUpperCase();
+        ul = document.getElementById("performanceList");
+        li = ul.getElementsByTagName('li');
+        a = 0;
+        shownCount = 0;
+        
+        listAmount = 5; // Set this to decide how many show on the search list
+
+        //This is where you set the style of searched Strings
+        boldText = '<span class="font-bold text-primary">' + filter + '</span>';
+
+        // Loop through all list items, and hide those who don't match the search query
+        for (i = 0; i <= li.length; i++) {
+            a = li[i].getElementsByTagName("a")[0];
+
+            txtValue = a.textContent || a.innerText;
+
+            txtValueUpper = txtValue.toUpperCase();
+            newText = txtValueUpper.replace(filter, boldText);
+        
+            if (document.getElementById('searchBarInput').value != "") { // Hide all events when nothing has been entered
+            if ((txtValue.toUpperCase().indexOf(filter) > -1) && (shownCount < listAmount)) { // Limit amount of events shown
+                li[i].style.display = "";
+                a.innerHTML = newText;
+                shownCount++;
+            } else {
+                li[i].style.display = "none";
+            }
+            } else {
+            li[i].style.display = "none";
+            }
+        }
+        }
+        //SearchBar Functionality END
+    </script>
+<!-- END OF SEARCH MODAL -->
+<!-- START OF MODAL -->
+<aside id="modalSitePicker" class="modal fixed w-full h-full top-0 left-0 flex items-center justify-center z-50" style="display:none;" >
+        <div id="modal-overlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+            <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto rounded-xl shadow-lg z-50 overflow-y-auto bg-white" style="max-width:400px">
+                <div id="modal-content" class="modal-content text-center">
+                    <div id="modal-login" class="modal-login modal-body-header py-4 px-6">
+                        <div class="flex flex-col">
+                            <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                                <p id="" class="font-display text-2xl font-bold text-primary">Welcome to <br/> LANDING_CIRCUIT_NAME</p>
+                            </div>
+                        <div class="flex flex-col my-2">
+                            <p>Chose your local cinema</p>
+                            <div class="input-select flex items-center mt-1 bg-white text-gray-600 placeholder-gray-700 focus:ring-gray-700 ">
+                                <select class="cinemaSelectModal my-2 w-full h-full p-2 bg-white" id="cinemaSelectModal">
+                                    <option id="disabled_input" value="" selected="true" disabled="disabled">Select a Cinema</option>
+                                                                            <option value="https://penistone.a1web-test.com" selected="selected">Penistone</option>
+                                                                    </select>
+                                <!-- <i class="icon-a1-common-down -ml-6 cursor-pointer pointer-events-none text-gray-600"></i> -->
+                            </div>
+                        </div>
+                        <div class="flex flex-col mb-4">
+                            <span id="cinemaSelectButton" onclick="cinemaSelectModal()" class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</span>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <!-- END OF MODAL -->
+
+<div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20" style="z-index:999;"></div>
+
+<script type="application/javascript">
+    let openMenu = document.getElementById('openMenu');
+    let closeMenu = document.getElementById('closeMenu');
+    document.querySelectorAll('.toggleMenu').forEach(element => {
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            let menuAside = document.getElementById('menuAside');
+            let menuOverlay = document.getElementById('menuOverlay');
+            menuAside.classList.toggle('translate-x-0');
+            menuOverlay.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.dropdown').forEach(element => {
+        element.addEventListener('click', (event) => {
+            if(!event.target.matches('.dropdown-link')) {
+                event.preventDefault();
+                let dropdownContent = element.getElementsByClassName('dropdown-content')[0];
+                let dropdownIcon = element.getElementsByClassName('dropdown-icon')[0];
+                dropdownContent.classList.toggle('hidden');
+                dropdownIcon.classList.toggle('icon-a1-common-down');
+                dropdownIcon.classList.toggle('icon-a1-common-up');
+            }
+        });
+    });
+    window.onclick = (event) => {
+        if (!event.target.matches('.dropdown-selector') && !event.target.matches('.dropdown-content')) {
+            document.querySelectorAll('.dropdown-content').forEach(element => {
+                if(!element.classList.contains('hidden')){
+                    element.classList.add('hidden');
+                }
+            });
+            document.querySelectorAll('.dropdown-icon').forEach(element => {
+                if(!element.classList.contains('icon-a1-common-down')){
+                    element.classList.toggle('icon-a1-common-down');
+                    element.classList.toggle('icon-a1-common-up');
+                }
+            });
+        }
+    };
+    //This allows you to switch sites usign the selcet drop down in the header
+    function cinemaSelect() {
+        var x = document.getElementById("cinemaSelect").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+    function cinemaSelectMob() {
+        var x = document.getElementById("cinemaSelectMob").value;
+        var url = x;
+        if (url) {
+        window.location = url;
+        }
+        return false;
+    }
+</script>
+
+<div class="bg-body">
+  <div class="container mx-auto px-4 md:px-4">
+    <div class="flex justify-between items-center py-4">
+      <h1 class="text-white text-xl leading-tight">Showtimes</h1>
+    </div>
+  </div>
+</div>
+  <div class="bg-secondary odd:bg-body">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://penistone.admit-one.eu/sites/PENISTONE/PENISTONE/eventImages/28296_0.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2 text-primary"> Simon and Garfunkel Through The Years </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/LIVElrg.gif" alt="">
+                <span class="text-white">Running time: </span><span class="text-white">150 mins</span>
+            </p>
+            <p class="text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div><p class="text-white">Saturday 15 May 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8475">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div><p class="text-white">Saturday 15 May 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8475">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-secondary odd:bg-body">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://penistone.admit-one.eu/sites/PENISTONE/PENISTONE/eventImages/5319_1.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2 text-primary"> Disney's A Christmas Carol </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/PGlrg.png" alt="">
+                <span class="text-white">Running time: </span><span class="text-white">96 mins</span>
+            </p>
+            <p class="text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div><p class="text-white">Wednesday 23 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8466">19:00</a></div></div><div><p class="text-white">Thursday 24 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8465">19:00</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div><p class="text-white">Wednesday 23 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8466">19:00</a></div></div><div><p class="text-white">Thursday 24 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8465">19:00</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-secondary odd:bg-body">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://penistone.admit-one.eu/sites/PENISTONE/PENISTONE/eventImages/11375_1.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2 text-primary"> A Compton Christmas Cracker </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/LIVElrg.gif" alt="">
+                <span class="text-white">Running time: </span><span class="text-white">150 mins</span>
+            </p>
+            <p class="text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div><p class="text-white">Saturday 12 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8093">14:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div><p class="text-white">Saturday 12 December 2026</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8093">14:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-secondary odd:bg-body">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://penistone.admit-one.eu/sites/PENISTONE/PENISTONE/eventImages/110372_0.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2 text-primary"> RBO 2026-27: The Royal Ballet – Romeo & Juliet </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/12Alrg.png" alt="">
+                <span class="text-white">Running time: </span><span class="text-white">170 mins</span>
+            </p>
+            <p class="text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div><p class="text-white">Sunday 30 May 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8222">14:00</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div><p class="text-white">Sunday 30 May 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8222">14:00</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-secondary odd:bg-body">
+    <div class="container mx-auto first:pt-1 pb-5">
+      <div class="grid grid-cols-10 gap-4 gap-y-5 my-5 mx-2">
+        <div class="col-span-3 md:col-span-1">
+          <img src="https://penistone.admit-one.eu/sites/PENISTONE/PENISTONE/eventImages/113270_0.jpg" class="w-100" />        </div>
+        <div class="col-span-7 md:col-span-9">
+          <h1 class="pb-2 text-primary"> Yourythmics </h1>
+          <div class="md:flex md:justify-between text-accent mb-5">
+            <p class="mb-2">
+                <img class="inline-block object-scale-down h-10 w-10 mr-2" src="/ratings/UK/tbclrg.gif" alt="">
+                <span class="text-white">Running time: </span><span class="text-white">140 mins</span>
+            </p>
+            <p class="text-white"></p>
+          </div>
+          <div class="hidden md:block">
+            <div><p class="text-white">Saturday 27 February 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8364">19:30</a></div></div>          </div>
+        </div>
+        <div class="col-span-10 block md:hidden">
+          <div><p class="text-white">Saturday 27 February 2027</p><div class="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-5  md:grid-cols-6 lg:grid-cols-8  xl:grid-cols-10 mt-3 mb-5"><a class="btn-primary text-center py-1" href="https://penistone.admit-one.eu/tickets/?perfCode=8364">19:30</a></div></div>        </div>
+      </div>
+    </div>
+  </div>
+<footer id="a1web-footer" class="bg-primary">
+    <div class="container mx-auto px-6 pt-10 pb-8 md:px-4">
+        <div class="flex gap-x-2 flex-col md:flex-row">
+            <div class="flex flex-col flex-grow justify-start">
+                <h4 class="font-display font-bold text-sm text-white uppercase mb-2">Join the conversation</h4>
+                                    <div class="flex flex-row justify-start">
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.facebook.com/PeniParamount" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-facebook text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://twitter.com/peniparamount" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-twitter text-white"></i>
+                                                                    </a>
+                            </div>
+                                                    <div class="flex items-center w-10 h-10 justify-center align-middle border border-white rounded-full mr-2">
+                                <a href="https://www.instagram.com/peniparamount/" target="_blank" class="w-5 h-5 text-center">
+                                                                            <i class="icon-a1-common-instagram text-white"></i>
+                                                                    </a>
+                            </div>
+                                            </div>  
+                                <div class="flex flex-row justify-start mt-6 gap-x-6">
+                    <div class="flex flex-col">
+                                                                            
+                            <a href="/terms" class="my-2 text-white text-md" >Terms & Conditions</a>
+                                                        
+                            <a href="/privacy" class="my-2 text-white text-md" >Privacy</a>
+                                                        
+                            <a href="/contact" class="my-2 text-white text-md" >Contact</a>
+                                                            </div>
+                                    <div class="flex flex-col">
+                                                        
+                            <a href="/FAQ" class="my-2 text-white text-md" >FAQ</a>
+                                            </div>
+                </div>
+            </div>
+            <div class="flex flex-col">
+                <h4 class="font-display font-bold text-sm text-white tracking-tight uppercase mb-4 md:mb-2">Receive our latest releases and offers</h4>
+                                <form action="https://penistone.admit-one.eu/newsletter/" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="validate" target="_blank" novalidate="">
+                    <div class="mb-4">
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" id="mce-EMAIL" type="email" name="EMAIL" placeholder="Your Email Address">
+                    </div>
+                    <div id="mce-responses" class="clear">
+                        <div class="response" id="mce-error-response" style="display:none"></div>
+                        <div class="response" id="mce-success-response" style="display:none"></div>
+                    </div>
+                    <div>
+                        <input type="submit" value="Subscribe" name="subscribe" id="mc-embedded-subscribe" class="w-full inline-block btn-white font-body text-center text-white text-sm px-3 py-3 cursor-pointer">
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="container mx-auto px-6 md:px-0">
+        <div class="border-t-2 border-white flex flex-col items-left">
+            <div class="sm:w-2/3 text-left py-6">
+                <p class="text-sm text-white mb-2">
+                    &copy; 2026 Shrewsbury Road, Penistone                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+<div id="trailerOverlay" class="toggleTrailer hidden fixed inset-0 bg-black bg-opacity-50 transition-opacity z-20">
+    <div id="trailerViewport" class="absolute inset-0 mx-auto my-auto w-screen h-auto md:w-[840px] md:h-[690px] pt-5">
+    <span class="text-white float-right py-2 px-2 cursor-pointer">Close<span class="pl-2">X</span></span>
+        <iframe id="trailerIframe" width="0" height="auto" src="/loading"></iframe>
+    </div>
+</div>
+<script type="application/javascript">
+    let trailerOverlay = document.getElementById('trailerOverlay');
+    let showTrailer = (trailerID) => {
+        let trailerIframe = document.getElementById('trailerIframe');
+        if(window.innerWidth > 375) {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+            trailerIframe.style.marginTop = '50px;';
+        } else if(window.innerWidth > 768) {
+            trailerIframe.style.width = '600px';
+            trailerIframe.style.height = '338px';
+        } else {
+            trailerIframe.style.width = '100%';
+            trailerIframe.style.height = '56.25%';
+        }
+        trailerIframe.src = 'https://www.youtube.com/embed/' + trailerID;
+        trailerIframe.src += '?autoplay=1';
+        console.log(trailerIframe.style);
+        trailerOverlay.classList.toggle("hidden");
+    }
+    trailerOverlay.addEventListener('click', function(e) {
+        e.preventDefault();
+        trailerIframe.src = '/loading';
+        trailerOverlay.classList.toggle("hidden");
+    });
+
+    //Modal JS START
+    var modal = document.getElementById("modalSitePicker");
+        var model_span = document.getElementsByClassName("modal-overlay")[0];
+        var pop_up = localStorage.getItem('pop_up') || '';
+        function showModal(){
+            document.body.classList.add("stop-scrolling");
+            modal.style.display = "flex";
+        }
+
+        // model_span.onclick = function() {
+        //     hideModal();
+        // }
+        // window.onclick = function(event) {
+        //     if (event.target == modal) {
+        //     hideModal();
+        //     }
+        // }
+
+        //USE ME --------
+        function hideModal(){
+            document.body.classList.remove("stop-scrolling");
+            modal.style.display = "none";
+        }
+        
+        if(1 == '2'){
+            showModal();
+        }
+    //Modal JS END
+</script>
+
+
+        <x-scripts/>
+        <!--<script src="/assets/script/app.js" type="module"></script>-->
+        <script src="/assets/script/splide.js"></script>
+        <script src="/splide/js/splide.min.js"></script>
+                  <!-- <script src="/assets\script\cookies.js?v=1796355635"></script> -->
+            </body>
+</html>
+

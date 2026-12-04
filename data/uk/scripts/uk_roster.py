@@ -37,6 +37,8 @@ PRIMARY_ARGS = {
     "admitOneSchedule": ("url",),
     "admitOneAdvance": ("url",),
     "admitOneAllFilms": ("url",),
+    "admitOneLatinPanels": ("url",),
+    "admitOneTimes": ("url",),
     "reelJacro": ("origin",),
     "omniplex": ("origin",),
     "cinesync": ("origin",),

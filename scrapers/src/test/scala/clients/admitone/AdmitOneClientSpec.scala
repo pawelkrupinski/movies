@@ -23,8 +23,8 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val today = LocalDate.of(2026, 12, 3)
   private val fixtures = new FakeHttpFetch("admitone")
 
-  private def client(url: String, layout: AdmitOneLayout, venue: String, http: HttpFetch = fixtures) =
-    new AdmitOneClient(http, url, layout, UkRoster(venue), () => at)
+  private def client(url: String, layout: AdmitOneLayout, venue: String, http: HttpFetch = fixtures, now: Instant = at) =
+    new AdmitOneClient(http, url, layout, UkRoster(venue), () => now)
 
   private val rotherham = client("https://rotherham.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaRotherham").fetch()
   private val blackpool = client("https://blackpool.arccinema.co.uk/", AdmitOneLayout.Panels, "ArcCinemaBlackpool").fetch()
@@ -39,6 +39,61 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val dome    = client("https://www.domecinema.co.uk/whatson/all", AdmitOneLayout.AllFilms, "DomeWorthing").fetch()
   private val genesis = client("https://www.genesiscinema.co.uk/whatson/all", AdmitOneLayout.AllFilms, "GenesisTowerHamlets").fetch()
+
+  private val penistone  = client("https://penistoneparamount.co.uk/whatson/all", AdmitOneLayout.AllFilms, "ParamountPenistone").fetch()
+  private val station    = client("https://stationcinema.com/whatson/all", AdmitOneLayout.AllFilms, "StationCinemaRichmond").fetch()
+  private val wotton     = client("https://wottoncinema.com/whatson/all", AdmitOneLayout.AllFilms, "ElectricPictureHouseWottonUnderEdge").fetch()
+  // Orion's tabs read "Today", "Tomorrow": relative to the day they were captured, 2026-12-04.
+  private val capturedOn = Instant.parse("2026-12-04T10:00:00Z")
+  private val dereham    = client("https://oriondereham.co.uk/whatson", AdmitOneLayout.Windows1252Panels, "OrionDereham", now = capturedOn).fetch()
+  private val burgess    = client("https://orioncinema.com/whatson", AdmitOneLayout.Windows1252Panels, "OrionBurgessHill", now = capturedOn).fetch()
+  private val mallard    = client("https://mallardcinema.admit-one.co.uk/whatson/all", AdmitOneLayout.TimesTable, "TheMallardCinemaGuernsey").fetch()
+
+  private def lastDay(films: Seq[models.CinemaMovie]) = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max
+
+  "the all-films layout on Penistone, Station Richmond and Wotton" should "read each venue's far days: the page is the whole programme" in {
+    lastDay(penistone) shouldBe LocalDate.of(2027, 5, 30)
+    lastDay(station) shouldBe LocalDate.of(2027, 9, 28)
+    lastDay(wotton) shouldBe LocalDate.of(2027, 5, 25)
+  }
+
+  it should "read a day printed in a paragraph inside its block (Penistone) as one printed in the block itself" in {
+    val carol = penistone.find(_.movie.title == "Disney's A Christmas Carol").value
+    carol.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 12, 23, 19, 0), LocalDateTime.of(2026, 12, 24, 19, 0))
+    carol.showtimes.head.bookingUrl.value shouldBe "https://penistone.admit-one.eu/tickets/?perfCode=8466"
+    carol.movie.runtimeMinutes shouldBe Some(96)
+    carol.ageRating shouldBe Some("PG")
+    station.flatMap(_.showtimes).map(_.bookingUrl.value).distinct.size shouldBe station.flatMap(_.showtimes).size
+    wotton.find(_.movie.title.startsWith("Andre Rieu")).value.movie.title should include("\u2019")   // windows-1252 curly apostrophe
+  }
+
+  "the Orion panels (Dereham, Burgess Hill)" should "read the day tabs' labels as days, to the last published day, with the venue's accented titles" in {
+    dereham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe today.plusDays(1)   // the 4th
+    lastDay(dereham) shouldBe LocalDate.of(2026, 12, 24)
+    lastDay(burgess) shouldBe LocalDate.of(2027, 2, 18)
+    dereham.map(_.movie.title) should contain("EBENEZER")
+    dereham.find(_.movie.title == "EBENEZER").value.showtimes.head.bookingUrl.value should startWith("https://oriondereham.admit-one.co.uk/seats/?perfCode=")
+    burgess.flatMap(_.showtimes).map(_.bookingUrl.value).distinct.size shouldBe burgess.flatMap(_.showtimes).size
+  }
+
+  "the times-table layout (The Mallard)" should "read every day of a film's table to the last, a sold-out time without a booking link" in {
+    lastDay(mallard) shouldBe LocalDate.of(2027, 1, 7)
+    val rieu = mallard.find(_.movie.title.startsWith("Andr")).value
+    rieu.movie.runtimeMinutes shouldBe Some(165)
+    rieu.ageRating shouldBe Some("U")
+    rieu.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 12, 5, 15, 15), LocalDateTime.of(2026, 12, 6, 15, 15))
+    rieu.showtimes.head.bookingUrl.value shouldBe "https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45331"
+    rieu.posterUrl.value shouldBe "https://images.admit-one.eu//filmimages/small/109016.jpg"
+    val avengers = mallard.find(_.movie.title == "Avengers: Doomsday").value
+    avengers.ageRating shouldBe None
+    avengers.showtimes.find(_.dateTime == LocalDateTime.of(2026, 12, 16, 18, 0)).value.bookingUrl shouldBe None
+    avengers.showtimes.find(_.dateTime == LocalDateTime.of(2026, 12, 17, 15, 15)).value.bookingUrl.value should endWith("perfCode=45048")
+  }
+
+  it should "refuse a page without film times rather than read it as an empty programme" in {
+    val blank = new FakeHttpFetch("admitone") { override def getBytes(url: String): Array[Byte] = "<html><body>maintenance</body></html>".getBytes("UTF-8") }
+    an[IllegalArgumentException] should be thrownBy client("https://mallardcinema.admit-one.co.uk/whatson/all", AdmitOneLayout.TimesTable, "TheMallardCinemaGuernsey", blank).fetch()
+  }
 
   "the panels layout (Arc)" should "read every kept day's panel: each film with its times, booking links and day" in {
     val days = rotherham.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted

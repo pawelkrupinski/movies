@@ -90,7 +90,7 @@ CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
 ConnaughtTheatreStudioWorthing	flicks	connaught-theatre-studio-worthing	
 DomeWorthing	admitOneAllFilms	https://www.domecinema.co.uk/whatson/all	dome-worthing
 EverymanCinemaHorsham	everyman	X11LP	everyman-cinema-horsham
-OrionBurgessHill	flicks	orion-burgess-hill	
+OrionBurgessHill	admitOneLatinPanels	https://orioncinema.com/whatson	orion-burgess-hill
 PicturedromeBognorRegis	admitOnePanels	https://bognor-regis.picturedromecinemas.co.uk/whatson	picturedrome-bognor-regis
 WindmillLittlehampton	savoy	https://windmillcinema.co.uk/WindmillCinema.dll/	windmill-littlehampton
 BaldockArtsHeritageCentre	flicks	baldock-arts-and-heritage-centre	
@@ -203,7 +203,7 @@ VueCinemasBasingstoke	vue	10029	vue-cinemas-basingstoke
 VueCinemasEastleigh	vue	10069	vue-cinemas-eastleigh
 VueCinemasPortsmouth	vue	10021	vue-cinemas-portsmouth
 BeauSejourLeisureCentreGuernsey	flicks	beau-sejour-cinema-st-peter-port-guernsey	
-TheMallardCinemaGuernsey	flicks	the-mallard-cinema-guernsey	
+TheMallardCinemaGuernsey	admitOneTimes	https://mallardcinema.admit-one.co.uk/whatson/all	the-mallard-cinema-guernsey
 CineworldHinckley	cineworld	x0wef-cineworld-cinema-hinckley	cineworld-hinckley
 FlixStudentRunCinemaLoughborough	flicks	flix-student-run-cinema-loughborough	
 OdeonCinemaLoughborough	odeon	758	odeon-cinema-loughborough
@@ -424,7 +424,7 @@ TheParadeCinemaMarlborough	indy	32|https://www.theparadecinema.com	the-parade-ci
 VueCinemasSwindon	vue	10098	vue-cinemas-swindon
 CineworldSheffield	cineworld	x079y-cineworld-cinema-sheffield	cineworld-sheffield
 OdeonLuxeSheffield	odeon	209	odeon-luxe-sheffield
-ParamountPenistone	flicks	paramount-penistone	
+ParamountPenistone	admitOneAllFilms	https://penistoneparamount.co.uk/whatson/all	paramount-penistone
 ShowroomSheffield	spektrix	showroomworkstation	showroom-sheffield
 TheLightSheffield	glitterfish	https://sheffield.thelight.co.uk	the-light-cinemas-sheffield
 VueCinemasSheffield	vue	10042	vue-cinemas-sheffield
@@ -441,7 +441,7 @@ LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheri
 MajesticKingSLynn	admitOneAllFilms	https://www.majestic-cinema.co.uk/whatson/all	majestic-king-s-lynn
 MarinaTheatreLowestoft	spektrix	marinatheatre	marina-theatre-lowestoft
 OdeonNorwich	odeon	957	odeon-cinema-norwich
-OrionDereham	flicks	orion-dereham	
+OrionDereham	admitOneLatinPanels	https://oriondereham.co.uk/whatson	orion-dereham
 PalaceCinemaGorlestonOnSea	savoyBoxOffice	https://palacecinemagorleston.savoysystems.co.uk/PalaceCinemaGorleston.dll/	palace-cinema-gorleston-on-sea
 CinemaCityPicturehouseNorwich	picturehouse	001	cinema-city-picturehouse-norwich
 RegalMovieplexCromer	admitOneSchedule	https://cromer.merlincinemas.co.uk/	regal-movieplex-cromer
@@ -645,7 +645,7 @@ ShowcaseDeLuxNottingham	showcase	X06JN	showcase-cinema-nottingham
 VueCinemasNottingham	vue	20003	cineworld-nottingham
 CineworldCheltenham	cineworld	x07p5-cineworld-cinema-cheltenham	cineworld-cheltenham
 CineworldGloucesterQuays	cineworld	x079m-cineworld-cinema-gloucester-quays	cineworld-gloucester
-ElectricPictureHouseWottonUnderEdge	flicks	electric-picture-house-wotton-under-edge	
+ElectricPictureHouseWottonUnderEdge	admitOneAllFilms	https://wottoncinema.com/whatson/all	electric-picture-house-wotton-under-edge
 EverymanCheltenham	everyman	G01VU	tivoli-cheltenham
 GuildhallCinemaGloucester	ticketsolve	gloucesterguildhall	guildhall-cinema-gloucester
 MerlinStudioColeford	admitOneSchedule	https://coleford.merlincinemas.co.uk/	studio-coleford
@@ -741,7 +741,7 @@ RegentRedcar	admitOneSchedule	https://redcar.merlincinemas.co.uk/	regent-redcar
 RitzCinemaThirsk	savoy	https://ritzcinema.co.uk/RitzCinemaThirsk.dll/	ritz-thirsk
 RoxyMoviesMiddlesbrough	flicks	roxy-movies-middlesbrough	
 SavoyCinemaCatterickGarrison	savoy	https://savoycatterick.co.uk/SavoyCatterick.dll/	savoy-cinema-catterick-garrison
-StationCinemaRichmond	flicks	station-richmond	
+StationCinemaRichmond	admitOneAllFilms	https://stationcinema.com/whatson/all	station-richmond
 StephenJosephTheatreScarborough	flicks	stephen-joseph-theatre-scarborough	
 TheForumNorthallerton	savoy	https://forumnorthallerton.org.uk/ForumNorthallerton.dll/	the-forum-northallerton
 VueCinemasYork	vue	10048	vue-cinemas-york

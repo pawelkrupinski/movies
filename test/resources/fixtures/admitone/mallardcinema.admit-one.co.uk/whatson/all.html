@@ -1,0 +1,195 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"  lang="en-GB">
+<head>
+<title>The Mallard Cinema</title>
+<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
+<meta name="keywords" content="Admit One," />
+<meta name="description" content="" />
+<meta name="author" content="Admit One - www.admit-one.eu" />
+<meta data-a1serv="A1WEB3" />
+<meta data-a1php="8.5.12" />
+<meta data-a1phptime="20261204 03:41:01" />
+<meta data-a1mysqltime="20261204 03:41:01" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow" />  <link rel="shortcut icon" href="/sites/mallard/images/favicon.ico" />
+  <link href="https://images.admit-one.eu//script/jQueryUI/shadowbox-3.0.3/shadowbox.css?v=20261204" rel="stylesheet" type="text/css">
+<link href="https://images.admit-one.eu//css/datetimepicker.css?v=20261204" rel="stylesheet" type="text/css">
+
+<!-- New JQuery --> 
+<script type="text/javascript" src="https://images.admit-one.eu//script/jquery-3.5.1.min.js"></script>
+<script type="text/javascript" src="https://images.admit-one.eu//script/jquery-ui-1.12.0.min.js"></script>
+<script type="text/javascript" src="https://images.admit-one.eu//script/jQueryUI/jquery.datetimepicker.js"></script>  
+<!-- End New JQuery -->
+
+<script src="/script/seatplancommon.js" type="text/javascript"></script>
+<script type="text/javascript">
+  var GlobalSiteCode = 'MALLARD';
+  var GlobalCircuitCode = 'MALLARD';
+</script>
+
+    <link rel="stylesheet" href="/sites/mallard/stylesheet.css?v=20261204" type="text/css" media="screen" />
+    <link rel="stylesheet" href="/sites/mallard/olct.css?v=20261204" type="text/css" media="screen" />
+    <script type="text/javascript">
+    function showMovie(link) {
+	  document.getElementById('movieFrame').src='previewmovie.php?e=' + link;
+	  document.getElementById('movieFrame').style.display='inline';
+    };
+    
+    function showMovieMac(link) {
+      window.open('https://www.youtube.com/v/'+link);
+    }
+  </script>
+  <script language="JavaScript" type="text/javascript" src="https://images.admit-one.eu//script/pup.js"></script>
+<!-- Begin Trackers -->
+<script>
+/* Begin GA Code */
+(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)})(window,document,'script','https://www.google-analytics.com/analytics.js','ga');ga('create','UA-56401285-3','auto',{'name':'olct'});ga('olct.require','displayfeatures');ga('olct.require','ecommerce');ga('olct.send','pageview');
+
+/* End GA Code */
+/* Begin FB Code */
+
+/* End FB Code */
+</script>
+<!-- End Trackers -->
+</head>
+
+<head>
+<title>The Mallard Cinema | The Mallard Cinema</title>
+<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
+<meta name="keywords" content="Admit One," />
+<meta name="description" content="" />
+<meta name="author" content="Admit One - www.admit-one.eu" />
+<meta name="robots" content="noindex,nofollow" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="shortcut icon" href="sites/MALLARD/images/favicon.ico" />
+<link href="sites/MALLARD/css/select2.min.css" rel="stylesheet" />
+<script src="sites/MALLARD/js/jquery-3.3.1.min.js"></script>
+<script src="sites/MALLARD/js/select2.min.js"></script>
+</head>
+<body>
+<div class="headerContainer">
+  <div class="header">
+    <div class="headerImg">
+      <img src="sites/MALLARD/images/logo_light.png">
+    </div>
+    <div class="infoText">
+      <a href="https://mallardcinema.admit-one.co.uk/?p=times" class="olctLink"><img src="sites/MALLARD/images/tickets.png" alt="Tickets"><span>Book tickets online now!</span></a>
+      <p>Or phone us on 01481 266366</p>
+      <p>For general enquiries email <a href="mailto:info@mallardcinema.co.uk">info@mallardcinema.co.uk</a></p>
+    </div>
+  </div>
+</div>
+<div class="navBarHolder">
+  <div class="navBarBurger">
+    <p>Phone us on 01481 266366</p>
+    <div class="burger" id="burgerNavControl">
+      <div class="icon" id="burgerNavIcon">
+        <span class="part"></span>
+        <span class="part"></span>
+        <span class="part"></span>
+      </div>
+    </div>
+  </div>
+  <div class="navBar" id="navBar">
+    <div class="navBarList" id="navBarList">
+      <div class="item first"><a href="http://www.mallardcinema.co.uk/home/">Home</a></div>
+      <div class="item"><a href="http://www.mallardcinema.co.uk/now-showing/">Now Booking</a></div>
+      <div class="item"><a href="http://www.mallardcinema.co.uk/coming-soon/">Coming Soon</a></div>
+      <div class="item"><a href="http://www.mallardcinema.co.uk/prices/">Prices</a></div>
+      <div class="item"><a href="http://www.mallardcinema.co.uk/about-us/">About Us</a></div>
+      <div class="item"><a href="http://www.mallardcinema.co.uk/contact-us/">Contact</a></div>
+      <div class="item movieSelector">
+        <select onChange="movieDetails(this.value)" id="movieSelectorSelect">
+          <option></option>          <option value="times">All Screenings</option>
+          <option value="93481">Die Hard (Cult Movies Annual Showing)</option><option value="100429">The Cat In The Hat</option><option value="105537">The Hunger Games: Sunrise On The Reaping</option><option value="105951">Dune: Part Three</option><option value="105952">Avengers: Doomsday</option><option value="109016">André Rieu’s 2026 Christmas Concert: Let It Snow</option><option value="112291">Hexed</option><option value="112570">Violent Night 2</option><option value="112607">Focker-In-Law</option><option value="113257">EBENEZER</option><option value="117050">Fatherland (Subs Not Dubs)</option><option value="117819">The Exorcist (Cult Movies)</option>        </select>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  var nav = document.getElementById('navBar');
+  var ico = document.getElementById('burgerNavIcon');
+  document.getElementById('burgerNavControl').addEventListener('click', toggleMenu);
+  function toggleMenu() {
+    if(nav.classList.contains('open')) {
+      nav.classList.remove('open');
+      ico.classList.remove('active');
+    } else {
+      nav.classList.add('open');
+      ico.classList.add('active');
+    }
+  }
+
+  function movieDetails(val) {
+    var validEvents = ['times', '93481','100429','105537','105951','105952','109016','112291','112570','112607','113257','117050','117819'];
+    if(typeof val === "undefined" || val == "" || validEvents.indexOf(val) < 0) { return; }
+    if(val == "times") {
+      window.location = '/?p=times&s=MALLARD';
+    } else {
+      window.location = '/?p=details&s=MALLARD&eventCode=' + val;
+    }
+  }
+
+  $("#movieSelectorSelect").select2({
+    theme: "classic",
+    placeholder: " - Movie Selector - ",
+    allowClear: true
+  });
+
+  function showCustomTrailer(youtubeCode) {
+    $("#movieFrame").attr('src','sites/MALLARD/previewmovie.php?v=' + youtubeCode);
+    $("#movieFrame").fadeIn();
+    return false;
+  }
+  
+  function fadeMovieTrailer() {
+    $("#movieFrame").fadeOut().promise().done(function() {
+      $("#movieFrame").hide();
+      $("#movieFrame").attr("src", $("#movieFrame").attr("src"));
+    });
+  }
+</script>
+  <div class="pageBody times">
+
+<div class="OLCT_pageOuterWrapper">
+    <h2>
+	Now Showing at The Mallard Cinema	</h2>
+
+  <div class="OLCT_pageInnerWrapper">
+		<div class="OLCT_movieTimesContainer">
+		<div class="alert"><h4>Click on any film time to book.</h4></div><div class="OLCT_movieTimesInnerWrapper">  <div class="OLCT_movieTimesInfo">    <div class="OLCT_movieTimesInfoLeft">      <h3><a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=109016">André Rieu’s 2026 Christmas Concert: Let It Snow</a></h3>      <p>Rating: U / Run Time: 165 mins.</p>      <p>André Rieu and his Johann Strauss Orchestra return with a brand-new Christmas concert, bringing a premium festive event to cinemas. Featuring the extraordinary voice of Emma Kok, renowned tenors and&hellip; <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=109016">More Info</a></p>      <div class="responsiveImage">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=109016"><img src="https://images.admit-one.eu//filmimages/small/109016.jpg" /></a> </div><hr /><div class="alert"><p>Note: Times shown in <span class='soldOut'>RED</span> are sold-out.<br />Please select a time below to book for that time slot.</p></div><div class="OLCT_movieTimes"><table cellspacing="0" cellpadding="0"><tr><th>Saturday 05 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45331">15:15</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Sunday 06 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45330">15:15</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr>        </table>      </div>    </div>    <div class="OLCT_movieTimesInfoRight">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=109016"><img src="https://images.admit-one.eu//filmimages/small/109016.jpg" /></a>     </div>  </div></div><div class="OLCT_movieTimesInnerWrapper">  <div class="OLCT_movieTimesInfo">    <div class="OLCT_movieTimesInfoLeft">      <h3><a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=105952">Avengers: Doomsday</a></h3>      <p>Rating: TBC / Run Time: 150 mins.</p>      <p>The Avengers, Wakandans, Fantastic Four, Thunderbolts, and X-Men all fight against Doctor Doom. Plot TBA.&hellip; <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=105952">More Info</a></p>      <div class="responsiveImage">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=105952"><img src="https://images.admit-one.eu//filmimages/small/105952.jpg" /></a> </div><hr /><div class="alert"><p>Note: Times shown in <span class='soldOut'>RED</span> are sold-out.<br />Please select a time below to book for that time slot.</p></div><div class="OLCT_movieTimes"><table cellspacing="0" cellpadding="0"><tr><th>Wednesday 16 December 2026</th><td><span class="soldOut">15:15</span></td><td><span class="soldOut">18:00</span></td><td><span class="soldOut">20:30</span></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Thursday 17 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45048">15:15</a></td><td><span class="soldOut">18:00</span></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Friday 18 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45051">15:15</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45050">18:00</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45052">20:30</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Saturday 19 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45053">10:30</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45054">12:30</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45055">16:00</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45056">18:00</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45057">20:30</a></td></tr><th>Sunday 20 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45059">10:30</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45061">12:30</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45058">18:15</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Monday 21 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45064">12:45</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45063">15:15</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45062">18:00</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr><th>Tuesday 22 December 2026</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45067">12:45</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45066">15:15</a></td><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45065">18:00</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr>        </table>      </div>    </div>    <div class="OLCT_movieTimesInfoRight">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=105952"><img src="https://images.admit-one.eu//filmimages/small/105952.jpg" /></a>     </div>  </div></div><div class="OLCT_movieTimesInnerWrapper">  <div class="OLCT_movieTimesInfo">    <div class="OLCT_movieTimesInfoLeft">      <h3><a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=117819">The Exorcist (Cult Movies)</a></h3>      <p>Rating: 18 / Run Time: 121 mins.</p>      <p>Novelist William Peter Blatty based his best-seller on the last known Catholic-sanctioned exorcism in the United States. Blatty transformed the little boy in the 1949 incident into a little girl named&hellip; <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=117819">More Info</a></p>      <div class="responsiveImage">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=117819"><img src="https://images.admit-one.eu//filmimages/small/117819.jpg" /></a> </div><hr /><div class="alert"><p>Note: Times shown in <span class='soldOut'>RED</span> are sold-out.<br />Please select a time below to book for that time slot.</p></div><div class="OLCT_movieTimes"><table cellspacing="0" cellpadding="0"><tr><th>Thursday 07 January 2027</th><td><a  href="https://mallardcinema.admit-one.co.uk/?p=tickets&perfCode=45808">19:00</a></td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td><td class="noPerfHolder">&nbsp;</td></tr>        </table>      </div>    </div>    <div class="OLCT_movieTimesInfoRight">      <a href="https://mallardcinema.admit-one.co.uk/?p=details&eventCode=117819"><img src="https://images.admit-one.eu//filmimages/small/117819.jpg" /></a>     </div>  </div></div>    </div>
+  </div>
+</div>
+</div>
+</div>
+</div>
+<div class="footer">
+  <div class="footerCopy">
+  <p>&copy; Mallard Cinema 2026</p>
+  <p>The Mallard Cinema, Mallard Hotel, La Villiaze Road, Guernsey, Channel Islands. GY8 0HG</p>
+  </div>
+  <div class="footerLinks">
+    <div class="footerLinkSplit">
+      <!--<div class="appLinks">
+        <p><span>Apps:</span>
+        <a href="https://itunes.apple.com/gb/app/mallard-cinema/id648276178?mt=8" target="_blank" title="App for Apple iPhone, iPad and iPod Touch"><img src="sites/MALLARD/images/apps/apple.png" alt="Apple"></a>
+        <a href="https://play.google.com/store/apps/details?id=com.alexsubmarine.gg.alex9.mallardcinema&amp;hl=en_GB" target="_blank" title="App for Google Android"><img src="sites/MALLARD/images/apps/android.png" alt="Android"></a>
+        <a href="http://www.amazon.co.uk/Submarine-Limited-Mallard-Cinema/dp/B00CWB6DW4/ref=sr_1_1" target="_blank" title="App for Amazon Kindle"><img src="sites/MALLARD/images/apps/amazon.png" alt="Amazon"></a>
+        <a href="http://www.windowsphone.com/en-gb/store/app/mallardcinema/dd9f610e-0bc4-46c9-bb19-841f61d07522" target="_blank" title="App for Microsoft Windows Phone"><img src="sites/MALLARD/images/apps/windows_phone.png" alt="Windows Phone"></a>
+        </p>
+      </div>-->
+      <div class="socialLinks">
+        <p>
+        <span>Social:</span>
+        <a href="http://twitter.com/mallardcinema" title="Find us on Twitter" target="_blank"><img src="sites/MALLARD/images/social/tw.png" alt="Twitter" title="Find us on Twitter"></a>
+        <a href="https://www.facebook.com/MallardCinema" title="Find us on Facebook" target="_blank"><img src="sites/MALLARD/images/social/fb.png" alt="Facebook" title="Find us on Facebook"></a>
+        </p>
+      </div>
+    </div>
+    <div class="powered">
+    <a href="http://www.mallardcinema.co.uk/terms/">Terms &amp; Conditions</a> | <a href="http://www.mallardcinema.co.uk/acceptuse/">Acceptable Use Policy</a> | <a href="http://www.mallardcinema.co.uk/privacy/">Privacy Policy</a><br />
+      Website &amp; Booking by <a href="http://www.admit-one.eu" target="_blank">Admit-One</a>.
+    </div>
+<iframe id="movieFrame" style="display:none; width:100%; height:100%; top:0px; left:0px; position:fixed;" allowTransparency="true" backgroundColor="transparent" frameborder="0" scrolling="no"></iframe>
+  </div>
+</div>    <iframe id="movieFrame" src="https://mallardcinema.admit-one.co.uk/nomovie.html" style="display:none; width:100%; height:100%; top:0px; left:0px; position:fixed; overflow:hidden; border:0;'background:transparent;" allowTransparency="true" backgroundColor="transparent" frameborder="0" scrolling="no" title="no movie"></iframe>
+  </html>
