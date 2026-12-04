@@ -8,7 +8,7 @@ import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.ListingFeed
+import services.cinemas.common.{FilmDetail, ListingFeed}
 import services.cinemas.uk.{PicturehouseClient, PicturehouseParser, PicturehouseSchedule}
 import tools.GetOnlyHttpFetch
 
@@ -126,5 +126,10 @@ class PicturehouseClientSpec extends AnyFlatSpec with Matchers with OptionValues
     client.scrapeHosts shouldBe Set("www.picturehouses.com")
     client.sourceKey.value shouldBe "picturehouses.com/cinemas/003"
     client.listingFeed shouldBe ListingFeed.Chain
+  }
+
+  it should "fetch no film page off the chain's own site, a retired source's link having no detail to give" in {
+    val client = new PicturehouseClient(new PicturehouseSchedule(serving(body)), "003", littleTheatre, () => at, noPages)
+    client.fetchFilmDetail("https://www.flicks.co.uk/movie/some-film/").value shouldBe FilmDetail()
   }
 }

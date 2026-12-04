@@ -47,9 +47,12 @@ class PicturehouseClient(
   /** One /uptime row for the chain's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some("Picturehouse Enrichment")
 
-  /** `ref` is the listing's `filmUrl`, the film page itself; a page the site no longer has is a 404, let escape as gone. */
+  /** `ref` is the listing's `filmUrl`, the film page itself; a page the site no longer has is a 404, let escape as gone.
+   *  A ref off the chain's own site (the flicks.co.uk link a listing kept from the retired source) has no detail: an
+   *  empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(detailHttp, ref).map(PicturehouseFilmPage.parse)
+    if (CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
+    else DetailFetchOutcome.page(detailHttp, ref).map(PicturehouseFilmPage.parse)
 }
 
 object PicturehouseClient {
