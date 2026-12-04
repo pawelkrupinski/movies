@@ -611,6 +611,20 @@ units started/stopped/restarted and whether a reboot is owed); `--apply` switche
 Agents run the preview only and hand the user the `--apply` command. Details, and the auto-apply
 new/routine-unit rules: docs/deploying-nixos-hosts.md.
 
+## Cinema scrapers: every day, every detail
+
+**A scraper keeps every film detail its source offers, and every day it publishes** (the owner, 2026-12-04: "It's a
+priority when creating a new scraper - that all available details are fetched"; every scraper, new or touched, every
+country). Details: release year, director, cast, synopsis, runtime, genres, countries, original title, trailer, age
+rating, poster, the external ids the model carries, screen formats. A detail missing from the listing but on a film
+page is read from that page, once per film per chain (shared across the chain's venues), never per venue-film. A
+re-release, opening or publication date never becomes `releaseYear`: it is `Movie.releaseYearUpperBound`. When a
+venue's own site carries more than its platform client, give it a cinema-specific reader -- after checking for an
+existing one (`JacroFilmPage`, `GlitterfishFilmPage`, `AdmitOneEventPage`, `PicturehouseFilmPage`, `OriginSiteReads`,
+`JsonLdNodes`). Days: all the source publishes, horizon `ScrapeHorizon` only, no blind per-day probing unless no day list
+exists (bound justified at its constant). Cut requests, never coverage. A new client's report lists, per source, the
+fields kept and those it does not offer, with a spec asserting each mapped field.
+
 ## Scripts that hit external services
 
 Run per-row work in parallel — a fixed pool of 5–10 workers, halve concurrency on any 429/503, print throughput at
