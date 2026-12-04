@@ -9807,6 +9807,8 @@ services.cinemas.uk.CurzonClient
 services.cinemas.uk.CurzonParser
 services.cinemas.uk.CurzonParser$
 services.cinemas.uk.GlitterfishGuideClient
+services.cinemas.uk.GlitterfishFilmPage
+services.cinemas.uk.GlitterfishFilmPage$
 services.cinemas.uk.GlitterfishGuideParser
 services.cinemas.uk.GlitterfishGuideParser$
 services.cinemas.uk.GlitterfishGuideParser$Slot

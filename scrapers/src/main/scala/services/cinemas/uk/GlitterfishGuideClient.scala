@@ -4,6 +4,7 @@ import java.time.{Instant, LocalDate}
 
 import models.*
 import play.api.libs.json.JsValue
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -29,7 +30,7 @@ class GlitterfishGuideClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteClient(source, origin, venue, clock) {
+) extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher {
 
   /** The script the venue's own site loads its film guide from. */
   val guideUrl: String = s"$base/resource/services/miniguide/data.ashx"
@@ -47,6 +48,17 @@ class GlitterfishGuideClient(
       val named  = listed.flatMap(film => urlOf(film)).toSet
       listed ++ guide.filterNot(film => urlOf(film).exists(named)).flatMap(film => urlOf(film).map(path => GlitterfishListingParser.withPageDates(film, page(path))))
     }
+
+  // ── deferred detail: the film page's synopsis, director, cast, genres, runtime and trailer, which the miniguide lacks ──
+
+  /** One group a venue: a film page is the venue's own. */
+  override val detailGroup: String = s"glitterfish|${cinema.displayName}"
+
+  /** `ref` is the listing's `filmUrl`, the film page ([[GlitterfishFilmPage]]). A ref off the venue's own site (the
+   *  flicks.co.uk link a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
+    Some(ref).filter(CinemaScraper.hostsOf(_) == scrapeHosts)
+      .fold(Option(FilmDetail()))(url => DetailFetchOutcome.page(http, url).map(GlitterfishFilmPage.parse))
 
   private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
 
