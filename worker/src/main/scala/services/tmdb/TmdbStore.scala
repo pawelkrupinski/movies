@@ -204,16 +204,16 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
       val now     = clock.millis()
       val before  = docs.get(kind, distinct)                          // read
       val written = rewrites(distinct, before, renew, now)(change)    // decide
-      if (written.nonEmpty) docs.put(kind, documentsOf(written))      // write
+      if (written.nonEmpty) docs.put(kind, written.map(w => w.id -> w.document))   // write
       historyOfMoved(kind, written, before, now)
-      movedIds(written)
+      written.filter(_.moved).map(_.id)
     }
     moved.foreach(id => feed.publish(keyOf(kind, id)))
   }
 
   /** Each value of `written` that moved into the history, before and after — read already, no read of its own; the
    *  history's writer is a queue (AsyncIdentityHistory), so this never waits on it. */
-  private def historyOfMoved(kind: TmdbKind, written: Seq[(String, BsonDocument, Boolean)], before: Map[String, BsonDocument],
+  private def historyOfMoved(kind: TmdbKind, written: Seq[TmdbStore.Rewrite], before: Map[String, BsonDocument],
                              now: Long): Unit =
     if (history ne IdentityHistory.Discard) history.append(movedEntries(kind, written, before, now, build))
 
@@ -321,29 +321,26 @@ object TmdbStore {
     Option(film.get("record")).filter(_.isDocument).map(record => IdentityAnswerBson.hitOf(id, record.asDocument, PopularityBucket.rounded(0.0)))
       .orElse(Option(film.get("hit")).map(h => hitOf(id, h.asDocument)))
 
-  /** What [[TmdbStore]] writes of each of `ids` (`before`: the documents it held), `now`, and whether its value moved: the
-   *  `change`d document, stamped changed, when its value moved, else only re-stamped when `renew` and due, else nothing. */
+  /** One document [[TmdbStore]] writes: its id, the document, and whether its VALUE moved (false: only re-stamped). */
+  private[tmdb] final case class Rewrite(id: String, document: BsonDocument, moved: Boolean)
+
+  /** What [[TmdbStore]] writes of each of `ids` (`before`: the documents it held), `now`: the `change`d document, stamped
+   *  changed, when its value moved, else only re-stamped when `renew` and due, else nothing. */
   private[tmdb] def rewrites(ids: Seq[String], before: Map[String, BsonDocument], renew: Boolean, now: Long)(
-      change: (String, Option[BsonDocument]) => BsonDocument): Seq[(String, BsonDocument, Boolean)] =
-    ids.flatMap(id => rewritten(id, before.get(id), renew, now)(change))
-
-  /** Document `id` (`was`, when the store holds it) as [[rewrites]] writes it. */
-  private def rewritten(id: String, was: Option[BsonDocument], renew: Boolean, now: Long)(
-      change: (String, Option[BsonDocument]) => BsonDocument): Option[(String, BsonDocument, Boolean)] = {
-    def value = was.map(unstamped)
-    val after = change(id, value)   // `change` may edit what it is given: compare with a fresh copy
-    if (!value.contains(after)) Some((id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), true))
-    else was.filter(d => renew && fetchedAt(d).forall(_ < now - RenewEvery.toMillis))
-      .map(d => (id, d.clone().append(FetchedAt, BsonInt64(now)), false))
-  }
-
-  private[tmdb] def documentsOf(written: Seq[(String, BsonDocument, Boolean)]): Seq[(String, BsonDocument)] = written.map(w => w._1 -> w._2)
-  private[tmdb] def movedIds(written: Seq[(String, BsonDocument, Boolean)]): Seq[String] = written.filter(_._3).map(_._1)
+      change: (String, Option[BsonDocument]) => BsonDocument): Seq[Rewrite] =
+    ids.flatMap { id =>
+      val was   = before.get(id)
+      val value = was.map(unstamped)
+      val after = change(id, value.map(_.clone()))   // `change` may edit what it is given: compare with an untouched copy
+      if (!value.contains(after)) Some(Rewrite(id, after.append(ChangedAt, BsonInt64(now)).append(FetchedAt, BsonInt64(now)), moved = true))
+      else was.filter(d => renew && fetchedAt(d).forall(_ < now - RenewEvery.toMillis))
+        .map(d => Rewrite(id, d.clone().append(FetchedAt, BsonInt64(now)), moved = false))
+    }
 
   /** The history entries of the values of `written` that moved: before (from `before`) and after. */
-  private[tmdb] def movedEntries(kind: TmdbKind, written: Seq[(String, BsonDocument, Boolean)], before: Map[String, BsonDocument], now: Long,
+  private[tmdb] def movedEntries(kind: TmdbKind, written: Seq[Rewrite], before: Map[String, BsonDocument], now: Long,
                            build: String): Seq[HistoryEntry] =
-    written.collect { case (id, d, true) =>
+    written.collect { case Rewrite(id, d, true) =>
       HistoryEntry(HistoryEntry.answer(kind), id, now, before.get(id).map(HistoryTmdbDocuments.valueOf(kind, _)),
         Some(HistoryTmdbDocuments.valueOf(kind, d)), build)
     }

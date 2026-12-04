@@ -108,18 +108,16 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
     val old    = new BsonDocument("v", BsonInt32(1)).append(TmdbStore.FetchedAt, BsonInt64(0L)).append(TmdbStore.ChangedAt, BsonInt64(0L))
     def run(renew: Boolean)(change: (String, Option[BsonDocument]) => BsonDocument) = TmdbStore.rewrites(Seq("a", "b"), Map("a" -> old), renew, now)(change)
     val moved = run(renew = true)((_, _) => new BsonDocument("v", BsonInt32(2)))
-    moved.map(r => r._1 -> r._3) shouldBe Seq("a" -> true, "b" -> true)
-    TmdbStore.movedIds(run(renew = true)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1)))) shouldBe Seq("b")
-    TmdbStore.documentsOf(moved).map(_._1) shouldBe Seq("a", "b")
-    moved.head._2.getInt64(TmdbStore.ChangedAt).getValue shouldBe now
-    run(renew = true)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r._1 -> r._3) shouldBe Seq("a" -> false, "b" -> true)
-    run(renew = false)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r._1 -> r._3) shouldBe Seq("b" -> true)
+    moved.map(r => r.id -> r.moved) shouldBe Seq("a" -> true, "b" -> true)
+        moved.head.document.getInt64(TmdbStore.ChangedAt).getValue shouldBe now
+    run(renew = true)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("a" -> false, "b" -> true)
+    run(renew = false)((id, before) => if (id == "a") before.get else new BsonDocument("v", BsonInt32(1))).map(r => r.id -> r.moved) shouldBe Seq("b" -> true)
   }
 
   "A store's history entries" should "name only the values that moved, with what they replaced" in {
     val before  = new BsonDocument("ids", new org.bson.BsonArray()).append(TmdbStore.FetchedAt, BsonInt64(1L))
     val after   = new BsonDocument("ids", new org.bson.BsonArray(java.util.List.of(BsonInt32(1))))
-    val entries = TmdbStore.movedEntries(TmdbKind.Query, Seq(("a", after, true), ("b", after, false)), Map("a" -> before), 5L, "build")
+    val entries = TmdbStore.movedEntries(TmdbKind.Query, Seq(TmdbStore.Rewrite("a", after, moved = true), TmdbStore.Rewrite("b", after, moved = false)), Map("a" -> before), 5L, "build")
     entries.map(e => (e.id, e.at, e.build, e.before.isDefined, e.after.isDefined)) shouldBe Seq(("a", 5L, "build", true, true))
   }
 
