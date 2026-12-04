@@ -42,9 +42,6 @@ private[agreement] final class AgreementPass(val version: Long, corrections: Int
   /** How many clusters the resolver was asked about again — the apply's cost — and how many agreed films a poster vetoed. */
   var resolves     = 0
   var posterVetoed = 0
-  /** How long each previous take that stopped standing this apply stood ([[StandingTakes]]): its answers in, or its bound. */
-  val holdsEnded   = mutable.ArrayBuffer.empty[Double]
-  val holdsBounded = mutable.ArrayBuffer.empty[Double]
   private val freshReads    = new AgreementPass.Budget(corrections)
   private val backfillReads = new AgreementPass.Budget(backfills)
   /** May one more model take be read afresh ([[CorrectionsPerApply]])? Each asking spends one of the budget. */

@@ -18,8 +18,7 @@ import scala.collection.mutable
  *  then "Blind Game" 1755818), the fill waited on that candidate's poster, and the projection served the model's
  *  `pooled:no-film` for 4.9 s / 6.9 s until the poster was filed and the fill took 1547524 again. The owner (2026-11-13,
  *  extending 11-12's "they should stay the same until all is resolved for the new one"): the previous take stands, typed
- *  Pending, until the new candidate's answers are in -- for at most the input gate's 10 minutes
- *  ([[AgreementStage.HoldAtMost]]). Never a film the cluster was not served before (the dropped Option B). */
+ *  Pending, until the new candidate's answers are in, however long (R1, 2026-12-04: every wait ends, so no bound). Never a film the cluster was not served before (the dropped Option B). */
 class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
   import SearchRefreshHoldReplaySpec._
 
@@ -34,7 +33,6 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
     val waiting = world.applied()
     waiting.film shouldBe Some(Game)                       // was None: the model's pooled:no-film served
     world.outcome(waiting) shouldBe a[TakeOutcome.Pending]
-    world.stage.standingTakes.held(world.clock.millis()).listings shouldBe 3
 
     // a re-scrape billing the same listings before the poster comes: still standing
     world.applied().film shouldBe Some(Game)
@@ -44,24 +42,21 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
     val decided = world.applied()
     (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
     decided.explanation.last should startWith ("filled by venues.current")
-    world.stage.standingTakes.held(world.clock.millis()).listings shouldBe 0
   }
 
-  it should "stand at most the input gate's bound, then be served as it stands, Pending" in {
+  it should "stand however long the candidate's answers take, then be decided" in {
     val world = new World
     world.applied().film shouldBe Some(Game)
     world.refreshSearch()
     world.applied().film shouldBe Some(Game)
-    world.clock.advance(AgreementStage.HoldAtMost.minusSeconds(1))
-    world.applied().film shouldBe Some(Game)
-    world.clock.advanceSeconds(1)
-    // nothing filed, the same decisions: the bound alone reads the cluster again
-    val bounded = world.applied(sameVersion = true)
-    bounded.film shouldBe None
-    world.outcome(bounded) shouldBe a[TakeOutcome.Pending]
-    world.stage.standingTakes.held(world.clock.millis()).listings shouldBe 0
+    world.clock.advance(java.time.Duration.ofDays(1))
+    // nothing filed, the same decisions: no bound reads the cluster again, the take stands, Pending
+    val standing = world.applied(sameVersion = true)
+    standing.film shouldBe Some(Game)
+    world.outcome(standing) shouldBe a[TakeOutcome.Pending]
     world.filePoster()
-    world.applied().film shouldBe Some(Game)
+    val decided = world.applied()
+    (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
   }
 
   it should "hold nothing across a change of its listings, nor after a restart" in {

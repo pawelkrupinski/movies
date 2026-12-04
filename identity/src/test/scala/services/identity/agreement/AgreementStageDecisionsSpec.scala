@@ -40,9 +40,9 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
     val model  = ResolverDecision(Seq(FilmTable.listing(KinoMuza, "Klondike").key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()
     val agreed = model.copy(film = Some(913760))(model.trace)
     val (was, came) = (ModelResolution.of(model), ModelResolution.of(agreed))
-    val quiet  = AgreementStage.Since(reread = false, attempted = false, unread = false, holdDue = false)
+    val quiet  = AgreementStage.Since(reread = false, attempted = false, unread = false)
     AgreementStage.reused(Some((was, 3L, came)), quiet, 3L, ModelResolution.of(model)).map(_.decisions) shouldBe Some(Seq(agreed))
-    AgreementStage.reused(Some((was, 3L, came)), quiet.copy(holdDue = true), 3L, was) shouldBe None
+    AgreementStage.reused(Some((was, 3L, came)), quiet.copy(unread = true), 3L, was) shouldBe None
     AgreementStage.reused(Some((was, 3L, came)), quiet, 4L, was) shouldBe None
     val other  = ModelResolution.of(ResolverDecision(Seq(FilmTable.listing(Multikino, "Klondike").key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
     AgreementStage.reused(Some((was, 3L, came)), quiet, 3L, other) shouldBe None

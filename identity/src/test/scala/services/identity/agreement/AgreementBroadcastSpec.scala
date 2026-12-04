@@ -309,8 +309,11 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val resolution = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(film1949.id), 0.99, ResolverDecision.Basis.PooledMatch,
       Seq(s"pooled ${film1949.id}"))())
     def apply(version: Long) = stage.apply(resolution, Map(listing.key -> listing).get, version).decisions.head
-    // the Met's record states no day: the model's take stands for now, and the record is asked again
-    apply(1).film shouldBe Some(film1949.id)
+    // the Met's record states no day: no film while it is read again (R1: the model's take is no take the full data
+    // makes), Pending, and the record is asked again
+    val waiting = apply(1)
+    waiting.film shouldBe None
+    stage.waits.outcomeOf(waiting) shouldBe a[services.identity.measures.TakeOutcome.Pending]
     stage.wanted.collect { case Question.Record(id) => id } shouldBe Set(metSamson.id)
     asked.flatMap(_.collect { case Question.Record(id) => id }) shouldBe Seq(metSamson.id)
     // read again, it states its day, and the screening day switches the take to it

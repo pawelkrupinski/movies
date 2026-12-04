@@ -251,11 +251,10 @@ stage (`AgreementStage.standing`) serves a cluster whose take waits -- the model
 take's or its correction's -- and takes no film meanwhile its LAST SETTLED take (a film or an IMDb fallback served with
 nothing open), typed Pending (`outcomeOf`), until its answers are in, then decides once. Only over the same listings (a
 member joined or left is another cluster, decided on what it has); never a film the cluster was not served settled (the
-dropped Option B: no new film early); a restart keeps no previous take. `AgreementStage.HoldAtMost` -- the gate's
-`MaxHold`, one value -- bounds it: past it the take is served as it stands, still Pending, and counted. Its listings and
-oldest wait join the gate's in `kinowo_worker_identity_model_held_listings` / `_held_oldest_seconds`, a bound one counts
-in `promoted_total{at="bound"}` and each hold's length in `hold_seconds`: `IdentityInputGateStuck` /
-`IdentityInputGateWaitsLong` page on both. Test: `SearchRefreshHoldReplaySpec` (the Game sequence replayed).
+dropped Option B: no new film early); a restart keeps no previous take. Since R1 (2026-12-04,
+docs/design/resolver-answer-snapshot.md) a waiting take with another film is served no film when nothing settled stands,
+and the hold has no bound: every wait ends by the question memory's give-up, so it no longer counts in the input gate's
+gauges or alerts. Test: `SearchRefreshHoldReplaySpec` (the Game sequence replayed).
 
 **Not in the gate** (cluster-level, the stage's waits as before): the posters of candidates only other members' searches
 find, the find of an agreed IMDb id, the fill's TMDB answers -- questions only a population leads to; a cluster losing

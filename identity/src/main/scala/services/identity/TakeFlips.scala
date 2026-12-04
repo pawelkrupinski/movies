@@ -21,7 +21,8 @@ import models.ListingKey
  * 2026-10-31 (identity-flips-structural step 6), "decide from the inputs as they stand, unanswered questions treated as
  * unknown", never a previous take substituted -- but for one trigger the owner since approved (2026-11-13): a cluster whose
  * listings stand still and whose take loses its film to questions an answer filed since opened is served its last settled
- * take, Pending, for at most the input gate's bound (`agreement.AgreementStage.standing`). Either way the step is
+ * take, Pending, until its wait ends -- and since R1 (2026-12-04) no film found while answers are missing at all
+ * (`agreement.StandingTakes`). Either way the step is
  * provisional and no take here. How often a provisional take differs from the final one is measured
  * (IdentityDrift's pending tally), not failed. A first take of none is no film left, so it counts only where no input
  * moved it. A `none` with nothing pending is a take dropped and given back: A -> none -> A leaves A and goes back to it

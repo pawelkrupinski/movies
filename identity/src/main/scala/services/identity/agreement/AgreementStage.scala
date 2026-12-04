@@ -163,7 +163,7 @@ final class AgreementStage private[agreement] (
    *  only what other threads read is published through concurrent structures. */
   def apply(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long,
             republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = {
-    val now  = clock.instant()   // the apply's one read of the time: its year, its holds' bound, when it began (AgreementPass.startedAt)
+    val now  = clock.instant()   // the apply's one read of the time: its year, when it began (AgreementPass.startedAt)
     val year = java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC).getYear
     // the year an input no filing announces: its turning reaches the verdicts that read another year, through the index
     val turned = pipeline.yearTurned(year)
@@ -171,7 +171,7 @@ final class AgreementStage private[agreement] (
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread.get(), standingTakes.due(now.toEpochMilli)), version, resolution).getOrElse {
+    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread.get()), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
@@ -232,7 +232,7 @@ final class AgreementStage private[agreement] (
   private def servedAll(resolution: Resolution, took: Seq[ResolverDecision], pass: AgreementPass): Seq[ResolverDecision] = {
     clusterKeys.publish(pass.keys)
     pipeline.forgetGone(resolution, pass)
-    standingTakes.served(resolution, took, pass, waits.openWaits, pass.startedAt)
+    standingTakes.served(resolution, took, pass, waits.waitsOf(_, _, pipeline.evidence.answers))
   }
 
   /** The apply ends: what it read of TMDB published, what it met unanswered handed to the queue, whether its budget left
@@ -278,16 +278,16 @@ final class AgreementStage private[agreement] (
   /** What the apply came to, for [[metrics]]. */
   private[agreement] def report(decisions: Seq[ResolverDecision], pass: AgreementPass, started: tools.Stopwatch.Started): Unit =
     metrics.applied(AgreementStage.Applied.of(decisions, questions.wanted, pipeline.waitingClusters, () => pipeline.heldVerdicts(), decidedUnder, pass,
-      standingTakes.held(pass.startedAt), started.seconds))
+      started.seconds))
 
 }
 
 object AgreementStage {
   /** What asks an apply to read again since the last one, though the model hand over the same decisions: a re-read
    *  (`reread`: listings published again, or a caller that cannot tell), an attempt marked (`attempted`), a take the last
-   *  apply's budget left unread (`unread`), or a standing take's hold due to end (`holdDue`). */
-  private[agreement] final case class Since(reread: Boolean, attempted: Boolean, unread: Boolean, holdDue: Boolean) {
-    def nothing: Boolean = !reread && !attempted && !unread && !holdDue
+   *  apply's budget left unread (`unread`). */
+  private[agreement] final case class Since(reread: Boolean, attempted: Boolean, unread: Boolean) {
+    def nothing: Boolean = !reread && !attempted && !unread
   }
 
   /** The `last` apply's result handed back for `resolution` at `version`: when nothing since asks to read again, it was
@@ -339,14 +339,12 @@ object AgreementStage {
                            finds: Int, resolves: Int, seconds: Double, takenPoster: Int = 0, posterVetoed: Int = 0, posters: Int = 0,
                            takenBroadcast: Int = 0, takenFilled: Int = 0, takenCatalogue: Int = 0, catalogue: Int = 0, undated: Int = 0,
                            withdrawn: Int = 0, corrected: Int = 0, correcting: Int = 0, correctionPosters: Int = 0,
-                           events: Int = 0, incomplete: Int = 0, validated: Int = 0, drifted: Int = 0,
-                           held: Held = Held.None, holdsEnded: Seq[Double] = Nil, holdsBounded: Seq[Double] = Nil)
+                           events: Int = 0, incomplete: Int = 0, validated: Int = 0, drifted: Int = 0)
   object Applied {
     /** What an apply at `pass` came to: its `decisions`, the questions it left `wanted`, the clusters `waiting` and the
-     *  verdicts `held` (decided under `decidedUnder`, or still to be decided again), the takes standing (`standing`) and
-     *  how long it took. */
+     *  verdicts `held` (decided under `decidedUnder`, or still to be decided again), and how long it took. */
     def of(decisions: Seq[ResolverDecision], wanted: Set[Question], waiting: Int, held: () => Iterator[StoredVerdict], decidedUnder: String,
-           pass: AgreementPass, standing: Held, seconds: Double): Applied = {
+           pass: AgreementPass, seconds: Double): Applied = {
       val agreedNow = decisions.filter(_.basis == ResolverDecision.Basis.Agreed)
       val byBasis   = decisions.groupMapReduce(_.basis)(_ => 1)(_ + _)
       def taken(basis: ResolverDecision.Basis) = byBasis.getOrElse(basis, 0)
@@ -369,14 +367,9 @@ object AgreementStage {
         withdrawn = taken(ResolverDecision.Basis.Withdrawn), corrected = taken(ResolverDecision.Basis.Corrected),
         correcting = pass.correcting.size, correctionPosters = pass.correctionPosters.size,
         events = taken(ResolverDecision.Basis.Event),
-        incomplete = held().count(_.rules != decidedUnder), validated = pass.validated.read, drifted = pass.validated.drifted,
-        held = standing, holdsEnded = pass.holdsEnded.toSeq, holdsBounded = pass.holdsBounded.toSeq)
+        incomplete = held().count(_.rules != decidedUnder), validated = pass.validated.read, drifted = pass.validated.drifted)
     }
   }
-  /** The previous takes standing after an apply ([[StandingTakes]]): the `listings` they hold, the oldest's
-   *  `oldestSeconds` (0 with none). */
-  final case class Held(listings: Int, oldestSeconds: Double)
-  object Held { val None: Held = Held(0, 0.0) }
 
   /** `decisions` each decided by `decide` in their content's order — by the least of their listings' keys, which no two
    *  clusters share — and handed back in theirs: the budgets ([[AgreementStage.BackfillPerApply]], [[AgreementStage.CorrectionsPerApply]]) reach the
@@ -420,9 +413,6 @@ object AgreementStage {
   /** A model take's correction's id among the stored verdicts. */
   def correctionId(cluster: String): String = s"$CorrectionPrefix$cluster"
 
-  /** How long a cluster's previous take stands at most while its take waits ([[StandingTakes]]): the input
-   *  gate's bound (`ModelInputGate.MaxHold`), one bound for every hold of a take on its answers. */
-  val HoldAtMost: java.time.Duration = java.time.Duration.ofMinutes(10)
   /** What a correction's stored id is its cluster's id behind. */
   val CorrectionPrefix: String = VerdictIndex.CorrectionPrefix
   /** How many model takes with a decided correction standing — decided under a deploy's previous rules, or before an

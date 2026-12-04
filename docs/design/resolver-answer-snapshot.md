@@ -544,7 +544,11 @@ drift slices; three changes take them to 0, and the audit (`TakeFlips.wrongTakes
 
 - **While waiting** (`StandingTakes`, from tag `experiment/r1-standing-undecided`): a cluster whose take waits is served
   its take only when it takes no film or the film it last settled on; any other film waits behind the last settled take
-  over the same listings (within `HoldAtMost`), else no film, Pending.
+  over the same listings, else no film, Pending. "Waits" is ONE set (`StageWaits.waitsOf`): what the stage types Pending
+  is what it serves as waiting, so a verdict stored and trusted at boot still waits on the questions its receipt asked
+  unanswered, and a restart serves it as before. No bound: `HoldAtMost` (10 min) is gone, since past it R1 could only
+  swap the last good take for none, and every wait ends by the question memory's give-up (below); the stage's holds left
+  the input gate's held gauges and alerts with it.
 - **Every wait ends** (`StageWaits.unsettled`, `QuestionHandOver`): the retries and the give-up were already the question
   memory's (`QuestionMemory`, `QuestionPolicies.giveUpFailures`: 8 failures in a row on a 5 min to 6 h backoff, or 24 h
   turned away). What never ended was the stage's wait on a question given up on: a correction keeps every question it

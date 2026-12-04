@@ -48,13 +48,14 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
     every(Budget.Unlimited)(_.stepwise()) shouldBe empty
   }
 
-  // STEP 6 (the owner, 2026-10-31): a Pending take is the decision on the inputs as they stand -- unanswered questions
-  // unknown -- served provisionally, never a previous take substituted. Equal to a whole resolve of the same inputs at
-  // every step, film and all, and not vacuously: histories serve films while Pending.
-  it should "serve a Pending take as a whole resolve of the inputs as they stand decides it, film and all" in {
-    val provisional = new java.util.concurrent.atomic.AtomicInteger
-    every(Budget.Unlimited)(_.stepwise(provisional = () => { provisional.incrementAndGet(); () })) shouldBe empty
-    withClue("listing-steps served a film while Pending: ") { provisional.get should be > 0 }
+  // R1 (the owner, 2026-12-04: "keep the last good take or show none"), replacing step 6's provisional film: a Pending take
+  // serves no film the full data may not take -- the film the listing was last served settled, or none. Equal to a whole
+  // resolve of the same inputs at every step, film and all, and not vacuously: histories withhold a film the model takes
+  // while its answers are missing.
+  it should "serve a Pending take its last settled film or none, never a film found while answers are missing" in {
+    val withheld = new java.util.concurrent.atomic.AtomicInteger
+    every(Budget.Unlimited)(_.stepwise(withheld = () => { withheld.incrementAndGet(); () })) shouldBe empty
+    withClue("listing-steps whose model film was withheld while Pending: ") { withheld.get should be > 0 }
   }
 
   it should "equal it once settled under production's correction budget, restarted with its keys kept, lost or renumbered" in {
@@ -85,10 +86,11 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // histories: every listing the incremental path flips, the whole resolve of the same inputs flips too (leaving and
   // returning listings, answers filed late, can move a whole resolve's take back and forth as well).
   it should "flip no take that a whole resolve of the same inputs, step by step, does not flip" in {
-    val flipped = new java.util.concurrent.atomic.AtomicInteger
-    every(Budget.Production)(_.flipsBeyondWhole(flipped = () => flipped.incrementAndGet())) shouldBe empty
-    // not vacuous: the recorder sees flips -- ones the whole resolve makes too, so allowed -- in some of the histories
-    withClue("histories where a listing flipped, the whole resolve's way: ") { flipped.get should be > 0 }
+    val moved = new java.util.concurrent.atomic.AtomicInteger
+    every(Budget.Production)(_.flipsBeyondWhole(moved = () => moved.incrementAndGet())) shouldBe empty
+    // not vacuous: the takes it judges move -- a listing served one film, then another or none -- in some of the histories
+    // (R1 served no interim take, 2026-12-04: no history flips any more, the whole resolve's included)
+    withClue("histories where a listing's served film moved: ") { moved.get should be > 0 }
   }
 
   // P2 (identity-flips-structural-2026-10-30, property 1): the whole resolve itself, as answers are only filed, decides a
@@ -96,10 +98,11 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // resolve makes too, which the flip property above cannot see (UK "Rose (2023)")
   it should "refine each take as answers are only filed: no film yet, then one decided value" in {
     every(Budget.Unlimited)(_.monotoneUnderFiling()) shouldBe empty
-    // the Pending-through-decide path is in the sequences it checks: a film served provisionally, then decided
-    val provisional = cases.exists { case (_, make) => Seeds.take(8).exists(seed =>
-      new History(make(seed), seed, Budget.Unlimited).filingOutcomes().valuesIterator.exists(_.exists(o => isPending(o) && o != "pending:none"))) }
-    withClue("a film served while Pending, in some history: ") { provisional shouldBe true }
+    // the Pending-through-decide path is in the sequences it checks: no film while Pending (R1), then a film decided
+    val decidedLater = cases.exists { case (_, make) => Seeds.take(8).exists(seed =>
+      new History(make(seed), seed, Budget.Unlimited).filingOutcomes().valuesIterator.exists(seq =>
+        seq.contains("pending:none") && seq.lastOption.exists(o => !isPending(o) && o != "none"))) }
+    withClue("no film while Pending, then a film, in some history: ") { decidedLater shouldBe true }
   }
 
   // The settle rule (the owner, 2026-10-31): a take is settled only once every question it depends on is answered or given
@@ -510,15 +513,27 @@ object IncrementalWholeEquivalenceSpec {
     }
 
     /** After every event, the incremental take of the inputs equals the whole resolve's of the same inputs -- a Pending
-     *  one too, film and all: the decision on the inputs as they stand, never a previous take (step 6). `provisional` is
-     *  told of each listing served a film while Pending. */
-    def stepwise(steps: Int = 30, provisional: () => Unit = () => ()): Option[String] =
+     *  one too, film and all -- and serves while Pending only a film the listing was last served settled (R1). `withheld`
+     *  is told of each listing served no film while Pending though its model take has one. */
+    def stepwise(steps: Int = 30, withheld: () => Unit = () => ()): Option[String] = {
+      val settled = mutable.Map.empty[ListingKey, String]
       (Iterator.range(0, steps).map(_ => event()) ++ Iterator(()).map(_ => finish())).zipWithIndex.flatMap { case (label, step) =>
-        val now = applied()
-        now.decisions.foreach(d => if (servedOf(d) != "none" && stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending])
-          d.members.foreach(_ => provisional()))
-        difference(now, whole(settled = false)).map(d => s"seed $seed, step $step ($label): $d")
+        val now      = applied()
+        val modelled = model.resolution.decisions.iterator.flatMap(d => d.members.map(_ -> servedOf(d))).toMap
+        val early = now.decisions.iterator.flatMap { d =>
+          val pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
+          d.members.flatMap { key =>
+            if (!pending) { settled(key) = servedOf(d); None }
+            else {
+              if (servedOf(d) == "none" && modelled.get(key).exists(_ != "none")) withheld()
+              Option.when(servedOf(d) != "none" && !settled.get(key).contains(servedOf(d)))(
+                s"${key.venue} | ${key.rawTitle} served ${servedOf(d)} while Pending, last settled ${settled.getOrElse(key, "none")}")
+            }
+          }
+        }.toSeq
+        early.headOption.orElse(difference(now, whole(settled = false))).map(d => s"seed $seed, step $step ($label): $d")
       }.nextOption()
+    }
 
     /** At the end of a history under the stage's budget, settled, the incremental take equals the whole resolve's, settled. */
     def settledEnd(steps: Int = 30): Option[String] = {
@@ -580,21 +595,25 @@ object IncrementalWholeEquivalenceSpec {
 
     /** Every listing's served take, recorded after every event for the incremental path and the whole resolve alike
      *  ([[TakeFlips]], an event's inputs moved unless it was a restart or a tick): the first listing the incremental path
-     *  flips that the whole resolve does not. */
-    def flipsBeyondWhole(flipped: () => Unit, steps: Int = 30): Option[String] = {
+     *  flips that the whole resolve does not. `moved` hears of a history where a listing's served film moved. */
+    def flipsBeyondWhole(moved: () => Unit, steps: Int = 30): Option[String] = {
       val (incremental, wholly) = (new TakeFlips, new TakeFlips)
+      val last  = mutable.Map.empty[ListingKey, String]
+      var moves = false
       def served(resolution: Resolution) =
         resolution.decisions.filter(_.members.nonEmpty).flatMap { d =>
           val film = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse(TakeFlips.NoFilm)
           d.members.map(_ -> TakeFlips.Served(film, d.basis.toString))
         }
       (Iterator.range(0, steps).map(_ => event()) ++ Iterator(()).map(_ => finish())).zipWithIndex.foreach { case (label, step) =>
-        val moved: ListingKey => Boolean = _ => label != "restart" && label != "tick"
-        incremental.record(s"$step $label", served(applied()), moved)
-        wholly.record(s"$step $label", served(whole(settled = false)), moved)
+        val inputsMoved: ListingKey => Boolean = _ => label != "restart" && label != "tick"
+        val now = served(applied())
+        now.foreach { case (key, take) => moves ||= last.get(key).exists(was => was != take.film && was != TakeFlips.NoFilm); last(key) = take.film }
+        incremental.record(s"$step $label", now, inputsMoved)
+        wholly.record(s"$step $label", served(whole(settled = false)), inputsMoved)
       }
       val alsoWhole = wholly.flips.map(_.key).toSet
-      if (incremental.flips.nonEmpty) flipped()
+      if (moves) moved()
       incremental.flips.find(f => !alsoWhole(f.key)).map(f => s"seed $seed: ${f.line}")
     }
 

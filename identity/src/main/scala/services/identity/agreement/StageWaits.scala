@@ -58,13 +58,20 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
     }
   }
 
-  /** Every question the stage holds `decision`'s take of cluster `id` pending on ([[outcomeOf]]): a hold's, its
-   *  cluster's and its correction's waits, a standing correction's re-reads ([[correctionRereads]]), its take's waits
-   *  for its shape, and its settled verdict's questions none answered yet ([[settledUnanswered]]). */
+  /** Every question the stage holds `decision`'s take of cluster `id` pending on ([[outcomeOf]]): a previous take's standing
+   *  meanwhile ([[StandingTakes]]: what its take waits on), and what the take itself waits on ([[waitsOf]]). */
   private def stageWaits(id: String, decision: ResolverDecision, now: AgreementSnapshot): Set[Question] =
-    // a previous take standing while the cluster's take waits ([[StandingTakes]]): Pending on what it waits on
-    unsettled(standingTakes.holdOf(id, decision.members).fold(Set.empty[Question])(_.waits) ++
-      waiting.get(id).fold(Set.empty[Question])(_.gaps) ++ correctionWaits.get(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.gaps) ++
+    unsettled(standingTakes.holdOf(id, decision.members).fold(Set.empty[Question])(_.waits), evidence.tried(_, now)) ++
+      waitsOf(id, decision, now)
+
+  /** What cluster `id`'s take `decision` waits on, as `now` holds the answers: its cluster's and its correction's waits and
+   *  its take's waits for its shape, none settled ([[unsettled]]), a standing correction's re-reads ([[correctionRereads]]),
+   *  and its settled verdict's questions none answered yet ([[settledUnanswered]]). ONE set, both for what the stage
+   *  serves while a take waits ([[StandingTakes.served]], over the apply's answers) and for what it types Pending
+   *  ([[outcomeOf]]): a take the stage serves as settled is never one it types Pending. A verdict stored and trusted at
+   *  boot waits on the questions its receipt asked unanswered, so a restart serves it as it served it before (R1). */
+  def waitsOf(id: String, decision: ResolverDecision, now: AgreementSnapshot): Set[Question] =
+    unsettled(waiting.get(id).fold(Set.empty[Question])(_.gaps) ++ correctionWaits.get(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.gaps) ++
       takeWaits.get(id).filter(w => Option(digested.get(decision)).forall(_.digest == w.listings)).fold(Set.empty[Question])(_.gaps),
       evidence.tried(_, now)) ++
       correctionRereads(id, now) ++ settledUnanswered(id, decision)
@@ -102,12 +109,6 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
         case (Dependency.Answer(q), Dependency.Unanswered) => q
         case (Dependency.Asked(q), _)                      => q
       }.filterNot(givenUp).toSet)
-
-  /** What cluster `id` waits on now, each set not empty: its families' questions or fill (`waiting`), its take's
-   *  (`takeWaits`) and its correction's (`correctionWaits`), none settled ([[unsettled]], as the apply's answers hold them). */
-  def openWaits(id: String): Seq[Set[Question]] =
-    Seq(waiting.get(id), takeWaits.get(id), correctionWaits.get(AgreementStage.correctionId(id))).flatten
-      .map(wait => unsettled(wait.gaps, question => evidence.tried(question))).filter(_.nonEmpty)
 
   /** The clusters the stage waits on now: on their families' questions or fill (`waiting`), or on their take's
    *  correction (`correctionWaits`), by cluster id. */

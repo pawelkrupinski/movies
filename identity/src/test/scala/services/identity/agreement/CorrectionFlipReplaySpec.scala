@@ -36,13 +36,15 @@ object CorrectionFlipReplaySpec {
     private var listings = Seq(first)
     private var cluster  = Set.empty[ListingKey]
     private var steps    = 0
-    /** One apply after `events`: its takes recorded, a listing's inputs moved when answers were filed or its cluster changed. */
+    /** One apply after `events`: its takes recorded, Pending as the leg records them (a joined listing's cluster waits with
+     *  no film, R1), a listing's inputs moved when answers were filed or its cluster changed. */
     private def applied(events: String*): Unit = {
       val resolution = stage.apply(model(listings), key => listings.find(_.key == key), world.version)
       steps += 1
       val now = listings.map(_.key).toSet
       flips.record(s"$steps ${if (events.isEmpty) "re-apply" else events.mkString("+")}",
-        resolution.decisions.iterator.flatMap(d => d.members.map(_ -> TakeFlips.Served(d.film.fold("none")(id => s"tmdb:$id"), s"${d.basis}"))),
+        resolution.decisions.iterator.flatMap(d => d.members.map(_ -> TakeFlips.Served(d.film.fold("none")(id => s"tmdb:$id"), s"${d.basis}",
+          pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]))),
         _ => events.contains("answer") || now != cluster)
       cluster = now
       last = resolution.decisions.flatMap(d => d.members.map(_ -> d.film)).toMap
