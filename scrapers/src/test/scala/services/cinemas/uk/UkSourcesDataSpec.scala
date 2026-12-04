@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "20cb31f79a4da21709428612743f846e144da88fd651cd263dd666d2a35aab3d"
+    digest.map("%02x".format(_)).mkString shouldBe "5800eb54e2a70c257984166ed9753aca7b9a9ade3d4c66149f72237a77c2dda5"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -45,6 +45,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("indy", Seq("10", "https://www.jamjarcinema.com")) shouldBe UkFeed.Indy("10", "https://www.jamjarcinema.com")
     UkFeed.parse("admitOneLatinPanels", Seq("https://x.example/whatson")) shouldBe UkFeed.AdmitOneLatinPanels("https://x.example/whatson")
     UkFeed.parse("admitOneTimes", Seq("https://x.example/whatson/all")) shouldBe UkFeed.AdmitOneTimes("https://x.example/whatson/all")
+    UkFeed.parse("imc", Seq("https://imc.ie/Schedule/X")) shouldBe UkFeed.Imc("https://imc.ie/Schedule/X")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
   }
 

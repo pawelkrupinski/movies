@@ -1,5 +1,5 @@
-IMCNewtownardsMovieland	flicks	movieland-newtownards	
-IveaghMovieStudioIMCBanbridge	flicks	iveagh-movie-studio-banbridge	
+IMCNewtownardsMovieland	imc	https://imc.ie/Schedule/Newtownards	movieland-newtownards
+IveaghMovieStudioIMCBanbridge	imc	https://imc.ie/Schedule/Banbridge	iveagh-movie-studio-banbridge
 OmniplexBanbridge	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/banbridge	omniplex-banbridge
 OmniplexBangor	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/bangor	omniplex-d-luxx-bangor
 OmniplexDownpatrick	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/downpatrick	omniplex-downpatrick
@@ -75,7 +75,7 @@ OdeonCinemaBraehead	odeon	615	odeon-cinema-braehead
 ShowcaseDeLuxPaisley	showcase	X06KC	showcase-de-lux-paisley
 TheTowerDigitalArtsCenterHelensburgh	flicks	the-tower-digital-arts-center-scottish-submarine-centre	
 WaterfrontGreenock	flicks	waterfront-greenock	
-IMCCinemaEnniskillen	flicks	imc-cinema-enniskillen	
+IMCCinemaEnniskillen	imc	https://imc.ie/Schedule/Enniskillen	imc-cinema-enniskillen
 BirksAberfeldy	indy	3|https://tickets.birkscinema.co.uk	birks-aberfeldy
 ChalmersFilmhouseArbroath	indy	23|https://www.chalmersfilmhouse.co.uk	chalmers-arbroath-cinema
 CineworldDundee	cineworld	x07a0-cineworld-cinema-dundee	cineworld-dundee
@@ -428,7 +428,7 @@ ParamountPenistone	admitOneAllFilms	https://penistoneparamount.co.uk/whatson/all
 ShowroomSheffield	spektrix	showroomworkstation	showroom-sheffield
 TheLightSheffield	glitterfish	https://sheffield.thelight.co.uk	the-light-cinemas-sheffield
 VueCinemasSheffield	vue	10042	vue-cinemas-sheffield
-IMCCinemaBallymena	flicks	imc-cinema-ballymena	
+IMCCinemaBallymena	imc	https://imc.ie/Schedule/Ballymena	imc-cinema-ballymena
 MovieHouseGlengormley	admitOnePanels	https://moviehouse.co.uk/glengormley/whatson	movie-house-glengormley
 OmniplexAntrim	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/antrim	omniplex-antrim
 OmniplexCarrickfergus	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/carrickfergus	omniplex-carrickfergus

@@ -1,8 +1,8 @@
 {
  "groups": [
   {"group": "down", "venues": [
-   {"object": "IMCNewtownardsMovieland", "displayName": "IMC Newtownards (Movieland)", "pillName": "IMC Newtownards (Movieland)", "flicks": "movieland-newtownards"},
-   {"object": "IveaghMovieStudioIMCBanbridge", "displayName": "Iveagh Movie Studio (IMC Banbridge)", "pillName": "Iveagh Movie Studio (IMC Banbridge)", "flicks": "iveagh-movie-studio-banbridge"},
+   {"object": "IMCNewtownardsMovieland", "displayName": "IMC Newtownards (Movieland)", "pillName": "IMC Newtownards (Movieland)", "flicks": "movieland-newtownards", "primary": ["imc", "https://imc.ie/Schedule/Newtownards"]},
+   {"object": "IveaghMovieStudioIMCBanbridge", "displayName": "Iveagh Movie Studio (IMC Banbridge)", "pillName": "Iveagh Movie Studio (IMC Banbridge)", "flicks": "iveagh-movie-studio-banbridge", "primary": ["imc", "https://imc.ie/Schedule/Banbridge"]},
    {"object": "OmniplexBanbridge", "displayName": "Omniplex Banbridge", "pillName": "Omniplex Banbridge", "flicks": "omniplex-banbridge", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/banbridge"]},
    {"object": "OmniplexBangor", "displayName": "Omniplex Bangor", "pillName": "Omniplex Bangor", "flicks": "omniplex-d-luxx-bangor", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/bangor"]},
    {"object": "OmniplexDownpatrick", "displayName": "Omniplex Downpatrick", "pillName": "Omniplex Downpatrick", "flicks": "omniplex-downpatrick", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/downpatrick"]},
@@ -96,7 +96,7 @@
    {"object": "WaterfrontGreenock", "displayName": "Waterfront Greenock", "pillName": "Waterfront Greenock", "flicks": "waterfront-greenock"}
   ]},
   {"group": "fermanagh", "venues": [
-   {"object": "IMCCinemaEnniskillen", "displayName": "IMC Cinema Enniskillen", "pillName": "IMC Enniskillen", "flicks": "imc-cinema-enniskillen"}
+   {"object": "IMCCinemaEnniskillen", "displayName": "IMC Cinema Enniskillen", "pillName": "IMC Enniskillen", "flicks": "imc-cinema-enniskillen", "primary": ["imc", "https://imc.ie/Schedule/Enniskillen"]}
   ]},
   {"group": "tayside", "venues": [
    {"object": "BirksAberfeldy", "displayName": "Birks Aberfeldy", "pillName": "Birks Aberfeldy", "flicks": "birks-aberfeldy", "primary": ["indy", "3", "https://tickets.birkscinema.co.uk"]},
@@ -503,7 +503,7 @@
    {"object": "VueCinemasSheffield", "displayName": "Vue Cinemas Sheffield", "pillName": "Vue Sheffield", "flicks": "vue-cinemas-sheffield", "primary": ["vue", "10042"]}
   ]},
   {"group": "antrim", "venues": [
-   {"object": "IMCCinemaBallymena", "displayName": "IMC Cinema Ballymena", "pillName": "IMC Ballymena", "flicks": "imc-cinema-ballymena"},
+   {"object": "IMCCinemaBallymena", "displayName": "IMC Cinema Ballymena", "pillName": "IMC Ballymena", "flicks": "imc-cinema-ballymena", "primary": ["imc", "https://imc.ie/Schedule/Ballymena"]},
    {"object": "MovieHouseGlengormley", "displayName": "Movie House Glengormley", "pillName": "Movie House Glengormley", "flicks": "movie-house-glengormley", "primary": ["admitOnePanels", "https://moviehouse.co.uk/glengormley/whatson"]},
    {"object": "OmniplexAntrim", "displayName": "Omniplex Antrim", "pillName": "Omniplex Antrim", "flicks": "omniplex-antrim", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/antrim"]},
    {"object": "OmniplexCarrickfergus", "displayName": "Omniplex Carrickfergus", "pillName": "Omniplex Carrickfergus", "flicks": "omniplex-carrickfergus", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/carrickfergus"]},

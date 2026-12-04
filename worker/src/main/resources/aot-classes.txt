@@ -9811,6 +9811,10 @@ services.cinemas.uk.GlitterfishGuideParser$Slot
 services.cinemas.uk.GlitterfishGuideParser$Slot$
 services.cinemas.uk.GlitterfishListingParser
 services.cinemas.uk.GlitterfishListingParser$
+services.cinemas.uk.ImcCinemasClient
+services.cinemas.uk.ImcCinemasParser
+services.cinemas.uk.ImcCinemasParser$
+services.cinemas.uk.ImcCinemasParser$$anon$1
 services.cinemas.uk.IndyClient
 services.cinemas.uk.IndyClient$
 services.cinemas.uk.IndyShowingsParser
@@ -9910,6 +9914,8 @@ services.cinemas.uk.UkFeed$Flicks
 services.cinemas.uk.UkFeed$Flicks$
 services.cinemas.uk.UkFeed$Glitterfish
 services.cinemas.uk.UkFeed$Glitterfish$
+services.cinemas.uk.UkFeed$Imc
+services.cinemas.uk.UkFeed$Imc$
 services.cinemas.uk.UkFeed$Indy
 services.cinemas.uk.UkFeed$Indy$
 services.cinemas.uk.UkFeed$NovaCinema$

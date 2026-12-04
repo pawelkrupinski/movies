@@ -41,6 +41,7 @@ PRIMARY_ARGS = {
     "admitOneTimes": ("url",),
     "reelJacro": ("origin",),
     "omniplex": ("origin",),
+    "imc": ("origin",),
     "cinesync": ("origin",),
     "scottCinemas": ("origin",),
     "wtwCinemas": ("origin",),

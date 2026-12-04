@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -350,20 +350,20 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   // flicks.co.uk is RETIRED as a UK source (the owner, 2026-12-03, Record scrape fixtures #226/#227: "retire flicks
   // but keep the cinemas data"): from 2026-12-02 it 403'd every page, directly and through the residential proxy. A
-  // venue it alone sourced (IMC Newtownards, a flicks-primary independent) stays wired, awaiting a source:
+  // venue it alone sourced (Abbeygate Bury St Edmunds, a flicks-primary independent) stays wired, awaiting a source:
   // its scrape fails at once asking nothing, and the worker never schedules it, while its films' pages are still read
   // for the listings it holds. No own-site UK venue falls back to Flicks.
   it should "keep every Flicks-only UK venue wired but unscraped, awaiting its own source" in {
     val asked = new java.util.concurrent.atomic.AtomicInteger
     val c = catalog(flicks = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); "<html></html>" }))
-    val arc = c.all.find(_.cinema == UkRoster("IMCNewtownardsMovieland")).value
+    val arc = c.all.find(_.cinema == UkRoster("AbbeygateBuryStEdmunds")).value
     arc.awaitingSource shouldBe true
     the [services.cinemas.common.SourceRetired] thrownBy arc.fetch() should have message
       "flicks.co.uk retired: it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03); awaiting this venue's own-site scraper"
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 154
+    retired should have size 150
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -443,6 +443,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
     indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 28
     indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
+  }
+
+  // Four of those venues are IMC Cinemas (Ballymena, Enniskillen, Banbridge, Newtownards) and read the chain's own site, one
+  // full-schedule page each (`ImcCinemasClientSpec`).
+  it should "read the IMC venues off the chain's own site, no longer awaiting a source" in {
+    val imc = catalog().all.collect { case client: ImcCinemasClient => client }
+    imc should have size 4
+    imc.foreach(_.awaitingSource shouldBe false)
+    imc.flatMap(_.sourceUrl).distinct should have size 4
+    imc.flatMap(_.scrapeHosts).toSet shouldBe Set("imc.ie")
+    imc.find(_.cinema == UkRoster("IMCCinemaEnniskillen")).value.sourceUrl.value shouldBe "https://imc.ie/Schedule/Enniskillen/"
   }
 
   // Twenty-one of those venues are Omniplex cinemas (14 in Northern Ireland, 6 in England, Clydebank in Scotland) and

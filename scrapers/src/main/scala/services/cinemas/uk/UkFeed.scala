@@ -51,6 +51,8 @@ object UkFeed {
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
   final case class Glitterfish(origin: String) extends OriginSite
+  /** An IMC Cinemas venue's full-schedule page on the chain's site (`imc.ie/Schedule/<Town>/`) ([[ImcCinemasClient]]). */
+  final case class Imc(origin: String) extends OriginSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -110,6 +112,7 @@ object UkFeed {
     "admitOneTimes"    -> (AdmitOneTimes(_)),
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
+    "imc"            -> (Imc(_)),
     "omniplex"       -> (Omniplex(_)),
     "cinesync"       -> (Cinesync(_)),
     "scottCinemas"   -> (ScottCinemas(_)),
