@@ -73,20 +73,26 @@ class Pinned:
             run = pins.get(code)
             if not run:
                 raise Unreadable(f"no recording is pinned for {code} (hermetic-{code}.txt)")
-            self.lay(code, run)
+            if not self.laid(code, run):
+                self.lay(code, run)
         return self.corpus
 
+    def marker(self, code: str) -> str:
+        """The file saying which run's corpus of the country is laid."""
+        return os.path.join(self.corpus, f"pinned-{code}.run")
+
+    def laid(self, code: str, run: str) -> bool:
+        """Whether the directory already holds this pin's corpus of the country."""
+        return self.files.read_text_or(self.marker(code), "").strip() == run and self.files.is_file(
+            os.path.join(self.corpus, f"cinema-scrapes-{code}.json.gz"))
+
     def lay(self, code: str, run: str) -> None:
-        marker = os.path.join(self.corpus, f"pinned-{code}.run")
-        if self.files.read_text_or(marker, "").strip() == run and self.files.is_file(
-                os.path.join(self.corpus, f"cinema-scrapes-{code}.json.gz")):
-            return
         done = self.runner.capture(tool_process.Command(
             [FETCH, "--corpus-only", run, self.destination, code], {**self.env, "GH_DOWNLOAD_RELEASE_EXISTS": "1"},
             stderr_through=True))
         if done.code != 0:
             raise Unreadable(f"{code}'s corpus of recording {run} could not be fetched (exit {done.code})")
-        self.files.write_text(marker, run + "\n")
+        self.files.write_text(self.marker(code), run + "\n")
 
 
 def usage() -> int:
@@ -94,23 +100,34 @@ def usage() -> int:
     return 64
 
 
+def plan(pinned: Pinned) -> int:
+    try:
+        print(f"corpus-pins={json.dumps(pinned.pins(), sort_keys=True)}")
+    except Unreadable as why:
+        print(f"::warning title=Runner preflight::{why}: each row reads its own pin", file=sys.stderr)
+    return 0
+
+
+def fetch(pinned: Pinned, args: List[str]) -> int:
+    """`fetch [--pins JSON] <cc>...`: the corpus directory on stdout, usage when the countries are no countries."""
+    with_pins = args[1:2] == ["--pins"]
+    pins = json.loads(args[2]) if with_pins and len(args) > 2 and args[2] else None
+    codes = args[3:] if with_pins else args[1:]
+    if not codes or not all(code in tool_countries.CODES for code in codes):
+        return usage()
+    print(pinned.fetch(codes, pins))
+    return 0
+
+
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     """The composition root: the processes and the disk."""
     pinned = Pinned(tool_process.SubprocessRunner(), env, Files.here())
     args: List[str] = list(argv)
     try:
-        if args[:1] == ["plan"] and len(args) == 1:
-            try:
-                print(f"corpus-pins={json.dumps(pinned.pins(), sort_keys=True)}")
-            except Unreadable as why:
-                print(f"::warning title=Runner preflight::{why}: each row reads its own pin", file=sys.stderr)
-            return 0
+        if args == ["plan"]:
+            return plan(pinned)
         if args[:1] == ["fetch"]:
-            pins = json.loads(args[2]) if args[1:2] == ["--pins"] and len(args) > 2 and args[2] else None
-            codes = args[3:] if args[1:2] == ["--pins"] else args[1:]
-            if codes and all(code in tool_countries.CODES for code in codes):
-                print(pinned.fetch(codes, pins))
-                return 0
+            return fetch(pinned, args)
     except Unreadable as why:
         print(f"::error title=Runner preflight::INFRASTRUCTURE, not a test result: {why} -- connection or release read "
               "error; a re-run of the failed job answers it", file=sys.stderr)
