@@ -45,13 +45,10 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
    *  over the whole film instead. Fenced like [[applyUpsert]]. */
   private[services] def applyVenueSlots(venues: VenueSlots, mark: Long): VenueVerdict = {
     val resident = corpusIndex.keyOf(venues.filmId).flatMap(key => get(key).map(key -> _))
-    CorpusStreamApplies.declinedVenueSlots(resident.map(_._2), venues)
-      .fold(applied(resident, venues, mark))(VenueVerdict.Declined(_))
-  }
-
-  private def applied(resident: Option[(CacheKey, MovieRecord)], venues: VenueSlots, mark: Long): VenueVerdict = {
-    resident.foreach((key, row) => storeFenced(key, row, venues, mark))
-    VenueVerdict.Applied
+    CorpusStreamApplies.declinedVenueSlots(resident.map(_._2), venues) match {
+      case Some(why) => VenueVerdict.Declined(why)
+      case None      => resident.foreach(storeFenced(_, _, venues, mark)); VenueVerdict.Applied
+    }
   }
 
   private def storeFenced(key: CacheKey, resident: MovieRecord, venues: VenueSlots, mark: Long): Unit =
