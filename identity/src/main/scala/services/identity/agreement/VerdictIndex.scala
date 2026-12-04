@@ -66,6 +66,8 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   }
   /** `id`'s verdict checked at `version` over the listings digesting to `digest`. */
   def check(id: String, digest: Long, version: Long): Unit = memo.check(id, digest, version)
+  /** Was `id`'s verdict checked at `version`: read afresh or found standing by the apply at it ([[Memo.clean]])? */
+  def checkedAt(id: String, version: Long): Boolean = memo.checked(id).exists(_._2 == version)
   /** `id`'s verdict checked no more: read again at its next decision ([[Memo.uncheck]]). */
   def uncheck(id: String): Unit = memo.uncheck(id)
   /** Does `verdict` stand on what it read, each read as it reads `now` ([[Memo.stands]])? */

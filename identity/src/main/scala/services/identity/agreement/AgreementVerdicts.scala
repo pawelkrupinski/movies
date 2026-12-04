@@ -27,6 +27,9 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
    *  kept verdict's again ([[ClusterVerdicts.unreached]]), and walked the whole receipt for them (DE 2026-12-03: a
    *  twentieth of a quiet tick). */
   lazy val unanswered: Seq[Dependency] = reads.iterator.collect { case (read, Dependency.Unanswered) => read }.toSeq
+  /** The questions its receipt asked ([[Dependency.Asked]]), found once a verdict: what it waits on until each is answered
+   *  or given up on ([[StageWaits.waitsOf]], read on every apply for every cluster). */
+  lazy val asked: Set[services.identity.vocabulary.Question] = reads.keysIterator.collect { case Dependency.Asked(question) => question }.toSet
 }
 
 /** A model take's correction as stored ([[Correction]], under the id `correction|<cluster>`): the film it switched to

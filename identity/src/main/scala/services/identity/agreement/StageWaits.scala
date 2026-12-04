@@ -16,7 +16,8 @@ import services.identity.vocabulary.{Dependency, Question}
 final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap[String, ClusterWait],
                        correctionWaits: TrieMap[String, ClusterWait], keyOf: ResolverDecision => String,
                        standingTakes: StandingTakes, digested: java.util.IdentityHashMap[ResolverDecision, AgreementEvidence.Cluster],
-                       held: String => Option[StoredVerdict], evidence: AgreementEvidence, givenUp: Question => Boolean) {
+                       held: String => Option[StoredVerdict], checkedNow: String => Boolean, evidence: AgreementEvidence,
+                       givenUp: Question => Boolean) {
 
   /** What `decision`'s take waits on, as the last [[AgreementStage.apply]] left it: the model's gaps, and the stage's own —
    *  its cluster's family questions or its fill's TMDB answers (`waiting`), and its take's correction's questions
@@ -87,28 +88,32 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
 
   /** A correction standing unread -- the apply's budget spent, or stored and trusted at boot -- while an answer its
    *  receipt read was filed otherwise since: served as last decided, pending on its re-read (P3, a budget decides how
-   *  soon, never what: PL "Lalka" stood on 1001 after a restart, its families' answers since naming 1002). */
-  private def correctionRereads(id: String, now: AgreementSnapshot): Set[Question] =
-    held(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.reads.iterator.collect {
-      case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
-      // a question it asked and read unanswered, not given up on: settled past, pending (P1)
-      case (read @ Dependency.Asked(question), _) if !givenUp(question) => read
-    }.flatMap {
-      case Dependency.Answer(question)       => Some(question)
-      case Dependency.Attempted(question)    => Some(question)
-      case Dependency.Lookup(_, _, question) => Some(question)
-      case Dependency.Asked(question)        => Some(question)
-      case _                                 => None
-    }.toSet)
+   *  soon, never what: PL "Lalka" stood on 1001 after a restart, its families' answers since naming 1002); and the
+   *  questions it asked unanswered, not given up on: settled past, pending (P1). Only a correction the apply left
+   *  unchecked is compared read by read: one it read afresh or found standing (checked at its version, `checkedNow`)
+   *  reads as its receipt recorded -- the memo's index says so, its full validation counting any drift -- and comparing
+   *  every kept correction's reads on every apply cost DE's quiet tick 25 -> 139 MB (2026-12-04). */
+  private def correctionRereads(id: String, now: AgreementSnapshot): Set[Question] = {
+    val key = AgreementStage.correctionId(id)
+    held(key).fold(Set.empty[Question]) { correction =>
+      val asked = correction.asked.filterNot(givenUp)
+      if (checkedNow(key)) asked
+      else asked ++ correction.reads.iterator.collect {
+        case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
+      }.flatMap {
+        case Dependency.Answer(question)       => Some(question)
+        case Dependency.Attempted(question)    => Some(question)
+        case Dependency.Lookup(_, _, question) => Some(question)
+        case _                                 => None
+      }
+    }
+  }
 
   /** A settled verdict's questions no family answered yet, unless given up on: asked on every pass, read again once
    *  answered (PL "SEVENTEEN World Tour 'NEW_'": settled to none past a failed ask, filled by IMDb once it filed). */
   private def settledUnanswered(id: String, decision: ResolverDecision): Set[Question] =
     Option(digested.get(decision)).flatMap(d => held(id).filter(_.listings == d.digest)).fold(Set.empty[Question])(v =>
-      v.reads.iterator.collect {
-        case (Dependency.Answer(q), Dependency.Unanswered) => q
-        case (Dependency.Asked(q), _)                      => q
-      }.filterNot(givenUp).toSet)
+      (v.unanswered.iterator.collect { case Dependency.Answer(q) => q } ++ v.asked).filterNot(givenUp).toSet)
 
   /** The clusters the stage waits on now: on their families' questions or fill (`waiting`), or on their take's
    *  correction (`correctionWaits`), by cluster id. */

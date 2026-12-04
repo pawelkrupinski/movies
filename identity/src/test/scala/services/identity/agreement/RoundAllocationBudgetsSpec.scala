@@ -95,12 +95,16 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
   /** The model's takes' corrections: 100 takes of "Lalka" (2026) that the venue posters and two families contradict,
    *  each read afresh as a correction's keys -- records, searches, posters, the families' verdicts. */
   private def corrections() = {
+    val (s, groups) = correcting()
+    () => decide(s, groups)
+  }
+  private def correcting(changes: AnswerChanges = AnswerChanges.Unknown, tmdb: IdentityLookups = lalkas) = {
     val has    = SourceRecord(Film("Lalka", None, Seq("The Doll"), Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None), Map("tmdb" -> "1002"))
     val taking = silent ++ Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> (new HeldFamilyAnswers(family, Map("x" -> has)): FamilyAnswers))
     val groups = venues.take(Clusters).map(v =>
       Seq(FilmTable.listing(v, "Lalka").copy(poster = Some(venuePoster), screenings = ScreeningDays.of(Seq(day)))) -> Option(1001))
-    val s      = stage(taking, lalkas, tmdb = Some(lalkas), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(-1L)), 1002 -> Seq(near(3)))))
-    () => decide(s, groups)
+    (stage(taking, lalkas, tmdb = Some(tmdb), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(PosterHash(-1L)), 1002 -> Seq(near(3)))),
+      changes = changes), groups)
   }
 
   /** The catalogue: 100 unmatched clusters naming their film by a venue's catalogue id, mapped through Wikidata. */
@@ -164,6 +168,27 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
       info(s"doubled: ${scenario.budget.render(doubled)}")
       PerformanceBudget.Report.isolated(spare) { a[TestFailedException] should be thrownBy scenario.budget.check(doubled) }
     }
+  }
+
+  // DE 2026-12-04 (R1, 3de988ed4d): serving each take asked what it waits on, and that compared every kept correction's
+  // reads with the answers again on every apply -- a quiet tick 25 -> 139 MB. A correction the apply read afresh or found
+  // standing reads as its receipt recorded; only one left unchecked is compared.
+  "an apply over 100 standing corrections, a filing elsewhere moving the version" should "read none of their answers again" in {
+    var asks        = 0
+    val counted     = new services.identity.ForwardingIdentityLookups(lalkas) {
+      private def ask[A](answer: => A): A = { asks += 1; answer }
+      override def candidates(query: services.identity.vocabulary.CandidateQuery) = ask(lalkas.candidates(query))
+      override def film(tmdbId: Int)                                             = ask(lalkas.film(tmdbId))
+      override def releaseDay(tmdbId: Int)                                       = ask(lalkas.releaseDay(tmdbId))
+      override def cast(tmdbId: Int)                                             = ask(lalkas.cast(tmdbId))
+      override def overview(tmdbId: Int)                                         = ask(lalkas.overview(tmdbId))
+    }
+    val (s, groups) = correcting(changes = _ => Some(Set("filmweb|title|another film")), tmdb = counted)
+    val first       = decide(s, groups)
+    first.forall(_.basis == ResolverDecision.Basis.Corrected) shouldBe true
+    asks = 0
+    decide(s, groups, version = 2L) shouldBe first
+    asks shouldBe 0   // no TMDB answer a standing correction read is read again: 4 while every apply compared them
   }
 
   "every scenario" should "name the key shapes it holds, each of one scenario at least" in {

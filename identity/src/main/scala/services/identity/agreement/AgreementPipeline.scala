@@ -137,7 +137,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  cluster named by `keyOf`, and the takes standing meanwhile (`standingTakes`). */
   def waits(keyOf: ResolverDecision => String, standingTakes: StandingTakes, givenUp: Question => Boolean): StageWaits =
     new StageWaits(clusterVerdicts.waiting, takes.takeWaits, corrections.correctionWaits, keyOf, standingTakes, caches.digested,
-      id => verdicts.get(id), evidence, givenUp)
+      id => verdicts.get(id), id => verdicts.checkedAt(id, evidence.version), evidence, givenUp)
 
   /** How many clusters wait on a family's answer. */
   def waitingClusters: Int = clusterVerdicts.waiting.size
