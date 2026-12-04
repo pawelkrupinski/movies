@@ -10,7 +10,7 @@ allow	scripts/discover-cinemas/discover.py	2026-11-25	network-bound: cinema site
 allow	scripts/identity_ci_run_test.py	2026-11-25	a race under test: three concurrent identity-ci-run calls against a fake forge
 allow	scripts/identity_landing_check.py	2026-11-25	waits on CI: each group dispatches identity-ci-run on GitHub and polls it
 allow	scripts/identity_measure_cli_recordings.py	2026-11-25	waits on CI: one identity-measure dispatch per recording, polled on GitHub
-allow	scripts/identity_stamp_carry_rows.py	2026-11-28	stamp digest builder: each worker's build takes its own JVM ticket (identity-stamp-carry stamps: jvm_slot_take), so the pool needs none
+allow	scripts/identity_stamp_carry_proof.py	2026-11-28	stamp digest builder: each worker's build takes its own JVM ticket (identity-stamp-carry stamps: jvm_slot_take), so the pool needs none
 allow	scripts/lib/mobile/store_screenshots_common.py	2026-11-28	network-bound: the repertoire API of each city over HTTP
 allow	scripts/poster_eval_dataset.py	2026-11-25	network-bound: reads of the local mirror Mongo, two countries at a time
 allow	scripts/poster_eval_images.py	2026-11-25	network-bound: poster and TMDB list fetches over HTTP
