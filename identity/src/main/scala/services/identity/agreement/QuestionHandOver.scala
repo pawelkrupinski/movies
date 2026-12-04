@@ -9,7 +9,7 @@ import services.identity.vocabulary.Question
  * ([[attemptedSince]]). `attemptsMarked`, when given, counts the writes of the question memory: while it marked
  * nothing since, none of them can have been attempted, and a quiet apply reads none of their records.
  *
- * Concurrency: [[handOver]] and [[attemptedSince]] run on the applying thread (the stage's apply is synchronized), which
+ * Concurrency: [[handOver]] and [[attemptedSince]] run on the applying thread (the stage's applies run on one thread: AgreementStage.apply), which
  * owns everything here but [[wanted]]: an `AtomicReference` set read from any thread, replaced whole by each [[handOver]].
  */
 final class QuestionHandOver(ask: Set[Question] => Unit, attemptsMarked: Option[() => Long]) {

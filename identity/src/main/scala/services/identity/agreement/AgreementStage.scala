@@ -155,9 +155,14 @@ final class AgreementStage private[agreement] (
   /** `resolution` with every unmatched, fully answered cluster its families agree on taken as that film. `republished`:
    *  the listings published again since the last apply equal to what the model holds but for a field the stage reads
    *  and the model does not — a poster, screening days, names ([[Listing.movedOutsideEquality]]) — which hand over no new
-   *  decision; `None` when the caller cannot tell, and every cluster's listings are read again. */
+   *  decision; `None` when the caller cannot tell, and every cluster's listings are read again.
+   *
+   *  One writer: applies run one at a time on one thread, the caller's -- the worker's projection writer
+   *  (`IdentityProjection.projecting`, its single-thread `runner`), a harness's own thread -- so the state the apply
+   *  moves (`last`, the pipeline's, [[ClusterKeys]], [[QuestionHandOver]], [[StandingTakes]]) is that thread's alone, and
+   *  only what other threads read is published through concurrent structures. */
   def apply(resolution: Resolution, listingOf: ListingKey => Option[Listing], version: Long,
-            republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = synchronized {
+            republished: Option[Iterable[ListingKey]] = Some(Nil)): Resolution = {
     val now  = clock.instant()   // the apply's one read of the time: its year, its holds' bound, when it began (AgreementPass.startedAt)
     val year = java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC).getYear
     // the year an input no filing announces: its turning reaches the verdicts that read another year, through the index

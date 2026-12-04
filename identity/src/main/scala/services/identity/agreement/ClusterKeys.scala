@@ -13,7 +13,7 @@ import services.identity.vocabulary.StableNames
  * restart re-attaches it by — what the staging screen and the drift check name a cluster by. A key only NAMES a cluster:
  * nothing the stage decides is found by it, and no memory goes with it (docs/design/identity-no-drift.md).
  *
- * Concurrency: [[assign]] and [[publish]] run on the applying thread alone (the stage's apply is synchronized), which
+ * Concurrency: [[assign]] and [[publish]] run on the applying thread alone (the stage's applies run on one thread: AgreementStage.apply), which
  * owns `live`, `firsts` and the counter. [[keyOf]] is read from any thread, unlocked: it reads one `AtomicReference` of two maps that
  * no one changes once [[publish]] swapped them in — the apply's own keys and the apply's before, which stays readable
  * beside it since the projection's last written takes are that apply's until the projection writes.

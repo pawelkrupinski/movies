@@ -18,7 +18,7 @@ import services.identity.vocabulary.Question
  * its listings, and for at most [[AgreementStage.HoldAtMost]], the gate's bound: past it the take is served as it
  * stands, and counted. A restart holds nothing: what stood before it is not kept.
  *
- * Concurrency: [[served]] runs on the applying thread (the stage's apply is synchronized), the one writer. [[holdOf]],
+ * Concurrency: [[served]] runs on the applying thread (the stage's applies run on one thread: AgreementStage.apply), the one writer. [[holdOf]],
  * [[due]] and [[held]] are read from any thread: both maps are concurrent, each entry replaced whole.
  */
 final class StandingTakes {
