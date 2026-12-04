@@ -170,13 +170,16 @@ class Store:
         else:
             self.ctx.say(f"::warning::{self.ctx.label}: could not store {asset} -- the next run resolves its base again")
 
+    def keep_present(self, path: str, asset: str, base: bool) -> None:
+        """A companion stored when the side wrote one."""
+        if os.path.isfile(path):
+            self.keep(path, asset, base)
+
     def keep_final(self, side: str, sha: str, base: bool = False) -> None:
         """A side's final takes stored, their companions FIRST: a run finding the takes stored finds those too."""
         capture = self.keys.capture(sha)
         for kind, name in COMPANIONS:
-            path = self.ctx.path(side, name)
-            if os.path.isfile(path):
-                self.keep(path, self.keys.asset(kind, capture), base)
+            self.keep_present(self.ctx.path(side, name), self.keys.asset(kind, capture), base)
         self.keep(self.ctx.path(side, "ratchet-takes.tsv"), self.keys.asset("final", capture), base)
 
     def final_companions(self, side: str, sha: str) -> None:

@@ -337,6 +337,15 @@ def _print_text(a: argparse.Namespace, ok: bool, reasons: List[str], countries: 
     print("\n" + (landable_line if ok else "NOT LANDABLE:\n" + "\n".join(f"  - {r}" for r in reasons)))
 
 
+def _write_outputs(files: Files, a: argparse.Namespace, countries: Dict[str, Any]) -> None:
+    """The --moved-out and --transient-out files (the result cache's inputs)."""
+    if a.moved_out:
+        files.write_text(a.moved_out, ",".join(moved(countries)) + "\n")
+    if a.transient_out:
+        files.write_text(a.transient_out, json.dumps({cc: {k: v for k, v in c["transient"].items() if k != "lines"}
+                                                      for cc, c in countries.items() if c["transient"]}, ensure_ascii=False) + "\n")
+
+
 def main(argv=None):
     a = _arguments(argv)
     try:
@@ -348,11 +357,7 @@ def main(argv=None):
         print(f"identity-measure: could not read the inputs: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     ok, reasons = landable(countries)
-    if a.moved_out:
-        files.write_text(a.moved_out, ",".join(moved(countries)) + "\n")
-    if a.transient_out:
-        files.write_text(a.transient_out, json.dumps({cc: {k: v for k, v in c["transient"].items() if k != "lines"}
-                                                      for cc, c in countries.items() if c["transient"]}, ensure_ascii=False) + "\n")
+    _write_outputs(files, a, countries)
     if a.json:
         print(json.dumps({"measure": a.kind, "run": a.run_url, "landable": ok, "reasons": reasons,
                           "countries": {cc: dict(c, row=conclusions.get(cc)) for cc, c in countries.items()}},

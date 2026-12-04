@@ -65,6 +65,11 @@ def show(ctx: Context, log: str, pattern: "re.Pattern[str]") -> None:
             ctx.say(line)
 
 
+def ratchet_scope(source: str, cc: str) -> str:
+    """The flags the ratchet tool's own source says it takes (a base from before one lacks it)."""
+    return (f" --countries {cc}" if '"countries"' in source else "") + (" --transient" if '"transient"' in source else "")
+
+
 def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callable[[str], None]) -> bool:
     """The final takes replayed in <checkout>, copied to <out_file> (its capture gaps beside it): whether they were."""
     target = os.path.join(checkout, "target/identity-unmatched")
@@ -75,8 +80,7 @@ def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callabl
     heap = ctx.setting("TAKES_RATCHET_HEAP", "3g")
     log = out_file + ".log"
     if os.path.isfile(tool):
-        source = ctx_module.read(tool)
-        scope = (f" --countries {ctx.cc}" if '"countries"' in source else "") + (" --transient" if '"transient"' in source else "") + traced(tool, trace)
+        scope = ratchet_scope(ctx_module.read(tool), ctx.cc) + traced(tool, trace)
         # unforked, whatever the base's build says: a forked tool in worker/ misses the repo-relative judgements (run 195)
         status = ctx.runner.run(tool_process.Command(
             ["sbt", f"-J-Xmx{heap}", "set worker / Test / run / fork := false", "set worker / Test / runMain / fork := false",
