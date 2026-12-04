@@ -16,6 +16,7 @@ object ThreadLeaks {
   def of(body: => Unit, grace: FiniteDuration = 5.seconds): Seq[String] = {
     val group   = new ThreadGroup("thread-leaks")
     val failure = new AtomicReference(Option.empty[Throwable])
+    // The body runs in a ThreadGroup of its own so the threads it leaks can be told apart: only a raw thread takes a group.
     val runner  = Thread.ofPlatform().group(group).name("thread-leaks-body").start(() => failure.set(AnyThrowable.captured(body).left.toOption))
     runner.join()
     failure.get.foreach(throw _)

@@ -17,6 +17,7 @@ object DedicatedThreads extends ExecutionContext {
   private val started = new AtomicInteger(0)
 
   def execute(task: Runnable): Unit = {
+    // The one place a test gets a thread per task: an executor with a thread each IS this object, so it makes them itself.
     Thread.ofPlatform().daemon().name(s"dedicated-test-thread-${started.incrementAndGet()}").start(task)
     ()
   }

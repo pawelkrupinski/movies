@@ -1,6 +1,7 @@
 package tools
 
-import java.util.concurrent.{CompletableFuture, TimeUnit, TimeoutException}
+import java.util.concurrent.TimeoutException
+import scala.concurrent.Await
 
 /**
  * A call a case expects NOT to block — a get served while a read hangs, a drain that must give up on its backlog — whose
@@ -10,15 +11,12 @@ import java.util.concurrent.{CompletableFuture, TimeUnit, TimeoutException}
  */
 object Answered {
 
-  /** `block`'s answer, run on a daemon thread of its own: a block that never answers fails the case after
+  /** `block`'s answer, run on a [[DedicatedThreads]] thread: a block that never answers fails the case after
    *  [[SpecTimeouts.Io]], naming `what`, instead of hanging the suite. A positive wait's bound, never a timing. */
   def at[A](what: String)(block: => A): A = {
-    val answer = new CompletableFuture[A]()
-    Thread.ofPlatform().daemon().name(s"answered: $what").start(() => { AnyThrowable.captured(block).fold(answer.completeExceptionally, answer.complete); () })
-    try answer.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    try Await.result(DedicatedThreads.future(block), SpecTimeouts.Io)
     catch {
       case _: TimeoutException => org.scalatest.Assertions.fail(s"$what never answered within ${SpecTimeouts.Io}: it waited on what it must not")
-      case e: java.util.concurrent.ExecutionException => throw e.getCause
     }
   }
 }

@@ -11,7 +11,8 @@ class ThreadLeaksSpec extends AnyFlatSpec with Matchers {
   "A thread another suite starts while the subject runs" should "not be taken for the subject's" in {
     val release = new CountDownLatch(1)
     val started = new CountDownLatch(1)
-    val other   = new Thread(() => { started.countDown(); release.await() }, "other-suite")
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val other   = Thread.ofPlatform().name("other-suite").unstarted(() => { started.countDown(); release.await() })
     try {
       ThreadLeaks.of({ other.start(); started.await() }, grace = 10.millis) shouldBe empty
     } finally { release.countDown(); other.join() }
@@ -22,7 +23,7 @@ class ThreadLeaksSpec extends AnyFlatSpec with Matchers {
     var pool    = Option.empty[java.util.concurrent.ExecutorService]
     try {
       val leaks = ThreadLeaks.of({
-        new Thread(() => release.await(), "left-running").start()
+        Thread.ofPlatform().name("left-running").unstarted(() => release.await()).start()
         val p = Executors.newSingleThreadExecutor()
         pool = Some(p)
         p.submit((() => release.await()): Runnable)

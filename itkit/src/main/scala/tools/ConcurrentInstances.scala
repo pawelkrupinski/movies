@@ -113,6 +113,7 @@ object ConcurrentInstances {
     val barrier  = new CyclicBarrier(ops.size)
     val outcomes = Array.fill[Either[Throwable, A]](ops.size)(Left(new IllegalStateException(s"did not finish within $joinTimeout")))
     val threads = ops.zip(delays).zipWithIndex.map { case ((op, delay), i) =>
+      // A raw thread per racer, released together by the barrier: the race is the thing this helper builds.
       Thread.ofPlatform().daemon().name(s"race-${round.fold(0)(_.number)}-$i").start(() => {
         barrier.await()
         if (delay > 0) LockSupport.parkNanos(delay)

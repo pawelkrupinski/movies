@@ -55,7 +55,8 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
     val foreign = event("from another suite")
     val running = new AtomicBoolean(true)
     val failure = new AtomicReference[Throwable]()
-    val noisy = new Thread(() => {
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val noisy = Thread.ofPlatform().unstarted(() => {
       var written = 0
       while (running.get() && written < Appends) { collector.doAppend(foreign); written += 1 }
     })
@@ -85,7 +86,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
 
     val events = LogCapture.thisThread(Logger, Some(Level.DEBUG)) {
       logger.info("mine")
-      val other = new Thread(() => { logger.info("theirs"); emitted.set(true) })
+      val other = Thread.ofPlatform().unstarted(() => { logger.info("theirs"); emitted.set(true) })
       other.start()
       other.join()
     }
@@ -109,7 +110,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
     val running = new AtomicBoolean(true)
     // logging AND capturing, as the suites next door do: each capture of theirs changed the appender list too
     val noisy = (1 to 3).map { n =>
-      val t = new Thread(() => while (running.get()) LogCapture.capture(name)((1 to 20).foreach(_ => logger.info(s"theirs $n"))))
+      val t = Thread.ofPlatform().unstarted(() => while (running.get()) LogCapture.capture(name)((1 to 20).foreach(_ => logger.info(s"theirs $n"))))
       t.setDaemon(true); t.start(); t
     }
     try {
@@ -134,7 +135,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
       val events = LogCapture.capture(name) {
         org.slf4j.MDC.put("log_capture_spec", "set")
         try logger.info("mine") finally org.slf4j.MDC.remove("log_capture_spec")
-        val other = new Thread(() => logger.info("theirs"), "log-capture-spec-other")
+        val other = Thread.ofPlatform().name("log-capture-spec-other").unstarted(() => logger.info("theirs"))
         other.start(); other.join()
       }
       events.map(e => e.getFormattedMessage -> e.getThreadName) shouldBe
@@ -161,7 +162,7 @@ class LogCaptureSpec extends AnyFlatSpec with Matchers {
   it should "hold back a context reset until the captures in flight have finished" in {
     val entered   = new java.util.concurrent.CountDownLatch(1)
     val attempted = new java.util.concurrent.CountDownLatch(1)
-    val resetter  = new Thread(() => { attempted.countDown(); LogCapture.exclusively(entered.countDown()) }, "log-capture-spec-resetter")
+    val resetter  = Thread.ofPlatform().name("log-capture-spec-resetter").unstarted(() => { attempted.countDown(); LogCapture.exclusively(entered.countDown()) })
     LogCapture.capture(Logger) {
       resetter.start()
       attempted.await()

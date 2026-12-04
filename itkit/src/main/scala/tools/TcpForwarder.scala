@@ -29,7 +29,7 @@ final class TcpForwarder private (server: ServerSocket, host: String, targetPort
   override def close(): Unit = { closeQuietly(server); sever() }
 
   private def start(): TcpForwarder = {
-    TcpForwarder.daemon("tcp-forwarder-accept") {
+    DedicatedThreads.execute { () =>
       try while (true) {
         val client = server.accept()
         if (severed.get) closeQuietly(client)
@@ -43,7 +43,7 @@ final class TcpForwarder private (server: ServerSocket, host: String, targetPort
     this
   }
 
-  private def pipe(from: Socket, to: Socket): Unit = TcpForwarder.daemon("tcp-forwarder-pipe") {
+  private def pipe(from: Socket, to: Socket): Unit = DedicatedThreads.execute { () =>
     try from.getInputStream.transferTo(to.getOutputStream) catch { case _: java.io.IOException => () }
     finally { closeQuietly(from); closeQuietly(to); open.remove(from); open.remove(to) }
   }
@@ -60,10 +60,5 @@ object TcpForwarder {
     val server = new ServerSocket()
     server.bind(new InetSocketAddress("127.0.0.1", 0))
     new TcpForwarder(server, host, targetPort).start()
-  }
-
-  private def daemon(name: String)(body: => Unit): Unit = {
-    Thread.ofPlatform().daemon().name(name).start(() => body)
-    ()
   }
 }
