@@ -1,6 +1,13 @@
 # fleet.publicProxy option declarations, split out of public-proxy.nix by concept.
 { config, lib, pkgs, ... }:
 
+let
+  # The method+path pair every token-admitted request names, written once for `tokenGatedRequests` and `bearerGatedRequests`.
+  publicMethodPath = {
+    method = lib.mkOption { type = lib.types.str; description = "HTTP method, e.g. \"POST\"."; };
+    path = lib.mkOption { type = lib.types.str; description = "Exact public request path -- not a prefix."; };
+  };
+in
 {
   options.fleet.publicProxy = {
     enable = lib.mkEnableOption "a public HTTPS reverse proxy";
@@ -117,8 +124,7 @@
           tokenGatedRequests = lib.mkOption {
             type = lib.types.listOf (lib.types.submodule {
               options = {
-                method = lib.mkOption { type = lib.types.str; description = "HTTP method, e.g. \"POST\"."; };
-                path = lib.mkOption { type = lib.types.str; description = "Exact public request path -- not a prefix."; };
+                inherit (publicMethodPath) method path;
                 upstream = lib.mkOption { type = lib.types.str; description = "host:port the admitted request is proxied to."; };
                 upstreamPath = lib.mkOption { type = lib.types.str; description = "The path the request is rewritten to before it is proxied."; };
                 authUri = lib.mkOption {
@@ -151,8 +157,7 @@
           bearerGatedRequests = lib.mkOption {
             type = lib.types.listOf (lib.types.submodule {
               options = {
-                method = lib.mkOption { type = lib.types.str; description = "HTTP method, e.g. \"POST\"."; };
-                path = lib.mkOption { type = lib.types.str; description = "Exact public request path -- not a prefix."; };
+                inherit (publicMethodPath) method path;
                 upstream = lib.mkOption { type = lib.types.str; description = "host:port the admitted request is proxied to, at the same path."; };
                 tokenFile = lib.mkOption {
                   type = lib.types.str;
