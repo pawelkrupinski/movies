@@ -267,6 +267,27 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     marina.flatMap(_.showtimes) should have size 10
   }
 
+  it should "read the trailer a box office links, off whichever attribute the client named" in {
+    val macrobert = scrape("macrobert", "MacrobertArtCentreStirling").map(cm => cm.movie.title -> cm).toMap   // attribute_TrailerLink
+    macrobert("A Talent for Murder").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=ZNHny9QvydQ")
+    val brewery = new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
+      .fetch().map(cm => cm.movie.title -> cm).toMap                                                          // attribute_VideoURL
+    brewery("A Talent For Murder").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=IzFgGhFrx0o")
+    brewery("A Judgement in Stone (La Cérémonie)").trailerUrl.value should startWith ("https://www.criterionchannel.com/")
+  }
+
+  it should "read the genres a box office files, never the film filing itself (\"Event Cinema\", \"Screen\")" in {
+    val brewery = new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+    brewery("A Talent For Murder").movie.genres shouldBe Seq("CRIME")                                          // attribute_FilmGenre
+    val leeds = new SpektrixClient(new FakeHttpFetch("spektrix"), "leedsheritagetheatres", UkRoster("HydeParkPictureHouse"),
+      LocalDate.of(2026, 10, 16), Some("Hyde Park Picture House")).fetch().map(cm => cm.movie.title -> cm).toMap
+    leeds("Blue Velvet").movie.genres shouldBe Seq("Mystery", "Thriller")                                      // attribute_Genre1 + 2
+    val broadway = new SpektrixClient(new FakeHttpFetch("spektrix"), "broadwaynottingham", UkRoster("BroadwayCinemaNottingham"), today)
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+    broadway("Met Opera: Macbeth").movie.genres shouldBe empty                                                 // Genre1 "Event Cinema"
+  }
+
   it should "read every performance from today on, to the last one the box office sells" in {
     val marina = scrape("marinatheatre", "MarinaTheatreLowestoft")
     marina.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min should be >= onDec3

@@ -49,7 +49,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * `venue` names the building as the client's own venue/site/location attribute spells
  * it, on the performance or on its event; `None` keeps every building.
  *
- * Credits, year, countries, certificate, original title and running time are read when the client
+ * Credits, year, countries, genres, trailer, certificate, original title and running time are read when the client
  * keeps them in attributes named so (`attribute_DirectedBy`, `attribute_FilmDirector`,
  * `attribute_YearOfRelease`, `attribute_CountryOfOrigin`, `attribute_Country`, `attribute_Certificate`,
  * `attribute_AgeCertificate`, `attribute_OriginalLanguageTitle`, `attribute_RunningTime`,
@@ -125,6 +125,13 @@ object SpektrixClient {
   private val YearAttribute     = """(?i)attribute_(film)?year(ofproduction|ofrelease)?""".r
   private val RatingAttribute   =
     """(?i)attribute_(film)?(certificate|certification|classification|rating|agerating|agecertificate|certificateageguidance)""".r
+  /** The film's genres: `attribute_FilmGenre` (Brewery Arts), `attribute_FilmGenrePRIMARY` / `SECONDARY` (BEAM), `attribute_FilmSubGenre`
+   *  (Courtyard), `attribute_Genre1` / `2` (Broadway, Leeds Heritage), `attribute_Genre` (Theatre Severn). Not a strand's
+   *  `attribute_SubGenre` ("RBO", "MET") or the stage's `attribute_StageGenre`. Several clients file the film itself
+   *  here ("Screen", "Film", "Cinema: Indie", "Event Cinema"): those words are the box office's filing, no genre ([[FilmWord]]). */
+  private val GenreAttribute = """(?i)attribute_(film(sub)?)?genre\d*(primary|secondary)?""".r
+  /** A trailer the box office links: `attribute_VideoURL` (Brewery Arts), `attribute_TrailerLink` (MacRobert). */
+  private val TrailerAttribute = """(?i)attribute_(video|trailer)(url|link)""".r
   private val OriginalTitleAttribute = """(?i)attribute_(film)?original(language)?title""".r
   /** The film's own running time: `attribute_RunningTime` (Lighthouse Poole), `attribute_FilmDuration` (Broadway,
    *  the Hippodrome), `attribute_Duration` (the ICA). Not Campus West's `attribute_ApproxRunningMinutes`, which is
@@ -178,6 +185,7 @@ object SpektrixClient {
                              .orElse((event \ "duration").asOpt[Int].filter(_ > 0)),
           releaseYear    = year.flatMap(ScraperParse.yearIn),
           countries      = attribute(event, CountryAttribute).toSeq.flatMap(ScraperParse.listItems),
+          genres         = attributes(event, GenreAttribute).flatMap(ScraperParse.listItems).filterNot(FilmWord.findFirstIn(_).isDefined).distinct,
           originalTitle  = attribute(event, OriginalTitleAttribute).map(_.collapsedSpaces)
                              .filterNot(_.equalsIgnoreCase(title))
         ),
@@ -189,6 +197,7 @@ object SpektrixClient {
         director    = names(director),
         showtimes   = showtimes,
         externalIds = (event \ "id").asOpt[String].map("spektrix" -> _).toMap,
+        trailerUrl  = attributes(event, TrailerAttribute).find(_.toLowerCase(Locale.ROOT).startsWith("http")),
         ageRating   = attributes(event, RatingAttribute).flatMap(Bbfc.findFirstIn).headOption.map(_.toUpperCase(Locale.ROOT))
       )
     }
