@@ -219,7 +219,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"worker/src/main/scala/services/lookupfill/LookupGaps.scala#kinds"         -> Content("a counter per gap kind"),
     s"worker/src/main/scala/services/tmdb/IdentityHistoryReplay.scala#written" -> Store("a replay's own writes, by document id: it decides nothing, the replay is built per moment"),
     s"worker/src/main/scala/services/tmdb/FailureHistory.scala#failedAt"     -> Content("by redacted URL and failure: when each was last kept, to keep one a minute; decides no take"),
-    s"worker/src/main/scala/services/identitymodel/IdentityModelGauges.scala#holding" -> Content("by country, each hold (gate, stage): the held gauges' last count and oldest wait; decides no take"),
     s"worker/src/main/scala/services/tmdb/AsyncIdentityHistory.scala#held" -> Store("the history's write-behind queue: entries awaiting their insert, by document (or an event's own slot); decides nothing")
   )
 
