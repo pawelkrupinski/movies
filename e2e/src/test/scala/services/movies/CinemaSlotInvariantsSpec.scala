@@ -87,6 +87,8 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
       Seq("person-carries-credit-label: Maciej Kawalski aktorzy: Marcin Dorociński", "person-carries-year: Maria Dębska Polska 2026")
     violations(SourceData(title = Some("Powiedz mi,"))) shouldBe Seq("title-ends-mid-phrase: Powiedz mi,")
     violations(SourceData(title = Some("Duch i"))) shouldBe Seq("title-ends-mid-phrase: Duch i")
+    violations(SourceData(title = Some("Cantona: Flower of Evil with Q & A"))) shouldBe Seq.empty // "Q & A" is a word, not a dangling article
+    violations(SourceData(title = Some("Withnail & A"))) shouldBe Seq("title-ends-mid-phrase: Withnail & A")
     violations(SourceData(runtimeMinutes = Some(0))) shouldBe Seq("runtime-implausible: 0")
     violations(SourceData(runtimeMinutes = Some(1250))) shouldBe Seq("runtime-implausible: 1250")
     violations(SourceData(runtimeMinutes = Some(6000))) shouldBe Seq("runtime-implausible: 6000")

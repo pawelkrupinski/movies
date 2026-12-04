@@ -65,6 +65,8 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
       s"a festival's tea presentation and brewing show (\"pokaz parzenia herbat\"): $NoFilmToFind",
     AllowedListing("BFI London Southbank", "Mark Kermode Live in 3D at the BFI") ->
       s"Mark Kermode's live show, its own name (\"Live in 3D\" is the show's title, no screen format): $NoFilmToFind",
+    AllowedListing("The Ritzy Picturehouse Brixton", "Dub Me Always: Vinyl Reggae") ->
+      "\"Dub\" is the title's own word (Dub Me Always, a vinyl reggae night), no dubbed-version tag: a rule stripping it would search \"Me Always\"",
     AllowedListing.anywhere("Sneak_nov + Filmquiz") -> s"November's sneak with a film quiz: $NoFilmToFind",
     AllowedListing.anywhere("Classic Sneak – Couples") -> s"a classics sneak's theme, its film undisclosed: $NoFilmToFind",
     AllowedListing.anywhere("Classic Sneak – From Asia with Love") -> s"a classics sneak's theme, its film undisclosed: $NoFilmToFind",
