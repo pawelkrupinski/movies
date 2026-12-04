@@ -6,7 +6,7 @@ conflict or old-ref ones, and a rejected change waited a median 233 min instead 
 
   scripts/land-precheck [--base <ref>] [--head <ref>] [--gates-only]
 
-Five steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
+Six steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
   rebase  the change replayed onto <base> (default origin/main) with `git replay`, touching no ref and no file; a
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
@@ -21,6 +21,13 @@ Five steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
           the 83 `check (rest)` runs that failed in three days and the 129 changes NOT LANDED in a week, a fifth were one of
           these (pyquality 22 changes, a stale docs/tools.md, nosync, dashboards, jsquality ...), each found only after the
           queue, 10-40 min later, though the precheck passed; `--gates-only` runs just this step (scripts/lane-handback-check)
+  compile the test configs of the modules the pushed paths touch and of their dependents (the hook's `--compile-plan`), in
+          one scripts/sbt-warm call, before the steps that read what it built: a test or main compile error is found
+          here, not by the landing check's `sbt` step, and the cold compile of the production code is paid once, here,
+          instead of spending the ratchets' bound and again in the lints (2026-12-04: of 76 `sbt` refusals in a week,
+          single changes' compile errors 1, ratchets 40+; 3 of 30 ratchet steps since 2026-12-03 ended UNCHECKED at their
+          180 s bound on a cold compile and the lints then compiled it all again); a compile error ends the sbt steps
+          (`refused already`)
   ratchets the sbt ratchets that need no test run, when the paths select them (production Scala): the coupling report,
           the effect sites and the quality report over the classes the kept server holds, and their ratchets
           (scripts/ci/coupling_ratchet.py, quality_ratchet.py, the mixed, naming and design rules) -- the hook's `sbt`
@@ -40,7 +47,7 @@ Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHEC
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import os
@@ -268,6 +275,20 @@ class Precheck:
                                  self.bound("PRECHECK_RATCHET_SECONDS", "180"))
         self.judged("ratchets", code, text, since)
 
+    def compile(self, base_sha: str, head_sha: str) -> None:
+        """The test configs of the modules the pushed paths touch (and their dependents') compiled once, in the
+        checkout's kept sbt server, before the steps that read what it built: a compile error was a landing check's `sbt`
+        refusal (3 of 76 in a week), and a cold compile spent the ratchets' 180 s, which ended it UNCHECKED, then ran
+        again inside the lints (3 of 30 changes, 2026-12-03)."""
+        since = machine.monotonic()
+        planned = self.plan_of("--compile-plan", self.changed_names(base_sha, head_sha), self.env).split()
+        if not planned:
+            return self.report("compile", "SKIP", since)
+        env = {**self.env, "KINOWO_GOV_CLASS": self.env.get("KINOWO_GOV_CLASS", "check")}
+        code, text = self.logged("compile", ["scripts/sbt-warm", "; ".join(planned)], env,
+                                 self.bound("PRECHECK_COMPILE_SECONDS", "420"))
+        self.judged("compile", code, text, since)
+
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
         manifests infra/bin/fetch-gitops put in THIS checkout, as the hook does: an inherited PREPUSH_GITOPS=1 over a
@@ -294,6 +315,10 @@ class Precheck:
         code, text = self.logged("lints", ["scripts/sbt-warm", lint_command(planned)], env,
                                  self.bound("PRECHECK_LINT_SECONDS", "300"))
         self.judged("lints", code, text, since)
+
+    def skip_refused(self, steps: Sequence[str]) -> None:
+        for step in steps:
+            print(f"precheck {step} SKIP (0 s): refused already by{self.failed}")
 
     def finish(self) -> int:
         took = self.seconds(self.started)
@@ -325,11 +350,14 @@ class Precheck:
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
-            print(f"precheck gates SKIP (0 s): refused already by{self.failed}")
-            print(f"precheck ratchets SKIP (0 s): refused already by{self.failed}")
-            print(f"precheck lints SKIP (0 s): refused already by{self.failed}")
+            self.skip_refused(("gates", "compile", "ratchets", "lints"))
             return self.finish()
         self.gates(base_sha, head_sha)
+        self.compile(base_sha, head_sha)
+        if " compile" in self.failed:
+            # the ratchets and the lints would meet the same compile error, minutes of sbt later
+            self.skip_refused(("ratchets", "lints"))
+            return self.finish()
         self.ratchets(base_sha, head_sha)
         self.lints(base_sha, head_sha)
         return self.finish()

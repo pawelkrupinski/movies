@@ -219,6 +219,7 @@ visible now?" in ~20-60 s on a warm checkout (a production Scala change adds the
 - **rules**: the hook's own `allowlists driftguards newchecks judgements shellcheck actionlint` checks
   (`PREPUSH_ONLY`, `--checks-only`, so not the red gate), the stranded-trailer rule with them;
 - **gates** (2026-12-04): the hook's `pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts` checks (`PREPUSH_ONLY`), each selected by the pushed paths through the hook's own plan, so local and CI select alike. In a week 22 of 129 refused changes and 83 of 362 `check (rest)` jobs in three days failed on one of these after the queue, though the precheck had passed. About 1 min when a Python tool changed, seconds otherwise; past `PRECHECK_GATES_SECONDS` (240) it is UNCHECKED. `scripts/land-precheck --gates-only` runs just this step, and `scripts/lane-handback-check` runs it over the lane's range;
+- **compile** (2026-12-04): the test configs of the modules the pushed paths touch and of their dependents (the hook's `--compile-plan`), in one `scripts/sbt-warm` call before the ratchets and lints, which then run on a warm server. A compile error was a landing check's `sbt` refusal (3 of 76 `sbt` refusals in a week were a change's own; a batch's two changes meeting in a symbol are the rest), and a cold compile spent the ratchets' whole bound (3 of 30 changes since 12-03: UNCHECKED at 180 s, then compiled again inside the lints). A compile error ends the sbt steps (`refused already`); past `PRECHECK_COMPILE_SECONDS` (420) it is UNCHECKED;
 - **ratchets** (2026-12-03): when the paths select the coupling or quality reports (production Scala), the hook's `sbt` check with `PREPUSH_RATCHETS_ONLY=1` -- the coupling report, effect sites and quality report over the kept server's classes and their ratchets, no test compile, no spec. Cost: ~2 s coupling + ~7 s quality warm, plus the incremental compile of the production code the change touched (minutes cold: past `PRECHECK_RATCHET_SECONDS`, 180, it is UNCHECKED and the landing check decides); a change selecting none skips it in a second;
 - **lints**: the specs the LINT REGISTRY (`scripts/hooks/lint-registry.tsv`) selects for the pushed paths, in one
   `scripts/sbt-warm` call, its JVM admitted by the governor as a landing check's (`KINOWO_GOV_CLASS=check`).
@@ -226,7 +227,7 @@ visible now?" in ~20-60 s on a warm checkout (a production Scala change adds the
 Not the script self-tests (2026-11-17): the landing check runs them on every change, so the precheck's run was the same
 tests twice (148 s beside the check's 125 s).
 
-A rebase or rules refusal ends the precheck at once: the gates, ratchets, lints and self-tests are skipped (`refused already`), so that
+A rebase or rules refusal ends the precheck at once: the gates, compile, ratchets, lints and self-tests are skipped (`refused already`), so that
 refusal comes back in seconds rather than after the lints' wait on sbt and a JVM slot.
 
 A refusal cancels the queued change and puts `NOT LANDED: the fast precheck refused <id> (<sha>): PRECHECK FAIL:

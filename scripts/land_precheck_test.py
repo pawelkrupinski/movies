@@ -21,6 +21,7 @@ HOOK = r'''#!/usr/bin/env bash
 case "$1" in
     --lint-plan) grep -q '\.scala$' && printf 'worker:tools.ALintSpec\ncommon:tools.BLintSpec\n'
                  [ "${PREPUSH_GITOPS:-}" = 1 ] && printf 'worker:deploy.AGitopsSpec\n'; exit 0 ;;
+    --compile-plan) grep -q '\.scala$' && printf 'worker/Test/compile\nworker/It/compile\n'; exit 0 ;;
     --coupling-plan|--quality-plan) grep -q '\.scala$' && echo selected; exit 0 ;;
 esac
 echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
@@ -30,12 +31,15 @@ echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUS
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
-# The stub sbt-warm: records its command and its governor class, fails on $SBT_FAIL with $SBT_OUT
+# The stub sbt-warm: records its command and its governor class; a lint run (testOnly) fails on $SBT_FAIL with
+# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT
 SBT_WARM = r'''#!/usr/bin/env bash
 echo "sbt-warm $*" >> "$STUB_LOG"
 echo "class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
-[ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"
-[ -z "${SBT_FAIL:-}" ]
+case "$*" in
+    *testOnly*) [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
+    *) [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
+esac
 '''
 RUN_SCRIPT_TESTS = r'''#!/usr/bin/env bash
 echo "run-script-tests $*" >> "$STUB_LOG"
@@ -46,7 +50,7 @@ FETCH_GITOPS = r'''#!/usr/bin/env bash
 echo "fetch-gitops dest=${KINOWO_GITOPS_DEST:-}" >> "$STUB_LOG"
 [ -z "${GITOPS_FAIL:-}" ] || { echo "could not reach github.com" >&2; exit 1; }
 '''
-STEP = r"^precheck (rebase|rules|gates|ratchets|lints) PASS \([0-9]+ s\)$"
+STEP = r"^precheck (rebase|rules|gates|compile|ratchets|lints) PASS \([0-9]+ s\)$"
 
 
 class LandPrecheckTest(cli_harness.ToolCase):
@@ -82,6 +86,9 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def log_lines(self, prefix: str) -> list:
         return [line for line in self.logged().splitlines() if line.startswith(prefix)]
 
+    def lint_calls(self) -> list:
+        return [line for line in self.log_lines("sbt-warm") if "testOnly" in line]
+
     def reset_log(self) -> None:
         open(self.log, "w").close()
 
@@ -92,7 +99,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def test_a_clean_change_passes_every_step_named_and_timed(self) -> None:
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(5, self.count(STEP))
+        self.assertEqual(6, self.count(STEP))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK PASS \([0-9]+ s\)$")
 
     def test_the_hook_runs_once_alone_on_the_rule_checks_never_reusing_a_pass(self) -> None:
@@ -169,13 +176,14 @@ class LandPrecheckTest(cli_harness.ToolCase):
 
     def test_the_selected_lints_run_in_one_sbt_warm_call_admitted_as_a_landing_checks_jvm(self) -> None:
         self.precheck()
-        self.assertEqual(["sbt-warm common/Test/testOnly tools.BLintSpec; "
+        self.assertEqual(["sbt-warm worker/Test/compile; worker/It/compile",
+                          "sbt-warm common/Test/testOnly tools.BLintSpec; "
                           "worker/Test/testOnly tools.ALintSpec deploy.AGitopsSpec"], self.log_lines("sbt-warm"))
-        self.assertEqual(["class=check"], self.log_lines("class="))
+        self.assertEqual(["class=check", "class=check"], self.log_lines("class="))
 
     def test_a_governor_class_already_set_is_kept(self) -> None:
         self.precheck(KINOWO_GOV_CLASS="measure")
-        self.assertEqual(["class=measure"], self.log_lines("class="))
+        self.assertEqual(["class=measure", "class=measure"], self.log_lines("class="))
 
     def test_the_bounds_end_a_run_past_them_as_unchecked(self) -> None:
         self.write("repo/scripts/hooks/pre-push", HOOK.replace("exit 0 ;;\nesac", "exit 0 ;;\nesac\nsleep 30"))
@@ -201,6 +209,41 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^precheck ratchets SKIP \(0 s\): refused already by rules$"))
         self.assertEqual(1, self.count(r"^precheck gates SKIP \(0 s\): refused already by rules$"))
         self.assertEqual([], self.log_lines("fetch-gitops"))
+
+    # the compile: the touched modules' test configs, once, before the ratchets and the lints that read what it built
+    def test_the_touched_modules_test_configs_compile_in_one_sbt_warm_call_before_the_ratchets_and_lints(self) -> None:
+        done = self.precheck()
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual("sbt-warm worker/Test/compile; worker/It/compile", self.log_lines("sbt-warm")[0])
+        names = re.findall(r"^precheck (\w+) ", done.stdout, re.M)
+        self.assertLess(names.index("compile"), names.index("ratchets"))
+        self.assertLess(names.index("compile"), names.index("lints"))
+
+    def test_a_compile_error_is_exit_1_with_its_own_lines_and_ends_the_sbt_steps_as_refused_already(self) -> None:
+        out = "[error] -- [E006] Not Found Error: identity/src/test/scala/A.scala:12:4\n[info] Compiling 3 Scala sources"
+        done = self.precheck(COMPILE_FAIL="1", COMPILE_OUT=out)
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck compile FAIL"))
+        self.assertEqual(1, self.count(r"^    \[error\] -- \[E006\] Not Found Error: identity/src/test/scala/A.scala:12:4$"))
+        self.assertEqual(1, self.count(r"^precheck ratchets SKIP \(0 s\): refused already by compile$"))
+        self.assertEqual(1, self.count(r"^precheck lints SKIP \(0 s\): refused already by compile$"))
+        self.assertEqual(1, len(self.log_lines("sbt-warm")), "the lints' sbt run never started")
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: compile \([0-9]+ s\)$")
+
+    def test_a_compile_past_its_bound_is_unchecked_and_the_other_steps_still_run(self) -> None:
+        self.write("repo/scripts/sbt-warm", SBT_WARM.replace('echo "sbt-warm', "sleep 30\necho \"sbt-warm", 1))
+        done = self.precheck(PRECHECK_COMPILE_SECONDS="1", PRECHECK_LINT_SECONDS="1")
+        self.assertEqual(2, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck compile UNCHECKED"))
+        self.assertEqual(1, self.count(r"^precheck ratchets PASS"))
+
+    def test_a_change_compiling_nothing_skips_the_compile(self) -> None:
+        self.git(self.checkout, "reset", "-q", "--hard", "HEAD~1")
+        self.write("repo/notes.md", "two\n")
+        self.commit_tree(self.checkout, "notes only")
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck compile SKIP \([0-9]+ s\)$"), done.output)
+        self.assertEqual([], [line for line in self.log_lines("sbt-warm") if "compile" in line])
 
     def test_a_failing_lint_is_exit_1(self) -> None:
         done = self.precheck(SBT_FAIL="1", SBT_OUT="[info] *** FAILED *** x")
@@ -331,18 +374,18 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, len(fetched), self.logged())
         self.assertRegex(fetched[0], r"^fetch-gitops dest=.*/infra/kubernetes$")
         self.assertEqual(["sbt-warm common/Test/testOnly tools.BLintSpec; "
-                          "worker/Test/testOnly tools.ALintSpec deploy.AGitopsSpec"], self.log_lines("sbt-warm"))
+                          "worker/Test/testOnly tools.ALintSpec deploy.AGitopsSpec"], self.lint_calls())
 
     def test_a_failed_fetch_leaves_the_gitops_reading_specs_to_the_hook(self) -> None:
         done = self.precheck(GITOPS_FAIL="1")
         self.assertEqual(1, self.count(r"^precheck lints PASS"), done.output)
         self.assertEqual(["sbt-warm common/Test/testOnly tools.BLintSpec; worker/Test/testOnly tools.ALintSpec"],
-                         self.log_lines("sbt-warm"))
+                         self.lint_calls())
 
     def test_an_inherited_prepush_gitops_selects_nothing_when_the_fetch_fails(self) -> None:
         self.precheck(PREPUSH_GITOPS="1", GITOPS_FAIL="1")
         self.assertEqual(["sbt-warm common/Test/testOnly tools.BLintSpec; worker/Test/testOnly tools.ALintSpec"],
-                         self.log_lines("sbt-warm"))
+                         self.lint_calls())
 
     # the command line
     def test_base_and_head_name_the_range_the_hook_checks(self) -> None:
@@ -358,7 +401,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:
