@@ -5,7 +5,7 @@ import clients.tools.FakeHttpFetch
 import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository}
 import services.readmodel.{InMemoryReadModelRepository, ReadModelReader, ReadModelWriter}
 
-class FixtureTestWiring(val fixture: String) extends TestWiring {
+class FixtureTestWiring(val fixture: String) extends TestWiring with RecordedWorld {
   override lazy val httpFetch: HttpFetch = new FakeHttpFetch(fixture)
   // Enrichment (TMDB/IMDb/RT/…) now draws from a SEPARATE phase-labelled chain in
   // production; in fixture replay it must replay from the SAME `FakeHttpFetch`, or
@@ -42,14 +42,6 @@ class FixtureTestWiring(val fixture: String) extends TestWiring {
   // listings, in memory, keeping what the boot's scrapes publish.
   override lazy val scrapeArchive: services.scrapes.ScrapeArchiveRepository     = new services.scrapes.InMemoryScrapeArchiveRepository
   override lazy val acceptedListings: services.scrapes.VersionedScrapeArchive  = new services.scrapes.InMemoryScrapeArchiveRepository
-
-  // The recording is the fixture's whole world: every question had its one try when it was recorded, and one it holds
-  // no answer to is given up on, never waited on -- the slices' rule (RecordedCorpus.settled). The harness runs no
-  // TaskWorker, so the agreement's questions are never asked again here: read through the memory, each would wait for good.
-  override protected def questionAttempted: services.identity.vocabulary.Question => Boolean = RecordedCorpus.settled
-  override protected def questionGivenUp: services.identity.vocabulary.Question => Boolean   = RecordedCorpus.settled
-  override protected def identityLiveAsks: services.lookupfill.LiveAsks =
-    services.lookupfill.LiveAsks.remembered(identityQuestionMemory, RecordedCorpus.settled)
 
   // The fixture's capture day, parsed from a `dd-MM-yyyy` directory name (e.g.
   // "08-06-2026" → 2026-06-08). `None` for fixtures named for something else
