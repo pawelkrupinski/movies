@@ -89,6 +89,6 @@ class ConvergencePublishMainOnlySpec extends AnyFlatSpec with Matchers {
     writers shouldBe Seq(".github/scripts/convergence_publish_pin.py")
     val writer = RepoFile.pythonFunction(".github/scripts/convergence_publish_pin.py", "country")
     writer should include("""marker = f"hermetic-{code}.txt"""")
-    writer should include("""f.write(f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")""")
+    writer should include("""self.put(marker, f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")""")
   }
 }
