@@ -11,7 +11,9 @@
 # Only Microsoft's own entries go: a line of a one-line `.list`, a stanza of a deb822 `.sources`. A file is removed
 # only when nothing else is left in it. Removing every file that MENTIONED Microsoft took Ubuntu's archive with it on
 # runner image 20261101.64 (Main #2149): `apt-get update` then fetched nothing, and every package Playwright installs
-# was "Unable to locate". So the script also fails, by name, when no apt source is left at all.
+# was "Unable to locate". So the script also fails, by name, when no apt source is left at all, saying what each
+# sources file read as (unreadable, or its bytes and entries): Main #3270 found the image's ubuntu.sources holding no
+# source in one job of many on one image, and its failure could not say whether the file was empty or unreadable.
 #
 # Env: APT_SOURCES_DIR (default /etc/apt/sources.list.d), APT_SOURCES_LIST (default /etc/apt/sources.list),
 # APT_SOURCES_SUDO (default sudo; empty runs without). Tested by scripts/ci/drop-microsoft-apt-sources-test.sh.
@@ -49,8 +51,16 @@ left=""
 for file in "$main_list" "$dir"/*.list "$dir"/*.sources; do
   [ -f "$file" ] && [ -n "$(entries "$file")" ] && left="$left $file"
 done
+# What a sources file read as, for the failure: a read error is not an empty file (Main #3270 named only the file).
+read_as() {
+  if [ ! -r "$1" ]; then echo "$(basename "$1") (unreadable)"; return; fi
+  echo "$(basename "$1") ($(wc -c < "$1" | tr -d ' ') bytes, $(entries "$1" | wc -l | tr -d ' ') entries)" \
+    | sed 's/, 0 entries)/, no entries)/'
+}
 if [ -z "$left" ]; then
+  seen=""
+  for file in "$main_list" "$dir"/*; do [ -e "$file" ] && seen="$seen $(read_as "$file");"; done
   echo "::error::no apt source is left in $main_list or $dir: apt-get update would fetch nothing and every install fail" \
-       "\"Unable to locate package\" (the runner image's sources: $(find "$dir" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | tr '\n' ' '))" >&2
+       "\"Unable to locate package\" (the runner image's sources:${seen:- none})" >&2
   exit 1
 fi

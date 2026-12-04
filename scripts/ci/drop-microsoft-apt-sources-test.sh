@@ -67,4 +67,21 @@ check "...naming it" "1" "$(count '::error::no apt source is left' "$work/out")"
 fresh
 check "an empty sources directory and no sources.list fail the same way" "1" "$(drop)"
 
+# Main #3270 (runner image 20261129.15.1): the image's ubuntu.sources was there but read as no source, in one job of
+# many on that image, and the failure said only its name. It now says what each file read as: empty, or unreadable
+# (a read error was taken for an empty file).
+fresh
+: > "$work/d/ubuntu.sources"
+check "an empty sources file fails" "1" "$(drop)"
+check "...saying it is empty" "1" "$(count 'ubuntu.sources (0 bytes, no entries)' "$work/out")"
+
+if [ "$(id -u)" != 0 ]; then  # root reads a mode-000 file
+  fresh
+  printf '%s\n' "$ubuntu_stanza" > "$work/d/ubuntu.sources"
+  chmod 000 "$work/d/ubuntu.sources"
+  check "an unreadable sources file fails" "1" "$(drop)"
+  check "...saying it is unreadable" "1" "$(count 'ubuntu.sources (unreadable)' "$work/out")"
+  chmod 644 "$work/d/ubuntu.sources"
+fi
+
 spec_summary
