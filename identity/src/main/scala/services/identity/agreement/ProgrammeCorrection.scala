@@ -22,23 +22,20 @@ private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
     }
 
   /** The film `family`'s programmes of `digested`'s venues list ([[VenueListings.listed]]), over what `held` holds: the
-   *  venues' programmes in one round, then the records their showings on the listings' days name in another -- what
-   *  the listing reads is a function of those -- and what it read noted ([[FamilyVerdicts.notedAs]]), each answer's
-   *  freshness held in one more. */
+   *  venues' programmes in one round, then the records their showings on the listings' days name in another; what the
+   *  listing reads noted ([[FamilyVerdicts.notedAs]]), each answer's freshness held in one more. */
   private def programmeOf(digested: AgreementEvidence.Cluster, held: HeldAnswers, family: VoterFamily, reads: mutable.Map[Dependency, Long],
                           asked: mutable.Set[Question]): Answer[Option[SourceRecord]] = {
     val listings = digested.listings
     held.hold(listings.map(listing => FamilyKeys.Programme(family, listing.venue)))
-    held.hold(listings.flatMap { listing =>
-      held(FamilyKeys.Programme(family, listing.venue)).answered.getOrElse(Nil)
-        .filter(_.days.days.exists(listing.screenings.contains)).map(showing => FamilyKeys.Record(family, showing.film))
-    })
-    // what the listing reads, exactly: decided over the answers `held` holds, each read noted once
-    val (listed, read) = HeldAnswers.rounds[FamilyKeys.FamilyKey[?], Answer[Option[SourceRecord]]](_.map(held(_)))(
-      inner => VenueListings.listed(listings, new FamilyKeys.Held(family, inner)))
-    val answers = read.toSeq.collect { case (key: FamilyKeys.AnswerKey[?], answer: Answer[?]) => key -> answer }
-    held.hold(answers.collect { case (key, answer) if answer != Answer.Unknown => FamilyKeys.Fresh(family, key.question) })
-    answers.foreach { case (key, answer) =>
+    held.hold(listings.flatMap(listing =>
+      VenueListings.onItsDays(listing, held(FamilyKeys.Programme(family, listing.venue))).map(FamilyKeys.Record(family, _))))
+    // what the listing reads, exactly (it stops at the listing that settles it): each answer noted once
+    val read = mutable.LinkedHashMap.empty[FamilyKeys.AnswerKey[?], Answer[?]]
+    def noting[A](key: FamilyKeys.AnswerKey[A]): Answer[A] = { val answer = held(key); read(key) = answer; answer }
+    val listed = VenueListings.listed(listings, family, venue => noting(FamilyKeys.Programme(family, venue)), id => noting(FamilyKeys.Record(family, id)))
+    held.hold(read.collect { case (key, answer) if answer != Answer.Unknown => FamilyKeys.Fresh(family, key.question) })
+    read.foreach { case (key, answer) =>
       FamilyVerdicts.notedAs(family, key.question, Dependency.digest(answer),
         answer == Answer.Unknown || !held(FamilyKeys.Fresh(family, key.question)), asked, reads)
     }

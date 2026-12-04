@@ -2,8 +2,8 @@ package services.identity.agreement
 
 import services.identity.vocabulary.{Answer, VoterFamily}
 
-/** A family's answers as a decision reads them in rounds ([[HeldAnswers]]): each question a key, and [[FamilyKeys.Held]]
- *  one family's of them held -- read by a family's own resolve too, beside the venues' pages ([[FamilyResolveKeys]]). */
+/** A family's answers as a decision reads them ([[HeldAnswers]], [[FamilyKeys.Read]]): each question a key -- read by a
+ *  family's own resolve too, beside the venues' pages ([[FamilyResolveKeys]]). */
 object FamilyKeys {
   /** One family's answer ([[FamilyAnswers]]), or whether it is fresh. */
   sealed trait FamilyKey[A] extends HeldAnswers.AskedAgainSnapshotKey[A] with FamilyResolveKeys.ResolveKey[A] {
@@ -40,23 +40,6 @@ object FamilyKeys {
     def readFrom(answers: FamilyAnswers): Boolean = answers.fresh(question)
   }
 
-  /** `family`'s answers `held`, by its own questions. */
-  final class Held(val family: VoterFamily, held: HeldAnswers) {
-    def programme(venue: String): Answer[Seq[Showing]]  = held(Programme(family, venue))
-    def record(id: String): Answer[Option[SourceRecord]] = held(Record(family, id))
-    def titled(text: String): Answer[Seq[SourceHit]]     = held(Titled(family, text))
-    /** The family's searches of `texts` held, and of its records `ids`: those not held yet read in one round
-     *  ([[HeldAnswers.hold]]). */
-    def holdSearches(texts: Iterable[String]): Unit      = held.hold(texts.map(Titled(family, _)))
-    def holdRecords(ids: Iterable[String]): Unit         = held.hold(ids.map(Record(family, _)))
-  }
-
-  /** What `decide` comes to over `answers`' family's answers it reads, each read of `answers` once ([[HeldAnswers.decided]]). */
-  def decided[R](answers: FamilyAnswers)(decide: Held => R): R =
-    HeldAnswers.decided[FamilyKey[?], R](_.readFrom(answers))(held => decide(new Held(answers.family, held)))
-
-  /** What `decide` comes to over the families' answers in `answers` it reads, each family's [[Held]], each answer read
-   *  of `answers` once ([[HeldAnswers.decided]]). */
-  private[agreement] def decidedOver[R](answers: AgreementSnapshot)(decide: (VoterFamily => Held) => R): R =
-    HeldAnswers.decided[FamilyKey[?], R](_.readFrom(answers))(held => decide(new Held(_, held)))
+  /** A batched read of family keys, their answers in the keys' order: the apply's answers, or what a decision holds. */
+  type Read = [A] => Seq[FamilyKey[A]] => Seq[A]
 }

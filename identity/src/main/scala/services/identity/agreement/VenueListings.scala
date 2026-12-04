@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import services.identity.measures.Listing
 import services.identity.measures.{Film, IdentityMeasures}
-import services.identity.vocabulary.Answer
+import services.identity.vocabulary.{Answer, VoterFamily}
 
 /**
  * The film a cluster's VENUES list on another family's site (Filmweb's programme of each Polish venue,
@@ -23,16 +23,17 @@ import services.identity.vocabulary.Answer
  */
 object VenueListings {
 
-  /** The film `listings`' venues list on the site whose answers are `held` -- read before it decides, in rounds
-   *  ([[FamilyKeys.decided]]). */
-  def listed(listings: Seq[Listing], held: FamilyKeys.Held): Answer[Option[SourceRecord]] = {
+  /** The film `listings`' venues list on `family`'s site, its venues' programmes and its records read by `programme` and
+   *  `record` as it goes: it reads no further than the listing that settles it. */
+  def listed(listings: Seq[Listing], family: VoterFamily, programme: String => Answer[Seq[Showing]],
+             record: String => Answer[Option[SourceRecord]]): Answer[Option[SourceRecord]] = {
     // a listing naming another film than one before it settles it: no film, whatever a gap would answer
     var unknown = false
     var film    = Option.empty[SourceRecord]
     var naming  = 0
     val each    = listings.iterator
     // a programme given up on (Failed) names nothing
-    while (each.hasNext) named(each.next(), held).failedAs(None) match {
+    while (each.hasNext) named(each.next(), family, programme, record).failedAs(None) match {
       case Answer.Unknown                                                    => unknown = true
       case Answer.Known(None) | Answer.Failed                                =>
       case Answer.Known(Some(one)) if film.exists(_.crossIds != one.crossIds) => return Answer.Known(None)
@@ -42,21 +43,27 @@ object VenueListings {
     if (unknown) Answer.Unknown else Answer.Known(film.filter(_ => naming * 2 >= listings.size))
   }
 
+  /** The films `listing`'s venue's `programme` shows on its days: the records [[listed]] reads of it. */
+  def onItsDays(listing: Listing, programme: Answer[Seq[Showing]]): Seq[String] =
+    programme.answered.getOrElse(Nil).filter(_.days.days.exists(listing.screenings.contains)).map(_.film)
+
   /** The one film the listing's venue programme names on its days, by a title equal to the listing's. */
-  private def named(listing: Listing, held: FamilyKeys.Held): Answer[Option[SourceRecord]] =
-    held.programme(listing.venue).flatMap { showings =>
-      val onItsDays = showings.filter(showing => showing.days.days.exists(listing.screenings.contains))
-      val records   = onItsDays.map(showing => showing.film -> held.record(showing.film))
+  private def named(listing: Listing, family: VoterFamily, programme: String => Answer[Seq[Showing]],
+                    record: String => Answer[Option[SourceRecord]]): Answer[Option[SourceRecord]] = {
+    val showings = programme(listing.venue)
+    showings.flatMap { _ =>
+      val records = onItsDays(listing, showings).map(film => film -> record(film))
       if (records.exists(_._2 == Answer.Unknown)) Answer.Unknown
       else {
         val own = titleKeys(listing)
-        records.collect { case (id, Answer.Known(Some(record))) if recordKeys(record.film).exists(own) =>
-          record.copy(crossIds = record.crossIds + (held.family.database -> id)) }.distinctBy(_.crossIds) match {
+        records.collect { case (id, Answer.Known(Some(found))) if recordKeys(found.film).exists(own) =>
+          found.copy(crossIds = found.crossIds + (family.database -> id)) }.distinctBy(_.crossIds) match {
           case Seq(one) => Answer.Known(Some(one))
           case _        => Answer.Known(None)
         }
       }
     }
+  }
 
   private def titleKeys(listing: Listing): Set[String] =
     (Seq(listing.rawTitle, listing.title, listing.cleanTitle) ++ listing.searchTitle ++ listing.originalTitle)

@@ -53,9 +53,8 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def productionsOf(listings: Seq[Listing], asked: mutable.Set[Question], receipt: Option[mutable.Map[Dependency, Long]]): Answer[Seq[services.identity.measures.Film]] = {
     val queries = listings.flatMap(listing => services.identity.measures.IdentityMeasures.searchQueries(measured(listing))).distinct
     val answers = evidence.answers
-    // each hit's title parsed once however many rounds the decision takes
-    val bills   = AgreementCandidates.billedOnce()
-    val found   = FamilyKeys.decidedOver(answers)(AgreementCandidates.productionsIn(queries, answers.familiesInOrder.map(_._1), _, asked, receipt, bills))
+    val found   = AgreementCandidates.productionsIn(queries, answers.familiesInOrder.map(_._1),
+      [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => keys.map(_.readFrom(answers)), asked, receipt)
     if (found.gaps.exists(gap => settled(gap, Answer.Unknown).isAwaited)) Answer.Unknown else Answer.Known(found.films)
   }
 
@@ -114,40 +113,28 @@ private[agreement] object AgreementCandidates {
   /** The films titles' searches find ([[titledFilms]]), and whether a search had no answer (`blind`). */
   final case class Titled(films: Seq[Int], blind: Boolean)
 
-  /** The house productions the listings' search `queries` find among the `families`' answers `held`, in their order
-   *  ([[productionsOf]]), and the questions not answered on the way (`gaps`, each noted in `asked`): `Unknown` while one of
-   *  them is not attempted yet ([[Agreement.settledBy]]) -- the caller's to read. */
-  private[agreement] def productionsIn(queries: Seq[String], families: Seq[VoterFamily], held: VoterFamily => FamilyKeys.Held,
+  /** The house productions the listings' search `queries` find among the `families`' answers, in their order
+   *  ([[productionsOf]]), read first in two batched reads by `read`: every family's searches, then the records their
+   *  production hits name -- each search's first [[FamilyLookups.Records]] hits whose title bills a house beside a work.
+   *  With them the questions not answered on the way (`gaps`, each noted in `asked`): `Unknown` while one of them is not
+   *  attempted yet ([[Agreement.settledBy]]) -- the caller's to read. `receipt`, a verdict's where it reads them, notes
+   *  each answer read. */
+  private[agreement] def productionsIn(queries: Seq[String], families: Seq[VoterFamily], read: FamilyKeys.Read,
                                        asked: mutable.Set[Question], receipt: Option[mutable.Map[Dependency, Long]],
                                        billsAProduction: String => Boolean = Broadcast.billsAProduction): Productions = {
-    val gaps = mutable.ArrayBuffer.empty[Question]
-    def noted[A](family: VoterFamily, question: String, answer: Answer[A]): Option[A] = {
-      // a verdict's fill reads them: in its receipt, answered or not
-      receipt.foreach(_(Dependency.Answer(Question.Family(family, question))) = Dependency.digest(answer))
-      if (answer == Answer.Unknown) gaps += Question.Family(family, question)
-      answer.answered
-    }
-    // a family's searches are read in one round, then the records their production hits name in the next: a round a
-    // question re-ran the decision over every hit before it (DE 2026-12-03: half a quiet agreement tick)
-    val found = families.flatMap { family =>
-      val texts = queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text))
-      held(family).holdSearches(texts)
-      val hits  = texts.flatMap { text =>
-        noted(family, FamilyKeys.Titled(family, text).question, held(family).titled(text)).toSeq.flatMap(_.take(FamilyLookups.Records))
-          .filter(hit => billsAProduction(hit.title)).map(_.id)
-      }.distinct
-      held(family).holdRecords(hits)
-      hits.flatMap(hit => noted(family, FamilyKeys.Record(family, hit).question, held(family).record(hit)).flatten.map(_.film))
-    }
+    val searches = families.flatMap(family =>
+      queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).map(FamilyKeys.Titled(family, _)))
+    val searched = searches.zip(read(searches))
+    val records  = searched.flatMap { case (search, answer) =>
+      answer.answered.toSeq.flatMap(_.take(FamilyLookups.Records)).filter(hit => billsAProduction(hit.title)).map(hit => FamilyKeys.Record(search.family, hit.id))
+    }.distinct
+    val recorded = records.zip(read(records))
+    val answers  = searched ++ recorded
+    // a verdict's fill reads them: in its receipt, answered or not
+    receipt.foreach(noted => answers.foreach { case (key, answer) => noted(Dependency.Answer(Question.Family(key.family, key.question))) = Dependency.digest(answer) })
+    val gaps = answers.collect { case (key, Answer.Unknown) => Question.Family(key.family, key.question) }
     asked ++= gaps
-    Productions(found, gaps.toSeq)
-  }
-
-  /** [[Broadcast.billsAProduction]], each title parsed once: made for one decision, whose every round parses its hits again
-   *  otherwise. */
-  private[agreement] def billedOnce(): String => Boolean = {
-    val billed = mutable.HashMap.empty[String, Boolean]
-    title => billed.getOrElseUpdate(title, Broadcast.billsAProduction(title))
+    Productions(recorded.flatMap(_._2.answered.flatten.map(_.film)), gaps)
   }
 
   /** The house productions found ([[productionsIn]]), and the questions not answered on the way. */

@@ -14,7 +14,7 @@ import java.time.LocalDate
  *  Filmweb's programmes then). */
 class VenueListingsSpec extends AnyFlatSpec with Matchers {
   private def listed(listings: Seq[services.identity.measures.Listing], answers: FamilyAnswers) =
-    FamilyKeys.decided(answers)(VenueListings.listed(listings, _))
+    VenueListings.listed(listings, answers.family, answers.showing, answers.record)
   private def days(ds: String*) = ScreeningDays.of(ds.map(LocalDate.parse))
   private def screening(venue: models.Cinema, title: String, on: String*) = FilmTable.listing(venue, title).copy(screenings = days(on*))
   private def film(title: String, original: Option[String], year: Int, director: String) =
@@ -87,9 +87,5 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
     val listings = Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08"), screening(Helios, "Lalka", "2026-10-09"))
     listed(listings, counted) shouldBe Answer.Known(None)
     reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
-    // the decision itself reads no source: over answers not read yet, it ends the round at the first it meets
-    val unread = the[HeldAnswers.Unheld] thrownBy HeldAnswers.decided[FamilyKeys.FamilyKey[?], Answer[Option[SourceRecord]]](
-      key => throw HeldAnswers.Unheld(Seq(key)))(held => VenueListings.listed(listings, new FamilyKeys.Held(VoterFamily.Filmweb, held)))
-    unread.keys shouldBe Seq(FamilyKeys.Programme(VoterFamily.Filmweb, KinoMuza.displayName))
   }
 }

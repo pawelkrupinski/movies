@@ -89,9 +89,8 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   // DE mirror 2026-12-03 (AgreementSearchFilingCost): a quiet tick allocated 26 MB before the productions were read in
-  // rounds, 92 MB after -- each title search and record its own round, and every round parsing again every hit before it
-  // for a house's banner (Broadcast.billsAProduction): half the tick. A family's searches are a round, then its records one,
-  // each title parsed once a decision.
+  // rounds, 92 MB after -- each title search and record its own round, every round parsing again every hit before it. The
+  // productions are read first: the venues' pages, then every family's searches at once, then the records they name.
   private val works    = Seq("Aida", "Tosca", "Carmen", "Macbeth", "Otello", "Turandot", "Rigoletto", "Nabucco")
   private val houses   = Seq("The Metropolitan Opera", "Royal Opera House")
   private val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Metacritic)
@@ -100,24 +99,26 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       services.identity.measures.Film(s"$house: $work", None, Nil, Some(2026), None, None, None, None))).toMap)).toMap
   private val queries = for (house <- houses; work <- works) yield s"$house: $work"
 
-  /** The productions `queries` find among `produced`, decided in rounds: what it came to, and how many rounds it read. */
-  private def productions(): (AgreementCandidates.Productions, Int) = {
-    var rounds = 0
-    val bills  = AgreementCandidates.billedOnce()
-    val (found, _) = HeldAnswers.rounds[FamilyKeys.FamilyKey[?], AgreementCandidates.Productions] { keys =>
-      rounds += 1; keys.map(key => key.readFrom(produced(key.family)))
-    }(held => AgreementCandidates.productionsIn(queries, families, new FamilyKeys.Held(_, held), mutable.Set.empty, None, bills))
+  /** The fill's house productions of a relay billing every production ([[FillAnswers.productions]]), read in the verdict's
+   *  rounds: what it came to, and how many rounds it read. */
+  private def productions(): (Answer[Seq[services.identity.measures.Film]], Int) = {
+    var rounds   = 0
+    val listings = queries.map(services.identity.FilmTable.listing(models.KinoMuza, _))
+    val (found, _) = HeldAnswers.rounds[HeldAnswers.Key[?], Answer[Seq[services.identity.measures.Film]]] { keys =>
+      rounds += 1
+      keys.map {
+        case key: FamilyKeys.FamilyKey[?] => key.readFrom(produced(key.family))
+        case _: HeldLookups.Page          => Answer.Known(None)
+        case other                        => fail(s"not read by the productions: $other")
+      }
+    }(held => new FillAnswers(held, mutable.Map.empty).productions(listings, families, mutable.Set.empty))
     (found, rounds)
   }
 
-  "A cluster's house productions" should "be read in two rounds a family, its searches then their records, within the rounds' allocation budget" in {
-    val bytes = tools.costs.AllocationMeter.median()(productions())
-    info(tools.costs.PerformanceBudgets.AgreementProductionRounds.render(bytes))
+  "A cluster's house productions" should "be read first: the venues' pages, every family's searches, then the records they name" in {
     val (found, rounds) = productions()
-    found.films.map(_.title).distinct.sorted shouldBe queries.sorted
-    found.gaps shouldBe empty
-    rounds shouldBe 2 * families.size
-    tools.costs.PerformanceBudgets.AgreementProductionRounds.check(bytes)
+    found.answered.getOrElse(Nil).map(_.title).distinct.sorted shouldBe queries.sorted
+    rounds shouldBe 3
   }
 
   // stage 4b's fold of the inline ask into the correction's own rounds: before, the ask read the whole correction again

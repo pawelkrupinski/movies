@@ -75,11 +75,6 @@ final class PosterReading(val held: HeldAnswers) {
 }
 
 object PosterReading {
-  /** What `decide` comes to over the posters `source`'s answers hold and the question memory's say, each read of
-   *  `source` once ([[HeldAnswers.decided]]): one unit of work's posters, read before it decides. */
-  private[agreement] def decided[R](source: KeySource)(decide: PosterReading => R): R =
-    HeldAnswers.decided[HeldAnswers.SourcedKey[?, KeySource], R](_.readIn(source))(held => decide(new PosterReading(held)))
-
   /** The nearest each of a cluster's `candidates` (read only where a venue poster is shown) and `also` come to each of the
    *  venue posters `showing` show ([[distances]]), over what `held` holds: the posters, the question memory's say on them,
    *  and TMDB's records of the candidates ([[HeldLookups.Record]], all held a round at once, read as held: a take notes

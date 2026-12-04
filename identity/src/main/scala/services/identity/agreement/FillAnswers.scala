@@ -20,7 +20,8 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   /** The house productions the `families`' searches of the `listings`' titles find ([[AgreementCandidates.productionsIn]]),
    *  `Unknown` while a question not answered on the way is not attempted yet; each gap noted in `asked`. */
   def productions(listings: Seq[Listing], families: Seq[VoterFamily], asked: mutable.Set[Question]): Answer[Seq[Film]] = {
-    val found = AgreementCandidates.productionsIn(queriesOf(listings), families, new FamilyKeys.Held(_, held), asked, Some(receipt))
+    val found = AgreementCandidates.productionsIn(queriesOf(listings), families,
+      [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => { held.hold(keys); keys.map(held(_)) }, asked, Some(receipt))
     if (found.gaps.exists(!attempted(_))) Answer.Unknown else Answer.Known(found.films)
   }
   /** Is a record of the billed work dated by its year alone, its day still to be read before the broadcast join
@@ -32,5 +33,8 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   }
 
   /** The listings' search queries, each listing as the model measures it ([[measured]]): what the productions search. */
-  private def queriesOf(listings: Seq[Listing]): Seq[String] = listings.flatMap(listing => IdentityMeasures.searchQueries(measured(listing))).distinct
+  private def queriesOf(listings: Seq[Listing]): Seq[String] = {
+    held.hold(listings.map(HeldLookups.Page(Dependency.Via.Venues, _)))
+    listings.flatMap(listing => IdentityMeasures.searchQueries(measured(listing))).distinct
+  }
 }

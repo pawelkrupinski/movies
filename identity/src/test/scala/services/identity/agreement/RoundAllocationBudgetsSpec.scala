@@ -204,8 +204,7 @@ object RoundAllocationBudgetsSpec {
   /** The key shapes (every type extending `HeldAnswers.Key`, `SourcedKey` or `SnapshotKey` in `services.identity.agreement`)
    *  each scenario's budget holds, by the name `RoundKeyBudgetCoverageSpec` finds them under. A shape no scenario names fails
    *  that spec: give it a scenario here, with its [[tools.costs.PerformanceBudgets]] row, before it has a caller.
-   *  The families' answers (`FamilyKey`) are held by the verdicts' resolves and by `PerformanceBudgets.AgreementProductionRounds`
-   *  (DecisionRoundsSpec), whose rounds they are. */
+   *  The families' answers (`FamilyKey`) are held by the verdicts' resolves, whose rounds they are. */
   val Covers: Map[String, Seq[String]] = Map(
     "cluster verdicts" -> Seq("VerdictKey", "FamilyKey", "ResolveKey", "Found", "Attempted", "Tried"),
     "fill"             -> Seq("LookupKey"),

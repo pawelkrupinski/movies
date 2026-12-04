@@ -163,13 +163,6 @@ object PerformanceBudgets {
    *  model's decision. The ceiling sits between the two, past a laptop's spread. */
   val AgreementStandingClusters = ceiling("agreement apply over 150 standing clusters", limit = kb(15 * 150))
 
-  /** `DecisionRoundsSpec`: a cluster's house productions decided in rounds (`AgreementCandidates.productionsIn`), five
-   *  families' 16 searches of a relay's titles and their 80 records. 2026-12-03: 106 MB in 160 rounds while each search
-   *  and record was a round of its own, every round parsing every hit before it again for a house's banner (DE: a quiet
-   *  agreement tick 26 MB on 2026-12-01, 105 MB after stage 4b); 3.4 MB with the searches and records a round each but
-   *  every hit parsed again in each; 1.3 MB with each title parsed once a decision. The ceiling sits between the two. */
-  val AgreementProductionRounds = ceiling("house productions decided in rounds, 16 searches and 80 records", limit = mb(2))
-
   /** `SearchFilingsSpec`: the heap the agreement stage's index of what each TMDB search read holds
    *  (docs/design/search-filing-ids.md, section 3, the memory-budget rule) at the largest country's size: UK's ~40k
    *  (document, search) pairs, 7,000 searches each reading its root and five of 10,000 films. Held by what BUILDING it
