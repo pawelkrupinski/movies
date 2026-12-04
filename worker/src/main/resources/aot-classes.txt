@@ -10085,6 +10085,8 @@ services.cinemas.uk.UkFeed$Vue
 services.cinemas.uk.UkFeed$Vue$
 services.cinemas.uk.UkFeed$WixEventsCinema
 services.cinemas.uk.UkFeed$WixEventsCinema$
+services.cinemas.uk.UkFeed$WooCommerceCinema
+services.cinemas.uk.UkFeed$WooCommerceCinema$
 services.cinemas.uk.UkFeed$WtwCinemas
 services.cinemas.uk.UkFeed$WtwCinemas$
 services.cinemas.uk.UkPrintedDay
@@ -10120,6 +10122,13 @@ services.cinemas.uk.WixEventsCinemaParser$
 services.cinemas.uk.WixEventsCinemaParser$$anon$1
 services.cinemas.uk.WixEventsCinemaParser$Slot
 services.cinemas.uk.WixEventsCinemaParser$Slot$
+services.cinemas.uk.WooCommerceCinemaClient
+services.cinemas.uk.WooCommerceCinemaClient$
+services.cinemas.uk.WooCommerceCinemaParser
+services.cinemas.uk.WooCommerceCinemaParser$
+services.cinemas.uk.WooCommerceCinemaParser$$anon$1
+services.cinemas.uk.WooCommerceCinemaParser$Slot
+services.cinemas.uk.WooCommerceCinemaParser$Slot$
 services.cinemas.uk.WtwCinemasClient
 services.cinemas.uk.WtwCinemasClient$
 services.cinemas.uk.WtwCinemasParser

@@ -863,7 +863,7 @@
    {"object": "EverymanCinemaHarrogate", "displayName": "Everyman Cinema Harrogate", "pillName": "Everyman Harrogate", "flicks": "everyman-cinema-harrogate", "primary": ["everyman", "X0X9K"]},
    {"object": "EverymanCinemaNorthallerton", "displayName": "Everyman Cinema Northallerton", "pillName": "Everyman Northallerton", "flicks": "everyman-cinema-northallerton", "primary": ["everyman", "G01OJ"]},
    {"object": "EverymanCinemaYork", "displayName": "Everyman Cinema York", "pillName": "Everyman York", "flicks": "everyman-cinema-york", "primary": ["everyman", "X06TJ"]},
-   {"object": "HollywoodPlazaScarborough", "displayName": "Hollywood Plaza Scarborough", "pillName": "Hollywood Plaza Scarborough", "flicks": "hollywood-plaza-scarborough"},
+   {"object": "HollywoodPlazaScarborough", "displayName": "Hollywood Plaza Scarborough", "pillName": "Hollywood Plaza Scarborough", "flicks": "hollywood-plaza-scarborough", "primary": ["wooCommerceCinema", "https://northbayplayhouse.co.uk"]},
    {"object": "OdeonCinemaHarrogate", "displayName": "Odeon Cinema Harrogate", "pillName": "Odeon Harrogate", "flicks": "odeon-cinema-harrogate", "primary": ["odeon", "806"]},
    {"object": "OdeonMiddlesbrough", "displayName": "Odeon Middlesbrough", "pillName": "Odeon Middlesbrough", "flicks": "odeon-middlesbrough", "primary": ["odeon", "395"]},
    {"object": "PavilionCinemaWhitby", "displayName": "Pavilion Cinema Whitby", "pillName": "Pavilion Whitby", "flicks": "pavilion-whitby"},

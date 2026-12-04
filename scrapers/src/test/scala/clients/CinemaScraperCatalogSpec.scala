@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 131
+    retired should have size 130
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -461,6 +461,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       (UkRoster("TheFullartonCastleDouglas"), "FullartonClient", "thefullarton.co.uk"),
       (UkRoster("RobertBurnsCentreFilmTheatre"), "SquarespaceCinemaClient", "rbcfilmtheatre.co.uk"),
       (UkRoster("EmpireCinemaSandwich"), "WixEventsCinemaClient", "www.empiresandwich.co.uk"),
+      (UkRoster("HollywoodPlazaScarborough"), "WooCommerceCinemaClient", "northbayplayhouse.co.uk"),
       (UkRoster("LeighFilmFactory"), "LeighFilmFactoryClient", "www.leighfilmfactory.com"),
       (UkRoster("SherborneCinemaGloucester"), "SherborneCinemaClient", "www.sherbornecinema.co.uk"),
       (UkRoster("Peckhamplex"), "PeckhamplexClient", "www.peckhamplex.london"),

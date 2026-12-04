@@ -51,8 +51,10 @@ object UkFeed {
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** An origin site that is one venue's own (or a small platform) with a client of its own, built by `UkScraperCatalog.ownSiteScraper`. */
   sealed trait OwnSite extends OriginSite
-  /** An own site read from its HTML pages by a client of its own (Saffron Screen, the Castle, SJT, Peckhamplex, the Nickel). */
+  /** An own site read from its HTML pages by a client of its own (Saffron Screen, the Castle, SJT, Peckhamplex, the Nickel, North Bay Playhouse). */
   sealed trait HtmlSite extends OwnSite
+  /** A cinema selling each screening as a WooCommerce product, read through its WordPress REST API ([[WooCommerceCinemaClient]]). */
+  final case class WooCommerceCinema(origin: String) extends HtmlSite
   /** An own site that sells through TicketSource, which is blocked to us: its pages are the programme and the booking links stay TicketSource's. */
   sealed trait TicketedSite extends OwnSite
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
@@ -157,6 +159,7 @@ object UkFeed {
     "diaryProgramme"  -> (DiaryProgramme(_)),
     "leighFilmFactory" -> (LeighFilmFactory(_)),
     "fullarton"      -> (Fullarton(_)),
+    "wooCommerceCinema" -> (WooCommerceCinema(_)),
     "wixEventsCinema" -> (WixEventsCinema(_)),
     "sherborneCinema" -> (SherborneCinema(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
