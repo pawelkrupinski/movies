@@ -1060,6 +1060,7 @@ services.cinemas.common.ListingStructure	data
 services.cinemas.common.MultiListingScraper	collaborator
 services.cinemas.common.NearTermProgramme	collaborator
 services.cinemas.common.OnlyMovieEventsFilter	collaborator
+services.cinemas.common.PageReaders	collaborator
 services.cinemas.common.PagedChunkScraper	collaborator
 services.cinemas.common.PreScrapedCinemaScraper	collaborator
 services.cinemas.common.RangesReader	collaborator

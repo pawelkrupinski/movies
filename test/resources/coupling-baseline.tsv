@@ -47,7 +47,7 @@ module-edge	identity->base	33
 module-edge	identity->common	569
 module-edge	identity->http	4
 module-edge	scrapers->base	60
-module-edge	scrapers->common	1544
+module-edge	scrapers->common	1545
 module-edge	scrapers->geodata	4
 module-edge	scrapers->http	349
 module-edge	scrapers->identity	8
@@ -60,7 +60,7 @@ module-edge	worker->base	103
 module-edge	worker->common	1805
 module-edge	worker->http	184
 module-edge	worker->identity	560
-module-edge	worker->scrapers	149
+module-edge	worker->scrapers	153
 ce	clients	3
 ce	controllers	25
 ce	diagnostics	5
