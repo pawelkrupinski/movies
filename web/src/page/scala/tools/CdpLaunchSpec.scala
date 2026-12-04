@@ -6,7 +6,7 @@ import play.api.libs.json.{JsValue, Json}
 import settings.CdpBrowserBinary
 
 import java.net.URI
-import java.nio.file.{Files, Paths}
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 /**
@@ -61,7 +61,7 @@ class CdpLaunchSpec extends AnyFlatSpec with Matchers with SuiteConfiguration wi
   // file is refused "Text file busy" while any process holds it open for writing, and a child the parallel suites
   // spawned at that moment inherits the write descriptor until it closes its descriptors.
   "A browser that exits at launch" should "fail naming its exit code and what it printed" in {
-    val crasher = Paths.get("web/src/page/resources/tools/chrome-exits-at-launch")
+    val crasher = testsupport.SourceTrees("web/src/page/resources/tools").file("chrome-exits-at-launch")
     val failure = the[IllegalStateException] thrownBy Chrome.tryStart(Some(CdpBrowserBinary(crasher)))
     failure.getMessage should include("(exited with 133)")
     failure.getMessage should include("FATAL: Check failed: shared memory")
