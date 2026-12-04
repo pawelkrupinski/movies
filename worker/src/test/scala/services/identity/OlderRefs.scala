@@ -134,10 +134,12 @@ object OlderRefs {
    *  (`agreement.AgreementStageFixture`, testkit) where the ref has it (2026-11-20, when the stage came to take its
    *  pipeline whole), else the stage's own constructor, which took them itself. Both take them at the same positions (the
    *  builder keeps the constructor's order), so each is called by position, every argument not given its own default.
-   *  `attempted`: has a question been asked (a ref whose stage takes no such function keeps its own default). */
+   *  `attempted`: has a question been asked (none, or a ref whose stage takes no such function: the ref's own default).
+   *  Optional, so an older ref's caller that passes none compiles against this one (the what-if's and the old-ref test's
+   *  layout of a ref beside the head's tools). */
   def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: String => Answer[Option[Int]], stored: AnyRef,
                      clock: AnyRef, posters: AnyRef, tmdb: AnyRef, identities: AnyRef, catalogue: AnyRef, listedOn: AnyRef,
-                     correctionPostersAtOnce: Int, correctionsPerApply: Int, attempted: Any => Boolean): agreement.AgreementStage = {
+                     correctionPostersAtOnce: Int, correctionsPerApply: Int, attempted: Option[Any => Boolean] = None): agreement.AgreementStage = {
     val passed = Map(0 -> families, 1 -> venuePages, 2 -> normalizer, 3 -> calibration, 4 -> tmdbOf, 5 -> stored, 8 -> clock,
       10 -> posters, 11 -> tmdb, 12 -> identities, 14 -> catalogue, 15 -> listedOn,
       16 -> Int.box(correctionPostersAtOnce), 17 -> Int.box(correctionsPerApply))
@@ -147,7 +149,7 @@ object OlderRefs {
     def arguments(types: Array[Class[?]], owner: AnyRef, defaultGetter: String): Array[AnyRef] = {
       val attemptedAt = types.indexWhere(_.getName.endsWith("AgreementStage$AskNow")) match { case -1 => -1; case askNow => askNow + 1 }
       Array.tabulate(types.length) { i =>
-        (if (i == attemptedAt) Some(attempted) else passed.get(i)).getOrElse(owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
+        (if (i == attemptedAt) attempted else passed.get(i)).getOrElse(owner.getClass.getMethod(s"$defaultGetter${i + 1}").invoke(owner))
       }
     }
     module("services.identity.agreement.AgreementStageFixture$") match {

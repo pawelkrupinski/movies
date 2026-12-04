@@ -294,7 +294,7 @@ object IdentitySlice {
       correctionPostersAtOnce = Int.MaxValue, correctionsPerApply = Int.MaxValue,
       // the recording and prod's filed answers are the replay's whole world, and the rounds below file every answer it
       // holds, each filing reading its takes again: so no question is waited on, each counts as attempted (R1)
-      attempted = _ => true)
+      attempted = Some((_: Any) => true))
     val byKey      = core.map(l => l.key -> l).toMap
     val resolution = UnmatchedClusters.resolutionOf(model)
     // a periodic projection: every listing read, nothing to build on
