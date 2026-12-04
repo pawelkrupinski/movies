@@ -13,12 +13,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Dict, Tuple
+from typing import Dict, Mapping, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(SCRIPTS, "lib"))
 from code_tools import js_quality_tools  # noqa: E402
+from harness import mutant_verdict  # noqa: E402
 import tool_git  # noqa: E402
 TEST = os.path.join(HERE, "design_check_test.py")
 TABLE = "test/resources/design-rules.tsv"
@@ -108,8 +109,8 @@ def mutate(core: str, path: str, old: str, new: str) -> None:
         f.write(text.replace(old, new))
 
 
-def run_test(core: str) -> Tuple[int, str]:
-    env = {**os.environ, "DESIGN_RULES_UNDER_TEST": core}
+def run_test(core: str, environ: Mapping[str, str] = os.environ) -> Tuple[int, str]:
+    env = {**environ, "DESIGN_RULES_UNDER_TEST": core}
     done = subprocess.run([sys.executable, TEST, "-f"], env=env, capture_output=True, text=True, timeout=600)
     return done.returncode, done.stdout + done.stderr
 
@@ -124,10 +125,18 @@ class DesignCheckMutationTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as root:
                 core = scratch_core(root)
                 mutate(core, path, old, new)
-                rc, _ = run_test(core)
-                if rc == 0:
+                rc, out = run_test(core)
+                # a run that skipped its JS leg (node, npm gone when the child looked) is no verdict, never a survivor
+                if mutant_verdict.survived(name, rc, out, skips_allowed=not js_here):
                     survivors.append(name)
         self.assertEqual([], survivors, "mutants design_check_test.py does not catch")
+
+    def test_a_run_whose_js_leg_was_skipped_is_no_verdict_not_a_survivor(self) -> None:
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as no_tools:
+            rc, out = run_test(scratch_core(root), {**os.environ, "PATH": no_tools})  # no node: the child skips its JS leg
+        self.assertEqual(0, rc, out)
+        with self.assertRaisesRegex(mutant_verdict.UnjudgedMutant, "skipped"):
+            mutant_verdict.survived("js clock not read", rc, out)
 
     def test_the_core_test_passes_against_the_unmutated_copy(self) -> None:
         with tempfile.TemporaryDirectory() as root:

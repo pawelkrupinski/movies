@@ -15,6 +15,8 @@ from typing import Dict, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(SCRIPTS, "lib"))
+from harness import mutant_verdict  # noqa: E402
 TEST = os.path.join(HERE, "data_tables_test.py")
 # name -> (file, exact text in it, what replaces it)
 MUTANTS: Dict[str, Tuple[str, str, str]] = {
@@ -66,7 +68,8 @@ class DataTablesMutationTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as root:
                 core = scratch_core(root)
                 mutate(core, path, old, new)
-                if run_test(core)[0] == 0:
+                rc, out = run_test(core)
+                if mutant_verdict.survived(name, rc, out):
                     survivors.append(name)
         self.assertEqual([], survivors, "mutants data_tables_test.py does not catch")
 
