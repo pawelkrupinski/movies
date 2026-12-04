@@ -226,11 +226,13 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 
 ## Design rules
 
-**Simplicity first** (the owner, 2026-12-04: "maintainability and code simplicity, easy to reason is paramount"; every
-language, every change): maintainability, code simplicity and ease of reasoning outrank every other design goal below --
-purity and effects at the edges, ratchet falls, patterns, micro-optimisations. A change that satisfies another rule but
-adds layers, passes, indirection or concepts a reader must hold is redesigned or dropped. A report says concretely what
-got simpler: lines, classes, paths and concepts removed.
+**Simplicity first** (the owner, 2026-12-04: "maintainability and code simplicity, easy to reason is paramount"; "it's
+simplicity of reasoning rather than lines of code that we're after"; every language, every change): maintainability,
+simplicity of reasoning outrank every other design goal below -- purity and effects at the edges, ratchet falls, patterns,
+micro-optimisations. The measure is how much a reader must hold to understand the code: concepts, places to look, hops of
+indirection, hidden state, orderings -- not the line count; code that reads straight through in one place beats fewer lines
+spread across helpers. A change that satisfies another rule but adds layers, passes, indirection or concepts a reader must
+hold is redesigned or dropped. A report says concretely what a reader no longer has to hold.
 
 **Fetch in parallel when possible** (the owner, 2026-12-04: "I want you to when possible", "make it a rule"; every language
 and layer: store, network, files): reads that do not depend on each other run concurrently -- one batched read per kind of
