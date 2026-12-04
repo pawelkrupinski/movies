@@ -57,10 +57,10 @@ class RealToolsClosureTest(unittest.TestCase):
             self.assertIn(f"scripts/{module}.py", own)
         self.assertEqual([], [p for p in own if p.endswith("_test.py")])
 
-    def test_the_measure_hash_ignores_the_what_if_modules(self) -> None:
+    def test_the_measure_hash_covers_only_the_what_if_transient_judge(self) -> None:
         own = self.own("scripts/identity_measure_cli.py", "scripts/identity_measure.py")
         self.assertIn("scripts/identity_measure_cli_results.py", own)
-        self.assertEqual([], [p for p in own if "what_if" in p])
+        self.assertEqual(["scripts/identity_what_if_transient.py"], [p for p in own if "what_if" in p])
 
 
 if __name__ == "__main__":
