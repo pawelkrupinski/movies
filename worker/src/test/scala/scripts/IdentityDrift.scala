@@ -1,5 +1,6 @@
 package scripts
 
+import java.util.concurrent.atomic.AtomicBoolean
 import services.identitymodel.ModelInputGate, services.agreementasks.AgreementReadiness, services.tmdb.{FamilyAnswerStore, PendingListingStore, TmdbDocuments, TmdbKind, TmdbStore}
 import models.Country
 import org.bson.BsonDocument
@@ -341,12 +342,12 @@ object IdentityDrift {
   final class Gate(inner: IdentityLookups, share: Share, draw: FillDraw, val scenario: Scenario) extends ForwardingIdentityLookups(inner) {
     /** The worker's gate: each held question filed by its own draw ([[Share.filed]]), every draw kept in a fresh [[Scenario]]. */
     def this(inner: IdentityLookups, share: Share) = this(inner, share, share, new Scenario)
-    @volatile var open = false
+    val open = new AtomicBoolean(false)
     private val released = ConcurrentHashMap.newKeySet[String]()
     private val queries  = ConcurrentHashMap.newKeySet[CandidateQuery]()
     private val films    = ConcurrentHashMap.newKeySet[Int]()
     private val details  = ConcurrentHashMap.newKeySet[ListingKey]()
-    private def held(id: String) = !open && !released.contains(id) && share.held(id)
+    private def held(id: String) = !open.get && !released.contains(id) && share.held(id)
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
       if (held(s"q:${query.sortKey}")) { queries.add(query); Answer.Unknown } else inner.candidates(query)
     override def film(tmdbId: Int): Answer[Option[Film]] =
@@ -398,12 +399,12 @@ object IdentityDrift {
   /** The family answers filed so far: a [[Share]] of the capture's family questions not filed until [[release]]d (a
    *  poster's hash or a catalogue answer is never held — the recording cannot hash it again as prod did). */
   final class GatedDocuments(inner: TmdbDocuments, share: Share) extends TmdbDocuments {
-    @volatile var open = false
+    val open = new AtomicBoolean(false)
     private val released = ConcurrentHashMap.newKeySet[String]()
     /** The held answers a stage asked for and was refused: what [[openAll]] files. */
     private val withheld = ConcurrentHashMap.newKeySet[String]()
     private def question(id: String) = Seq("|title|", "|director|", "|record|", "|showing|").exists(id.contains)
-    def held(id: String): Boolean = !open && !released.contains(id) && question(id) && share.held(id)
+    def held(id: String): Boolean = !open.get && !released.contains(id) && question(id) && share.held(id)
     def release(id: String): Unit = { released.add(id); () }
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
       inner.get(kind, ids).filter { case (id, _) => kind != TmdbKind.Family || !held(id) || { withheld.add(id); false } }
@@ -411,7 +412,7 @@ object IdentityDrift {
      *  it in production — opened unnoted, a correction waiting on one stood as it was, never read again (UK Chichester's
      *  "The Ties That Bind Us", seed 2: a divergence of the harness's, not production's). */
     def openAll(note: String => Unit): Unit = {
-      open = true
+      open.set(true)
       withheld.asScala.toSeq.sorted.filter(released.add).foreach(note)
     }
     def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { docs.foreach(d => released.add(d._1)); inner.put(kind, docs) }
@@ -770,7 +771,7 @@ object IdentityDrift {
     }
     /** Every answer filed, and the stage asked until it settles. */
     def settled(): Resolution = {
-      gate.open = true; docs.openAll(answers.store.noteFiled)
+      gate.open.set(true); docs.openAll(answers.store.noteFiled)
       retaining(promoted(), Nil, filed(gate.release(1.0)))
       StageAnswers.settle(stage, () => { event("settle"); project(checkpoint = "settled") }, answers, clock, releaseFamily)
     }
