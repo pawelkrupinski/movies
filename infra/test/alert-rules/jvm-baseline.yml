@@ -14,6 +14,9 @@ rule_files:
 
 evaluation_interval: 5m
 
+# The alert's group reads a recording of the other group: pin the recording first (promtool's group order is otherwise random).
+group_eval_order: [jvm-allocation-recorded, jvm-allocation]
+
 tests:
   # ── JvmLiveHeapBaselineRising ──────────────────────────────────────────────────────────────────
   # worker-de's live set steps 400 -> 540 MiB (+35%, +140 MiB) on the day the workers also moved

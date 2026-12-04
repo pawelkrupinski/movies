@@ -12,6 +12,9 @@ rule_files:
 
 evaluation_interval: 1m
 
+# The alert's group reads a recording of the other group: pin the recording first (promtool's group order is otherwise random).
+group_eval_order: [synthetic-probes, posters]
+
 tests:
   # ────────────────────────────────────────────────────────────────────────────────────────────
   # 2026-10-21, REPLAYED. PosterProxy strips https:// from kinoheld's origin at 10m: weserv fetches

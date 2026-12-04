@@ -15,6 +15,9 @@ rule_files:
 
 evaluation_interval: 1m
 
+# The alert's group reads a recording of the other group: pin the recording first (promtool's group order is otherwise random).
+group_eval_order: [identity-agreement-recorded, identity-agreement]
+
 tests:
   # DE's oldest held listing ages a minute a minute from 50 min (past the bound from the start: fires 10 min in); UK
   # holds 1,500 for 40 min; each worker restarts once

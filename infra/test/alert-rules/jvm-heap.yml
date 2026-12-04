@@ -18,6 +18,9 @@ rule_files:
 
 evaluation_interval: 1m
 
+# The alert's group reads a recording of the other group: pin the recording first (promtool's group order is otherwise random).
+group_eval_order: [jvm-allocation-recorded, jvm-allocation]
+
 tests:
   # web-us on the day it died: a 768 MiB cap with the tenured floor parked around 690 MiB (90%).
   - interval: 1m

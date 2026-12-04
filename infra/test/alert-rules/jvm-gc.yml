@@ -12,6 +12,9 @@ rule_files:
 
 evaluation_interval: 1m
 
+# The alert's group reads a recording of the other group: pin the recording first (promtool's group order is otherwise random).
+group_eval_order: [jvm-allocation-recorded, jvm-allocation]
+
 tests:
   # worker-us on 2026-10-24 06:02-06:11Z: ~9 full collections a minute, its tenured pool at the cap after every one.
   - interval: 1m
