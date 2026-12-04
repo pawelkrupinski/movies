@@ -82,7 +82,7 @@ CineworldDundee	cineworld	x07a0-cineworld-cinema-dundee	cineworld-dundee
 DundeeContemporaryArtsDCA	spektrix	dundeeca	dundee-contemporary-arts-dca-dundee
 NewPictureHouseStAndrews	flicks	new-picture-house-st-andrews	
 OdeonLuxeDundee	odeon	044	odeon-luxe-dundee
-PlayhouseCinemaPerth	flicks	playhouse-perth	
+PlayhouseCinemaPerth	indy	133|https://www.theperthplayhouse.co.uk	playhouse-perth
 TheMontrosePlayhouse	indy	2|https://tickets.montroseplayhouse.co.uk	the-montrose-playhouse
 AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	flicks	capitol-horsham	
@@ -470,7 +470,7 @@ OdeonCinemaNorthwichBaronsQuay	odeon	853	odeon-cinema-northwich
 OdeonLuxeWarrington	odeon	912	odeon-luxe-warrington
 PicturehouseChester	picturehouse	032	picturehouse-chester
 ReelCinemaWidnes	reelJacro	https://reelcinemas.co.uk/widnes	reel-cinema-widnes
-RexWilmslow	flicks	rex-wilmslow	
+RexWilmslow	indy	148|https://rexcinemawilmslow.com	rex-wilmslow
 StoryhouseChester	flicks	storyhouse-chester	
 VueCinemasAltrincham	vue	10077	vue-cinemas-altrincham
 VueCinemasCheshireOaks	vue	10034	vue-cinemas-ellesmere-port
@@ -488,7 +488,7 @@ FilmhouseEdinburgh	indy	110|https://www.filmhouse.org.uk	filmhouse-edinburgh
 OdeonEdinburghFortKinnaird	odeon	850	odeon-cinema-edinburgh-fort-kinnaird
 OdeonEdinburghLothianRoad	odeon	750	odeon-cinema-edinburgh-lothian-road
 OdeonLuxeEdinburghEdinburghWest	odeon	841	odeon-luxe-edinburgh-edinburgh-west
-ScotsmanPicturehouseEdinburgh	flicks	scotsman-picturehouse-edinburgh	
+ScotsmanPicturehouseEdinburgh	indy	132|https://www.scotsmanpicturehouse.co.uk	scotsman-picturehouse-edinburgh
 TheCameoPicturehouse	picturehouse	005	the-cameo-picturehouse
 TheFraserCentreTranent	flicks	the-fraser-centre-tranent	
 VueCinemasLivingston	vue	10001	vue-cinemas-livingston
@@ -511,7 +511,7 @@ AnLanntairArtsCentreStornowayIsleOfLewis	flicks	an-lanntair-arts-centre-stornowa
 CromartyCinema	flicks	cromarty-cinema-cromarty	
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
 HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
-LASPortRighArosCinemaPortree	flicks	aros-portree	
+LASPortRighArosCinemaPortree	indy	26|https://tickets.lasportrigh.co.uk	aros-portree
 MareelLerwickShetlandIslands	flicks	mareel-lerwick-shetland-islands	
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
 PhoenixKirkwallOkneyIslands	flicks	phoenix-kirkwall-okney-islands	
@@ -660,7 +660,7 @@ EverymanManchesterStJohns	everyman	X11NP	everyman-manchester-st-johns
 FlixTreehouseManchester	flicks	flix-treehouse-manchester	
 HomeManchester	spektrix	home	home-manchester
 LeighFilmFactory	flicks	leigh-film-factory	
-NorthernLightSale	flicks	northern-light-sale	
+NorthernLightSale	indy	135|https://www.tnlcinemasale.co.uk	northern-light-sale
 OdeonCinemaManchesterGreatNorthern	odeon	856	odeon-cinema-manchester-great-northern
 OdeonCinemaManchesterTraffordCentre	odeon	955	odeon-cinema-manchester-trafford-centre
 OdeonCinemaOldham	odeon	851	odeon-cinema-oldham
@@ -668,7 +668,7 @@ EmpireCinemaWigan	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/wi
 PlazaStockport	flicks	plaza-stockport	
 ReelCinemaRochdale	reelJacro	https://reelcinemas.co.uk/rochdale	reel-cinema-rochdale
 RegentMarple	savoy	https://regentmarple.co.uk/RegentCinemaMarple.dll/	regent-marple
-SavoyHeatonMoor	flicks	savoy-heaton-moor	
+SavoyHeatonMoor	indy	149|https://savoycinemaheatonmoor.com	savoy-heaton-moor
 TheLightCinemasStockport	glitterfish	https://stockport.thelight.co.uk	the-light-cinemas-stockport
 VueCinemasManchesterPrintworks	vue	10091	vue-cinemas-manchester-printworks
 VueCinemasManchesterQuayside	vue	10057	vue-cinemas-manchester-quayside
@@ -832,6 +832,6 @@ TaliesinArtsCentreSwansea	ticketsolve	taliesinartscentre	taliesin-arts-centre-sw
 VueCinemasMerthyrTydfil	vue	10066	vue-cinemas-merthyr-tydfil
 VueCinemasSwansea	vue	10058	vue-cinemas-swansea
 CampbeltownPictureHouse	indy	11|https://www.campbeltownpicturehouse.co.uk	campbeltown-picture-house
-DiscoveryCentreCinemaRothesay	flicks	discovery-theatre-rothesay	
+DiscoveryCentreCinemaRothesay	indy	168|https://www.wintergardencinemabute.co.uk	discovery-theatre-rothesay
 OmniplexClydebankFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank	empire-cinema-clydebank
 StudioCinemaDunoon	flicks	studio-dunoon	

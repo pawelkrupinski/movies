@@ -105,7 +105,7 @@
    {"object": "DundeeContemporaryArtsDCA", "displayName": "Dundee Contemporary Arts (DCA)", "pillName": "Dundee Contemporary Arts (DCA)", "flicks": "dundee-contemporary-arts-dca-dundee", "primary": ["spektrix", "dundeeca"]},
    {"object": "NewPictureHouseStAndrews", "displayName": "New Picture House St Andrews", "pillName": "New Picture House St Andrews", "flicks": "new-picture-house-st-andrews"},
    {"object": "OdeonLuxeDundee", "displayName": "Odeon Luxe Dundee", "pillName": "Odeon Luxe Dundee", "flicks": "odeon-luxe-dundee", "primary": ["odeon", "044"]},
-   {"object": "PlayhouseCinemaPerth", "displayName": "Playhouse Cinema Perth", "pillName": "Playhouse Perth", "flicks": "playhouse-perth"},
+   {"object": "PlayhouseCinemaPerth", "displayName": "Playhouse Cinema Perth", "pillName": "Playhouse Perth", "flicks": "playhouse-perth", "primary": ["indy", "133", "https://www.theperthplayhouse.co.uk"]},
    {"object": "TheMontrosePlayhouse", "displayName": "The Montrose Playhouse", "pillName": "The Montrose Playhouse", "flicks": "the-montrose-playhouse", "primary": ["indy", "2", "https://tickets.montroseplayhouse.co.uk"]}
   ]},
   {"group": "west-sussex", "venues": [
@@ -551,7 +551,7 @@
    {"object": "OdeonLuxeWarrington", "displayName": "Odeon Luxe Warrington", "pillName": "Odeon Luxe Warrington", "flicks": "odeon-luxe-warrington", "primary": ["odeon", "912"]},
    {"object": "PicturehouseChester", "displayName": "Picturehouse Chester", "pillName": "Picturehouse Chester", "flicks": "picturehouse-chester", "primary": ["picturehouse", "032"]},
    {"object": "ReelCinemaWidnes", "displayName": "Reel Cinema Widnes", "pillName": "Reel Widnes", "flicks": "reel-cinema-widnes", "primary": ["reelJacro", "https://reelcinemas.co.uk/widnes"]},
-   {"object": "RexWilmslow", "displayName": "Rex Wilmslow", "pillName": "Rex Wilmslow", "flicks": "rex-wilmslow"},
+   {"object": "RexWilmslow", "displayName": "Rex Wilmslow", "pillName": "Rex Wilmslow", "flicks": "rex-wilmslow", "primary": ["indy", "148", "https://rexcinemawilmslow.com"]},
    {"object": "StoryhouseChester", "displayName": "Storyhouse Chester", "pillName": "Storyhouse Chester", "flicks": "storyhouse-chester"},
    {"object": "VueCinemasAltrincham", "displayName": "Vue Cinemas Altrincham", "pillName": "Vue Altrincham", "flicks": "vue-cinemas-altrincham", "primary": ["vue", "10077"]},
    {"object": "VueCinemasCheshireOaks", "displayName": "Vue Cinemas Cheshire Oaks", "pillName": "Vue Cheshire Oaks", "flicks": "vue-cinemas-ellesmere-port", "primary": ["vue", "10034"]}
@@ -573,7 +573,7 @@
    {"object": "OdeonEdinburghFortKinnaird", "displayName": "Odeon Edinburgh (Fort Kinnaird)", "pillName": "Odeon Edinburgh (Fort Kinnaird)", "flicks": "odeon-cinema-edinburgh-fort-kinnaird", "primary": ["odeon", "850"]},
    {"object": "OdeonEdinburghLothianRoad", "displayName": "Odeon Edinburgh (Lothian Road)", "pillName": "Odeon Edinburgh (Lothian Road)", "flicks": "odeon-cinema-edinburgh-lothian-road", "primary": ["odeon", "750"]},
    {"object": "OdeonLuxeEdinburghEdinburghWest", "displayName": "Odeon Luxe Edinburgh (Edinburgh West)", "pillName": "Odeon Luxe Edinburgh (Edinburgh West)", "flicks": "odeon-luxe-edinburgh-edinburgh-west", "primary": ["odeon", "841"]},
-   {"object": "ScotsmanPicturehouseEdinburgh", "displayName": "Scotsman Picturehouse Edinburgh", "pillName": "Scotsman Picturehouse Edinburgh", "flicks": "scotsman-picturehouse-edinburgh"},
+   {"object": "ScotsmanPicturehouseEdinburgh", "displayName": "Scotsman Picturehouse Edinburgh", "pillName": "Scotsman Picturehouse Edinburgh", "flicks": "scotsman-picturehouse-edinburgh", "primary": ["indy", "132", "https://www.scotsmanpicturehouse.co.uk"]},
    {"object": "TheCameoPicturehouse", "displayName": "The Cameo, Picturehouse", "pillName": "The Cameo, Picturehouse", "flicks": "the-cameo-picturehouse", "primary": ["picturehouse", "005"]},
    {"object": "TheFraserCentreTranent", "displayName": "The Fraser Centre Tranent", "pillName": "The Fraser Centre Tranent", "flicks": "the-fraser-centre-tranent"},
    {"object": "VueCinemasLivingston", "displayName": "Vue Cinemas Livingston", "pillName": "Vue Livingston", "flicks": "vue-cinemas-livingston", "primary": ["vue", "10001"]},
@@ -602,7 +602,7 @@
    {"object": "CromartyCinema", "displayName": "Cromarty Cinema", "pillName": "Cromarty", "flicks": "cromarty-cinema-cromarty"},
    {"object": "EdenCourtTheatreInverness", "displayName": "Eden Court Theatre Inverness", "pillName": "Eden Court Theatre Inverness", "flicks": "eden-court-theatre-inverness"},
    {"object": "HighlandCinemaFortWilliam", "displayName": "Highland Cinema Fort William", "pillName": "Highland Fort William", "flicks": "highland-cinema-fort-william", "primary": ["indy", "25", "https://tickets.highlandcinema.co.uk"]},
-   {"object": "LASPortRighArosCinemaPortree", "displayName": "LAS Port Righ (Aros Cinema Portree)", "pillName": "LAS Port Righ (Aros Portree)", "flicks": "aros-portree"},
+   {"object": "LASPortRighArosCinemaPortree", "displayName": "LAS Port Righ (Aros Cinema Portree)", "pillName": "LAS Port Righ (Aros Portree)", "flicks": "aros-portree", "primary": ["indy", "26", "https://tickets.lasportrigh.co.uk"]},
    {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands"},
    {"object": "MerlinCinemaThurso", "displayName": "Merlin Cinema Thurso", "pillName": "Merlin Thurso", "flicks": "merlin-thurso", "primary": ["admitOneSchedule", "https://thurso.merlincinemas.co.uk/"]},
    {"object": "PhoenixKirkwallOkneyIslands", "displayName": "Phoenix Kirkwall, Okney Islands", "pillName": "Phoenix Kirkwall, Okney Islands", "flicks": "phoenix-kirkwall-okney-islands"},
@@ -779,7 +779,7 @@
    {"object": "FlixTreehouseManchester", "displayName": "Flix Treehouse Manchester", "pillName": "Flix Treehouse Manchester", "flicks": "flix-treehouse-manchester"},
    {"object": "HomeManchester", "displayName": "HOME Manchester", "pillName": "HOME Manchester", "flicks": "home-manchester", "primary": ["spektrix", "home"]},
    {"object": "LeighFilmFactory", "displayName": "Leigh Film Factory", "pillName": "Leigh Film Factory", "flicks": "leigh-film-factory"},
-   {"object": "NorthernLightSale", "displayName": "Northern Light Sale", "pillName": "Northern Light Sale", "flicks": "northern-light-sale"},
+   {"object": "NorthernLightSale", "displayName": "Northern Light Sale", "pillName": "Northern Light Sale", "flicks": "northern-light-sale", "primary": ["indy", "135", "https://www.tnlcinemasale.co.uk"]},
    {"object": "OdeonCinemaManchesterGreatNorthern", "displayName": "Odeon Cinema Manchester Great Northern", "pillName": "Odeon Manchester Great Northern", "flicks": "odeon-cinema-manchester-great-northern", "primary": ["odeon", "856"]},
    {"object": "OdeonCinemaManchesterTraffordCentre", "displayName": "Odeon Cinema Manchester Trafford Centre", "pillName": "Odeon Manchester Trafford Centre", "flicks": "odeon-cinema-manchester-trafford-centre", "primary": ["odeon", "955"]},
    {"object": "OdeonCinemaOldham", "displayName": "Odeon Cinema Oldham", "pillName": "Odeon Oldham", "flicks": "odeon-cinema-oldham", "primary": ["odeon", "851"]},
@@ -787,7 +787,7 @@
    {"object": "PlazaStockport", "displayName": "Plaza Stockport", "pillName": "Plaza Stockport", "flicks": "plaza-stockport"},
    {"object": "ReelCinemaRochdale", "displayName": "Reel Cinema Rochdale", "pillName": "Reel Rochdale", "flicks": "reel-cinema-rochdale", "primary": ["reelJacro", "https://reelcinemas.co.uk/rochdale"]},
    {"object": "RegentMarple", "displayName": "Regent Cinema Marple", "pillName": "Regent Marple", "flicks": "regent-marple", "primary": ["savoy", "https://regentmarple.co.uk/RegentCinemaMarple.dll/"]},
-   {"object": "SavoyHeatonMoor", "displayName": "Savoy Cinema Heaton Moor", "pillName": "Savoy Heaton Moor", "flicks": "savoy-heaton-moor"},
+   {"object": "SavoyHeatonMoor", "displayName": "Savoy Cinema Heaton Moor", "pillName": "Savoy Heaton Moor", "flicks": "savoy-heaton-moor", "primary": ["indy", "149", "https://savoycinemaheatonmoor.com"]},
    {"object": "TheLightCinemasStockport", "displayName": "The Light Stockport", "pillName": "The Light Stockport", "flicks": "the-light-cinemas-stockport", "primary": ["glitterfish", "https://stockport.thelight.co.uk"]},
    {"object": "VueCinemasManchesterPrintworks", "displayName": "Vue Cinemas Manchester Printworks", "pillName": "Vue Manchester Printworks", "flicks": "vue-cinemas-manchester-printworks", "primary": ["vue", "10091"]},
    {"object": "VueCinemasManchesterQuayside", "displayName": "Vue Cinemas Manchester Quayside", "pillName": "Vue Manchester Quayside", "flicks": "vue-cinemas-manchester-quayside", "primary": ["vue", "10057"]}
@@ -985,7 +985,7 @@
   ]},
   {"group": "dunbartonshire-argyll-bute", "venues": [
    {"object": "CampbeltownPictureHouse", "displayName": "Campbeltown Picture House", "pillName": "Campbeltown Picture House", "flicks": "campbeltown-picture-house", "primary": ["indy", "11", "https://www.campbeltownpicturehouse.co.uk"]},
-   {"object": "DiscoveryCentreCinemaRothesay", "displayName": "Discovery Centre Cinema Rothesay", "pillName": "Discovery Centre Rothesay", "flicks": "discovery-theatre-rothesay"},
+   {"object": "DiscoveryCentreCinemaRothesay", "displayName": "Discovery Centre Cinema Rothesay", "pillName": "Discovery Centre Rothesay", "flicks": "discovery-theatre-rothesay", "primary": ["indy", "168", "https://www.wintergardencinemabute.co.uk"]},
    {"object": "OmniplexClydebankFormerlyEmpire", "displayName": "Omniplex Clydebank (formerly Empire)", "pillName": "Omniplex Clydebank (formerly Empire)", "flicks": "empire-cinema-clydebank", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank"]},
    {"object": "StudioCinemaDunoon", "displayName": "Studio Cinema Dunoon", "pillName": "Studio Dunoon", "flicks": "studio-dunoon"}
   ]}

@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 167
+    retired should have size 160
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -436,11 +436,11 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // venue, its days and all their showings (`IndyClientSpec`).
   it should "read the Indy Systems venues off the platform's API, no longer awaiting a source" in {
     val indy = catalog().all.collect { case client: IndyClient => client }
-    indy should have size 21
+    indy should have size 28
     indy.foreach(_.awaitingSource shouldBe false)
-    indy.flatMap(_.sourceUrl).distinct should have size 21
+    indy.flatMap(_.sourceUrl).distinct should have size 28
     indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
-    indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 21
+    indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 28
     indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
   }
 
