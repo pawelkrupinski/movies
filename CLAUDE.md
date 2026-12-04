@@ -234,11 +234,12 @@ indirection, hidden state, orderings -- not the line count; code that reads stra
 spread across helpers. A change that satisfies another rule but adds layers, passes, indirection or concepts a reader must
 hold is redesigned or dropped. A report says concretely what a reader no longer has to hold.
 
-**Fetch in parallel when possible** (the owner, 2026-12-04: "I want you to when possible", "make it a rule"; every language
-and layer: store, network, files): reads that do not depend on each other run concurrently -- one batched read per kind of
-key, never N single reads in a loop, the independent kinds at the same time, and a dependent read starts the moment its input
-is in. Reuse the existing executor or pool, never add one. External services keep their rate-limit budgets ("Scripts that hit
-external services" below, the `external-api-rate-limits` skill). It holds even when the measured gain is small.
+**Batch reads; parallelise only when measured faster** (the owner, 2026-12-04: "parallel fetch only if it's faster -- measure in
+real-ish conditions ideally"; every language and layer: store, network, files): always one batched read per kind of key,
+never N single reads in a loop. Independent kinds run concurrently only when a measurement under real-ish conditions (the
+prod mirror, real latency, normal load) shows it is faster; otherwise keep the simpler serial-batched form. A dependent
+read waits for its input. Reuse the existing pool, never add one. External services keep their rate-limit budgets ("Scripts
+that hit external services" below, the `external-api-rate-limits` skill).
 
 **Every rule below holds for every language** -- Scala, the Python tools and the production JS/TS (the owner,
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,
