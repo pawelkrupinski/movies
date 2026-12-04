@@ -76,21 +76,22 @@ class SsoController(
 
   /** [[ssoStart]] toward an allowlisted `target`: reads the session's user, lets [[SsoHandoff.leg]]
    *  decide, and mints the code when the decision is to. */
-  private def handOffTo(target: String, request: RequestHeader): Result =
-    SsoHandoff.leg(SsoHandoff.Ask(
+  private def handOffTo(target: String, request: RequestHeader): Result = {
+    val ask = SsoHandoff.Ask(
       target,
       picksCity  = LandingController.picksCity(request),
       city       = request.getQueryString(LandingController.CityParam),
       next       = request.getQueryString("next"),
       bind       = request.getQueryString(SsoController.BindParam),
       sameOrigin = ForwardedUrl.originOf(target) == ForwardedUrl.base(request),
-      user       = SignedInUser(request, userLookup)
-    )) match {
+      user       = SignedInUser(request, userLookup))
+    SsoHandoff.leg(ask) match {
       case SsoHandoff.Leg.Go(url) => Redirect(url)
       // The Location carries a live code: nothing may keep a copy of it.
       case mint: SsoHandoff.Leg.Mint =>
         PerUserResponse(Redirect(SsoHandoff.mintedUrl(mint, exchangeCodes.mint(mint.user.id, Some(mint.binding)))))
     }
+  }
 
   /** Receive a session handed over by [[ssoStart]] on another domain.
    *

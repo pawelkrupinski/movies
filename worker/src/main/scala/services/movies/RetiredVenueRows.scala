@@ -110,21 +110,27 @@ object RetiredVenueRows {
 
   /** Read both stores' row stamps, [[plan]], and carry the plan out. */
   def sweep(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
-            now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows =
-    plan(stampsOf(screenings, "screenings"), stampsOf(slots, "movie_slots"), roster, now.minusMillis(grace.toMillis)) match {
+            now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows = {
+    val screeningStamps = stampsOf(screenings, "screenings")
+    val slotStamps      = stampsOf(slots, "movie_slots")
+    plan(screeningStamps, slotStamps, roster, now.minusMillis(grace.toMillis)) match {
       case Plan.Delete(screeningRows, slotRows) => deleteRows(screenings, slots, screeningRows, slotRows)
-      case Plan.Refused(retired, stored)        =>
-        warned(s"the roster would retire ${retired.size} of the $stored venue(s) the side collections hold " +
-          s"(over ${(MaxRetiredShare * 100).round}%) — refusing, a roster that short is more likely half-loaded than " +
-          s"pruned. Venues: ${retired.toSeq.sorted.take(20).mkString(", ")}")
+      case Plan.Refused(retired, stored)        => warned(refusal(retired, stored))
       case Plan.EmptyRoster                     => warned("the roster is EMPTY — refusing to treat any venue as retired.")
       case Plan.Unreadable | Plan.Nothing       => none   // an unread store was logged by its read
     }
+  }
 
   private def warned(message: String): RetiredVenueRows = {
     logger.warn(s"Retired-venue rows: $message")
     none
   }
+
+  /** Why a sweep that would retire `retired` of the `stored` venues refuses. */
+  private def refusal(retired: Set[String], stored: Int): String =
+    s"the roster would retire ${retired.size} of the $stored venue(s) the side collections hold " +
+      s"(over ${(MaxRetiredShare * 100).round}%) — refusing, a roster that short is more likely half-loaded than " +
+      s"pruned. Venues: ${retired.toSeq.sorted.take(20).mkString(", ")}"
 
   /** Delete `screeningRows` and `slotRows` from their stores, and audit what went. */
   private def deleteRows(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows],

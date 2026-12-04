@@ -77,4 +77,14 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     tasks.head.taskType shouldBe TaskType.ResolveImdbId
     EnrichTaskKeys.searchTitleOf(tasks.head.payload) shouldBe Some("Fatherland")
   }
+
+  "RetriggerEnqueuer.jobOf" should "clear a rating's own dedup stamp, and none for the IMDb-id resolve, the one job reading the search title" in {
+    val rating = RetriggerEnqueuer.jobOf(RetriggerTask.Rating(TaskType.ImdbRating, FreshnessKind.ImdbRating), filmKey, resolved.tmdbId,
+      fail("a rating job read the search title"))
+    (rating.dedup, rating.staleStamp) shouldBe
+      ((RatingTasks.dedupKey(FreshnessKind.ImdbRating, filmKey, resolved.tmdbId), Some(RatingTasks.dedupKey(FreshnessKind.ImdbRating, filmKey, resolved.tmdbId))))
+    val resolve = RetriggerEnqueuer.jobOf(RetriggerTask.ResolveImdbId, filmKey, resolved.tmdbId, "Fatherland")
+    (resolve.taskType, resolve.staleStamp, EnrichTaskKeys.searchTitleOf(resolve.payload)) shouldBe
+      ((TaskType.ResolveImdbId, None, Some("Fatherland")))
+  }
 }

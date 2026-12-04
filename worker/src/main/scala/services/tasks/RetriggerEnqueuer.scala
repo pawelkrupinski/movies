@@ -18,18 +18,25 @@ final class RetriggerEnqueuer(queue: TaskProducer, freshness: FreshnessStore,
                               clock: Clock) {
 
   /** Enqueue `task` for the row at `key` (its TMDB id `tmdbId`); the IMDb-id resolve searches `searchTitle`. */
-  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String): Unit = task match {
+  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String): Unit = {
+    val job = RetriggerEnqueuer.jobOf(task, key, tmdbId, searchTitle)
+    job.staleStamp.foreach(freshness.invalidate)
+    queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = clock.instant())
+    ()
+  }
+}
+
+object RetriggerEnqueuer {
+  /** The task a retrigger puts on the queue, and the freshness stamp it clears first (a rating's, keyed on its dedup). */
+  final case class Job(taskType: TaskType, dedup: String, payload: Map[String, String], staleStamp: Option[String])
+
+  /** PURE: `task`'s job for the row at `key`; only the IMDb-id resolve reads `searchTitle`. */
+  def jobOf(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String): Job = task match {
     case RetriggerTask.Rating(taskType, kind) =>
       val dedup = RatingTasks.dedupKey(kind, key, tmdbId)
-      freshness.invalidate(dedup)
-      queue.enqueue(taskType, dedup, RatingTasks.payload(key), submittedAt = clock.instant())
-      ()
+      Job(taskType, dedup, RatingTasks.payload(key), staleStamp = Some(dedup))
     case RetriggerTask.ResolveImdbId =>
-      queue.enqueue(
-        TaskType.ResolveImdbId,
-        EnrichTaskKeys.resolveImdbIdDedup(key.cleanTitle, key.year),
-        EnrichTaskKeys.resolveImdbIdPayload(key.cleanTitle, key.year, searchTitle),
-        submittedAt = clock.instant())
-      ()
+      Job(TaskType.ResolveImdbId, EnrichTaskKeys.resolveImdbIdDedup(key.cleanTitle, key.year),
+        EnrichTaskKeys.resolveImdbIdPayload(key.cleanTitle, key.year, searchTitle), staleStamp = None)
   }
 }

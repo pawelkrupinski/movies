@@ -19,9 +19,6 @@ mixed	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovi
 mixed	common/src/main/scala/services/movies/MovieIndexes.scala:MovieIndexes.ensure	3
 mixed	common/src/main/scala/services/movies/SideCollectionWatch.scala:SideCollectionWatch.Cursor.deliver	3
 mixed	common/src/main/scala/services/movies/SideCollectionWatch.scala:SideCollectionWatch.Cursor.open	4
-mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.removeTwinless	4
-mixed	common/src/main/scala/services/movies/StrandedSideRows.scala:StrandedSideRows.strandedFilms	5
-mixed	common/src/main/scala/services/readmodel/ReadModelStreams.scala:ReadModelStreams.open	3
 mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	4
 mixed	common/src/main/scala/tools/ScheduledTick.scala:ScheduledTick.recorded	3
 mixed	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	7
@@ -57,10 +54,8 @@ mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:Cinema
 mixed	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:PolishScraperCatalog.platformScraper	10
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.boxOfficeScraper	10
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
-mixed	scrapers/src/main/scala/services/cinemas/common/AdaptiveTimeoutScraper.scala:AdaptiveTimeoutScraper.fetch	3
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
-mixed	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:CatalogueAnswerStore.wanted	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogueQuestions.scala:AgreementCatalogueQuestions.file#2	4
@@ -96,7 +91,6 @@ mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.rene
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
 mixed	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.scala:RetiredVenueShowtimes.on	3
 mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStreamApplies.applyVenueSlots	3
-mixed	worker/src/main/scala/services/movies/RetiredVenueRows.scala:RetiredVenueRows.sweep	5
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.healMissingCards	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.fromReadModel	3
@@ -126,12 +120,10 @@ mixed	worker/src/main/scala/services/tasks/QueueEnrichmentRetrigger.scala:QueueE
 mixed	worker/src/main/scala/services/tasks/RatingEnqueuer.scala:RatingEnqueuer.enqueueDueFor	4
 mixed	worker/src/main/scala/services/tasks/RatingTasks.scala:RatingTasks.recordAttempt	4
 mixed	worker/src/main/scala/services/tasks/ReducedRun.scala:ReducedRun.of	4
-mixed	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala:RetriggerEnqueuer.enqueue	3
 mixed	worker/src/main/scala/services/tasks/ScrapeEnqueuer.scala:ScrapeEnqueuer.enqueueUpTo	4
 mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut	3
 mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	3
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
-mixed	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.ringWhenClaimable	3
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
 mixed	worker/src/main/scala/tools/HeapDumper.scala:HeapDumper.dump	3
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
@@ -143,14 +135,11 @@ clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEvent
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
-clock-reads	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.storeWhole	2
-clock-reads	worker/src/main/scala/services/identityprojection/ProjectedFilmWrites.scala:ProjectedFilmWrites.write	2
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	2
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
-clock-reads	worker/src/main/scala/services/venuepages/DetailRowLanding.scala:DetailRowLanding.land	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2
 repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5
 repeat-reads	web/src/main/scala/controllers/ReviewReads.scala:ReviewReads.cards	5

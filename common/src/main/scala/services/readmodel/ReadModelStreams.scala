@@ -40,10 +40,14 @@ class ReadModelStreams(
     ColdRetryTick.checkpointOf(checkpoint) match {
       case ColdRetryTick.Checkpoint.Unavailable(cause) =>
         logger.warn(s"WebReadModel: no stream checkpoint to replay from (${cause.explain}) — the watches open on the cold-retry cadence.")
-      case ColdRetryTick.Checkpoint.Taken(position) =>
-        movieWatchRef.set(reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, position))
-        screeningWatchRef.set(reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, position))
+      case ColdRetryTick.Checkpoint.Taken(position) => watchFrom(position)
     }
+  }
+
+  /** Open both watches, replaying from `checkpoint`. */
+  private def watchFrom(checkpoint: Option[StreamCheckpoint]): Unit = {
+    movieWatchRef.set(reader.watchMovies(model.applyMovieUpsert, model.applyMovieDelete, checkpoint))
+    screeningWatchRef.set(reader.watchScreenings(model.applyScreeningUpsert, model.applyScreeningDelete, checkpoint))
   }
 
   /** Whether [[open]] opened the watches (rather than leaving them to the cold-retry tick). */

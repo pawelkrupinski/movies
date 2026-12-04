@@ -50,13 +50,16 @@ class AdaptiveTimeoutScraper(
     })
     AdaptiveTimeoutScraper.outcome(awaited(task, budget), cinema.displayName, hostKey, budget) match {
       case AdaptiveTimeoutScraper.Outcome.Finished(result) => stats.record(hostKey, cinema.displayName, t0.millis); result
-      case failed: AdaptiveTimeoutScraper.Outcome.Failed =>
-        // Interrupt the in-flight scrape so it stops holding a worker slot and
-        // CPU instead of running on to its own (much longer) request timeouts; a no-op on one that already finished.
-        task.cancel(true)
-        failed.warning.foreach(logger.warn(_))
-        throw failed.error
+      case failed: AdaptiveTimeoutScraper.Outcome.Failed => abandon(task, failed)
     }
+  }
+
+  /** Interrupt the in-flight scrape so it stops holding a worker slot and CPU instead of running on to its own (much
+   *  longer) request timeouts (a no-op on one that already finished), and fail with why. */
+  private def abandon(task: java.util.concurrent.Future[Seq[CinemaMovie]], failed: AdaptiveTimeoutScraper.Outcome.Failed): Nothing = {
+    task.cancel(true)
+    failed.warning.foreach(logger.warn(_))
+    throw failed.error
   }
 
   /** What the scrape did within `budget`: its result, or what it threw (or that the wait timed out). */

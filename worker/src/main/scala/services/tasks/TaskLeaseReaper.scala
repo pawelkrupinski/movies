@@ -41,10 +41,15 @@ final class TaskLeaseReaper(
    *  The timed ring runs on this thread; it only bumps the doorbell. */
   def ringWhenClaimable(heldUntil: Option[Instant], ring: () => Unit): Unit =
     TaskWorker.untilClaimable(clock.instant(), heldUntil) match {
-      // A push racing `stop()` meets a shut scheduler: nothing is left to wake then.
-      case Some(wait) => Try(scheduler.schedule((() => ring()): Runnable, wait.toNanos, TimeUnit.NANOSECONDS)); ()
+      case Some(wait) => ringAfter(wait, ring)
       case None       => ring()
     }
+
+  // A push racing `stop()` meets a shut scheduler: nothing is left to wake then.
+  private def ringAfter(wait: FiniteDuration, ring: () => Unit): Unit = {
+    Try(scheduler.schedule((() => ring()): Runnable, wait.toNanos, TimeUnit.NANOSECONDS))
+    ()
+  }
 
   /** Stop the reap, and every hold's pending ring with it. */
   def stop(): Unit = { scheduler.shutdownNow(); () }

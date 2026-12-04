@@ -89,13 +89,16 @@ object StrandedSideRows {
         logger.warn("Stranded side rows: a side collection's row ids could not be read — no twinless row removed.")
         0L
       case StrandedJudgement.Twins.Intact => 0L
-      case StrandedJudgement.Twins.Gone(twinless) =>
-        val deleted = screenings.deleteRows(twinless)
-        logger.info(s"Stranded side rows: removed $deleted screenings row(s) whose movie_slots twin is gone " +
-          s"(${twinless.map(SlotKeyed.filmIdOf).size} film(s)).")
-        RemovalAudit.twinlessScreeningsRemoved("movies.deleteStrandedSideRows", deleted, twinless.map(SlotKeyed.filmIdOf))
-        deleted
+      case StrandedJudgement.Twins.Gone(twinless) => deleteTwinless(screenings, twinless)
     }
+  }
+
+  private def deleteTwinless(screenings: SlotKeyedRows, twinless: Set[String]): Long = {
+    val deleted = screenings.deleteRows(twinless)
+    val films   = twinless.map(SlotKeyed.filmIdOf)
+    logger.info(s"Stranded side rows: removed $deleted screenings row(s) whose movie_slots twin is gone (${films.size} film(s)).")
+    RemovalAudit.twinlessScreeningsRemoved("movies.deleteStrandedSideRows", deleted, films)
+    deleted
   }
 
   private def strandedFilms(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], sides: SideFilms,
@@ -103,24 +106,26 @@ object StrandedSideRows {
     val candidates = sides.candidates
     StrandedJudgement.judge(candidates, live) match {
       case StrandedJudgement.Verdict.Incomplete =>
-        logger.warn(s"Stranded side rows: the movies scan was INCOMPLETE — refusing to treat any of the " +
-          s"${candidates.size} film(s) with side rows as stranded.")
+        logger.warn(s"Stranded side rows: the movies scan was INCOMPLETE — refusing to treat any of the ${candidates.size} film(s) with side rows as stranded.")
         none
       case StrandedJudgement.Verdict.Empty =>
-        logger.warn(s"Stranded side rows: the movies collection read as EMPTY — refusing to treat the " +
-          s"${candidates.size} film(s) with side rows as stranded.")
+        logger.warn(s"Stranded side rows: the movies collection read as EMPTY — refusing to treat the ${candidates.size} film(s) with side rows as stranded.")
         none
       case StrandedJudgement.Verdict.AllLive =>
         logger.info(s"Stranded side rows: none — every one of the ${candidates.size} film(s) with side rows is live.")
         none
-      case StrandedJudgement.Verdict.Stranded(stranded) =>
-        val screeningsDeleted = deleteFrom(screenings, stranded & sides.screenings.getOrElse(Set.empty))
-        val slotsDeleted      = deleteFrom(slots, stranded & sides.slots.getOrElse(Set.empty))
-        logger.info(s"Stranded side rows: removed $screeningsDeleted screenings row(s) and $slotsDeleted movie_slots " +
-          s"row(s) filed under ${stranded.size} film id(s) with no movies document.")
-        RemovalAudit.strandedSideRowsRemoved("movies.deleteStrandedSideRows", screeningsDeleted, slotsDeleted, stranded)
-        StrandedSideRows(screeningsDeleted, slotsDeleted, stranded)
+      case StrandedJudgement.Verdict.Stranded(stranded) => deleteStranded(screenings, slots, sides, stranded)
     }
+  }
+
+  private def deleteStranded(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], sides: SideFilms,
+                             stranded: Set[String]): StrandedSideRows = {
+    val screeningsDeleted = deleteFrom(screenings, stranded & sides.screenings.getOrElse(Set.empty))
+    val slotsDeleted      = deleteFrom(slots, stranded & sides.slots.getOrElse(Set.empty))
+    logger.info(s"Stranded side rows: removed $screeningsDeleted screenings row(s) and $slotsDeleted movie_slots " +
+      s"row(s) filed under ${stranded.size} film id(s) with no movies document.")
+    RemovalAudit.strandedSideRowsRemoved("movies.deleteStrandedSideRows", screeningsDeleted, slotsDeleted, stranded)
+    StrandedSideRows(screeningsDeleted, slotsDeleted, stranded)
   }
 
   private def filmIdsOf(store: Option[SlotKeyedRows]): tools.ReadOutcome[Set[String]] =
