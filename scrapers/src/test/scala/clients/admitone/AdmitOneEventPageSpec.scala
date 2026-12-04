@@ -71,6 +71,11 @@ class AdmitOneEventPageSpec extends AnyFlatSpec with Matchers with OptionValues 
     client(AdmitOneLayout.FullSchedule, pages).fetchDetail("https://x/") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
   }
 
+  it should "ask for no page off its own site: the flicks.co.uk link a listing kept from the retired source" in {
+    val pages = new ScriptedByUrlHttpFetch(u => throw new java.io.IOException(s"asked for $u"))
+    client(AdmitOneLayout.AllFilms, pages).fetchDetail("https://www.flicks.co.uk/movie/verity/") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
+  }
+
   it should "keep its own detail group" in {
     val none = new ScriptedByUrlHttpFetch(_ => "")
     client(AdmitOneLayout.AllFilms, none).detailGroup should not be new AdmitOneClient(none, "https://x/", AdmitOneLayout.Panels, UkRoster("ArcCinemaRotherham"), () => Instant.EPOCH).detailGroup

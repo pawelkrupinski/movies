@@ -38,10 +38,11 @@ class AdmitOneClient(
   /** One group a venue: an event page is the venue's own. */
   override val detailGroup: String = s"admit-one|${cinema.displayName}"
 
-  /** `ref` is the listing's `filmUrl`, the event page. A layout with no such pages (Merlin's, the Mallard's) has no detail:
+  /** `ref` is the listing's `filmUrl`, the event page. A layout with no such pages (Merlin's, the Mallard's), or a ref off
+   *  the venue's own site (the flicks.co.uk page a listing kept from before that source was retired), has no detail:
    *  an empty one, stamped fetched, not a request that cannot say anything. A page gone for good escapes as a 404. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    if (!layout.eventPages) Some(FilmDetail())
+    if (!layout.eventPages || CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
     else DetailFetchOutcome.transientToNone(page(ref)).map(AdmitOneEventPage.parse)
 
   /** A page of the venue's site, decoded in the layout's charset. */
