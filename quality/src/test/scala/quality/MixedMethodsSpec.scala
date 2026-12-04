@@ -413,6 +413,38 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       |      case Touched(at) => repo.touch(id, at)
       |      case Changed(rating, at) => repo.update(id, rating, at)
       |    }
+      |  def swapped(id: Int): Unit = {
+      |    val admission = state.modify(_.admit(id, stamps)) // swap
+      |    admission match {
+      |      case Hold(card) => repo.touch(id, card)
+      |      case Publish(at) => repo.update(id, 1, at)
+      |      case Skip => ()
+      |    }
+      |  }
+      |  def swapImpure(id: Int): Unit = {
+      |    val admission = state.modify(_.admit(id, stamps)) // swapIo
+      |    admission match {
+      |      case Hold(card) => repo.touch(id, card)
+      |      case Publish(at) => repo.update(id, 1, at)
+      |      case Skip => ()
+      |    }
+      |  }
+      |  def swapComputed(id: Int): Unit = {
+      |    val admission = state.modify(_.admit(id, stamps) + 1) // swapSum
+      |    admission match {
+      |      case Hold(card) => repo.touch(id, card)
+      |      case Publish(at) => repo.update(id, 1, at)
+      |      case Skip => ()
+      |    }
+      |  }
+      |  def swapTwoCalls(id: Int): Unit = {
+      |    val admission = state.modify(s => { s.admit(id, stamps); s.admit(id, stamps) }) // swapTwo
+      |    admission match {
+      |      case Hold(card) => repo.touch(id, card)
+      |      case Publish(at) => repo.update(id, 1, at)
+      |      case Skip => ()
+      |    }
+      |  }
       |  def wholeFat(id: Int): Unit =
       |    Refresh.decide(repo.find(id), stamps.now()) match { // wholeFat
       |      case Unchanged => ()
@@ -433,7 +465,11 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     effect(marked("computed"), "Repo#touch"), effect(marked("again") - 5, "Repo#find"), effect(marked("again"), "Repo#find"),
     effect(marked("try"), "Repo#touch"), effect(marked("lambda"), "Repo#touch"),
     effect(marked("wholeFat"), "Repo#find"), effect(marked("wholeFat") + 2, "Repo#touch"), effect(marked("wholeFat") + 3, "Repo#touch"),
-    effect(marked("wholeFat") + 3, "Repo#update"))
+    effect(marked("wholeFat") + 3, "Repo#update"),
+    effect(marked("swap") + 2, "Repo#touch"), effect(marked("swap") + 3, "Repo#update"),
+    effect(marked("swapIo"), "Gate#admit"), effect(marked("swapIo") + 2, "Repo#touch"), effect(marked("swapIo") + 3, "Repo#update"),
+    effect(marked("swapSum") + 2, "Repo#touch"), effect(marked("swapSum") + 3, "Repo#update"),
+    effect(marked("swapTwo") + 2, "Repo#touch"), effect(marked("swapTwo") + 3, "Repo#update"))
   private lazy val dispatching = MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, dispatchSource))), dispatchSites, threshold = 3)
     .map(_.key.stripPrefix(s"$dispatchPath:Dispatcher.")).toSet
   private def rowOf(name: String): Int =
@@ -448,7 +484,15 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
 
   it should "stay a mixed row with a further decision, a guard, a decision on an effect's result or on a library type" in {
     dispatching shouldBe Set("furtherDecision", "onEffect", "onCallOfEffect", "guarded", "libraryParameter", "inline", "fatArm",
-      "computedArm", "interleaved", "tryScrutinee", "ioLambda", "wholeFat")
+      "computedArm", "interleaved", "tryScrutinee", "ioLambda", "wholeFat", "swapImpure", "swapComputed", "swapTwoCalls")
+  }
+
+  it should "treat an atomic swap whose function is one pure call as a decided value (2026-12-04), and still count an impure or computing one" in {
+    dispatching should not contain "swapped"
+    // mutation: the same swap whose function performs an effect (its call is among the lines' effect sites), computes, or holds two calls
+    rowOf("swapImpure") shouldBe 4
+    rowOf("swapComputed") shouldBe 4
+    rowOf("swapTwoCalls") shouldBe 4
   }
 
   it should "leave its dispatch's branches uncounted beside an inline decision, which still counts (the owner, 2026-12-04)" in {

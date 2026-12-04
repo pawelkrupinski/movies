@@ -17,6 +17,10 @@ import scala.meta.*
  * (`repo.update(id, Rating.of(rating), at)`) and vals naming one, one after another; a lambda or an operator (`at + 1`) is
  * COMPUTATION, a fat arm (an interpolation only formats a log line) -- unless its decided call is itself an effect, an arm
  * holds two effects (a log line is none) or IO following an earlier head precedes it (IO interleaved between decisions).
+ * An ATOMIC SWAP (`state.modify(_.admit(id, now))`, `updateAndGet`, `getAndUpdate` on a plain path) is a decided value when its one
+ * function is a single call over values (a lambda that is only that call): the swap's lambda is the call's carrier, not computation, and
+ * the decided call is the function's own (`admit`), so a function that performs an effect still counts (MixedMethods.counted checks its
+ * name against the effect sites on the head's lines). A function with an operator, a block, a guard or two calls is no swap here: it counts.
  */
 object ThinDispatch {
 
@@ -71,7 +75,10 @@ object ThinDispatch {
   private def value(t: Tree): Boolean = t match {
     case _: Lit | _: Term.Name | _: Term.This | _: Term.Placeholder => true
     case s: Term.Select => value(s.qual)
-    case a: Term.Apply => value(a.fun) && a.argClause.values.forall(value)
+    case a: Term.Apply => swapped(a) match {
+      case Some((_, call)) => value(call)
+      case None            => value(a.fun) && a.argClause.values.forall(value)
+    }
     case a: Term.ApplyType => value(a.fun)
     case a: Term.Ascribe => value(a.expr)
     case n: Term.New => n.init.argClauses.flatMap(_.values).forall(value)
@@ -109,11 +116,28 @@ object ThinDispatch {
     case _ => None
   }
 
+  private val Swaps = Set("modify", "updateAndGet", "getAndUpdate")
+
+  /** An atomic swap on a plain path whose one argument is a lambda that is only a call (`_.admit(id)`, `s => s.admit(id)`): the
+   *  call's own name and the call. Anything else (a block, an operator, a second call in the lambda) is no swap. */
+  private def swapped(a: Term.Apply): Option[(String, Term.Apply)] = {
+    def carried(fun: Term): Boolean = fun match {
+      case s: Term.Select => s.qual.isInstanceOf[Term.Placeholder] || stable(s.qual)
+      case _ => false
+    }
+    val function = a.fun match {
+      case s: Term.Select if Swaps(s.name.value) && stable(s.qual) => a.argClause.values.headOption.filter(_ => a.argClause.values.size == 1)
+      case _ => None
+    }
+    function.collect { case Term.AnonymousFunction(call: Term.Apply) => call; case Term.Function.After_4_6_0(Term.ParamClause(Seq(_), _), call: Term.Apply) => call }
+      .filter(call => carried(call.fun)).flatMap(call => call.fun match { case s: Term.Select => Some(s.name.value -> call); case _ => None })
+  }
+
   /** A decided value's call name and the tree whose lines hold the call (a bound val's right-hand side). */
   private def decided(t: Term, vals: Map[String, Term], depth: Int): Option[(String, Tree)] =
     if (depth > 6) None
     else t match {
-      case a: Term.Apply => callee(a.fun).map(_ -> a)
+      case a: Term.Apply => swapped(a).map(_._1 -> a).orElse(callee(a.fun).map(_ -> a))
       case s: Term.Select => decided(s.qual, vals, depth + 1)
       case u: Term.ApplyUnary => decided(u.arg, vals, depth + 1)
       case n: Term.Name => vals.get(n.value).flatMap(decided(_, vals, depth + 1))
