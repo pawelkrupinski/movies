@@ -3,7 +3,7 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import services.identity.measures.{Listing, PosterEvidence}
-import services.identity.vocabulary.{Answer, Question}
+import services.identity.vocabulary.Question
 
 /** The venue posters' reading of the stage's takes, decided in rounds over keys: the posters a listing ALONE leads to ask
  *  ([[postersOf]]), and a take's rounds with its posters' distances to the cluster's candidates ([[takeRounds]]). */
@@ -30,7 +30,7 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
    *  candidates and TMDB's records of them ([[PosterReading.distancesOver]]) -- the posters they ask noted in the set
    *  given. A function of what it reads: each key read once, however many rounds the take takes. */
   def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
-      decide: (HeldAnswers, (Option[Int], mutable.Set[Question]) => Answer[Seq[Map[Int, Option[Int]]]]) => R): R =
+      decide: (HeldAnswers, Take.Noting) => R): R =
     HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
       decide(held, (also, asked) => {
         val (distances, asking) = PosterReading.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
@@ -39,4 +39,3 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
       })
     }._1
 }
-

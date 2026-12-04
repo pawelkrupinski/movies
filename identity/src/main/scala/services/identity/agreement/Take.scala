@@ -13,6 +13,10 @@ private[agreement] enum Take[+A] {
   case Untaken
 }
 private[agreement] object Take {
+  /** A take's venue posters' distances to its candidates and to the film given ([[AgreementTakes.Distances]]), the
+   *  posters they ask noted in the set given ([[TakePosters.takeRounds]]). */
+  type Noting = (Option[Int], scala.collection.mutable.Set[services.identity.vocabulary.Question]) => Answer[Seq[Map[Int, Option[Int]]]]
+
   /** `take` of `film` as the venues' evidence lets it stand — what an agreed film and a filled one are both screened by:
    *  pending while a venue poster is not hashed (its `distances`), VETOED where one names another candidate
    *  ([[PosterEvidence.veto]]), REFUSED where the venue's synopsis names another's description (`synopsis`,

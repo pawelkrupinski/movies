@@ -74,7 +74,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private lazy val posters = new TakePosters(evidence, this)
   /** [[TakePosters.takeRounds]]. */
   private[agreement] def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
-      decide: (HeldAnswers, (Option[Int], mutable.Set[Question]) => Answer[Seq[Map[Int, Option[Int]]]]) => R): R =
+      decide: (HeldAnswers, Take.Noting) => R): R =
     posters.takeRounds(cluster, showing)(decide)
 
   /** The TMDB films the listings' own evidence reaches, none denied and no fallback id — None while a search they ask

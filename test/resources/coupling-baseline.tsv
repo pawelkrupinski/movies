@@ -155,7 +155,7 @@ fanout	services.identity.agreement.AgreementEvidence	16
 fanout	services.identity.agreement.AgreementPipeline	19
 fanout	services.identity.agreement.AgreementSources	11
 fanout	services.identity.agreement.AgreementStage	13
-fanout	services.identity.agreement.AgreementTakes	14
+fanout	services.identity.agreement.AgreementTakes	13
 fanout	services.identity.agreement.Broadcast	12
 fanout	services.identity.agreement.ClusterVerdicts	11
 fanout	services.identity.agreement.FamilyVerdicts	10

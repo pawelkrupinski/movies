@@ -1705,7 +1705,7 @@ services.identity.agreement.Noted	data
 services.identity.agreement.PosterCorrection	collaborator
 services.identity.agreement.PosterKeys	data
 services.identity.agreement.PosterReading	collaborator
-services.identity.agreement.PosterVoteTake	collaborator
+services.identity.agreement.PosterVoteTake	data
 services.identity.agreement.ProgrammeCorrection	collaborator
 services.identity.agreement.QuestionHandOver	collaborator
 services.identity.agreement.ReceiptKeys	data

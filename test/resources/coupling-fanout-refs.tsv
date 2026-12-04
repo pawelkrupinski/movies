@@ -530,7 +530,6 @@ services.identity.agreement.AgreementTakes	services.identity.agreement.Agreement
 services.identity.agreement.AgreementTakes	services.identity.agreement.BroadcastTake
 services.identity.agreement.AgreementTakes	services.identity.agreement.CatalogueTake
 services.identity.agreement.AgreementTakes	services.identity.agreement.FillTake
-services.identity.agreement.AgreementTakes	services.identity.agreement.PosterVoteTake
 services.identity.agreement.AgreementTakes	services.identity.agreement.VenueText
 services.identity.agreement.AgreementTakes	services.identity.measures.Listing
 services.identity.agreement.AgreementTakes	services.identity.measures.ResolverDecision
