@@ -17,10 +17,12 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   /** The listing as the model measures it, its venue's page read: what the broadcast join reads. */
   def measured(listing: Listing): MeasuredListing   = Evidence.of(listing, page(listing)).measured
   def attempted(question: Question): Boolean        = held(HeldAnswers.Attempted(question))
-  /** The house productions the `families`' searches of the `listings`' titles find ([[AgreementCandidates.productionsIn]]),
-   *  `Unknown` while a question not answered on the way is not attempted yet; each gap noted in `asked`. */
-  def productions(listings: Seq[Listing], families: Seq[VoterFamily], asked: mutable.Set[Question]): Answer[Seq[Film]] = {
-    val found = AgreementCandidates.productionsIn(queriesOf(listings), families, new FamilyKeys.Held(_, held), asked, Some(receipt))
+  /** The house productions the `families`' searches of the `listings`' titles find ([[AgreementCandidates.productionsIn]],
+   *  each hit's title read by `bills`), `Unknown` while a question not answered on the way is not attempted yet; each gap
+   *  noted in `asked`. */
+  def productions(listings: Seq[Listing], families: Seq[VoterFamily], asked: mutable.Set[Question],
+                  bills: String => Boolean = Broadcast.billsAProduction): Answer[Seq[Film]] = {
+    val found = AgreementCandidates.productionsIn(queriesOf(listings), families, new FamilyKeys.Held(_, held), asked, Some(receipt), bills)
     if (found.gaps.exists(!attempted(_))) Answer.Unknown else Answer.Known(found.films)
   }
   /** Is a record of the billed work dated by its year alone, its day still to be read before the broadcast join

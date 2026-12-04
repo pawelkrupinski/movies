@@ -3,22 +3,35 @@ package services.identity.agreement
 import scala.collection.mutable
 
 import services.identity.measures.{Listing, ResolverDecision}
-import services.identity.vocabulary.{Answer, Question}
+import services.identity.vocabulary.{Dependency, Question, VoterFamily}
 
 /** The CATALOGUE take of a cluster the families agreed on no film for ([[AgreementTakes.CatalogueTake]]): the film its
- *  listings' own catalogue ids name ([[Catalogue]]), read from the apply's answers through `evidence`
- *  ([[AgreementEvidence.answers]]) and the cluster's `candidates`' title picks. */
-private[agreement] final class CatalogueTake(evidence: AgreementEvidence, candidates: AgreementCandidates) {
-  /** The decision with the film its listings' catalogue ids name taken ([[Catalogue.take]]) — none while a question it
-   *  needs is open, each noted to ask. */
-  def catalogued(decision: ResolverDecision, listings: Seq[Listing], asked: mutable.Set[Question]): Option[ResolverDecision] =
-    catalogueTake(listings, evidence.answers, asked).answered.flatten.map(taken(decision, _))
+ *  listings' own catalogue ids name ([[Catalogue]]), read as its take's rounds hold them -- the catalogue's answers, the
+ *  families' records, TMDB's finds and its title searches, where there is a TMDB (`hasTmdb`). */
+private[agreement] final class CatalogueTake(hasTmdb: Boolean) {
+  import HeldLookups.{HasPage, Page}
 
-  /** [[Catalogue.take]] over `answers`: what it reads of them read before it decides, in rounds ([[CatalogueKeys.decidedOver]]). */
-  private def catalogueTake(listings: Seq[Listing], answers: AgreementSnapshot, asked: mutable.Set[Question]): Answer[Option[Catalogue.Taken]] = {
-    val stated = listings.map(evidence.asStated)
-    CatalogueKeys.decidedOver(answers)(Catalogue.take(listings, stated, _, answers.families.keySet, () => candidates.titlePicks(listings), asked, evidence.attempted))
+  /** The decision with the film its `listings`' catalogue ids name taken ([[Catalogue.take]]) — none while a question it
+   *  needs is open, each noted to ask. Decided over what the take's rounds hold (`held`): the venue pages the listings
+   *  state (their presence a round, then the pages), the catalogue's and the `families`' answers, TMDB's finds and the
+   *  titles' picks ([[titlePicks]]). */
+  def catalogued(decision: ResolverDecision, listings: Seq[Listing], families: Set[VoterFamily], held: HeldAnswers,
+                 asked: mutable.Set[Question]): Option[ResolverDecision] = {
+    held.hold(listings.map(HasPage(Dependency.Via.Venues, _)))
+    held.hold(listings.filter(listing => held(HasPage(Dependency.Via.Venues, listing))).map(Page(Dependency.Via.Venues, _)))
+    val stated = listings.map(listing => AgreementEvidence.statedBy(listing, held(HasPage(Dependency.Via.Venues, listing)), held(Page(Dependency.Via.Venues, listing))))
+    Catalogue.take(listings, stated, new CatalogueKeys.Held(held), families, () => titlePicks(held, listings), asked,
+      question => held(HeldAnswers.Attempted(question))).answered.flatten.map(taken(decision, _))
   }
+
+  /** The films the listings' own titles pick ([[AgreementCandidates.titlePicks]]), their searches held in one round. */
+  private def titlePicks(held: HeldAnswers, listings: Seq[Listing]): Set[Int] =
+    if (!hasTmdb) Set.empty
+    else {
+      val searches = AgreementCandidates.titlePickQueries(listings).map(HeldLookups.Search(Dependency.Via.Tmdb, _))
+      held.hold(searches)
+      AgreementCandidates.titlePicks(listings, query => held(HeldLookups.Search(Dependency.Via.Tmdb, query)))
+    }
 
   /** `decision` with the film the catalogue ids name `taken` — a fallback one where TMDB holds none. */
   private def taken(decision: ResolverDecision, taken: Catalogue.Taken): ResolverDecision =

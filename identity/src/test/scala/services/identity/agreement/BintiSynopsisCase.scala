@@ -20,8 +20,8 @@ object BintiSynopsisCase {
   /** The TMDB film an IMDb id names: Shamte's. */
   def tmdbOf(imdb: String): Answer[Option[Int]] = Answer.Known(Option.when(imdb == "tt11867140")(855156))
 
-  private val page = "Binti, nastoletnia imigrantka nielegalnie mieszkająca w Belgii, nie pamięta Konga. Gdy poznaje Eliasa, młodego obrońcę praw zwierząt."
-  private val overviews = Map(
+  val page = "Binti, nastoletnia imigrantka nielegalnie mieszkająca w Belgii, nie pamięta Konga. Gdy poznaje Eliasa, młodego obrońcę praw zwierząt."
+  val overviews = Map(
     855156 -> "Four Tanzanian women are unknowingly connected through their ability to persevere extreme hardships in the city of Dar-es-Salaam.",
     577285 -> "Binti is a 12-year-old girl of Congolese origin. Binti meets Elias and befriends her, so they can stay in Belgium.")
 

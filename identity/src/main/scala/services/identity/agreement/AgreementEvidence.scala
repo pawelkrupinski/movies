@@ -32,13 +32,6 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def nodesOf(listings: Seq[Listing], lookups: IdentityLookups): Seq[services.identity.IdentityResolver.NodeEvidence] =
     services.identity.IdentityResolver.evidenceOf(listings, lookups, normalizer, calibration)(_ => true)
 
-  /** The evidence nodes ([[nodesOf]]) read through `lookups` — none while an answer they read is a gap. */
-  def knownNodesOf(listings: Seq[Listing], lookups: IdentityLookups): Option[Seq[services.identity.IdentityResolver.NodeEvidence]] = {
-    val noting = new AgreementEvidence.UnknownNoting(lookups)
-    val nodes  = nodesOf(listings, noting)
-    Option.unless(noting.unknown)(nodes)
-  }
-
   /** Each family's calibration: TMDB's, its search priors' spread scaled by the family's [[VoterFamily.priorSpread]]. */
   val calibrations: Map[VoterFamily, IdentityCalibration] = sources.voters.map(family => family -> calibration.withPriorSpread(family.priorSpread)).toMap
 
@@ -265,17 +258,6 @@ private[agreement] object AgreementEvidence {
       case pages: PagesOnly => pages
       case other            => new PagesOnly(other)
     }
-  }
-
-  /** `inner`, noting whether any answer it gave was `Unknown` — a cast, overview or release day not known left unnoted:
-   *  it leaves the evidence that reads it unread, never the fill waiting. */
-  final class UnknownNoting(inner: IdentityLookups) extends services.identity.ForwardingIdentityLookups(inner) {
-    private val sawUnknown = new java.util.concurrent.atomic.AtomicBoolean(false)
-    def unknown: Boolean = sawUnknown.get()
-    private def noted[A](answer: Answer[A]): Answer[A] = { if (answer == Answer.Unknown) sawUnknown.set(true); answer }
-    override def detail(listing: Listing): Answer[Option[DetailFacts]]    = noted(inner.detail(listing))
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]]      = noted(inner.candidates(query))
-    override def film(tmdbId: Int): Answer[Option[Film]] = noted(inner.film(tmdbId))
   }
 
   /** The answer a lookup's dependency names (as [[AgreementEvidence]] notes it), read from `lookups` now: a detail

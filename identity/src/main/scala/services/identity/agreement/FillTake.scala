@@ -53,7 +53,7 @@ private[agreement] final class FillTake(evidence: AgreementEvidence, rules: serv
       AgreementEvidence.filmNamed(held)(fill.tmdb, fill.imdb, finding).failedAs(None) match {
         case Answer.Unknown => None
         case Answer.Failed  => None // failedAs leaves none
-        case Answer.Known(tmdbFilm) => Take.screened(tmdbFilm, distances, film => venueText.synopsisAgainst(id, digest, listings, film))(()) match {
+        case Answer.Known(tmdbFilm) => Take.screened(tmdbFilm, distances, venueText.synopsisAgainst(held, AgreementEvidence.Cluster(id, listings, digest), _))(()) match {
           case Take.Taken(_) =>
             val rule = Some(s"fill:${fill.rule}")
             tmdbFilm.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, film = Some(id), rule = rule))

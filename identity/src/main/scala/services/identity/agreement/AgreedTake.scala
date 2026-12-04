@@ -20,7 +20,7 @@ private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[
   def agreedTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
          held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Take[ResolverDecision] =
     verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(decision, _, held, finding, distances,
-      film => venueText.synopsisAgainst(id, digest, listings, film)))
+      venueText.synopsisAgainst(held, AgreementEvidence.Cluster(id, listings, digest), _)))
 
   /** Does a listing of the cluster bill a stage work ([[services.identity.measures.ListingShape.stagesAWork]])? Then a screen
    *  adaptation agreed for it yields to the relay its screening days name ([[AgreementTakes.BroadcastTake]]). */

@@ -18,12 +18,12 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
                                              identities: Seq[VoterFamily]) {
   import AgreementTakes.taking
 
-  private val venueText  = new VenueText(evidence, candidates)
+  private val venueText   = new VenueText(evidence.hasTmdb)
   private val agreed      = new AgreedTake(venueText, identities)
   private val posterVotes = new PosterVoteTake(evidence.hasTmdb)
-  private val broadcasts  = new BroadcastTake(evidence, candidates)
+  private val broadcasts  = new BroadcastTake(evidence)
   private val fills       = new FillTake(evidence, rules, venueText)
-  private val catalogues  = new CatalogueTake(evidence, candidates)
+  private val catalogues  = new CatalogueTake(evidence.hasTmdb)
 
   /** The clusters whose agreed take the last apply left pending ([[Take.Pending]]: a venue poster not
    *  hashed, an IMDb id not found in TMDB yet), with what it asked: the model's take is served meanwhile, typed Pending
@@ -54,10 +54,12 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
     verdict.fold(AgreementTakes.Took(decision)) { v =>
       val piece = pieceOf(v)
+      // each house production's title parsed once however many rounds the take takes
+      val bills = AgreementCandidates.billedOnce()
       candidates.takeRounds(cluster, showing) { (held, distancesNoting) =>
         val asking = mutable.Set.empty[Question]
         val distances: AgreementTakes.Distances = distancesNoting(_, asking)
-        takeOfVerdict(AgreementTakes.Unagreed(decision, cluster.id, cluster.digest, cluster.listings, v, distances, held, asking), piece)
+        takeOfVerdict(AgreementTakes.Unagreed(decision, cluster.id, cluster.digest, cluster.listings, v, distances, held, bills, asking), piece)
           .copy(asked = asking.toSet)
       }
     }
@@ -76,7 +78,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
   private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took = {
     import AgreementTakes.Took
-    val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, held, asking) = cluster
+    val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, held, _, asking) = cluster
     piece.fold(agreed.agreedTake(decision, id, digest, listings, v, held, asking, distances) match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
@@ -110,9 +112,9 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
    *  it waits on. */
   private[agreement] lazy val takes: Map[String, AgreementTakes.Unagreed => Option[ResolverDecision]] = Map(
     AgreementTakes.PosterVoteTake -> (u => posterVotes.voted(u.decision, u.distances(None), u.held)),
-    AgreementTakes.BroadcastTake  -> (u => broadcasts.broadcast(u.decision, u.id, u.digest, u.listings, u.asking)),
+    AgreementTakes.BroadcastTake  -> (u => broadcasts.broadcast(u.decision, u.cluster, u.held, u.asking, u.bills)),
     AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, u.id, u.digest, u.listings, u.verdict, u.held, u.asking, u.distances)),
-    AgreementTakes.CatalogueTake  -> (u => catalogues.catalogued(u.decision, u.listings, u.asking)))
+    AgreementTakes.CatalogueTake  -> (u => catalogues.catalogued(u.decision, u.listings, evidence.families.toSet, u.held, u.asking)))
   private def ruleTake(rule: String, untaken: AgreementTakes.Unagreed): Option[ResolverDecision] = takes(rule)(untaken)
   private[agreement] lazy val fallThrough = AgreementTakes.FallThrough.map(takes)
   /** The first of [[AgreementTakes.FallThrough]] to take a film for the cluster, else the cluster as the model left it. */
@@ -140,9 +142,14 @@ private[identity] object AgreementTakes {
 
   /** A model no-match the families' agreement took no film for, as the takes read it: its cluster id, listings and their
    *  digest, the families' verdict, its venue posters' distances to its candidates (and to `also`), and what its take's
-   *  round holds (`held`: [[TakePosters.takeRounds]]). */
+   *  round holds (`held`: [[TakePosters.takeRounds]]), and how its house productions' titles are read, each once a take
+   *  (`bills`: [[AgreementCandidates.billedOnce]]). */
   private[agreement] final case class Unagreed(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-                                   distances: Distances, held: HeldAnswers, asking: mutable.Set[Question] = mutable.Set.empty)
+                                   distances: Distances, held: HeldAnswers, bills: String => Boolean,
+                                   asking: mutable.Set[Question] = mutable.Set.empty) {
+    /** The cluster, as its candidates are read by ([[CorrectionKeySource.Candidates]]). */
+    def cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(id, listings, digest)
+  }
   /** A cluster's take, decided, with what taking it changes ([[AgreementTakes.applied]]): the questions it asks, the wait
    *  it keeps (`None`: none) and whether a venue poster vetoed the film the families agree on. */
   private[agreement] final case class Took(decision: ResolverDecision, waiting: Option[ClusterWait] = None, vetoed: Boolean = false,

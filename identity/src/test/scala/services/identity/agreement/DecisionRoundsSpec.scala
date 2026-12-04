@@ -210,4 +210,26 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     voted.map(v => (v.film, v.explanation.last)) shouldBe
       Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
   }
+
+  // stage 4b: the synopsis a take is screened by is read in the take's rounds -- the venue pages, the cluster's
+  // candidates, their descriptions, the film's cast and the records, each a round at once; before, through the stage's
+  // evidence and tracked lookups, each read on first use, outside any round
+  "A take's venue synopsis" should "read its pages, candidates, descriptions, cast and records as keys of its take's rounds" in {
+    import BintiSynopsisCase.{migom, overviews, shamte}
+    val listing = services.identity.FilmTable.listing(models.KinoMuza, "Binti")
+    val cluster = AgreementEvidence.Cluster("7", Seq(listing), 42L)
+    def described(film: Int) = Answer.Known(overviews.get(film).map(text => services.identity.vocabulary.ProseWords.ofDescription(Seq(text))))
+    val tmdb = Dependency.Via.Tmdb
+    val (refused, read) = rounds[HeldAnswers.Key[?], Option[String]] {
+      case HeldLookups.Page(Dependency.Via.Venues, `listing`) =>
+        Answer.Known(Some(services.identity.vocabulary.DetailFacts(None, Nil, None, None, synopsis = Some(BintiSynopsisCase.page))))
+      case HeldLookups.Overview(`tmdb`, film)          => described(film)
+      case CorrectionKeySource.Candidates(`cluster`)   => ClusterCandidates.CandidateFilms(42L, Seq(855156, 577285), None, Map.empty)
+      case HeldLookups.Cast(`tmdb`, 855156)            => Answer.Known(None)
+      case HeldLookups.Record(`tmdb`, film)            => Answer.Known(Map(855156 -> shamte, 577285 -> migom).get(film))
+    }(new VenueText(hasTmdb = true).synopsisAgainst(_, cluster, 855156))
+    read shouldBe Seq(HeldLookups.Page(Dependency.Via.Venues, listing), HeldLookups.Overview(tmdb, 855156), CorrectionKeySource.Candidates(cluster),
+      HeldLookups.Overview(tmdb, 577285), HeldLookups.Cast(tmdb, 855156), HeldLookups.Record(tmdb, 855156), HeldLookups.Record(tmdb, 577285))
+    refused shouldBe Some("no agreement on 'Binti' (2021): the venue's synopsis names 2 words of 'Binti' (2019)'s TMDB description and none of its own")
+  }
 }
