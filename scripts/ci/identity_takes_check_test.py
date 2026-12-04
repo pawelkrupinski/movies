@@ -95,6 +95,8 @@ takes() { # <gaps read as unknown: 1 or empty>
     printf 'country\tkind\tlookup\npl\tfamily\t(RottenTomatoes, record|x)\nuk\ttmdb\tsearch y\n' > target/identity-unmatched/capture-gaps.tsv
   fi
   printf 'country\tvenue\trawTitle\tstatus\tfilm\ttitle\tbasis\npl\tv\tt\tRIGHT\ttmdb:1\tF\tb\n' > target/identity-unmatched/ratchet-takes.tsv
+  # the cold start's rows, written by a ratchet run with --transient (TRANSIENT_FLAG: the flag's value)
+  [ -z "${TRANSIENT_FLAG:-}" ] || printf 'kind\tcountry\tkey\tvalue\ttakes\nnone\tpl\t1\t3\t\n' > target/identity-unmatched/ratchet-transient.tsv
 }
 traced() { local t; t=$(flag --trace); [ -z "$t" ] || echo "{\"tool\":\"$1\"}" | gzip > "$t"; }
 run_one() {
@@ -113,7 +115,7 @@ case "$command" in
     called dump-spec; decisions "$KINOWO_IDENTITY_DUMP" "$KINOWO_IDENTITY_FULL" ;;
   *"runMain scripts.UnmatchedClustersRatchet "*)
     called ratchet-tool; traced ratchet; [ "$(flag --out)" = target/identity-unmatched ] || exit 2
-    takes "$([ -n "$(flag --measure)" ] && echo 1)"; [ -z "${STUB_RATCHET_EXIT:-}" ] || exit "$STUB_RATCHET_EXIT" ;;
+    TRANSIENT_FLAG=$(flag --transient) takes "$([ -n "$(flag --measure)" ] && echo 1)"; [ -z "${STUB_RATCHET_EXIT:-}" ] || exit "$STUB_RATCHET_EXIT" ;;
   *UnmatchedClustersRatchetSpec*)
     called ratchet-spec; takes "${KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN:-}" ;;
 esac
@@ -214,7 +216,7 @@ class TakesCase(cli_harness.ToolCase):
         self.commit(5, {"common/src/main/Identity.scala": "5\n",
                         "worker/src/it/scala/IdentityResolveDump.scala": 'object IdentityResolveDump // "trace"\n',
                         "worker/src/test/scala/scripts/UnmatchedClustersRatchet.scala":
-                            'object UnmatchedClustersRatchet // "trace"\n'})
+                            'object UnmatchedClustersRatchet // "trace" "transient"\n'})
         self.push()
         self.clone_job()
         self.write("job/test/resources/fixtures/identity-judgements.tsv",
@@ -345,7 +347,7 @@ class StoreTest(TakesCase):
             os.remove(self.path("creates"))
         code = self.store_run(5)
         self.assertEqual((0, 2), (code, self.base_calls()), self.log)
-        self.assertEqual(7, len(self.release()), self.release())
+        self.assertEqual(8, len(self.release()), self.release())  # the head's cold-start rows beside its final takes
         self.assertEqual("fixtures\n", self.read("creates"))
         self.assertEqual(1, len([a for a in self.release() if a.startswith("takes-tracex-pl-")]))
         traces = [a for a in self.release() if re.match(r"takes-trace-pl-[0-9a-f]{24}-p42\.gz$", a)]
@@ -372,7 +374,7 @@ class StoreTest(TakesCase):
         code = self.store_run(5, {"TAKES_STORE_ASSETS": "10"})
         mine = [a for a in self.release() if a.startswith("takes-") and not a.startswith(("takes-decisions-us-",
                                                                                             "takes-full-"))]
-        self.assertEqual((0, 6), (code, len(mine)), self.log)
+        self.assertEqual((0, 7), (code, len(mine)), self.log)
         self.assertLessEqual(len(self.release()), 11)
         self.assertNotIn("takes-decisions-us-old1.gz", self.release())
         self.assertIn("takes-decisions-us-old12.gz", self.release())
@@ -462,6 +464,16 @@ class StoreTest(TakesCase):
         self.assertEqual(1, self.count(re.escape("the head's final takes read 1 lookup(s) the capture lacks as UNKNOWN")
                                        + ".*" + re.escape("family (RottenTomatoes, record|x)"), verdict), verdict)
         self.assertEqual(0, self.count("search y", verdict))
+
+    def test_the_cold_starts_rows_are_written_beside_the_final_takes_stored_with_them_and_reused(self) -> None:
+        self.store_run(5)
+        rows = "kind\tcountry\tkey\tvalue\ttakes\nnone\tpl\t1\t3\t\n"
+        self.assertEqual(rows, self.out("head/ratchet-transient.tsv"))
+        self.assertEqual("", self.out("base/ratchet-transient.tsv"), "c4's ratchet predates --transient: it writes none")
+        self.assertEqual(1, len([name for name in self.release() if name.startswith("takes-transient-pl-")]), self.release())
+        code = self.store_run(5)
+        self.assertEqual((0, 0), (code, self.head_calls()), self.log)
+        self.assertEqual(rows, self.out("head/ratchet-transient.tsv"), "a reused final takes brings its cold start's rows")
 
     def test_stored_results_are_reused_under_their_key_and_only_it(self) -> None:
         self.store_run(5)

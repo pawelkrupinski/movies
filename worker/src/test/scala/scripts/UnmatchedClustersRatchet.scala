@@ -40,6 +40,8 @@ object UnmatchedClustersRatchet {
       default = Some(UnmatchedClusters.FindingsPath.getParent.toString)),
     CommandLine.Value("countries", "codes", "replay only these countries' captures, comma-separated (default: every capture)"),
     CommandLine.Flag("measure", "read a capture's gaps as unknown, list them, and exit 0 once the takes are written"),
+    CommandLine.Flag("transient", "also replay each capture as a cold start (CaptureColdStart) and write ratchet-transient.tsv: " +
+      "what the stage serves while its answers arrive, which scripts/identity-measure judges"),
     CommandLine.Value("trace", "file", "also write every title reading the replay made there (services.movies.NormalizerTrace): what " +
       "scripts/identity-measure --footprint replays under a title-rule change"))
 
@@ -62,14 +64,26 @@ object UnmatchedClustersRatchet {
     val captures: Seq[UnmatchedClusters.Capture] = models.Country.all.filter(country => countries(country.code))
       .map(country => fixtures.resolve(s"${country.code}.json.gz")).filter(Files.exists(_)).map(UnmatchedClusters.read)
 
+    /** `replay` of every capture, side by side. */
+    private def eachCapture[A](replay: UnmatchedClusters.Capture => A): Seq[A] = {
+      val pool = java.util.concurrent.Executors.newFixedThreadPool(math.max(1, captures.size))
+      try ParallelTasks.all(captures)(replay)(using scala.concurrent.ExecutionContext.fromExecutor(pool)) finally pool.shutdown()
+    }
+
+    /** Every capture replayed as a cold start ([[CaptureColdStart]]), its transient rows written to
+     *  `<out>/ratchet-transient.tsv`: the takes check's judge of the in-between values reads them. */
+    def writeTransient(): Unit = {
+      val rows = eachCapture(capture => { val (settled, applies) = CaptureColdStart.settle(capture); CaptureColdStart.files(capture, settled, applies) }).flatten
+      Files.createDirectories(out)
+      Files.writeString(out.resolve("ratchet-transient.tsv"), (CaptureColdStart.Header +: rows.map(_.mkString("\t"))).mkString("", "\n", "\n"), StandardCharsets.UTF_8)
+    }
+
     /** The takes of every capture's replay — or, outside a measurement, the first capture that lacks answers its replay
      *  asks, and those gaps (up to five): its findings are then never written. */
     lazy val takes: Either[(String, Seq[Gap]), Seq[Take]] = {
       // the captures side by side, each replayed under its own country's normalizer (as IdentityRefit measures them):
       // one after another they were the ratchet spec's 342 s (CI, 2026-10-27)
-      val pool     = java.util.concurrent.Executors.newFixedThreadPool(math.max(1, captures.size))
-      val replayed = try ParallelTasks.all(captures)(capture => (capture, UnmatchedClusters.replay(capture)))(
-        using scala.concurrent.ExecutionContext.fromExecutor(pool)) finally pool.shutdown()
+      val replayed = eachCapture(capture => (capture, UnmatchedClusters.replay(capture)))
       val gaps     = replayed.flatMap { case (capture, outcome) => UnmatchedClusters.gaps(capture, outcome) }
       val stale    = if (measure) { UnmatchedClusters.writeGaps(out.resolve("capture-gaps.tsv"), gaps); None }
                      else captures.map(_.country.code).map(cc => cc -> gaps.filter(_.country == cc)).find(_._2.nonEmpty)
@@ -164,6 +178,7 @@ object UnmatchedClustersRatchet {
     if (measure) {
       // a measurement's verdict is the diff of its takes: it fails only when it wrote none
       if (run.takes.isLeft) { println("[ratchet] no takes written"); sys.exit(1) }
+      if (arguments.flag("transient")) run.writeTransient()
       println(s"[ratchet] measured: takes written to ${arguments.requiredPath("out").resolve("ratchet-takes.tsv")} ($failed check(s) failed, not judged here)")
     } else if (failed > 0) {
       println(s"[ratchet] $failed of ${checks.size} check(s) FAILED")

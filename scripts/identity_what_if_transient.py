@@ -108,16 +108,25 @@ def render(j: Judged, examples: int = 6) -> List[str]:
     return lines
 
 
+def measures(j: Judged) -> List[Tuple[str, int, int]]:
+    """Each measure at both sides (the head's `failed` / `flags` against 0): what a verdict publishes."""
+    b, h = j.base, j.head
+    return [("unsteady", len(b.unsteady), len(h.unsteady)), ("new-unsteady", 0, len(j.new)),
+            ("served-none-peak", b.peak, h.peak), ("served-none-area", b.area, h.area),
+            ("settles-at-apply", b.settles_at, h.settles_at), ("whole", int(j.whole), int(j.whole)),
+            ("failed", 0, int(j.failed)), ("flags", 0, len(j.flags))]
+
+
 def rows(j: Judged) -> List[List[str]]:
     """transient-<cc>.tsv, published with the verdict: each measure at both sides, then each new unsteady listing."""
-    b, h = j.base, j.head
-    measures: List[Tuple[str, int, int]] = [
-        ("unsteady", len(b.unsteady), len(h.unsteady)), ("new-unsteady", 0, len(j.new)),
-        ("served-none-peak", b.peak, h.peak), ("served-none-area", b.area, h.area),
-        ("settles-at-apply", b.settles_at, h.settles_at), ("whole", int(j.whole), int(j.whole)),
-        ("failed", 0, int(j.failed)), ("flags", 0, len(j.flags))]
-    return ([["measure", "base", "head"]] + [[m, str(x), str(y)] for m, x, y in measures]
+    return ([["measure", "base", "head"]] + [[m, str(x), str(y)] for m, x, y in measures(j)]
             + [["new", key, films] for key, films in sorted(j.new.items())])
+
+
+def figures(j: Judged) -> Dict[str, object]:
+    """The judged transient as JSON: its measures at each side, the flags, whether it failed, each new unsteady listing."""
+    return {"failed": j.failed, "flags": j.flags, "measures": {m: {"base": x, "head": y} for m, x, y in measures(j)},
+            "new": dict(sorted(j.new.items()))}
 
 
 def side_of(unsteady_lines: List[str], series_lines: List[str]) -> Side:
@@ -128,3 +137,11 @@ def side_of(unsteady_lines: List[str], series_lines: List[str]) -> Side:
 def _rows(lines: List[str]) -> List[Dict[str, str]]:
     table = [line.split("\t") for line in lines if line]
     return [dict(zip(table[0], cols)) for cols in table[1:]]
+
+
+def side_of_ratchet(lines: List[str], cc: str) -> Side:
+    """`cc`'s side from a `ratchet-transient.tsv` (the takes check's cold start, UnmatchedClustersRatchet --transient): rows of
+    kind, country, key, value, takes -- `none` rows the served-none series (key: the apply), `unsteady` rows the listings."""
+    table = [r for r in _rows(lines) if r["country"] == cc]
+    return Side({r["key"]: r["value"] for r in table if r["kind"] == "unsteady"},
+                [int(r["value"]) for r in table if r["kind"] == "none"])

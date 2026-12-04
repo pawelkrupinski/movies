@@ -653,7 +653,9 @@ Before an ad-hoc test or a full convergence leg (10–90 min), use the local too
 `scripts/identity-slice` (`--explain`, `--ref A --ref B`, `--bisect`, `--batch`, `--prod-mirror`),
 `scripts/title-trace`, `scripts/venue-replay`, `scripts/recording-diff`, `scripts/listing-history`,
 `scripts/label-lookup`, `scripts/identity-ratchet-report`, `scripts/identity-judge-cards`,
-`scripts/identity-measure` (whole-corpus; optional before landing, main's convergence runs it after),
+`scripts/identity-measure` (whole-corpus; optional before landing, main's convergence runs it after; it judges the same TRANSIENT over
+each capture's cold start, `ratchet-transient.tsv` of the takes row's final takes: a listing newly served more than one value is
+NOT LANDABLE, served-none growth is flagged),
 `scripts/identity-what-if` (a change's model takes over prod's current corpus on the local mirror, base vs head, in minutes,
 and its TRANSIENT -- what a cold start serves apply by apply until it settles: a listing newly served more than one value on the
 way fails it, `TakeFlips.unsteady`, the rule the drift slices and legs report too --

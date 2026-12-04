@@ -47,5 +47,16 @@ class TransientTest(unittest.TestCase):
         self.assertIn(["served-none-area", "3", "3"], rows)
         self.assertIn(["new", "V\x1eT", "none -> tmdb:1 -> tmdb:2"], rows)
 
+    def test_a_ratchet_transient_file_is_read_per_country_and_its_figures_are_json(self) -> None:
+        lines = ["kind\tcountry\tkey\tvalue\ttakes", "none\tes\t1\t3\t", "none\tes\t2\t0\t", "none\tpl\t1\t9\t",
+                 "unsteady\tes\tV\x1eT\tnone -> tmdb:1 -> tmdb:2\tline", "unsteady\tpl\tOther\tnone -> tmdb:5 -> tmdb:6\tline"]
+        side = t.side_of_ratchet(lines, "es")
+        self.assertEqual(t.Side({"V\x1eT": "none -> tmdb:1 -> tmdb:2"}, [3, 0]), side)
+        figures = t.figures(t.judge("es", t.Side({}, [3, 0]), side, None))
+        self.assertTrue(figures["failed"])
+        self.assertEqual({"base": 0, "head": 1}, figures["measures"]["new-unsteady"])
+        self.assertEqual({"V\x1eT": "none -> tmdb:1 -> tmdb:2"}, figures["new"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,9 @@ import identity_takes_check_paths as paths
 import tool_process
 
 Context = ctx_module.Context
+# what a side's final takes are stored with, each under the takes' own key: (asset kind, file in the side's out dir) --
+# the takes' capture gaps, and the cold start's in-between values (identity_takes_check_runs.TRANSIENT)
+COMPANIONS = (("gaps", "capture-gaps.tsv"), ("transient", "ratchet-transient.tsv"))
 
 
 def sha256(data: bytes) -> str:
@@ -67,7 +70,7 @@ class Keys:
 
     def asset(self, kind: str, key: str) -> str:
         """None ("") for a result over the recording when none is pinned: its key would name no data."""
-        if kind not in ("final", "gaps") and not self.pin:
+        if kind != "final" and kind not in dict(COMPANIONS) and not self.pin:
             return ""
         return f"takes-{kind}-{self.ctx.cc}-{key}.gz"
 
@@ -168,19 +171,22 @@ class Store:
             self.ctx.say(f"::warning::{self.ctx.label}: could not store {asset} -- the next run resolves its base again")
 
     def keep_final(self, side: str, sha: str, base: bool = False) -> None:
-        """A side's final takes stored, its capture gaps FIRST: a run finding the takes stored finds their gaps too."""
-        gaps = self.ctx.path(side, "capture-gaps.tsv")
+        """A side's final takes stored, their companions FIRST: a run finding the takes stored finds those too."""
         capture = self.keys.capture(sha)
-        if os.path.isfile(gaps):
-            self.keep(gaps, self.keys.asset("gaps", capture), base)
+        for kind, name in COMPANIONS:
+            path = self.ctx.path(side, name)
+            if os.path.isfile(path):
+                self.keep(path, self.keys.asset(kind, capture), base)
         self.keep(self.ctx.path(side, "ratchet-takes.tsv"), self.keys.asset("final", capture), base)
 
-    def final_gaps(self, side: str, sha: str) -> None:
-        """After a side's final takes were fetched: their capture gaps, when stored (information only)."""
-        gaps = self.ctx.path(side, "capture-gaps.tsv")
-        remove(gaps)
-        if not self.fetch(self.keys.asset("gaps", self.keys.capture(sha)), gaps):
-            remove(gaps)
+    def final_companions(self, side: str, sha: str) -> None:
+        """After a side's final takes were fetched: their companions, when stored (information only: a gap is a blind
+        spot, an absent transient says the side predates it)."""
+        for kind, name in COMPANIONS:
+            path = self.ctx.path(side, name)
+            remove(path)
+            if not self.fetch(self.keys.asset(kind, self.keys.capture(sha)), path):
+                remove(path)
 
     def keep_trace(self, traces: str, side: str, sha: str, base: bool = False) -> None:
         """Both of a side's traces, as one gzip stream, stored -- one alone proves nothing."""

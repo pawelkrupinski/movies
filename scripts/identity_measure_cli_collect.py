@@ -56,8 +56,9 @@ class Collector:
             raise Die(f"run {run}'s takes could not be downloaded (above)")
         self.judgements(commit, judgements, checkout)
         dl = self.c.measured(run, "artifacts")
-        verdict = self.c.classify(dl, judgements, rows, table, ["--run-url", url.strip(), "--moved-out",
-                                                                  self.c.measured(run, "moved"), "--kind", "full"])
+        verdict = self.c.classify(dl, judgements, rows, table, [
+            "--run-url", url.strip(), "--moved-out", self.c.measured(run, "moved"),
+            "--transient-out", self.c.measured(run, "transient"), "--kind", "full"])
         self.c.state.collected_table, self.c.state.collected_judgements = table, judgements
         self.timings(run, dl)
         return verdict

@@ -22,6 +22,14 @@ The moves are the check's: identity_takes_diff.py pairs the listings and names e
   accepted        an accepted loss in the judgements accepts the move
   unjudged        neither film judged (a loss, a change, a wrong->unjudged)
 
+THE TRANSIENT (the owner, 2026-12-04; scripts/identity_what_if_transient.py is the one judge, services.identity.TakeFlips.unsteady
+the one rule): the takes row's final takes also write `{base,head}/ratchet-transient.tsv`, each side's capture replayed as a
+cold start (scripts.CaptureColdStart) -- every answer arriving only once an apply asked for it -- with each apply's served films
+recorded. While only answers arrive a listing's served film changes AT MOST ONCE, straight to its settled take. A listing the
+head newly serves more than one value (unsteady at the head, steady at the base) is a blocking reason, `transient`; served-none
+growth past base + 5% + 10 is FLAGGED, never blocking. A side that predates the file (a base from before `--transient`) is not
+judged: the head's unsteady listings are listed. --transient-out writes every country's numbers as JSON, for the result cache.
+
 THE KIND of measure, printed first (`measure: full` / `measure: footprint`): `full` is the takes rows' resolve of the whole
 recording at base and head; `footprint` is scripts/identity-measure --footprint's proof, on the laptop, that a title-rule
 change reads every title the base's resolve read alike and so moves no take (its countries' takes are then unmoved,
@@ -49,6 +57,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, TypedDict
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), part) for part in ("ci", "lib")]
 import identity_takes_diff as takes  # noqa: E402
+import identity_what_if_transient as transient  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from identity_judgements import Row, country_views, label_of, normalise, own_or_every, read  # noqa: E402
 
@@ -127,13 +136,14 @@ class Country(TypedDict):
     stages: Dict[str, Dict[str, list]]
     missing: Optional[str]
     unmeasured: bool
+    transient: Optional[Dict[str, Any]]
 
 
 def _absent_country(cc: str, conclusions: Optional[Dict[str, str]]) -> Country:
     """A country with no artifact: never run (outside the footprint), or failed before uploading."""
     if conclusions and conclusions.get(cc, "skipped") == "skipped":
-        return {"verdict": [], "base": None, "stages": {}, "missing": None, "unmeasured": True}
-    return {"verdict": [], "base": None, "stages": {}, "unmeasured": False,
+        return {"verdict": [], "base": None, "stages": {}, "missing": None, "unmeasured": True, "transient": None}
+    return {"verdict": [], "base": None, "stages": {}, "unmeasured": False, "transient": None,
             "missing": "no identity-takes artifact (the row did not run, or failed before uploading)"}
 
 
@@ -165,6 +175,22 @@ def _read_stages(files: Files, root: str, cc: str, rows: List[Row], unchanged: b
     return stages, missing
 
 
+def _read_transient(files: Files, root: str, cc: str) -> Optional[Dict[str, Any]]:
+    """The cold start's judgement: {"lines", "failed", "flags", "measures", "new", "judged"}; None when neither side wrote one
+    (a row that moved nothing). A side that wrote none -- a base from before `--transient` -- is not judged."""
+    def side(name: str) -> Optional[transient.Side]:
+        path = files.path(root, name, "ratchet-transient.tsv")
+        return transient.side_of_ratchet(files.read_text(path).splitlines(), cc) if files.exists(path) else None
+    base, head = side("base"), side("head")
+    if head is None:
+        return None
+    if base is None:
+        return {"lines": [f"== {cc} transient: the base predates the cold start -- not judged; the head's unsteady listings: {len(head.unsteady)}"],
+                "failed": False, "flags": [], "measures": {}, "new": {}, "judged": False}
+    judged = transient.judge(cc, base, head, None)
+    return {"lines": transient.render(judged), **transient.figures(judged), "judged": True}
+
+
 def read_country(files: Files, directory, cc, rows, conclusions=None) -> Country:
     """{"verdict": [lines], "base": sha, "stages": {stage: buckets}, "missing": reason or None, "unmeasured": bool} of one
     country's artifact. `conclusions`, the run's takes rows ({cc: conclusion}), tells a row that never ran from one that
@@ -177,12 +203,17 @@ def read_country(files: Files, directory, cc, rows, conclusions=None) -> Country
     verdict = [l for l in text("verdict.txt").splitlines() if l.strip()]
     unchanged = any("nothing can have moved" in l or "no take can have moved" in l for l in verdict)
     stages, missing = _read_stages(files, root, cc, rows, unchanged)
-    return {"verdict": verdict, "base": text("base.txt").strip() or None, "stages": stages, "missing": missing, "unmeasured": False}
+    return {"verdict": verdict, "base": text("base.txt").strip() or None, "stages": stages, "missing": missing, "unmeasured": False,
+            "transient": _read_transient(files, root, cc)}
 
 
 def _country_reasons(cc: str, c: Country) -> List[str]:
     """Why one country's stages are not landable: what is missing, and each blocking bucket a stage holds."""
     reasons = [f"{cc}: {c['missing']}"] if c["missing"] else []
+    tr = c["transient"]
+    if tr and tr["failed"]:
+        reasons.append(f"{cc} transient: {len(tr['new'])} listing(s) the head newly serves more than one value on the way to its "
+                       "settled take (R1: keep the previous take or none, never a provisional film)")
     return reasons + [f"{cc} {stage}: {len(buckets[b])} {b}" for stage, buckets in c["stages"].items()
                       for b in BLOCKING if buckets[b]]
 
@@ -258,6 +289,11 @@ def _unjudged_lines(countries: Dict[str, Country]) -> List[str]:
             + [f"  {cc} {stage} {m['kind']:7} {move_line(m)}" for cc, stage, m in unjudged])
 
 
+def _transient_lines(countries: Dict[str, Country]) -> List[str]:
+    lines = [line for c in countries.values() if c["transient"] for line in c["transient"]["lines"]]
+    return ["\nTHE TRANSIENT (the cold start's in-between values, scripts/identity_what_if_transient.py):"] + lines if lines else []
+
+
 def render(countries, rows, examples=3):
     head = ["cc", "stage", "lost", "chgd", "gain"] + [SHORT[b] for b in BUCKETS] + ["takes row"]
     table = [head]
@@ -267,7 +303,7 @@ def render(countries, rows, examples=3):
     out = ["  ".join(r[i].ljust(widths[i]) for i in range(len(widths))) + "  " + r[-1] for r in table]
     out.append("")
     out.append("buckets: " + ", ".join(f"{SHORT[b]}={b}" for b in BUCKETS))
-    return "\n".join(out + _example_lines(countries, examples) + _unjudged_lines(countries))
+    return "\n".join(out + _example_lines(countries, examples) + _unjudged_lines(countries) + _transient_lines(countries))
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -282,6 +318,7 @@ def _arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     p.add_argument("--run-url", default="")
     p.add_argument("--json", action="store_true")
     p.add_argument("--examples", type=int, default=3)
+    p.add_argument("--transient-out", help="write each country's transient numbers (JSON) to this file")
     p.add_argument("--moved-out", help="write the countries whose takes moved (comma-separated) to this file")
     p.add_argument("--kind", choices=KINDS, default="full", help="the kind of measure the takes come from (THE KIND)")
     return p.parse_args(argv)
@@ -313,6 +350,9 @@ def main(argv=None):
     ok, reasons = landable(countries)
     if a.moved_out:
         files.write_text(a.moved_out, ",".join(moved(countries)) + "\n")
+    if a.transient_out:
+        files.write_text(a.transient_out, json.dumps({cc: {k: v for k, v in c["transient"].items() if k != "lines"}
+                                                      for cc, c in countries.items() if c["transient"]}, ensure_ascii=False) + "\n")
     if a.json:
         print(json.dumps({"measure": a.kind, "run": a.run_url, "landable": ok, "reasons": reasons,
                           "countries": {cc: dict(c, row=conclusions.get(cc)) for cc, c in countries.items()}},

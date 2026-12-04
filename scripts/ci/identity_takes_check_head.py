@@ -46,7 +46,7 @@ class Head:
         if self.s.takes_moves:
             if store.reused(self.asset("final"), self.ctx.path("head", "ratchet-takes.tsv"), "the head final takes"):
                 self.final_reused = True
-                store.final_gaps("head", self.ctx.head)
+                store.final_companions("head", self.ctx.head)
                 self.ctx.say(f"{self.ctx.label}: head final takes reused")
             decisions = self.asset("decisions")
             if store.reused(decisions, self.ctx.path("head", f"decisions-{self.ctx.cc}.jsonl"), "the head resolve"):
@@ -169,7 +169,7 @@ class Head:
             self.ctx.restart()
             if self.s.store.awaited(self.base.final_asset(), self.ctx.path("base", "ratchet-takes.tsv"), "the base final takes"):
                 self.ctx.timing("base-final", self.s.store.how)
-                self.s.store.final_gaps("base", self.s.base)
+                self.s.store.final_companions("base", self.s.base)
             else:
                 self.base.final_start()  # beside the base's resolve below
         else:

@@ -1,6 +1,6 @@
 package tools
 
-import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbDocuments, TmdbKind}
 import models.Country
 import org.bson.{BsonArray, BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonString, BsonValue}
 import org.bson.json.{JsonMode, JsonWriterSettings}
@@ -144,9 +144,10 @@ object UnmatchedClusters {
    *  artefact, else a refit's proposal — `scripts.IdentityRefit`). */
   def replay(capture: Capture, decisions: Seq[ResolverDecision] = Nil, families: FamilyAnswers => FamilyAnswers = identity,
              posters: PosterAnswers => PosterAnswers = identity, normalizer: Option[TitleNormalizer] = None,
-             calibration: IdentityCalibration = IdentityCalibration.resolver): Outcome = {
-    val docs = new InMemoryTmdbDocuments
-    docs.put(TmdbKind.Family, capture.families.toSeq)
+             calibration: IdentityCalibration = IdentityCalibration.resolver,
+             /** The family answers the stage reads: the capture's all (default), or as they arrive (a cold start). */
+             documents: Option[TmdbDocuments] = None): Outcome = {
+    val docs = documents.getOrElse { val all = new InMemoryTmdbDocuments; all.put(TmdbKind.Family, capture.families.toSeq); all }
     val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
     val lookups = new Replay(capture)
     agree(if (decisions.isEmpty) capture.decisions else decisions, capture.listings, lookups,

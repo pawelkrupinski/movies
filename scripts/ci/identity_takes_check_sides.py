@@ -58,7 +58,7 @@ class Base:
         if self.s.store.reused(self.final_asset(), self.ctx.path("base", "ratchet-takes.tsv"), "the base final takes"):
             self.ctx.say(f"{self.ctx.label}: base final takes reused")
             self.ctx.timing("base-final", "reused")
-            self.s.store.final_gaps("base", self.s.base)
+            self.s.store.final_companions("base", self.s.base)
         else:
             self.final_start()
 

@@ -116,7 +116,7 @@ class Results:
             text = f.read()
         record = {"key": name, "head": s.commit, "base": s.base, "recording": s.recording or "pinned",
                   "countries": s.countries, "verdict": verdict, "run": run, "stored_at": int(self.c.now()),
-                  "moved": read_stripped(moved), "table": text}
+                  "moved": read_stripped(moved), "table": text, "transient": self.transient(run)}
         path = os.path.join(self.c.scratch_dir(), name)
         with open(path, "w") as f:
             json.dump(record, f)
@@ -124,6 +124,13 @@ class Results:
             say(f"cache: stored as {name} on release {self.release}")
         else:
             say(f"cache: could not store {name} on release {self.release} (the next request measures again)")
+
+    def transient(self, run: str) -> Any:
+        """The run's transient numbers per country (identity_measure.py --transient-out), {} when it wrote none."""
+        try:
+            return json.loads(read_stripped(self.c.measured(run, "transient")) or "{}")
+        except ValueError:
+            return {}
 
     def leave_key(self, run: str, mode: str) -> None:
         """A --no-wait dispatch's key beside its run: its --run stores the verdict under this request's key."""

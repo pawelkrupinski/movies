@@ -85,6 +85,12 @@ class MeasureTest(unittest.TestCase):
             if lines is not None:
                 self.write(f"{root}/{side}/ratchet-takes.tsv", RATCHET_HEADER + "".join(lines))
 
+    def transient(self, cc, side, none, unsteady=()):
+        """A side's ratchet-transient.tsv (UnmatchedClustersRatchet --transient): its served-none series and unsteady listings."""
+        rows = [f"none\t{cc}\t{i + 1}\t{n}\t" for i, n in enumerate(none)]
+        rows += [f"unsteady\t{cc}\t{key}\t{films}\tline" for key, films in unsteady]
+        self.write(f"dl/identity-takes-{cc}/{side}/ratchet-transient.tsv", "kind\tcountry\tkey\tvalue\ttakes\n" + "".join(r + "\n" for r in rows))
+
     def run_measure(self, *extra):
         out = io.StringIO()
         with redirect_stdout(out):
@@ -93,6 +99,56 @@ class MeasureTest(unittest.TestCase):
 
     def final_none(self):
         return [ratchet("pl", "Muza", "Stable", "tmdb:11")]
+
+    def quiet_artifact(self):
+        self.artifact("pl", BASE[:1], BASE[:1], self.final_none(), self.final_none())
+
+    def test_a_listing_the_head_newly_serves_more_than_one_value_is_not_landable_and_the_numbers_are_written(self):
+        self.quiet_artifact()
+        self.transient("pl", "base", [5, 0], [("Old", "none -> tmdb:2 -> tmdb:3")])
+        self.transient("pl", "head", [5, 0], [("Old", "none -> tmdb:2 -> tmdb:3"), ("Fresh", "none -> tmdb:7 -> tmdb:8")])
+        numbers = os.path.join(self.dir, "transient.json")
+        code, out = self.run_measure("--countries", "pl", "--transient-out", numbers)
+        self.assertEqual(1, code, out)
+        self.assertIn("THE TRANSIENT", out)
+        self.assertIn("TRANSIENT FAILED pl: 1 listing(s)", out)
+        self.assertIn("pl transient: 1 listing(s) the head newly serves more than one value", out)
+        with open(numbers) as f:
+            written = json.load(f)["pl"]
+        self.assertEqual({"base": 1, "head": 2}, written["measures"]["unsteady"])
+        self.assertEqual({"Fresh": "none -> tmdb:7 -> tmdb:8"}, written["new"])
+        self.assertNotIn("lines", written)
+
+    def test_base_equal_to_head_has_no_new_unsteady_listing_and_is_landable(self):
+        self.quiet_artifact()
+        for side in ("base", "head"):
+            self.transient("pl", side, [5, 2, 0], [("Old", "none -> tmdb:2 -> tmdb:3")])
+        code, out = self.run_measure("--countries", "pl", "--json")
+        transient = json.loads(out)["countries"]["pl"]["transient"]
+        self.assertEqual(0, code, out)
+        self.assertEqual({}, transient["new"])
+        self.assertFalse(transient["failed"])
+
+    def test_served_none_growth_is_flagged_in_the_table_but_never_blocks(self):
+        self.quiet_artifact()
+        self.transient("pl", "base", [100, 40, 0])
+        self.transient("pl", "head", [200, 90, 0])
+        code, out = self.run_measure("--countries", "pl")
+        self.assertEqual(0, code, out)
+        self.assertIn("TRANSIENT FLAG pl: served-none peak 200 > base 100", out)
+
+    def test_a_base_that_predates_the_cold_start_is_not_judged(self):
+        self.quiet_artifact()
+        self.transient("pl", "head", [5, 0], [("Fresh", "none -> tmdb:7 -> tmdb:8")])
+        code, out = self.run_measure("--countries", "pl")
+        self.assertEqual(0, code, out)
+        self.assertIn("the base predates the cold start -- not judged; the head's unsteady listings: 1", out)
+
+    def test_a_row_that_wrote_no_transient_says_nothing_of_it(self):
+        self.quiet_artifact()
+        code, out = self.run_measure("--countries", "pl")
+        self.assertEqual(0, code, out)
+        self.assertNotIn("THE TRANSIENT", out)
 
     def test_every_move_lands_in_its_judgements_bucket(self):
         self.artifact("pl", BASE, HEAD, self.final_none(), self.final_none())

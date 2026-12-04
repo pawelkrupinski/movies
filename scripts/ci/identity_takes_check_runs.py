@@ -24,6 +24,9 @@ RESOLVE_TOOL = "worker/src/it/scala/IdentityResolveDump.scala"
 RATCHET_TOOL = "worker/src/test/scala/scripts/UnmatchedClustersRatchet.scala"
 # One line, no quote inside: IntegrationToolCommandLinesSpec parses every runMain the scripts type against the tool's own
 RESOLVE = "worker/IntegrationTest/runMain integration.IdentityResolveDump --out {out} --full {cc} --corpus-dir {corpus} --fixtures {fixtures}"
+# the cold start's in-between values, written beside the takes by a ratchet that has the `--transient` flag (a base from
+# before it writes none: its side is "not judged", identity_measure.py)
+TRANSIENT = "ratchet-transient.tsv"
 SHOWN = re.compile(r"\[full-|error|Total time")
 
 
@@ -65,14 +68,15 @@ def show(ctx: Context, log: str, pattern: "re.Pattern[str]") -> None:
 def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callable[[str], None]) -> bool:
     """The final takes replayed in <checkout>, copied to <out_file> (its capture gaps beside it): whether they were."""
     target = os.path.join(checkout, "target/identity-unmatched")
-    for name in ("ratchet-takes.tsv", "capture-gaps.tsv"):
+    for name in ("ratchet-takes.tsv", "capture-gaps.tsv", TRANSIENT):
         remove(os.path.join(target, name))
     os.makedirs(os.path.dirname(out_file), exist_ok=True)
     tool = os.path.join(checkout, RATCHET_TOOL)
     heap = ctx.setting("TAKES_RATCHET_HEAP", "3g")
     log = out_file + ".log"
     if os.path.isfile(tool):
-        scope = (f" --countries {ctx.cc}" if '"countries"' in ctx_module.read(tool) else "") + traced(tool, trace)
+        source = ctx_module.read(tool)
+        scope = (f" --countries {ctx.cc}" if '"countries"' in source else "") + (" --transient" if '"transient"' in source else "") + traced(tool, trace)
         # unforked, whatever the base's build says: a forked tool in worker/ misses the repo-relative judgements (run 195)
         status = ctx.runner.run(tool_process.Command(
             ["sbt", f"-J-Xmx{heap}", "set worker / Test / run / fork := false", "set worker / Test / runMain / fork := false",
@@ -84,7 +88,8 @@ def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callabl
     else:
         ctx.runner.run(tool_process.Command(["sbt", f"-J-Xmx{heap}", "worker/Test/testOnly services.identity.UnmatchedClustersRatchetSpec"],
                                             ctx.with_env({"KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN": "1"}), log=log, cwd=checkout))
-    copy(os.path.join(target, "capture-gaps.tsv"), os.path.join(os.path.dirname(out_file), "capture-gaps.tsv"))
+    for name in ("capture-gaps.tsv", TRANSIENT):
+        copy(os.path.join(target, name), os.path.join(os.path.dirname(out_file), name))
     return copy(os.path.join(target, "ratchet-takes.tsv"), out_file)
 
 
