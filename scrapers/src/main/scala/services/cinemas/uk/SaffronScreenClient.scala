@@ -28,14 +28,17 @@ class SaffronScreenClient(
   @scala.annotation.tailrec
   private def collection(kind: String, fields: String, number: Int = 1, found: Seq[JsValue] = Nil): Seq[JsValue] = {
     val items = SaffronScreenParser.items(page(s"/wp-json/wp/v2/$kind?per_page=${SaffronScreenClient.PageSize}&page=$number&_fields=$fields"))
-    if (items.size < SaffronScreenClient.PageSize || number >= SaffronScreenClient.MaxPages) found ++ items
+    if (SaffronScreenClient.isLast(items.size, number)) found ++ items
     else collection(kind, fields, number + 1, found ++ items)
   }
 }
 
 object SaffronScreenClient {
-  val PageSize = 100
-  val MaxPages = 20
+  val PageSize        = 100
+  val MaxPages        = 20
   val ScreeningFields = "film_id,time,booking_url"
   val FilmFields      = "film_id,title,link,certificate,director,cast,image,description,details,trailer_id"
+
+  /** Whether a page of `size` items, the `number`th, ends its collection: a short page, or the bound. */
+  def isLast(size: Int, number: Int): Boolean = size < PageSize || number >= MaxPages
 }

@@ -73,4 +73,11 @@ class SaffronScreenClientSpec extends AnyFlatSpec with Matchers with OptionValue
     val shell = new FakeHttpFetch("saffron") { override def get(url: String): String = "[]" }
     an[IllegalArgumentException] should be thrownBy new SaffronScreenClient(shell, origin, UkRoster("SaffronScreen"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
   }
+
+  it should "stop a collection at a short page or at the page bound, never before" in {
+    import services.cinemas.uk.SaffronScreenClient.{isLast, MaxPages, PageSize}
+    isLast(PageSize, 1) shouldBe false
+    isLast(PageSize - 1, 1) shouldBe true
+    isLast(PageSize, MaxPages) shouldBe true
+  }
 }
