@@ -79,7 +79,7 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
       val films   = records.titledFilms(showing)
       records.hold(films)
       films.foreach(film => reads(Dependency.Asked(Question.Poster(PosterQuestion.Film(film)))) = 0L)
-      hashes.distances(hasTmdb = true, records.tmdbRecord)(digested.id, digested.digest, showing, showing, Some(model), asked, (_, _, _) => films)
+      hashes.distances(hasTmdb = true, _ => records.tmdbRecord)(showing, Some(model), asked, films)
         .map(found => PosterEvidence.veto(Some(model), found)) match {
         case Answer.Known(None) if pending => Answer.Unknown
         case read                          => read
