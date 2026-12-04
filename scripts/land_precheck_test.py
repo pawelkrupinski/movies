@@ -24,6 +24,8 @@ case "$1" in
     --coupling-plan|--quality-plan) grep -q '\.scala$' && echo selected; exit 0 ;;
 esac
 echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUSH_NO_REUSE:-} ratchets=${PREPUSH_RATCHETS_ONLY:-} class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
+[ -z "${GATES_FAIL:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || { echo "py quality: a new function past cognitive 10" >&2; exit 1; }
+[ -z "${GATES_SLOW:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || sleep 30
 [ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
@@ -44,7 +46,7 @@ FETCH_GITOPS = r'''#!/usr/bin/env bash
 echo "fetch-gitops dest=${KINOWO_GITOPS_DEST:-}" >> "$STUB_LOG"
 [ -z "${GITOPS_FAIL:-}" ] || { echo "could not reach github.com" >&2; exit 1; }
 '''
-STEP = r"^precheck (rebase|rules|ratchets|lints) PASS \([0-9]+ s\)$"
+STEP = r"^precheck (rebase|rules|gates|ratchets|lints) PASS \([0-9]+ s\)$"
 
 
 class LandPrecheckTest(cli_harness.ToolCase):
@@ -90,20 +92,20 @@ class LandPrecheckTest(cli_harness.ToolCase):
     def test_a_clean_change_passes_every_step_named_and_timed(self) -> None:
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual(4, self.count(STEP))
+        self.assertEqual(5, self.count(STEP))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK PASS \([0-9]+ s\)$")
 
     def test_the_hook_runs_once_alone_on_the_rule_checks_never_reusing_a_pass(self) -> None:
         self.precheck()
         hooks = self.log_lines("hook")
-        self.assertEqual(2, len(hooks), self.logged())
+        self.assertEqual(3, len(hooks), self.logged())
         self.assertRegex(hooks[0], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=allowlists driftguards newchecks "
                                    r"judgements shellcheck actionlint asked=driftguards actionlint reuse=1 ratchets=")
         self.assertNotRegex(self.logged(), "trailers|redgate")
 
     def test_the_sbt_ratchets_run_alone_as_a_landing_checks_jvm_when_production_scala_changed(self) -> None:
         self.precheck()
-        self.assertRegex(self.log_lines("hook")[1], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=sbt asked= reuse=1 "
+        self.assertRegex(self.log_lines("hook")[2], r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=sbt asked= reuse=1 "
                                                     r"ratchets=1 class=check")
         self.assertEqual(1, self.count(r"^precheck ratchets PASS"))
 
@@ -126,7 +128,38 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.commit_tree(self.checkout, "notes only")
         done = self.precheck()
         self.assertEqual(1, self.count(r"^precheck ratchets SKIP \([0-9]+ s\)$"), done.output)
-        self.assertEqual(1, len(self.log_lines("hook")))
+        self.assertEqual(2, len(self.log_lines("hook")), "the rules and the gates, no ratchet hook")
+
+    # the gates: the hook's quality ratchets and generated-file checks, alone, selected by the hook's own path plan
+    def test_the_gates_run_the_hooks_quality_and_generated_file_checks_alone_after_the_rules(self) -> None:
+        self.precheck()
+        gates = self.log_lines("hook")[1]
+        self.assertRegex(gates, r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=pyquality jsquality mobilequality configquality "
+                                r"nosync shellgate catalogue dashboards metricalerts asked= reuse=1 ratchets=")
+        self.assertEqual(1, self.count(r"^precheck gates PASS"))
+
+    def test_a_failing_gate_is_exit_1_with_its_own_line_and_the_other_steps_still_run(self) -> None:
+        done = self.precheck(GATES_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck gates FAIL"))
+        self.assertEqual(1, self.count(r"^    py quality: a new function past cognitive 10$"))
+        self.assertEqual(1, self.count(r"^precheck lints PASS"))
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: gates \([0-9]+ s\)$")
+
+    def test_a_gates_run_past_its_bound_is_unchecked(self) -> None:
+        done = self.precheck(GATES_SLOW="1", PRECHECK_GATES_SECONDS="1")
+        self.assertEqual(2, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck gates UNCHECKED"))
+
+    def test_gates_only_runs_the_gates_and_nothing_else(self) -> None:
+        done = self.precheck("--gates-only")
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(1, len(self.log_lines("hook")), self.logged())
+        self.assertEqual(0, self.count("precheck (rebase|rules|ratchets|lints)"))
+        self.assertEqual(1, self.count(r"^precheck gates PASS"))
+        self.assertEqual([], self.log_lines("sbt-warm"))
+        done = self.precheck("--gates-only", GATES_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
 
     def test_it_asks_for_the_two_cheap_checks_that_run_after_landing(self) -> None:
         # the owner, 2026-12-03: the drift guards and actionlint left the landing check for Main's rows; at seconds a
@@ -166,6 +199,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual([], self.log_lines("sbt-warm"))
         self.assertEqual(1, self.count(r"^precheck lints SKIP \(0 s\): refused already by rules$"))
         self.assertEqual(1, self.count(r"^precheck ratchets SKIP \(0 s\): refused already by rules$"))
+        self.assertEqual(1, self.count(r"^precheck gates SKIP \(0 s\): refused already by rules$"))
         self.assertEqual([], self.log_lines("fetch-gitops"))
 
     def test_a_failing_lint_is_exit_1(self) -> None:
@@ -324,7 +358,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:

@@ -16,7 +16,10 @@ that applies and is absent; exit 0 only when none is:
      whose title says testUnit, or a --unit-log FILE (the log of `scripts/sbt-warm testUnit`) written after the head
      commit that ends `Passed: Total N, Failed 0, Errors 0`;
   4. `scripts/ci/commit_rules.py` (allowlists and driftguards) is clean over the range;
-  5. no sbt server runs for the worktree (`scripts/sbt-warm --status`; stop it with `scripts/sbt-warm --stop`).
+  5. the landing check's cheap gates (the pyquality, jsquality, catalogue, nosync ... ratchets and generated-file checks, selected by
+     the changed paths by the pre-push hook's own plan) pass: `scripts/land-precheck --gates-only` over the range (~1 min with a
+     Python change; 2026-12-04: a fifth of `check (rest)` refusals were one of them);
+  6. no sbt server runs for the worktree (`scripts/sbt-warm --status`; stop it with `scripts/sbt-warm --stop`).
 Git, gh, files and processes go through scripts/lib's ports; $KINOWO_GH names the gh binary."""
 from __future__ import annotations
 
@@ -152,6 +155,15 @@ def rules_missing(ev: Evidence) -> List[str]:
     return why
 
 
+def gates_missing(ev: Evidence) -> List[str]:
+    """The precheck's gates step over the lane's range: what it refuses or could not check, with its own lines."""
+    done = ev.run("scripts/land-precheck", "--gates-only", "--base", ev.lane.base, "--head", ev.lane.head)
+    if done.code == 0:
+        return []
+    verdict = "could not be checked" if done.code == 2 else "refuses the range"
+    return [f"the landing check's gates (scripts/land-precheck --gates-only) {verdict}: {(done.stdout or done.stderr).strip()[-600:]}"]
+
+
 def sbt_missing(ev: Evidence) -> List[str]:
     said = ev.run("scripts/sbt-warm", "--status").stdout.splitlines()
     if said and ": no server" in said[0]:
@@ -171,7 +183,7 @@ def lane_in(repo: tool_git.GitRepo, root: str) -> Optional[Lane]:
 
 
 def missing(ev: Evidence, logs: Sequence[str]) -> List[str]:
-    return [*fail_before_missing(ev), *what_if_missing(ev), *unit_missing(ev, logs), *rules_missing(ev), *sbt_missing(ev)]
+    return [*fail_before_missing(ev), *what_if_missing(ev), *unit_missing(ev, logs), *rules_missing(ev), *gates_missing(ev), *sbt_missing(ev)]
 
 
 def parse(argv: Sequence[str]) -> Optional[tuple[str, List[str]]]:

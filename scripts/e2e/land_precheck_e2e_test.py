@@ -11,6 +11,9 @@ black box. The lints run through the real scripts/sbt-warm over the stub sbt (sc
     UNCHECKED, exit 2 (the landing check then judges the change);
   - a row added to a registered allow-list (the ratchet only shrinks): `precheck rules FAIL` with the rule's reason,
     exit 1, the lints SKIPped (sbt never called).
+  - a new tool whose docs/tools.md row was never generated: `precheck gates FAIL` naming the stale catalogue (the hook's
+    own `catalogue` check, selected by the tool's path), exit 1, the lints still run -- the landing check's `check (rest):
+    catalogue` refusal, found before the queue (2026-12-04: a fifth of those refusals were such gates).
 Mutations (scripts/e2e/mutations): a rebase that conflicts read as PASS; a rules refusal (exit 1) read as PASS."""
 import os
 import sys
@@ -57,7 +60,8 @@ class LandPrecheckE2ETest(e2e_world.Scenario):
         self.w.commit(self.tree, "a note")
         head, refs = self.w.git(self.tree, "rev-parse", "HEAD"), self.w.git(self.tree, "for-each-ref")
         done = self.precheck()
-        self.assertRan(done, 0, "precheck rebase PASS", "precheck rules PASS", "precheck lints PASS", "PRECHECK PASS")
+        self.assertRan(done, 0, "precheck rebase PASS", "precheck rules PASS", "precheck gates PASS", "precheck lints PASS",
+                       "PRECHECK PASS")
         self.assertEqual((head, refs), (self.w.git(self.tree, "rev-parse", "HEAD"), self.w.git(self.tree, "for-each-ref")))
         self.assertEqual("", self.w.git(self.tree, "status", "--porcelain"))
         self.assertIn("Test/testOnly", " ".join(c["argv"][-1] for c in self.w.calls("sbt")), "no lint spec was run")
@@ -67,6 +71,13 @@ class LandPrecheckE2ETest(e2e_world.Scenario):
                        "PRECHECK FAIL: lints")
         self.sbt.set_mode("never-ran")
         self.assertRan(self.precheck(), 2, "precheck lints UNCHECKED", "PRECHECK UNCHECKED: lints")
+
+    def test_a_new_tool_missing_from_the_generated_catalogue_is_refused_by_the_gates(self) -> None:
+        self.w.write(self.tree, "scripts/e2e-probe-tool", "#!/bin/sh\n# Purpose: A probe tool the catalogue has no row for\necho probe\n")
+        os.chmod(os.path.join(self.tree, "scripts/e2e-probe-tool"), 0o755)
+        self.w.commit(self.tree, "a tool without its catalogue row")
+        done = self.precheck()
+        self.assertRan(done, 1, "precheck rules PASS", "precheck gates FAIL", "docs/tools.md is stale", "PRECHECK FAIL: gates")
 
     def test_a_row_added_to_an_allow_list_is_refused_by_the_commit_rules(self) -> None:
         self.w.git(self.tree, "sparse-checkout", "add", "/" + ALLOW)

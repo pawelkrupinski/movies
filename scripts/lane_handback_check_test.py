@@ -28,6 +28,7 @@ if [ -e "$PWD/.sbt-up" ]; then echo "this checkout ($PWD): server pid 4242"; els
 '''
 IMPACT = 'import os\nprint("pl,us" if os.path.exists(".impact") else "")\n'
 RULES = 'import os, sys\nif os.path.exists(".rules-bad"):\n    print("driftguards: Gauges: trailer missing", file=sys.stderr)\n    sys.exit(1)\n'
+GATES = 'import os, sys\nif os.path.exists(".gates-bad"):\n    print("precheck gates FAIL (3 s)\\n    py quality: a new function past cognitive 10")\n    sys.exit(1)\nif os.path.exists(".gates-slow"):\n    sys.exit(2)\n'
 ASSET = "what-if-verdict-0123456789abcdef0123456789abcdef.json"
 GOOD_RUNS = '[{"conclusion": "success", "displayTitle": "sbt testUnit"}]'
 
@@ -40,9 +41,10 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         _, self.checkout = self.origin_and_checkout()
         self.sandbox("repo", "scripts/lane_handback_check.py")
         for name, text in (("scripts/ci/identity_impact.py", IMPACT), ("scripts/ci/commit_rules.py", RULES),
-                           ("scripts/sbt-warm", SBT_WARM)):
+                           ("scripts/sbt-warm", SBT_WARM), ("scripts/land-precheck", "#!/usr/bin/env python3\n" + GATES)):
             self.write(f"repo/{name}", text)
         os.chmod(self.path("repo/scripts/sbt-warm"), 0o755)
+        os.chmod(self.path("repo/scripts/land-precheck"), 0o755)
         self.commit_tree(self.checkout, "base")
         self.git(self.checkout, "push", "-q", "origin", "main")
         self.git(self.checkout, "fetch", "-q", "origin")
@@ -122,6 +124,26 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
     def test_commit_rules_that_refuse_the_range_are_missing(self) -> None:
         self.write("repo/.rules-bad", "")
         self.assertMissing(self.check(), "Gauges: trailer missing")
+
+    def test_gates_the_landing_check_would_refuse_are_missing_with_their_own_lines(self) -> None:
+        self.write("repo/.gates-bad", "")
+        done = self.check()
+        self.assertMissing(done, "refuses the range")
+        self.assertIn("py quality: a new function past cognitive 10", done.output)
+
+    def test_gates_that_could_not_run_are_no_evidence(self) -> None:
+        self.write("repo/.gates-slow", "")
+        self.assertMissing(self.check(), "could not be checked")
+
+    def test_the_gates_run_over_the_lanes_own_range(self) -> None:
+        self.write("repo/scripts/land-precheck", "#!/bin/sh\necho \"$@\" > \"$GATES_ARGS\"\n")
+        os.chmod(self.path("repo/scripts/land-precheck"), 0o755)
+        self.env_extra["GATES_ARGS"] = self.path("gates-args")
+        self.assertEqual(0, self.check().code)
+        with open(self.path("gates-args")) as f:
+            words = f.read().split()
+        self.assertEqual(["--gates-only", "--base", "--head"], [words[0], words[1], words[3]])
+        self.assertEqual(self.head, words[4])
 
     def test_a_running_sbt_server_is_missing(self) -> None:
         self.write("repo/.sbt-up", "")

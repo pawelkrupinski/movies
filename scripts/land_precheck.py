@@ -4,9 +4,9 @@
 in seconds instead of after the queue (review 2026-11-06, P1: 68 of 160 rejections in two weeks were lint, commit-rule,
 conflict or old-ref ones, and a rejected change waited a median 233 min instead of 25).
 
-  scripts/land-precheck [--base <ref>] [--head <ref>]
+  scripts/land-precheck [--base <ref>] [--head <ref>] [--gates-only]
 
-Four steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
+Five steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FAIL with the lines that say why:
   rebase  the change replayed onto <base> (default origin/main) with `git replay`, touching no ref and no file; a
           conflict names its files (docs and CLAUDE.md collide most)
   rules   the pre-push hook's own commit-rule and linter checks over <base>..<head>, alone (PREPUSH_ONLY): allowlists,
@@ -15,6 +15,12 @@ Four steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
           drift guards and actionlint left the landing check for Main on 2026-12-03 and are asked for here by name
           (PREPUSH_AFTER_LANDING): seconds a change;
           the stranded-trailer rule runs too. Not the red gate: a red main makes a change WAIT, not fail.
+  gates   the hook's quality ratchets and generated-file checks that need no sbt, selected by the pushed paths by the hook's
+          own plan (GATE_CHECKS: pyquality, jsquality, mobilequality, configquality, nosync, shellgate, catalogue,
+          dashboards, metricalerts), alone (PREPUSH_ONLY): ~1 min with a Python change, seconds otherwise. 2026-12-04: of
+          the 83 `check (rest)` runs that failed in three days and the 129 changes NOT LANDED in a week, a fifth were one of
+          these (pyquality 22 changes, a stale docs/tools.md, nosync, dashboards, jsquality ...), each found only after the
+          queue, 10-40 min later, though the precheck passed; `--gates-only` runs just this step (scripts/lane-handback-check)
   ratchets the sbt ratchets that need no test run, when the paths select them (production Scala): the coupling report,
           the effect sites and the quality report over the classes the kept server holds, and their ratchets
           (scripts/ci/coupling_ratchet.py, quality_ratchet.py, the mixed, naming and design rules) -- the hook's `sbt`
@@ -25,7 +31,7 @@ Four steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
-A rebase or rules FAIL ends the precheck there: the ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
+A rebase or rules FAIL ends the precheck there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt.
 NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
 remotely, so here they were the same tests a second time (148 s here beside 125 s in the check, 80 runs of 153 in
@@ -34,7 +40,7 @@ Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHEC
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import os
@@ -56,6 +62,9 @@ RULE_CHECKS = "allowlists driftguards newchecks judgements shellcheck actionlint
 # the two of them that run after landing, on Main (the owner, 2026-12-03; pre_push_plan.AFTER_LANDING), asked for here:
 # seconds a change, and a commit message Main's commit rules would refuse cannot be mended on main, only answered later
 AFTER_LANDING = "driftguards actionlint"
+# the landing check's `check (rest)` jobs that failed on the change's own files and need no sbt run: the hook selects each
+# by the pushed paths, so a change touching none of their files costs nothing
+GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts"
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 DETAIL_LINES = 40
@@ -81,6 +90,7 @@ class Options:
     base: str = "origin/main"
     head: str = "HEAD"
     help: bool = False
+    gates_only: bool = False
 
 
 def parse(argv: Sequence[str]) -> Options:
@@ -91,6 +101,8 @@ def parse(argv: Sequence[str]) -> Options:
             if not rest:
                 raise Died(f"{word} needs a value", 2)
             options = replace(options, **{word[2:]: rest.pop(0)})
+        elif word == "--gates-only":
+            options = replace(options, gates_only=True)
         elif word in ("-h", "--help"):
             return Options(help=True)
         else:
@@ -209,6 +221,15 @@ class Precheck:
         self.report("rules", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
                     "" if code == 0 else text)
 
+    def gates(self, base_sha: str, head_sha: str) -> None:
+        """The hook's quality ratchets and generated-file checks alone: it selects them by the pushed paths."""
+        since = machine.monotonic()
+        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": GATE_CHECKS}
+        code, text = self.logged("gates", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
+                                 self.bound("PRECHECK_GATES_SECONDS", "240"))
+        self.report("gates", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
+                    "" if code == 0 else text)
+
     def plan_of(self, mode: str, names: str, env: Mapping[str, str]) -> str:
         """What the hook's plan mode selects for the changed paths `names`."""
         return self.runner.capture(tool_process.Command(["scripts/hooks/pre-push", mode], env, input=names,
@@ -292,14 +313,19 @@ class Precheck:
         merge_base = self.git.out("merge-base", base_sha, head_sha, quiet=True)
         if merge_base is None:
             raise Died(f"no merge base of {self.options.base} and {self.options.head}")
+        if self.options.gates_only:
+            self.gates(base_sha, head_sha)
+            return self.finish()
         self.rebase(base_sha, head_sha, merge_base.strip())
         self.rules(base_sha, head_sha)
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
+            print(f"precheck gates SKIP (0 s): refused already by{self.failed}")
             print(f"precheck ratchets SKIP (0 s): refused already by{self.failed}")
             print(f"precheck lints SKIP (0 s): refused already by{self.failed}")
             return self.finish()
+        self.gates(base_sha, head_sha)
         self.ratchets(base_sha, head_sha)
         self.lints(base_sha, head_sha)
         return self.finish()
