@@ -282,6 +282,7 @@ scrapers:clients.muranow.MuranowClientSpec	test/resources/fixtures/kino-muranow/
 scrapers:clients.nowe_horyzonty.NoweHoryzontyClientSpec	test/resources/fixtures/nowe-horyzonty/www.kinonh.pl/*
 scrapers:clients.odeon.OdeonClientSpec	test/resources/fixtures/odeon/vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/*
 scrapers:clients.picturehouse.PicturehouseClientSpec	test/resources/fixtures/picturehouse/www.picturehouses.com/api/*
+scrapers:clients.picturehouse.PicturehouseFilmPageSpec	test/resources/fixtures/picturehouse/www.picturehouses.com/*
 scrapers:clients.rialto.RialtoGenreSpec	test/resources/fixtures/rialto-genre-unknown/romeo-i-julia.html test/resources/fixtures/rialto/www.kinorialto.poznan.pl/wydarzenie
 scrapers:clients.savoy.SavoyClientSpec	test/resources/fixtures/savoy-captures/phoenixcinema-whatson-2026-10-13.html test/resources/fixtures/savoy/savoycorby.co.uk/SavoyCorby.dll/WhatsOn test/resources/fixtures/savoy/theritzcinema.co.uk/TheRitzWorkington.dll/WhatsOn test/resources/fixtures/savoy/www.phoenixcinema.co.uk/PhoenixCinemaLondon.dll/WhatsOn
 scrapers:clients.showcase.EverymanCatalogueTitleSpec	test/resources/fixtures/everyman/catalogue-unclosed-anniversary-paren.json
