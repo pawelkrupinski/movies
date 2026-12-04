@@ -1,7 +1,6 @@
 package services.cinemas.uk
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
@@ -19,7 +18,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object JacroFilmPage {
 
-  private val Minutes = """(\d+)\s*min""".r
 
   def parse(html: String): FilmDetail = {
     val page  = Jsoup.parse(html)
@@ -29,7 +27,7 @@ object JacroFilmPage {
       director       = facts.get("Directed by").toSeq.flatMap(ScraperParse.commaItems),
       cast           = facts.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
       genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
-      runtimeMinutes = facts.get("Running time").flatMap(minutes),
+      runtimeMinutes = facts.get("Running time").flatMap(ScraperParse.minutesIn),
       ageRating      = facts.get("Rating").flatMap(AgeRating.normalize),
       trailerUrl     = trailer(page))
   }
@@ -55,5 +53,4 @@ object JacroFilmPage {
       .map(link => if (link.tagName == "iframe") link.attr("src") else link.attr("href")).map(_.trim).filter(_.nonEmpty)
 
 
-  private def minutes(text: String): Option[Int] = Minutes.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 }

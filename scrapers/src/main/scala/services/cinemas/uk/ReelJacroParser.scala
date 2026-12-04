@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -29,7 +29,6 @@ import tools.Whitespace.collapsedSpaces
 object ReelJacroParser {
 
   private val DayClass = """nowshowingslider_(\d{8})""".r
-  private val Minutes  = """(\d+)\s*mins?""".r
   private val Formats  = Map("3D" -> "3D", "Subtitled" -> "Subtitled")
 
   /** The what's-on window's films with their showtimes within the horizon of `today`. */
@@ -111,9 +110,8 @@ object ReelJacroParser {
 
   private def rating(img: Element | Null): Option[String] = Option(img).flatMap(i => AgeRating.normalize(i.attr("alt")))
 
-  private def runtime(element: Element): Option[Int] = minutes(element.text)
+  private def runtime(element: Element): Option[Int] = ScraperParse.minutesIn(element.text)
 
-  private def minutes(text: String): Option[Int] = Minutes.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 
   /** A time button as the day's screening, with the format its label names. */
   private def screening(button: Element, day: LocalDate): Option[Showtime] =

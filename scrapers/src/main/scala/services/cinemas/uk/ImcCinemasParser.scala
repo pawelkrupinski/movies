@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -25,7 +24,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object ImcCinemasParser {
 
-  private val Minutes  = """(\d+)\s*minutes?""".r
   private val Year     = """(\d{4})""".r
   private val Hall     = """f_hallCode-0*(\d+)""".r
   private val Formats  = Map("f_3D" -> "3D", "f_seating-lux" -> "LUXX", "f_screen-galactic" -> "Galactic", "f_kidsclub" -> "Kids Club", "f_soholounge" -> "Soho Lounge")
@@ -44,7 +42,7 @@ object ImcCinemasParser {
       showtimes  = screenings(card, today)
       if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(minutes), releaseYearUpperBound = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
+      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(ScraperParse.minutesIn), releaseYearUpperBound = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img.poster_image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       synopsis  = Option(card.selectFirst("div.film_card_text")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
@@ -77,5 +75,4 @@ object ImcCinemasParser {
       .flatMap(b => Option(b.nextSibling).collect { case text: TextNode => text.text.trim }).filter(_.nonEmpty)
 
 
-  private def minutes(text: String): Option[Int] = Minutes.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 }
