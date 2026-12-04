@@ -51,6 +51,8 @@ object UkFeed {
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** An origin site that is one venue's own (or a small platform) with a client of its own, built by `UkScraperCatalog.ownSiteScraper`. */
   sealed trait OwnSite extends OriginSite
+  /** An own site read from its HTML pages by a client of its own (Saffron Screen, the Castle, SJT, Peckhamplex, the Nickel). */
+  sealed trait HtmlSite extends OwnSite
   /** An own site that sells through TicketSource, which is blocked to us: its pages are the programme and the booking links stay TicketSource's. */
   sealed trait TicketedSite extends OwnSite
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
@@ -60,19 +62,19 @@ object UkFeed {
   /** A Kino Digital venue's page (`kinodigital.co.uk/<town>`), read off the API behind it ([[KinoDigitalClient]]). */
   final case class KinoDigital(origin: String) extends OwnSite
   /** Peckhamplex's own site ([[PeckhamplexClient]]). */
-  final case class Peckhamplex(origin: String) extends OwnSite
+  final case class Peckhamplex(origin: String) extends HtmlSite
   /** The Nickel's own site, Clerkenwell ([[NickelLondonClient]]). */
-  final case class NickelLondon(origin: String) extends OwnSite
+  final case class NickelLondon(origin: String) extends HtmlSite
   /** StamfordArts's own site ([[StamfordArtsClient]]). */
   final case class StamfordArts(origin: String) extends OwnSite
   /** CapitolHorsham's own site ([[CapitolHorshamClient]]). */
   final case class CapitolHorsham(origin: String) extends OwnSite
   /** SaffronScreen's own site ([[SaffronScreenClient]]). */
-  final case class SaffronScreen(origin: String) extends OwnSite
+  final case class SaffronScreen(origin: String) extends HtmlSite
   /** CastleCinema's own site ([[CastleCinemaClient]]). */
-  final case class CastleCinema(origin: String) extends OwnSite
+  final case class CastleCinema(origin: String) extends HtmlSite
   /** SjtScarborough's own site ([[SjtScarboroughClient]]). */
-  final case class SjtScarborough(origin: String) extends OwnSite
+  final case class SjtScarborough(origin: String) extends HtmlSite
   /** A venue on the Diary programme software (Star and Shadow Newcastle, the Cube Bristol): its film view of the programme and each event's page ([[DiaryProgrammeClient]]). */
   final case class DiaryProgramme(origin: String) extends TicketedSite
   /** The Fullarton, Castle Douglas: its home page is the programme ([[FullartonClient]]). */

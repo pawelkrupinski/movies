@@ -90,12 +90,17 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.StamfordArts(origin) => new StamfordArtsClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CapitolHorsham(origin) => new CapitolHorshamClient(http, origin, cinema, () => venueClock.instant)
+    case html: UkFeed.HtmlSite         => htmlSiteScraper(html, cinema)
+    case ticketed: UkFeed.TicketedSite => ticketedSiteScraper(ticketed, cinema)
+  }
+
+  // An own site read from its HTML pages.
+  private def htmlSiteScraper(site: UkFeed.HtmlSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.SaffronScreen(origin) => new SaffronScreenClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CastleCinema(origin) => new CastleCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.SjtScarborough(origin) => new SjtScarboroughClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Peckhamplex(origin)  => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
-    case ticketed: UkFeed.TicketedSite => ticketedSiteScraper(ticketed, cinema)
   }
 
   // An own site of a venue that sells through TicketSource (blocked to us), read off its own pages.
