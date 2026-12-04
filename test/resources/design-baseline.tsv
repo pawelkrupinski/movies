@@ -1120,7 +1120,6 @@ mixed	scripts/js_quality_report.py:ensure_tools	6
 mixed	scripts/js_quality_report.py:report	3
 mixed	scripts/js_quality_report.py:run	6
 mixed	scripts/land_precheck.py:Precheck.rebase	5
-mixed	scripts/land_precheck.py:Precheck.rules	4
 mixed	scripts/land_precheck.py:precheck	3
 mixed	scripts/lib/cli/tool_cli.py:header_usage	7
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4

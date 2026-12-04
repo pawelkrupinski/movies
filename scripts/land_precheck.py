@@ -67,7 +67,6 @@ AFTER_LANDING = "driftguards actionlint"
 GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts"
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
-HOOK_VERDICT = {0: "PASS"}
 BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}
 DETAIL_LINES = 40
 CLUE_LINES = 20
@@ -77,6 +76,11 @@ CLUE_LINE = re.compile(r"^\[info\]   +[^ ]")
 STACK_FRAME = re.compile(r"^\[info\] +at ")
 FAILED_TEST = re.compile(r"\*\*\* FAILED")
 FAILED_SUMMARY = re.compile(r"Failed tests:|\[error\]")
+
+
+def hook_verdict(code: int) -> str:
+    """A hook run's step status: PASS, UNCHECKED when its bound ended it, else FAIL."""
+    return "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL"
 
 
 class Died(Exception):
@@ -178,7 +182,7 @@ class Precheck:
 
     def report(self, step: str, status: str, since: float, detail: str = "") -> None:
         print(f"precheck {step} {status} ({self.seconds(since)} s)")
-        if detail.strip():
+        if detail.strip() and status != "PASS":
             print("".join(f"    {line}\n" for line in detail.splitlines()[-DETAIL_LINES:]), end="")
         if status == "FAIL":
             self.failed += f" {step}"
@@ -220,7 +224,7 @@ class Precheck:
         env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": checks, **extra}
         code, text = self.logged(step, ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
                                  self.bound(bound, BOUNDS[bound]))
-        self.report(step, HOOK_VERDICT.get(code, "UNCHECKED" if code in BOUND_ENDED else "FAIL"), since, "" if code == 0 else text)
+        self.report(step, hook_verdict(code), since, text)
 
     def rules(self, base_sha: str, head_sha: str) -> None:
         """The hook's commit-rule and linter checks, alone."""
