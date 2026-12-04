@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """THE PINNED RECORDING'S SCRAPE CORPUS, for the e2e rows that hold it to the corpus-shape rules (.github/workflows/ci.yml's
-`e2e (recorded-<cc>)` rows) and for a local run that should read what Main reads. Only Poland's and Germany's corpora are
+`e2e (recorded-<cc>)` rows) and for a local run that should read what Main reads. No country's corpus is
 checked in; the pinned recording's (hermetic-<cc>.txt on the convergence-fixtures release, `<run> <recorded at> <tree>`)
 is archived by the pin itself as scrapes-<cc>-<run>.tar.gz on the permanent identity-recordings release
 (convergence_publish_pin.py), so there is nothing to publish here: this tool reads it.

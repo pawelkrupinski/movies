@@ -56,7 +56,7 @@ final case class IdentityCorpusDirectory(value: Path) extends AnyVal
 /** `KINOWO_IDENTITY_CACHE` (default `~/.cache/kinowo-identity`) — the identity tools' cache: the recordings they fetched. */
 final case class IdentityCache(value: Path) extends AnyVal
 final case class NewestCachedRecording(value: Boolean) extends AnyVal
-/** `KINOWO_E2E_FETCH_PINNED` (on by default) — the e2e corpus specs fetch the pinned recording's corpus for a country no checked-in file holds. */
+/** `KINOWO_E2E_FETCH_PINNED` (on by default) — the e2e corpus specs fetch the pinned recording's corpus for a country no named or restored corpus holds. */
 final case class FetchPinnedCorpus(value: Boolean) extends AnyVal
 /** `KINOWO_IDENTITY_GATE=strict` — the identity query-coverage gate fails on any gap. */
 final case class IdentityGateStrict(value: Boolean) extends AnyVal

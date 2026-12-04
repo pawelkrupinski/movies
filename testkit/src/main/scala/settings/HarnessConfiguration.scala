@@ -96,10 +96,10 @@ final class HarnessConfiguration(val env: Env) {
   def identityCache: Option[IdentityCache] =
     text("KINOWO_IDENTITY_CACHE").orElse(text("HOME").map(_ + "/.cache/kinowo-identity")).map(dir => IdentityCache(Path.of(dir)))
   /** `KINOWO_E2E_NEWEST_RECORDING` (`1` or `true`) — the e2e corpus specs fall back to the newest recording in the identity
-   *  cache for a country no corpus directory or checked-in file holds. Off by default: a local run reads what the gate reads. */
+   *  cache for a country no corpus directory holds. Off by default: a local run reads what the gate reads. */
   def newestCachedRecording: NewestCachedRecording = NewestCachedRecording(env.flag("KINOWO_E2E_NEWEST_RECORDING"))
   /** `KINOWO_E2E_FETCH_PINNED` (`0`, `false`, `no` or `off` turn it off) — the e2e corpus specs fetch a country's corpus from the
-   *  PINNED recording (scripts/ci/pinned-corpus.sh) when no corpus directory or checked-in file holds it, so a local run reads
+   *  PINNED recording (scripts/ci/pinned-corpus.sh) when no corpus directory holds it, so a local run reads
    *  what Main's `e2e (recorded)` row reads. On by default; Main's other e2e rows switch it off. */
   def fetchPinnedCorpus: FetchPinnedCorpus =
     FetchPinnedCorpus(!text("KINOWO_E2E_FETCH_PINNED").exists(value => Set("0", "false", "no", "off")(value.toLowerCase(Locale.ROOT))))

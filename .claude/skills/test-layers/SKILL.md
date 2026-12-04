@@ -170,9 +170,7 @@ TMDB_API_KEY="$(secrets get movies TMDB_API_KEY)" \
   sbt convergenceGermany
 ```
 
-The restore overwrites the still-tracked July `cinema-scrapes-{pl,de}.json.gz` /
-`prod-coverage-{pl,de}.json`; `git checkout -- test/resources/fixtures/corpus` before
-committing. Everything else it writes is gitignored. A pair expired from the release
+No scrape corpus is checked in (the hard clusters apart), so everything the restore writes is gitignored. A pair expired from the release
 or its artifact gone: `gh workflow run "Record scrape fixtures" --ref main` (~10 min).
 
 ## A refactor's equivalence phase: `tools.Equivalence`

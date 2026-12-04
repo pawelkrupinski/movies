@@ -67,8 +67,7 @@ test/resources/fixtures/enrichment-*/
 test/resources/fixtures/enrichment-*
 
 # The recorded scrape corpora `scripts/restore-country-corpus.sh` (and every convergence leg)
-# unpacks beside them — 2-60 MB each, from the recorder's artifacts, never committed. The July
-# Polish and German ones still TRACKED are unaffected by these patterns.
+# unpacks beside them — 2-60 MB each, from the recorder's artifacts, never committed.
 test/resources/fixtures/corpus/cinema-scrapes-??.json.gz
 test/resources/fixtures/corpus/cinema-scrapes-??-sample.json.gz
 test/resources/fixtures/corpus/prod-coverage-??.json

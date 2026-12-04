@@ -972,7 +972,7 @@ jobs:
         timeout-minutes: 40 # longest green row 31 min (CiRowTimeoutSpec)
         env:
             # Only the `recorded` row reads the pinned recording (KINOWO_IDENTITY_CORPUS_DIR, set by its fetch step); the
-            # others read what is checked in and would otherwise fetch the pinned corpus of the countries it lacks.
+            # others hold no corpus (none is checked in), so their `recorded:<cc>` tests cancel rather than fetch one.
             KINOWO_E2E_FETCH_PINNED: '0'
         permissions:
             contents: read

@@ -23,7 +23,7 @@ import scala.jdk.CollectionConverters._
  *
  * Corpora read:
  *  - every corpus checked in under `test/resources/fixtures/corpus/` (the hard clusters of all
- *    five countries, the PL and DE convergence corpora, the PL sample);
+ *    five countries; a leg's restored recording lands here too, gitignored);
  *  - `listing-key-collisions-de.json.gz`: the three DE venues' colliding rows, cut verbatim from
  *    recorder run 36153174348's DE corpus (the full corpora are too big to check in);
  *  - `listing-key-collisions-us.json.gz`: Marion Theatre Ocala's "Planet of the Apes" (Schaffner,
@@ -92,6 +92,13 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
       ((cin, cm) => (cin.displayName, cm.filmUrl.getOrElse(""), published(cm)._1))
   ) ++ c.normalizer.toSeq.map(n =>
     "the production slot key" -> ((cin: Cinema, cm: CinemaMovie) => (cin.displayName, ScrapeListing.slotKey(cin, cm.movie.title, n))))
+
+  "The full recorded corpora" should "all be swept when a corpus directory is given" in {
+    // Main's `e2e (recorded)` row runs this spec with the pinned recording's corpora (corpusShapeRecorded); a row with no
+    // directory says so here rather than silently sweeping only the checked-in hard clusters.
+    if (harness.identityCorpusDirectory.isEmpty) cancel("KINOWO_IDENTITY_CORPUS_DIR is unset: the full recorded corpora are not swept")
+    full.map(_.country.map(_.code)).sorted shouldBe Country.all.map(c => Some(c.code)).sorted
+  }
 
   "ListingKey" should "give every distinct listing of a venue its own key, on every recorded corpus" in {
     corpora.map(_.label) should contain allOf ("cinema-scrapes-hard-clusters-pl.json.gz", "listing-key-collisions-de.json.gz")

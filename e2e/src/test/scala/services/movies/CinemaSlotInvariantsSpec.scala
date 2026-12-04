@@ -36,7 +36,7 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
   private val recordedBeforeFix: Map[AllowedListing, String] =
     Map(AllowedListing("Kino Mikro", "Zaproszenie") -> (
       s"director = the whole credits line, 2026-10-03: $RecordedBeforeFix (SystemBiletowy's 'aktorzy' label) — every recording " +
-        "since carries it clean, but the checked-in PL corpus (test/resources/fixtures/corpus, 2026-07-29) still has the old value"),
+        "since carries it clean, but the pinned PL recording may predate the fix and still have the old value"),
     AllowedListing("Phoenix Cinema East Finchley", "Tenzing") ->
       s"cast '2026', a year typed into the cast field, 2026-10-13 (run 38326582997): $RecordedBeforeFix (SavoyClient.Credits reads a bare year as the film's)",
     AllowedListing("Dundee Contemporary Arts (DCA)", "The Everest Dream + Q&A") ->

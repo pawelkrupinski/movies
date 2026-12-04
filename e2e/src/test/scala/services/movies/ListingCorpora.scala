@@ -35,8 +35,8 @@ final class ListingCorpus(val label: String, val country: Country, read: TitleNo
  *    `scrape-fixtures-<cc>` artifact): what every client's parser handed the pipeline, each listing
  *    built into its slot by the production [[CinemaSlotBuilder]]. Read from
  *    `KINOWO_IDENTITY_CORPUS_DIR` when it holds the country's file, else from
- *    `test/resources/fixtures/corpus` — where Poland's and Germany's are checked in, and where a
- *    convergence leg restores its own country's — else the PINNED recording's, fetched (`PinnedCorpus`) unless
+ *    `test/resources/fixtures/corpus` — where a convergence leg restores its own country's (no
+ *    country's is checked in) — else the PINNED recording's, fetched (`PinnedCorpus`) unless
  *    `KINOWO_E2E_FETCH_PINNED` is off. A cached recording is read only on opt-in ([[NewestRecordingFlag]]).
  */
 object ListingCorpora {
@@ -58,22 +58,22 @@ object ListingCorpora {
 
   val NewestRecordingFlag = "KINOWO_E2E_NEWEST_RECORDING"
 
-  /** Where `country`'s recorded corpus is, if anywhere: `KINOWO_IDENTITY_CORPUS_DIR`, else the checked-in corpus -- what
-   *  the gate reads. Only with `newestCached` (`KINOWO_E2E_NEWEST_RECORDING=1`) also the newest recording the identity
-   *  tools fetched into their cache, so a local run can sweep a country that is not checked in (UK, US, ES); the
+  /** Where `country`'s recorded corpus is, if anywhere: `KINOWO_IDENTITY_CORPUS_DIR`, else the corpus directory a leg
+   *  restored into (`restoredIn`; nothing is checked in). Only with `newestCached` (`KINOWO_E2E_NEWEST_RECORDING=1`) also the newest recording the identity
+   *  tools fetched into their cache, so a local run can sweep a country no other source holds; the
    *  origin then names the run, because Main's e2e rows never read such a recording. */
   def recordedPath(country: Country, corpusDirectory: Option[Path], identityCache: Option[Path], newestCached: Boolean,
-                   pinned: => Option[Path] = None): Option[RecordedFile] = {
+                   pinned: => Option[Path] = None, restoredIn: Path = CorpusFixture.CorpusDirectory): Option[RecordedFile] = {
     val file = CorpusFixture.pathFor(country.code).getFileName
     val named = corpusDirectory.map(dir => RecordedFile(dir.resolve(file), "KINOWO_IDENTITY_CORPUS_DIR"))
-    val checkedIn = RecordedFile(CorpusFixture.pathFor(country.code), "checked in")
-    // after the checked-in file, so a country Main reads from the repository is read from there here too; `pinned` runs only then
+    val restored = RecordedFile(CorpusFixture.pathIn(restoredIn, country.code), s"restored in $restoredIn (a convergence leg's own recording)")
+    // after the restored file, so a leg judges its own recording; `pinned` runs only when neither it nor a named directory holds one
     lazy val fetched = pinned.map(dir => RecordedFile(dir.resolve(file), "pinned recording (scripts/ci/pinned-corpus.sh: what Main's e2e (recorded) row reads)"))
     val cached = if (newestCached) identityCache.toSeq.flatMap(cachedCorpora).map { corpus =>
       val run = corpus.getParent.getParent.getParent.getParent.getParent.getFileName
       RecordedFile(corpus.resolve(file), s"newest cached recording, run $run ($NewestRecordingFlag; NOT what the gate reads)")
     } else Nil
-    (named.toSeq ++ Seq(checkedIn)).find(found => Files.exists(found.path))
+    (named.toSeq ++ Seq(restored)).find(found => Files.exists(found.path))
       .orElse(fetched.filter(found => Files.exists(found.path)))
       .orElse(cached.find(found => Files.exists(found.path)))
   }

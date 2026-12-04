@@ -882,8 +882,9 @@ addCommandAlias("corpusShapeUk",      corpusShape("uk"))
 addCommandAlias("corpusShapeSpain",   corpusShape("es"))
 addCommandAlias("corpusShapeUs",      corpusShape("us"))
 // Main's `e2e (recorded)` row: the five countries' corpus-shape tests in one JVM, over the pinned recording's corpora
-// (scripts/ci/pinned-corpus.sh fetch, KINOWO_IDENTITY_CORPUS_DIR) -- no checked-in file holds them.
-addCommandAlias("corpusShapeRecorded", corpusShape("pl", "de", "uk", "us", "es"))
+// (scripts/ci/pinned-corpus.sh fetch, KINOWO_IDENTITY_CORPUS_DIR) -- no checked-in file holds them (none is checked in).
+// The worker's ListingKeyCorpusSpec runs in the same row: it sweeps those corpora too, and only there has them.
+addCommandAlias("corpusShapeRecorded", s"; ${corpusShape("pl", "de", "uk", "us", "es")} ; worker/testOnly services.movies.ListingKeyCorpusSpec")
 addCommandAlias("convergencePolandSample",  "e2e/Test/testOnly services.movies.PolandSampleConvergenceSpec")
 addCommandAlias("convergenceGermanySample", "e2e/Test/testOnly services.movies.GermanySampleConvergenceSpec")
 addCommandAlias("convergenceUkSample",      "e2e/Test/testOnly services.movies.UnitedKingdomSampleConvergenceSpec")

@@ -55,8 +55,8 @@ object CorpusFixture {
    *  and from a CI checkout. */
   def pathFor(countryCode: String): Path = pathIn(CorpusDirectory, countryCode)
 
-  /** The checked-in corpus directory, repo-root-relative. */
-  private val CorpusDirectory: Path = Paths.get("test", "resources", "fixtures", "corpus")
+  /** The corpus directory a leg restores its recording into (nothing in it is checked in but the hard clusters), repo-root-relative. */
+  val CorpusDirectory: Path = Paths.get("test", "resources", "fixtures", "corpus")
 
   /** Where a country's corpus lives under `directory` — [[pathFor]] for the checked-in one; a spec hands a temp directory. */
   def pathIn(directory: Path, countryCode: String): Path =

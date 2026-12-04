@@ -22,8 +22,7 @@ It fails loudly -- never falls back to anything -- when no pair is pinned, the p
 is gone: a run over anything else is not the experiment CI ran. Record a fresh pair with
 `gh workflow run "Record scrape fixtures" --ref main` (~10 min).
 
-The repo still TRACKS a July Polish and German corpus (cinema-scrapes-{pl,de}.json.gz, prod-coverage-{pl,de}.json);
-restoring overwrites them, which `git checkout --` undoes. CI overwrites them the same way on every leg.
+No corpus is checked in (the hard clusters apart): the files are gitignored, restored here as on every CI leg.
 
 Exit: 0 restored, 1 a failure (said on stderr; a failed unpack its own status), 64 usage. FIXTURE_RELEASE_TAG (default
 convergence-fixtures) and RESTORE_ROOT (default this checkout) are overridable for the test,
