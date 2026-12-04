@@ -42,11 +42,12 @@ class ReelClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private def days(films: Seq[CinemaMovie]): Seq[LocalDate] = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
 
-  "a Reel Jacro site" should "read the window, the coming-soon page and the page of each film that may run past the window or is cut short there" in {
+  "a Reel Jacro site" should "read the window, the coming-soon page and the page of each film either lists, once each" in {
     jacroAsked.map(_.stripPrefix("https://reelcinemas.co.uk/burnley/")) shouldBe Seq(
       "whatson/", "comingsoon/",
       "film/3760/avengers-doomsday/", "film/5153/buddy/", "film/3915/rbo-20262027-the-nutcracker/",
-      "film/3758/the-hunger-games-sunrise-on-the-reaping/", "film/3763/the-cat-in-the-hat/")
+      "film/3758/the-hunger-games-sunrise-on-the-reaping/", "film/3763/the-cat-in-the-hat/",
+      "film/3916/rbo-20262027-la-fanciulla-del-west/", "film/3917/rbo-20262027-gtterdmmerung/", "film/5170/andre-rieus-2027-maastricht-concert/")
   }
 
   it should "cover the screenings the window ends before: a film's later dates, and event cinema months ahead" in {
@@ -61,9 +62,14 @@ class ReelClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     days(jacro).head shouldBe today
   }
 
-  it should "not read the page of a coming-soon film whose card lists every screening it has" in {
-    jacroAsked.filter(_.contains("5170")) shouldBe empty
-    jacroAsked.filter(_.contains("3917")) shouldBe empty
+  it should "carry the facts a film's page states: synopsis, director, cast, genre and trailer" in {
+    val buddy = jacro.find(_.movie.title == "Buddy").value
+    buddy.director shouldBe Seq("Casper Kelly")
+    buddy.cast.take(2) shouldBe Seq("Keegan-Michael Key", "Delaney Quinn")
+    buddy.movie.genres shouldBe Seq("Horror")
+    buddy.synopsis.value should startWith("Set inside a children")
+    buddy.trailerUrl.value should include("youtube.com/embed/")
+    jacro.find(_.movie.title.contains("Rieu")).value.movie.genres shouldBe Seq("Concert")
   }
 
   it should "tell each screening once, by its booking link, whichever of the pages it is on" in {

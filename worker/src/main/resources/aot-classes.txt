@@ -9824,6 +9824,8 @@ services.cinemas.uk.IndyShowingsParser
 services.cinemas.uk.IndyShowingsParser$
 services.cinemas.uk.IndyShowingsParser$Slot
 services.cinemas.uk.IndyShowingsParser$Slot$
+services.cinemas.uk.JacroFilmPage
+services.cinemas.uk.JacroFilmPage$
 services.cinemas.uk.NovaCinemaClient
 services.cinemas.uk.NovaCinemaClient$
 services.cinemas.uk.NovaCinemaClient$Slot
@@ -9855,8 +9857,6 @@ services.cinemas.uk.ReelJacroClient
 services.cinemas.uk.ReelJacroParser
 services.cinemas.uk.ReelJacroParser$
 services.cinemas.uk.ReelJacroParser$$anon$1
-services.cinemas.uk.ReelJacroParser$Upcoming
-services.cinemas.uk.ReelJacroParser$Upcoming$
 services.cinemas.uk.SavoyClient
 services.cinemas.uk.SavoyClient$
 services.cinemas.uk.SavoyClient$BoxOffice$

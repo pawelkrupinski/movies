@@ -62,6 +62,7 @@ identity:services.identity.ReaderNamesSpec	-	the test-impact selection's naming 
 repochecks:deploy.LiveSitesWorkflowSpec	build.sbt .github/workflows/live-sites.yml .github/workflows/ci.yml .github/workflows/main.yml .github/gating-checks.tsv
 scrapers:clients.admitone.AdmitOneEventPageSpec	test/resources/fixtures/admitone-events/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
+scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
 scrapers:services.cinemas.FilmwebCinemaIdResolverSpec	-	a parser spec reading its captured fixtures by name, no lint: scrapers' unit tests run it
 scrapers:services.cinemas.NoWallClockInClientsSpec	*
 scrapers:services.cinemas.SharedDetailCacheSpec	scrapers/src/main/scala/services/cinemas/*

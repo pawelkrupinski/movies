@@ -12,9 +12,9 @@ import tools.{HttpFetch, HttpRead}
  *
  *  - `whatson/` (the window) and `comingsoon/` (every film with screenings on sale that is not yet released, three of
  *    its screenings each): two requests;
- *  - the film's own page, which lists every screening it has, for each film of the window (it may run on past it) and
- *    each coming-soon film whose card is full: ~20 more requests a venue. A coming-soon film with fewer than three
- *    screenings has them all on its card.
+ *  - the film's own page, for each film of the window (it may run on past it) and of the coming-soon page: it lists every
+ *    screening the film has and the facts the cards lack (synopsis, director, cast, genre, trailer, [[JacroFilmPage]]):
+ *    ~25 more requests a venue.
  *
  * Never a request per day: no day is asked for alone, the site answers a whole film.
  *
@@ -33,6 +33,6 @@ class ReelJacroClient(
     val window   = ReelJacroParser.whatsOn(page("/whatson/"), base, cinema, today)
     val upcoming = ReelJacroParser.comingSoon(page("/comingsoon/"), base, cinema, today)
     val read     = ReelJacroParser.pagesToRead(window, upcoming).flatMap(film => film.filmUrl.map(url => ReelJacroParser.withFilmPage(film, HttpRead.page(http, url), today)))
-    ReelJacroParser.merge(window ++ read ++ upcoming.map(_.film))
+    ReelJacroParser.merge(read ++ window ++ upcoming)
   }
 }

@@ -28,12 +28,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object ReelJacroParser {
 
-  /** A film of the coming-soon page: the film with the screenings its card lists, and whether the card is full. */
-  final case class Upcoming(film: CinemaMovie, cardFull: Boolean)
-
-  /** How many screenings a coming-soon card lists: a card with that many may be cutting its film's list short. */
-  val CardScreenings = 3
-
   private val DayClass = """nowshowingslider_(\d{8})""".r
   private val Minutes  = """(\d+)\s*mins?""".r
   private val Formats  = Map("3D" -> "3D", "Subtitled" -> "Subtitled")
@@ -57,7 +51,7 @@ object ReelJacroParser {
   }
 
   /** The coming-soon page's films that list screenings. */
-  def comingSoon(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[Upcoming] = {
+  def comingSoon(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
     require(page.selectFirst("div.coming-soon-group") != null, s"no '.coming-soon-group' on the Reel page $base — the template changed")
     for {
@@ -66,21 +60,20 @@ object ReelJacroParser {
       columns    = card.select("div.booking-show-column").asScala.toSeq
       showtimes  = columns.flatMap(listed(_, today))
       if showtimes.nonEmpty
-    } yield Upcoming(
-      CinemaMovie(
+    } yield CinemaMovie(
         movie     = Movie(title = title),
         cinema    = cinema,
         posterUrl = Option(card.selectFirst(".booking-show-img img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
         filmUrl   = filmUrlOf(card),
-        showtimes = showtimes),
-      cardFull = columns.size >= CardScreenings)
+        showtimes = showtimes)
   }
 
-  /** `film` with what its own page says: every screening of the film within the horizon of `today`, its running time and
-   *  its rating (a film's page is the only place a coming-soon film has them). */
+  /** `film` with what its own page says: every screening of the film within the horizon of `today`, and every fact the
+   *  page states ([[JacroFilmPage]]: running time, rating, synopsis, director, cast, genre, trailer) where the listing
+   *  states none. */
   def withFilmPage(film: CinemaMovie, html: String, today: LocalDate): CinemaMovie = {
-    val page  = Jsoup.parse(html, film.filmUrl.getOrElse(""))
-    val facts = page.select("ul.movie-info li").asScala.map(li => li.select("i").text.trim -> li.ownText.trim).toMap
+    val page   = Jsoup.parse(html, film.filmUrl.getOrElse(""))
+    val detail = JacroFilmPage.parse(html)
     val showtimes = for {
       row     <- page.select("div.date-row").asScala.toSeq
       day      <- Option(row.selectFirst("span")).flatMap(label => AdmitOneScheduleParser.dayOf(label.text.replace(",", ""), today)).toSeq if ScrapeHorizon.includes(today)(day)
@@ -88,17 +81,21 @@ object ReelJacroParser {
       showtime <- screening(button, day)
     } yield showtime
     film.copy(
-      movie     = film.movie.copy(runtimeMinutes = film.movie.runtimeMinutes.orElse(facts.get("Running time").flatMap(minutes))),
-      showtimes = showtimes,
-      ageRating = film.ageRating.orElse(facts.get("Rating").flatMap(AgeRating.normalize)))
+      movie      = film.movie.copy(runtimeMinutes = film.movie.runtimeMinutes.orElse(detail.runtimeMinutes), genres = detail.genres),
+      showtimes  = showtimes,
+      ageRating  = film.ageRating.orElse(detail.ageRating),
+      synopsis   = detail.synopsis,
+      director   = detail.director,
+      cast       = detail.cast,
+      trailerUrl = detail.trailerUrl)
   }
 
-  /** The films whose own pages are worth reading: those of the window (a film may run on past it) and those of full
-   *  coming-soon cards; the rest have every screening in hand. One film once, by its page. */
-  def pagesToRead(window: Seq[CinemaMovie], upcoming: Seq[Upcoming]): Seq[CinemaMovie] =
-    (window ++ upcoming.filter(_.cardFull).map(_.film)).filter(_.filmUrl.isDefined).distinctBy(filmId)
+  /** The films whose own pages are read: every one the window and the coming-soon page list, once by its page. The page
+   *  lists every screening a film has, and is the only place the film's facts are. */
+  def pagesToRead(window: Seq[CinemaMovie], upcoming: Seq[CinemaMovie]): Seq[CinemaMovie] =
+    (window ++ upcoming).filter(_.filmUrl.isDefined).distinctBy(filmId)
 
-  /** One film per Reel film id, from the window, the pages read and the coming-soon cards, in that order of say. */
+  /** One film per Reel film id, from the pages read (which hold the film's facts), the window and the coming-soon cards, in that order of say. */
   def merge(films: Seq[CinemaMovie]): Seq[CinemaMovie] = SlotsToMovies.mergeMovies(films, filmId)
 
   private def filmId(film: CinemaMovie): String = film.filmUrl.flatMap(FilmPath.findFirstMatchIn(_).map(_.group(1))).getOrElse(film.movie.title)

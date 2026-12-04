@@ -3,6 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -20,12 +21,23 @@ class WtwCinemasClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteClient(source, origin, venue, clock) {
+) extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
     val id = WtwCinemasParser.cinemaId(page("/whats-on/"))
     WtwCinemasParser.films(HttpRead.postPage(http, s"$base/wp-admin/admin-ajax.php", WtwCinemasClient.fullSchedule(id), "application/x-www-form-urlencoded"), base, cinema, today)
   }
+
+  // ── deferred detail: the film page's director, trailer and whole synopsis, which the schedule's cards lack ──
+
+  /** One group a venue: a film page is the venue's own. */
+  override val detailGroup: String = s"wtw-cinemas|${cinema.displayName}"
+
+  /** `ref` is the listing's `filmUrl`, the film page ([[JacroFilmPage]]). A ref off the venue's own site (the flicks.co.uk link
+   *  a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
+    if (CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
+    else DetailFetchOutcome.page(http, ref).map(JacroFilmPage.parse)
 }
 
 object WtwCinemasClient {
