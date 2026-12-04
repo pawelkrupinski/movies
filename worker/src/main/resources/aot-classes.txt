@@ -9875,6 +9875,8 @@ services.cinemas.uk.SavoyClient$WhatsOn$
 services.cinemas.uk.ScottCinemasClient
 services.cinemas.uk.ScottCinemasParser
 services.cinemas.uk.ScottCinemasParser$
+services.cinemas.uk.ScottFilmPage
+services.cinemas.uk.ScottFilmPage$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1

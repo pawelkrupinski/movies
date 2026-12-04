@@ -8,8 +8,8 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.ScrapeHorizon
-import services.cinemas.uk.{ScottCinemasClient, ScottCinemasParser}
+import services.cinemas.common.{DetailFetchOutcome, FilmDetail, ScrapeHorizon}
+import services.cinemas.uk.{ScottCinemasClient, ScottCinemasParser, ScottFilmPage}
 
 import scala.jdk.CollectionConverters.*
 
@@ -79,5 +79,26 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
 
   it should "refuse a page that is no longer the Scott Cinemas template" in {
     an [IllegalArgumentException] should be thrownBy ScottCinemasParser.films("<html></html>", site, venue, today)
+  }
+
+  it should "name each film's page on the venue's own site, for the detail fetch" in {
+    films.find(_.movie.title == "Hexed").value.filmUrl shouldBe Some(s"$site/film/hexed")
+    films.flatMap(_.filmUrl).foreach(_ should startWith (s"$site/film/"))
+  }
+
+  it should "read the trailer off a film's page (the og:video of a REAL capture of exmouth.scottcinemas.co.uk/film/hexed, 2026-12-04, head only), one request" in {
+    val pageAsked = new ConcurrentLinkedQueue[String]
+    val http      = new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }
+    new ScottCinemasClient(http, site, venue, () => at).fetchDetail(s"$site/film/hexed") match {
+      case DetailFetchOutcome.Fetched(detail) => detail shouldBe FilmDetail(trailerUrl = Some("https://www.youtube.com/embed/mtC4sjABZNw"))
+      case other                              => fail(s"expected the page, got $other")
+    }
+    pageAsked.asScala.toSeq shouldBe Seq(s"$site/film/hexed")
+    ScottFilmPage.parse("<html><body></body></html>") shouldBe FilmDetail()
+  }
+
+  it should "ask for no page off its own site: the flicks.co.uk link a listing kept from the retired source" in {
+    val http = new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = throw new java.io.IOException(s"asked for $url") }
+    new ScottCinemasClient(http, site, venue, () => at).fetchDetail("https://www.flicks.co.uk/movie/verity/") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
   }
 }

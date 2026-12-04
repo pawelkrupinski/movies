@@ -21,6 +21,7 @@ import tools.Whitespace.collapsedSpaces
  * A time link carries its booking path (`/book-now/<film>/<performance>`; a passed performance is marked `expired`, a sold-out one has none), and a tooltip
  * with the screen, the running time and icons for what the performance offers (subtitles, audio description, Dolby Atmos,
  * wheelchair access, no free passes, recliners, autism friendly): the first three are formats the badges keep.
+ * A card's `data-film` slug is its film page's (`/film/<slug>`, [[ScottFilmPage]]), which the listing leaves for the detail fetch.
  * A day is printed without its year: it is the first date from yesterday on that has the weekday and day
  * ([[AdmitOneScheduleParser.dayOf]]).
  */
@@ -34,11 +35,11 @@ object ScottCinemasParser {
     val page   = Jsoup.parse(html, base)
     val panels = page.select("div.schedule_day").asScala.toSeq
     require(panels.nonEmpty && page.select("div.schedule_nav_bar li").last().text.startsWith("All Films"), s"no 'All Films' panel on the Scott Cinemas page $base — the template changed")
-    val cards = panels.last.select("div.film_card").asScala.toSeq.flatMap(card(_, cinema, today))
+    val cards = panels.last.select("div.film_card").asScala.toSeq.flatMap(card(_, base, cinema, today))
     SlotsToMovies.mergeMovies(cards, _.movie.title)
   }
 
-  private def card(card: Element, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
+  private def card(card: Element, base: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] =
     Option(card.selectFirst("h3")).map(_.text.collapsedSpaces).filter(_.nonEmpty).map { title =>
       val links       = card.select("div.daywrap a.time").asScala.toSeq
       val description = Option(card.selectFirst("div.description")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
@@ -47,6 +48,7 @@ object ScottCinemasParser {
         movie     = Movie(title = title, runtimeMinutes = links.flatMap(runtime).headOption),
         cinema    = cinema,
         posterUrl = Option(card.selectFirst("div.image_content[data-src]")).map(_.attr("data-src")).filter(_.nonEmpty),
+        filmUrl   = Some(card.attr("data-film").trim).filter(_.nonEmpty).map(slug => s"${base.stripSuffix("/")}/film/$slug"),
         synopsis  = description.filter(_ => cut.isEmpty),
         showtimes = card.select("div.daywrap").asScala.toSeq.flatMap(day => dayOf(day, today).toSeq.flatMap(d => day.select("a.time").asScala.toSeq.flatMap(screening(_, d)))),
         ageRating = Option(card.selectFirst("img.age_cert[title]")).flatMap(img => AgeRating.normalize(img.attr("title").stripPrefix("Certificate "))),
