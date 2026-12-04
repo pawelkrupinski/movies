@@ -57,9 +57,14 @@ read_as() {
   echo "$(basename "$1") ($(wc -c < "$1" | tr -d ' ') bytes, $(entries "$1" | wc -l | tr -d ' ') entries)" \
     | sed 's/, 0 entries)/, no entries)/'
 }
-if [ -z "$left" ]; then
-  seen=""
+# Every sources file there is, each as it read.
+seen_sources() {
+  local file seen=""
   for file in "$main_list" "$dir"/*; do [ -e "$file" ] && seen="$seen $(read_as "$file");"; done
+  echo "$seen"
+}
+if [ -z "$left" ]; then
+  seen="$(seen_sources)"
   echo "::error::no apt source is left in $main_list or $dir: apt-get update would fetch nothing and every install fail" \
        "\"Unable to locate package\" (the runner image's sources:${seen:- none})" >&2
   exit 1
