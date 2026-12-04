@@ -226,14 +226,15 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 
 ## Design rules
 
-**Pure and simple** (the owner, 2026-12-04: "I don't want to revert any pure functions, just simplify the code"; "so pure and
-simple code is the rule"; "no reverts or mixed logic unless it saves a lot of complexity"; every language, every change): decisions stay pure functions with effects at the edges; no reverting
-a pure function and no new mixed decide-and-IO logic, unless that saves a lot of complexity, and then the commit says what it
-saves (an exception to justify, never a default trade); the code around them is made as simple to reason about as possible. The measure
-is how much a reader must hold to understand the code: concepts, places to look, hops of indirection, hidden state,
-orderings -- not the line count. Neither is traded for the other by default: when they seem to conflict, find the shape that gives both.
-A change that adds layers, passes, indirection or concepts a reader must hold is redesigned. A report says concretely what a
-reader no longer has to hold.
+**Pure and simple** (the owner, 2026-12-04: "testability and ease of reasoning about is still paramount"; "I don't want to
+revert any pure functions, just simplify the code"; "so pure and simple code is the rule"; "no reverts or mixed logic unless
+it saves a lot of complexity"; every language, every change): **testability and ease of reasoning are paramount**, and pure
+AND simple code is how we get there. Decisions stay pure functions with effects at the edges; the code around them is made as
+simple to reason about as possible, measured by what a reader must hold (concepts, places to look, hops of indirection,
+hidden state, orderings), not by line count. Never revert a pure function and never add mixed decide-and-IO logic, unless
+that saves a lot of complexity -- then the commit says what it saves: an exception to justify, never a default trade. When
+the two seem to conflict, find the shape that gives both. A change adding layers, passes, indirection or concepts a reader
+must hold is redesigned. A report says what a reader no longer has to hold.
 
 **Batch reads; parallelise only when measured faster** (the owner, 2026-12-04: "parallel fetch only if it's faster -- measure in
 real-ish conditions ideally"; every language and layer: store, network, files): always one batched read per kind of key,
