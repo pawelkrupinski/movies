@@ -55,13 +55,20 @@ class ImcCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "carry every fact the card offers: runtime, release year, certificate, people, synopsis, poster and trailer" in {
     val buddy = ballymena.find(_.movie.title == "Buddy").value
     buddy.movie.runtimeMinutes shouldBe Some(96)
-    buddy.movie.releaseYear shouldBe Some(2026)
+    buddy.movie.releaseYear shouldBe None
+    buddy.movie.releaseYearUpperBound shouldBe Some(2026)
     buddy.ageRating shouldBe Some("15")
     buddy.director shouldBe Seq("Casper Kelly")
     buddy.cast shouldBe Seq("Cristin Milioti", "Delaney Quinn", "Topher Grace")
     buddy.synopsis.value should startWith ("A brave girl")
     buddy.posterUrl.value should startWith ("https://imc.ie/wp-content/uploads/posters/")
     ballymena.find(_.movie.title == "Avengers Doomsday Galactic").value.trailerUrl.value shouldBe "https://www.youtube.com/embed/irVNGjRFZGk?rel=0"
+  }
+
+  it should "never take a re-release's release date for the film's year (Elf, 2003, is released again in 2026)" in {
+    val elf = ballymena.find(_.movie.title == "Elf - 2003").value
+    elf.movie.releaseYear shouldBe None
+    elf.movie.releaseYearUpperBound shouldBe Some(2026)
   }
 
   it should "carry each screening's hall and format from its classes" in {

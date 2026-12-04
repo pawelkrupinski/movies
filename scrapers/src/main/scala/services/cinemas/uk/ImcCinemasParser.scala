@@ -19,7 +19,7 @@ import tools.Whitespace.collapsedSpaces
  * running time, the director, the writer (the model has no field for one) and the cast, the synopsis and a YouTube trailer. A time's
  * classes name its hall (`f_hallCode-2`) and its format (`f_3D`, `f_seating-lux`, `f_screen-galactic`, `f_kidsclub`,
  * `f_soholounge`). The "Release Date" is the cinema's own: a re-release's is its re-release ("Elf - 2003": 2026-12-05), so its
- * year is that of the booking, as the source offers it.
+ * year is only the latest the film can be from: [[Movie.releaseYearUpperBound]], never `releaseYear`.
  *
  * A day printed without a year is the first date from `today` on that has the weekday ([[AdmitOneScheduleParser.dayOf]]).
  */
@@ -44,7 +44,7 @@ object ImcCinemasParser {
       showtimes  = screenings(card, today)
       if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(minutes), releaseYear = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
+      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(minutes), releaseYearUpperBound = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img.poster_image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       synopsis  = Option(card.selectFirst("div.film_card_text")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
