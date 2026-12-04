@@ -58,6 +58,11 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
         s"incremental ${d.incremental.film} [${d.checkpoint}, seed ${d.seed}; ${again(d.seed)}]").distinct shouldBe empty)
       withClue("flips: ")(open.flips.filterNot { case (_, f) => baselined.exists(_.covers(outcome.country, f)) || struck.exists(_.covers(outcome.country, f)) }
         .map { case (seed, f) => s"${f.line} [seed $seed; ${again(seed.toLong)}]" }.distinct shouldBe empty)
+      // R1, no temporary wrong resolves (the owner, 2026-12-04): while an answer is missing a listing keeps the take it had
+      // or waits with no film. MEASURED, not yet held: main serves a Pending take's provisional film (77 on 2026-12-04,
+      // docs/identity-experiments/2026-12-04-r1-waiting-takes-undecided.md); the assertion comes with the fix
+      if (outcome.findings.wrong.nonEmpty) info(s"R1: ${outcome.findings.wrong.size} temporary wrong take(s): " +
+        outcome.findings.wrong.map { case (seed, w) => s"${w.line} [seed $seed]" }.mkString("; "))
     }
   }
 }

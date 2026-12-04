@@ -782,6 +782,9 @@ object IdentityDrift {
   final case class ModelCluster(members: Int, film: String)
   /** The events that move the listings the model holds — and with them the corpus every family reads ([[CorpusContext]]). */
   val ListingEvents: Set[String] = Set("boot", "scrape", "gone")
+  /** Whether a step (`<n> <event>+<event> (<checkpoint>)`, [[Worker.project]]) moved no listing: what it changed was answers,
+   *  the rules or nothing -- a take it moved, answers alone moved ([[TakeFlips.wrongTakes]]). */
+  def byAnswers(step: String): Boolean = !step.split(' ').lift(1).exists(_.split('+').exists(ListingEvents))
 
   /** Whether a listing's deciding inputs moved since the last projection, answers and rules aside: its model cluster gained
    *  or lost a listing — or, at a step that moved listings, the model took its cluster otherwise: a family reads the corpus
@@ -815,7 +818,7 @@ object IdentityDrift {
 
   /** One seed's sequence: each checkpoint's resolution, named, and the listings whose take flip-flopped on the way. */
   /** Each checkpoint's resolution with the listings its served take leaves Pending ([[TakeOutcome.Pending]]), and the flips. */
-  final case class Replay(checkpoints: Seq[(String, Resolution, Set[ListingKey])], flips: Seq[TakeFlips.Flip],
+  final case class Replay(checkpoints: Seq[(String, Resolution, Set[ListingKey])], flips: TakeFlips,
                           pendingServed: Seq[PendingServed] = Nil, spans: PendingSpans.Summary = PendingSpans.Summary.empty,
                           /** The probed listings' moves, each with its [[Cause]] ([[Worker.probed]]). */
                           causes: Map[(ListingKey, String), String] = Map.empty,
@@ -912,7 +915,7 @@ object IdentityDrift {
       checkpoints += { val r = w.project(checkpoint = s"deploy-$run"); (s"deploy-$run", r, w.lastPending) }
       checkpoints += { val r = rescrape(s"after-deploy-$run"); (s"after-deploy-$run", r, w.lastPending) }
     }
-    Replay(checkpoints.result(), w.flips.flips, w.pendingServed.toSeq, w.pendingSpans.summary, w.causes.toMap, scenario)
+    Replay(checkpoints.result(), w.flips, w.pendingServed.toSeq, w.pendingSpans.summary, w.causes.toMap, scenario)
   }
 
   /** What one replay found, over every seed: each divergence from the whole resolve, and each flip by its seed. */
@@ -922,11 +925,13 @@ object IdentityDrift {
                             /** Each flip's [[Cause]], by its seed and listing. */
                             causes: Map[(Int, ListingKey), String] = Map.empty,
                             /** Each seed's [[Scenario]]. */
-                            scenarios: Seq[(Int, Scenario)] = Nil) {
+                            scenarios: Seq[(Int, Scenario)] = Nil,
+                            /** Each take served against R1, no temporary wrong resolves ([[TakeFlips.wrongTakes]]), by its seed. */
+                            wrong: Seq[(Int, TakeFlips.Wrong)] = Nil) {
     /** The divergences no `allowed` row names, and the flips no `flipsAllowed` row does: what fails the gate. */
     def open(country: String, allowed: Seq[Allowed], flipsAllowed: Seq[FlipAllowed]): Findings =
-      Findings(divergences.filterNot(d => allowed.exists(_.covers(d))), flips.filterNot { case (_, f) => flipsAllowed.exists(_.covers(country, f)) }, pending, spans,
-        causes, scenarios)
+      copy(divergences = divergences.filterNot(d => allowed.exists(_.covers(d))),
+        flips = flips.filterNot { case (_, f) => flipsAllowed.exists(_.covers(country, f)) })
     def isEmpty: Boolean = divergences.isEmpty && flips.isEmpty
   }
 
@@ -941,16 +946,18 @@ object IdentityDrift {
     var tally = PendingTally.Empty
     val spans = Seq.newBuilder[(Int, PendingSpans.Summary)]
     val scenarios = Seq.newBuilder[(Int, Scenario)]
+    val wrong = Seq.newBuilder[(Int, TakeFlips.Wrong)]
     val divergences = seeds.flatMap { seed =>
       val clock  = new MutableClock(recordedAt)
       val replay = sequence(readsAt(clock), listings, seed.toLong, gate, clock, filedDocs, leaveOne)
-      flips ++= replay.flips.map(seed -> _)
+      val flipped = replay.flips.flips
+      flips ++= flipped.map(seed -> _)
       scenarios += seed -> replay.scenario
       // each flip's cause: the seed's sequence again, the flipped listings' moves compared with a whole resolve at each
-      if (classify && replay.flips.nonEmpty) {
+      if (classify && flipped.nonEmpty) {
         val again  = new MutableClock(recordedAt)
-        val probed = sequence(readsAt(again), listings, seed.toLong, gate, again, filedDocs, leaveOne, probe = replay.flips.map(_.key).toSet)
-        replay.flips.foreach(f => causes += (seed, f.key) -> Cause.ofFlip(f, probed.causes))
+        val probed = sequence(readsAt(again), listings, seed.toLong, gate, again, filedDocs, leaveOne, probe = flipped.map(_.key).toSet)
+        flipped.foreach(f => causes += (seed, f.key) -> Cause.ofFlip(f, probed.causes))
       }
       spans += seed -> replay.spans
       // the whole resolve at the sequence's last moment: the same answers' ages, the same year
@@ -959,6 +966,7 @@ object IdentityDrift {
       val reference  = takesOf(whole(wholeReads, listings, wholeClock, WholeLookups.recorded(wholeReads), filedDocs = filedDocs))
       wholeTakes(seed, reference)
       tally = tally + PendingTally.of(replay.pendingServed, reference)
+      wrong ++= replay.flips.wrongTakes(key => reference.get(key).fold(TakeFlips.NoFilm)(_.film), byAnswers).map(seed -> _)
       replay.checkpoints.flatMap { case (name, resolution, pending) =>
         val now = takesOf(resolution)
         listings.map(_.key).flatMap { key =>
@@ -969,7 +977,7 @@ object IdentityDrift {
         }
       }
     }
-    Findings(divergences, flips.result(), tally, spans.result(), causes.result(), scenarios.result())
+    Findings(divergences, flips.result(), tally, spans.result(), causes.result(), scenarios.result(), wrong.result())
   }
 
   /** One drift slice replayed (`test/resources/fixtures/drift-slices/<cc>/<name>/`, cut by `scripts/identity-slice

@@ -102,4 +102,30 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     flips.map(_.reasons) shouldBe Seq(Seq("back to a film it left"))
     flips.head.films shouldBe "tmdb:1 -> tmdb:2 -> tmdb:2 -> tmdb:1"
   }
+
+  // R1, no temporary wrong resolves (the owner, 2026-12-04): a listing waiting on an answer keeps the film it had or takes
+  // none; any other film, provisional or decided, is a take the full data would not make
+  private val byAnswers: String => Boolean = !_.contains("scrape")
+
+  "a take served while an answer was missing" should "be the full data's film, the film before it, or none" in {
+    val takes = replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true), other -> own(1)), Set.empty),
+      ("2 fill", Map(stranger -> provisional(2), other -> provisional(1)), Set(stranger, other)),
+      ("3 answer", Map(stranger -> own(3), other -> own(1)), Set(stranger, other)))
+    takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:1"), byAnswers).map(_.line) shouldBe Seq(
+      "Riverside Theatre Woodbridge | The Stranger: none [1 boot: Pending] -> tmdb:2 [2 fill: OwnMatch: own match] (Pending); the full data takes tmdb:3")
+    replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty), ("2 fill", Map(stranger -> provisional(3)), Set(stranger)),
+      ("3 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
+      .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
+    takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:4"), byAnswers).map(w => (w.key, w.before.map(_.step))).toSet shouldBe
+      Set(stranger -> Some("1 boot"), other -> None)
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
+      ("3 fill", Map(stranger -> provisional(1)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
+      .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe Seq("1 boot")
+  }
+
+  "a take the listings moving took away" should "be the population's, no wrong take" in {
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> own(2)), Set(stranger)),
+      ("3 scrape", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe
+      Seq("1 boot")
+  }
 }

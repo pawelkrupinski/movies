@@ -64,6 +64,24 @@ final class TakeFlips {
       val takes = seen.map(s => Taken(steps(s.step), s.served, s.moved))
       Option.when(Flip.reasons(takes).nonEmpty)(Flip(key, takes))
     }.toSeq.sortBy(_.key)(using ListingKey.ordering)
+
+  /** R1, NO TEMPORARY WRONG RESOLVES (the owner, 2026-12-04; docs/design/resolver-answer-snapshot.md section 7): every
+   *  film a listing was served, provisional or decided, that is not its `finalTake` (the full data's) and that answers
+   *  alone took away -- the step it ended at moved no listing (`byAnswers`), or it never ended: a take made while data
+   *  was missing that the full data does not make. A film the listings moving took away is the population's, not a gap's.
+   *  No film is always allowed (the listing waits; a wait with no film does not end a stretch), and the film served
+   *  before it may stand again: each wrong stretch counts once. Each with the take served just before it. */
+  def wrongTakes(finalTake: ListingKey => String, byAnswers: String => Boolean): Seq[Wrong] =
+    last.iterator.flatMap { case (key, only) =>
+      val takes = changes.getOrElse(key, Vector(only)).map(s => Taken(steps(s.step), s.served, s.moved))
+      val films = takes.map(_.served.film)
+      def endOf(i: Int) = takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
+      takes.indices.iterator.collect {
+        case i if films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
+                  endOf(i).forall(j => byAnswers(takes(j).step)) =>
+          Wrong(key, takes.lift(i - 1), takes(i), finalTake(key))
+      }
+    }.toSeq.sortBy(_.key)(using ListingKey.ordering)
 }
 
 object TakeFlips {
@@ -80,6 +98,12 @@ object TakeFlips {
   /** One take a listing was served from `step` on; `moved` — whether its deciding inputs changed at that step. */
   final case class Taken(step: String, served: Served, moved: Boolean) {
     def line: String = s"${served.film} [$step${if (moved) "" else ", inputs unchanged"}: ${served.path}]"
+  }
+
+  /** A take served against R1 ([[TakeFlips.wrongTakes]]): `take`, after `before`, where the full data takes `finalFilm`. */
+  final case class Wrong(key: ListingKey, before: Option[Taken], take: Taken, finalFilm: String) {
+    def line: String = s"${key.venue} | ${key.rawTitle}: ${before.fold("first take")(_.line)} -> ${take.line}" +
+      s"${if (take.served.pending) " (Pending)" else ""}; the full data takes $finalFilm"
   }
 
   /** A listing whose take flip-flopped: every take it was served, the first included. */
