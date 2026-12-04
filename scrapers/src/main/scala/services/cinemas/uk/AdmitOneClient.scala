@@ -42,8 +42,11 @@ class AdmitOneClient(
    *  the venue's own site (the flicks.co.uk page a listing kept from before that source was retired), has no detail:
    *  an empty one, stamped fetched, not a request that cannot say anything. A page gone for good escapes as a 404. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    if (!layout.eventPages || CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
-    else DetailFetchOutcome.transientToNone(page(ref)).map(AdmitOneEventPage.parse)
+    eventPage(ref).fold(Option(FilmDetail()))(url => DetailFetchOutcome.transientToNone(page(url)).map(AdmitOneEventPage.parse))
+
+  /** The ref as a page this venue can read: one of its own site's, on a layout that has event pages. */
+  private def eventPage(ref: String): Option[String] =
+    Some(ref).filter(_ => layout.eventPages && CinemaScraper.hostsOf(ref) == scrapeHosts)
 
   /** A page of the venue's site, decoded in the layout's charset. */
   private def page(url: String): String = new String(HttpRead.pageBytes(http, url), layout.charset)
