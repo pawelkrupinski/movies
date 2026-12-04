@@ -34,7 +34,7 @@ import python_facts  # noqa: E402
 import rules_table  # noqa: E402
 import scala_names  # noqa: E402
 import splits  # noqa: E402
-from model import DataType, Module, Name  # noqa: E402
+from model import DataType, DispatchHead, Module, Name  # noqa: E402
 
 RULES = rules_table.load(ROOT)
 EXTRA = rules_table.parse("\n".join([
@@ -227,6 +227,101 @@ class MixedTest(unittest.TestCase):
         self.assertEqual(frozenset({"git_repo.Repo.here"}), facts["through_the_adapter"].calls)
 
 
+    def test_branches_dispatching_on_a_pure_decision_are_not_counted_the_rest_are(self) -> None:
+        rows = kinds(design_lint.mixed_rows(py("tools/d.py", DISPATCH), EXTRA))
+        expected = {("mixed", f"tools/d.py:{name}"): 3 for name in ("inline", "fat", "computed", "on_effect", "through_helper", "interleaved")}
+        if python_facts.MATCH is not None:
+            expected[("mixed", "tools/d.py:guarded")] = 3
+        self.assertEqual(expected, rows)  # `thin` and `thin_match`: their dispatch's branches left out, below the limit
+
+    def test_a_dispatch_head_carries_its_branches_arms_and_the_effects_before_it(self) -> None:
+        facts = {f.name: f for f in py("tools/d.py", DISPATCH).functions}
+        head = facts["thin"].dispatch[0]
+        self.assertEqual(("plans.decide", 1, (("effect:process",), ())), (head.call, head.branches, head.arms))
+        self.assertEqual(("effect:process", "plans.decide"), facts["interleaved"].dispatch[1].before)
+        self.assertEqual((), facts["inline"].dispatch)
+
+
+DISPATCH = """import subprocess
+import plans
+
+
+def thin(paths):
+    if not paths:
+        return None
+    verdict = plans.decide(paths)
+    if verdict.run:
+        subprocess.run(paths)
+    else:
+        print(f"skipping {len(paths) * 2}")
+
+
+def inline(paths):
+    if not paths:
+        return None
+    if paths[0] == "-":
+        subprocess.run(paths)
+
+
+def fat(paths):
+    if not paths:
+        return None
+    if plans.decide(paths):
+        subprocess.run(paths)
+        subprocess.run(paths)
+
+
+def computed(paths):
+    if not paths:
+        return None
+    if plans.decide(paths):
+        subprocess.run(paths + ["-v"])
+
+
+def on_effect(paths):
+    if not paths:
+        return None
+    if subprocess.run(paths):
+        subprocess.run(paths)
+
+
+def probe(paths):
+    return subprocess.run(paths)
+
+
+def through_helper(paths):
+    if not paths:
+        return None
+    if probe(paths):
+        subprocess.run(paths)
+
+
+def interleaved(paths):
+    if not paths:
+        return None
+    if plans.decide(paths):
+        subprocess.run(paths)
+    found = subprocess.run(paths)
+    if plans.decide(found):
+        subprocess.run(paths)
+""" + ("" if python_facts.MATCH is None else """
+
+def thin_match(paths):
+    match plans.decide(paths):
+        case "run":
+            subprocess.run(paths)
+        case _:
+            pass
+
+
+def guarded(paths):
+    match plans.decide(paths):
+        case "run" if paths:
+            subprocess.run(paths)
+        case _:
+            pass
+""")
+
 
 CORE = "import subprocess\n\ndef run_git(a):\n    return subprocess.run(a)\n\ndef keep(a):\n    return subprocess.run(a)\n"
 GITREPO = "import subprocess\n\ndef run_git(a):\n    return subprocess.run(a)\n"
@@ -408,7 +503,11 @@ class JsFactsTest(unittest.TestCase):
                                    "    case 1: if (seen) { return 1; } return 0;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n"
                                    "export function onEffect(p: string) {\n  if (fs.existsSync(p) && p) { return 1; }\n  return 0;\n}\n"
                                    "export function onAdapter(xs: string[]) {\n  const seen = fs.existsSync(xs[0]);\n  switch (run(xs)) {\n"
-                                   "    case 1: return seen;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n")}
+                                   "    case 1: return seen;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n"
+                                   "export function fat(p: string) {\n  const seen = fs.existsSync(p);\n  switch (plan(p)) {\n"
+                                   "    case 1: fs.rmSync(p); fs.rmSync(p); return seen;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n"
+                                   "export function computed(p: string) {\n  const seen = fs.existsSync(p);\n  switch (plan(p)) {\n"
+                                   "    case 1: return seen ? 1 : 0;\n    case 2: return 2;\n    default: return 3;\n  }\n}\n")}
         with tempfile.TemporaryDirectory() as root:
             for path, text in sources.items():
                 os.makedirs(os.path.join(root, os.path.dirname(path)), exist_ok=True)
@@ -419,10 +518,11 @@ class JsFactsTest(unittest.TestCase):
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
             m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/tool.ts"]
         facts = {f.name: f for f in m.functions}
-        self.assertEqual(("",), facts["thin"].dispatch)
-        self.assertEqual((None, None, ("src/exec.ts",)), (facts["further"].dispatch, facts["onEffect"].dispatch, facts["onAdapter"].dispatch))
+        self.assertEqual((DispatchHead("local:plan", 2, ((), (), ()), ("effect:files",)),), facts["thin"].dispatch)
+        self.assertEqual(((), (), ("src/exec.ts",)), tuple(tuple(h.call for h in facts[n].dispatch) for n in ("further", "onEffect", "onAdapter")))
         adapters = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\nadapter\tjs\tsrc/exec.ts\tprocess\n")
-        self.assertEqual({("mixed", "src/tool.ts:further"): 4, ("mixed", "src/tool.ts:onEffect"): 3, ("mixed", "src/tool.ts:onAdapter"): 3},
+        self.assertEqual({("mixed", "src/tool.ts:further"): 4, ("mixed", "src/tool.ts:onEffect"): 3, ("mixed", "src/tool.ts:onAdapter"): 3,
+                          ("mixed", "src/tool.ts:fat"): 3, ("mixed", "src/tool.ts:computed"): 4},
                          kinds(design_lint.mixed_rows(m, adapters)))
 
 

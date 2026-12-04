@@ -174,6 +174,40 @@ effect collaborator) and has a cyclomatic complexity of at least the `mixed-cycl
 `test/resources/design-rules.tsv` (3). The rows are frozen and only fall. A new row, or a row whose number rises, fails
 the push unless its commit carries `Design: <why>`.
 
+**A branch that only dispatches on a pure decision's result does not count** (the owner, 2026-12-04). A `match`, `if`
+or `switch` is a DISPATCH HEAD, and its branches leave the count, when both hold:
+
+- its scrutinee is a decided value: a call into a non-adapter (a pure decision) over values, a val bound to one, a
+  member of one, its negation -- or, in Scala, a parameter whose cases take the user's own types apart (the caller
+  decided); and
+- each arm is straight: values and calls over values, at most one of them an effect (a log line is none), no guard, no
+  `else if`, no lambda, no operator outside a log line's interpolation.
+
+Still counted: deciding inline (a condition built from values read in the method itself, `&&` / `||`, a comparison),
+guards, fat arms (two effects, or computation), a decision on an effect's own result (`repo.find(id) match`, `Try { ... }
+match`, a `fold` running IO in its lambda), a head nested in another decision, and a head reached after IO that follows an
+earlier head (IO interleaved between decisions). The head is read from the source (Scala's `quality.ThinDispatch`,
+Python's `python_facts.dispatch_heads`, JS's `facts.js` `dispatchOf`) and its effects from the measure's own facts: in
+Scala the effect sites on its lines, in Python and JS the injected effects, the calls into an adapter module and the calls
+of a function of the same module that has an effect. A row's number is the decisions that count.
+
+The rule only takes counts away, never adds one. Scala's older exemption (2026-12-01) stays as it was: a method whose
+EVERY branching construct is a head on a pure decision -- its arms need only hold no further decision, so two effects or
+a lambda in an arm pass -- counts nothing. A method counts the least of the two rules (`quality.MixedMethods.counted`),
+so the straight-arm test above decides only beside another decision. An example and its counterexample:
+
+```scala
+// not mixed: cyclomatic 4, its 3 dispatch branches left out -- 1
+RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
+  case Plan.Delete(screeningRows, slotRows) => deleteRows(screenings, slots, screeningRows, slotRows)
+  case Plan.Refused(retired, stored)        => logger.warn(s"refusing to retire ${retired.size} of $stored"); none
+  case Plan.Unreadable                      => none
+}
+// mixed (5) beside an inline decision (`if (cutoff.isAfter(now)) ...`, which counts 1): the Delete arm deletes
+// twice -- a fat arm, so the head's 3 branches count too
+  case Plan.Delete(screeningRows, slotRows) => deleteFrom(screenings, screeningRows); deleteFrom(slots, slotRows)
+```
+
 - **Python and JS/TS:** `scripts/design-rules/design_lint.py` writes the `mixed <file>:<function>` rows of
   `test/resources/design-baseline.tsv`. An effect there is an injected one used directly, or a call into the module
   of an `adapter` row.

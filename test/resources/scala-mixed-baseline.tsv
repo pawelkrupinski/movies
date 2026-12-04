@@ -1,8 +1,8 @@
 # THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its cyclomatic
-# complexity (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
+# Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its counted
+# decisions (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
 #   limit  mixed 0: a method without a row performs no effect, or stays under the design rules' `mixed-cyclomatic`
-#   mixed  <path>:<Owner.method>, its cyclomatic complexity: it holds an effect site (`sbt effectSites`,
+#   mixed  <path>:<Owner.method>, its counted decisions: it holds an effect site (`sbt effectSites`,
 #          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
 #   limit  clock-reads 1: a method without a row reads the wall clock on one line at most (CLAUDE.md, "Read once")
 #   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (quality.MixedMethods)
@@ -24,7 +24,6 @@ mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.Lo
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	3
 mixed	identity/src/main/scala/services/identity/FilmIdCounters.scala:KeyedFilmIdCounterStore.allChecked	3
 mixed	identity/src/main/scala/services/identity/IncrementalResolver.scala:IncrementalResolver.restore	5
-mixed	identity/src/main/scala/services/identity/ListingReadiness.scala:ListingReadiness.ofPage	3
 mixed	identity/src/main/scala/services/identity/LiveCorpus.scala:LiveCorpus.Refresh.changed	3
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	3
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
@@ -36,7 +35,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scal
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.tried	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline.decide	9
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.decidedAll	4
-mixed	identity/src/main/scala/services/identity/agreement/AgreementStageComposition.scala:AgreementStageComposition.apply	5
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.takeOfVerdict	9
 mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scala:ClusterCandidates.read	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
@@ -61,7 +59,6 @@ mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:Cat
 mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.publishTmdbOutcome	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
-mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.countRefusal	3
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.record	4
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.attemptFor	3
@@ -89,7 +86,6 @@ mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThrou
 mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	3
 mixed	worker/src/main/scala/services/sharecards/FilmPageUrls.scala:FilmPageUrls.apply	3
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	3
-mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.fetchAndCache	4
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardJanitor.scala:ShareCardJanitor.run	4
 mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQueue.enqueue	4

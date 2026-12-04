@@ -35,7 +35,7 @@ object MethodMeasures {
 
   /** One method: where it is (`owner` its enclosing classes and objects, dotted), and what it measures. */
   final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int,
-                          dispatch: Option[Seq[ThinDispatch.Head]] = None) {
+                          dispatch: ThinDispatch.Dispatch = ThinDispatch.Dispatch.none) {
     def qualifiedName: String = if (owner.isEmpty) name else s"$owner.$name"
     def lines: Int = endLine - startLine + 1
   }

@@ -3,54 +3,95 @@ package quality
 import scala.meta.*
 
 /**
- * THE THIN DISPATCH of the Scala `mixed` measure (CLAUDE.md, "Side effects live at the leaves", rule 3: an orchestrator
- * reads, decides in a pure function and dispatches on the decision). A method is a THIN DISPATCH when every branching
- * construct it holds is a HEAD, and a head is a `match` or an `if`
+ * THE DISPATCH HEADS of the Scala `mixed` measure (CLAUDE.md, "Side effects live at the leaves", item 6: a branch that only
+ * DISPATCHES on a pure decision's result is not counted; the owner, 2026-12-04). A HEAD is a `match` or an `if`
  *  - on a DECIDED value: a call (`Refresh.decide(movie, fetched, now)`) -- its receiver a plain path, never another call --,
  *    a val bound to one, a member of one (`outcome.changed`) or its negation; or, for a `match` only, a parameter whose
  *    cases take the user's own types apart (the decision was the caller's: `case Changed(rating, at) =>`, never
- *    `Some`, `None`, a literal or a guard);
- *  - whose scrutinee holds no branch of its own and whose branches (every case, both arms) hold none either: only
- *    calls and values -- a further decision in a branch, a guard, an `else if`, `&&`, a loop, a `for`, a `catch` is a real
- *    decision, and the method stays `mixed`;
- *  - and which sits in no other head's branch.
- * A call whose effect decides -- `repo.find(id) match`, `repo.find(id).isDefined` (a call on a call) -- is no decided value; and
- * a call is told from an effect by the effect sites on its lines (MixedMethods: a head's call name among the sites'
- * called names is an effect).
+ *    `Some`, `None`, a literal);
+ *  - with no guard, and a scrutinee and arms holding no decision;
+ *  - and which sits in no other decision (a loop, a `try`, another `match` or `if`).
+ * Two rules read the heads (MixedMethods.counted), and a method counts the LEAST either leaves:
+ *  - THE WHOLE THIN DISPATCH (2026-12-01): a method whose every branching construct is a head, none on an effect's result,
+ *    counts nothing;
+ *  - THE STRAIGHT HEAD (the owner, 2026-12-04): a head whose scrutinee is a value (no lambda, no block: `Try { ... }`,
+ *    `found.fold(..)(write => repo.replace(write))` run an effect) and whose every ARM is STRAIGHT -- plain values, calls
+ *    over values (`repo.update(id, Rating.of(rating), at)`) and vals naming one, one after another; a lambda or an operator
+ *    (`at + 1`) is COMPUTATION, a fat arm (an interpolation only formats a log line) -- leaves its own branches out of the
+ *    count, beside any other decision, unless its decided call is itself an effect, an arm holds two effects (a log line is
+ *    none) or IO following an earlier head precedes it (IO interleaved between decisions).
  */
 object ThinDispatch {
 
-  /** One head: the name of the call its scrutinee is (none for a parameter) and the source lines (1-based) holding it. */
-  final case class Head(call: Option[String], from: Int, to: Int)
+  /** One head: the name of the call its scrutinee is (none for a parameter), the source lines (1-based) holding that
+   *  call, each arm's lines, the branches it adds to the cyclomatic complexity (MethodMeasures' count), and whether it is
+   *  STRAIGHT (its scrutinee and every arm values and calls over values, above): only a straight head's branches leave the count. */
+  final case class Head(call: Option[String], from: Int, to: Int, arms: Seq[(Int, Int)], branches: Int, straight: Boolean)
+
+  /** A method's heads, in source order, and whether they are all its branching (`whole`: the 2026-12-01 thin dispatch,
+   *  whose arms need only hold no decision -- kept as it was, the owner's 2026-12-04 rule only takes counts away). */
+  final case class Dispatch(heads: Seq[Head], whole: Boolean) {
+    def ++(other: Dispatch): Dispatch = Dispatch(heads ++ other.heads, whole && other.whole)
+  }
+  object Dispatch { val none: Dispatch = Dispatch(Nil, whole = false) }
 
   /** The user's own types a `match` on a parameter takes apart is none of these. */
   private val Library = Set("Some", "None", "Left", "Right", "Nil", "Success", "Failure", "true", "false", "Try", "Option", "Either")
 
-  /** The heads of a method's body when all its branching is thin dispatch (at least one), else none. */
-  def of(parameters: Set[String], body: Tree): Option[Seq[Head]] = {
+  /** The dispatch heads of a method's body: a `match` or `if` on a decided value, no guard, its scrutinee and arms holding no
+   *  decision; straight or not. */
+  def of(parameters: Set[String], body: Tree): Dispatch = {
     val vals = bound(body)
-    val heads = Seq.newBuilder[Head]
-    def clean(t: Tree): Boolean = t match {
-      case m: Term.Match => matchHead(m)
-      case i: Term.If => ifHead(i)
-      case _ if branching(t) => false
-      case _ => t.children.forall(clean)
+    def lines(t: Tree): (Int, Int) = (t.pos.startLine + 1, t.pos.endLine + 1)
+    def head(t: Tree): Option[Head] = t match {
+      case m: Term.Match =>
+        val cases = m.casesBlock.cases
+        val decision = decided(m.expr, vals, 0).map { case (name, at) => (Option(name), at) }
+          .orElse(Option.when(ownTypes(m, parameters))((None, m.expr)))
+        decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
+          val default = cases.lastOption.exists(_.pat.isInstanceOf[Pat.Wildcard])
+          Head(name, lines(at)._1, lines(at)._2, cases.map(c => lines(c.body)), cases.size - (if (default) 1 else 0),
+            value(at) && cases.forall(c => straight(c.body)))
+        }
+      case i: Term.If =>
+        decided(i.cond, vals, 0).filter(_ => !has(i.cond) && !has(i.thenp) && !has(i.elsep)).map { case (name, at) =>
+          Head(Some(name), lines(at)._1, lines(at)._2, Seq(lines(i.thenp), lines(i.elsep)), 1,
+            value(at) && straight(i.thenp) && straight(i.elsep))
+        }
+      case _ => None
     }
-    def free(t: Tree): Boolean = !has(t)
-    def matchHead(m: Term.Match): Boolean = {
-      val head = decided(m.expr, vals, 0).map(d => Head(Some(d._1), d._2.pos.startLine + 1, d._2.pos.endLine + 1))
-        .orElse(Some(Head(None, m.expr.pos.startLine + 1, m.expr.pos.endLine + 1)).filter(_ => ownTypes(m, parameters)))
-      val ok = head.nonEmpty && free(m.expr) && m.casesBlock.cases.forall(c => c.cond.isEmpty && free(c.body))
-      if (ok) heads += head.get
-      ok
+    def walk(t: Tree): Dispatch = head(t) match {
+      case Some(h) => Dispatch(Seq(h), whole = true)
+      case None if branching(t) => Dispatch(Nil, whole = false)
+      case None => t.children.map(walk).foldLeft(Dispatch(Nil, whole = true))(_ ++ _)
     }
-    def ifHead(i: Term.If): Boolean = {
-      val head = decided(i.cond, vals, 0).map(d => Head(Some(d._1), d._2.pos.startLine + 1, d._2.pos.endLine + 1))
-      val ok = head.nonEmpty && free(i.cond) && free(i.thenp) && free(i.elsep)
-      if (ok) heads += head.get
-      ok
+    val found = walk(body)
+    found.copy(whole = found.whole && found.heads.nonEmpty)
+  }
+
+  /** Whether an arm holds no computation: values, calls over values and vals naming one, one after another (a log line
+   *  beside the one effect: the measure counts the arm's effects). */
+  private def straight(t: Tree): Boolean = t match {
+    case b: Term.Block => b.stats.forall {
+      case v: Defn.Val => v.pats.forall(_.isInstanceOf[Pat.Var]) && value(v.rhs)
+      case stat => value(stat)
     }
-    if (clean(body)) Some(heads.result()).filter(_.nonEmpty) else None
+    case _ => value(t)
+  }
+
+  private def value(t: Tree): Boolean = t match {
+    case _: Lit | _: Term.Name | _: Term.This | _: Term.Placeholder => true
+    case s: Term.Select => value(s.qual)
+    case a: Term.Apply => value(a.fun) && a.argClause.values.forall(value)
+    case a: Term.ApplyType => value(a.fun)
+    case a: Term.Ascribe => value(a.expr)
+    case n: Term.New => n.init.argClauses.flatMap(_.values).forall(value)
+    case a: Term.Assign => value(a.rhs)
+    case t: Term.Tuple => t.args.forall(value)
+    case i: Term.Interpolate => i.args.forall(a => !has(a) && !hasLambda(a)) // a log line's formatting decides nothing
+    case t: Term.Throw => value(t.expr)
+    case r: Term.Return => value(r.expr)
+    case _ => false
   }
 
   /** The single-name vals of a body, by name: what a scrutinee named by one is read through. */
@@ -105,16 +146,18 @@ object ThinDispatch {
     case _ => false
   }
 
-  /** Whether anything decides in `t`, a `match` or an `if` included. */
-  private def has(t: Tree): Boolean = t match {
-    case _: Term.Match | _: Term.If => true
-    case _ => branching(t) || t.children.exists(has)
+  private def hasLambda(t: Tree): Boolean = t match {
+    case _: Term.Function | _: Term.AnonymousFunction => true
+    case _ => t.children.exists(hasLambda)
   }
 
-  /** A node that decides: the constructs MethodMeasures counts, but `match` and `if`, which a head may be. */
+  /** Whether anything decides in `t`. */
+  private def has(t: Tree): Boolean = branching(t) || t.children.exists(has)
+
+  /** A node that decides: every construct MethodMeasures counts. */
   private def branching(t: Tree): Boolean = t match {
-    case _: Term.PartialFunction | _: Term.Try | _: Term.TryWithHandler | _: Term.While | _: Term.Do | _: Term.For |
-         _: Term.ForYield | _: Enumerator.Guard => true
+    case _: Term.Match | _: Term.If | _: Term.PartialFunction | _: Term.Try | _: Term.TryWithHandler | _: Term.While | _: Term.Do |
+         _: Term.For | _: Term.ForYield | _: Enumerator.Guard => true
     case op: Term.ApplyInfix => op.op.value == "&&" || op.op.value == "||"
     case _ => false
   }

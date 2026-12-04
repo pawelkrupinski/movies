@@ -252,62 +252,109 @@ const isReference = (node, parent) => !parent || !(
   || (/Property|MethodDefinition/.test(parent.type) && parent.key === node && !parent.computed)
   || /^Import/.test(parent.type) || /^TS/.test(parent.type));
 
-// THE THIN DISPATCH (CLAUDE.md, "Side effects live at the leaves", rule 3; the Scala measure's quality.ThinDispatch): a
-// named function whose only decisions are `if` / `switch` heads on a DECIDED value -- a call that is no effect itself (its
-// root a measured local module's binding, or a local name), a const bound to one, a member of one, its negation -- with no
-// decision in the test or any branch. The modules its heads' calls go through ('' for a local name): the adapter
-// check is the lint's (an adapter's call is an effect). null when anything else decides, or nothing does.
+// THE DISPATCH HEADS (CLAUDE.md, "Side effects live at the leaves", item 6; the Scala measure's quality.ThinDispatch, the
+// owner's rule of 2026-12-04): the top-level `if` / `switch` statements of a named function that dispatch on a DECIDED value
+// -- a call over values that is no effect itself (its root a measured local module's binding, or a local name), a const
+// bound to one, a member of one, its negation -- with no `else if` and every arm STRAIGHT: values and calls over values, a
+// const naming one, one after another (a template literal only formats). Each head carries the call's module (`local:<name>`
+// for a function of its own module: the lint asks whether that one has an effect), the branches it adds, each arm's effect candidates and those since the previous head (`effect:<kind>`, or a
+// measured module a call goes through): the lint tells an adapter's and drops the head's branches from the count.
+function plainValue(e) {
+  if (!e) return true;
+  switch (e.type) {
+    case 'Literal': case 'Identifier': case 'ThisExpression': return true;
+    case 'TemplateLiteral': return !e.expressions.some((x) => containsDecision(x) || containsFunction(x));
+    case 'MemberExpression': return plainValue(e.object) && (!e.computed || plainValue(e.property));
+    case 'CallExpression': case 'NewExpression': return plainValue(e.callee) && e.arguments.every(plainValue);
+    case 'AwaitExpression': case 'SpreadElement': return plainValue(e.argument);
+    case 'TSAsExpression': case 'TSNonNullExpression': return plainValue(e.expression);
+    case 'ArrayExpression': return e.elements.every(plainValue);
+    case 'ObjectExpression': return e.properties.every((p) => (p.type === 'Property' ? !p.computed && plainValue(p.value) : plainValue(p)));
+    default: return false;
+  }
+}
+
+const containsFunction = (node) => isFunction(node) || children(node).some(containsFunction);
+
 function containsDecision(node) {
   return decisionsAt(node) > 0 || node.type === 'IfStatement' || node.type === 'SwitchStatement' || children(node).some(containsDecision);
 }
 
-function dispatchOf(fn, parentOfFn, bindings) {
+function straight(statement) {
+  if (!statement) return true;
+  switch (statement.type) {
+    case 'BlockStatement': return statement.body.every(straight);
+    case 'ExpressionStatement': return plainValue(statement.expression);
+    case 'ReturnStatement': case 'ThrowStatement': return plainValue(statement.argument);
+    case 'BreakStatement': case 'EmptyStatement': return true;
+    case 'VariableDeclaration': return statement.declarations.every((d) => d.id.type === 'Identifier' && plainValue(d.init));
+    default: return false;
+  }
+}
+
+function dispatchOf(fn, bindings) {
   const consts = new Map();
-  const heads = [];
-  let thin = true;
-  const rootOf = (callee) => {
-    let root = callee;
-    while (root.type === 'MemberExpression') { if (root.object.type === 'CallExpression') return null; root = root.object; }
-    return root.type === 'Identifier' ? root : null;
+  const candidates = (nodes) => {
+    const out = [];
+    const walk = (node, parent) => {
+      const kind = effectAt(node, parent);
+      const bound = node.type === 'Identifier' && isReference(node, parent) ? bindings.get(node.name) : null;
+      if (kind || (bound && bound.effect)) out.push(`effect:${kind || bound.effect}`);
+      else if (bound && bound.module) out.push(bound.module);
+      for (const child of children(node)) walk(child, node);
+    };
+    for (const node of nodes) walk(node, null);
+    return out;
   };
   const decided = (e, depth) => {
-    if (depth > 6) return null;
+    if (!e || depth > 6) return null;
     if (e.type === 'CallExpression') {
-      const root = rootOf(e.callee);
-      if (!root || effectAt(e.callee, e)) return null;
+      let root = e.callee;
+      while (root.type === 'MemberExpression') root = root.object;
+      if (root.type !== 'Identifier' || !plainValue(e) || effectAt(e.callee, e)) return null;
       const bound = bindings.get(root.name);
-      return bound && bound.effect ? null : (bound && bound.module) || '';
+      const local = e.callee.type === 'MemberExpression' ? e.callee.property.name : root.name;
+      return bound && bound.effect ? null : { call: e, module: (bound && bound.module) || `local:${local}` };
     }
-    if (e.type === 'MemberExpression') return decided(e.object, depth + 1);
+    if (e.type === 'MemberExpression' || e.type === 'TSNonNullExpression') return decided(e.object || e.expression, depth + 1);
     if (e.type === 'Identifier') return consts.has(e.name) ? decided(consts.get(e.name), depth + 1) : null;
     if (e.type === 'UnaryExpression' && e.operator === '!') return decided(e.argument, depth + 1);
     if (e.type === 'AwaitExpression') return decided(e.argument, depth + 1);
     return null;
   };
-  const head = (node) => {
-    const test = node.type === 'IfStatement' ? node.test : node.discriminant;
-    const branches = node.type === 'IfStatement' ? [node.consequent, node.alternate].filter(Boolean) : node.cases.flatMap((c) => c.consequent);
-    const tests = node.type === 'IfStatement' ? [] : node.cases.map((c) => c.test).filter(Boolean);
-    const module = decided(test, 0);
-    if (module === null || [test, ...tests, ...branches].some(containsDecision)) thin = false;
-    else heads.push(module);
+  const headOf = (statement) => {
+    if (statement.type === 'IfStatement') {
+      const on = decided(statement.test, 0);
+      const arms = [statement.consequent, statement.alternate].filter(Boolean);
+      return on && arms.every(straight) ? { on, branches: 1, arms: arms.map((a) => candidates([a])) } : null;
+    }
+    if (statement.type !== 'SwitchStatement') return null;
+    const on = decided(statement.discriminant, 0);
+    const plainCases = statement.cases.every((c) => plainValue(c.test) && c.consequent.every(straight));
+    return on && plainCases
+      ? { on, branches: statement.cases.filter((c) => c.test).length, arms: statement.cases.map((c) => candidates(c.consequent)) }
+      : null;
   };
-  const walk = (node, parent) => {
-    if (!thin || (node !== fn && isFunction(node) && nameOf(node, parent))) return;
-    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) consts.set(node.id.name, node.init);
-    if (node.type === 'IfStatement' || node.type === 'SwitchStatement') return head(node);
-    if (decisionsAt(node)) { thin = false; return; }
-    for (const child of children(node)) walk(child, node);
-  };
-  walk(fn, parentOfFn);
-  return thin && heads.length ? heads : null;
+  const heads = [];
+  let since = [];
+  for (const statement of fn.body && fn.body.type === 'BlockStatement' ? fn.body.body : []) {
+    if (statement.type === 'VariableDeclaration') {
+      for (const d of statement.declarations) if (d.id.type === 'Identifier' && d.init) consts.set(d.id.name, d.init);
+    }
+    const head = headOf(statement);
+    if (head) {
+      heads.push({ call: head.on.module, branches: head.branches, arms: head.arms, before: candidates([...since, head.on.call]) });
+      since = [];
+    } else since.push(statement);
+  }
+  return heads;
 }
 
 function functionFacts(file, program, known) {
   const bindings = importBindings(file, program, known);
   const records = new Map();
   const recordOf = (name, line) => {
-    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), cyclomatic: 1, dispatch: null });
+    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), cyclomatic: 1, dispatch: [] });
     return records.get(name);
   };
   const visit = (node, parent, scope, current) => {
@@ -321,7 +368,7 @@ function functionFacts(file, program, known) {
         const first = !records.has(named);
         here = recordOf(named, node.loc.start.line);
         // a name written twice is no one function: no dispatch to claim
-        here.dispatch = first ? dispatchOf(node, parent, bindings) : null;
+        here.dispatch = first ? dispatchOf(node, bindings) : [];
       } else if (!here) here = recordOf('(anonymous)', node.loc.start.line);
     } else if (/^Class(Declaration|Expression)$/.test(node.type) && node.id) inner = [...scope, node.id.name];
     if (here) {

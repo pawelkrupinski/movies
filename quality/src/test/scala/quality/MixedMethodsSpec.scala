@@ -45,7 +45,7 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   private lazy val mixed = MixedMethods.of(measured, sites, threshold = 3)
 
   "a mixed row" should "be a method that holds an effect site and decides, its lambda's site its own" in {
-    mixed.map(m => m.key -> m.cyclomatic) shouldBe Seq(s"$path:MixedRefresher.each" -> 4, s"$path:MixedRefresher.refresh" -> 3)
+    mixed.map(m => m.key -> m.decisions) shouldBe Seq(s"$path:MixedRefresher.each" -> 4, s"$path:MixedRefresher.refresh" -> 3)
     mixed.map(_.site.line) shouldBe Seq(10, 5)
   }
 
@@ -87,7 +87,7 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the ranked list" should "rank each module's mixed methods, most complex first, a long path cut to its ends" in {
-    MixedMethods.ranked(mixed) shouldBe Seq("module\trank\tmethod\tat\tcyclomatic\teffect",
+    MixedMethods.ranked(mixed) shouldBe Seq("module\trank\tmethod\tat\tdecisions\teffect",
       s"worker\t1\t$path:MixedRefresher.each\t$path:8\t4\ta.Stamps#now -> java.time.Clock#instant (line 10)",
       s"worker\t2\t$path:MixedRefresher.refresh\t$path:4\t3\ta.Stamps#now -> java.time.Clock#instant (line 5)")
     MixedMethods.shortened("a -> b -> c -> d") shouldBe "a -> b -> ... -> d"
@@ -356,6 +356,57 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       |      case Some(at) => repo.touch(id, at)
       |      case None => ()
       |    }
+      |  def beside(id: Int): Unit = {
+      |    if (id < 0) repo.touch(id, 0) // beside
+      |    Refresh.decide(repo.find(id), stamps.now()) match {
+      |      case Unchanged => logger.info(s"unchanged: ${(id * 100).round}%")
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, Rating.of(rating), at)
+      |    }
+      |  }
+      |  def inline(id: Int): Unit = {
+      |    if (id < 0 && id > -9) repo.touch(id, 0) // inline
+      |    Refresh.decide(repo.find(id), stamps.now()) match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  }
+      |  def fatArm(id: Int): Unit = {
+      |    if (id < 0) repo.touch(id, 0)
+      |    Refresh.decide(repo.find(id), stamps.now()) match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => { repo.touch(id, at); repo.update(id, rating, at) } // fat
+      |    }
+      |  }
+      |  def computedArm(id: Int): Unit = {
+      |    if (id < 0) repo.touch(id, 0)
+      |    Refresh.decide(repo.find(id), stamps.now()) match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at + 1) // computed
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  }
+      |  def interleaved(id: Int): Unit = {
+      |    if (id < 0) repo.touch(id, 0)
+      |    Refresh.decide(repo.find(id), stamps.now()) match {
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |    Refresh.decide(repo.find(id), stamps.now()) match { // again
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
+      |  }
+      |  def wholeFat(id: Int): Unit =
+      |    Refresh.decide(repo.find(id), stamps.now()) match { // wholeFat
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at + 1)
+      |      case Changed(rating, at) => { repo.touch(id, at); repo.update(id, rating, at) }
+      |    }
       |}
       |""".stripMargin
 
@@ -364,9 +415,17 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   private val dispatchSites = Seq(effect(marked("decide"), "Repo#find"), effect(marked("decide"), "Stamps#now"), effect(marked("val"), "Repo#find"),
     effect(marked("further"), "Repo#find"), effect(marked("further") + 2, "Repo#touch"), effect(marked("effect"), "Repo#find"),
     effect(marked("call"), "Repo#find"), effect(marked("guarded"), "Repo#find"), effect(marked("parameter"), "Repo#touch"),
-    effect(marked("library"), "Repo#touch"))
+    effect(marked("library"), "Repo#touch"), effect(marked("beside"), "Repo#touch"), effect(marked("beside") + 1, "Repo#find"),
+    effect(marked("inline"), "Repo#touch"), effect(marked("inline") + 1, "Repo#find"), effect(marked("fat") - 3, "Repo#find"),
+    effect(marked("fat"), "Repo#touch"), effect(marked("fat"), "Repo#update"), effect(marked("computed") - 2, "Repo#find"),
+    effect(marked("computed"), "Repo#touch"), effect(marked("again") - 5, "Repo#find"), effect(marked("again"), "Repo#find"),
+    effect(marked("wholeFat"), "Repo#find"), effect(marked("wholeFat") + 2, "Repo#touch"), effect(marked("wholeFat") + 3, "Repo#touch"),
+    effect(marked("wholeFat") + 3, "Repo#update"))
   private lazy val dispatching = MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, dispatchSource))), dispatchSites, threshold = 3)
     .map(_.key.stripPrefix(s"$dispatchPath:Dispatcher.")).toSet
+  private def rowOf(name: String): Int =
+    MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, dispatchSource))), dispatchSites, threshold = 3)
+      .find(_.key == s"$dispatchPath:Dispatcher.$name").map(_.decisions).getOrElse(0)
 
   "a thin dispatch" should "be no mixed row: a match on a decided value, called or bound, or on a parameter's own types" in {
     dispatching should not contain "thin"
@@ -375,6 +434,44 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stay a mixed row with a further decision, a guard, a decision on an effect's result or on a library type" in {
-    dispatching shouldBe Set("furtherDecision", "onEffect", "onCallOfEffect", "guarded", "libraryParameter")
+    dispatching shouldBe Set("furtherDecision", "onEffect", "onCallOfEffect", "guarded", "libraryParameter", "inline", "fatArm",
+      "computedArm", "interleaved")
+  }
+
+  it should "leave its dispatch's branches uncounted beside an inline decision, which still counts (the owner, 2026-12-04)" in {
+    dispatching should not contain "beside"
+    rowOf("inline") shouldBe 3
+  }
+
+  it should "count a fat arm (two effects), a computing arm and a decision after IO beside an inline decision in full" in {
+    rowOf("fatArm") shouldBe 5
+    rowOf("computedArm") shouldBe 5
+    rowOf("interleaved") shouldBe 5
+  }
+
+  it should "keep the 2026-12-01 whole thin dispatch: a method all of whose branching is heads counts nothing, fat arms or not" in {
+    dispatching should not contain "wholeFat"
+  }
+
+  /** The dispatch beside an inline decision, mutated: each mutation the rule names must make it a mixed row again (the whole
+   *  thin dispatch of 2026-12-01 never exempted a fat arm or a guard here -- the inline `if` keeps this method out of it). */
+  private val besideMethod = dispatchSource.linesIterator.slice(marked("beside") - 2, marked("beside") + 6).mkString("\n")
+  private def mixedAfter(mutated: String): Set[String] = {
+    val text = s"package a\n\nfinal class Dispatcher(repo: Repo, stamps: Stamps) {\n$mutated\n}\n"
+    val at = text.linesIterator.indexWhere(_.endsWith("// beside")) + 1
+    MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, text))),
+      Seq(effect(at, "Repo#touch"), effect(at + 1, "Repo#find"), effect(at + 1, "Stamps#now"), effect(at + 3, "Repo#touch"),
+        effect(at + 4, "Repo#update")) ++ (if (mutated.contains("repo.update(id, 0, at)")) Seq(effect(at + 3, "Repo#update")) else Nil),
+      threshold = 3).map(_.key.stripPrefix(s"$dispatchPath:Dispatcher.")).toSet
+  }
+
+  "the mutation of a dispatch beside a decision" should "be none before, and a mixed row once an arm is fattened or a guard added" in {
+    mixedAfter(besideMethod) shouldBe empty
+    val fattened = besideMethod.replace("=> repo.touch(id, at)", "=> { repo.touch(id, at); repo.update(id, 0, at) }")
+    val guarded = besideMethod.replace("case Touched(at) =>", "case Touched(at) if at > 1 =>")
+    fattened should not be besideMethod
+    guarded should not be besideMethod
+    mixedAfter(fattened) shouldBe Set("beside")
+    mixedAfter(guarded) shouldBe Set("beside")
   }
 }

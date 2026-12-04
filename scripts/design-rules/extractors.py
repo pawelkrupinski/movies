@@ -20,7 +20,7 @@ import report as py_quality  # noqa: E402  (scripts/py-quality/report.py: the me
 import scala_names  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from model import Function, Module, Name  # noqa: E402
+from model import DispatchHead, Function, Module, Name  # noqa: E402
 
 JS_REPORT = os.path.join(os.path.dirname(HERE), "js-quality-report")
 JS_AREAS = os.path.join(os.path.dirname(HERE), "js-quality", "ratchet-areas.tsv")
@@ -45,7 +45,8 @@ def python_modules(root: str, added: Set[str]) -> Modules:
 
 
 def js_function(f: Dict[str, Any]) -> Function:
-    dispatch = tuple(str(h) for h in f["dispatch"]) if f.get("dispatch") else None
+    dispatch = tuple(DispatchHead(str(h["call"]), int(h["branches"]), tuple(tuple(str(c) for c in arm) for arm in h["arms"]),
+                                  tuple(str(c) for c in h["before"])) for h in f.get("dispatch") or ())
     return Function(str(f["name"]), int(f["line"]), {str(k): int(v) for k, v in f["effects"].items()},
                     frozenset(str(c) for c in f["calls"]), int(f["cyclomatic"]), dispatch)
 

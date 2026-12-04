@@ -2,8 +2,9 @@ package quality
 
 /**
  * THE SCALA `mixed` MEASURE (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md): a
- * production method that performs an effect AND decides -- its cyclomatic complexity (MethodMeasures) at the design
- * rules table's `mixed-cyclomatic` limit or past it -- is a `mixed` row, `mixed<TAB><path>:<Owner.method><TAB><cyclomatic>`.
+ * production method that performs an effect AND decides -- its COUNTED decisions (its cyclomatic complexity, MethodMeasures,
+ * less the branches that only dispatch on a pure decision's result: [[counted]]) at the design rules table's
+ * `mixed-cyclomatic` limit or past it -- is a `mixed` row, `mixed<TAB><path>:<Owner.method><TAB><decisions>`.
  *
  * Its effects are the build's EFFECT SITES (`sbt effectSites`, project/MixedEffects.scala), read from the class files:
  * each call that performs IO -- directly, or through a production method that reaches it (a repository, a client, an
@@ -45,8 +46,8 @@ object MixedMethods {
   final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false,
                              task: String = "", operands: String = "")
 
-  /** A mixed method: its key, where it starts, its cyclomatic complexity and the first effect site it holds. */
-  final case class Mixed(key: String, path: String, line: Int, cyclomatic: Int, site: Site) {
+  /** A mixed method: its key, where it starts, the decisions it counts and the first effect site it holds. */
+  final case class Mixed(key: String, path: String, line: Int, decisions: Int, site: Site) {
     def module: String = path.takeWhile(_ != '/')
   }
 
@@ -74,8 +75,9 @@ object MixedMethods {
     holder.groupBy(_._2.key).toSeq.flatMap { case (key, held) =>
       val m = held.head._2
       val path = key.takeWhile(_ != ':')
-      if (m.method.cyclomatic < threshold || m.method.name == "main" || thin(path, m.method, called)) None
-      else Some(Mixed(key, path, m.method.startLine, m.method.cyclomatic, held.keys.minBy(_.line)))
+      val decisions = counted(path, m.method, called)
+      if (decisions < threshold || m.method.name == "main") None
+      else Some(Mixed(key, path, m.method.startLine, decisions, held.keys.minBy(_.line)))
     }.sortBy(_.key)
   }
 
@@ -85,10 +87,27 @@ object MixedMethods {
     first.substring(first.indexOf('#') + 1).stripSuffix("()")
   }
 
-  /** Whether a method only dispatches (ThinDispatch): each head's scrutinee is a call that performs no effect itself --
-   *  its name is none of the called names of the effect sites on its lines -- or a parameter the caller decided. */
-  private def thin(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Boolean =
-    method.dispatch.exists(_.forall(h => h.call.forall(name => (h.from to h.to).forall(line => !called.getOrElse((path, line), Set.empty)(name)))))
+  /** A method's COUNTED decisions: its cyclomatic complexity less the branches that only dispatch on a pure decision's result
+   *  (ThinDispatch: the least of its two rules, so the 2026-12-04 rule only ever takes counts away). A head is on a pure
+   *  decision when its scrutinee is a call that performs no effect itself -- its name is none of the called names of the
+   *  effect sites on its lines -- or a parameter the caller decided. A whole thin dispatch counts nothing; otherwise a straight
+   *  head's branches leave the count when each arm holds one effect at most and no effect sits between an earlier straight
+   *  head and its own decision (IO interleaved between decisions). Anything else counts: inline deciding, guards, fat arms. */
+  private def counted(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Int = {
+    def effects(from: Int, to: Int): Set[String] = (from to to).flatMap(line => called.getOrElse((path, line), Set.empty)).toSet
+    def pure(h: ThinDispatch.Head): Boolean = h.call.forall(name => !effects(h.from, h.to)(name))
+    val straight = method.dispatch.heads.filter(_.straight)
+    val armLines = straight.flatMap(_.arms).flatMap { case (from, to) => from to to }.toSet
+    def interleaved(h: ThinDispatch.Head, earlier: Seq[ThinDispatch.Head]): Boolean = earlier.nonEmpty && {
+      val after = earlier.flatMap(_.arms).map(_._2).max
+      ((after + 1) to h.to).exists(line => !armLines(line) && called.contains((path, line)))
+    }
+    val dispatching = straight.zipWithIndex.filter { case (h, i) =>
+      pure(h) && h.arms.forall { case (from, to) => effects(from, to).size <= 1 } && !interleaved(h, straight.take(i))
+    }
+    if (method.dispatch.whole && method.dispatch.heads.forall(pure)) 0
+    else method.cyclomatic - dispatching.map(_._1.branches).sum
+  }
 
   /** The IO calls that read the wall clock: what a unit of work reads once. */
   val ClockReads: Seq[String] = Seq("java.time.Clock#instant", "java.time.Clock#millis", "java.time.InstantSource#instant",
@@ -225,13 +244,13 @@ object MixedMethods {
   def repeatReadRows(reads: Seq[(String, Int)]): Seq[String] = "limit\trepeat-reads\t1" +: reads.map { case (k, n) => s"repeat-reads\t$k\t$n" }
 
   /** The ratchet's rows: the limit (every mixed method needs a row), then one row a mixed method. */
-  def rows(mixed: Seq[Mixed]): Seq[String] = "limit\tmixed\t0" +: mixed.map(m => s"mixed\t${m.key}\t${m.cyclomatic}")
+  def rows(mixed: Seq[Mixed]): Seq[String] = "limit\tmixed\t0" +: mixed.map(m => s"mixed\t${m.key}\t${m.decisions}")
 
-  /** The work list: by module, most complex first -- `module<TAB>rank<TAB>key<TAB>path:line<TAB>cyclomatic<TAB>effect`. */
+  /** The work list: by module, most complex first -- `module<TAB>rank<TAB>key<TAB>path:line<TAB>decisions<TAB>effect`. */
   def ranked(mixed: Seq[Mixed]): Seq[String] =
-    "module\trank\tmethod\tat\tcyclomatic\teffect" +: mixed.groupBy(_.module).toSeq.sortBy(_._1).flatMap { case (module, ms) =>
-      ms.sortBy(m => (-m.cyclomatic, m.key)).zipWithIndex.map { case (m, i) =>
-        s"$module\t${i + 1}\t${m.key}\t${m.path}:${m.line}\t${m.cyclomatic}\t${shortened(m.site.reaches)} (line ${m.site.line})"
+    "module\trank\tmethod\tat\tdecisions\teffect" +: mixed.groupBy(_.module).toSeq.sortBy(_._1).flatMap { case (module, ms) =>
+      ms.sortBy(m => (-m.decisions, m.key)).zipWithIndex.map { case (m, i) =>
+        s"$module\t${i + 1}\t${m.key}\t${m.path}:${m.line}\t${m.decisions}\t${shortened(m.site.reaches)} (line ${m.site.line})"
       }
     }
 
@@ -243,7 +262,7 @@ object MixedMethods {
 
   /** The report's section: how many, per module. */
   def report(mixed: Seq[Mixed], threshold: Int): Seq[String] =
-    Seq("", "## Mixed methods", "", s"${mixed.size} methods perform an effect and decide (cyclomatic $threshold or more):", "",
+    Seq("", "## Mixed methods", "", s"${mixed.size} methods perform an effect and decide ($threshold counted decisions or more):", "",
       "| module | mixed |", "|---|---|") ++
       mixed.groupBy(_.module).toSeq.sortBy(_._1).map { case (module, ms) => s"| $module | ${ms.size} |" }
 }

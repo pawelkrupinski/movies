@@ -497,7 +497,13 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    (atomic writes, lock files, SQLite locking, the CLI black-box harness).
 6. **Measured and ratcheted in every language**: a method or function outside an adapter that performs an effect
    (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`) is a
-   `mixed` row, frozen and only falling; a NEW one fails the push unless its commit carries `Design: <why>`. Python and
+   `mixed` row, frozen and only falling. **A branch that only DISPATCHES on a pure decision's result does not count**
+   (the owner, 2026-12-04): a `match` / `if` / `switch` whose scrutinee is a call into a non-adapter (or a val bound to
+   one, or a parameter taken apart by our own types) and whose every arm is straight -- values and calls over values, at
+   most one effect, no guard, no lambda, no computation. Inline deciding, guards, fat arms, a decision on an effect's
+   result and IO between two decisions still count (`docs/design/compute-then-commit.md`, "The measure": an example and a
+   counterexample). It only ever takes counts away: Scala keeps its 2026-12-01 whole thin dispatch (a method whose every
+   branch is such a head, arms merely decision-free, counts nothing), and a method counts the least either rule leaves. The row's number is the decisions that count; a NEW one fails the push unless its commit carries `Design: <why>`. Python and
    JS/TS: `scripts/design-rules/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
    an injected one used directly or a call into an `adapter` row's module). SCALA (2026-11-30): `sbt effectSites`
    (`project/MixedEffects.scala`) reads from the class files every call that reaches IO -- directly (the coupling

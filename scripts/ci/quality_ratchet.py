@@ -10,7 +10,7 @@
 #   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  Duplication:
 #                (and clone-tokens, a limit only: the shortest clone counted)
 #   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  Design:
-#                (its cyclomatic complexity; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
+#                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
 #
@@ -105,10 +105,10 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
     Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed", "clock-reads", "repeat-reads"),
             """# THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its cyclomatic
-# complexity (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
+# Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its counted
+# decisions (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
 #   limit  mixed 0: a method without a row performs no effect, or stays under the design rules' `mixed-cyclomatic`
-#   mixed  <path>:<Owner.method>, its cyclomatic complexity: it holds an effect site (`sbt effectSites`,
+#   mixed  <path>:<Owner.method>, its counted decisions: it holds an effect site (`sbt effectSites`,
 #          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
 #   limit  clock-reads 1: a method without a row reads the wall clock on one line at most (CLAUDE.md, "Read once")
 #   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (quality.MixedMethods)
