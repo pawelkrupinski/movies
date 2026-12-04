@@ -15,6 +15,11 @@ group_eval_order: [jvm-allocation-recorded, jvm-allocation, jvm-heap]
 
 evaluation_interval: 10m
 
+# THE GROUPS' ORDER IS PINNED (group_eval_order): the alert's group reads the recording the other group writes, and
+# promtool otherwise evaluates the groups of one instant in no fixed order. When the alert ran first it saw the recording a
+# step late, and the case flaked about one run in eight (CI Stage NixOS closures #188-#190, 2026-12-04).
+group_eval_order: [jvm-allocation-recorded, jvm-allocation]
+
 tests:
   # DE's allocation rate doubles and a half after a quiet week (a copy per verdict): quiet before it, pending for the hold,
   # then firing, and resolved once the rate is back.
