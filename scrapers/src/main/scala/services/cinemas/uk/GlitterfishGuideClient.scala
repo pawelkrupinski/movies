@@ -53,13 +53,13 @@ class GlitterfishGuideClient(
 
   // ── deferred detail: the film page's synopsis, director, cast, genres, runtime and trailer, which the miniguide lacks ──
 
-  /** One group a venue: its listing links its own site's page, which the venues of a platform print alike ([[SharedFilmPage]]). */
+  /** One group a venue: its listing links its own site's page, which the venues of a platform print alike ([[DetailFetchOutcome.ownSitePage]]). */
   override val detailGroup: String = s"glitterfish|${cinema.displayName}"
 
   /** `ref` is the listing's `filmUrl`, the film page ([[GlitterfishFilmPage]]). A ref off the venue's own site (the
    *  flicks.co.uk link a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, SharedFilmPage.at(GlitterfishGuideClient.readingHost(base)))(GlitterfishFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, Some(GlitterfishGuideClient.readingHost(base)))(GlitterfishFilmPage.parse)
 
   private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
 

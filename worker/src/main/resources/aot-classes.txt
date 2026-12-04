@@ -9884,8 +9884,6 @@ services.cinemas.uk.ScottCinemasParser
 services.cinemas.uk.ScottCinemasParser$
 services.cinemas.uk.ScottFilmPage
 services.cinemas.uk.ScottFilmPage$
-services.cinemas.uk.SharedFilmPage
-services.cinemas.uk.SharedFilmPage$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1

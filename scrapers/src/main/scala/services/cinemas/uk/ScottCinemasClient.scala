@@ -29,13 +29,13 @@ class ScottCinemasClient(
 
   // ── deferred detail: the film page's trailer, which the listing lacks ──
 
-  /** One group a venue: its listing links its own site's page, which every Scott site prints alike ([[SharedFilmPage]]). */
+  /** One group a venue: its listing links its own site's page, which every Scott site prints alike ([[DetailFetchOutcome.ownSitePage]]). */
   override val detailGroup: String = s"scott-cinemas|${cinema.displayName}"
 
   /** `ref` is the listing's `filmUrl`, the film page ([[ScottFilmPage]]). A ref off the venue's own site (the flicks.co.uk link a
    *  listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, SharedFilmPage.at(ScottCinemasClient.ReadingHost))(ScottFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, Some(ScottCinemasClient.ReadingHost))(ScottFilmPage.parse)
 }
 
 object ScottCinemasClient {

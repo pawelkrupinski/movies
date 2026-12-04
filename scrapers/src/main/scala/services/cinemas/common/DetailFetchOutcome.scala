@@ -1,5 +1,7 @@
 package services.cinemas.common
 
+import java.net.URI
+
 import scala.util.{Failure, Success, Try}
 
 import tools.{AbsentReason, HttpFetch, HttpRead, ReadOutcome}
@@ -65,10 +67,18 @@ object DetailFetchOutcome {
   /** A film page of the venue's own site, parsed: a `ref` off `hosts` (the flicks.co.uk link a listing kept from a
    *  retired source) has no detail to give, so it is an empty one rather than a request that cannot say anything.
    *  A transient failure is none (retried), a page gone for good escapes ([[page]]).
-   *  `readAt` names the URL actually read: a chain whose sites print the same page for a film whatever the host reads it
-   *  once, at the one URL (through a cache shared by its venues), not once a venue. */
-  def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String], readAt: String => String = identity)(parse: String => FilmDetail): Option[FilmDetail] =
-    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, readAt(ref)).map(parse)
+   *  `readingHost`, when given, is the one host the page is read at: the sites of a platform that print the same page for
+   *  a film whichever venue's host is asked (checked 2026-12-04: Glitterfish's The Light and Parkway sites, Scott
+   *  Cinemas' sites, a film the asked venue does not show included) read it there, through a cache their venues share,
+   *  so a film's page is fetched once for the platform, not once a venue. */
+  def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String], readingHost: Option[String] = None)(parse: String => FilmDetail): Option[FilmDetail] =
+    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, readingHost.fold(ref)(atHost(ref, _))).map(parse)
+
+  /** `url` with its host replaced by `host`: the same path and query. */
+  private def atHost(url: String, host: String): String = {
+    val uri = new URI(url)
+    new URI(uri.getScheme, host, uri.getPath, uri.getQuery, uri.getFragment).toString
+  }
 
   private def notFoundCode(failure: Throwable): Option[Int] = ReadOutcome.classify(failure) match {
     case Left(notFound: AbsentReason.NotFound) => Some(notFound.code)

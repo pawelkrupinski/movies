@@ -98,7 +98,7 @@ class CinemaScraperCatalog(
    *  serves them all, across worker servers. */
   val picturehouseFilmPages: HttpFetch = chainDetailCache("picturehouse", egress.direct, PicturehouseClient.DetailTtl)
   /** Where every Glitterfish (The Light, Parkway) and every Scott Cinemas venue reads its films' pages: one cache each, keyed by
-   *  the one URL a platform's film page is read at (`SharedFilmPage`), so a film's page is fetched once for the platform. */
+   *  the one URL a platform's film page is read at (`DetailFetchOutcome.ownSitePage`'s `readingHost`), so a film's page is fetched once for the platform. */
   val glitterfishFilmPages: HttpFetch = chainDetailCache("glitterfish", egress.direct, GlitterfishGuideClient.DetailTtl)
   val scottFilmPages: HttpFetch       = chainDetailCache("scott-cinemas", egress.direct, ScottCinemasClient.DetailTtl)
   /** The UK's hand-wired venues. */
