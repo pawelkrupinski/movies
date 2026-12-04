@@ -212,8 +212,8 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
 
     (1 to 48).foreach(_ => pass.advance())
 
-    repository.slotsOnlyReads shouldBe Films.size
-    repository.wholeReads shouldBe 0
+    repository.slotsOnlyReads.get shouldBe Films.size
+    repository.wholeReads.get shouldBe 0
     staleCards(rm) shouldBe 0
     rm.findAllScreenings().toSet shouldBe screeningsBefore
     rm.screeningUpserts.size shouldBe screeningWrites
@@ -231,8 +231,8 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
 
     (1 to 48).foreach(_ => pass.advance())
 
-    repository.wholeReads shouldBe Films.size
-    repository.slotsOnlyReads shouldBe 0
+    repository.wholeReads.get shouldBe Films.size
+    repository.slotsOnlyReads.get shouldBe 0
     staleCards(rm) shouldBe 0
     boot.stop()
   }
@@ -254,7 +254,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
 
     marker.current shouldBe Some("this-code")
     val laterRows = repository.findAll().count(row => SweptProjection.contentSliceOf(row.id) >= 30)
-    repository.wholeReads shouldBe laterRows
+    repository.wholeReads.get shouldBe laterRows
     boot.stop()
   }
 
@@ -290,7 +290,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     repository.resetCounts()
     (1 to 48).foreach(_ => rolledForwardPass.advance())
 
-    repository.wholeReads shouldBe Films.size
+    repository.wholeReads.get shouldBe Films.size
     marker.current shouldBe Some("this-code")
     rolledForward.stop()
   }
