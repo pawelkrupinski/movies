@@ -1,0 +1,858 @@
+{
+ "cinemas": {
+  "603": {
+   "id": 603,
+   "vistaId": "0000000459",
+   "title": "Portobello",
+   "address": "191 Portobello Road, Notting Hill, London W11 2ED",
+   "image": false,
+   "link": "/portobello/",
+   "url": "portobello",
+   "areas": {
+    "0000000002": {
+     "id": "0000000002",
+     "label": "Armchair",
+     "isSofa": false
+    },
+    "0000000001": {
+     "id": "0000000001",
+     "label": "Front Row Bed (seats 2)",
+     "isSofa": true
+    },
+    "0000000003": {
+     "id": "0000000003",
+     "label": "Back Row Sofa (seats 2)",
+     "isSofa": true
+    }
+   },
+   "home": false
+  },
+  "602": {
+   "id": 602,
+   "vistaId": "0000000458",
+   "title": "White City",
+   "address": "2 Television Centre, 101 Wood Lane, London W12 7FR",
+   "image": false,
+   "link": "/white-city/",
+   "url": "white-city",
+   "areas": {
+    "0000000001": {
+     "id": "0000000001",
+     "label": "Armchair",
+     "isSofa": false
+    }
+   },
+   "home": false
+  }
+ },
+ "screeningTypes": {
+  "BABY": {
+   "title": "Parent & Baby",
+   "popup": true,
+   "popupTitle": "Parent & Baby",
+   "popupText": "<p>Weekly screening of the latest releases to come along to with your baby (Under 2), with lower volume, subtitles and slightly raised lighting for a more relaxed feel so your little ones can be as loud as they want!</p>\n<p>For Parent &amp; Baby screenings at Electric White City, all buggies/prams must be stored outside of the screening room during the performance.</p>\n<p><strong>Please note, that all adults purchasing tickets for our parent &amp; baby performances must be accompanied by an infant under 2, otherwise they will be refused admission without refund.</strong></p>\n",
+   "menuOrder": null,
+   "image": "https://www.electriccinema.co.uk/wp-content/uploads/2025/01/PB-Cream.png",
+   "booking_intro_text": "",
+   "booking_confirm_checkbox": "I understand that adults purchasing tickets for Parent & Baby performances must be accompanied by an infant under 2 years old. otherwise they will be refused admission without a refund. Please also note, that at White City, all buggies/prams must be stored outside the screening room for the performance.",
+   "booking_confirm_severity": "critical",
+   "showInBookingLink": true
+  },
+  "KC": {
+   "title": "Electric Kids Club",
+   "popup": true,
+   "popupTitle": "Electric Kids Club",
+   "popupText": "<p>Join us every month at White City for discounted Children's cinema, ranging from family classics to newer releases to introduce the kids to the magic of the movies.</p>\n<p><strong>Please note, that adults who are unaccompanied by a child will not be admitted to Electric kids club performances.</strong></p>\n",
+   "menuOrder": null,
+   "image": "https://www.electriccinema.co.uk/wp-content/uploads/2024/09/KC-CREAM.png",
+   "booking_intro_text": "",
+   "booking_confirm_checkbox": "I understand that adults purchasing tickets must be accompanied by a child, otherwise they will be refused admission without a refund.",
+   "booking_confirm_severity": "critical",
+   "showInBookingLink": true
+  },
+  "SE": {
+   "title": "Electric Selects",
+   "popup": true,
+   "popupTitle": "Electric Selects",
+   "popupText": "<p>A showcase of curated cinema, from recent releases to all-time cinematic classics, one-off performances and specially themed seasons back on the big screen at the Electrics.</p>\n",
+   "menuOrder": null,
+   "image": "https://www.electriccinema.co.uk/wp-content/uploads/2025/01/SELECTS-CREAM.png",
+   "booking_intro_text": "",
+   "booking_confirm_checkbox": "",
+   "booking_confirm_severity": "note",
+   "showInBookingLink": true
+  },
+  "EA": {
+   "title": "Electric Subtitled",
+   "popup": true,
+   "popupTitle": "Electric Subtitled",
+   "popupText": "<p>Weekly screenings of the latest releases with full captions for the hearing impaired.</p>\n",
+   "menuOrder": null,
+   "image": "https://www.electriccinema.co.uk/wp-content/uploads/2024/09/SUBTITLED-CREAM.png",
+   "booking_intro_text": "",
+   "booking_confirm_checkbox": "I understand that this is an Electric Subtitled screening for the hearing impaired and screenings will be shown with subtitles.",
+   "booking_confirm_severity": "caution",
+   "showInBookingLink": true
+  }
+ },
+ "films": {
+  "83610": {
+   "vistaId": "ST00000610",
+   "title": "I See Buildings Fall Like Lightning",
+   "image": "/wp-content/uploads/film/83610.backdrop_raw.jpg?v=1a9b251131c575d93c9359c044420241",
+   "link": "/film/i-see-buildings-fall-like-lightning/",
+   "rating": "15",
+   "short_synopsis": "Childhood friends Patrick, Shiv, Rian, Oli, and Conor played together, skipped school together, and dreamt of the lives they would have one day. Now they’re thirty, and the future they imagined is slipping quietly out of reach.",
+   "premiere": "2026-12-04",
+   "director": "Clio Barnard",
+   "trailer": "https://youtu.be/RH52uOf5Bec",
+   "screeningCinemas": [
+    "603"
+   ],
+   "screeningTypes": [
+    ""
+   ],
+   "screenings": {
+    "byCinema": {
+     "603": {
+      "2026-12-04": [
+       86653
+      ],
+      "2026-12-05": [
+       86658
+      ],
+      "2026-12-06": [
+       88123
+      ],
+      "2026-12-07": [
+       88204
+      ],
+      "2026-12-08": [
+       88127
+      ],
+      "2026-12-09": [
+       88131
+      ],
+      "2026-12-10": [
+       88132
+      ]
+     }
+    },
+    "byDateCinemaTime": {
+     "2026-12-04": {
+      "603": [
+       86653
+      ]
+     },
+     "2026-12-05": {
+      "603": [
+       86658
+      ]
+     },
+     "2026-12-06": {
+      "603": [
+       88123
+      ]
+     },
+     "2026-12-07": {
+      "603": [
+       88204
+      ]
+     },
+     "2026-12-08": {
+      "603": [
+       88127
+      ]
+     },
+     "2026-12-09": {
+      "603": [
+       88131
+      ]
+     },
+     "2026-12-10": {
+      "603": [
+       88132
+      ]
+     }
+    }
+   },
+   "cinemas": {
+    "603": 1
+   }
+  },
+  "79559": {
+   "vistaId": "ST00000574",
+   "title": "Dune: Part Three - Preview",
+   "image": "/wp-content/uploads/film/79559.backdrop_raw.jpg?v=9404e8e5ee313efb38e92d450a530c45",
+   "link": "/film/dune-part-three-preview/",
+   "rating": "TBC",
+   "short_synopsis": "Certificate: 12A TBC.\r\n\r\nJoin us for a special advance preview performance ahead of release on Friday, December 18th.\r\n\r\nSet nearly two decades after Paul Atreides seized control of the Imperium. Now a ruthless Emperor, Paul must face the consequences of his reign as old allies return, terrifying new threats emerge, and betrayal lurks in every shadow. Haunted by visions of Imperial collapse and the reappearance of his long-lost love, Paul is drawn into a sweeping conspiracy, with Chani at the heart of its unfolding mystery.  As rebellion brews and enemies close in, Paul must confront the true cost of power and the fate of those he loves the most.",
+   "premiere": "2026-12-18",
+   "director": "Denis Villeneuve",
+   "trailer": "https://youtu.be/ImQh8Lp-BKM",
+   "screeningCinemas": [
+    "602"
+   ],
+   "screeningTypes": [
+    ""
+   ],
+   "screenings": {
+    "byCinema": {
+     "602": {
+      "2026-12-15": [
+       88147,
+       88152
+      ]
+     }
+    },
+    "byDateCinemaTime": {
+     "2026-12-15": {
+      "602": [
+       88147,
+       88152
+      ]
+     }
+    }
+   },
+   "cinemas": {
+    "602": 1
+   }
+  },
+  "86661": {
+   "vistaId": "ST00000636",
+   "title": "Parent & Baby: Behemoth!",
+   "image": "/wp-content/uploads/film/86661.backdrop_raw.jpg?v=46121ecb2d6f00ed2d37a0b9a9e7199d",
+   "link": "/film/parent-baby-behemoth/",
+   "rating": "15",
+   "short_synopsis": "Join us for an exclusive screening to come along to with your baby (Under 2), with lower volume, subtitles and slightly raised lighting for a more relaxed feel so your little ones can be as loud as they want!\r\n\r\nA gifted cellist returns home to Los Angeles after 20 years on the road. Music, which has been the constant, all-consuming river of his life, begins to carry him on an adventure that will change him forever...",
+   "premiere": "2026-12-04",
+   "director": "Tony Gilroy",
+   "trailer": "https://youtu.be/ACIfbvCfaQo",
+   "screeningCinemas": [
+    "602",
+    "603"
+   ],
+   "screeningTypes": [
+    "BABY"
+   ],
+   "screenings": {
+    "byCinema": {
+     "602": {
+      "2026-12-08": [
+       88186
+      ]
+     },
+     "603": {
+      "2026-12-09": [
+       88128
+      ]
+     }
+    },
+    "byDateCinemaTime": {
+     "2026-12-08": {
+      "602": [
+       88186
+      ]
+     },
+     "2026-12-09": {
+      "603": [
+       88128
+      ]
+     }
+    }
+   },
+   "cinemas": {
+    "602": 1,
+    "603": 1
+   }
+  },
+  "84444": {
+   "vistaId": "ST00000122",
+   "title": "The Muppet Christmas Carol",
+   "image": "/wp-content/uploads/film/84444.backdrop_raw.jpg?v=c0799b65ed27afa046387d2a00b12ca5",
+   "link": "/film/the-muppet-christmas-carol-2/",
+   "rating": "U",
+   "short_synopsis": "Kermit, Oscar the Grouch, Miss Piggy and the gang get to grips with Charles Dickens’ Christmas favourite in this beloved take on the classic tale. In amongst the Muppet family, Michael Caine steps into the slippers of the miserly Ebenezer Scrooge with great grumpy relish as a trio of ghostly visitations attempt to banish his bah-humbug spirit.",
+   "premiere": "1992-12-01",
+   "director": "Brian Henson",
+   "trailer": "https://youtu.be/i9aShIl2LYQ",
+   "screeningCinemas": [
+    "603"
+   ],
+   "screeningTypes": [
+    "SE"
+   ],
+   "screenings": {
+    "byCinema": {
+     "603": {
+      "2026-12-19": [
+       84637
+      ],
+      "2026-12-24": [
+       84643
+      ]
+     }
+    },
+    "byDateCinemaTime": {
+     "2026-12-19": {
+      "603": [
+       84637
+      ]
+     },
+     "2026-12-24": {
+      "603": [
+       84643
+      ]
+     }
+    }
+   },
+   "cinemas": {
+    "603": 1
+   }
+  },
+  "86654": {
+   "vistaId": "ST00000608",
+   "title": "Behemoth!",
+   "image": "/wp-content/uploads/film/86654.backdrop_raw.jpg?v=4cdf572d53cc51de469162abc19931bf",
+   "link": "/film/behemoth/",
+   "rating": "15",
+   "short_synopsis": "A gifted cellist returns home to Los Angeles after 20 years on the road. Music, which has been the constant, all-consuming river of his life, begins to carry him on an adventure that will change him forever...",
+   "premiere": "2026-12-04",
+   "director": "Tony Gilroy",
+   "trailer": "https://youtu.be/ACIfbvCfaQo",
+   "screeningCinemas": [
+    "602",
+    "603"
+   ],
+   "screeningTypes": [
+    "",
+    "EA"
+   ],
+   "screenings": {
+    "byCinema": {
+     "602": {
+      "2026-12-04": [
+       88172
+      ],
+      "2026-12-05": [
+       88169,
+       88173
+      ],
+      "2026-12-06": [
+       88170,
+       88181
+      ],
+      "2026-12-07": [
+       88178
+      ],
+      "2026-12-08": [
+       88189,
+       88184
+      ],
+      "2026-12-09": [
+       88195
+      ],
+      "2026-12-10": [
+       88202
+      ]
+     },
+     "603": {
+      "2026-12-04": [
+       86656
+      ],
+      "2026-12-05": [
+       86657
+      ],
+      "2026-12-06": [
+       88122
+      ],
+      "2026-12-07": [
+       88203
+      ],
+      "2026-12-08": [
+       88126,
+       88124
+      ],
+      "2026-12-09": [
+       88125
+      ],
+      "2026-12-10": [
+       88130
+      ]
+     }
+    },
+    "byDateCinemaTime": {
+     "2026-12-04": {
+      "602": [
+       88172
+      ],
+      "603": [
+       86656
+      ]
+     },
+     "2026-12-05": {
+      "602": [
+       88169,
+       88173
+      ],
+      "603": [
+       86657
+      ]
+     },
+     "2026-12-06": {
+      "602": [
+       88170,
+       88181
+      ],
+      "603": [
+       88122
+      ]
+     },
+     "2026-12-07": {
+      "603": [
+       88203
+      ],
+      "602": [
+       88178
+      ]
+     },
+     "2026-12-08": {
+      "603": [
+       88126,
+       88124
+      ],
+      "602": [
+       88189,
+       88184
+      ]
+     },
+     "2026-12-09": {
+      "603": [
+       88125
+      ],
+      "602": [
+       88195
+      ]
+     },
+     "2026-12-10": {
+      "603": [
+       88130
+      ],
+      "602": [
+       88202
+      ]
+     }
+    }
+   },
+   "cinemas": {
+    "602": 1,
+    "603": 1
+   }
+  }
+ },
+ "screenings": {
+  "86653": {
+   "id": 86653,
+   "film": "83610",
+   "d": "2026-12-04",
+   "t": "18:00",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "43",
+   "bookable": false,
+   "link": false,
+   "message": "Ticket sales have closed for this screening"
+  },
+  "88172": {
+   "id": 88172,
+   "film": "86654",
+   "d": "2026-12-04",
+   "t": "20:45",
+   "cinema": "602",
+   "st": "",
+   "sn": "3",
+   "r": "24",
+   "bookable": true,
+   "link": "/tickets/88172",
+   "message": ""
+  },
+  "86656": {
+   "id": 86656,
+   "film": "86654",
+   "d": "2026-12-04",
+   "t": "21:00",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "1",
+   "bookable": false,
+   "link": false,
+   "message": "This screening is sold out."
+  },
+  "88169": {
+   "id": 88169,
+   "film": "86654",
+   "d": "2026-12-05",
+   "t": "13:15",
+   "cinema": "602",
+   "st": "",
+   "sn": "1",
+   "r": "43",
+   "bookable": true,
+   "link": "/tickets/88169",
+   "message": ""
+  },
+  "86658": {
+   "id": 86658,
+   "film": "83610",
+   "d": "2026-12-05",
+   "t": "18:15",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "29",
+   "bookable": true,
+   "link": "/tickets/86658",
+   "message": ""
+  },
+  "88173": {
+   "id": 88173,
+   "film": "86654",
+   "d": "2026-12-05",
+   "t": "21:00",
+   "cinema": "602",
+   "st": "",
+   "sn": "3",
+   "r": "26",
+   "bookable": true,
+   "link": "/tickets/88173",
+   "message": ""
+  },
+  "86657": {
+   "id": 86657,
+   "film": "86654",
+   "d": "2026-12-05",
+   "t": "21:15",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "13",
+   "bookable": true,
+   "link": "/tickets/86657",
+   "message": ""
+  },
+  "88170": {
+   "id": 88170,
+   "film": "86654",
+   "d": "2026-12-06",
+   "t": "12:45",
+   "cinema": "602",
+   "st": "",
+   "sn": "1",
+   "r": "41",
+   "bookable": true,
+   "link": "/tickets/88170",
+   "message": ""
+  },
+  "88123": {
+   "id": 88123,
+   "film": "83610",
+   "d": "2026-12-06",
+   "t": "17:30",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "59",
+   "bookable": true,
+   "link": "/tickets/88123",
+   "message": ""
+  },
+  "88181": {
+   "id": 88181,
+   "film": "86654",
+   "d": "2026-12-06",
+   "t": "20:00",
+   "cinema": "602",
+   "st": "",
+   "sn": "3",
+   "r": "29",
+   "bookable": true,
+   "link": "/tickets/88181",
+   "message": ""
+  },
+  "88122": {
+   "id": 88122,
+   "film": "86654",
+   "d": "2026-12-06",
+   "t": "20:30",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "29",
+   "bookable": true,
+   "link": "/tickets/88122",
+   "message": ""
+  },
+  "88204": {
+   "id": 88204,
+   "film": "83610",
+   "d": "2026-12-07",
+   "t": "17:45",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "73",
+   "bookable": true,
+   "link": "/tickets/88204",
+   "message": ""
+  },
+  "88203": {
+   "id": 88203,
+   "film": "86654",
+   "d": "2026-12-07",
+   "t": "20:45",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "70",
+   "bookable": true,
+   "link": "/tickets/88203",
+   "message": ""
+  },
+  "88178": {
+   "id": 88178,
+   "film": "86654",
+   "d": "2026-12-07",
+   "t": "21:00",
+   "cinema": "602",
+   "st": "",
+   "sn": "1",
+   "r": "44",
+   "bookable": true,
+   "link": "/tickets/88178",
+   "message": ""
+  },
+  "88186": {
+   "id": 88186,
+   "film": "86661",
+   "d": "2026-12-08",
+   "t": "12:30",
+   "cinema": "602",
+   "st": "BABY",
+   "sn": "1",
+   "r": "44",
+   "bookable": true,
+   "link": "/tickets/88186",
+   "message": ""
+  },
+  "88126": {
+   "id": 88126,
+   "film": "86654",
+   "d": "2026-12-08",
+   "t": "13:00",
+   "cinema": "603",
+   "st": "EA",
+   "sn": "1",
+   "r": "72",
+   "bookable": true,
+   "link": "/tickets/88126",
+   "message": ""
+  },
+  "88189": {
+   "id": 88189,
+   "film": "86654",
+   "d": "2026-12-08",
+   "t": "14:00",
+   "cinema": "602",
+   "st": "EA",
+   "sn": "2",
+   "r": "36",
+   "bookable": true,
+   "link": "/tickets/88189",
+   "message": ""
+  },
+  "88127": {
+   "id": 88127,
+   "film": "83610",
+   "d": "2026-12-08",
+   "t": "18:00",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "0",
+   "bookable": false,
+   "link": false,
+   "message": "This screening is sold out."
+  },
+  "88124": {
+   "id": 88124,
+   "film": "86654",
+   "d": "2026-12-08",
+   "t": "21:00",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "66",
+   "bookable": true,
+   "link": "/tickets/88124",
+   "message": ""
+  },
+  "88184": {
+   "id": 88184,
+   "film": "86654",
+   "d": "2026-12-08",
+   "t": "21:25",
+   "cinema": "602",
+   "st": "",
+   "sn": "1",
+   "r": "44",
+   "bookable": true,
+   "link": "/tickets/88184",
+   "message": ""
+  },
+  "88128": {
+   "id": 88128,
+   "film": "86661",
+   "d": "2026-12-09",
+   "t": "12:30",
+   "cinema": "603",
+   "st": "BABY",
+   "sn": "1",
+   "r": "66",
+   "bookable": true,
+   "link": "/tickets/88128",
+   "message": ""
+  },
+  "88125": {
+   "id": 88125,
+   "film": "86654",
+   "d": "2026-12-09",
+   "t": "17:30",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "71",
+   "bookable": true,
+   "link": "/tickets/88125",
+   "message": ""
+  },
+  "88195": {
+   "id": 88195,
+   "film": "86654",
+   "d": "2026-12-09",
+   "t": "20:00",
+   "cinema": "602",
+   "st": "",
+   "sn": "3",
+   "r": "29",
+   "bookable": true,
+   "link": "/tickets/88195",
+   "message": ""
+  },
+  "88131": {
+   "id": 88131,
+   "film": "83610",
+   "d": "2026-12-09",
+   "t": "20:45",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "77",
+   "bookable": true,
+   "link": "/tickets/88131",
+   "message": ""
+  },
+  "88132": {
+   "id": 88132,
+   "film": "83610",
+   "d": "2026-12-10",
+   "t": "17:45",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "77",
+   "bookable": true,
+   "link": "/tickets/88132",
+   "message": ""
+  },
+  "88130": {
+   "id": 88130,
+   "film": "86654",
+   "d": "2026-12-10",
+   "t": "20:45",
+   "cinema": "603",
+   "st": "",
+   "sn": "1",
+   "r": "71",
+   "bookable": true,
+   "link": "/tickets/88130",
+   "message": ""
+  },
+  "88202": {
+   "id": 88202,
+   "film": "86654",
+   "d": "2026-12-10",
+   "t": "21:00",
+   "cinema": "602",
+   "st": "",
+   "sn": "1",
+   "r": "44",
+   "bookable": true,
+   "link": "/tickets/88202",
+   "message": ""
+  },
+  "88147": {
+   "id": 88147,
+   "film": "79559",
+   "d": "2026-12-15",
+   "t": "20:15",
+   "cinema": "602",
+   "st": "",
+   "sn": "2",
+   "r": "12",
+   "bookable": true,
+   "link": "/tickets/88147",
+   "message": ""
+  },
+  "88152": {
+   "id": 88152,
+   "film": "79559",
+   "d": "2026-12-15",
+   "t": "20:15",
+   "cinema": "602",
+   "st": "",
+   "sn": "3",
+   "r": "6",
+   "bookable": true,
+   "link": "/tickets/88152",
+   "message": ""
+  },
+  "84637": {
+   "id": 84637,
+   "film": "84444",
+   "d": "2026-12-19",
+   "t": "11:45",
+   "cinema": "603",
+   "st": "SE",
+   "sn": "1",
+   "r": "53",
+   "bookable": true,
+   "link": "/tickets/84637",
+   "message": ""
+  },
+  "84643": {
+   "id": 84643,
+   "film": "84444",
+   "d": "2026-12-24",
+   "t": "13:00",
+   "cinema": "603",
+   "st": "SE",
+   "sn": "1",
+   "r": "2",
+   "bookable": false,
+   "link": false,
+   "message": "This screening is sold out."
+  }
+ }
+}

@@ -65,6 +65,12 @@ object UkFeed {
   final case class StamfordArts(origin: String) extends OwnSite
   /** CapitolHorsham's own site ([[CapitolHorshamClient]]). */
   final case class CapitolHorsham(origin: String) extends OwnSite
+  /** SaffronScreen's own site ([[SaffronScreenClient]]). */
+  final case class SaffronScreen(origin: String) extends OwnSite
+  /** CastleCinema's own site ([[CastleCinemaClient]]). */
+  final case class CastleCinema(origin: String) extends OwnSite
+  /** SjtScarborough's own site ([[SjtScarboroughClient]]). */
+  final case class SjtScarborough(origin: String) extends OwnSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -75,6 +81,9 @@ object UkFeed {
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
   final case class Indy(siteId: String, origin: String) extends OriginSite
+
+  /** An Electric Cinema venue, by its cinema id in the chain's one data file and its site's origin ([[ElectricCinemaClient]]). */
+  final case class ElectricCinema(cinemaId: String, origin: String) extends OriginSite
   /** An Omniplex cinema's page on the chain's own site (`omniplexcinemas.co.uk/cinema/showtimes/<venue>`) ([[OmniplexClient]]). */
   final case class Omniplex(origin: String) extends OriginSite
   /** A Savoy Systems box office, by its dll base, read from the `listing` page ([[SavoyClient]]). */
@@ -126,6 +135,9 @@ object UkFeed {
     "reelJacro"      -> (ReelJacro(_)),
     "stamfordArts" -> (StamfordArts(_)),
     "capitolHorsham" -> (CapitolHorsham(_)),
+    "saffronScreen" -> (SaffronScreen(_)),
+    "castleCinema" -> (CastleCinema(_)),
+    "sjtScarborough" -> (SjtScarborough(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
     "nickelLondon"   -> (NickelLondon(_)),
     "kinoDigital"    -> (KinoDigital(_)),
@@ -143,7 +155,8 @@ object UkFeed {
   /** [[parse]]'s kinds that take two: a Spektrix client and its building, an Indy venue's site id and origin. */
   private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
-    "indy"     -> (Indy(_, _))
+    "indy"     -> (Indy(_, _)),
+    "electricCinema" -> (ElectricCinema(_, _))
   )
 
   /** [[parse]]'s kinds that take none: a client built for one venue. */

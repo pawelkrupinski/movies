@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 144
+    retired should have size 138
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -450,6 +450,12 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val ownSites = Seq(
       (UkRoster("ArtsCentreStamford"), "StamfordArtsClient", "www.stamfordartscentre.com"),
       (UkRoster("CapitolHorsham"), "CapitolHorshamClient", "www.thecapitolhorsham.com"),
+      (UkRoster("SaffronScreen"), "SaffronScreenClient", "saffronscreen.com"),
+      (UkRoster("SidcupStoryteller"), "CastleCinemaClient", "castlesidcup.com"),
+      (UkRoster("CastleCinemaHackney"), "CastleCinemaClient", "thecastlecinema.com"),
+      (UkRoster("ElectricCinemaLondon"), "ElectricCinemaClient", "www.electriccinema.co.uk"),
+      (UkRoster("ElectricCinemaWhiteCity"), "ElectricCinemaClient", "www.electriccinema.co.uk"),
+      (UkRoster("StephenJosephTheatreScarborough"), "SjtScarboroughClient", "sjt.uk.com"),
       (UkRoster("Peckhamplex"), "PeckhamplexClient", "www.peckhamplex.london"),
       (UkRoster("TheNickelLondon"), "NickelLondonClient", "thenickel.co.uk"))
     ownSites.foreach { case (cinema, clientName, host) =>

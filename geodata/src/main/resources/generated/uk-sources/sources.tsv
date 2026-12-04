@@ -142,7 +142,7 @@ OdeonCinemaColchester	odeon	515	odeon-cinema-colchester
 OdeonCinemaSouthendOnSea	odeon	500	odeon-cinema-southend-on-sea
 RioBurnhamOnCrouch	cinesync	https://www.rioburnham.co.uk	rio-burnham-on-crouch
 RoxyMoviesBishopSStortford	flicks	empire-cinema-bishops	
-SaffronScreen	flicks	saffron-screen	
+SaffronScreen	saffronScreen	https://saffronscreen.com	saffron-screen
 VueCinemasBasildon	vue	10099	vue-cinemas-basildon
 VueCinemasColchester	vue	20004	vue-cinemas-colchester
 VueCinemasWestThurrock	vue	10045	vue-cinemas-west-thurrock
@@ -286,8 +286,8 @@ ArthouseCrouchEnd	savoyBoxOffice	http://arthousecrouchend.savoysystems.co.uk/Art
 BarbicanLondonCinema1	spektrix	barbicancentre	barbican-london-cinema-1
 BfiLondonImax	flicks	bfi-london-imax	
 BfiLondonSouthbank	bfiSouthbank		bfi-london-southbank
-CastleCinemaHackney	flicks	castle-cinema-hackney	
-SidcupStoryteller	flicks	sidcup-storyteller	
+CastleCinemaHackney	castleCinema	https://thecastlecinema.com	castle-cinema-hackney
+SidcupStoryteller	castleCinema	https://castlesidcup.com	sidcup-storyteller
 ChiswickCinema	indy	170|https://www.chiswickcinema.co.uk	chiswick-cinema
 CineworldGreenwich	cineworld	x087g-cineworld-cinema-london-the-o2-greenwich	cineworld-greenwich
 CineworldBexleyheath	cineworld	x06x0-cineworld-cinema-london-bexleyheath	cineworld-bexleyheath
@@ -316,8 +316,8 @@ CurzonCinemaVictoria	curzon	VIC1	curzon-cinema-victoria
 CurzonSoho	curzon	SOH1	curzon-soho
 CurzonWimbledon	curzon	WIM1	curzon-wimbledon
 DavidLeanCinemaCroydon	flicks	david-lean-cinema-croydon	
-ElectricCinemaLondon	flicks	electric-cinema-london	
-ElectricCinemaWhiteCity	flicks	electric-cinema-white-city	
+ElectricCinemaLondon	electricCinema	603|https://www.electriccinema.co.uk	electric-cinema-london
+ElectricCinemaWhiteCity	electricCinema	602|https://www.electriccinema.co.uk	electric-cinema-white-city
 EverymanAtTheWhiteleyLondon	everyman	G05D7	everyman-at-the-whiteley-london
 EverymanBrentford	everyman	G049A	everyman-brentford
 EverymanCinemaBakerStreet	everyman	X0712	everyman-cinema-baker-street
@@ -742,7 +742,7 @@ RitzCinemaThirsk	savoy	https://ritzcinema.co.uk/RitzCinemaThirsk.dll/	ritz-thirs
 RoxyMoviesMiddlesbrough	flicks	roxy-movies-middlesbrough	
 SavoyCinemaCatterickGarrison	savoy	https://savoycatterick.co.uk/SavoyCatterick.dll/	savoy-cinema-catterick-garrison
 StationCinemaRichmond	admitOneAllFilms	https://stationcinema.com/whatson/all	station-richmond
-StephenJosephTheatreScarborough	flicks	stephen-joseph-theatre-scarborough	
+StephenJosephTheatreScarborough	sjtScarborough	https://sjt.uk.com	stephen-joseph-theatre-scarborough
 TheForumNorthallerton	savoy	https://forumnorthallerton.org.uk/ForumNorthallerton.dll/	the-forum-northallerton
 VueCinemasYork	vue	10048	vue-cinemas-york
 ArcCinemaPeterhead	admitOnePanels	https://peterhead.arccinema.co.uk/	arc-peterhead

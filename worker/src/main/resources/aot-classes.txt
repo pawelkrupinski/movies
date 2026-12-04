@@ -9802,6 +9802,11 @@ services.cinemas.uk.CapitolHorshamParser
 services.cinemas.uk.CapitolHorshamParser$
 services.cinemas.uk.CapitolHorshamParser$Slot
 services.cinemas.uk.CapitolHorshamParser$Slot$
+services.cinemas.uk.CastleCinemaClient
+services.cinemas.uk.CastleCinemaParser
+services.cinemas.uk.CastleCinemaParser$
+services.cinemas.uk.CastleCinemaParser$Slot
+services.cinemas.uk.CastleCinemaParser$Slot$
 services.cinemas.uk.CinesyncClient
 services.cinemas.uk.CinesyncParser
 services.cinemas.uk.CinesyncParser$
@@ -9812,6 +9817,11 @@ services.cinemas.uk.CineworldParser$
 services.cinemas.uk.CurzonClient
 services.cinemas.uk.CurzonParser
 services.cinemas.uk.CurzonParser$
+services.cinemas.uk.ElectricCinemaClient
+services.cinemas.uk.ElectricCinemaParser
+services.cinemas.uk.ElectricCinemaParser$
+services.cinemas.uk.ElectricCinemaParser$Slot
+services.cinemas.uk.ElectricCinemaParser$Slot$
 services.cinemas.uk.GlitterfishFilmPage
 services.cinemas.uk.GlitterfishFilmPage$
 services.cinemas.uk.GlitterfishGuideClient
@@ -9889,6 +9899,12 @@ services.cinemas.uk.ReelJacroParser$
 services.cinemas.uk.ReelJacroParser$$anon$1
 services.cinemas.uk.ReelJacroParser$Upcoming
 services.cinemas.uk.ReelJacroParser$Upcoming$
+services.cinemas.uk.SaffronScreenClient
+services.cinemas.uk.SaffronScreenClient$
+services.cinemas.uk.SaffronScreenParser
+services.cinemas.uk.SaffronScreenParser$
+services.cinemas.uk.SaffronScreenParser$Slot
+services.cinemas.uk.SaffronScreenParser$Slot$
 services.cinemas.uk.SavoyClient
 services.cinemas.uk.SavoyClient$
 services.cinemas.uk.SavoyClient$BoxOffice$
@@ -9908,6 +9924,13 @@ services.cinemas.uk.ScottCinemasParser
 services.cinemas.uk.ScottCinemasParser$
 services.cinemas.uk.ScottFilmPage
 services.cinemas.uk.ScottFilmPage$
+services.cinemas.uk.SjtScarboroughClient
+services.cinemas.uk.SjtScarboroughParser
+services.cinemas.uk.SjtScarboroughParser$
+services.cinemas.uk.SjtScarboroughParser$Card
+services.cinemas.uk.SjtScarboroughParser$Card$
+services.cinemas.uk.SjtScarboroughParser$Slot
+services.cinemas.uk.SjtScarboroughParser$Slot$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1
@@ -9951,6 +9974,8 @@ services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$CapitolHorsham
 services.cinemas.uk.UkFeed$CapitolHorsham$
+services.cinemas.uk.UkFeed$CastleCinema
+services.cinemas.uk.UkFeed$CastleCinema$
 services.cinemas.uk.UkFeed$Chain
 services.cinemas.uk.UkFeed$Cinesync
 services.cinemas.uk.UkFeed$Cinesync$
@@ -9958,6 +9983,8 @@ services.cinemas.uk.UkFeed$Cineworld
 services.cinemas.uk.UkFeed$Cineworld$
 services.cinemas.uk.UkFeed$Curzon
 services.cinemas.uk.UkFeed$Curzon$
+services.cinemas.uk.UkFeed$ElectricCinema
+services.cinemas.uk.UkFeed$ElectricCinema$
 services.cinemas.uk.UkFeed$Everyman
 services.cinemas.uk.UkFeed$Everyman$
 services.cinemas.uk.UkFeed$Flicks
@@ -9986,6 +10013,8 @@ services.cinemas.uk.UkFeed$Picturehouse$
 services.cinemas.uk.UkFeed$QuadDerby$
 services.cinemas.uk.UkFeed$ReelJacro
 services.cinemas.uk.UkFeed$ReelJacro$
+services.cinemas.uk.UkFeed$SaffronScreen
+services.cinemas.uk.UkFeed$SaffronScreen$
 services.cinemas.uk.UkFeed$Savoy
 services.cinemas.uk.UkFeed$Savoy$
 services.cinemas.uk.UkFeed$SavoyBoxOffice
@@ -9995,6 +10024,8 @@ services.cinemas.uk.UkFeed$ScottCinemas
 services.cinemas.uk.UkFeed$ScottCinemas$
 services.cinemas.uk.UkFeed$Showcase
 services.cinemas.uk.UkFeed$Showcase$
+services.cinemas.uk.UkFeed$SjtScarborough
+services.cinemas.uk.UkFeed$SjtScarborough$
 services.cinemas.uk.UkFeed$Spektrix
 services.cinemas.uk.UkFeed$Spektrix$
 services.cinemas.uk.UkFeed$StamfordArts
