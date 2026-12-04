@@ -1,0 +1,159 @@
+<input type="hidden" name="cinema_id" id="cinema_id" value="3" />
+<div id="jacroselecto" class="fw-container threecolumn-design">
+<div class="cinema-select">
+<input type="hidden" class="form-control subselect-cinema-theater multiselect dropdown-toggle" value="3" />
+<input type="hidden" name="film_date" id="film_date" value="2026-12-03" />
+<input type="hidden" name="film_tags" id="film_tags" data-test="sing" value="Now Showing" />
+<div style="clear:both;"></div>
+<!-- Main Movies Type Filter -->
+<div id="full-fat-menu" style="padding: 0 0 15px 0;">
+<!-- <div class="moviedetails-widget">
+<div class="fw-tabs">
+<ul>
+<li class="order1">
+<a href="javascript:void(0)" class="active coming_soon now_playing" rel="Now Showing">Now Playing</a>
+</li>
+<?//php echo get_custom_filters(); ?>
+</ul>
+</div>
+</div> -->
+<div class="searchfilms">
+<div class="searchfilms_inner">
+<input type="text" value="" name="searchfilms_box" id="searchfilms_box" placeholder="Search Film by Title" class="searchfilms_box" autocomplete="off">
+</div>
+</div>
+</div>
+<!-- End Main Movies Type Filter -->
+<!-- Theator Filter -->
+<div style="clear:both;"></div>                <div class="modifier-filterfilms">
+<span class="button modifier_filter_tab" onclick="toggleModifierFilter()">
+<strong>FILTER</strong>
+Film and Events
+</span>
+<div class="jacro-modifier-filter" style="display: none;">
+<!-- Your popup content here -->
+<div class="modifier-filter-content">
+<ul class="checkbox-modifiers-filter"><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_1"><span>2D</span></label><input id="modifier_chk_1" type="checkbox" class="modifier_checkbox" data-type="modifier" value="icon-2d" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_2"><span>3D</span></label><input id="modifier_chk_2" type="checkbox" class="modifier_checkbox" data-type="modifier" value="icon-3d" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_3"><span>Subtitled</span></label><input id="modifier_chk_3" type="checkbox" class="modifier_checkbox" data-type="modifier" value="sub-titles" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_4"><span>Hide Free List Suspended</span></label><input id="modifier_chk_4" type="checkbox" class="modifier_checkbox" data-type="modifier" value="fls-period" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_5"><span> (with subtitles)</span></label><input id="modifier_chk_5" type="checkbox" class="modifier_checkbox" data-type="modifier" value="subtitled" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_6"><span> Audio Description Headsets Available</span></label><input id="modifier_chk_6" type="checkbox" class="modifier_checkbox" data-type="modifier" value="audio-des" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_7"><span> Closed Caption Subtitle Glasses Available</span></label><input id="modifier_chk_7" type="checkbox" class="modifier_checkbox" data-type="modifier" value="ccap" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_8"><span>Hide Contains a sequence of flashing lights.</span></label><input id="modifier_chk_8" type="checkbox" class="modifier_checkbox" data-type="modifier" value="strobe-lgt" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_9"><span> Laser Projection</span></label><input id="modifier_chk_9" type="checkbox" class="modifier_checkbox" data-type="modifier" value="laser" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_10"><span> Shown As Live Event Cinema</span></label><input id="modifier_chk_10" type="checkbox" class="modifier_checkbox" data-type="modifier" value="aslive" name="modifiers[]"></li><li class="modifier_option_filter"><label class="checkbox" for="modifier_chk_11"><span> Silver Screen</span></label><input id="modifier_chk_11" type="checkbox" class="modifier_checkbox" data-type="modifier" value="sil" name="modifiers[]"></li>                            </ul>
+<div class="applied-modifier-filter">
+<button onclick="toggleModifierFilter()">Close</button>
+<span class="clear-modifier-filter">Reset</span>
+</div>
+</div>
+</div>
+</div>            <!-- End Theator Filter -->
+<!-- Show Time Date Filter -->
+<div class="fw-tabs" id="date_list" style="">
+<div class="filter-wrapper-accordion" id="wrapper-accordion">
+<div class="acc-header">
+<h2 class="acc-title">See more days</h2>
+</div>
+<div class="acc-body">
+<div id="full-fat-menu" style="padding: 0 0 15px 0;">
+<ul>
+<li>
+<a href="javascript:void(0)" class="active film_date_value film-date-first" rel="2026-12-03">
+<div>Today&nbsp;</div>
+<div>3rd Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-04">
+<div>Tomorrow&nbsp;</div>
+<div>4th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-05">
+<div>Saturday&nbsp;</div>
+<div>5th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-06">
+<div>Sunday&nbsp;</div>
+<div>6th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-07">
+<div>Monday&nbsp;</div>
+<div>7th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-08">
+<div>Tuesday&nbsp;</div>
+<div>8th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="2026-12-09">
+<div>Wednesday&nbsp;</div>
+<div>9th Dec</div>
+</a>
+</li>
+<li>
+<a href="javascript:void(0)" class=" film_date_value" rel="moredates">
+<div>All Films</div> Full Schedule
+</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<!--- mobile drop-down menu --->
+<div id="mobile-menu" class="mnm">
+<div class="col-lg-4">
+<span style="margin-top: 10px;">Select a Category</span>
+<h5 id="mobidatesh5">
+<select class='mobimthing' name="duttyCats" id="mobimcats">
+<option value="Now Showing" class="active category_select">
+<div>Now Playing</div>
+</option>
+</select>
+</h5>
+</div>
+<div class="col-lg-4" id="mobimdateshow">
+<span>Select a Date</span>
+<h5 id="mobidatesh5" class="jsf hello hi">
+<select class="mobimthing" name="duttyDates" id="mobimdates">
+<option value="2026-12-03" class="active film_date_value film-date-first" rel="2026-12-03">
+<div>Thursday&nbsp;</div>
+<div>Today</div>
+</option>
+<option value="2026-12-04" class=" film_date_value" rel="2026-12-04">
+<div>Friday&nbsp;</div>
+<div>Tomorrow</div>
+</option>
+<option value="2026-12-05" class=" film_date_value" rel="2026-12-05">
+<div>Saturday&nbsp;</div>
+<div>5th Dec</div>
+</option>
+<option value="2026-12-06" class=" film_date_value" rel="2026-12-06">
+<div>Sunday&nbsp;</div>
+<div>6th Dec</div>
+</option>
+<option value="2026-12-07" class=" film_date_value" rel="2026-12-07">
+<div>Monday&nbsp;</div>
+<div>7th Dec</div>
+</option>
+<option value="2026-12-08" class=" film_date_value" rel="2026-12-08">
+<div>Tuesday&nbsp;</div>
+<div>8th Dec</div>
+</option>
+<option value="2026-12-09" class=" film_date_value" rel="2026-12-09">
+<div>Wednesday&nbsp;</div>
+<div>9th Dec</div>
+</option>
+<option value="moredates" class=" film_date_value more_dates" rel="moredates">
+<div>All Shows</div>
+</option>
+</select>
+</h5>
+</div>
+</div>
+</div>
+<!--- mobile ends --->
+</div>
+<!-- End Show Time Date Filter -->

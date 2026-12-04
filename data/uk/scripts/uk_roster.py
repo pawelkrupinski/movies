@@ -40,6 +40,7 @@ PRIMARY_ARGS = {
     "omniplex": ("origin",),
     "cinesync": ("origin",),
     "scottCinemas": ("origin",),
+    "wtwCinemas": ("origin",),
     "glitterfish": ("origin",),
     "savoy": ("dll",),
     "savoyBoxOffice": ("dll",),

@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, BfiSouthbankClient, CineworldClient, CinesyncClient, NovaCinemaClient, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -362,7 +362,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 213
+    retired should have size 209
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -449,6 +449,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     scott.flatMap(_.sourceUrl).distinct should have size 6
     scott.flatMap(_.scrapeHosts).toSet shouldBe Seq("bridgwater", "newtonabbot", "barnstaple", "sidmouth", "exmouth", "bristolwestburypark").map(_ + ".scottcinemas.co.uk").toSet
     scott.find(_.cinema == UkRoster("RadwaySidmouth")).value.sourceUrl.value shouldBe "https://sidmouth.scottcinemas.co.uk/"
+  }
+
+  // Four of those venues are WTW Cinemas (Lighthouse Newquay, Plaza Truro, Regal Wadebridge, White River St Austell) and read their own site:
+  // the cinema id and the Jacro plugin's full schedule (`WtwCinemasClientSpec`).
+  it should "read the WTW Cinemas venues off their own site, no longer awaiting a source" in {
+    val wtw = catalog().all.collect { case client: WtwCinemasClient => client }
+    wtw should have size 4
+    wtw.foreach(_.awaitingSource shouldBe false)
+    wtw.flatMap(_.sourceUrl).distinct should have size 4
+    wtw.flatMap(_.scrapeHosts).toSet shouldBe Set("wtwcinemas.co.uk")
+    wtw.find(_.cinema == UkRoster("WTWPlazaTruro")).value.sourceUrl.value shouldBe "https://wtwcinemas.co.uk/truro/"
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

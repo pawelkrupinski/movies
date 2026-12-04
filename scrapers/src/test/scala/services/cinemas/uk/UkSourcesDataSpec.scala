@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "a657d5242a2db45082ca0d6cd220de806dfae8d923c940b9fbad13b671dbc78c"
+    digest.map("%02x".format(_)).mkString shouldBe "915dfc2c736eea1631b8bd13856283fb12f125bdb555eebf57782614c3aaa6d6"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -40,6 +40,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("admitOneAllFilms", Seq("https://x.example/whatson/all")) shouldBe UkFeed.AdmitOneAllFilms("https://x.example/whatson/all")
     UkFeed.parse("cinesync", Seq("https://www.x.co.uk")) shouldBe UkFeed.Cinesync("https://www.x.co.uk")
     UkFeed.parse("scottCinemas", Seq("https://x.scottcinemas.co.uk")) shouldBe UkFeed.ScottCinemas("https://x.scottcinemas.co.uk")
+    UkFeed.parse("wtwCinemas", Seq("https://wtwcinemas.co.uk/x")) shouldBe UkFeed.WtwCinemas("https://wtwcinemas.co.uk/x")
     UkFeed.parse("quadDerby", Seq.empty) shouldBe UkFeed.QuadDerby
   }
 

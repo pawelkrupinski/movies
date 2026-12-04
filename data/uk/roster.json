@@ -702,10 +702,10 @@
    {"object": "TheAstraCinemaStMawgan", "displayName": "The Astra Cinema St. Mawgan", "pillName": "The Astra St. Mawgan", "flicks": "the-astra-cinema-st-mawgan"},
    {"object": "ThePolyFalmouth", "displayName": "The Poly Falmouth", "pillName": "The Poly Falmouth", "flicks": "the-poly-falmouth", "primary": ["savoyBoxOffice", "http://thepoly.savoysystems.co.uk/ThePoly.dll/"]},
    {"object": "VueCinemasPlymouth", "displayName": "Vue Cinemas Plymouth", "pillName": "Vue Plymouth", "flicks": "vue-cinemas-plymouth", "primary": ["vue", "10027"]},
-   {"object": "WTWLighthouseNewquay", "displayName": "WTW Lighthouse Newquay", "pillName": "WTW Lighthouse Newquay", "flicks": "lighthouse-newquay"},
-   {"object": "WTWPlazaTruro", "displayName": "WTW Plaza Truro", "pillName": "WTW Plaza Truro", "flicks": "plaza-truro"},
-   {"object": "WTWRegalWadebridge", "displayName": "WTW Regal Wadebridge", "pillName": "WTW Regal Wadebridge", "flicks": "regal-wadebridge"},
-   {"object": "WTWWhiteRiverCinema", "displayName": "WTW White River Cinema", "pillName": "WTW White River", "flicks": "white-river-st-austell"}
+   {"object": "WTWLighthouseNewquay", "displayName": "WTW Lighthouse Newquay", "pillName": "WTW Lighthouse Newquay", "flicks": "lighthouse-newquay", "primary": ["wtwCinemas", "https://wtwcinemas.co.uk/newquay"]},
+   {"object": "WTWPlazaTruro", "displayName": "WTW Plaza Truro", "pillName": "WTW Plaza Truro", "flicks": "plaza-truro", "primary": ["wtwCinemas", "https://wtwcinemas.co.uk/truro"]},
+   {"object": "WTWRegalWadebridge", "displayName": "WTW Regal Wadebridge", "pillName": "WTW Regal Wadebridge", "flicks": "regal-wadebridge", "primary": ["wtwCinemas", "https://wtwcinemas.co.uk/wadebridge"]},
+   {"object": "WTWWhiteRiverCinema", "displayName": "WTW White River Cinema", "pillName": "WTW White River", "flicks": "white-river-st-austell", "primary": ["wtwCinemas", "https://wtwcinemas.co.uk/st-austell"]}
   ]},
   {"group": "northamptonshire", "venues": [
    {"object": "ArcCinemaDaventry", "displayName": "Arc Cinema Daventry", "pillName": "Arc Daventry", "flicks": "arc-cinema-daventry", "primary": ["admitOnePanels", "https://daventry.arccinema.co.uk/"]},

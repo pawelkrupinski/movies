@@ -9930,10 +9930,16 @@ services.cinemas.uk.UkFeed$Ticketsolve
 services.cinemas.uk.UkFeed$Ticketsolve$
 services.cinemas.uk.UkFeed$Vue
 services.cinemas.uk.UkFeed$Vue$
+services.cinemas.uk.UkFeed$WtwCinemas
+services.cinemas.uk.UkFeed$WtwCinemas$
 services.cinemas.uk.UkSourcesData
 services.cinemas.uk.UkSourcesData$
 services.cinemas.uk.UkVenueSources
 services.cinemas.uk.UkVenueSources$
+services.cinemas.uk.WtwCinemasClient
+services.cinemas.uk.WtwCinemasClient$
+services.cinemas.uk.WtwCinemasParser
+services.cinemas.uk.WtwCinemasParser$
 services.cinemas.us.AlamoDrafthouseClient
 services.cinemas.us.AlamoDrafthouseClient$
 services.cinemas.us.AlamoDrafthouseParser

@@ -595,10 +595,10 @@ RoyalStIvesCinema	admitOneSchedule	https://st-ives.merlincinemas.co.uk/	royal-st
 TheAstraCinemaStMawgan	flicks	the-astra-cinema-st-mawgan	
 ThePolyFalmouth	savoyBoxOffice	http://thepoly.savoysystems.co.uk/ThePoly.dll/	the-poly-falmouth
 VueCinemasPlymouth	vue	10027	vue-cinemas-plymouth
-WTWLighthouseNewquay	flicks	lighthouse-newquay	
-WTWPlazaTruro	flicks	plaza-truro	
-WTWRegalWadebridge	flicks	regal-wadebridge	
-WTWWhiteRiverCinema	flicks	white-river-st-austell	
+WTWLighthouseNewquay	wtwCinemas	https://wtwcinemas.co.uk/newquay	lighthouse-newquay
+WTWPlazaTruro	wtwCinemas	https://wtwcinemas.co.uk/truro	plaza-truro
+WTWRegalWadebridge	wtwCinemas	https://wtwcinemas.co.uk/wadebridge	regal-wadebridge
+WTWWhiteRiverCinema	wtwCinemas	https://wtwcinemas.co.uk/st-austell	white-river-st-austell
 ArcCinemaDaventry	admitOnePanels	https://daventry.arccinema.co.uk/	arc-cinema-daventry
 CineworldRushdenLakes	cineworld	x125z-cineworld-cinema-rushden-lakes	cineworld-rushden
 ForumCinemaNorthampton	flicks	forum-northampton	
