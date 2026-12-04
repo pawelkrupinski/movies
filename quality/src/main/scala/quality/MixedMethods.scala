@@ -88,15 +88,15 @@ object MixedMethods {
   }
 
   /** A method's COUNTED decisions: its cyclomatic complexity less the branches that only dispatch on a pure decision's result
-   *  (ThinDispatch: the least of its two rules, so the 2026-12-04 rule only ever takes counts away). A head is on a pure
+   *  (ThinDispatch, one rule). A head is on a pure
    *  decision when its scrutinee is a call that performs no effect itself -- its name is none of the called names of the
-   *  effect sites on its lines -- or a parameter the caller decided. A whole thin dispatch counts nothing; otherwise a straight
+   *  effect sites on its lines -- or a parameter the caller decided. A straight
    *  head's branches leave the count when each arm holds one effect at most and no effect sits between an earlier straight
    *  head and its own decision (IO interleaved between decisions). Anything else counts: inline deciding, guards, fat arms. */
   private def counted(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Int = {
     def effects(from: Int, to: Int): Set[String] = (from to to).flatMap(line => called.getOrElse((path, line), Set.empty)).toSet
     def pure(h: ThinDispatch.Head): Boolean = h.call.forall(name => !effects(h.from, h.to)(name))
-    val straight = method.dispatch.heads.filter(_.straight)
+    val straight = method.dispatch.filter(_.straight)
     val armLines = straight.flatMap(_.arms).flatMap { case (from, to) => from to to }.toSet
     def interleaved(h: ThinDispatch.Head, earlier: Seq[ThinDispatch.Head]): Boolean = earlier.nonEmpty && {
       val after = earlier.flatMap(_.arms).map(_._2).max
@@ -105,8 +105,7 @@ object MixedMethods {
     val dispatching = straight.zipWithIndex.filter { case (h, i) =>
       pure(h) && h.arms.forall { case (from, to) => effects(from, to).size <= 1 } && !interleaved(h, straight.take(i))
     }
-    if (method.dispatch.whole && method.dispatch.heads.forall(pure)) 0
-    else method.cyclomatic - dispatching.map(_._1.branches).sum
+    method.cyclomatic - dispatching.map(_._1.branches).sum
   }
 
   /** The IO calls that read the wall clock: what a unit of work reads once. */

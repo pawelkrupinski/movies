@@ -191,10 +191,9 @@ Python's `python_facts.dispatch_heads`, JS's `facts.js` `dispatchOf`) and its ef
 Scala the effect sites on its lines, in Python and JS the injected effects, the calls into an adapter module and the calls
 of a function of the same module that has an effect. A row's number is the decisions that count.
 
-The rule only takes counts away, never adds one. Scala's older exemption (2026-12-01) stays as it was: a method whose
-EVERY branching construct is a head on a pure decision -- its arms need only hold no further decision, so two effects or
-a lambda in an arm pass -- counts nothing. A method counts the least of the two rules (`quality.MixedMethods.counted`),
-so the straight-arm test above decides only beside another decision. An example and its counterexample:
+There is ONE exemption rule, the same in every language. Scala's older 2026-12-01 exemption (a method whose every
+branching construct is a head, arms merely decision-free) is retired (the owner, 2026-12-04): it hid arms with several
+effects, IO lambdas and `Try { ... }` or `fold` scrutinees. An example and its counterexample:
 
 ```scala
 // not mixed: cyclomatic 4, its 3 dispatch branches left out -- 1
@@ -203,8 +202,7 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
   case Plan.Refused(retired, stored)        => logger.warn(s"refusing to retire ${retired.size} of $stored"); none
   case Plan.Unreadable                      => none
 }
-// mixed (5) beside an inline decision (`if (cutoff.isAfter(now)) ...`, which counts 1): the Delete arm deletes
-// twice -- a fat arm, so the head's 3 branches count too
+// mixed (4, or 5 beside an inline decision): the Delete arm deletes twice -- a fat arm, so the head's 3 branches count
   case Plan.Delete(screeningRows, slotRows) => deleteFrom(screenings, screeningRows); deleteFrom(slots, slotRows)
 ```
 

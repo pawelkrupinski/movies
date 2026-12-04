@@ -11,15 +11,12 @@ import scala.meta.*
  *    `Some`, `None`, a literal);
  *  - with no guard, and a scrutinee and arms holding no decision;
  *  - and which sits in no other decision (a loop, a `try`, another `match` or `if`).
- * Two rules read the heads (MixedMethods.counted), and a method counts the LEAST either leaves:
- *  - THE WHOLE THIN DISPATCH (2026-12-01): a method whose every branching construct is a head, none on an effect's result,
- *    counts nothing;
- *  - THE STRAIGHT HEAD (the owner, 2026-12-04): a head whose scrutinee is a value (no lambda, no block: `Try { ... }`,
- *    `found.fold(..)(write => repo.replace(write))` run an effect) and whose every ARM is STRAIGHT -- plain values, calls
- *    over values (`repo.update(id, Rating.of(rating), at)`) and vals naming one, one after another; a lambda or an operator
- *    (`at + 1`) is COMPUTATION, a fat arm (an interpolation only formats a log line) -- leaves its own branches out of the
- *    count, beside any other decision, unless its decided call is itself an effect, an arm holds two effects (a log line is
- *    none) or IO following an earlier head precedes it (IO interleaved between decisions).
+ * A head's branches leave the count (MixedMethods.counted) when it is STRAIGHT (the owner, 2026-12-04; one rule, the 2026-12-01
+ * "whole thin dispatch" retired the same day): its scrutinee is a value (no lambda, no block: `Try { ... }`,
+ * `found.fold(..)(write => repo.replace(write))` run an effect) and every ARM is STRAIGHT -- plain values, calls over values
+ * (`repo.update(id, Rating.of(rating), at)`) and vals naming one, one after another; a lambda or an operator (`at + 1`) is
+ * COMPUTATION, a fat arm (an interpolation only formats a log line) -- unless its decided call is itself an effect, an arm
+ * holds two effects (a log line is none) or IO following an earlier head precedes it (IO interleaved between decisions).
  */
 object ThinDispatch {
 
@@ -28,19 +25,12 @@ object ThinDispatch {
    *  STRAIGHT (its scrutinee and every arm values and calls over values, above): only a straight head's branches leave the count. */
   final case class Head(call: Option[String], from: Int, to: Int, arms: Seq[(Int, Int)], branches: Int, straight: Boolean)
 
-  /** A method's heads, in source order, and whether they are all its branching (`whole`: the 2026-12-01 thin dispatch,
-   *  whose arms need only hold no decision -- kept as it was, the owner's 2026-12-04 rule only takes counts away). */
-  final case class Dispatch(heads: Seq[Head], whole: Boolean) {
-    def ++(other: Dispatch): Dispatch = Dispatch(heads ++ other.heads, whole && other.whole)
-  }
-  object Dispatch { val none: Dispatch = Dispatch(Nil, whole = false) }
-
   /** The user's own types a `match` on a parameter takes apart is none of these. */
   private val Library = Set("Some", "None", "Left", "Right", "Nil", "Success", "Failure", "true", "false", "Try", "Option", "Either")
 
-  /** The dispatch heads of a method's body: a `match` or `if` on a decided value, no guard, its scrutinee and arms holding no
-   *  decision; straight or not. */
-  def of(parameters: Set[String], body: Tree): Dispatch = {
+  /** The dispatch heads of a method's body, in source order: a `match` or `if` on a decided value, no guard, its scrutinee and
+   *  arms holding no decision; straight or not. */
+  def of(parameters: Set[String], body: Tree): Seq[Head] = {
     val vals = bound(body)
     def lines(t: Tree): (Int, Int) = (t.pos.startLine + 1, t.pos.endLine + 1)
     def head(t: Tree): Option[Head] = t match {
@@ -60,13 +50,12 @@ object ThinDispatch {
         }
       case _ => None
     }
-    def walk(t: Tree): Dispatch = head(t) match {
-      case Some(h) => Dispatch(Seq(h), whole = true)
-      case None if branching(t) => Dispatch(Nil, whole = false)
-      case None => t.children.map(walk).foldLeft(Dispatch(Nil, whole = true))(_ ++ _)
+    def walk(t: Tree): Seq[Head] = head(t) match {
+      case Some(h) => Seq(h)
+      case None if branching(t) => Nil
+      case None => t.children.flatMap(walk)
     }
-    val found = walk(body)
-    found.copy(whole = found.whole && found.heads.nonEmpty)
+    walk(body)
   }
 
   /** Whether an arm holds no computation: values, calls over values and vals naming one, one after another (a log line

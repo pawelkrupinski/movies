@@ -401,6 +401,18 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       |      case Changed(rating, at) => repo.update(id, rating, at)
       |    }
       |  }
+      |  def tryScrutinee(id: Int): Unit =
+      |    Try { repo.touch(id, 1) } match { // try
+      |      case Success(at) => repo.touch(id, 2)
+      |      case Failure(error) => logger.warn(error)
+      |      case Other => ()
+      |    }
+      |  def ioLambda(id: Int, found: Option[Int]): Unit =
+      |    found.fold(0)(at => repo.touch(id, at)) match { // lambda
+      |      case Unchanged => ()
+      |      case Touched(at) => repo.touch(id, at)
+      |      case Changed(rating, at) => repo.update(id, rating, at)
+      |    }
       |  def wholeFat(id: Int): Unit =
       |    Refresh.decide(repo.find(id), stamps.now()) match { // wholeFat
       |      case Unchanged => ()
@@ -419,6 +431,7 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     effect(marked("inline"), "Repo#touch"), effect(marked("inline") + 1, "Repo#find"), effect(marked("fat") - 3, "Repo#find"),
     effect(marked("fat"), "Repo#touch"), effect(marked("fat"), "Repo#update"), effect(marked("computed") - 2, "Repo#find"),
     effect(marked("computed"), "Repo#touch"), effect(marked("again") - 5, "Repo#find"), effect(marked("again"), "Repo#find"),
+    effect(marked("try"), "Repo#touch"), effect(marked("lambda"), "Repo#touch"),
     effect(marked("wholeFat"), "Repo#find"), effect(marked("wholeFat") + 2, "Repo#touch"), effect(marked("wholeFat") + 3, "Repo#touch"),
     effect(marked("wholeFat") + 3, "Repo#update"))
   private lazy val dispatching = MixedMethods.of(QualityReport.measure(Seq(QualityReport.SourceFile(dispatchPath, dispatchSource))), dispatchSites, threshold = 3)
@@ -435,7 +448,7 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
 
   it should "stay a mixed row with a further decision, a guard, a decision on an effect's result or on a library type" in {
     dispatching shouldBe Set("furtherDecision", "onEffect", "onCallOfEffect", "guarded", "libraryParameter", "inline", "fatArm",
-      "computedArm", "interleaved")
+      "computedArm", "interleaved", "tryScrutinee", "ioLambda", "wholeFat")
   }
 
   it should "leave its dispatch's branches uncounted beside an inline decision, which still counts (the owner, 2026-12-04)" in {
@@ -449,12 +462,13 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     rowOf("interleaved") shouldBe 5
   }
 
-  it should "keep the 2026-12-01 whole thin dispatch: a method all of whose branching is heads counts nothing, fat arms or not" in {
-    dispatching should not contain "wholeFat"
+  it should "count in full what the 2026-12-01 whole-dispatch exemption hid (2026-12-04): several effects in an arm, an IO lambda, a Try" in {
+    rowOf("wholeFat") shouldBe 4
+    rowOf("ioLambda") shouldBe 4
+    rowOf("tryScrutinee") shouldBe 4
   }
 
-  /** The dispatch beside an inline decision, mutated: each mutation the rule names must make it a mixed row again (the whole
-   *  thin dispatch of 2026-12-01 never exempted a fat arm or a guard here -- the inline `if` keeps this method out of it). */
+  /** The dispatch beside an inline decision, mutated: each mutation the rule names must make it a mixed row again . */
   private val besideMethod = dispatchSource.linesIterator.slice(marked("beside") - 2, marked("beside") + 6).mkString("\n")
   private def mixedAfter(mutated: String): Set[String] = {
     val text = s"package a\n\nfinal class Dispatcher(repo: Repo, stamps: Stamps) {\n$mutated\n}\n"
