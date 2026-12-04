@@ -323,6 +323,14 @@ class NonMovieEventClassifierSpec extends AnyFlatSpec with Matchers {
       withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe false))
   }
 
+  it should "name a sneak evening billed with its venue's own strand" in {
+    // Endstation Kino's feed, DE recording of the pinned run 573: dotted words, "Abend" for the evening, no film.
+    Seq("endstation.horror.sneak.abend", "endstation.sneak.abend", "Sneak Abend").foreach(t =>
+      withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe true))
+    Seq("Endstation Sehnsucht", "Der Abend", "Hope Sneak Abend").foreach(t =>
+      withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe false))
+  }
+
   // The listings box-office staff create to try their own site: BFI Southbank's "Z Test Show
   // please ignore" (cinemas.bfi.org.uk, 2026-10-12), Spektrix's "Website Test Event 2".
   "isLiveEvent and isNonScreening" should "drop a box office's own test listing, in any feed" in {

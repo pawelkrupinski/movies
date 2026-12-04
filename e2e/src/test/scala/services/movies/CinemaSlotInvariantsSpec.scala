@@ -60,6 +60,8 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
   override protected val awaitingReRecord: Set[AllowedListing] = recordedBeforeFix.keySet
 
   protected val allowlist: Map[AllowedListing, String] = Map(
+    AllowedListing("Karlstorkino", "Making Of") ->
+      "\"Making Of\" is the film's own title (Cédric Kahn, 2023, 114 min: the kinoheld card carries its year and runtime), which ends on \"of\" by design — not a cut-off phrase",
     AllowedListing("Pictureville (Science and Media Museum Bradford)", "Jubilee (1978)") ->
       "'Jordan' is the punk icon Pamela Rooke's screen name, billed so in Jarman's Jubilee — a person, not the country",
     AllowedListing("Kino 1410", "Windą na szafot | Klasyka w") ->

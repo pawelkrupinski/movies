@@ -2223,7 +2223,7 @@
 {"text":"CINEMA PARADISO"}
 {"text":"CINEMA: Coco"}
 {"text":"CINEMA: Familiar Touch"}
-{"text":"CINEMAFORUM - 22.10 KRÓTKO I DOSTĘPNIE pokaz z napisami rozszerzonymi, audiodeskrypcją i tłumaczeniem na PJM"}
+{"text":"CINEMAFORUM - 22.10 KRÓTKO I DOSTĘPNIE pokaz z napisami rozszerzonymi, audiodeskrypcją i tłumaczeniem na PJM","pl":{"query":"CINEMAFORUM - 22.10 KRÓTKO I DOSTĘPNIE"}}
 {"text":"CINEMAFORUM - AMERICAN SHORT CLASSICS"}
 {"text":"CINEMAFORUM - BAFTA SHORTS"}
 {"text":"CINEMAFORUM - CEREMONIA FINAŁOWA 25. CINEMAFORUM – Międzynarodowego Forum Filmów Krótkometrażowych"}
@@ -8771,7 +8771,7 @@
 {"text":"Lalka - Seans Seniora","pl,uk,de,us,es":{"query":"Lalka"}}
 {"text":"Lalka - The Doll (poln.)"}
 {"text":"Lalka - premiera filmowa","pl,uk,de,us,es":{"query":"Lalka","venue":{"kino-mok-miedzyrzecz":"Lalka - filmowa"}}}
-{"text":"Lalka - seans dla grupy zorg. (SDS)"}
+{"text":"Lalka - seans dla grupy zorg. (SDS)","pl,uk,de,us,es":{"query":"Lalka"}}
 {"text":"Lalka / 2D polski","pl,uk,de,us,es":{"query":"Lalka"}}
 {"text":"Lalka / PL","pl,uk,de,us,es":{"query":"Lalka"}}
 {"text":"Lalka / film polski","pl,uk,de,us,es":{"query":"Lalka"}}
@@ -17584,7 +17584,7 @@
 {"text":"Zmiennokształtni 2"}
 {"text":"Zmierzch bogďż˝w"}
 {"text":"Zmęczona śmierć (Destiny)"}
-{"text":"Znachor. Pokaz w ramach Akademii Filmu Polskiego"}
+{"text":"Znachor. Pokaz w ramach Akademii Filmu Polskiego","pl":{"query":"Znachor"}}
 {"text":"Znajdź swoich znajomych | Splat!FilmFest","pl,uk,de,us,es":{"venue":{"bok":"Znajdź swoich znajomych: Splat!FilmFest"}}}
 {"text":"Znaki Pana ďż˝liwki"}
 {"text":"Znaki Pana Śliwki"}

@@ -69,6 +69,9 @@ object NonMovieEventClassifier {
     "night", "late", "nacht", "arthaus", "arthouse", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
     "sunday", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "montags", "dienstags",
     "mittwochs", "donnerstags", "freitags", "samstags", "sonntags", "originals",
+    // …its evening ("Sneak Abend"), and a venue's own strand word: Endstation Kino bills "endstation.horror.sneak.abend"
+    // (DE 2026-10: dotted words, no film). "Endstation" alone is never enough: the title must also hold "sneak".
+    "abend", "endstation",
     // …and its month, in German and English, whole or cut short ("Sneak_nov" — Filmwerk Gütersloh, DE 2026-10-14).
     "januar", "january", "jan", "februar", "february", "feb", "märz", "maerz", "march", "mar", "april", "apr", "mai",
     "may", "juni", "june", "jun", "juli", "july", "jul", "august", "aug", "september", "sep", "sept", "oktober",

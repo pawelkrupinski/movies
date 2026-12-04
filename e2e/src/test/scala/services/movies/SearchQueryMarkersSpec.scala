@@ -57,8 +57,6 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
         "name as a film; the listing stays unmatched rather than risk a wrong match"),
     AllowedListing.anywhere("Movietown Sneak") -> s"a sneak branded with the venue's name: $NoFilmToFind",
     AllowedListing.anywhere("SPECIAL: Filmrausch Sneak") -> s"a sneak branded with the venue's name: $NoFilmToFind",
-    AllowedListing.anywhere("endstation.sneak.abend") -> s"a sneak night branded with the venue's name: $NoFilmToFind",
-    AllowedListing("Endstation Kino", "horror.sneak.abend") -> s"Endstation's horror sneak night, its film undisclosed: $NoFilmToFind",
     AllowedListing("Cinema Quadrat e.V.", "DER SUPER 8 ABEND OV, keine Angabe") ->
       s"an evening of Super 8 films, none named (\"keine Angabe\": not given): $NoFilmToFind",
     AllowedListing("Kino NCKF EC1", "Festiwal Pięć Smaków: Pięć smaków Azji, 6 kolorów herbaty- prezentacja i pokaz parzenia herbat") ->
@@ -151,7 +149,11 @@ object SearchQueryMarkersSpec {
   private val DroppedByTheClients: Map[AllowedListing, String] = Map(
     AllowedListing.anywhere("Friday Night Sneak")    -> "Friday Night Sneak",
     AllowedListing.anywhere("Arthaus Sneak Vol. 43") -> "Arthaus Sneak Vol. 43",
-    AllowedListing("Filmwerk Gutersloh", "Sneak Over") -> "Sneak_nov")
+    AllowedListing("Filmwerk Gutersloh", "Sneak Over") -> "Sneak_nov",
+    // Endstation Kino's sneak evenings, no film named (the word table's "abend" and the venue's own strand).
+    AllowedListing.anywhere("endstation.sneak.abend") -> "endstation.sneak.abend",
+    AllowedListing.anywhere("endstation.horror.sneak.abend") -> "endstation.horror.sneak.abend",
+    AllowedListing("Endstation Kino", "horror.sneak.abend") -> "horror.sneak.abend")
 
   export tools.SearchQueryMarkers.{billsSeveralFilms, markersIn, strippedBy, vocabulary}
 }
