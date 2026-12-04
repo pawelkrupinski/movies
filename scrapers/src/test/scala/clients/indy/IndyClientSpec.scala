@@ -81,10 +81,17 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       "https://x", UkRoster("MarketPavilionCinemaBlyth"), today).head.showtimes.head.dateTime shouldBe LocalDateTime.of(2027, 6, 9, 18, 30)
   }
 
+  it should "take the film's releaseDate as the latest year it can be from, never its year: a venue dates a re-release by its own showing" in {
+    film(pavilion, "Die Hard").movie.releaseYearUpperBound shouldBe Some(1988)   // 1988-07-15
+    film(jamJar, "Die Hard").movie.releaseYearUpperBound shouldBe Some(2026)     // 2026-12-12, the Whitley Bay screening's date
+    (pavilion ++ jamJar).flatMap(_.movie.releaseYear) shouldBe empty
+  }
+
   it should "carry the film's facts the venue prints, and link its page and checkout" in {
     val hexed = film(pavilion, "Hexed")
     hexed.movie.runtimeMinutes shouldBe Some(109)
-    hexed.movie.releaseYear shouldBe Some(2026)
+    hexed.movie.releaseYear shouldBe None
+    hexed.movie.releaseYearUpperBound shouldBe Some(2026)
     hexed.movie.genres shouldBe Seq("Adventure")
     hexed.movie.countries shouldBe Seq("US")
     hexed.ageRating shouldBe Some("PG")

@@ -75,7 +75,9 @@ object IndyShowingsParser {
       movie = Movie(
         title          = text(film \ "name").getOrElse(""),
         runtimeMinutes = (film \ "duration").asOpt[Int].filter(_ > 0),
-        releaseYear    = text(film \ "releaseDate").flatMap(date => scala.util.Try(LocalDate.parse(date).getYear).toOption),
+        // The film's `releaseDate` is the venue's to edit and is a re-release's or an event's date as often as the film's
+        // own (Die Hard 2026-12-12 at Jam Jar, 1988-07-15 at four others; Elf 2024-12-21): it bounds the year, never states it.
+        releaseYearUpperBound = text(film \ "releaseDate").flatMap(date => scala.util.Try(LocalDate.parse(date).getYear).toOption),
         countries      = names(film \ "countryOfOrigin"),
         genres         = names(film \ "genre")),
       cinema     = cinema,
