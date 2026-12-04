@@ -97,9 +97,10 @@ abstract class CorpusShapeSpec extends AnyFlatSpec with Matchers with SuiteConfi
   private def entryFor(at: AllowedListing): Option[AllowedListing] =
     Seq(at, AllowedListing.anywhere(at.listing)).find(allowlist.contains)
 
-  private def register(label: String, corpus: () => Checked): Unit = {
+  private def register(label: String, corpus: () => Checked, origin: () => String = () => ""): Unit = {
     s"the $label corpus" should rule in {
       val checked = corpus()
+      info(s"read ${checked.name}${Some(origin()).filter(_.nonEmpty).fold("")(": " + _)}")
       checked.size should be > 100
       val unexplained = checked.unexplained.map { case (at, finding) => s"${at.venue}: '${at.listing}' $finding" }
       withClue(s"${checked.name}: $remedy\n${unexplained.mkString("\n")}\n")(unexplained shouldBe empty)
@@ -120,8 +121,9 @@ abstract class CorpusShapeSpec extends AnyFlatSpec with Matchers with SuiteConfi
   register(ListingCorpora.FixtureBootLabel, () => boot)
 
   Country.all.foreach { country =>
-    lazy val recorded = ListingCorpora.recordedPath(country, harness.identityCorpusDirectory.map(_.value), harness.identityCache.map(_.value))
-      .map(path => new Checked(ListingCorpora.recorded(country, path)))
-    register(ListingCorpora.recordedLabel(country), () => recorded.getOrElse(cancel(ListingCorpora.absent(country))))
+    lazy val recorded = ListingCorpora.recordedPath(country, harness.identityCorpusDirectory.map(_.value), harness.identityCache.map(_.value),
+      harness.newestCachedRecording.value).map(file => file -> new Checked(ListingCorpora.recorded(country, file.path)))
+    register(ListingCorpora.recordedLabel(country), () => recorded.getOrElse(cancel(ListingCorpora.absent(country)))._2,
+      () => recorded.map(_._1.origin).getOrElse(""))
   }
 }

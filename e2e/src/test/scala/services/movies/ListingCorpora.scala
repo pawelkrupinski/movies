@@ -36,7 +36,7 @@ final class ListingCorpus(val label: String, val country: Country, read: TitleNo
  *    built into its slot by the production [[CinemaSlotBuilder]]. Read from
  *    `KINOWO_IDENTITY_CORPUS_DIR` when it holds the country's file, else from
  *    `test/resources/fixtures/corpus` — where Poland's and Germany's are checked in, and where a
- *    convergence leg restores its own country's.
+ *    convergence leg restores its own country's. A cached recording is read only on opt-in ([[NewestRecordingFlag]]).
  */
 object ListingCorpora {
 
@@ -52,13 +52,24 @@ object ListingCorpora {
   /** The test-name label of `country`'s recorded corpus — what `-z recorded:<cc>` selects. */
   def recordedLabel(country: Country): String = s"recorded:${country.code}"
 
-  /** Where `country`'s recorded corpus is, if anywhere: `KINOWO_IDENTITY_CORPUS_DIR`, the checked-in corpus, else the
-   *  newest recording the identity tools fetched into their cache that holds it — so a local run sweeps every country
-   *  without a download (UK, US and ES are not checked in). */
-  def recordedPath(country: Country, corpusDirectory: Option[Path], identityCache: Option[Path]): Option[Path] = {
+  /** A recorded corpus file and where it came from, said in the test's output so a result names its data. */
+  final case class RecordedFile(path: Path, origin: String)
+
+  val NewestRecordingFlag = "KINOWO_E2E_NEWEST_RECORDING"
+
+  /** Where `country`'s recorded corpus is, if anywhere: `KINOWO_IDENTITY_CORPUS_DIR`, else the checked-in corpus -- what
+   *  the gate reads. Only with `newestCached` (`KINOWO_E2E_NEWEST_RECORDING=1`) also the newest recording the identity
+   *  tools fetched into their cache, so a local run can sweep a country that is not checked in (UK, US, ES); the
+   *  origin then names the run, because Main's e2e rows never read such a recording. */
+  def recordedPath(country: Country, corpusDirectory: Option[Path], identityCache: Option[Path], newestCached: Boolean): Option[RecordedFile] = {
     val file = CorpusFixture.pathFor(country.code).getFileName
-    (corpusDirectory.map(_.resolve(file)).toSeq ++ Seq(CorpusFixture.pathFor(country.code)) ++
-      identityCache.toSeq.flatMap(cachedCorpora).map(_.resolve(file))).find(Files.exists(_))
+    val named = corpusDirectory.map(dir => RecordedFile(dir.resolve(file), "KINOWO_IDENTITY_CORPUS_DIR"))
+    val checkedIn = RecordedFile(CorpusFixture.pathFor(country.code), "checked in (what the gate reads)")
+    val cached = if (newestCached) identityCache.toSeq.flatMap(cachedCorpora).map { corpus =>
+      val run = corpus.getParent.getParent.getParent.getParent.getParent.getFileName
+      RecordedFile(corpus.resolve(file), s"newest cached recording, run $run ($NewestRecordingFlag; NOT what the gate reads)")
+    } else Nil
+    (named.toSeq ++ Seq(checkedIn) ++ cached).find(found => Files.exists(found.path))
   }
 
   /** The corpus directories of the recordings in `cache`, newest run first (run ids grow with time). */
@@ -82,6 +93,6 @@ object ListingCorpora {
   /** Why a recorded corpus a spec wanted is not here — the cancel message, never a silent pass. */
   def absent(country: Country): String =
     s"corpus not present: no ${CorpusFixture.pathFor(country.code).getFileName} in KINOWO_IDENTITY_CORPUS_DIR, " +
-      s"test/resources/fixtures/corpus or a recording in the identity cache. Fetch one read-only (scripts/identity-fetch-recording.sh), or: gh run download <a 'Record scrape fixtures' run> " +
+      s"test/resources/fixtures/corpus (set $NewestRecordingFlag=1 to read the newest recording in the identity cache). Fetch one read-only (scripts/identity-fetch-recording.sh), or: gh run download <a 'Record scrape fixtures' run> " +
       s"--name scrape-fixtures-${country.code}, untar it, and point KINOWO_IDENTITY_CORPUS_DIR at the directory holding the file."
 }

@@ -55,6 +55,7 @@ final case class HardClusterDump(value: Boolean) extends AnyVal
 final case class IdentityCorpusDirectory(value: Path) extends AnyVal
 /** `KINOWO_IDENTITY_CACHE` (default `~/.cache/kinowo-identity`) — the identity tools' cache: the recordings they fetched. */
 final case class IdentityCache(value: Path) extends AnyVal
+final case class NewestCachedRecording(value: Boolean) extends AnyVal
 /** `KINOWO_IDENTITY_GATE=strict` — the identity query-coverage gate fails on any gap. */
 final case class IdentityGateStrict(value: Boolean) extends AnyVal
 /** How many times longer than its default every test wait bound runs (`tools.SpecTimeouts`). */
