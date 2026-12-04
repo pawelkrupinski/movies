@@ -1,0 +1,6 @@
+#!/bin/sh
+# CdpLaunchSpec's browser that exits at launch, as Chrome's CHECK crash did (Main #2146). Checked in, never written by
+# the spec: a script written and then run in a JVM whose other threads spawn processes can fail to exec "Text file busy"
+# on Linux (a concurrently spawned child still holds its write descriptor; Main #3256).
+echo 'FATAL: Check failed: shared memory' >&2
+exit 133

@@ -6,7 +6,7 @@ import play.api.libs.json.{JsValue, Json}
 import settings.CdpBrowserBinary
 
 import java.net.URI
-import java.nio.file.Files
+import java.nio.file.{Files, Paths}
 import java.util.concurrent.TimeUnit
 
 /**
@@ -56,16 +56,15 @@ class CdpLaunchSpec extends AnyFlatSpec with Matchers with SuiteConfiguration wi
   }
 
   // Main #2146: Chrome exited with 133 at launch and the failure said only that, its own CHECK message discarded.
+  // The browser is a checked-in script, run from the source tree (PageTest runs at the repository root): one this
+  // spec wrote and then ran failed Main #3256 with an IOException, not the launch failure -- on Linux, exec'ing a
+  // file is refused "Text file busy" while any process holds it open for writing, and a child the parallel suites
+  // spawned at that moment inherits the write descriptor until it closes its descriptors.
   "A browser that exits at launch" should "fail naming its exit code and what it printed" in {
-    val dir     = tempDirectory("chrome-cdp-test-crasher-")
-    val crasher = dir.resolve("chrome")
-    Files.writeString(crasher, "#!/bin/sh\necho 'FATAL: Check failed: shared memory' >&2\nexit 133\n")
-    crasher.toFile.setExecutable(true)
-    try {
-      val failure = the[IllegalStateException] thrownBy Chrome.tryStart(Some(CdpBrowserBinary(crasher)))
-      failure.getMessage should include("(exited with 133)")
-      failure.getMessage should include("FATAL: Check failed: shared memory")
-    } finally Chrome.deleteProfile(dir)
+    val crasher = Paths.get("web/src/page/resources/tools/chrome-exits-at-launch")
+    val failure = the[IllegalStateException] thrownBy Chrome.tryStart(Some(CdpBrowserBinary(crasher)))
+    failure.getMessage should include("(exited with 133)")
+    failure.getMessage should include("FATAL: Check failed: shared memory")
   }
 
   // A browser that died mid-suite (2026-10-27, /dev/shm outgrown in a CI container) failed every later test with a
