@@ -947,7 +947,7 @@ jobs:
     #              auto-rides this shard and can't be silently dropped. See the
     #              `@CorpusReplay` tag annotation in CorpusReplay.java.
     #
-    #   recorded — the corpus-shape specs (CinemaSlotInvariantsSpec, SearchQueryMarkersSpec) over the UK, US and ES
+    #   recorded — the corpus-shape specs (CinemaSlotInvariantsSpec, SearchQueryMarkersSpec) over the UK, US, ES, PL and DE
     #              corpora of the PINNED recording, fetched from the identity-recordings archive (the pin archives
     #              it), which no checked-in file holds. A failed fetch is INFRASTRUCTURE, a
     #              `Runner preflight` step, never a test red.
@@ -1106,7 +1106,7 @@ jobs:
                   KINOWO_IDENTITY_DOWNLOAD_TIMEOUT: '300'
               run: |
                   . scripts/ci/bounded-step.sh
-                  corpus=$(scripts/ci/pinned-corpus.sh fetch --pins "$CORPUS_PINS" uk us es)
+                  corpus=$(scripts/ci/pinned-corpus.sh fetch --pins "$CORPUS_PINS" pl de uk us es)
                   echo "KINOWO_IDENTITY_CORPUS_DIR=$corpus" >> "$GITHUB_ENV"
             - name: End what a timed-out step left running
               if: always()

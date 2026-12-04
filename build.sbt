@@ -881,10 +881,9 @@ addCommandAlias("corpusShapeGermany", corpusShape("de"))
 addCommandAlias("corpusShapeUk",      corpusShape("uk"))
 addCommandAlias("corpusShapeSpain",   corpusShape("es"))
 addCommandAlias("corpusShapeUs",      corpusShape("us"))
-// Main's `e2e (recorded)` row: the UK, US and ES corpus-shape tests in one JVM, over the pinned recording's corpora
-// (scripts/ci/pinned-corpus.sh fetch, KINOWO_IDENTITY_CORPUS_DIR) -- no checked-in file holds them. Poland's and Germany's
-// join once the pinned recording's own corpora pass those specs (the checked-in July ones are what `e2eRest` reads today).
-addCommandAlias("corpusShapeRecorded", corpusShape("uk", "us", "es"))
+// Main's `e2e (recorded)` row: the five countries' corpus-shape tests in one JVM, over the pinned recording's corpora
+// (scripts/ci/pinned-corpus.sh fetch, KINOWO_IDENTITY_CORPUS_DIR) -- no checked-in file holds them.
+addCommandAlias("corpusShapeRecorded", corpusShape("pl", "de", "uk", "us", "es"))
 addCommandAlias("convergencePolandSample",  "e2e/Test/testOnly services.movies.PolandSampleConvergenceSpec")
 addCommandAlias("convergenceGermanySample", "e2e/Test/testOnly services.movies.GermanySampleConvergenceSpec")
 addCommandAlias("convergenceUkSample",      "e2e/Test/testOnly services.movies.UnitedKingdomSampleConvergenceSpec")
