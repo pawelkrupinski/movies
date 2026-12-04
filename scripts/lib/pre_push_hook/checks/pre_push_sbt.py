@@ -228,6 +228,11 @@ def sbt(c: Check) -> int:
     return ratchets_only(c) if c.text("PREPUSH_RATCHETS_ONLY") else whole_sbt(c)
 
 
+def judged(c: Check, coupling: bool, quality: bool) -> int:
+    """Every selected ratchet judges its rows, each one said: 0 when all are clear."""
+    return worst([int(coupling and not coupling_ratchet(c)), int(quality and not quality_ratchet(c))])
+
+
 def whole_sbt(c: Check) -> int:
     if unregistered(c) or unselected_reads(c) or not need_jvm(c, "sbt"):
         return 1
@@ -241,5 +246,4 @@ def whole_sbt(c: Check) -> int:
         c.say.warn("sbt: the compile failed, so the coupling and quality reports and the tests did not run; fix the "
                    "compile first (no ratchet could judge anything)")
         return 1
-    ratchets = worst([int(coupling and not coupling_ratchet(c)), int(quality and not quality_ratchet(c))])
-    return 0 if ran and fresh and not ratchets else 1
+    return worst([int(not ran), int(not fresh), judged(c, coupling, quality)])
