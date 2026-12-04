@@ -132,18 +132,20 @@ afresh is filed as one value made of its read (`CorrectionFiling.of`), an inline
 `CorrectionKeys.unasked`, a family's key one shape (`HeldAnswers.AskedAgainSnapshotKey`): the rounds under the data
 limits, `ClusterVerdicts`' fan-out 12 -> 11. Measured over the DE mirror (`AgreementSearchFilingCost`, medians of 30
 ticks, two runs each, 2026-12-03): a quiet tick 23.2 / 23.7 MB, a search filed 21.2 / 21.7 MB, against
-main's (8324692722) 23.1 / 23.2 and 21.2 / 21.3 MB: no growth past the runs' noise. What is left, in order:
+main's (8324692722) 23.1 / 23.2 and 21.2 / 21.3 MB: no growth past the runs' noise. Its eighth step (2026-12-04): a
+take's venue poster distances and the model input gate's posters of a listing alone are decided in rounds over keys
+(`AgreementCandidates.distancesOver`): the posters, the cluster's candidates (`CorrectionKeySource.Candidates`) or the
+listing's searched films (`HeldLookups.knownIn`, which replaced `searchedFilms` there), and TMDB's records of the
+candidates, held a round at once (`PosterReading.distances` takes the candidates and a records reader alone);
+`FamilyLookups`' and `HeldLookups`' round holding is one base, `HeldRoundLookups` (each names its keys: `presenceOf`,
+`roundOf`). What is left, in order:
 (1) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
-`uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`), which read through the tracked lookups outside any
-decision's rounds -- their posters are keys now, but a take's distances still read its candidates
-(`ClusterCandidates.read`) and records (`recordIn(looked)`) inside the posters' rounds, which become keys as the
-correction's are (`CorrectionKeySource.Candidates`, `HeldLookups.Record`); `AgreementEvidence.knownNodesOf` and
-`UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`, which would hold a page's presence a round a listing:
-it needs a `fetch` of its own) and `AgreementCandidates.postersOf`'s films (the model input gate's look: `searchedFilms`
-over its own snapshot's lookups) are decided in rounds;
-(2) `FamilyLookups` and `HeldLookups` still hold a round each in two near-identical overrides (`fetch`, `prefetch`): no
-fold found that is simpler than the two -- the shared rule is one line (a page's presence held before its round), and a
-mixin needs three hooks naming the keys; then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
+`uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`, `PosterVoteTake`'s record, `AgreedTake`'s find), which
+read through the tracked lookups outside any decision's rounds: a take decided in rounds of its own must first return
+what it changes as a value (`takeWaits`, `pass.posterVetoed`, `pass.asked`), as the verdicts' and corrections' do;
+`AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`) is a key read by
+`HeldLookups.knownRead`;
+then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
 off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and
 `ReplayLookups`; 5c: drift slices stored as snapshots). A decision's cost is its rounds times its own work, so a decision
 reading many keys holds them a round at once: the house productions (`AgreementCandidates.productionsIn`) read a
