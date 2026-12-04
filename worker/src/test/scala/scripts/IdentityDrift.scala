@@ -595,7 +595,12 @@ object IdentityDrift {
         rounds += 1
         gateAsked.nonEmpty && rounds < GateAskRounds
       }) ()
-      taken.result()
+      // listings the gate takes in move the model's listings, as a scrape does (ListingEvents): a take they took away is
+      // the population's, not a gap's (TakeFlips.wrongTakes; UK Kendal "Tosca": decided alone, reopened when Regent
+      // Christchurch's and Regal Stowmarket's listings were taken in at the settle)
+      val admitted = taken.result()
+      if (admitted.nonEmpty) event("admit")
+      admitted
     }
     /** The venues of `listings` as the worker's drain hands the gate a scrape: each venue's listings billed now. */
     private def gated(venues: Iterable[String]): Seq[Listing] = {
@@ -780,7 +785,7 @@ object IdentityDrift {
   /** A listing's model cluster at a projection: a hash of its members, and the film the model took it as ([[filmOf]]). */
   final case class ModelCluster(members: Int, film: String)
   /** The events that move the listings the model holds — and with them the corpus every family reads ([[CorpusContext]]). */
-  val ListingEvents: Set[String] = Set("boot", "scrape", "gone")
+  val ListingEvents: Set[String] = Set("boot", "scrape", "gone", "admit")
   /** Whether a step (`<n> <event>+<event> (<checkpoint>)`, [[Worker.project]]) moved no listing: what it changed was answers,
    *  the rules or nothing -- a take it moved, answers alone moved ([[TakeFlips.wrongTakes]]). */
   def byAnswers(step: String): Boolean = !step.split(' ').lift(1).exists(_.split('+').exists(ListingEvents))
@@ -1133,6 +1138,9 @@ object IdentityDrift {
         println(s"      ${d.key.venue} | ${d.key.rawTitle}: whole ${d.whole.film}, incremental ${d.incremental.film} [${d.checkpoint}, seed ${d.seed}]$label")
       }
     }
+    // R1, no temporary wrong resolves: every take served while data was missing that the full data does not make
+    println(s"## ${country.code} temporary wrong takes (R1): ${findings.wrong.size}")
+    findings.wrong.foreach { case (seed, w) => println(s"      WRONG: ${w.line} [seed $seed]") }
     // what the harness drew per seed: the differential gate holds head and base to the same (scripts/ci/drift_scenario.py)
     findings.scenarios.foreach { case (seed, scenario) => println(s"## ${country.code} scenario [seed $seed]: ${scenario.digest}") }
     Files.writeString(o.out.resolve(s"scenario-${country.code}.tsv"),

@@ -536,6 +536,26 @@ Every landing: fail-before, the R1 spec where gaps are touched, DE allocation wi
 (`AgreementSearchFilingCost` on the DE mirror), `scripts/identity-what-if` over pl us uk de es with 0 takes moved, and
 the report's lines, classes and paths removed.
 
+### R1 in the stage: keep the last good take or show none, and every wait ends (2026-12-04)
+
+The owner, 2026-12-04: "keep the last good take or show none, and make every wait end", "make sure all waits end - by
+retrying etc and failing if actually unavailable (after several tries)". Step 0's audit found 77 violations over the
+drift slices; three changes take them to 0, and the audit (`TakeFlips.wrongTakes`) fails `IdentityDriftSlicesSpec`:
+
+- **While waiting** (`StandingTakes`, from tag `experiment/r1-standing-undecided`): a cluster whose take waits is served
+  its take only when it takes no film or the film it last settled on; any other film waits behind the last settled take
+  over the same listings (within `HoldAtMost`), else no film, Pending.
+- **Every wait ends** (`StageWaits.unsettled`, `QuestionHandOver`): the retries and the give-up were already the question
+  memory's (`QuestionMemory`, `QuestionPolicies.giveUpFailures`: 8 failures in a row on a 5 min to 6 h backoff, or 24 h
+  turned away). What never ended was the stage's wait on a question given up on: a correction keeps every question it
+  asked as its wait, the attempted ones too, and nothing dropped one that SETTLED (tried and given up on), so its take
+  stayed Pending for good (UK Prince Charles "Some Like It Hot (1959)", ten IMDb and Wikipedia searches failed for good);
+  and a give-up read no decision again (`attemptedSince` saw only a first attempt). Now a settled question is no wait,
+  and an awaited question given up on reads the decisions again. A question settled unavailable is counted by reason,
+  `kinowo_worker_identity_questions_settled_unavailable_total{reason="failed"|"turned-away"}`.
+- **The audit's attribution**: a decided take is the population's when a listing event ends it, a wait included, and a
+  listing the input gate takes in is a listing event (`admit`) as a scrape is.
+
 ### Stage 4b step 11: dropped
 
 Step 11 (branch `snapshot-4b11`, tag `experiment/snapshot-4b-step11`, 0d4b41b2c7; entry

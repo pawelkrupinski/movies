@@ -9,8 +9,9 @@ import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.Question
 
 /** A cluster's last settled take stands while its take waits ([[StandingTakes]]): served in the waiting take's place,
- *  typed by the hold, while that take takes no film over the same listings and for at most
- *  [[AgreementStage.HoldAtMost]] — and the hold ends once nothing is waited on. */
+ *  typed by the hold, while that take takes no film or another film over the same listings and for at most
+ *  [[AgreementStage.HoldAtMost]] — no film past it, or with none settled (R1) — and the hold ends once nothing is
+ *  waited on. */
 class StandingTakesSpec extends AnyFlatSpec with Matchers {
   import FilmTable.listing
 
@@ -62,6 +63,23 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     got shouldBe theSameInstanceAs (waiting)
     pass.holdsBounded.toSeq shouldBe Seq(AgreementStage.HoldAtMost.toSeconds.toDouble)
     standing.due(clock.millis()) shouldBe false
+  }
+
+  // R1, no temporary wrong resolves (the owner, 2026-12-04: "keep the last good take or show none"): a take that waits
+  // serves no film it found while its answers are missing
+  "A cluster whose take waits and takes a film" should "be served its last settled take, or no film when it has none" in {
+    val clock    = _root_.tools.SpecClock.Pinned
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, clock, agreed, agreed)
+    val provisional = took(Some(1), muza, multikino)
+    served(standing, clock, provisional, provisional, Set(record))._1 shouldBe theSameInstanceAs (agreed)
+    served(standing, clock, agreed, agreed, Set(record))._1 shouldBe theSameInstanceAs (agreed)   // its own film waits as it stands
+    val fresh       = new StandingTakes
+    val (none, pass) = served(fresh, clock, provisional, provisional, Set(record))
+    (none.film, none.fallback, none.members) shouldBe ((None, None, provisional.members))
+    pass.keys.get(none) shouldBe "7"
+    served(fresh, clock, provisional, provisional)._1 shouldBe theSameInstanceAs (provisional)   // its wait ended: decided
   }
 
   "A cluster whose listings moved" should "be served its take as it stands, nothing held" in {

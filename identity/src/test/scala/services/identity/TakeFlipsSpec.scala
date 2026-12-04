@@ -105,6 +105,11 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
 
   // R1, no temporary wrong resolves (the owner, 2026-12-04): a listing waiting on an answer keeps the film it had or takes
   // none; any other film, provisional or decided, is a take the full data would not make
+  "a wait with no film decided at a step none of its inputs moved" should "be no flip: the wait ended" in {
+    replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty),
+      ("2 re-apply", Map(stranger -> own(1)), Set.empty)).flips shouldBe empty
+  }
+
   private val byAnswers: String => Boolean = !_.contains("scrape")
 
   "a take served while an answer was missing" should "be the full data's film, the film before it, or none" in {
@@ -121,6 +126,11 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
       ("3 fill", Map(stranger -> provisional(1)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
       .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe Seq("1 boot")
+  }
+
+  "a decided take a listing's arrival put to wait" should "be the population's, though answers decide the next" in {
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 scrape", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
+      ("3 fill", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
   }
 
   "a take the listings moving took away" should "be the population's, no wrong take" in {

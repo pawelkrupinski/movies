@@ -73,25 +73,41 @@ final class StandingTakes {
     take
   }
 
-  /** `take`, of cluster `id`, waits on `waits`: the cluster's last settled take over the same listings, while `take`
-   *  takes no film and the hold is within its bound — else `take`. */
-  private def standing(id: String, take: ResolverDecision, waits: Seq[Set[Question]], now: Long, pass: AgreementPass): ResolverDecision =
-    settledTakes.get(id).filter(before => !filmed(take) && before.members == take.members) match {
-      case None         => holds -= id; take
+  /** `take`, of cluster `id`, waits on `waits`. R1, no temporary wrong resolves (the owner, 2026-12-04): a waiting take
+   *  is served as it stands only when it takes no film or the cluster's last settled film. Any other film waits: the
+   *  last settled take over the same listings stands in its place, within the bound; with none, or past the bound, the
+   *  cluster is served no film, Pending ([[undecided]]), until its answers are in. */
+  private def standing(id: String, take: ResolverDecision, waits: Seq[Set[Question]], now: Long, pass: AgreementPass): ResolverDecision = {
+    val before = settledTakes.get(id).filter(_.members == take.members)
+    if (before.fold(!filmed(take))(sameFilm(_, take))) { holds -= id; take }
+    else before match {
+      case None         => holds -= id; undecided(id, take, pass)
       case Some(before) =>
-        val waiting = take.awaits ++ waits.flatten
-        val hold    = holds.getOrElse(id, StandingTakes.Hold(now, waiting, take.members))
-        if (hold.expired) take
+        val hold = holds.getOrElse(id, StandingTakes.Hold(now, take.awaits ++ waits.flatten, take.members))
+        if (hold.expired) undecided(id, take, pass)
         else if (now - hold.since >= AgreementStage.HoldAtMost.toMillis) {
           holds(id) = hold.copy(expired = true)
           pass.holdsBounded += (now - hold.since) / 1000.0
-          take
+          undecided(id, take, pass)
         }
         else {
-          holds(id) = hold.copy(waits = waiting)
+          holds(id) = hold.copy(waits = take.awaits ++ waits.flatten)
           pass.keys.put(before, id)
           before
         }
+    }
+  }
+
+  private def sameFilm(a: ResolverDecision, b: ResolverDecision) = a.film == b.film && a.fallback == b.fallback
+
+  /** `take` with no film, keyed as its cluster: what a cluster waiting on answers is served when no settled take can stand
+   *  for it -- Pending on what it waits ([[StageWaits.outcomeOf]]), never a film the full data may not take. */
+  private def undecided(id: String, take: ResolverDecision, pass: AgreementPass): ResolverDecision =
+    if (!filmed(take)) take
+    else {
+      val none = take.copy(film = None, fallback = None)(take.trace)
+      pass.keys.put(none, id)
+      none
     }
 }
 

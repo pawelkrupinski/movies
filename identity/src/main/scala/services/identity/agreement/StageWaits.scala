@@ -46,11 +46,12 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
    *  correction's questions unanswered, a fill's TMDB answers), NoFilm when nothing is. Read, never stored: the served
    *  decision stays the object the projection diffs by. */
   def outcomeOf(decision: ResolverDecision): services.identity.measures.TakeOutcome = {
-    // every question its verdict, its take and its correction still lack -- an attempted one too: the settle rule decides
+    // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]]), never the apply's under way.
+    // Every question its verdict, its take and its correction still lack -- an attempted one too: the settle rule decides
     // without an answer whose ask failed (`tried`), but a failure in its backoff is still pending, not absent (P1). Served as
     // the stage serves it; typed as what it is. A film taken while its correction still waits is Pending too: the
     // correction may move it (the property "refine each take as answers are only filed": Lalka 1001 -> 1002)
-    val stage = if (decision.members.isEmpty) Set.empty[Question] else stageWaits(keyOf(decision), decision)
+    val stage = if (decision.members.isEmpty) Set.empty[Question] else stageWaits(keyOf(decision), decision, evidence.snapshot())
     decision.outcome match {
       case taken: services.identity.measures.TakeOutcome.Taken => if (stage.isEmpty) taken else services.identity.measures.TakeOutcome.Pending(stage)
       case model                                  => if (stage.isEmpty) model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
@@ -60,20 +61,27 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
   /** Every question the stage holds `decision`'s take of cluster `id` pending on ([[outcomeOf]]): a hold's, its
    *  cluster's and its correction's waits, a standing correction's re-reads ([[correctionRereads]]), its take's waits
    *  for its shape, and its settled verdict's questions none answered yet ([[settledUnanswered]]). */
-  private def stageWaits(id: String, decision: ResolverDecision): Set[Question] =
+  private def stageWaits(id: String, decision: ResolverDecision, now: AgreementSnapshot): Set[Question] =
     // a previous take standing while the cluster's take waits ([[StandingTakes]]): Pending on what it waits on
-    standingTakes.holdOf(id, decision.members).fold(Set.empty[Question])(_.waits) ++
+    unsettled(standingTakes.holdOf(id, decision.members).fold(Set.empty[Question])(_.waits) ++
       waiting.get(id).fold(Set.empty[Question])(_.gaps) ++ correctionWaits.get(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.gaps) ++
-      correctionRereads(id) ++
-      takeWaits.get(id).filter(w => Option(digested.get(decision)).forall(_.digest == w.listings)).fold(Set.empty[Question])(_.gaps) ++
-      settledUnanswered(id, decision)
+      takeWaits.get(id).filter(w => Option(digested.get(decision)).forall(_.digest == w.listings)).fold(Set.empty[Question])(_.gaps),
+      evidence.tried(_, now)) ++
+      correctionRereads(id, now) ++ settledUnanswered(id, decision)
+
+  /** `gaps` without the questions SETTLED -- tried and given up on ([[givenUp]]: answered, a durable non-answer, or failed
+   *  its kind's tries in a row, `QuestionPolicies.giveUpFailures`), each `tried` as the reader's answers hold it. Every
+   *  wait ends: a question that will not be answered is final data, decided without, never waited on for good (R1, the
+   *  owner, 2026-12-04: "make sure all waits end -- by retrying etc and failing if actually unavailable"). A correction
+   *  keeps every question it asked as its wait, the attempted ones too, so one given up on held its take Pending for good
+   *  (UK Prince Charles "Some Like It Hot (1959)": ten IMDb and Wikipedia searches failed for good). */
+  private def unsettled(gaps: Set[Question], tried: Question => Boolean): Set[Question] =
+    gaps.filterNot(question => givenUp(question) && tried(question))
 
   /** A correction standing unread -- the apply's budget spent, or stored and trusted at boot -- while an answer its
    *  receipt read was filed otherwise since: served as last decided, pending on its re-read (P3, a budget decides how
    *  soon, never what: PL "Lalka" stood on 1001 after a restart, its families' answers since naming 1002). */
-  private def correctionRereads(id: String): Set[Question] = {
-    // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]]), never the apply's under way
-    val now = evidence.snapshot()
+  private def correctionRereads(id: String, now: AgreementSnapshot): Set[Question] =
     held(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.reads.iterator.collect {
       case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
       // a question it asked and read unanswered, not given up on: settled past, pending (P1)
@@ -85,7 +93,6 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       case Dependency.Asked(question)        => Some(question)
       case _                                 => None
     }.toSet)
-  }
 
   /** A settled verdict's questions no family answered yet, unless given up on: asked on every pass, read again once
    *  answered (PL "SEVENTEEN World Tour 'NEW_'": settled to none past a failed ask, filled by IMDb once it filed). */
@@ -97,9 +104,10 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       }.filterNot(givenUp).toSet)
 
   /** What cluster `id` waits on now, each set not empty: its families' questions or fill (`waiting`), its take's
-   *  (`takeWaits`) and its correction's (`correctionWaits`). */
+   *  (`takeWaits`) and its correction's (`correctionWaits`), none settled ([[unsettled]], as the apply's answers hold them). */
   def openWaits(id: String): Seq[Set[Question]] =
-    Seq(waiting.get(id), takeWaits.get(id), correctionWaits.get(AgreementStage.correctionId(id))).flatten.map(_.gaps).filter(_.nonEmpty)
+    Seq(waiting.get(id), takeWaits.get(id), correctionWaits.get(AgreementStage.correctionId(id))).flatten
+      .map(wait => unsettled(wait.gaps, question => evidence.tried(question))).filter(_.nonEmpty)
 
   /** The clusters the stage waits on now: on their families' questions or fill (`waiting`), or on their take's
    *  correction (`correctionWaits`), by cluster id. */

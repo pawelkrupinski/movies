@@ -69,13 +69,17 @@ final class TakeFlips {
    *  film a listing was served, provisional or decided, that is not its `finalTake` (the full data's) and that answers
    *  alone took away -- the step it ended at moved no listing (`byAnswers`), or it never ended: a take made while data
    *  was missing that the full data does not make. A film the listings moving took away is the population's, not a gap's.
-   *  No film is always allowed (the listing waits; a wait with no film does not end a stretch), and the film served
+   *  No film is always allowed (the listing waits; a wait with no film does not end a provisional film's stretch), and the film served
    *  before it may stand again: each wrong stretch counts once. Each with the take served just before it. */
   def wrongTakes(finalTake: ListingKey => String, byAnswers: String => Boolean): Seq[Wrong] =
     last.iterator.flatMap { case (key, only) =>
       val takes = changes.getOrElse(key, Vector(only)).map(s => Taken(steps(s.step), s.served, s.moved))
       val films = takes.map(_.served.film)
-      def endOf(i: Int) = takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
+      // a provisional film's stretch runs on through a wait with no film; a decided film's ends where it was left, a wait
+      // included: a listing arriving that reopens the cluster took it away (UK Nerve Centre's "The Ladykillers": decided
+      // 2004's alone, the 1955 one once Keighley's "(1955)" listing joined it)
+      def endOf(i: Int) = takes.indices.find(j => j > i && films(j) != films(i) &&
+        !(films(j) == NoFilm && takes(j).served.pending && takes(i).served.pending))
       def wrong(i: Int) = films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
         endOf(i).forall(j => byAnswers(takes(j).step))
       takes.indices.iterator.filter(wrong).map(i => Wrong(key, takes.lift(i - 1), takes(i), finalTake(key)))
@@ -169,10 +173,11 @@ object TakeFlips {
       val back      = sequence.indices.exists(i => sequence(i) != NoFilm && sequence.indexOf(sequence(i)) < i)
       val films     = sequence.filter(_ != NoFilm).foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
       // a step served Pending is skipped (a provisional take is no take): neither a take left nor a change with inputs
-      // unchanged; nor is a step that only decided the film it served provisionally
+      // unchanged; nor is a step that only decided the film it served provisionally, nor one ending a wait with no film
+      // (R1: a cluster waits undecided, [[agreement.StandingTakes]])
       val unchanged = takes.indices.drop(1).filter { i =>
-        val t = takes(i)
-        !t.moved && !t.served.pending && t.served.film != takes(i - 1).served.film
+        val (t, before) = (takes(i), takes(i - 1).served)
+        !t.moved && !t.served.pending && t.served.film != before.film && !(before.pending && before.film == NoFilm)
       }.map(takes(_).step)
       Seq(
         Option.when(back)("back to a film it left"),

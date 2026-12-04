@@ -119,7 +119,7 @@ final class AgreementStage private[agreement] (
    *  release day ([[IdentityLookups.releaseDay]]). A caller after one kind matches it out. */
   def wanted: Set[Question] = questions.wanted
   /** The questions on their way to `ask`, and what of them is awaited. */
-  private[agreement] val questions = new QuestionHandOver(ask, attemptsMarked)
+  private[agreement] val questions = new QuestionHandOver(ask, attemptsMarked, givenUp)
 
   /** `decision`'s cluster key ([[StableNames]]) as the last apply left it ([[ClusterKeys.keyOf]]): read from any thread. */
   def keyOf(decision: ResolverDecision): String = clusterKeys.keyOf(decision)
