@@ -24,6 +24,10 @@ sealed trait AdmitOneLayout {
 
   /** The charset the venue's pages are encoded in (they say UTF-8 but for Reel's, which ship windows-1252 bytes). */
   def charset: Charset = StandardCharsets.UTF_8
+
+  /** Whether the film links this layout reads are event pages of the shape [[AdmitOneEventPage]] reads: the platform's
+   *  newer sites'. Merlin's layout has no link, and the Mallard's older markup its own details page. */
+  def eventPages: Boolean = true
 }
 
 object AdmitOneLayout {
@@ -77,6 +81,7 @@ object AdmitOneLayout {
    * (to 2027-01-07, the latest of its event pages' days, checked 2026-12-04), one request for the whole programme. windows-1252 bytes.
    */
   case object TimesTable extends AdmitOneLayout {
+    override def eventPages: Boolean = false
     override def charset: Charset = Charset.forName("windows-1252")
 
     def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
@@ -85,6 +90,7 @@ object AdmitOneLayout {
 
   /** Merlin Cinemas' sites (`<town>.merlincinemas.co.uk`): one "full schedule" card a film, a row a day. */
   case object FullSchedule extends AdmitOneLayout {
+    override def eventPages: Boolean = false
     def moviesOf(read: String => String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
       AdmitOneScheduleParser.parse(read(url), url, cinema, today)
   }

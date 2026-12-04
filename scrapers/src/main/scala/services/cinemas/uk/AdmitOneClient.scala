@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -23,7 +23,7 @@ class AdmitOneClient(
   layout:              AdmitOneLayout,
   override val cinema: Cinema,
   now:                 () => Instant
-) extends CinemaScraper {
+) extends CinemaScraper with DetailEnricher {
 
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(url)
 
@@ -32,6 +32,17 @@ class AdmitOneClient(
   /** The scrape's one reading of the clock: the day its sessions are cut from. */
   def fetch(): Seq[CinemaMovie] =
     layout.moviesOf(page, url, cinema, LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
+
+  // ── deferred detail: the event page's synopsis, genres, director and cast, which the programme page does not carry ──
+
+  /** One group a venue: an event page is the venue's own. */
+  override val detailGroup: String = s"admit-one|${cinema.displayName}"
+
+  /** `ref` is the listing's `filmUrl`, the event page. A layout with no such pages (Merlin's, the Mallard's) has no detail:
+   *  an empty one, stamped fetched, not a request that cannot say anything. A page gone for good escapes as a 404. */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
+    if (!layout.eventPages) Some(FilmDetail())
+    else DetailFetchOutcome.transientToNone(page(ref)).map(AdmitOneEventPage.parse)
 
   /** A page of the venue's site, decoded in the layout's charset. */
   private def page(url: String): String = new String(HttpRead.pageBytes(http, url), layout.charset)

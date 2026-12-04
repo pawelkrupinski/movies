@@ -9769,6 +9769,8 @@ services.cinemas.uk.AdmitOneAllFilmsParser
 services.cinemas.uk.AdmitOneAllFilmsParser$
 services.cinemas.uk.AdmitOneClient
 services.cinemas.uk.AdmitOneClient$
+services.cinemas.uk.AdmitOneEventPage
+services.cinemas.uk.AdmitOneEventPage$
 services.cinemas.uk.AdmitOneLayout
 services.cinemas.uk.AdmitOneLayout$
 services.cinemas.uk.AdmitOneLayout$AllFilms$
