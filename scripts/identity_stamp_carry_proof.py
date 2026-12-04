@@ -9,6 +9,7 @@ import os
 import sys
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 from drift_guard_rules import HARNESS_FILES  # noqa: E402  (the drift harness: one definition)
@@ -19,10 +20,10 @@ from processes import machine  # noqa: E402
 import tool_git  # noqa: E402
 from processes import tool_python  # noqa: E402
 from identity_stamp_carry_ranges import record_of  # noqa: E402  (THE QUEUE REWRITES)
+from identity_stamp_carry_transfer import STAMPS  # noqa: E402  (THE REBASE TRANSFER: the stamps every guard reads)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = "test/resources/identity-stamp-carry.tsv"
-STAMPS = ("identity-rules", "venue-slot", "agreement-rules")
 # what a what-if cannot vouch for: the title rules (data a corpus covers thinly), a module's resources (the model's
 # inputs), a store or codec (how a stored family is read back)
 WHAT_IF_BLIND = re.compile(
@@ -79,6 +80,13 @@ def stamps_of(sha: str) -> dict[str, str]:
     if missing:
         raise Undecidable(f"the stamps of {sha[:12]} lack {', '.join(missing)}: {done.stdout.strip()}")
     return stamps
+
+
+def stamps_into(stamps: dict[str, dict[str, str]], shas: list[str]) -> None:
+    """Each commit's stamps `stamps` lacks, made three at a time: one build a commit per run (Undecidable when one cannot)."""
+    needed = sorted(set(shas) - set(stamps))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        stamps.update(zip(needed, pool.map(stamps_of, needed)))
 
 
 def published_refusals(verdicts: dict[str, list[str]], head: str, base: str, patch_id: str) -> list[str]:
@@ -157,6 +165,13 @@ def ran_on(verdicts: dict[str, list[str]], base: str, head: str, at: str | None)
         f"the committed what-if verdict is of another diff (patch-id {recorded[:12] or 'none'}, not "
         f"{base[:12]}..{head[:12]}'s {diff_id(base, head)[:12]})"]
     return ran_head, ran_base, recorded, stale
+
+
+def proven_range(base: str, head: str, at: str, record: tuple[str, str]) -> tuple[str, str, str]:
+    """The (base, head, patch-id) a what-if row's committed record says its run was of (the ran pair of ran_on: the lane's
+    commits before a rebase, or the range the row cites), for THE REBASE TRANSFER to hold against the pushed base..head."""
+    ran_head, ran_base, recorded, _ = ran_on(what_if_verdicts(*record_of(record, base, head), at), base, head, at)
+    return ran_base, ran_head, recorded
 
 
 def covered(proof: str, base: str, head: str, at: str | None = None,

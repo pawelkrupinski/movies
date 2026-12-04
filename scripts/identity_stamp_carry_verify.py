@@ -5,7 +5,9 @@ Imported by identity_stamp_carry.py, which has put scripts/, scripts/lib and scr
 from __future__ import annotations
 
 import sys
-from identity_stamp_carry_proof import STAMPS, Row, covered, stamps_of, table_at  # noqa: E402
+from identity_stamp_carry_proof import STAMPS, Row, covered, proven_range, stamps_into, table_at  # noqa: E402
+from identity_stamp_carry_published import diff_id  # noqa: E402
+from identity_stamp_carry_transfer import transfer_refusals  # noqa: E402  (THE REBASE TRANSFER)
 from identity_stamp_carry_ranges import RANGES, cited_range  # noqa: E402  (THE QUEUE REWRITES)
 from pure_move_check import Undecidable  # noqa: E402
 
@@ -23,11 +25,10 @@ def row_refusals(r: Row, old: str, new: str, proofs: dict[tuple[str, str, str], 
                 f"({RANGES} has no row of it, or the rebase changed what the range changes)"]
     base, head = found
     try:
-        why = proof_refusals(r, base, head, new, proofs)
+        why = proof_refusals(r, base, head, new, proofs) or transfer_refusals_at(r, base, head, new, stamps)
         if why:
             return [f"{label}: {w}" for w in why]
-        for sha in (base, head):
-            stamps.setdefault(sha, stamps_of(sha))
+        stamps_into(stamps, [base, head])
     except Undecidable as e:
         return [f"{label}: {e}"]
     why = digest_refusals(r, base, head, stamps)
@@ -46,6 +47,20 @@ def proof_refusals(r: Row, base: str, head: str, new: str,
     if not carried:
         return why
     return [] if r.stamp in carried else [f"a {r.proof} proof does not carry {r.stamp}"]
+
+
+def transfer_refusals_at(r: Row, base: str, head: str, new: str, stamps: dict[str, dict[str, str]]) -> list[str]:
+    """THE REBASE TRANSFER, held again: a what-if row's proof is of the range its run was of (the lane's commits before
+    land's rebase, or the ones the row cites before the queue's picks), and stands for the pushed base..head only with the
+    same patch and every stamp's digest equal at the two bases, each made here by the build. A pure-move row needs none:
+    its proof was run again on the pushed commits themselves."""
+    if r.proof != "what-if":
+        return []
+    ran_base, _, recorded = proven_range(base, head, new, (r.head, r.base))
+    if ran_base == base:
+        return []
+    stamps_into(stamps, [ran_base, base])
+    return transfer_refusals(recorded, diff_id(base, head), stamps[ran_base], stamps[base])
 
 
 def digest_refusals(r: Row, base: str, head: str, stamps: dict[str, dict[str, str]]) -> list[str]:

@@ -5,7 +5,9 @@ row holds only for the very head and base its verdict was recorded under, every 
 never carries a venue slot, and only as the verdict the what-if PUBLISHED (a forged or unpublished one is refused); a range
 saying Identity-Design or a what-if over the model's data or the drift harness carries nothing, while a pure move through
 the harness carries; and a carry the queue's picks rewrote (a rebase onto a main moved elsewhere, a batch) is proven at the
-pushed commits, unless the rebase moved identity code under it."""
+pushed commits, unless the rebase moved identity code under it; THE REBASE TRANSFER carries a what-if over a rebase only
+with the same patch and every stamp's digest equal at both bases (venue-slot's too), and never when a digest cannot be
+made."""
 
 from __future__ import annotations
 
@@ -33,10 +35,13 @@ STAMPS = ("identity-rules", "venue-slot", "agreement-rules")
 COUNTRIES = ("pl", "de", "uk", "es", "us")
 
 # The build's stamps, stood in for: each stamp a digest of the commit's CODE (the tree of common/src/main, as the real build
-# digests the code it versions), read from a map the test writes of every commit -- what a row must match is the same, a
-# digest the tool makes itself from the commit, never one a row names.
+# digests the code it versions; venue-slot's also VENUE_SLOT_CODE's, which moves it alone), read from a map the test writes
+# of every commit -- what a row must match is the same, a digest the tool makes itself from the commit, never one a row
+# names. A commit of KINOWO_FAKE_STAMPS_FAIL's has none: the build failed.
 FAKE_STAMPS = """#!/usr/bin/env python3
 import json, os, sys
+if sys.argv[2] in os.environ.get("KINOWO_FAKE_STAMPS_FAIL", "").split(","):
+    sys.exit("the build failed")
 for stamp, digest in json.load(open(os.environ["KINOWO_FAKE_STAMPS_MAP"]))[sys.argv[2]].items():
     print(stamp + "\\t" + digest)
 """
@@ -70,8 +75,13 @@ object IdentityDrift {
 """
 
 
+VENUE_SLOT_CODE = "identity/src/main/scala/services/venueslots"
+
+
 def fake_stamp(repo: Repo, sha: str, stamp: str) -> str:
     code = repo.git("rev-parse", f"{sha}:common/src/main").strip()
+    if stamp == "venue-slot":
+        code += repo.git("ls-tree", sha, "--", VENUE_SLOT_CODE)
     return hashlib.sha256((stamp + code).encode()).hexdigest()
 
 
@@ -100,13 +110,14 @@ class StampCarryTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_tool(self, *args: str, cache: str | None = None) -> tuple[int, str]:
+    def run_tool(self, *args: str, cache: str | None = None, failing: tuple[str, ...] = ()) -> tuple[int, str]:
         shas = set(self.repo.git("rev-list", "--all", "--reflog").split())
         with open(self.stamps_map, "w") as f:
             json.dump({sha: {stamp: fake_stamp(self.repo, sha, stamp) for stamp in STAMPS} for sha in shas}, f)
         # isolated as every scratch git is (cli_harness): `auto`'s own commit starts no detached maintenance
         env = dict(cli_harness.isolated_env(CLEAN_ENV), KINOWO_STAMP_CARRY_STAMPS=self.maker, KINOWO_IDENTITY_CACHE=cache or self.cache,
                    KINOWO_FAKE_STAMPS_MAP=self.stamps_map, KINOWO_GH=self.gh, KINOWO_FAKE_RELEASE=self.release,
+                   KINOWO_FAKE_STAMPS_FAIL=",".join(failing),
                    # `auto` commits its rows: an identity of its own, as a container with no git config has none
                    GIT_AUTHOR_NAME="Spec", GIT_AUTHOR_EMAIL="spec@example.com",
                    GIT_COMMITTER_NAME="Spec", GIT_COMMITTER_EMAIL="spec@example.com")
@@ -477,6 +488,51 @@ class StampCarryTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertEqual(["agreement-rules", "identity-rules"], sorted(r[0] for r in self.table_rows()), out)
 
+    # ── THE REBASE TRANSFER (the owner, 2026-12-04): the same patch, and every stamp's digest equal at both bases ──────
+
+    def lane_what_if_then_main(self, main_path: str, main_text: str) -> tuple[str, str, str]:
+        """A lane's change and its what-if on its own base, main gaining one commit (`main_path`), and agentctl land's
+        rebase onto it: (the lane's change, main, the pushed head)."""
+        self.repo.git("checkout", "-q", "-b", "lane")
+        lane = self.change_foo()
+        self.record_what_if(lane, self.base)
+        self.repo.git("checkout", "-q", "-")
+        self.repo.write(main_path, main_text)
+        main = self.repo.commit(f"main moves on: {main_path}")
+        self.repo.git("cherry-pick", lane)
+        return lane, main, self.repo.git("rev-parse", "HEAD").strip()
+
+    def test_auto_never_carries_a_rebase_over_a_main_that_moved_any_stamps_input(self):
+        """venue-slot is a stamp no what-if carries, yet a base that moved it is not the base the what-if ran on."""
+        _, main, head = self.lane_what_if_then_main(f"{VENUE_SLOT_CODE}/Slot.scala", "object Slot { val n = 1 }\n")
+        code, out = self.run_tool("auto", f"{main}..{head}")
+        self.assertEqual(0, code, out)
+        self.assertEqual([], self.table_rows(), out)
+        self.assertIn("venue-slot: the bases differ", out)
+        self.assertEqual(head, self.repo.git("rev-parse", "HEAD").strip())  # nothing committed: the stamps bump
+
+    def test_auto_never_carries_a_rebase_whose_lane_patch_changed(self):
+        lane, main, head = self.lane_what_if_then_main("docs/notes.md", "main moved, outside the code\n")
+        self.repo.write("common/src/main/scala/services/users/Extra.scala", "object Extra\n")
+        head = self.repo.commit("one more lane commit after the what-if")
+        code, out = self.run_tool("auto", f"{main}..{head}")
+        self.assertEqual(0, code, out)
+        self.assertEqual([], self.table_rows(), out)
+        self.assertIn("proves nothing", out)
+
+    def test_auto_never_carries_when_a_digest_cannot_be_made(self):
+        _, main, head = self.lane_what_if_then_main("docs/notes.md", "main moved, outside the code\n")
+        code, out = self.run_tool("auto", f"{main}..{head}", failing=(self.base,))
+        self.assertEqual(0, code, out)
+        self.assertEqual([], self.table_rows(), out)
+        self.assertIn("a digest could not be made, so nothing carries", out)
+
+    def test_auto_carries_a_rebase_over_an_unrelated_main(self):
+        _, main, head = self.lane_what_if_then_main("web/src/main/assets/js/shared.js", "export const x = 1;\n")
+        code, out = self.run_tool("auto", f"{main}..{head}")
+        self.assertEqual(0, code, out)
+        self.assertEqual(["agreement-rules", "identity-rules"], sorted(r[0] for r in self.table_rows()), out)
+
     def rebase_lane_change(self) -> tuple[str, str, str]:
         """A change made and proposed on a lane, then rebased onto a main that moved outside the code (agentctl land's
         rebase): (the lane's change, main, the rebased change)."""
@@ -589,8 +645,25 @@ class StampCarryTest(unittest.TestCase):
         tip = self.queue_pick(main, change)
         code, out = self.verify_ci(main, tip)
         self.assertEqual(1, code, out)                                    # the pushed code is not what the proof was of
-        self.assertIn(f"equals is not {main[:12]}'s", out)
-        self.assertIn("digest is not", out)
+        self.assertIn("identity-rules: the bases differ", out)            # THE REBASE TRANSFER refuses it first
+
+    def test_a_what_if_carry_the_queue_rebases_over_a_main_that_moved_any_stamps_input_is_refused(self):
+        self.repo.git("branch", "-m", "main")
+        change = self.landed(self.what_if_change)
+        main = self.main_moves(f"{VENUE_SLOT_CODE}/Slot.scala", "object Slot { val n = 1 }\n")
+        tip = self.queue_pick(main, change)
+        code, out = self.verify_ci(main, tip)
+        self.assertEqual(1, code, out)                                    # the rows' own stamps did not move; venue-slot did
+        self.assertIn("venue-slot: the bases differ", out)
+
+    def test_a_what_if_carry_whose_proven_base_cannot_be_built_is_refused(self):
+        self.repo.git("branch", "-m", "main")
+        start, carry = self.landed(self.what_if_change)
+        main = self.main_moves("docs/notes.md", "main moved, outside the code\n")
+        tip = self.queue_pick(main, (start, carry))
+        code, out = self.run_tool("verify", f"{main}..{tip}", cache=os.path.join(self.tmp.name, "ci-runner"), failing=(start,))
+        self.assertEqual(1, code, out)
+        self.assertIn("could not be made", out)
 
     def test_a_batch_carries_each_change_whose_stamps_the_ones_before_it_left_alone(self):
         self.repo.git("branch", "-m", "main")

@@ -38,6 +38,11 @@ corpus it read was prod's (the mirror is the laptop's own).
 THE QUEUE REWRITES WHAT LAND WROTE: a row whose cited commits the queue's picks rewrote is proven at the pushed range
 holding the same diff (scripts/identity_stamp_carry_ranges.py), its proof and digests made again there.
 
+THE REBASE TRANSFER (the owner, 2026-12-04: no false negatives, no skipped re-resolve): a what-if proves the commits it
+ran on; it stands for others (land's rebase, the queue's picks) only when the patch-id is the same AND every stamp's
+digest -- all three, not only the carried ones -- is equal at the two bases, made by the build. Anything else, an
+unreadable digest included, carries nothing (scripts/identity_stamp_carry_transfer.py), in `auto` and `verify` alike.
+
 A row is never edited: a row a push changes is a new row, and proven as one. A row taken out only bumps its digest's
 stamp, as an unproven change does.
 

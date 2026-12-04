@@ -17,7 +17,9 @@
 #            -- its proof re-run or re-read for exactly its base and head, its digests made again by the build. Any row
 #            it cannot prove refuses the push.
 #   auto     what `agentctl land` runs after its rebase (scripts/land-before-queue), so no lane has to remember: the
-#            pushed range carried by a recorded whole what-if of its very diff (taken before the rebase), else commit by
+#            pushed range carried by a recorded whole what-if of its very diff (taken before the rebase; it stands for the
+#            pushed commits only with the same patch-id and all three stamps' digests equal at both bases and heads:
+#            THE REBASE TRANSFER, identity_stamp_carry_transfer.py), else commit by
 #            commit by pure-move-check; the rows committed on their own in the same push. A commit that may move a stamp
 #            and proves nothing bumps the head's stamps (the head is what deploys), so then nothing is built or written.
 #            Builds stamps only when a proof holds: seconds a cached tree, about a minute one not. Each range a row

@@ -636,7 +636,13 @@ same push): each pure-move commit carried by itself, or the whole change by the 
 added or changed row again for exactly its base and head (pure-move-check re-run, or the recorded what-if verdict
 re-read; both digests rebuilt) and refuses any it cannot -- at the commits the queue's picks rewrote the cited ones into,
 found by the range's patch-id (`test/resources/identity-stamp-carry-ranges.tsv`, written with the rows): a rebase over
-identity code, main's or a batch's earlier change's, refuses the row. **A what-if verdict counts only as PUBLISHED** (the owner,
+identity code, main's or a batch's earlier change's, refuses the row. **THE REBASE TRANSFER** (the owner, 2026-12-04: "no
+skipped re-resolves when needed"): a what-if proves the commits it ran on, and stands for the rebased ones (land's rebase,
+the queue's picks) only when BOTH hold exactly -- the same `git patch-id --stable` of the whole diff, and for EVERY stamp
+(`venue-slot` too, though a what-if never carries it) the two bases' raw digests equal, each made by the build itself
+(`identity-stamp-carry stamps`), never inferred from paths; `auto` holds the two heads' equal too. Anything else -- an
+unreadable digest, an error, any difference -- carries nothing and the stamps bump (fail closed;
+`scripts/identity_stamp_carry_transfer.py`, each guard held by its mutation test). **A what-if verdict counts only as PUBLISHED** (the owner,
 2026-11-21): each `identity-what-if` run uploads its verdict lines and takes diffs as one asset of the
 `identity-what-if-verdicts` release (keyed by head, base, patch-id, countries, tooling hash and run), and `verify` refuses
 a committed verdict that is not byte for byte a line of the asset it names, or whose asset is missing. Trust: an upload

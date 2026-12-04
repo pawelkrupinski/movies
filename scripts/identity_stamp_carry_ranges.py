@@ -6,8 +6,9 @@ never pushed. Each range a row cites is therefore also written to RANGES, keyed 
 commit count and its whole diff's stable patch-id: what a rebase that does not touch the change keeps. `verify` proves a
 row whose head the pushed history does not hold at the pushed range with that count and patch-id instead -- its proof run
 again THERE (pure-move-check, or the committed what-if record bound to that same patch-id), its digests made again THERE.
-RANGES only says where to look, never what holds: a rebase over identity code (main's, or a batch's earlier change's)
-moves the pushed digests off the row's, and the row is refused.
+RANGES only says where to look, never what holds: a what-if row stands for the pushed range only through THE REBASE
+TRANSFER (scripts/identity_stamp_carry_transfer.py: the same patch-id, and every stamp's digest equal at the proven and
+the pushed base), so a rebase over anything a stamp hashes (main's, or a batch's earlier change's) refuses the row.
 
 Tested by scripts/identity_stamp_carry_test.py."""
 

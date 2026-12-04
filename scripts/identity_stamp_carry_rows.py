@@ -8,11 +8,11 @@ from __future__ import annotations
 import os
 import glob
 import re
-from concurrent.futures import ThreadPoolExecutor
 from identity_stamp_carry_published import cached_verdict, diff_id, identity_cache, verdict_path  # noqa: E402
-from identity_stamp_carry_proof import STAMPS, Row, covered, rows, sha_of, stamps_of  # noqa: E402
+from identity_stamp_carry_proof import STAMPS, Row, covered, rows, sha_of, stamps_into  # noqa: E402
 from identity_stamp_carry_ranges import RANGES, write_ranges  # noqa: E402  (THE QUEUE REWRITES)
-from pure_move_check import git  # noqa: E402
+from identity_stamp_carry_transfer import transfer_refusals  # noqa: E402  (THE REBASE TRANSFER)
+from pure_move_check import Undecidable, git  # noqa: E402
 import tool_git  # noqa: E402
 
 
@@ -92,8 +92,8 @@ def may_move(sha: str) -> bool:
 def range_verdict(base: str, head: str) -> tuple[str, str] | None:
     """A recorded what-if (head0, base0) of the very change base..head -- the same diff by patch-id, whatever blobs and line
     numbers a main that moved elsewhere gave its context -- taken before a rebase moved its shas (agentctl land rebases
-    after the lane ran it). Its proof is of base0..head0's code; a row of it is live at `head` only while head's digest is
-    head0's, which `auto` checks."""
+    after the lane ran it). Only where to look: its proof is of base0..head0's code, and stands for base..head only
+    through THE REBASE TRANSFER (what_if_steps)."""
     wanted = diff_id(base, head)
     found = []
     for path in glob.glob(os.path.join(identity_cache(), "what-if-verdicts", "*-*.tsv")):
@@ -108,16 +108,32 @@ def is_commit(sha: str) -> bool:
         tool_git.Git.here().ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True)
 
 
-def what_if_steps(base: str, head: str) -> list[tuple[str, str, str, set[str]]]:
-    """The one step a recorded what-if of the very diff proves, or none (saying why it proves nothing)."""
+def what_if_steps(base: str, head: str, stamps: dict[str, dict[str, str]]) -> list[tuple[str, str, str, set[str]]]:
+    """The one step a recorded what-if of the very diff proves, or none (saying why it proves nothing). A what-if taken on
+    other commits (b..h, before the land's rebase) stands for base..head only through THE REBASE TRANSFER: the same
+    patch and every stamp's digest equal at both bases and both heads, made here (into `stamps`); else nothing carries."""
     found = range_verdict(base, head)
     if not found:
         return []
     carried, why = covered("what-if", *found)
-    if carried:
+    if carried and found != (base, head):
+        why = rebased_refusals(found, base, head, stamps)
+    if not why:
         return [("what-if", found[0], found[1], carried)]
-    print(f"stamp carry: the recorded what-if {found[0][:12]}..{found[1][:12]} of this change proves nothing: {'; '.join(why)}")
+    print(f"stamp carry: the recorded what-if {found[0][:12]}..{found[1][:12]} of this change proves nothing for "
+          f"{base[:12]}..{head[:12]}: {'; '.join(why)}")
     return []
+
+
+def rebased_refusals(ran: tuple[str, str], base: str, head: str, stamps: dict[str, dict[str, str]]) -> list[str]:
+    """THE REBASE TRANSFER from the what-if's commits `ran` (b, h) to the pushed base..head; a digest the build cannot
+    make refuses (fail closed: the stamps bump)."""
+    b, h = ran
+    try:
+        stamps_into(stamps, [b, h, base, head])
+    except Undecidable as e:
+        return [f"a digest could not be made, so nothing carries: {e}"]
+    return transfer_refusals(diff_id(b, h), diff_id(base, head), stamps[b], stamps[base], stamps[h], stamps[head])
 
 
 def pure_move_steps(moving: list[str]) -> list[tuple[str, str, str, set[str]]] | None:
@@ -134,24 +150,11 @@ def pure_move_steps(moving: list[str]) -> list[tuple[str, str, str, set[str]]] |
     return steps
 
 
-def stamps_for(steps: list[tuple[str, str, str, set[str]]], base: str, head: str) -> dict[str, dict[str, str]]:
-    """Each stamp set the steps (and, for a what-if, the pushed base and head) read, made three at a time."""
-    needed = sorted({sha for _, b, h, _ in steps for sha in (b, h)} | ({base, head} if steps[0][0] == "what-if" else set()))
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return dict(zip(needed, pool.map(stamps_of, needed)))
-
-
-def what_if_rows(base: str, head: str, ran: tuple[str, str], carried: set[str], stamps: dict[str, dict[str, str]],
-                 table: str) -> list[Row]:
-    """The rows a what-if taken on the lane's commits `ran` (b, h) proves for the PUSHED ones (base..head, the same diff:
-    range_verdict), which every checker has -- for a stamp whose digests the rebase kept on both sides, so the carry proven
-    of b..h is the carry of base..head."""
-    b, h = ran
-    stale = {s for s in carried if stamps[head][s] != stamps[h][s] or stamps[base][s] != stamps[b][s]}
-    for s in sorted(stale):
-        print(f"{s}: the pushed code is not the what-if's (head {stamps[head][s][:12]} / {stamps[h][s][:12]}, base "
-              f"{stamps[base][s][:12]} / {stamps[b][s][:12]}): it bumps")
-    return carry_rows("what-if", base, head, carried - stale, stamps[base], stamps[head], table)
+def stamps_for(steps: list[tuple[str, str, str, set[str]]], base: str, head: str,
+               stamps: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    """`stamps` with each stamp set the steps (and, for a what-if, the pushed base and head) read."""
+    stamps_into(stamps, [sha for _, b, h, _ in steps for sha in (b, h)] + ([base, head] if steps[0][0] == "what-if" else []))
+    return stamps
 
 
 def carried_rows(steps: list[tuple[str, str, str, set[str]]], base: str, head: str, stamps: dict[str, dict[str, str]],
@@ -161,8 +164,8 @@ def carried_rows(steps: list[tuple[str, str, str, set[str]]], base: str, head: s
     ran: dict[tuple[str, str], tuple[str, str]] = {}
     for proof, b, h, carried in steps:
         if proof == "what-if":
-            ran[(base, head)] = (b, h)
-            new += what_if_rows(base, head, (b, h), carried, stamps, table)
+            ran[(base, head)] = (b, h)  # THE REBASE TRANSFER held (what_if_steps): the pushed range's rows
+            new += carry_rows(proof, base, head, carried, stamps[base], stamps[head], table)
         else:
             new += carry_rows(proof, b, h, carried, stamps[b], stamps[h], table)
     return new, ran
@@ -181,18 +184,19 @@ def auto(rng: str, table: str, commit: bool) -> int:
     The whole range by a recorded whole what-if of its very diff, else commit by commit by pure-move-check. One commit
     that may move a stamp and proves nothing bumps the head's stamps whatever the rest prove -- the head is what deploys,
     and its stamp is its chain's end -- so then nothing is built and no row written. A what-if taken before the land's
-    rebase is written for the PUSHED commits (the same diff, the stamps alike on both sides), its record bound to that
-    diff's patch-id: `verify` refuses a row citing a commit the push does not hold, and a record of another diff."""
+    rebase is written for the PUSHED commits only through THE REBASE TRANSFER (the same patch, every stamp's digest
+    equal at both bases and heads), its record bound to that diff's patch-id: `verify` refuses a row citing a commit the push does not hold, and a record of another diff."""
     base, head = (sha_of(r) for r in rng.split("..", 1))
     commits = git("rev-list", "--reverse", "--first-parent", f"{base}..{head}").split()
     moving = [c for c in commits if may_move(c)]
     if not moving:
         print(f"stamp carry: no commit of {base[:12]}..{head[:12]} may move an identity stamp")
         return 0
-    steps = what_if_steps(base, head) or pure_move_steps(moving)
+    stamps: dict[str, dict[str, str]] = {}
+    steps = what_if_steps(base, head, stamps) or pure_move_steps(moving)
     if not steps:
         return 0
-    new, ran = carried_rows(steps, base, head, stamps_for(steps, base, head), table)
+    new, ran = carried_rows(steps, base, head, stamps_for(steps, base, head, stamps), table)
     written = write_rows(table, new, ran)
     if new and commit:
         commit_rows(base, head, new, steps, written)
