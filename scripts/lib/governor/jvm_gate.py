@@ -26,6 +26,7 @@ from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Prot
 from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
+from governor.wait_notice import WaitNotice
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
 from seams.tool_locks import FileLock, write_pid
@@ -45,7 +46,7 @@ def descriptor_open(fd: int) -> bool:
 
 class Commands(Protocol):
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False) -> int: ...
+               out_to_err: bool = False, timeout: Optional[float] = None) -> int: ...
 
     def output(self, argv: Sequence[str]) -> Optional[str]: ...
 
@@ -54,9 +55,10 @@ class SubprocessCommands:
     """The real commands: stdout and stderr this process's (stdout to stderr with `out_to_err`), or none (`quiet`)."""
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False) -> int:
+               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
         out = subprocess.DEVNULL if quiet else (2 if out_to_err else None)
-        return machine.status(argv, out=out, err=subprocess.DEVNULL if quiet else None, pass_fds=pass_fds)
+        return machine.status(argv, out=out, err=subprocess.DEVNULL if quiet else None, pass_fds=pass_fds,
+                              timeout=timeout)
 
     def output(self, argv: Sequence[str]) -> Optional[str]:
         code, out = machine.output(argv)
@@ -101,8 +103,31 @@ class Governor:
         features = self.host.env.get("KINOWO_GOVERNOR_FEATURES", "").partition("|")[2]
         return feature in features.split()
 
-    def admit(self, argv: List[str]) -> bool:
-        return self.commands.status(argv, pass_fds=(SLOT_FD,)) == 0
+    def admit(self, argv: List[str], label: str = "a ticket") -> bool:
+        """Whether the governor admitted `argv`'s ticket. THE WAIT SPEAKS: a line every KINOWO_GOV_WAIT_SAY_SECONDS (30)
+        saying what it waits for and that the wait is the governor's by design; a caller whose own watchdog would end
+        it (pre-push sets KINOWO_GOV_ADMIT_SECONDS below its stall bound) gets `governor busy: waited Ns` and exit 75
+        -- never silence until a timeout."""
+        env = self.host.env
+        every = float(env.get("KINOWO_GOV_WAIT_SAY_SECONDS") or 30)
+        bound = float(env["KINOWO_GOV_ADMIT_SECONDS"]) if env.get("KINOWO_GOV_ADMIT_SECONDS") else None
+        hint = ("the governor admits by cores and memory, so this is its queue, not a hang: `agentctl gov status` names "
+                "the holders" + (f"; gives up at {int(bound)}s" if bound else ""))
+        with WaitNotice(self.host.say, f"the governor's ticket for {label}", every, hint) as notice:
+            code = self.commands.status(argv, pass_fds=(SLOT_FD,), timeout=bound)
+            waited = notice.waited()
+        if code == 124 and bound is not None:
+            self.give_up(f"governor busy: waited {waited}s for a ticket for {label} (load, not a failure: nothing was "
+                         "judged; run again when `agentctl gov status` shows room)")
+        return code == 0
+
+    def give_up(self, line: str) -> None:
+        """Ends the tool with exit 75 -- THE STALL SIGNAL -- saying `line`, noted in KINOWO_STALL_FILE when named."""
+        stall = self.host.env.get("KINOWO_STALL_FILE")
+        if stall:
+            LOCAL_FILES.disk.append(stall, (line + "\n").encode())
+        self.host.say(line)
+        raise SystemExit(75)
 
     def route(self, g: str, job: str) -> bool:
         return self.commands.status([g, "gov", "route", "--job", job, "--class", "agent"], out_to_err=True) == 0
@@ -202,7 +227,7 @@ class JvmGate:
         argv = [g, "gov", "admit", "--fd", str(SLOT_FD), "--ticket", lock.path, "--class", self.gov_class(label),
                 "--mem", self.env.get("KINOWO_GOV_MEM_GB", "5"), "--label", label, "--pid", str(self.host.pid),
                 "--cwd", self.env.get("PWD") or os.getcwd(), *cores, *(["--try"] if try_once else [])]
-        if self.governor.admit(argv):
+        if self.governor.admit(argv, label):
             self._held(lock)
             self.granted = granted(lock.path) if "--min-cores" in cores else None
             if self.env.get("KINOWO_GOV_CORES"):

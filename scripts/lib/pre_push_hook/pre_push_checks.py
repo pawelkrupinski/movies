@@ -102,10 +102,16 @@ def stop_watchdog(dog: "machine.Process[bytes]") -> None:
     machine.waited(dog, None)
 
 
+def admit_bound(loop: Loop) -> str:
+    """How long a governor ticket's wait may last inside a check: 90% of the stall bound, so the wait itself says
+    `governor busy: waited Ns` (exit 75) before the watchdog ends the step as a silent no-progress stall."""
+    return str(int(float(loop.stall_seconds) * 0.9)) if loop.stall_seconds.replace(".", "", 1).isdigit() else ""
+
+
 def run_one(loop: Loop, check: str) -> None:
     started = machine.monotonic()
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
-    marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall}
+    marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop)}
     dog = watchdog(loop, check, stall, progress)
     output = f"{loop.tmp}/output.{check}" if loop.baseline else None
     loop.say.flush()

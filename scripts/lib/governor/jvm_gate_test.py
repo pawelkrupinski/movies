@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from typing import Dict, List, Optional, Sequence
 
@@ -29,7 +30,7 @@ class FakeCommands:
         self.admit, self.probe = admit, probe
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False) -> int:
+               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
         self.calls.append(list(argv))
         return self.admit if "admit" in argv else 0
 
@@ -46,12 +47,12 @@ class GrantingCommands(FakeCommands):
         self.cores = cores
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
-               out_to_err: bool = False) -> int:
+               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
         if "admit" in argv:
             ticket = argv[list(argv).index("--ticket") + 1]
             with open(ticket[: -len(".lock")] + ".json", "w") as f:
                 f.write('{"cores": %d}' % self.cores)
-        return super().status(argv, pass_fds, quiet, out_to_err)
+        return super().status(argv, pass_fds, quiet, out_to_err, timeout)
 
 
 class SweptDisk(LocalDisk):
@@ -230,6 +231,51 @@ class GovernorTest(Case):
         self.assertEqual(parents, self.env.get("KINOWO_JVM_SLOT_HELD"))
         self.assertEqual([], [c for c in commands.calls if "admit" in c], "no second ticket under the parent's")
         self.assertEqual(os.stat(parents).st_ino, os.fstat(SLOT_FD).st_ino, "descriptor 7 is still the parent's ticket")
+
+
+class BlockingCommands(FakeCommands):
+    """A governor whose admit waits `hold` seconds (its queue), or until the caller's bound ends it (124)."""
+
+    def __init__(self, hold: float) -> None:
+        super().__init__()
+        self.hold = hold
+
+    def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
+               out_to_err: bool = False, timeout: Optional[float] = None) -> int:
+        if "admit" not in argv:
+            return super().status(argv, pass_fds, quiet, out_to_err, timeout)
+        self.calls.append(list(argv))
+        if timeout is not None and timeout < self.hold:
+            time.sleep(timeout)
+            return 124
+        time.sleep(self.hold)
+        return 0
+
+
+class WaitTest(Case):
+    def test_a_ticket_wait_says_what_it_waits_for_every_interval_and_that_it_is_by_design(self) -> None:
+        self.governed()
+        self.env["KINOWO_GOV_WAIT_SAY_SECONDS"] = "0.05"
+        self.assertTrue(self.gate(BlockingCommands(0.4)).hold("sbt-warm", "compile"))
+        waits = [line for line in self.said if "still waiting for the governor's ticket for sbt-warm" in line]
+        self.assertGreaterEqual(len(waits), 3, self.said)
+        self.assertIn("the governor admits by cores and memory, so this is its queue, not a hang", waits[0])
+
+    def test_a_wait_past_its_bound_fails_with_how_long_and_for_what_not_silence(self) -> None:
+        self.governed()
+        stall = os.path.join(self.work, "stalled")
+        self.env.update({"KINOWO_GOV_WAIT_SAY_SECONDS": "0.05", "KINOWO_GOV_ADMIT_SECONDS": "0.3", "KINOWO_STALL_FILE": stall})
+        with self.assertRaises(SystemExit) as ended:
+            self.gate(BlockingCommands(30)).hold("sbt-warm", "compile")
+        self.assertEqual(75, ended.exception.code)
+        self.assertRegex(self.said[-1], r"^governor busy: waited \d+s for a ticket for sbt-warm")
+        with open(stall) as f:
+            self.assertEqual(self.said[-1] + "\n", f.read())
+
+    def test_a_quick_admit_says_nothing(self) -> None:
+        self.governed()
+        self.assertTrue(self.gate(FakeCommands()).hold("sbt-warm", "compile"))
+        self.assertEqual([], [line for line in self.said if "waiting" in line])
 
 
 class GrantTest(Case):
