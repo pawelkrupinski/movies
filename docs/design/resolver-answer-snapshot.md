@@ -594,3 +594,42 @@ decision, with at most one explicit second read where a key depends on an answer
 - **Catalogue (`CatalogueTake`): left as it is.** Its keys chain three times (the page's linked ids, the films they map
   to, the family record that must not contradict the listings, TMDB's find of its IMDb id), past the one second read
   this step allows, and it is already decided over held keys (`CatalogueKeys.decidedOver`) with no IO in `Catalogue.take`.
+
+### Step 1 audited: not a deletion, folded into step 2 (2026-12-05)
+
+Step 1 assumed the fill jobs already ask every gap a decision leaves, so the live path was "a second way to get the same
+answer". The audit (lane `live-asks-out`, before any code) found three things that make deleting it a redesign:
+
+- **The live path is the asker, the fill a trickle.** Prod, `kinowo_worker_http_total` over the last 7 days:
+  `path="live"` 66.6k requests (UK 26.4k, DE 16.6k, PL 10.7k, US 8.1k, ES 4.8k); `path="fill"` 218 (DE 132, PL 78,
+  US 8, UK and ES none). UK's live asks peak at 438 a minute; the fill runs at 60 a minute
+  (`WorkerWiring.DefaultLookupFillRate`), each round after a 30 s - 2 min drain debounce
+  (`MovieChangeStream.Debounce.Worker`), one dependent round (pages, searches, records, director walks) per drain. Moved
+  to the fill as it is, a UK burst's ~2k asks take ~35 min a round instead of the take-up's seconds, and under R1 every
+  new listing behind them shows no film meanwhile. Raising the fill to the live path's throughput keeps the same
+  requests on the same chain: the asking only moves.
+- **The agreement stage's own TMDB reads are orphaned.** The stage reads TMDB through `cutoverLookups`
+  (`AgreementWiring`: `tmdb = ... cutoverLookups(...)`), and its cluster-alone resolves (the fill take's
+  `VerdictSource.nodes`, `ClusterCandidates.read`, the broadcast resolve) ask searches and records the model's whole
+  resolve never asks. Those are answered only by the live path: `LookupFill` asks `LiveCorpus.gaps` alone (the model's),
+  `AgreementAsker` skips every model-kind question (`Candidate`, `FilmRecord`, `Person`, `VenuePage`), and
+  `AgreementQuestions.enqueue` / `OutstandingQuestions` keep `QuestionSystem.Agreement` only. A blind read's wait
+  (`ClusterWait(gaps = Set.empty, blindAt)`) names no question either, so nothing would ever ask it: an R1 wait that never
+  ends. Routing them needs a new published set (the stage's unanswered TMDB reads) read by the fill.
+- **Every replay answers its gaps through the same live path.** The fixture boots (`FixtureTestWiring`, e2e and the
+  snapshots), the convergence legs (`ArchiveReplayWiring`), the live drift check and the slice
+  (`ProdLookupInputs.lookups`), the drift harness and the what-if (`WhatIfAnswers.live`) start from a store that lacks
+  what the recording holds, and fill it by asking the recording "live" inside the take-up. Without the path each needs a
+  fill-until-quiet loop (projection tick, fill round, drain, again: one take-up per dependent round, whole-corpus) or a
+  test-only store-or-recording stand-in -- either a harness rework touching the drift harness (`Drift-Harness-Refactor:`),
+  not the deletion the step promised.
+
+Under R2 the step as written fails: it adds a published set, a harness loop per replay and slower settling to delete
+~120 lines. What it was for -- no network, clock or other threads' filings inside a decision -- falls out of **step 2**
+instead: the one batch adapter's `fetch(questions)` reads the store in one batch per kind, asks live what the question
+memory says is due among the gaps (the clock read once there, at the adapter, an effect leaf), files, and hands the
+decision a snapshot. The decision then reads values only; `StoredFirstLookups`' per-question `storedFirst` and the
+`LiveAsks` trait fold into that fetch (`LiveAsks.Counted`'s failure count becomes the fetch's own outcome), the replays
+keep their recording as the live side unchanged, and the stage's TMDB reads keep their asker. Step 1 is dropped as a
+separate step; step 2 carries its deletions and its test (a gap met in a round is asked in that round's fetch, never
+from inside a decision).
