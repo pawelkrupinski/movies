@@ -50,7 +50,8 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
     val (runs, drivers) = (3000, 4)
     val answers = new java.util.concurrent.ConcurrentLinkedQueue[scala.util.Try[String]]()
     val driving = (1 to drivers).map { _ =>
-      val t = new Thread(() => (1 to runs / drivers).foreach { _ =>
+      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+      val t = Thread.ofPlatform().unstarted(() => (1 to runs / drivers).foreach { _ =>
         val (results, _) = AdaptiveParallel.map(Seq("x"), workers = 16, maxAttempts = 5, sleep = noSleep)(_ == Throttled) { _ =>
           Thread.`yield`(); throw Throttled
         }
@@ -71,7 +72,7 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
   it should "fail the run on a fatal error in f, rather than wait forever for the dead worker's item" in {
     // A plain thread, not a Future: a Future never completes on a fatal error either.
     val thrown = new java.util.concurrent.atomic.AtomicReference[Throwable]()
-    val run = new Thread(() =>
+    val run = Thread.ofPlatform().unstarted(() =>
       AnyThrowable.captured(AdaptiveParallel.map(1 to 10, workers = 3, sleep = noSleep)(_ => false) { i =>
         if (i == 4) throw new LinkageError("fatal") else i
       }).left.foreach(thrown.set))

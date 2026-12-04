@@ -15,6 +15,7 @@ import java.security.KeyStore
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.{KeyManagerFactory, SSLContext}
+import scala.concurrent.{Await, Future}
 import scala.util.{Try, Using}
 
 /**
@@ -211,7 +212,7 @@ object ProxiedAfterDirectFetchSpec {
               val back = daemon(() => Try(upstream.getInputStream.transferTo(out)))
               Try(in.transferTo(upstream.getOutputStream))
               Try(upstream.shutdownOutput())
-              back.join(SpecTimeouts.Io.toMillis)
+              Try(Await.ready(back, SpecTimeouts.Io))
             }
             open = false
           }
@@ -234,11 +235,9 @@ object ProxiedAfterDirectFetchSpec {
 
     private def write(out: OutputStream, s: String): Unit = { out.write(s.getBytes(ISO_8859_1)); out.flush() }
 
-    private def daemon(body: () => Unit): Thread = {
-      val t = new Thread(() => body()); t.setDaemon(true); t.start(); t
-    }
+    private def daemon(body: () => Unit): Future[Unit] = DedicatedThreads.future(body())
 
-    override def close(): Unit = { server.close(); acceptor.join(SpecTimeouts.Io.toMillis) }
+    override def close(): Unit = { server.close(); Try(Await.ready(acceptor, SpecTimeouts.Io)); () }
   }
 }
 

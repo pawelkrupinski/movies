@@ -159,9 +159,7 @@ object TmdbRecordBackfill {
         next = Option(queue.poll())
       }
     }
-    val threads = (1 to workers).map(i => new Thread(() => work(), s"tmdb-record-backfill-$i"))
-    threads.foreach(_.start())
-    threads.foreach(_.join())
+    (1 to workers).map(_ => tools.DedicatedThreads.future(work())).foreach(scala.concurrent.Await.result(_, scala.concurrent.duration.Duration.Inf))
     Outcome(done.get, refusals.get, failed.asScala.toSeq.sortBy(_._1), concurrency.limit)
   }
 

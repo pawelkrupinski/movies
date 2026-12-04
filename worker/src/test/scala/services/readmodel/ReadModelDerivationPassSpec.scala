@@ -1,5 +1,6 @@
 package services.readmodel
 
+import java.util.concurrent.atomic.AtomicInteger
 import tools.SpecClock.given
 
 import models.*
@@ -162,7 +163,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = derivedByOldCode(repository)
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
-    marker.unreadable = true
+    marker.unreadable.set(true)
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
     sweeper.pruneOrphans()
@@ -172,7 +173,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
       rm.movieUpserts.size shouldBe writesAfterSweep
     }
 
-    marker.unreadable = false
+    marker.unreadable.set(false)
     sweeper.pruneOrphans()
     (1 to 48).foreach(_ => pass.advance())
     staleCards(rm) shouldBe 0
@@ -183,14 +184,14 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
   /** Counts the two by-id reads a pass can make; the slots-only one returns the row without its
    *  showtimes, as `MongoMovieRepository` does when it skips the `screenings` read. */
   private class ReadCountingMovieRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
-    @volatile var wholeReads = 0
-    @volatile var slotsOnlyReads = 0
-    override def findByIdChecked(id: models.FilmId)(using services.evidence.LatestTitleYear) = { wholeReads += 1; super.findByIdChecked(id) }
+    val wholeReads = new AtomicInteger(0)
+    val slotsOnlyReads = new AtomicInteger(0)
+    override def findByIdChecked(id: models.FilmId)(using services.evidence.LatestTitleYear) = { wholeReads.addAndGet(1); super.findByIdChecked(id) }
     override def findByIdWithSlotsChecked(id: models.FilmId)(using services.evidence.LatestTitleYear) = {
-      slotsOnlyReads += 1
+      slotsOnlyReads.addAndGet(1)
       super.findByIdChecked(id).map(r => r.copy(record = r.record.copy(data = r.record.data.view.mapValues(_.copy(showtimes = Nil)).toMap)))
     }
-    def resetCounts(): Unit = { wholeReads = 0; slotsOnlyReads = 0 }
+    def resetCounts(): Unit = { wholeReads.set(0); slotsOnlyReads.set(0) }
   }
 
   private def history(scopeOfLatest: DerivationScope) =

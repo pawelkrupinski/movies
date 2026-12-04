@@ -21,6 +21,7 @@ object Alongside {
 
   def start[A](label: String)(body: => A): Started[A] = {
     val result = Promise[A]()
+    // A named daemon thread per unit of beside-work is this adapter's contract (the label names it in a thread dump).
     Thread.ofPlatform().daemon().name(label).start(() => { result.complete(Try(body)); () })
     new Started(result)
   }

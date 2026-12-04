@@ -88,7 +88,7 @@ object CaptureReplay {
    *  second, and a question is one or two round trips (the external-api-rate-limits skill: 10 workers is fine). */
   val AskConcurrency = 8
   private lazy val askPool = {
-    val pool = java.util.concurrent.Executors.newFixedThreadPool(AskConcurrency, (r: Runnable) => { val t = new Thread(r, "tmdb-ask"); t.setDaemon(true); t })
+    val pool = _root_.tools.DaemonExecutors.boundedPool("tmdb-ask", AskConcurrency, Int.MaxValue, _root_.tools.WhenFull.WaitForRoom)
     scala.concurrent.ExecutionContext.fromExecutor(pool)
   }
 

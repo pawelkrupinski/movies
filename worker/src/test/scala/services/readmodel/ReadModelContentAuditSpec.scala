@@ -1,5 +1,6 @@
 package services.readmodel
 
+import java.util.concurrent.atomic.AtomicBoolean
 import tools.SpecClock.given
 
 import models.*
@@ -96,13 +97,13 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   // projection — the rolling content check's included — compared the source with that memo, found
   // them equal, and wrote nothing. `swallow` below is that writer; `throwing` is today's.
   private class DroppingWriter(store: InMemoryReadModelRepository, throwing: Boolean) extends ReadModelWriter {
-    @volatile var dropping = false
+    val dropping = new AtomicBoolean(false)
     def enabled: Boolean = true
     def upsertMovie(m: ResolvedMovie): Unit =
-      if (!dropping) store.upsertMovie(m) else if (throwing) throw new RuntimeException("write failed")
+      if (!dropping.get) store.upsertMovie(m) else if (throwing) throw new RuntimeException("write failed")
     def deleteMovie(id: String): Unit = store.deleteMovie(id)
     def upsertScreening(s: CityScreening): Unit =
-      if (!dropping) store.upsertScreening(s) else if (throwing) throw new RuntimeException("write failed")
+      if (!dropping.get) store.upsertScreening(s) else if (throwing) throw new RuntimeException("write failed")
     def deleteScreening(id: String): Unit = store.deleteScreening(id)
     def close(): Unit = ()
   }
@@ -116,9 +117,9 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     repository.upsert("Foo", Some(2024), record(9.9, Seq(at("2026-07-20T18:00"))))
-    writer.dropping = true
+    writer.dropping.set(true)
     Try(projector.onMovieUpsert(repository.findAll().find(_.title == "Foo").get))   // the write fails
-    writer.dropping = false
+    writer.dropping.set(false)
     (1 to 48).foreach(_ => sweeper.pruneOrphans())                                // a whole day of content checks
     val found = audit(cardOf(repository), repository, rm)
     found

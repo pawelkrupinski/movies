@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{AbstractExecutorService, TimeUnit}
 import scala.concurrent.{ExecutionContext, ExecutionContextExecutorService}
 
@@ -20,12 +21,12 @@ import scala.concurrent.{ExecutionContext, ExecutionContextExecutorService}
 object SameThreadExecutorService {
   def newEC(): ExecutionContextExecutorService =
     ExecutionContext.fromExecutorService(new AbstractExecutorService {
-      @volatile private var stopped = false
+      private val stopped = new AtomicBoolean(false)
       override def execute(command: Runnable): Unit = command.run()
-      override def shutdown(): Unit = stopped = true
-      override def shutdownNow(): java.util.List[Runnable] = { stopped = true; java.util.Collections.emptyList() }
-      override def isShutdown: Boolean = stopped
-      override def isTerminated: Boolean = stopped
-      override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = { stopped = true; true }
+      override def shutdown(): Unit = stopped.set(true)
+      override def shutdownNow(): java.util.List[Runnable] = { stopped.set(true); java.util.Collections.emptyList() }
+      override def isShutdown: Boolean = stopped.get
+      override def isTerminated: Boolean = stopped.get
+      override def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = { stopped.set(true); true }
     })
 }

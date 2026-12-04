@@ -160,8 +160,9 @@ object CountingReaderRace {
   def main(args: Array[String]): Unit = {
     val go      = new CountDownLatch(1)
     val visible = new java.util.concurrent.atomic.AtomicBoolean(false)
-    val anotherSuite = new Thread(() => { go.await(); ImageIO.getUseCache; () })
-    val thisSuite    = new Thread(() => {
+    // Two raw threads: the interleaving of their ImageIO registrations is what this program measures.
+    val anotherSuite = Thread.ofPlatform().unstarted(() => { go.await(); ImageIO.getUseCache; () })
+    val thisSuite    = Thread.ofPlatform().unstarted(() => {
       go.await()
       CountingReader.registered { _ =>
         visible.set(ImageIO.getImageReaders(new MemoryCacheImageInputStream(new ByteArrayInputStream(CountingReader.Magic))).hasNext)

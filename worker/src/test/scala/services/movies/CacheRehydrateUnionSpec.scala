@@ -1,5 +1,6 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicBoolean
 import models.StoredMovieRecord
 
 import services.titles.TitleNormalizer
@@ -63,11 +64,11 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
   /** A store whose whole-corpus read fails while `failing` holds — Mongo slow past every page retry. */
   private final class FailingReadRepository(row: StoredMovieRecord) extends StoredRowsRepository(Seq(row), titleNormalizer) {
-    @volatile var failing = true
+    val failing = new AtomicBoolean(true)
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
     override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = {
       reads.incrementAndGet()
-      if (failing) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
+      if (failing.get) tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new com.mongodb.MongoTimeoutException("slow")))
       else super.findAllChecked()
     }
   }
@@ -82,7 +83,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
     cache.mirroring.coldRetryTick()          // still failing: still cold
     cache.entries should have size 0
-    repository.failing = false
+    repository.failing.set(false)
     cache.mirroring.coldRetryTick()
     cache.entries should have size 1
   }
@@ -95,14 +96,14 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       cache.mirroring.coldRetryTick())
     tick()
     ticks.completedRuns shouldBe empty   // the read failed again: logged, and not a completed run
-    repository.failing = false
+    repository.failing.set(false)
     tick()
     ticks.completedRuns should have size 1
   }
 
   it should "cost nothing once a read has completed" in {
     val repository = new FailingReadRepository(base)
-    repository.failing = false
+    repository.failing.set(false)
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val readsAtBoot = repository.reads.get()
     cache.mirroring.coldRetryTick()

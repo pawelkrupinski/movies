@@ -396,7 +396,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val lookups  = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
     val queries  = Seq(CandidateQuery.Imdb(title), CandidateQuery.ImdbTitled(title))
     val outcome  = new java.util.concurrent.atomic.AtomicReference[scala.util.Try[Unit]]()
-    val prefetch = new Thread(() => outcome.set(scala.util.Try(lookups.prefetch(queries, Nil, Nil))))
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val prefetch = Thread.ofPlatform().unstarted(() => outcome.set(scala.util.Try(lookups.prefetch(queries, Nil, Nil))))
     prefetch.start()
     reading.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     lookups.prefetchAnswered() // the other thread's release, while the prefetch's read is out

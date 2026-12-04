@@ -1,5 +1,6 @@
 package services
 
+import java.util.concurrent.atomic.AtomicReference
 import tools.SpecTimeouts
 
 import models.Country
@@ -108,9 +109,9 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
       val probed   = new java.util.concurrent.CountDownLatch(1)
       // The reconnect attempt's own end: it returns once it has seen the close, after its publish step.
       val finished = new java.util.concurrent.CountDownLatch(1)
-      @volatile var connection: MongoConnection = null
+      val connection = new AtomicReference[MongoConnection](null)
       try {
-        connection = new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Required,
+        connection.set(new MongoConnection(settings.MongoConnectionSettings(Some(mongoTarget.uri), settings.MongoDatabaseName(db.name), probing(2.seconds)), services.MongoRequirement.Required,
           sharedClient = Some(shared),
           threadPools = tools.SpecThreadPools.scheduling(new java.util.concurrent.ScheduledThreadPoolExecutor(1) {
             override def schedule(command: Runnable, delay: Long, unit: java.util.concurrent.TimeUnit): java.util.concurrent.ScheduledFuture[?] =
@@ -118,12 +119,12 @@ class LateReconnectClaimIntegrationSpec extends AnyFlatSpec with Matchers with E
           }),
           onConnected = _ =>
             if (attempts.incrementAndGet() == 1) throw new com.mongodb.MongoTimeoutException("unreachable at boot")
-            else { connection.close(); probed.countDown() })   // the owner closes it mid-probe
-        connection.database shouldBe None
+            else { connection.get.close(); probed.countDown() }))   // the owner closes it mid-probe
+        connection.get.database shouldBe None
         probed.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
         // Waited for, never guessed at: before the step ends the shared client is open whatever the step does.
         withClue("the reconnect never finished its step: ")(finished.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true)
-        connection.database shouldBe None
+        connection.get.database shouldBe None
         noException should be thrownBy
           scala.concurrent.Await.result(shared.getDatabase(db.name).getCollection("movies").countDocuments().toFuture(), SpecTimeouts.Io)
       } finally shared.close()

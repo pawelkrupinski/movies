@@ -1,5 +1,6 @@
 package integration
 
+import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.{NormalizingHttpFetch, StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbStore}
 import services.identity._
 
@@ -26,11 +27,11 @@ object StoredLookupsEquivalence {
    *  a leaf's `{}` and serves it again uncounted, so a request the resolve met as a gap comes back here
    *  as an empty body. The recorded side read each of them as `Unknown`. */
   private final class MissAsGap(fetch: HttpFetch, misses: () => Long, missed: () => Seq[String]) extends HttpFetch {
-    @volatile private var named = (-1L, Set.empty[String])
+    private val named = new AtomicReference[(Long, Set[String])]((-1L, Set.empty[String]))
     private def everMissed(method: String, url: String): Boolean = {
       val now = misses()
-      if (named._1 != now) named = (now, missed().toSet)
-      named._2(s"$method $url")
+      if (named.get._1 != now) named.set((now, missed().toSet))
+      named.get._2(s"$method $url")
     }
     private def read[A](method: String, url: String)(call: => A): A = {
       if (everMissed(method, url)) throw new java.io.IOException("not recorded")

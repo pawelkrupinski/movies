@@ -1,5 +1,6 @@
 package modules
 
+import java.util.concurrent.atomic.AtomicBoolean
 import modules.wiring.WorkerWiring
 
 import clients.tools.{AnyMethodByUrlHttpFetch, ScriptedByUrlHttpFetch}
@@ -33,9 +34,8 @@ import scala.concurrent.duration._
 class WorkerWiringSpec extends AnyFlatSpec with Matchers {
 
   class SpyWiring extends TestWiring {
-    @volatile var scrapeStarted = false
-    @volatile var projectionStarted = false
-
+    val scrapeStarted = new AtomicBoolean(false)
+    val projectionStarted = new AtomicBoolean(false)
     override lazy val scrapeReaper: ScrapeReaper = {
       val scheduler = tools.DaemonExecutors.scheduler("scrape-reaper")
       val window    = services.freshness.Freshness.DefaultScrapeTtl
@@ -44,7 +44,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       val tick      = new services.tasks.ScrapeTick(due, admission,
         new services.tasks.ScrapeEnqueuer(taskQueue, admission, _root_.tools.SpecClock.Pinned), 1.minute, scheduler = scheduler)
       new ScrapeReaper(due, tick, clock = _root_.tools.SpecClock.Pinned, scheduler = scheduler) {
-        override def start(): Unit = scrapeStarted = true
+        override def start(): Unit = scrapeStarted.set(true)
       }
     }
 
@@ -52,7 +52,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       val runs = scheduledRunStore
       new services.tasks.SettleReaper(() => (), settings.SettleInterval(5.minutes), services.tasks.SettleReaper.InitialDelay(5.minutes),
           runStore = runs, clock = _root_.tools.SpecClock.Pinned, threadPools = tools.ThreadPools.Unmanaged) {
-        override def start(): Unit = projectionStarted = true
+        override def start(): Unit = projectionStarted.set(true)
       }
     }
   }
@@ -100,8 +100,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "WorkerWiring.start()" should "boot both the scrape and the identity projection" in {
     val wiring = new SpyWiring
     wiring.start()
-    wiring.scrapeStarted shouldBe true
-    wiring.projectionStarted shouldBe true
+    wiring.scrapeStarted.get shouldBe true
+    wiring.projectionStarted.get shouldBe true
     wiring.stop()
   }
 
@@ -659,9 +659,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     import services.identity.vocabulary.Question
     import services.identity.vocabulary.VoterFamily
     val host    = "films.example.org"
-    @volatile var down = true
+    val down = new AtomicBoolean(true)
     val leaf: HttpFetch = new AnyMethodByUrlHttpFetch(_ =>
-      if (down) throw new java.net.http.HttpTimeoutException("request timed out") else "{}")
+      if (down.get) throw new java.net.http.HttpTimeoutException("request timed out") else "{}")
     val wiring = new Probe(Country.Spain, new SharedExecutionBudget(4)) {
       override protected def realHttpLeaf: HttpFetch = leaf
       override protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService = tools.DaemonExecutors.directExecutor()
@@ -676,7 +676,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     a[java.net.http.HttpTimeoutException] should be thrownBy wiring.enrichmentFetch.get(s"https://$host/lalka")
     wiring.identityQuestionMemory.failed(Seq(question), wiring.clock.instant(), Some(host))
     wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe empty
-    down = false
+    down.set(false)
     wiring.enrichmentFetch.get(s"https://$host/lalka") shouldBe "{}"
     wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe Set(question)
     wiring.stop()

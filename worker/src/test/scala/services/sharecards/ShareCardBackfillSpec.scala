@@ -73,7 +73,8 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val writer   = java.util.concurrent.Executors.newSingleThreadExecutor()
     val backfill = backfillOn(rig, writer = writer)
     try {
-      val pruning = new Thread(() => prunePass(backfill), "prune-pass")
+      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+      val pruning = Thread.ofPlatform().name("prune-pass").unstarted(() => prunePass(backfill))
       pruning.start()
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {

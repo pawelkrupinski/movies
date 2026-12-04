@@ -94,7 +94,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val projector = ReadModelProjector(paused.repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
-    val sweeping  = new Thread(() => { sweeper.pruneOrphans(); () }, "prune-sweep")
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val sweeping  = Thread.ofPlatform().name("prune-sweep").unstarted(() => { sweeper.pruneOrphans(); () })
     sweeping.start()
     try {
       paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
@@ -115,14 +116,14 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     paused.repository.findAll().foreach(projector.onMovieUpsert)
     paused.repository.delete(bar.id)                                     // gone when the sweep reads, its card still served
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
-    val sweeping  = new Thread(() => { sweeper.pruneOrphans(); () }, "prune-sweep")
+    val sweeping  = Thread.ofPlatform().name("prune-sweep").unstarted(() => { sweeper.pruneOrphans(); () })
     sweeping.start()
     try {
       paused.entered.await(paused.bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       // Bar is back, and the stream applies it while the sweep is past its read: the sweep's scan never saw it.
       paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
       val back = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
-      val applying = new Thread(() => projector.onMovieUpsert(back), "stream-apply")
+      val applying = Thread.ofPlatform().name("stream-apply").unstarted(() => projector.onMovieUpsert(back))
       applying.start()
       applying.join(paused.bound)
       applying.isAlive shouldBe false                                    // the paused sweep holds no projection

@@ -466,7 +466,8 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val live = publisher(docs)
     live.start(1.milli)
     entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true   // a tick writes, on the schedule's thread
-    val stopping = new Thread(() => live.stop(), "stopping")
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val stopping = Thread.ofPlatform().name("stopping").unstarted(() => live.stop())
     stopping.start()
     release.countDown()
     stopping.join(bound)

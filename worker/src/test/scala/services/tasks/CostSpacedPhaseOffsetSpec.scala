@@ -1,5 +1,6 @@
 package services.tasks
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -109,10 +110,10 @@ class ScrapePhasePlannerSpec extends AnyFlatSpec with Matchers {
   }
 
   "A replan" should "complete the plan tick only when the costs could be read" in {
-    @volatile var readable = false
+    val readable = new AtomicBoolean(false)
     val costs = new ScrapeCostStore {
       def record(dedupKey: String, cost: ScrapeCost): Unit = ()
-      def recent(): Map[String, Seq[ScrapeCost]] = if (readable) Map.empty else throw new IllegalStateException("Mongo down")
+      def recent(): Map[String, Seq[ScrapeCost]] = if (readable.get) Map.empty else throw new IllegalStateException("Mongo down")
     }
     val planner = new ScrapePhasePlanner(Seq("scrape|A"), costs, _ => 1.hour, new CostSpacedPhaseOffset,
       new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1)), threadPools = tools.ThreadPools.Unmanaged)
@@ -121,7 +122,7 @@ class ScrapePhasePlannerSpec extends AnyFlatSpec with Matchers {
       play.api.Logger(getClass), ticks)(planner.replan())
     tick()
     ticks.completedRuns shouldBe empty   // the last plan kept: logged, and not a completed run
-    readable = true
+    readable.set(true)
     tick()
     ticks.completedRuns should have size 1
   }

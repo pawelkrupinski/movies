@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicBoolean
 import models.{CinemaMovie, Helios, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -64,11 +65,11 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     val asked      = new java.util.concurrent.ConcurrentLinkedQueue[CandidateQuery]()
     val entered    = new java.util.concurrent.CountDownLatch(1)
     val release    = new java.util.concurrent.CountDownLatch(1)
-    @volatile var hold = false
+    val hold = new AtomicBoolean(false)
     override def prefetch(qs: Iterable[CandidateQuery], ids: Iterable[Int], pages: Iterable[Listing]): Unit = {
       if (inFlight.incrementAndGet() > 1) overlapped.set(true)
       qs.foreach(asked.add)
-      if (hold) { entered.countDown(); release.await() }
+      if (hold.get) { entered.countDown(); release.await() }
       inFlight.decrementAndGet(); ()
     }
   }
@@ -76,9 +77,10 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
   "A memo shared by concurrent family resolves" should "never run two of its source's prefetches at once" in {
     val inner = new OnePrefetchAtATime
     val memo  = new MemoLookups(inner)
-    inner.hold = true
-    val first  = new Thread(() => memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil))
-    val second = new Thread(() => memo.prefetch(Seq(CandidateQuery.Title("Film 2")), Nil, Nil))
+    inner.hold.set(true)
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val first  = Thread.ofPlatform().unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil))
+    val second = Thread.ofPlatform().unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 2")), Nil, Nil))
     first.start()
     inner.entered.await()
     second.start()

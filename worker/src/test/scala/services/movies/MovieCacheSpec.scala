@@ -1,6 +1,7 @@
 package services.movies
 
 
+import java.util.concurrent.atomic.AtomicReference
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import models._
@@ -238,10 +239,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   /** An in-memory store whose change stream the spec drives by hand, the way the real one
    *  delivers: a re-read of the film, with the fence mark taken before that read. */
   private final class HandDeliveredRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
-    @volatile var deliver: (StoredMovieRecord, Long) => Unit = (_, _) => ()
+    val deliver = new AtomicReference[(StoredMovieRecord, Long) => Unit]((_, _) => ())
     override def watchChangesFenced(onUpsert: (StoredMovieRecord, Long) => Unit, onDelete: FilmId => Unit): Option[AutoCloseable] = {
-      deliver = onUpsert
-      Some(() => deliver = (_, _) => ())
+      deliver.set(onUpsert)
+      Some(() => deliver.set((_, _) => ()))
     }
     /** The stream's re-read: the stored film and the mark it was read under. */
     def reread(id: FilmId): (StoredMovieRecord, Long) = {
@@ -266,7 +267,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
       try {
         val (staleRead, mark) = repository.reread(cache.idOf(key).get)
         write(cache, key)
-        repository.deliver(staleRead, mark)
+        repository.deliver.get.apply(staleRead, mark)
         cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
       } finally cache.stop()
     }
@@ -281,7 +282,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     try {
       val (staleRead, mark) = repository.reread(cache.idOf(key).get)
       cache.putSlotsIfPresent(key, Seq(Helios))((_, _) => SourceData(title = Some("Erupcja")))
-      repository.deliver(staleRead, mark)
+      repository.deliver.get.apply(staleRead, mark)
       cache.get(key).map(_.data.keySet) shouldBe Some(Set(Multikino, Helios))
     } finally cache.stop()
   }
@@ -296,7 +297,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
       cache.putIfPresent(key, _.copy(imdbRating = Some(8.0)))
       repository.upsert(key.cleanTitle, key.year, mkEnrichment("tt1", rating = Some(9.5))) // another writer
       val (freshRead, mark) = repository.reread(cache.idOf(key).get)
-      repository.deliver(freshRead, mark)
+      repository.deliver.get.apply(freshRead, mark)
       cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
     } finally cache.stop()
   }
@@ -304,10 +305,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   /** An in-memory store whose `findAll` runs `afterRead` once the rows are read and before
    *  the caller gets them — the window in which the backstop rehydrate's snapshot goes stale. */
   private final class RacedSnapshotRepository extends InMemoryMovieRepository(normalizer = titleNormalizer) {
-    @volatile var afterRead: () => Unit = () => ()
+    val afterRead = new AtomicReference[() => Unit](() => ())
     override def findAll()(using services.evidence.LatestTitleYear): Seq[StoredMovieRecord] = {
       val rows = super.findAll()
-      val hook = afterRead; afterRead = () => (); hook()
+      val hook = afterRead.get; afterRead.set(() => ()); hook()
       rows
     }
   }
@@ -320,7 +321,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val key        = cache.keyOf("Erupcja", Some(2024))
     ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
-    repository.afterRead = () => { cache.putIfPresent(key, _.copy(imdbRating = Some(9.5))); () }
+    repository.afterRead.set(() => { cache.putIfPresent(key, _.copy(imdbRating = Some(9.5))); () })
     cache.rehydrate()
     cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
   }
@@ -331,7 +332,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val old        = cache.keyOf("Erupcja", Some(2024))
     val newcomer   = cache.keyOf("Kumotry", Some(2025))
     ProjectedRows.write(cache, old, mkEnrichment("tt1"))
-    repository.afterRead = () => { ProjectedRows.write(cache, newcomer, mkEnrichment("tt2")); () }
+    repository.afterRead.set(() => { ProjectedRows.write(cache, newcomer, mkEnrichment("tt2")); () })
     cache.rehydrate()
     cache.get(newcomer) shouldBe defined
   }

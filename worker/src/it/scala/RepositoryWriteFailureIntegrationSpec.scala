@@ -1,5 +1,6 @@
 package services.movies
 
+import java.util.concurrent.atomic.AtomicReference
 import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
 import tools.SpecTimeouts
 
@@ -45,9 +46,9 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   }
 
   private class Recorder extends RepositoryWriteMetrics {
-    @volatile var failures: Vector[(String, String, String)] = Vector.empty
+    val failures = new AtomicReference[Vector[(String, String, String)]](Vector.empty)
     def recordWriteFailed(collection: String, op: String, exception: String): Unit =
-      failures :+= ((collection, op, exception))
+      failures.updateAndGet(_ :+ ((collection, op, exception))): Unit
   }
   private val Recording = new Recorder
 
@@ -96,7 +97,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
 
     cache.putIfPresent(key, _.copy(imdbRating = Some(7.5))) shouldBe false
 
-    Recording.failures.map(f => f._1 -> f._3) shouldBe Vector(MovieRepository.Collection -> "MongoWriteException")
+    Recording.failures.get.map(f => f._1 -> f._3) shouldBe Vector(MovieRepository.Collection -> "MongoWriteException")
     withClue("the update Mongo refused must not stay resident -- the next one would diff as a no-op: ")(
       cache.get(key).flatMap(_.imdbRating) shouldBe None)
 
@@ -104,7 +105,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
     cache.putIfPresent(key, _.copy(imdbRating = Some(7.5))) shouldBe true
 
     withClue("the identical update must be retried: ")(repository.findAll().flatMap(_.record.imdbRating) shouldBe Seq(7.5))
-    Recording.failures should have size 1
+    Recording.failures.get should have size 1
   }
 
   // The side collections' bulk deletes (the stranded-row and retired-venue sweeps) answered a
@@ -126,7 +127,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
       viewScreenings.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
       viewScreenings.deleteFilms(Set("__repository-delete-failure-sentinel__")) shouldBe 0L
 
-      metrics.failures.map(f => f._1 -> f._2) shouldBe Vector(
+      metrics.failures.get.map(f => f._1 -> f._2) shouldBe Vector(
         SlotsRepository.Collection -> "deleteRows", SlotsRepository.Collection -> "deleteFilms",
         ScreeningsRepository.Collection -> "deleteRows", ScreeningsRepository.Collection -> "deleteFilms")
     } finally isolatedViewDb.drop()

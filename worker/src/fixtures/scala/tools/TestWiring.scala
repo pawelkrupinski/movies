@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicReference
 import services.venuepages.EnrichDetailsHandler
 import clients.{HttpTmdbClient, TmdbClient}
 import models.{Cinema, City}
@@ -11,6 +12,7 @@ import services.resolution.{ResolutionCache, UnresolvedPolicy}
 import services.tasks.{ChunkScrapeStore, InMemoryChunkScrapeStore, InMemoryTaskQueue, TaskQueue, TaskWorker}
 import services.tasktypes.TaskType
 
+import scala.concurrent.Await
 import scala.concurrent.duration._
 
 /** Test seam over the worker's [[WorkerWiring]] composition root: pins a
@@ -185,10 +187,10 @@ trait TestWiring extends WorkerWiring {
    *  flipped between consecutive ticks (landed → threw or threw → landed). A venue with no
    *  recorded fixture throws on every tick, identically — that is the corpus, not churn —
    *  so `FixpointPass.ledger` counts the flips, never the repeats. */
-  @volatile private var lastTickThrew: Option[Set[String]] = None
-  @volatile private var lastTickFlips: Set[String] = Set.empty
+  private val lastTickThrew = new AtomicReference[Option[Set[String]]](None)
+  private val lastTickFlips = new AtomicReference[Set[String]](Set.empty)
   val scrapeOutcomeFlips = new java.util.concurrent.atomic.AtomicLong()
-  def scrapeOutcomeFlipped: Set[String] = lastTickFlips
+  def scrapeOutcomeFlipped: Set[String] = lastTickFlips.get
 
   /** A country's boot: every venue scraped into the listing intake through the production runner,
    *  then one identity projection and the enrichment it announces. */
@@ -202,9 +204,9 @@ trait TestWiring extends WorkerWiring {
       scrapeFailures.add(failure); threw.add(failure.takeWhile(_ != ':')); ()
     }
     val now = { import scala.jdk.CollectionConverters._; threw.asScala.toSet }
-    lastTickFlips = lastTickThrew.fold(Set.empty[String])(before => (before diff now) ++ (now diff before))
-    scrapeOutcomeFlips.addAndGet(lastTickFlips.size.toLong)
-    lastTickThrew = Some(now)
+    lastTickFlips.set(lastTickThrew.get.fold(Set.empty[String])(before => (before diff now) ++ (now diff before)))
+    scrapeOutcomeFlips.addAndGet(lastTickFlips.get.size.toLong)
+    lastTickThrew.set(Some(now))
     projectIdentity()
   }
 
@@ -394,17 +396,13 @@ trait TestWiring extends WorkerWiring {
     val failure   = new java.util.concurrent.atomic.AtomicReference[Throwable]()
     val claimants = (0 until drainClaimants).map { i =>
       val workerId = s"$workerPrefix-$i"
-      val thread   = new Thread(
-        () =>
+      DedicatedThreads.future(
           AnyThrowable.captured(Iterator.continually(taskQueue.claim(workerId, 5.minutes, clock.instant().plus(TestWiring.DrainHorizon)))
             .takeWhile(_ => failure.get == null).takeWhile(_.isDefined).flatten
             .foreach { task => handle(task); taskQueue.complete(task.id, workerId) })
-            .left.foreach(t => failure.compareAndSet(null, t): Unit),
-        workerId)
-      thread.start()
-      thread
+            .left.foreach(t => failure.compareAndSet(null, t): Unit))
     }
-    claimants.foreach(_.join())
+    claimants.foreach(Await.result(_, Duration.Inf))
     Option(failure.get).foreach(t => throw t)
   }
 

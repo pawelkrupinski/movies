@@ -78,7 +78,8 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
     try {
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new MongoTmdbDocuments(watched.getDatabase(database.name)))
-      val pool  = java.util.concurrent.Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory())
+      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+      val pool  = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()
       val start = new java.util.concurrent.CountDownLatch(1)
       val filed = (0 until 64).map(i => pool.submit((() => {
         start.await()

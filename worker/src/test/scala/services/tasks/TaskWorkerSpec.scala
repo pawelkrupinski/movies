@@ -1,5 +1,6 @@
 package services.tasks
 
+import java.util.concurrent.atomic.AtomicLong
 import services.tasktypes.TaskType
 
 import tools.SpecTimeouts
@@ -456,8 +457,9 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   it should "wake a parked waiter when rung" in {
     val d     = new TaskDoorbell(tools.SpecStopwatch.Frozen)
     val since = d.generation
-    @volatile var wokeAt = 0L
-    val parked = new Thread(() => { d.awaitSince(since, 60000L); wokeAt = System.nanoTime() })
+    val wokeAt = new AtomicLong(0L)
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val parked = Thread.ofPlatform().unstarted(() => { d.awaitSince(since, 60000L); wokeAt.set(System.nanoTime()) })
     parked.start()
     eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis))) {
       parked.getState shouldBe Thread.State.TIMED_WAITING // parked on the doorbell
@@ -466,7 +468,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     d.ring()
     parked.join(SpecTimeouts.Io.toMillis)
     parked.isAlive shouldBe false
-    ((wokeAt - rungAt) / 1000000L) should be < 1000L
+    ((wokeAt.get - rungAt) / 1000000L) should be < 1000L
   }
 
   it should "time out and return when no ring arrives" in {

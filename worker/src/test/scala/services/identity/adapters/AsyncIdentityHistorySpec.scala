@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import java.util.concurrent.atomic.AtomicBoolean
 import services.identitymodel.IdentityModelService
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{AsyncIdentityHistory, HistoryEntry, HistoryTmdbDocuments, IdentityHistory, InMemoryIdentityHistory, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
@@ -87,7 +88,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val writerOpen = new CountDownLatch(1)
     val store   = new CallerInserts(writerOpen)
     val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
-    store.down = true
+    store.down.set(true)
     (1 to 4).foreach(i => history.append(Seq(takeEntry(1).copy(at = 1000L + i))))   // the first fails, the rest queue
     writerOpen.countDown()
     history.stopWithin(10.seconds)
@@ -120,10 +121,10 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
   private final class CallerInserts(writerOpen: CountDownLatch = new CountDownLatch(0)) extends IdentityHistory {
     val written  = new InMemoryIdentityHistory
     val onCaller = new AtomicLong
-    @volatile var down = false
+    val down = new AtomicBoolean(false)
     def append(entries: Seq[HistoryEntry]): Unit =
       if (Thread.currentThread.getName == "identity-history-writer") { writerOpen.await(); written.append(entries) }
-      else { onCaller.incrementAndGet(); if (down) throw new RuntimeException("mongo down") else written.append(entries) }
+      else { onCaller.incrementAndGet(); if (down.get) throw new RuntimeException("mongo down") else written.append(entries) }
   }
   private def takeEntry(i: Int) = HistoryEntry(HistoryEntry.Take, s"N|Kino|page|Film $i", 1000L + i, None, None, "b1")
 
@@ -142,11 +143,11 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val writerOpen = new CountDownLatch(1)
     val store   = new CallerInserts(writerOpen)
     val history = new AsyncIdentityHistory(_root_.tools.ThreadPools.Unmanaged, store, _ => ())
-    store.down = true
+    store.down.set(true)
     history.append((1 to 300).map(takeEntry))
     history.append((301 to 400).map(takeEntry))
     store.onCaller.get shouldBe 1L                                   // one attempt, then queued
-    store.down = false
+    store.down.set(false)
     writerOpen.countDown()
     val deadline = System.nanoTime() + tools.SpecTimeouts.Io.toNanos
     while (!history.takesOnCaller && System.nanoTime() < deadline) Thread.onSpinWait()

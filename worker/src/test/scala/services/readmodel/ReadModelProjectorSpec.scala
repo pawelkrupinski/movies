@@ -1,5 +1,6 @@
 package services.readmodel
 
+import java.util.concurrent.atomic.AtomicBoolean
 import tools.ChangeStreamLiveness
 
 import tools.SpecClock.given
@@ -166,15 +167,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // them and skip the prune until a clean tick.
   private class IncompleteScanRepository(seed: Seq[(String, Option[Int], MovieRecord)])
     extends InMemoryMovieRepository(seed, normalizer = titleNormalizer) {
-    @volatile var failScan = false
+    val failScan = new AtomicBoolean(false)
     // Mirrors the Mongo impl on a mid-scan read failure: deliver nothing further and
     // report the scan INCOMPLETE (rows before the failure would still have reached `f`;
     // here the very first batch dies, so none do).
     override def foreachRecord(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
-      if (failScan) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecord(f)
+      if (failScan.get) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecord(f)
     // The prune's slots-only scan, failing alike.
     override def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using services.evidence.LatestTitleYear): tools.ScanOutcome =
-      if (failScan) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecordWithSlots(f)
+      if (failScan.get) tools.ScanOutcome.of(whole = false, "the scan fails on purpose") else super.foreachRecordWithSlots(f)
   }
 
   "reconcile" should "NOT prune live read-model rows when the source scan failed mid-way (incomplete)" in {
@@ -187,7 +188,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     rm.findAllMovies().map(_._id) should contain(fid)
     val deletesBefore = rm.movieDeletes.size
 
-    repository.failScan = true                             // next scan dies mid-way (incomplete)
+    repository.failScan.set(true)                             // next scan dies mid-way (incomplete)
     // …and says so: a harness seeding a read model it then asserts on must know to reconcile again.
     sweeper.reconcile() shouldBe false
 
@@ -204,10 +205,10 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val ticks      = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("read-model-prune", scala.concurrent.duration.FiniteDuration(30, "minutes"),
       play.api.Logger(getClass), ticks)(sweeper.pruneOrphans())
-    repository.failScan = true
+    repository.failScan.set(true)
     tick()
     ticks.completedRuns shouldBe empty   // the prune skipped: logged, and not a completed run
-    repository.failScan = false
+    repository.failScan.set(false)
     tick()
     ticks.completedRuns should have size 1
   }
@@ -1669,19 +1670,19 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "a card retired while a screenings delete throws" should "be written again when its row comes back" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     class FailingScreeningDeletes extends InMemoryReadModelRepository {
-      @volatile var failing = false
+      val failing = new AtomicBoolean(false)
       override def deleteScreening(id: String): Unit =
-        if (failing) throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
+        if (failing.get) throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
     }
     val flaky = new FailingScreeningDeletes
     val projector = ReadModelProjector(repository, flaky, flaky, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val row = repository.findAll().head
     projector.onMovieUpsert(row)
-    flaky.failing = true
+    flaky.failing.set(true)
     intercept[RuntimeException](projector.onMovieDelete(row.id))
     flaky.findAllMovieIds() shouldBe empty                    // the card itself went
-    flaky.failing = false
+    flaky.failing.set(false)
 
     projector.onMovieUpsert(row)                              // the same row, unchanged
     flaky.findAllMovieIds() shouldBe Seq(fid)

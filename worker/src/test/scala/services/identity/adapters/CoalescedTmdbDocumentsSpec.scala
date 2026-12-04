@@ -47,7 +47,8 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
    *  until every one of them has made its call: at most [[CoalescedTmdbDocuments.InFlight]] batches
    *  are then in flight and the rest queued behind them, however late the callers woke. */
   private def together[A](backend: HeldDocuments, docs: CoalescedTmdbDocuments, n: Int)(call: Int => A): Seq[Try[A]] = {
-    val pool    = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory())
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val pool    = Executors.newVirtualThreadPerTaskExecutor()
     val futures = (0 until n).map(i => pool.submit((() => Try(call(i))): Callable[Try[A]]))
     try {
       tools.Eventually.eventually(docs.calling shouldBe n, timeoutMs = SpecTimeouts.Io.toMillis, pollMs = 5)
@@ -113,7 +114,7 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
       if (batch == Seq("first")) { running.countDown(); first.await(); batch.map(scala.util.Success(_)) }
       else throw new InterruptedException("shutting down")
     })
-    val pool = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory())
+    val pool = Executors.newVirtualThreadPerTaskExecutor()
     try {
       pool.submit((() => coalescer("first")): Callable[String])
       running.await()

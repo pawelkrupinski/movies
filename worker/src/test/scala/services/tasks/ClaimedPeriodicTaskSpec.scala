@@ -1,5 +1,7 @@
 package services.tasks
 
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.schedule.InMemoryScheduledRunStore
@@ -35,10 +37,10 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val runs      = new AtomicInteger
     val clock     = new MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val scheduler = new ManualScheduler(clock)
-    @volatile var broken = false
+    val broken = new AtomicBoolean(false)
     // Unreadable once, right after the first run: the read that picks the next run's delay.
-    def interval: FiniteDuration = if (broken) { broken = false; throw new IllegalStateException("config unreadable") } else 20.millis
-    val task = new ClaimedPeriodicTask("unread-interval", () => { if (runs.incrementAndGet() == 1) broken = true; TickRun.Completed },
+    def interval: FiniteDuration = if (broken.get) { broken.set(false); throw new IllegalStateException("config unreadable") } else 20.millis
+    val task = new ClaimedPeriodicTask("unread-interval", () => { if (runs.incrementAndGet() == 1) broken.set(true); TickRun.Completed },
       interval, 20.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
     val logged = LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
       task.start()
@@ -55,16 +57,16 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val clock     = new MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val scheduler = new ManualScheduler(clock)
     val reads     = new AtomicInteger
-    @volatile var broken = false
+    val broken = new AtomicBoolean(false)
     // Readable again after 100 broken reads, so a spinning schedule ends and the count shows it.
     def interval: FiniteDuration =
-      if (!broken) 1.hour
+      if (!broken.get) 1.hour
       else if (reads.incrementAndGet() >= 100) 1.hour
       else throw new IllegalStateException("config unreadable")
     val task = new ClaimedPeriodicTask("zero-initial-delay", () => TickRun.Completed, interval, 0.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
     LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
       task.start()
-      broken = true
+      broken.set(true)
       scheduler.advance(Duration.ofMillis(tools.PeriodicLoop.MinimumFallbackDelay.toMillis - 1))
       task.stop()
     }
@@ -103,13 +105,13 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val clock     = new MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val scheduler = new ManualScheduler(clock)
     val ticks     = new RecordingTickRecorder
-    @volatile var outcome: TickRun = TickRun.Incomplete
-    val task = new ClaimedPeriodicTask("incomplete-job", () => outcome, 20.millis, 5.millis, new InMemoryScheduledRunStore, clock,
+    val outcome = new AtomicReference[TickRun](TickRun.Incomplete)
+    val task = new ClaimedPeriodicTask("incomplete-job", () => outcome.get, 20.millis, 5.millis, new InMemoryScheduledRunStore, clock,
       ticks, tools.SpecThreadPools.scheduling(scheduler))
     task.start()
     scheduler.advance(Duration.ofMillis(5))
     ticks.completedRuns shouldBe empty
-    outcome = TickRun.Completed
+    outcome.set(TickRun.Completed)
     scheduler.advance(Duration.ofMillis(20))
     task.stop()
     ticks.completedRuns.map(_._1) shouldBe Seq("incomplete-job")

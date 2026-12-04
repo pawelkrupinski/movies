@@ -47,8 +47,8 @@ object IdentityLookupSweep {
   def over(w: ArchiveReplayWiring, onLookup: String => Unit = _ => (), threads: Int = 1): Summary = {
     val normalizer = w.movieCache.normalizer
     val lookups    = new TmdbIdentityLookups(w.tmdbClient, new services.enrichment.ImdbClient(w.identityLookupFetch), w.detailEnrichers)
-    val pool = Option.when(threads > 1)(java.util.concurrent.Executors.newFixedThreadPool(threads,
-      Thread.ofPlatform().daemon().name(s"identity-sweep-${w.country.code}-", 0).factory()))
+    val pool = Option.when(threads > 1)(DaemonExecutors.boundedPool(
+      s"identity-sweep-${w.country.code}", threads, queueCapacity = Int.MaxValue, WhenFull.WaitForRoom))
     try run(ModelRead.corpus(w.archivedListings, normalizer), lookups, normalizer, onLookup, pool = pool)
     finally pool.foreach(_.shutdownNow())
   }

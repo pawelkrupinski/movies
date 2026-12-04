@@ -3,7 +3,7 @@ package tools
 import tools.concurrent.SerialRunner
 
 import java.nio.file.{Files, Path, StandardCopyOption}
-import java.util.concurrent.{ConcurrentLinkedQueue, Executors, TimeUnit}
+import java.util.concurrent.{ConcurrentLinkedQueue, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.jdk.CollectionConverters._
 import services.metrics.worker.WorkerHttpMetrics
@@ -35,11 +35,7 @@ object CiHttpCalls {
   def track(metrics: WorkerHttpMetrics): Unit = {
     tracked.add(metrics)
     if (inCi && flushing.compareAndSet(false, true)) {
-      val flusher = Executors.newSingleThreadScheduledExecutor { (r: Runnable) =>
-        val thread = new Thread(r, "ci-http-calls-flush")
-        thread.setDaemon(true)
-        thread
-      }
+      val flusher = DaemonExecutors.scheduler("ci-http-calls-flush")
       flusher.scheduleWithFixedDelay(() => { val _ = scala.util.Try(write()) }, 1, 1, TimeUnit.MINUTES)
     }
   }

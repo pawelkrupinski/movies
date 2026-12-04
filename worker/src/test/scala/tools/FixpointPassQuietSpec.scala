@@ -29,9 +29,7 @@ class FixpointPassQuietSpec extends AnyFlatSpec with Matchers {
   it should "not settle while a cursor keeps delivering" in {
     val liveness   = pinnedLiveness()
     val delivering = new AtomicBoolean(true)
-    val cursor     = new Thread(() => while (delivering.get()) { liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
-    cursor.setDaemon(true)
-    cursor.start()
+    DedicatedThreads.execute(() => while (delivering.get()) { liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
     try {
       the[IllegalStateException] thrownBy
         FixpointPass.awaitQuiet(liveness, () => 0, () => (), quiet = 300.millis, within = 1.second) should

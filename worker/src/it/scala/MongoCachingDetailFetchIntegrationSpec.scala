@@ -1,5 +1,6 @@
 package integration
 
+import java.util.concurrent.atomic.AtomicInteger
 import tools.{GetOnlyHttpFetch, SpecTimeouts}
 
 import org.mongodb.scala.{ObservableFuture, SingleObservableFuture}
@@ -31,8 +32,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private class CountingFetch extends GetOnlyHttpFetch {
-    @volatile var gets = 0
-    override def get(url: String): String = { gets += 1; s"<html>$url</html>" }
+    val gets = new AtomicInteger(0)
+    override def get(url: String): String = { gets.addAndGet(1); s"<html>$url</html>" }
   }
 
   /** Wait until the fire-and-forget store has landed in Mongo (the doc is keyed
@@ -76,7 +77,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   "A permanently-missing detail page" should "be fetched once fleet-wide, not once per server" in {
     val url   = s"https://chain/film/gone-${System.nanoTime()}"
     val under = new CountingFetch {
-      override def get(u: String): String = { gets += 1; throw new tools.HttpStatusException(404, "GET", u, None) }
+      override def get(u: String): String = { gets.addAndGet(1); throw new tools.HttpStatusException(404, "GET", u, None) }
     }
     val serverA = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
     val serverB = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
@@ -91,7 +92,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "keep its status, so callers still see a 404 rather than a generic failure" in {
     val url   = s"https://chain/film/gone-status-${System.nanoTime()}"
     val under = new CountingFetch {
-      override def get(u: String): String = { gets += 1; throw new tools.HttpStatusException(410, "GET", u, None) }
+      override def get(u: String): String = { gets.addAndGet(1); throw new tools.HttpStatusException(410, "GET", u, None) }
     }
     val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
@@ -162,7 +163,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   "A cached detail page" should "be stored compressed, a recorded Flicks film page well under its raw size" in {
     val page  = clients.tools.FixtureFile.read("test/resources/fixtures/flicks/www.flicks.us/movie/pans-labyrinth.html")
     val url   = s"https://www.flicks.us/movie/pans-labyrinth/${System.nanoTime()}"
-    val fetch = new MongoCachingDetailFetch(new CountingFetch { override def get(u: String): String = { gets += 1; page } },
+    val fetch = new MongoCachingDetailFetch(new CountingFetch { override def get(u: String): String = { gets.addAndGet(1); page } },
       Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned)
     fetch.get(url) shouldBe page
     val stored = storedDocument(s"${Chain.name}|$url")
@@ -173,7 +174,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "be served back byte-for-byte identical to the page fetched, multi-byte text included" in {
     val page   = clients.tools.FixtureFile.read("test/resources/fixtures/flicks/www.flicks.us/movie/pans-labyrinth.html") + " Zażółć gęślą jaźń 🎬"
     val url    = s"https://www.flicks.us/movie/roundtrip/${System.nanoTime()}"
-    val writer = new CountingFetch { override def get(u: String): String = { gets += 1; page } }
+    val writer = new CountingFetch { override def get(u: String): String = { gets.addAndGet(1); page } }
     val reader = new CountingFetch
     new MongoCachingDetailFetch(writer, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url)
     awaitStored(url)
@@ -196,7 +197,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "serve what a pre-compression writer stored last over the gzipped body it left beside it" in {
     val url = s"https://chain/film/rollback-${System.nanoTime()}"
     val id  = s"${Chain.name}|$url"
-    new MongoCachingDetailFetch(new CountingFetch { override def get(u: String): String = { gets += 1; "<html>old</html>" } },
+    new MongoCachingDetailFetch(new CountingFetch { override def get(u: String): String = { gets.addAndGet(1); "<html>old</html>" } },
       Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url)
     storedDocument(id).get("bodyGzip") should not be empty
     // The pre-compression store, exactly: `$set body`, `$unset goneStatus`.
@@ -216,7 +217,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "NOT be remembered when the failure is transient, so a 5xx still retries" in {
     val url   = s"https://chain/film/flaky-${System.nanoTime()}"
     val under = new CountingFetch {
-      override def get(u: String): String = { gets += 1; throw new tools.HttpStatusException(503, "GET", u, None) }
+      override def get(u: String): String = { gets.addAndGet(1); throw new tools.HttpStatusException(503, "GET", u, None) }
     }
     val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
     a [tools.HttpStatusException] should be thrownBy server.get(url)

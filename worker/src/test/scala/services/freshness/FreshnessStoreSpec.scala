@@ -126,7 +126,8 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     val restStarted   = new CountDownLatch(1)
     val restMayFinish = new CountDownLatch(1)
     val order = new tools.Collected[String]
-    val t = new Thread(() => MongoFreshnessStore.hydrateInPhases(
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val t = Thread.ofPlatform().unstarted(() => MongoFreshnessStore.hydrateInPhases(
       loadScrape  = () => { order += "scrape"; true },
       scrapeReady = ready,
       loadRest    = () => { restStarted.countDown(); restMayFinish.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); order += "rest"; () },

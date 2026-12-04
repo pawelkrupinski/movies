@@ -1,5 +1,6 @@
 package services.identity
 
+import java.util.concurrent.atomic.AtomicReference
 import tools.SpecPool
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -54,12 +55,12 @@ abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Ma
   private val slices = SliceParts.of(part, sliceDirs)
 
   // the landing check's candidates directory ([[CandidatesKey]]), read off each test's config map
-  @volatile private var candidates: Option[Path] = None
+  private val candidates = new AtomicReference[Option[Path]](None)
   // and the walk's row cache ([[CacheKey]])
-  @volatile private var cache: Option[Path] = None
+  private val cache = new AtomicReference[Option[Path]](None)
   override def withFixture(test: NoArgTest): org.scalatest.Outcome = {
-    candidates = test.configMap.getOptional[String](CandidatesKey).map(Path.of(_))
-    cache = test.configMap.getOptional[String](CacheKey).filter(_.nonEmpty).map(Path.of(_))
+    candidates.set(test.configMap.getOptional[String](CandidatesKey).map(Path.of(_)))
+    cache.set(test.configMap.getOptional[String](CacheKey).filter(_.nonEmpty).map(Path.of(_)))
     super.withFixture(test)
   }
   private val known  = Known.read(KnownFile)
@@ -77,7 +78,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Ma
   private lazy val found: Map[Path, Try[Walked]] = {
     val inScope = SliceParts.inScope(slices, countriesInScope).toSet
     val dirs    = slices.filter(dir => inScope(dir) || flippingHere.contains(dir))
-    val walking = cache.fold((dir: Path) => walked(dir))(at => (dir: Path) => Cached.walk(at, dir))
+    val walking = cache.get.fold((dir: Path) => walked(dir))(at => (dir: Path) => Cached.walk(at, dir))
     SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
       dirs.zip(scripts.ParallelTasks.all(dirs)(dir => Try(walking(dir)))(using
         ec)).toMap
@@ -111,11 +112,11 @@ abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Ma
       val name  = relative(dir)
       val fresh = rows.filterNot(row => known.exists(_.covers(name, row)))
       val fixed = known.filter(k => k.slice == name && !rows.exists(k.covers(name, _)))
-      candidates.filter(_ => fresh.nonEmpty || fixed.nonEmpty).foreach { dir =>
+      candidates.get.filter(_ => fresh.nonEmpty || fixed.nonEmpty).foreach { dir =>
         val file = Candidate.write(dir, name, rows, known.filter(_.slice == name))
         info(s"${fresh.size} new and ${fixed.size} cured row(s) against the known list: judged against the change's base (${file.getFileName})")
       }
-      if (candidates.isEmpty) {
+      if (candidates.get.isEmpty) {
         withClue("new A -> B -> A takes along an arrival chain (add a population row to identity-flip-backlog.tsv only with the owner's OK): ")(
           fresh.map(_.line) shouldBe empty)
         withClue("known rows whose listing no longer flips -- remove them from identity-flip-backlog.tsv: ")(

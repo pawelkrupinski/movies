@@ -1,5 +1,6 @@
 package services.metrics.worker
 
+import java.util.concurrent.atomic.AtomicReference
 import tools.SpecTimeouts
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -14,12 +15,12 @@ class SampledCensusSpec extends AnyFlatSpec with Matchers {
   private final class Blocking(delay: FiniteDuration) extends SampledCensus {
     val release = new CountDownLatch(1)
     val sampled = new CountDownLatch(1)
-    @volatile var sampledOn: String = ""
+    val sampledOn = new AtomicReference[String]("")
     protected def censusName: String = "blocking-census"
     protected def threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged
     protected def sampleInterval: FiniteDuration = 1.hour
     override protected def firstSampleDelay: FiniteDuration = delay
-    def sample(): Unit = { sampledOn = Thread.currentThread().getName; release.await(); sampled.countDown() }
+    def sample(): Unit = { sampledOn.set(Thread.currentThread().getName); release.await(); sampled.countDown() }
   }
 
   "a census" should "start without taking a reading on the caller's thread" in {

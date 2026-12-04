@@ -223,7 +223,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
   it should "put only one live call on the wire when several passes miss at once" in {
     val calls   = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache   = new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)
-    lazy val threads: Seq[Thread] = (1 to 4).map(_ => new Thread(() => {
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    lazy val threads: Seq[Thread] = (1 to 4).map(_ => Thread.ofPlatform().unstarted(() => {
       new CachingEnrichmentFetch(cache, slowDelegate).get("https://example.test/contended")
       ()
     }))

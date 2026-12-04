@@ -85,11 +85,11 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     reduce.taskType shouldBe TaskType.ScrapeChunkReduce
 
     // …then blind the reduce's reads: it must fail, not publish "nothing" and clean up.
-    store.failingReads = true
+    store.failingReads.set(true)
     scala.util.Try(h.reduceH.handle(reduce)).toOption should not contain Done
     h.published shouldBe empty
 
-    store.failingReads = false
+    store.failingReads.set(false)
     h.store.activeRun(cinemaName) should not be empty // the chunks are still there to retry
     h.reduceH.handle(reduce) shouldBe Done
     h.published.map(_.map(_.movie.title)) shouldBe Seq(Seq("Dune"))

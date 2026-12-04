@@ -1,5 +1,6 @@
 package services.identity
 
+import java.util.concurrent.atomic.AtomicLong
 import tools.SpecTimeouts
 
 import org.mongodb.scala.bson.collection.immutable.Document
@@ -74,15 +75,15 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       val c     = db.getCollection[Document](MongoIdentityTraceStore.Collection)
       // how many traces were already stored when the 1001st was built — built lazily, as a restore's hand-over is
-      @volatile var storedWhenBuilt = -1L
+      val storedWhenBuilt = new AtomicLong(-1L)
       val traces = (0 until 2500).map(n => FamilyTraces(s"f$n", () => {
-        if (n == MongoIdentityTraceStore.WriteBatch) storedWhenBuilt = Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io)
+        if (n == MongoIdentityTraceStore.WriteBatch) storedWhenBuilt.set(Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io))
         Seq(trace(n, s"f$n", Seq("accept:sole-result")))
       }))
       store.replace(Set.empty, traces)
       store.flush()
       Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io) shouldBe 2500L
-      storedWhenBuilt shouldBe MongoIdentityTraceStore.WriteBatch.toLong
+      storedWhenBuilt.get shouldBe MongoIdentityTraceStore.WriteBatch.toLong
     } finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
   }
 

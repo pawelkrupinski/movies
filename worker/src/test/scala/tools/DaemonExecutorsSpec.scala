@@ -31,7 +31,8 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     try {
       pool.execute(() => { release.await(); order.add(0); () })
       pool.execute(() => { order.add(1); () })
-      val third = new Thread(() => pool.execute(() => { order.add(2); () }))
+      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+      val third = Thread.ofPlatform().unstarted(() => pool.execute(() => { order.add(2); () }))
       third.start()
       // The third submit waits for room rather than running on its thread.
       third.join(SpecTimeouts.quiet(200.millis).toMillis)
@@ -72,7 +73,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.shutdown()
     val tasks = java.util.List.of[java.util.concurrent.Callable[Int]](() => 1, () => 2)
     val done  = new CountDownLatch(1)
-    val caller = new Thread(() => { pool.invokeAll(tasks); done.countDown() })
+    val caller = Thread.ofPlatform().unstarted(() => { pool.invokeAll(tasks); done.countDown() })
     caller.setDaemon(true)
     caller.start()
     try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
@@ -109,7 +110,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.execute(() => try release.await() catch { case _: InterruptedException => () })
     pool.execute(() => ())                                       // fills the queue
     val submitted = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.Future[Int]]()
-    val producer  = new Thread(() => submitted.set(pool.submit(() => 1)))
+    val producer  = Thread.ofPlatform().unstarted(() => submitted.set(pool.submit(() => 1)))
     producer.setDaemon(true)
     producer.start()
     Eventually.eventually(producer.getState shouldBe Thread.State.WAITING, pollMs = 5)

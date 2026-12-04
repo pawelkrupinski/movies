@@ -22,9 +22,7 @@ object KeptJvm {
     // Since the last request ended; None while one is being served.
     val idleSince = new java.util.concurrent.atomic.AtomicReference(Option(Stopwatch.start()))
     val idle = idleMinutes * 60000L
-    val watchdog = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task =>
-      val thread = new Thread(task, s"$label-idle"); thread.setDaemon(true); thread
-    }
+    val watchdog = DaemonExecutors.scheduler(s"$label-idle")
     watchdog.scheduleAtFixedRate(() => if (idleSince.get.exists(_.millis > idle)) { Files.deleteIfExists(socket); server.close() },
       5, 5, java.util.concurrent.TimeUnit.SECONDS)
     System.err.println(s"[$label] serving on $socket, stopping after $idleMinutes idle minute(s)")

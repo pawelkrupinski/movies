@@ -7,16 +7,17 @@ import org.scalatest.matchers.should.Matchers
 import tools.Stopwatch
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.duration.*
 
 class BootStepsSpec extends AnyFlatSpec with Matchers {
 
   /** A clock the spec advances by hand. */
-  private final class Ticks { @volatile var now = 0L; def advance(by: FiniteDuration): Unit = now += by.toNanos }
+  private final class Ticks { val now = new AtomicLong(); def advance(by: FiniteDuration): Unit = { now.addAndGet(by.toNanos); () } }
 
   "a boot" should "time each step and name the slowest first in its summary" in {
     val ticks = new Ticks
-    val boot  = new BootSteps("us", new Stopwatch(() => ticks.now))
+    val boot  = new BootSteps("us", new Stopwatch(() => ticks.now.get))
     boot.step("mongo")(ticks.advance(1.second))
     boot.step("movie cache hydrate")(ticks.advance(24.seconds))
     boot.step("task worker")(ticks.advance(500.millis))

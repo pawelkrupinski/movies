@@ -1,5 +1,6 @@
 package services.metrics.worker
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,14 +32,14 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep serving the last good snapshot when a refresh fails" in {
-    @volatile var fail = false
+    val fail = new AtomicBoolean(false)
     val cache = new MetricsSnapshotCache(render = () =>
-      if (fail) throw new RuntimeException("mongo timeout") else "good", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
+      if (fail.get) throw new RuntimeException("mongo timeout") else "good", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh()
     new String(cache.current(), "UTF-8") shouldBe "good"
 
-    fail = true
+    fail.set(true)
     noException should be thrownBy cache.refresh() // a transient blip must not propagate
     new String(cache.current(), "UTF-8") shouldBe "good" // last good, not empty (no gap)
   }
@@ -54,7 +55,8 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     cache.refresh() // first render → "first"
     new String(cache.current(), "UTF-8") shouldBe "first"
 
-    val slow = new Thread(() => cache.refresh()) // second render blocks inside render()
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val slow = Thread.ofPlatform().unstarted(() => cache.refresh()) // second render blocks inside render()
     slow.start()
     inRender.await() // the refresh is now parked inside render()
 

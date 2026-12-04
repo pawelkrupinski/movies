@@ -1,6 +1,6 @@
 package clients.tools
 
-import tools.ScratchDirectories
+import tools.{DedicatedThreads, ScratchDirectories, SpecTimeouts}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import settings.FixtureRoot
@@ -52,13 +52,12 @@ class RecordingHttpFetchSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val reads  = new AtomicInteger
     val done   = new AtomicBoolean(false)
     // A read that throws (the file momentarily absent) is as torn as a short one.
-    val reader = new Thread(() => while (!done.get()) {
+    val reader = DedicatedThreads.future(while (!done.get()) {
       val _ = reads.incrementAndGet()
       if (!scala.util.Try(replay.getBytes(url).length).toOption.contains(body.length)) { val _ = torn.incrementAndGet() }
     })
-    reader.start()
     try (1 to 30).foreach(_ => recording.getBytes(url))
-    finally { done.set(true); reader.join() }
+    finally { done.set(true); scala.concurrent.Await.ready(reader, SpecTimeouts.Io) }
 
     reads.get() should be > 0
     torn.get() shouldBe 0

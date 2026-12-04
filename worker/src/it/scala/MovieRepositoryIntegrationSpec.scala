@@ -474,7 +474,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       case _        => ()
     }, _ => ())
     handle1 should not be empty
-    var writer: Thread = null
+    var writer: java.util.concurrent.ExecutorService = null
     try {
       // Established by DELIVERY. This spec's whole subject is a cursor that stops
       // delivering, so a nap that guessed the open window made a slow runner
@@ -508,18 +508,17 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // catch the cursor whenever it finishes working through invalidate → clear → reopen.
       // The moving field is arbitrary; that it moves is the point.
       val tick = new java.util.concurrent.atomic.AtomicInteger(0)
-      writer = new Thread(() => try while (!Thread.currentThread().isInterrupted) {
+      writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+      writer.execute(() => try while (!Thread.currentThread().isInterrupted) {
         repo2.upsert("__integration-test-dropped-D__", Some(1911),
           MovieRecord(imdbId = Some("tt0000025"), imdbRating = Some(tick.incrementAndGet() / 10.0)))
         Thread.sleep(2000)
       } catch { case _: InterruptedException => () }) // the finally-interrupt is how this thread ends
-      writer.setDaemon(true)
       try {
-        writer.start()
         gotD.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       } finally { handle2.foreach(_.close()); repo2.close() }
     } finally {
-      Option(writer).foreach(_.interrupt())
+      Option(writer).foreach(_.shutdownNow())
       // The whole database goes, which is every sentinel and the resume token with
       // it — nothing in here is shared with another spec any more.
       try Await.ready(db.drop().toFuture(), SpecTimeouts.Io) finally client.close()

@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import java.util.concurrent.atomic.AtomicBoolean
 import services.lookupfill.{NormalizingHttpFetch, TmdbChangesSweep, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import clients.tools.FixtureFile
@@ -173,14 +174,14 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
   // TMDB overloaded or unreachable paused the minute's work with an info line, and the tick still completed: a sweep
   // TMDB refused for hours never went stale.
   it should "not complete a minute TMDB paused" in {
-    @volatile var down = true
+    val down = new AtomicBoolean(true)
     val recorded = new Recorded
     val w = new World(new Tmdb {
       def answer(path: String, url: String): String =
-        if (down) throw new tools.HttpStatusException(503, "GET", url, None) else recorded.answer(path, url)
+        if (down.get) throw new tools.HttpStatusException(503, "GET", url, None) else recorded.answer(path, url)
     })
     w.current.tick().run shouldBe tools.TickRun.Incomplete
-    down = false
+    down.set(false)
     w.current.tick().run shouldBe tools.TickRun.Completed
   }
 }

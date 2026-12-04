@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{CachedTmdbDocuments, CoalescedTmdbDocuments, IdentityTmdbLayer, InMemoryTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
 import org.bson.{BsonDocument, BsonInt32}
@@ -27,13 +28,13 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   private final class CountingDocuments extends TmdbDocuments with TmdbDocumentRetention {
     val held  = new InMemoryTmdbDocuments
     val asked = new ConcurrentLinkedQueue[String]()
-    @volatile var beforeAnswer: () => Unit = () => ()
+    val beforeAnswer = new AtomicReference[() => Unit](() => ())
     def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = held.get(kind, ids)
     override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
-      ids.foreach(asked.add); val got = held.answers(kind, ids); beforeAnswer(); got
+      ids.foreach(asked.add); val got = held.answers(kind, ids); beforeAnswer.get.apply(); got
     }
-    @volatile var beforePut: () => Unit = () => ()
-    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { beforePut(); held.put(kind, docs) }
+    val beforePut = new AtomicReference[() => Unit](() => ())
+    def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = { beforePut.get.apply(); held.put(kind, docs) }
     def fetchedBefore(kind: TmdbKind, cutoff: Long): Seq[(String, Long)] = held.fetchedBefore(kind, cutoff)
     def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]): Int = held.deleteIfStill(kind, stamped)
     def drain(): Seq[String] = { val all = asked.asScala.toSeq; asked.clear(); all }
@@ -149,10 +150,10 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.cached.put(TmdbKind.Film, Seq("7" -> new BsonDocument("hit", new BsonDocument("n", BsonInt32(1)))))
     // The read has its old value in hand when the write lands: the write must win the next read.
-    w.backend.beforeAnswer = () => {
-      w.backend.beforeAnswer = () => ()
+    w.backend.beforeAnswer.set(() => {
+      w.backend.beforeAnswer.set(() => ())
       w.cached.put(TmdbKind.Film, Seq("7" -> new BsonDocument("hit", new BsonDocument("n", BsonInt32(2)))))
-    }
+    })
     w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 1
     w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 2
   }
@@ -164,11 +165,12 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val inFlight = new java.util.concurrent.CountDownLatch(1)
     val readOld  = new java.util.concurrent.CountDownLatch(1)
     val landed   = new java.util.concurrent.CountDownLatch(1)
-    w.backend.beforePut = () => { inFlight.countDown(); readOld.await() }
-    val writer = new Thread(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
+    w.backend.beforePut.set(() => { inFlight.countDown(); readOld.await() })
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val writer = Thread.ofPlatform().unstarted(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
     writer.start()
     inFlight.await()
-    w.backend.beforeAnswer = () => { w.backend.beforeAnswer = () => (); readOld.countDown(); landed.await() }
+    w.backend.beforeAnswer.set(() => { w.backend.beforeAnswer.set(() => ()); readOld.countDown(); landed.await() })
     w.cached.answers(TmdbKind.Film, Seq("7"))("7") shouldBe n(1)          // read before the write landed…
     writer.join()
     w.cached.answers(TmdbKind.Film, Seq("7"))("7") shouldBe n(2)          // …and not kept past it

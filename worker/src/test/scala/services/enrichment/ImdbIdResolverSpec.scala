@@ -1,5 +1,6 @@
 package services.enrichment
 
+import java.util.concurrent.atomic.AtomicBoolean
 import clients.tools.{FailingHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import tools.SpecClock.given
 
@@ -157,13 +158,13 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-10-04T10:00:00Z"))
     val scheduler = new tools.ManualScheduler(clock)
     val asked     = new java.util.concurrent.atomic.AtomicInteger()
-    @volatile var down = true
+    val down = new AtomicBoolean(true)
     val row   = MovieRecord(tmdbId = Some(1024), data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer),
       normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet()
-      if (down) throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
+      if (down.get) throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
       FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json")
     }, retries = scheduler, random = () => 0.0, stopwatch = _root_.tools.SpecStopwatch.Frozen, executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     val bus = new InProcessEventBus()
@@ -181,7 +182,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     retried should (be > 0 and be <= 6 * 2) // each attempt asks the suggestion endpoint for the title's forms
     cache.get(key).flatMap(_.imdbId) shouldBe None
 
-    down = false
+    down.set(false)
     scheduler.advance(java.time.Duration.ofHours(1)); resolver.drain()
     cache.get(key).flatMap(_.imdbId) shouldBe Some("tt17490712")
   }

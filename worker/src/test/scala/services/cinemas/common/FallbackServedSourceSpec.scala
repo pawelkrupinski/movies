@@ -1,5 +1,6 @@
 package services.cinemas.common
 
+import java.util.concurrent.atomic.AtomicReference
 import models.{Cinema, CinemaMovie, Movie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -65,10 +66,10 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
   }
 
   private final class Switchable(key: String) extends CinemaScraper {
-    @volatile var listing: () => Seq[CinemaMovie] = () => Nil
+    val listing = new AtomicReference[() => Seq[CinemaMovie]](() => Nil)
     val cinema: Cinema                     = Multikino
     def scrapeHosts: Set[String]           = Set.empty
-    def fetch(): Seq[CinemaMovie]          = listing()
+    def fetch(): Seq[CinemaMovie]          = listing.get.apply()
     override def sourceKey: Option[String] = Some(key)
   }
 
@@ -85,17 +86,17 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
     def stored(title: String): Int = intake.listingOf(Multikino).find(_.movie.title == title).map(_.showtimes.size).getOrElse(0)
     val board = (1 to 10).map(i => s"Film $i")
 
-    primary.listing = () => films(board*)(8)
+    primary.listing.set(() => films(board*)(8))
     runner.run(scraper)
     stored("Film 5") shouldBe 8
 
-    primary.listing = () => throw new RuntimeException("primary down")
+    primary.listing.set(() => throw new RuntimeException("primary down"))
     runner.run(scraper)
     stored("Fallback Only") shouldBe 2   // the fallback's listing lands…
     stored("Film 5") shouldBe 8          // …without pruning what only the primary lists
     ledger.get(Multikino).flatMap(_.sourceKey) shouldBe Some(Primary) // and is no new baseline
 
-    primary.listing = () => films(board*)(8)
+    primary.listing.set(() => films(board*)(8))
     runner.run(scraper)
     stored("Film 1") shouldBe 8
     stored("Film 5") shouldBe 8

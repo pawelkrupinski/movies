@@ -29,7 +29,8 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
    *  `body` giving up, not by the holder letting go in time. */
   private def whileShrinking(gate: tools.PosterDecodeGate)(body: => Unit): Unit = {
     val holding = new CountDownLatch(1); val release = new CountDownLatch(1)
-    val holder  = new Thread(() => gate.withPermit { holding.countDown(); release.await() })
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val holder  = Thread.ofPlatform().unstarted(() => gate.withPermit { holding.countDown(); release.await() })
     holder.start()
     try {
       holding.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -43,7 +44,7 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
   private def shrinking(shrinker: VipsPosterShrinker): Future[Either[String, (Int, Int)]] = {
     val poster = Files.write(tempFile("poster-", ".jpg"), posterJpeg)
     val result = Promise[Either[String, (Int, Int)]]()
-    new Thread(() => { result.complete(Try(shrinker.coverSlot(poster).map(i => (i.getWidth, i.getHeight)))); () }).start()
+    Thread.ofPlatform().unstarted(() => { result.complete(Try(shrinker.coverSlot(poster).map(i => (i.getWidth, i.getHeight)))); () }).start()
     result.future
   }
 

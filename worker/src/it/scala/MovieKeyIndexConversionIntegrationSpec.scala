@@ -1,7 +1,7 @@
 package services.movies
 
 import modules.moviestore.{MongoMovies, MovieStoreSources}
-import tools.{ConcurrentInstances, LogCapture, SpecTimeouts}
+import tools.{ConcurrentInstances, DedicatedThreads, LogCapture, SpecTimeouts}
 
 import ch.qos.logback.classic.Level
 import org.mongodb.scala.bson.collection.immutable.{Document => ImmutableDocument}
@@ -49,12 +49,11 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
   private def boot(instance: ConcurrentInstances.Instance, observer: MongoDatabase, alongside: () => Unit = () => ()): (Seq[String], Seq[ch.qos.logback.classic.spi.ILoggingEvent]) = {
     val gaps    = new ConcurrentLinkedQueue[String]()
     val running = new AtomicBoolean(true)
-    val poller  = new Thread(() => while (running.get) {
+    val poller  = DedicatedThreads.future(while (running.get) {
       val names = Await.result(observer.getCollection[Document](MovieRepository.Collection).listIndexes().toFuture(), SpecTimeouts.Io)
         .flatMap(_.get("name").map(_.asString().getValue))
       if (!names.contains("key_1")) gaps.add(names.mkString(","))
-    }, "key-index-poller")
-    poller.start()
+    })
     val events = try LogCapture.capture("tools.MongoIndex", Some(Level.INFO)) {
       alongside()
       val repository = MongoMovies.repository(
@@ -64,7 +63,7 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
           normalizer = titleNormalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       try repository.enabled shouldBe true finally repository.close()
-    } finally { running.set(false); poller.join(SpecTimeouts.Io.toMillis) }
+    } finally { running.set(false); Await.ready(poller, SpecTimeouts.Io) }
     (gaps.asScala.toSeq, events.filter(_.getFormattedMessage.contains(s" on ${instance.database.name}.")))
   }
 

@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.{Canceled, Outcome, TestSuite}
 
 /**
@@ -16,10 +17,9 @@ import org.scalatest.{Canceled, Outcome, TestSuite}
  */
 trait CountryScope extends TestSuite {
 
-  @volatile private var scope: Option[Set[String]] = None
-
+  private val scope = new AtomicReference[Option[Set[String]]](None)
   abstract override def withFixture(test: NoArgTest): Outcome = {
-    scope = test.configMap.getOptional[String](CountryScope.Key).map(CountryScope.parse)
+    scope.set(test.configMap.getOptional[String](CountryScope.Key).map(CountryScope.parse))
     val countries = countriesOf(test.name)
     if (countries.isEmpty || countries.exists(countriesInScope)) super.withFixture(test) else Canceled(outOfScope)
   }
@@ -29,9 +29,9 @@ trait CountryScope extends TestSuite {
   protected def countriesOf(testName: String): Seq[String] = Nil
 
   /** The countries this test checks: the config map's, else every one. */
-  def countriesInScope: Set[String] = scope.getOrElse(CountryScope.All)
+  def countriesInScope: Set[String] = scope.get.getOrElse(CountryScope.All)
 
-  /** Cancels the test unless one of `countries` is in scope. */
+  /** Cancels the test unless one of `countries` is in scope.get. */
   def assumeInScope(countries: String*): Unit =
     assume(countries.exists(countriesInScope), outOfScope)
 

@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import java.util.concurrent.atomic.AtomicReference
 import services.agreementasks.{AgreementQuestions, FamilySource}
 import services.tmdb.{FamilyAnswerStore, HostRecovery, InMemoryTmdbDocuments, QuestionMemory}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -43,9 +44,9 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   }
 
   private class Switching extends HttpFetch {
-    @volatile var respond: String => String = url => throw new HttpStatusException(503, "GET", url, None)
-    override def get(url: String): String = respond(url)
-    override def post(url: String, body: String, contentType: String): String = respond(url)
+    val respond = new AtomicReference[String => String](url => throw new HttpStatusException(503, "GET", url, None))
+    override def get(url: String): String = respond.get.apply(url)
+    override def post(url: String, body: String, contentType: String): String = respond.get.apply(url)
   }
 
   "a host back" should "queue again, at once, the open questions whose last ask failed against it, and ask for a fill round" in {
@@ -92,14 +93,14 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     a[CircuitOpenException] should be thrownBy breaker.get(imdbUrl)
     world.queued shouldBe 0                                                // opening releases nothing
     world.clock.advance(Duration.ofSeconds(61))
-    delegate.respond = _ => "{}"
+    delegate.respond.set(_ => "{}")
     breaker.get(imdbUrl) shouldBe "{}"
     world.queued shouldBe 1
 
     val wikiUrl = s"https://$wikiHost/sparql"
-    delegate.respond = url => throw new HttpStatusException(503, "GET", url, None)
+    delegate.respond.set(url => throw new HttpStatusException(503, "GET", url, None))
     (1 to QuestionMemory.MinOutageReads).foreach(page => a[HttpStatusException] should be thrownBy breaker.get(s"$wikiUrl?page=$page"))
-    delegate.respond = _ => "{}"
+    delegate.respond.set(_ => "{}")
     breaker.get(wikiUrl) shouldBe "{}"
     world.queued shouldBe 2
   }
@@ -115,7 +116,7 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   "a timed-out ask" should "be marked against the host it went to, and asked again when that host is back" in {
     val world   = new World
     val timeout = new Switching
-    timeout.respond = _ => throw new java.net.http.HttpTimeoutException("request timed out")
+    timeout.respond.set(_ => throw new java.net.http.HttpTimeoutException("request timed out"))
     val breaker = new HostCircuitBreakerHttpFetch(timeout, failureThreshold = 4, openDuration = 60.seconds, clock = world.clock,
       onTransition = world.recovery.heard)
     val source = new FamilySource {
@@ -130,7 +131,7 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
     world.open = Set(imdb)
     (1 to 2).foreach(_ => a[java.net.http.HttpTimeoutException] should be thrownBy breaker.get(imdbUrl))
-    timeout.respond = _ => "{}"
+    timeout.respond.set(_ => "{}")
     breaker.get(imdbUrl) shouldBe "{}"                                     // answered after 3 failures in a row: back
     world.queued shouldBe 1
     world.memory.due(Set[Question](imdb), world.clock.instant()) shouldBe Set(imdb)

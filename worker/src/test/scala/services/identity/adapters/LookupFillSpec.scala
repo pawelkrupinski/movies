@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import java.util.concurrent.atomic.AtomicBoolean
 import services.lookupfill.{LookupFill, LookupFillBudget, LookupFillChain, LookupFillLedger, LookupFillLiveFetch, LookupFillRound, LookupFillSchedule, StoredTmdbLookups, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies, QuestionRenewals, TmdbKind, TmdbStore}
 import clients.tools.{AnyMethodByUrlHttpFetch, ConstantHttpFetch, FailingHttpFetch}
@@ -246,9 +247,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val imdb    = "v3.sg.media-imdb.com"
-    @volatile var imdbDown = true
+    val imdbDown = new AtomicBoolean(true)
     val service = new AnyMethodByUrlHttpFetch(url =>
-      if (url.contains(imdb) && imdbDown) throw new java.net.http.HttpTimeoutException("request timed out")
+      if (url.contains(imdb) && imdbDown.get) throw new java.net.http.HttpTimeoutException("request timed out")
       else if (url.contains(imdb)) """{"d":[],"q":"x","v":1}"""
       else """{"results":[],"crew":[],"cast":[]}""")
     val down = (1 to 3).map(i => CandidateQuery.Imdb(s"Down $i"))
@@ -257,7 +258,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     // the first failed (the rest deferred behind IMDb's back-off: IMDb's outage) and is held, though TMDB answered
     memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(java.time.Duration.ofMinutes(1))
-    imdbDown = false
+    imdbDown.set(false)
     fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Imdb("Up")), Set.empty), memory = Some(memory)).round()
     memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged(Set(down.head), Set.empty)  // IMDb is back
   }

@@ -24,7 +24,8 @@ class JsonBodiesSpec extends AnyFlatSpec with Matchers {
     bodies.parse(new String(body.toCharArray)) should not be theSameInstanceAs(first)
     val again  = bodies.parse(body)
     var other: Option[play.api.libs.json.JsValue] = None
-    val thread = new Thread(() => other = Some(bodies.parse(body)))
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val thread = Thread.ofPlatform().unstarted(() => other = Some(bodies.parse(body)))
     thread.start(); thread.join()
     other.get should not be theSameInstanceAs(again)
     other.get shouldBe again
