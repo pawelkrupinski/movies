@@ -9850,6 +9850,7 @@ services.cinemas.uk.OmniplexClient
 services.cinemas.uk.OmniplexParser
 services.cinemas.uk.OmniplexParser$
 services.cinemas.uk.OriginSiteClient
+services.cinemas.uk.OriginSiteDetailClient
 services.cinemas.uk.OriginSiteReads
 services.cinemas.uk.PeckhamplexClient
 services.cinemas.uk.PeckhamplexFilmPage
@@ -9963,6 +9964,7 @@ services.cinemas.uk.UkFeed$Odeon$
 services.cinemas.uk.UkFeed$Omniplex
 services.cinemas.uk.UkFeed$Omniplex$
 services.cinemas.uk.UkFeed$OriginSite
+services.cinemas.uk.UkFeed$OwnSite
 services.cinemas.uk.UkFeed$Peckhamplex
 services.cinemas.uk.UkFeed$Peckhamplex$
 services.cinemas.uk.UkFeed$Picturehouse

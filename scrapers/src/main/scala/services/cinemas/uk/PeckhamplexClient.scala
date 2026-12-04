@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{DetailEnricher, FilmDetail}
+import services.cinemas.common.FilmDetail
 import tools.HttpFetch
 
 /**
@@ -22,7 +22,7 @@ class PeckhamplexClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher {
+) extends OriginSiteDetailClient(source, origin, venue, clock) {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
     val sessions = page("/api/v1/film/by/dates")
