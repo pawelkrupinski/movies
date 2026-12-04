@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple
 
 from pre_push_hook.checks.pre_push_area import (fetched, impact_all, last_line, local_test_lines, need_jvm, nonempty, selected, selection, summary,
                            test_impact)
-from pre_push_hook.checks.pre_push_light import Check, PYTHON_FIX, STDERR, tail
+from pre_push_hook.checks.pre_push_light import Check, PYTHON_FIX, STDERR, tail, worst
 
 SPEC_OR_REGISTRY = re.compile(r"(/src/test/scala/.*Spec\.scala|^scripts/hooks/lint-registry\.tsv)$")
 EVERY_ROW = re.compile(r"^scripts/(hooks/lint-registry\.tsv|hooks/pre-push|ci/lint_registry_reads\.py)$")
@@ -152,14 +152,17 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
     return lines, coupling, quality
 
 
-def sbt_lines(c: Check) -> List[str]:
-    """The one sbt run's compiles, lint specs, basic (or fast) set and --verify-only's unit tests."""
+def sbt_lines(c: Check) -> Tuple[List[str], List[str]]:
+    """The one sbt run's compiles, and its lint specs, basic (or fast) set and --verify-only's unit tests."""
     compiles = selection(c, "--compile-plan", c.changed()).split()
     lints = nonempty(selection(c, "--lint-plan", c.changed()))
     tests = lint_lines(lints)
     named = [line for line in local_test_lines(c, "fast" if c.text("fast_only") else "basic", "sbt") if line]
     tests += nonempty(selection(c, "--without-unfetched-gitops", named))
-    return compiles + tests + (verify_units(c, lints) if c.text("verify_only") else [])
+    return compiles, tests + (verify_units(c, lints) if c.text("verify_only") else [])
+
+
+COMPILE_FAILED = re.compile(r"Compilation failed|compileIncremental")
 
 
 def ran_sbt(c: Check, lines: List[str]) -> bool:
@@ -173,6 +176,10 @@ def ran_sbt(c: Check, lines: List[str]) -> bool:
     return False
 
 
+def compile_failed(c: Check) -> bool:
+    return bool(COMPILE_FAILED.search(c.repo.files.read_text_or(c.tmp("sbt.log"), "")))
+
+
 def ratchet(c: Check, what: str, rows: str, argv: List[str]) -> bool:
     """A ratchet over the rows sbt wrote (said when it wrote none), its lines on stderr."""
     if not c.need("sbt", "python3", PYTHON_FIX):
@@ -184,23 +191,25 @@ def ratchet(c: Check, what: str, rows: str, argv: List[str]) -> bool:
 
 
 def coupling_ratchet(c: Check) -> bool:
-    if not ratchet(c, "coupling: sbt couplingReport", c.tmp("coupling.rows"), [
-            "python3", "scripts/ci/coupling_ratchet.py", "check", "--current", c.tmp("coupling.rows"), "--edges",
-            c.tmp("coupling.edges"), "--fanouts", c.tmp("coupling.fanouts"), "--collaborators",
-            c.tmp("coupling.collaborators")]):
-        return False
-    # the exemption table, in the one exception model: its rows' dates and whys, a row added or loosened under its trailer
-    return c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR) == 0
+    """The coupling ratchet and the exemption table (the one exception model: its rows' dates and whys, a row added or
+    loosened under its trailer) both run and both say; the table needs no rows."""
+    return worst([0 if ratchet(c, "coupling: sbt couplingReport", c.tmp("coupling.rows"), [
+        "python3", "scripts/ci/coupling_ratchet.py", "check", "--current", c.tmp("coupling.rows"), "--edges",
+        c.tmp("coupling.edges"), "--fanouts", c.tmp("coupling.fanouts"), "--collaborators",
+        c.tmp("coupling.collaborators")]) else 1,
+        c.run(["python3", "scripts/design-rules/coupling_exemptions.py", "check", *c.range_args()], out=STDERR)]) == 0
 
 
 def quality_ratchet(c: Check) -> bool:
-    if not ratchet(c, "quality: quality/runMain quality.QualityReport", c.tmp("quality.rows"),
-                   ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", c.tmp("quality.rows")]):
-        return False
-    tables = c.run(["python3", "scripts/design-rules/data_tables.py", "check", "--current", c.tmp("quality.rows"), *c.range_args()],
-                   out=STDERR) == 0
-    return tables and all(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
-                                out=STDERR) == 0 for tool in ("naming_lint.py", "design_check.py"))
+    """The quality ratchet, the data tables and the Scala naming and design rules, every one run and said."""
+    rows = c.tmp("quality.rows")
+    has_rows = bool(c.repo.files.read_text_or(rows, ""))
+    return worst([0 if ratchet(c, "quality: quality/runMain quality.QualityReport", rows,
+                               ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", rows]) else 1,
+                  c.run(["python3", "scripts/design-rules/data_tables.py", "check", "--current", rows, *c.range_args()],
+                        out=STDERR) if has_rows else 0,
+                  *(c.run(["python3", f"scripts/design-rules/{tool}", "check", "--languages", "scala", *c.range_args()],
+                          out=STDERR) for tool in ("naming_lint.py", "design_check.py"))]) == 0
 
 
 def ratchets_only(c: Check) -> int:
@@ -223,10 +232,14 @@ def whole_sbt(c: Check) -> int:
     if unregistered(c) or unselected_reads(c) or not need_jvm(c, "sbt"):
         return 1
     fresh = fetch_gitops(c)
-    lines = sbt_lines(c)
+    compiles, tests = sbt_lines(c)
     reports, coupling, quality = report_lines(c)
-    if not ran_sbt(c, lines + reports):
+    # the compiles, then the reports, then the tests: sbt stops at its first failing command, so a failing test no
+    # longer keeps the ratchets' rows from being written, and every ratchet judges them
+    ran = ran_sbt(c, compiles + reports + tests)
+    if not ran and compile_failed(c):
+        c.say.warn("sbt: the compile failed, so the coupling and quality reports and the tests did not run; fix the "
+                   "compile first (no ratchet could judge anything)")
         return 1
-    if (coupling and not coupling_ratchet(c)) or (quality and not quality_ratchet(c)):
-        return 1
-    return 0 if fresh else 1
+    ratchets = worst([int(coupling and not coupling_ratchet(c)), int(quality and not quality_ratchet(c))])
+    return 0 if ran and fresh and not ratchets else 1

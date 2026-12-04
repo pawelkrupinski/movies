@@ -17,13 +17,15 @@ from harness import cli_harness
 
 POLLUTER = ("sleep 1; echo x > scripts/left-behind.txt; mkdir -p scripts/tools/node_modules/pkg; "
             "echo y > scripts/tools/node_modules/pkg/i.js")
-# made beside the run all along (the landing check's sbt writing target/): made again each time it is moved aside
+# made beside the run (a co-agent's writer): made again each time it is moved aside, `times` times in all
 WRITER = '''import os, sys, time
-tree, stop = sys.argv[1], sys.argv[2]
+tree, stop, name, times = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+made = 0
 while not os.path.exists(stop):
-    if not os.path.exists(os.path.join(tree, "target")):
-        os.makedirs(os.path.join(tree, "target"), exist_ok=True)
-        open(os.path.join(tree, "target", "out"), "w").write("made")
+    if made < times and not os.path.exists(os.path.join(tree, name)):
+        os.makedirs(os.path.join(tree, name), exist_ok=True)
+        open(os.path.join(tree, name, "out"), "w").write("made")
+        made += 1
     time.sleep(0.05)
 '''
 
@@ -62,22 +64,37 @@ class TreeTest(ScriptTestsCase):
         self.assertEqual(0, done.code, done.output)
         self.assertIn("    ?? scripts/edited-beside.txt   (running then: scripts/once-test.sh )\n", done.stdout)
 
-    def test_a_path_a_writer_beside_the_run_keeps_making_is_no_tests(self) -> None:
-        self.put(".gitignore", "target/")
-        self.commit("ignore target")
+    def run_beside_a_writer(self, name: str, times: int) -> "cli_harness.Done":
+        """One quiet test run while a writer beside it makes `name/out` (ignored by git) `times` times in all, each
+        time the path is missing; the writer ends with the run."""
+        self.put(".gitignore", f"{name}/")
+        self.commit("ignore the writer's directory")
         stop, started = self.path("stop"), self.path("beside.started")
         writer = self.write("writer.py", WRITER)
         self.put("scripts/quiet-test.sh", f"[ -e '{started}' ] || {{ touch '{started}'; {sys.executable} '{writer}' "
-                                          f"'{self.tree}' '{stop}' > /dev/null 2>&1 < /dev/null & }}\n"
-                                          f"while [ ! -e '{self.tree}/target/out' ]; do sleep 0.05; done")
+                                          f"'{self.tree}' '{stop}' {name} {times} > /dev/null 2>&1 < /dev/null & }}\n"
+                                          f"while [ ! -e '{self.tree}/{name}/out' ]; do sleep 0.05; done")
         try:
             done = self.runner("quiet-test")
         finally:
             self.write("stop", "")
-        self.assertEqual((0, False), (done.code, "POLLUTE" in done.stdout), done.output)
-        self.assertIn("    !! target/   (running then: scripts/quiet-test.sh )\n", done.stdout)
         gone = lambda: subprocess.run(["pgrep", "-f", writer], stdout=subprocess.DEVNULL).returncode != 0  # noqa: E731
         self.assertTrue(cli_harness.wait_until(gone))
+        return done
+
+    def test_a_path_a_writer_beside_the_run_keeps_making_is_no_tests(self) -> None:
+        done = self.run_beside_a_writer("beside-out", 10**6)
+        self.assertEqual((0, False), (done.code, "POLLUTE" in done.stdout), done.output)
+        self.assertIn("    !! beside-out/   (running then: scripts/quiet-test.sh )\n", done.stdout)
+
+    def test_sbts_target_is_no_leftover_whenever_it_is_written(self) -> None:
+        """The landing check's sbt makes target/ in a fresh worktree while the script tests run: once beside the run and
+        once more during the candidate's alone run (twice in all), never again in the control window -- which read as
+        the candidate's POLLUTE (2026-12-04, identity_impact_check_test.py, which passed alone). A build output sbt owns
+        is judged by rule, so no timing of its writes can blame a test."""
+        done = self.run_beside_a_writer("target", 2)
+        self.assertEqual((0, False, False), (done.code, "POLLUTE" in done.stdout, "left in the checkout" in done.stdout),
+                         done.output)
 
 
 class StressTest(ScriptTestsCase):

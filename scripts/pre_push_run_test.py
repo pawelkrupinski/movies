@@ -428,6 +428,113 @@ class SbtTest(PushCase):
                          "worker/testOnly services.identity.*\n", self.read("identity.plan"))
 
 
+RATCHET_STUBS = {
+    "worker/src/main/scala/A.scala": "x", "coupling.sbt": "x", "quality/README": "x",
+    "scripts/ci/coupling_ratchet.py": "#!/usr/bin/env python3\nimport os, sys\n"
+                                      "print(os.environ.get('STUB_COUPLING_SAYS', 'coupling ok'), file=sys.stderr)\n"
+                                      "sys.exit(int(os.environ.get('STUB_COUPLING_EXIT', '0')))\n",
+    "scripts/ci/quality_ratchet.py": "#!/usr/bin/env python3\nimport os, sys\n"
+                                     "print(os.environ.get('STUB_QUALITY_SAYS', 'quality ok'), file=sys.stderr)\n"
+                                     "sys.exit(int(os.environ.get('STUB_QUALITY_EXIT', '0')))\n",
+    **{f"scripts/design-rules/{tool}.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n"
+       for tool in ("coupling_exemptions", "data_tables", "naming_lint", "design_check")}}
+# a sbt that writes the rows each report command names, and stops at the first failing command as sbt -batch does
+FAKE_SBT_REPORTS = """
+rows = {'couplingReport': 1, 'effectSites': 1, 'quality/runMain': None}
+for command in argv[1:]:
+    words = command.split()
+    if words[0] == 'couplingReport':
+        for path in words[1:]:
+            open(path, 'w').write('row\\n')
+    if words[0] == 'effectSites':
+        open(words[1], 'w').write('row\\n')
+    if words[0] == 'quality/runMain':
+        open(words[words.index('--rows') + 1], 'w').write('row\\n')
+    if words[0] == 'Test/compile' and env.get('STUB_COMPILE_FAIL'):
+        out('[error] (worker / Compile / compileIncremental) Compilation failed'); exit(1)
+    if 'testOnly' in command and env.get('STUB_TESTS_FAIL'):
+        out('[error] Failed tests: ASpec'); exit(1)
+"""
+
+
+class SbtRatchetsTest(PushCase):
+    """The sbt check runs EVERY sub-step and says every failure: the coupling and quality ratchets judge the rows the
+    reports wrote whether or not the tests passed, and one ratchet failing hides neither the other nor the exemption
+    and design rules (2026-12-04: a push learned its ratchet failures one round at a time). Only a failed COMPILE stops
+    the later steps, and says so."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.fakes.program("sbt", FAKE_SBT_REPORTS)
+        self.fakes.script("java", "exit 0")
+
+    def run_sbt(self, **env: str) -> Done:
+        head = self.change("a production class", RATCHET_STUBS)
+        return self.hook("--range", f"{self.base}..{head}", env={"PREPUSH_ONLY": "sbt", "PREPUSH_SKIP": "redgate", **env})
+
+    def test_failing_tests_do_not_hide_a_ratchet_failure(self):
+        done = self.run_sbt(STUB_TESTS_FAIL="1", STUB_COUPLING_EXIT="1", STUB_COUPLING_SAYS="a package cycle edge",
+                            STUB_QUALITY_EXIT="1", STUB_QUALITY_SAYS="a method rose to cognitive 12")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("[error] Failed tests: ASpec", done.stderr)
+        self.assertIn("a package cycle edge", done.stderr)
+        self.assertIn("a method rose to cognitive 12", done.stderr)
+
+    def test_a_coupling_failure_does_not_hide_the_quality_ratchet(self):
+        done = self.run_sbt(STUB_COUPLING_EXIT="1", STUB_COUPLING_SAYS="a package cycle edge",
+                            STUB_QUALITY_EXIT="1", STUB_QUALITY_SAYS="a method rose to cognitive 12")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("a package cycle edge", done.stderr)
+        self.assertIn("a method rose to cognitive 12", done.stderr)
+
+    def test_clear_ratchets_pass(self):
+        done = self.run_sbt()
+        self.assertEqual(0, done.code, done.output)
+        self.assertRegex(plain(done.stdout), r"sbt ok " + SECONDS)
+
+    def test_a_failed_compile_says_the_later_steps_could_not_run(self):
+        done = self.run_sbt(STUB_COMPILE_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("Compilation failed", done.stderr)
+        self.assertIn("the compile failed, so the coupling and quality reports and the tests did not run", done.stderr)
+        self.assertNotIn("wrote no rows", done.stderr)
+
+
+JSQUALITY_STUBS = {
+    # the report's own tools dir holds the installed eslint; its --check says the quality ratchet's line
+    "scripts/js-quality-report": '#!/bin/sh\ncase "$1" in\n  --tools-dir) echo "$(dirname "$0")/jsquality-tools" ;;\n'
+                                 '  *) echo "JS-RATCHET said ${STUB_JS_SAYS:-ok}" >&2; exit "${STUB_JS_EXIT:-0}" ;;\nesac\n',
+    "scripts/jsquality-tools/node_modules/.bin/eslint": "#!/bin/sh\nexit 0\n",
+    "scripts/design-rules/naming_lint.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
+    "scripts/design-rules/design_check.py": PYQUALITY_STUBS["scripts/design-rules/design_check.py"]}
+
+
+class JsqualityTest(PushCase):
+    """jsquality runs the quality report AND the design rules and says each one's failure (13aaf904 made it so for
+    pyquality's twin; this holds jsquality's own)."""
+
+    def run_jsquality(self, **env: str) -> Done:
+        if not hasattr(self, "head"):
+            self.head = self.change("a dashboard source", {**JSQUALITY_STUBS, "infra/version-dashboard/src/a.ts": "x"})
+        return self.hook("--range", f"{self.base}..{self.head}", env={"PREPUSH_ONLY": "jsquality", "PREPUSH_SKIP": "redgate", **env})
+
+    def test_the_report_failing_does_not_hide_a_design_rise(self):
+        done = self.run_jsquality(STUB_JS_EXIT="1", STUB_JS_SAYS="a function rose to cognitive 12",
+                                  STUB_DESIGN_EXIT="1", STUB_DESIGN_SAYS="distance web/js 0.30 -> 0.31")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("a function rose to cognitive 12", done.stderr)
+        self.assertIn("distance web/js 0.30 -> 0.31", done.stderr)
+        self.assertIn("jsquality FAILED", done.stderr)
+
+    def test_a_design_rise_alone_fails_and_both_clear_passes(self):
+        done = self.run_jsquality(STUB_DESIGN_EXIT="1", STUB_DESIGN_SAYS="a design row rose")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("a design row rose", done.stderr)
+        clear = self.run_jsquality()
+        self.assertEqual(0, clear.code, clear.output)
+        self.assertRegex(plain(clear.stdout), r"jsquality ok " + SECONDS)
+
+
 class KnownRedTempPathTest(unittest.TestCase):
     """A temp directory that itself sits under a `/tmp/` path segment (a CI checkout's $TMPDIR inside the tree)."""
 

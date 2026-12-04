@@ -113,8 +113,8 @@
 # made (its ctime -- tar or `cp -p` keep an mtime, never a ctime -- inside a test's start..end); then each candidate runs
 # AGAIN, ALONE, with the leftovers moved aside, and the one that makes a path again is its polluter (the leftovers are put
 # back afterwards: the tree ends as the run left it). Confirming costs a run of each candidate, paid only when something
-# was left. A path no candidate makes again alone (an edit beside the run, a co-agent's sbt writing target/) is said and
-# does not fail the run. Two snapshots cost ~1 s a run; a per-test snapshot could not tell 8 concurrent tests apart
+# was left. A path no candidate makes again alone (an edit beside the run) is said and does not fail the run; the build
+# outputs sbt owns (target/, .bsp, .bloop, .metals, project/project) are never leftovers: the landing check's sbt writes them beside the run. Two snapshots cost ~1 s a run; a per-test snapshot could not tell 8 concurrent tests apart
 # anyway. Skipped (RUN_SCRIPT_TESTS_TREE_CHECK=0 -- the landing check's beside run sets it, scripts/ci/hook-beside.sh:
 # another run writes the same checkout --, or a --root that is no writable git checkout: --linux's read-only copy). Tests install their tools outside the tree (~/.cache/kinowo/<tool>/<lock hash>, js-quality-report), and run
 # with PYTHONDONTWRITEBYTECODE=1: an import's __pycache__ is no test's to leave. `python3 -I` ignores that variable (-I

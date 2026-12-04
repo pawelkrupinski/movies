@@ -5,7 +5,7 @@ start..end, a second either side); then each candidate runs AGAIN, ALONE, the qu
 aside, and the one that makes a path again is its polluter. THE CONTROL WINDOW: with no test running, each claimed path
 is watched for as long as the slowest candidate's alone run took (2..60 s): made again then, it is no test's (a writer
 beside the run, the landing check's sbt writing target/). The leftovers are put back afterwards. macOS's own
-metadata (.metadata_never_index, .DS_Store) is no test's."""
+metadata (.metadata_never_index, .DS_Store) is no test's, nor are the build outputs sbt owns (SBT_OWNED)."""
 from __future__ import annotations
 
 import os
@@ -16,12 +16,23 @@ from typing import Callable, Dict, List, Protocol, Sequence, Set, Tuple
 from script_tests.select.script_tests_changed import Git
 
 MACOS = (".metadata_never_index", ".DS_Store")
+# BUILD OUTPUTS sbt owns, judged by rule and never by timing: the landing check's sbt makes target/ in a fresh worktree
+# beside the run and may make it again during a candidate's alone run, which read as that test's POLLUTE (2026-12-04,
+# identity_impact_check_test.py, which passed alone). No script test writes them: its scratch is a mktemp directory.
+SBT_OWNED = ("target", ".bsp", ".bloop", ".metals")
+
+
+def owned_by_sbt(path: str) -> bool:
+    """A build output of sbt (`target/` of any module, its project's `project/project`, the BSP and Metals dirs)."""
+    parts = path.rstrip("/").split("/")
+    return any(part in SBT_OWNED for part in parts) or parts[-2:] == ["project", "project"]
 
 
 def tree_state(git: Git) -> List[str]:
     """The checkout's state, a sorted line a path: XY and the path (new and ignored ones too, not their insides)."""
     out = git(["status", "--porcelain=v1", "--ignored", "--untracked-files=normal"])[1]
-    lines = [line for line in out.splitlines() if line and line[3:].rstrip("/").rsplit("/", 1)[-1] not in MACOS]
+    lines = [line for line in out.splitlines()
+             if line and line[3:].rstrip("/").rsplit("/", 1)[-1] not in MACOS and not owned_by_sbt(line[3:])]
     return sorted(lines, key=lambda line: line.encode())
 
 
