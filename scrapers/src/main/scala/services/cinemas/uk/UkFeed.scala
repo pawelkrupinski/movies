@@ -55,6 +55,10 @@ object UkFeed {
   final case class Imc(origin: String) extends OriginSite
   /** A Kino Digital venue's page (`kinodigital.co.uk/<town>`), read off the API behind it ([[KinoDigitalClient]]). */
   final case class KinoDigital(origin: String) extends OriginSite
+  /** Peckhamplex's own site ([[PeckhamplexClient]]). */
+  final case class Peckhamplex(origin: String) extends OriginSite
+  /** The Nickel's own site, Clerkenwell ([[NickelLondonClient]]). */
+  final case class NickelLondon(origin: String) extends OriginSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -114,6 +118,8 @@ object UkFeed {
     "admitOneTimes"    -> (AdmitOneTimes(_)),
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
+    "peckhamplex"    -> (Peckhamplex(_)),
+    "nickelLondon"   -> (NickelLondon(_)),
     "kinoDigital"    -> (KinoDigital(_)),
     "imc"            -> (Imc(_)),
     "omniplex"       -> (Omniplex(_)),

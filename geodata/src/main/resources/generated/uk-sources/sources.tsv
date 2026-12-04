@@ -369,7 +369,7 @@ OdeonLuxeSwissCottage	odeon	838	odeon-luxe-swiss-cottage
 OdeonLuxeWestEnd	odeon	155	odeon-luxe-west-end
 OlympicCinemaBarnes	flicks	olympic-cinema-barnes	
 EmpireCinemaSutton	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/sutton	empire-cinema-sutton
-Peckhamplex	flicks	peckhamplex	
+Peckhamplex	peckhamplex	https://www.peckhamplex.london	peckhamplex
 PhoenixCinemaEastFinchley	savoy	https://www.phoenixcinema.co.uk/PhoenixCinemaLondon.dll/	phoenix-cinema-east-finchley
 PicturehouseCentralLondon	picturehouse	022	picturehouse-central-london
 PicturehouseClapham	picturehouse	020	picturehouse-clapham
@@ -394,7 +394,7 @@ TheCinemaInThePowerStation	flicks	the-cinema-in-the-power-station
 TheGardenCinema	savoyBoxOffice	https://bookings.thegardencinema.co.uk/TheGardenCinema.dll/	the-garden-cinema
 TheGatePicturehouseLondon	picturehouse	016	the-gate-picturehouse-london
 TheLightCinemasAddlestone	glitterfish	https://addlestone.thelight.co.uk	the-light-cinemas-addlestone
-TheNickelLondon	flicks	the-nickel-london	
+TheNickelLondon	nickelLondon	https://thenickel.co.uk	the-nickel-london
 TheRitzyPicturehouseBrixton	picturehouse	004	the-ritzy-picturehouse-brixton
 VueCinemasBromley	vue	10093	vue-cinemas-bromley
 VueCinemasDagenham	vue	10044	vue-cinemas-dagenham

@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 148
+    retired should have size 146
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -443,6 +443,15 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
     indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 28
     indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
+  }
+
+  // Peckhamplex and The Nickel read their own sites: the first its by-dates API and home page, the second its home page
+  // (`PeckhamplexClientSpec`, `NickelLondonClientSpec`).
+  it should "read Peckhamplex and The Nickel off their own sites, no longer awaiting a source" in {
+    val singles = catalog().all.filter(client => client.cinema == UkRoster("Peckhamplex") || client.cinema == UkRoster("TheNickelLondon"))
+    singles.map(_.getClass.getSimpleName).toSet shouldBe Set("PeckhamplexClient", "NickelLondonClient")
+    singles.foreach(_.awaitingSource shouldBe false)
+    singles.flatMap(_.scrapeHosts).toSet shouldBe Set("www.peckhamplex.london", "thenickel.co.uk")
   }
 
   // Two of those venues are Kino Digital's (Rye, Hawkhurst) and read the API behind the chain's own site: films, sessions and
