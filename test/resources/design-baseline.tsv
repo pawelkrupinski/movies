@@ -504,10 +504,8 @@ mixed	.github/scripts/convergence_publish.py:Publish.kept_runs	5
 mixed	.github/scripts/convergence_publish.py:Publish.tree	8
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archive_corpus	6
 mixed	.github/scripts/convergence_publish_pin.py:Pin.archived	5
-mixed	.github/scripts/convergence_publish_pin.py:Pin.country	7
 mixed	.github/scripts/convergence_publish_pin.py:Pin.findings_files	5
 mixed	.github/scripts/convergence_publish_pin.py:Pin.no_finding	10
-mixed	.github/scripts/convergence_publish_pin.py:Pin.recorded	7
 mixed	.github/scripts/convergence_release.py:GitHub.captured	4
 mixed	.github/scripts/convergence_release.py:GitHub.gh_download	3
 mixed	.github/scripts/convergence_release.py:regular_files	6

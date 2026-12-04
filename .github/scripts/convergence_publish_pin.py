@@ -96,43 +96,41 @@ class Pin:
         self.archive_corpus(code)
         marker = f"hermetic-{code}.txt"
         before = self.pinned_run(marker)
-        with open(marker, "w") as f:
-            f.write(f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")
-        if self.publish.release("upload", self.publish.tag(), marker, "--clobber") != 0:
-            raise convergence_release.Exit(1)
+        self.put(marker, f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")
         self.publish.say(f"pinned recording {self.run} ({tree}) as {code}'s hermetic pair: its verify on main's code was"
                          " green with no finding")
-        self.log_move(code, before)
+        if before != self.run:
+            self.log_move(code, before)
         self.publish.prune_pairs(code)
 
-    def asset_text(self, name: str) -> Optional[str]:
-        """The release asset's text, None when it is absent; ReadFailed when it could not be read."""
+    def put(self, name: str, text: str) -> None:
+        """Write the release asset (staged in the working directory); Exit when the upload failed."""
+        with open(name, "w") as f:
+            f.write(text)
+        if self.publish.release("upload", self.publish.tag(), name, "--clobber") != 0:
+            raise convergence_release.Exit(1)
+
+    def asset_text(self, name: str) -> str:
+        """The release asset's text, empty when it is absent; ReadFailed when it could not be read."""
         with tempfile.TemporaryDirectory() as directory:
             if not self.publish.github.optional("release", "download", self.publish.tag(), "--pattern", name, "--dir",
                                                 directory, "--clobber", timeout="120"):
-                return None
+                return ""
             with open(os.path.join(directory, name)) as f:
                 return f.read()
 
     def pinned_run(self, marker: str) -> str:
         """The run the country's pair is pinned at now (`none`: a first pin, or a marker that could not be read)."""
         try:
-            return ((self.asset_text(marker) or "").split() or ["none"])[0]
+            return f"{self.asset_text(marker)} none".split()[0]
         except convergence_release.ReadFailed:
             return "none"
 
     def log_move(self, code: str, before: str) -> None:
-        if before == self.run:
-            return
-        try:
-            moves = self.asset_text(MOVES) or ""
-        except convergence_release.ReadFailed:
-            self.publish.say(f"::warning::could not read {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
-            return
         stamp = datetime.datetime.fromtimestamp(self.now(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with open(MOVES, "w") as f:
-            f.write(f"{moves}{stamp}\t{code}\t{before}\t{self.run}\n")
-        if self.publish.release("upload", self.publish.tag(), MOVES, "--clobber") != 0:
+        try:
+            self.put(MOVES, f"{self.asset_text(MOVES)}{stamp}\t{code}\t{before}\t{self.run}\n")
+        except (convergence_release.ReadFailed, convergence_release.Exit):
             self.publish.say(f"::warning::could not write {MOVES} -- {code}'s move {before} -> {self.run} is not logged")
 
     def findings_files(self, code: str) -> List[str]:
@@ -197,7 +195,7 @@ class Pin:
     def recorded(self, code: str) -> str:
         """The recording's own time as its leg wrote it into prod-latest, else the run's start."""
         try:
-            text = self.asset_text(f"prod-latest-{code}.txt") or ""
+            text = self.asset_text(f"prod-latest-{code}.txt")
         except convergence_release.ReadFailed:
             text = ""
         rows = [line.split() for line in text.splitlines()]
