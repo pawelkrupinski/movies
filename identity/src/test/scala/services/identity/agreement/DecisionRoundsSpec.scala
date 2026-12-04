@@ -244,12 +244,25 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val (sum, read) = rounds[HeldAnswers.Key[?], Int] { case HeldAnswers.Found(imdb) => Answer.Known(Some(imdb.drop(2).toInt)) } { held =>
       decisions += 1
       val first = found(held, "tt1")
-      val part  = held.apart { parts += 1; found(held, "tt2") + found(held, "tt3") }
-      first + part + found(held, "tt2")
+      val HeldAnswers.Apart(part, after) = held.apart { its => parts += 1; found(its, "tt2") + found(its, "tt3") }
+      first + part + found(after, "tt2")
     }
     (sum, read) shouldBe ((8, Seq(HeldAnswers.Found("tt1"), HeldAnswers.Found("tt2"), HeldAnswers.Found("tt3"))))
     decisions shouldBe 2   // the round tt1 ended, then the one it decided in: the part's keys ended none
     parts shouldBe 3       // its own rounds: tt2, tt3, then decided
+  }
+
+  it should "hand a round its decision ends after it the part's reads, read again in no later round" in {
+    var decisions, parts = 0
+    def found(held: HeldAnswers, imdb: String) = held(HeldAnswers.Found(imdb)).answered.flatten.getOrElse(0)
+    val (sum, read) = rounds[HeldAnswers.Key[?], Int] { case HeldAnswers.Found(imdb) => Answer.Known(Some(imdb.drop(2).toInt)) } { held =>
+      decisions += 1
+      val HeldAnswers.Apart(part, after) = held.apart { its => parts += 1; found(its, "tt2") + found(its, "tt3") }
+      part + found(after, "tt4")
+    }
+    (sum, read) shouldBe ((9, Seq(HeldAnswers.Found("tt2"), HeldAnswers.Found("tt3"), HeldAnswers.Found("tt4"))))
+    decisions shouldBe 2   // the round tt4 ended, then the one it decided in
+    parts shouldBe 4       // tt2, tt3, decided; then decided at once over what the round ended holding
   }
 
   "A take's catalogue" should "read the ids its venue page links, their films and the record they name in rounds of its own, its take decided once" in {
@@ -269,7 +282,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case HeldAnswers.Found("tt36112899")                          => Answer.Known(Some(1318829))
     } { held =>
       takes += 1
-      held.apart(new CatalogueTake(hasTmdb = false).catalogued(decision, Seq(listing), Set(VoterFamily.Wiki), held, mutable.Set.empty))
+      held.apart(new CatalogueTake(hasTmdb = false).catalogued(decision, Seq(listing), Set(VoterFamily.Wiki), _, mutable.Set.empty)).decided
     }
     taken.map(_.film) shouldBe Some(Some(1318829))
     read shouldBe Seq(CatalogueKeys.Linked(page), CatalogueKeys.Mapped(fantasy), FamilyKeys.Record(VoterFamily.Wiki, "Q135441923"),

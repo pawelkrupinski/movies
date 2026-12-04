@@ -75,28 +75,37 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   /** The take of the families' verdict on `cluster` ([[verdictTake]]): the film they agree on, unless its billing names it
    *  as one piece beside another thing, a venue poster vetoes it, the venue's synopsis refuses it, or an answer it waits
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
-  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took = {
+  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took =
+    // a billing naming the agreed film as one piece decides before the agreed take is read, and reads nothing (UK "Kind
+    // Hearts and Coronets - A Derek Webb Comedy play": read first, the agreed take asked its candidates' searches)
+    piece.fold(agreedOrFell(cluster))(line => AgreementTakes.Took(taking(cluster.decision)(cluster.decision.basis, line)))
+
+  /** The take of the film the families agree on for `cluster` ([[AgreedTake]]), else the first fall-through take's: the
+   *  agreed take in rounds of its own, the rest reading on through what it read -- a key a later part reads decides no
+   *  part before it again ([[HeldAnswers.apart]]). */
+  private def agreedOrFell(cluster: AgreementTakes.Unagreed): AgreementTakes.Took = {
     import AgreementTakes.Took
-    val AgreementTakes.Unagreed(decision, id, digest, listings, v, _, held, once, asking) = cluster
-    // each part in rounds of its own: a key a later part reads decides no part before it again
-    val agreedTake = held.apart(agreed.agreedTake(decision, id, digest, listings, v, held, asking, cluster.distances))
-    piece.fold(agreedTake match {
+    val AgreementTakes.Unagreed(decision, id, digest, listings, v, _, held, _, asking) = cluster
+    val HeldAnswers.Apart(agreedTake, after) =
+      held.apart(its => agreed.agreedTake(decision, id, digest, listings, v, its, asking, cluster.copy(held = its).distances))
+    val rest = cluster.copy(held = after)
+    agreedTake match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) if this.agreed.yieldsToBroadcast(listings) =>
-        Took(ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed))
+        Took(ruleTake(AgreementTakes.BroadcastTake, rest).decided.getOrElse(agreed))
       case Take.Taken(agreed) => Took(agreed)
       case Take.Pending       => Took(decision, waiting = Some(ClusterWait(digest, asking.toSet)))
-      case Take.Vetoed        => fellWaiting(cluster).copy(vetoed = true)
+      case Take.Vetoed        => fellWaiting(rest).copy(vetoed = true)
       // the venue's synopsis naming a namesake's description says why, where nothing else takes one
       case Take.Refused(why)  =>
-        val fell = fellWaiting(cluster)
+        val fell = fellWaiting(rest)
         if (fell.decision eq decision) fell.copy(decision = taking(decision)(decision.basis, why)) else fell
       // the guard that refused the film the families would agree on says why, where nothing else takes one
       case Take.Untaken       =>
-        val fell = fellWaiting(cluster)
+        val fell = fellWaiting(rest)
         v.refused.filter(_ => fell.decision eq decision).fold(fell)(why => fell.copy(decision = taking(decision)(decision.basis, why)))
-    })(line => Took(taking(decision)(decision.basis, line)))
+    }
   }
 
   /** The first of the fall-through takes to take a film for `cluster` ([[fellThrough]]) — and where none did while one of
@@ -116,12 +125,22 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
     AgreementTakes.BroadcastTake  -> (u => broadcasts.broadcast(u.decision, u.cluster, u.held, u.asking, u.once.bills)),
     AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, u.id, u.digest, u.listings, u.verdict, u.held, u.asking, u.distances)),
     AgreementTakes.CatalogueTake  -> (u => catalogues.catalogued(u.decision, u.listings, evidence.families.toSet, u.held, u.asking)))
-  /** The take `rule` of `untaken`, decided in rounds of its own ([[HeldAnswers.apart]]). */
-  private def ruleTake(rule: String, untaken: AgreementTakes.Unagreed): Option[ResolverDecision] =
-    untaken.held.apart(takes(rule)(untaken))
-  /** The first of [[AgreementTakes.FallThrough]] to take a film for the cluster, else the cluster as the model left it. */
-  private def fellThrough(untaken: AgreementTakes.Unagreed): ResolverDecision =
-    AgreementTakes.FallThrough.iterator.flatMap(ruleTake(_, untaken)).nextOption().getOrElse(untaken.decision)
+  /** The take `rule` of `untaken`, decided in rounds of its own ([[HeldAnswers.apart]]), with what the take holds after. */
+  private def ruleTake(rule: String, untaken: AgreementTakes.Unagreed): HeldAnswers.Apart[Option[ResolverDecision]] =
+    untaken.held.apart(its => takes(rule)(untaken.copy(held = its)))
+  /** The first of [[AgreementTakes.FallThrough]] to take a film for the cluster, else the cluster as the model left it:
+   *  each read on through what those before it read. */
+  @scala.annotation.tailrec
+  private def fellThrough(untaken: AgreementTakes.Unagreed, rules: List[String] = AgreementTakes.FallThrough.toList): ResolverDecision =
+    rules match {
+      case Nil          => untaken.decision
+      case rule :: rest =>
+        val HeldAnswers.Apart(took, after) = ruleTake(rule, untaken)
+        took match {
+          case Some(decided) => decided
+          case None          => fellThrough(untaken.copy(held = after), rest)
+        }
+    }
 }
 
 private[identity] object AgreementTakes {
@@ -152,7 +171,7 @@ private[identity] object AgreementTakes {
     /** The cluster, as its candidates are read by ([[CorrectionKeySource.Candidates]]). */
     def cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(id, listings, digest)
     /** Its venue posters' distances, the questions they ask noted in `asking`. */
-    def distances: Distances = distancesNoting(_, asking)
+    def distances: Distances = distancesNoting(held, _, asking)
   }
 
   /** What one take reads ONCE however many rounds its parts take ([[HeldAnswers.apart]]): each house production's title

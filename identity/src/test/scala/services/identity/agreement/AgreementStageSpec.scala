@@ -369,6 +369,25 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     decided("Klondike - Frauen heilen die Welt", Some(2022)).film shouldBe Some(913760)
   }
 
+  it should "read nothing of the film the families agree on where the billing names it as one piece beside another thing" in {
+    // UK "Kind Hearts and Coronets - A Derek Webb Comedy play" (snapshot 4b step 11): the piece decides the take, so the
+    // agreed take is never read -- read first, it asked TMDB's find of the agreed film's IMDb id, its posters and its
+    // candidates' searches, none of which the take's answer reads
+    val found = scala.collection.mutable.ArrayBuffer.empty[String]
+    def decided(title: String) = {
+      val billed = listing(KinoMuza, title)
+      val model  = ModelResolution.of(ResolverDecision(Seq(billed.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
+      AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver,
+        tmdbOf = { imdb => found += imdb; Answer.Known(Option.when(imdb == "tt16315948")(913760)) }, new InMemoryAgreementVerdicts,
+        clock = _root_.tools.SpecClock.Pinned).apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
+    }
+    decided("Klondike - Frauen heilen die Welt").film shouldBe None
+    found shouldBe empty
+    // the film agreed on is read where the billing is the film's alone
+    decided("Klondike - Film Club").film shouldBe Some(913760)
+    found should contain ("tt16315948")
+  }
+
   it should "say why it takes no film the families agree on that a guard refuses, and keep that reason with its verdict" in {
     // a year the title bills four years from the agreed film's ([[services.identity.PosterEvidence.datingApart]])
     val billed   = listing(KinoMuza, "Klondike 2026")

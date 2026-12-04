@@ -32,8 +32,8 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
   def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
       decide: (HeldAnswers, Take.Noting) => R): R =
     HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
-      decide(held, (also, asked) => {
-        val (distances, asking) = PosterReading.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
+      decide(held, (its, also, asked) => {
+        val (distances, asking) = PosterReading.distancesOver(its, evidence.hasTmdb, showing, also)(its(CorrectionKeySource.Candidates(cluster)).films)
         asked ++= asking
         distances
       })
