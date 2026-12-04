@@ -28,6 +28,11 @@ unset KINOWO_STALL_FILE KINOWO_PROGRESS_FILE
 # cases failed the precheck that pass on their own (2026-11-09). The cases that want it set it themselves.
 unset PREPUSH_GITOPS
 unset PREPUSH_GATE_ATTEMPTS
+# No bytecode into the checkout: the Python these specs run (the hook's selection, sandbox_copy.py, the scratch repositories'
+# tools) imports scripts/lib, and a __pycache__ left there is a leftover the script-tests run's tree check fails as POLLUTE
+# (scripts/run-script-tests). run-script-tests exports this to its tests; a spec run by hand or by another caller gets it here.
+# `python3 -I` ignores the variable, so every launch of one passes -B beside it (scripts/lib/processes/tool_python.py).
+export PYTHONDONTWRITEBYTECODE=1
 # The gate's retries come back at once: a failing read is asked 3 times without a pause between.
 export PREPUSH_GATE_RETRY_SECONDS=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

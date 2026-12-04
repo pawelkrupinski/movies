@@ -7,6 +7,10 @@
 
 printf '\033[36m▸\033[0m pre-push --plan\n'
 
+# a spec of this family run by hand, or by a caller that did not set the variable, still writes no __pycache__ into the checkout
+check "the specs' shared harness stops Python writing bytecode, whatever environment it is sourced in" "True" \
+  "$(env -u PYTHONDONTWRITEBYTECODE bash -c '. "$1/scripts/hooks/pre-push-test-lib.sh" > /dev/null 2>&1; python3 -c "import sys; print(sys.dont_write_bytecode)"' _ "$REPO_ROOT")"
+
 # plan <path>... -> the selected checks, space-separated
 plan() { printf '%s\n' "$@" | "$REPO_ROOT/scripts/hooks/pre-push" --plan | tr '\n' ' ' | sed 's/ $//'; }
 
