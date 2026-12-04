@@ -8,10 +8,10 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailF
 
 /** The lookups through `via` as `held` holds them, each answer read noted in `receipt` by the digest of what it read
  *  ([[Dependency.digest]]): a decision's view, made for it alone, each of its resolver's candidate rounds -- the
- *  pages' presence, the pages, the searches, the records -- held whole before it is asked ([[fetch]], [[prefetch]]), so a
+ *  pages' presence, the pages, the searches, the records -- held whole before it is asked ([[HeldRoundLookups]]), so a
  *  round not held yet is read in one, as a family's resolve's are ([[FamilyLookups]]). */
 private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Via, receipt: mutable.Map[Dependency, Long])
-    extends IdentityLookups {
+    extends HeldRoundLookups[HeldAnswers.Key[?]](held.hold) {
   import HeldLookups.*
 
   private var gap = false
@@ -41,14 +41,9 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
   override def cast(tmdbId: Int): Answer[Option[Seq[String]]]                = castOf(tmdbId)
   override def overview(tmdbId: Int): Answer[Option[ProseWords]]             = noted(Overview(via, tmdbId))
 
-  /** A round, every page's presence held first: which pages it asks follows from them. */
-  override def fetch(questions: AnswerSource.Questions): services.identity.AnswerSnapshot = {
-    held.hold(questions.pages.map(HasPage(via, _)))
-    super.fetch(questions)
-  }
-  /** A round's questions, announced: each answer they ask held. */
-  override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
-    held.hold(details.map(Page(via, _)) ++ queries.map(Search(via, _)) ++ films.map(Record(via, _)))
+  protected def presenceOf(listing: Listing): HeldAnswers.Key[?] = HasPage(via, listing)
+  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Iterable[HeldAnswers.Key[?]] =
+    details.map(Page(via, _)) ++ queries.map(Search(via, _)) ++ films.map(Record(via, _))
 
   /** TMDB's own vote on the no-match `decision`: the film it leans to, else the best-ranked candidate it weighed -- its
    *  record as these lookups read it (the verdict's receipt), so it links to a family's pick by facts as well as by ids. */
