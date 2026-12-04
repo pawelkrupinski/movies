@@ -62,6 +62,18 @@ class ArchiveReplayWiring(
   override protected def identityHistoryOverrides: Set[services.tmdb.IdentityHistory.Override] =
     Set(services.tmdb.IdentityHistory.Override.Unwritten)
 
+  // A hermetic leg's world is its recording, as a fixture boot's is (RecordedCorpus.settled, FixtureTestWiring): every
+  // question had its one try when it was recorded, and one it holds no answer to is given up on, never waited on. The
+  // leg runs no TaskWorker, so read through the question memory such a question would wait for good, and R1 serves every
+  // take behind it no film (Identity model convergence #1687). A recording run asks live and keeps the memory's reads.
+  override protected def questionAttempted: services.identity.vocabulary.Question => Boolean =
+    if (hermetic.isDefined) RecordedCorpus.settled else super.questionAttempted
+  override protected def questionGivenUp: services.identity.vocabulary.Question => Boolean =
+    if (hermetic.isDefined) RecordedCorpus.settled else super.questionGivenUp
+  override protected def identityLiveAsks: services.lookupfill.LiveAsks =
+    if (hermetic.isDefined) services.lookupfill.LiveAsks.remembered(identityQuestionMemory, RecordedCorpus.settled)
+    else super.identityLiveAsks
+
   private def live(fetch: HttpFetch): HttpFetch = sharedLive.fold(fetch)(_.over(fetch))
 
   // A wiring that reaches the real wire counts toward the run's report of what it asked each service (CiHttpCalls);

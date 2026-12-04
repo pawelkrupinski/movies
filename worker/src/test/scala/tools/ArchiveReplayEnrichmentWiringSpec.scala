@@ -353,6 +353,30 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     recording.imdbIdResolver.retriesFailures shouldBe true
   }
 
+  // R1 serves a waiting take its last settled film or none, and a hermetic leg runs no TaskWorker to ask a question
+  // again: read through the question memory, a question the recording holds no answer to would wait for good, and every
+  // take behind one would show no film (Identity model convergence #1687: tmdbId 9.4% of prod's in the UK). Its world is
+  // the recording, as a fixture boot's is (RecordedCorpus.settled); a recording run, which asks live, keeps the memory.
+  it should "read every question attempted and given up on, where a recording reads the question memory" in {
+    final class Exposed(missing: Option[MissingFixtures])
+        extends ArchiveReplayWiring(Country.Poland, new InMemoryScrapeArchiveRepository, None, new FetchOnlyStorage, fixtureTree,
+          settings.FixtureRoot.RepositoryRelative, missing) {
+      def reads(question: services.identity.vocabulary.Question): (Boolean, Boolean, Boolean) =
+        (questionAttempted(question), questionGivenUp(question), identityLiveAsks.givenUp(question))
+    }
+    val title    = "Lalka"
+    val question = services.identity.vocabulary.Question.VenuePage(models.ListingKey.Published(models.KinoMuza.displayName, title, None, Nil))
+    val hermetic = new Exposed(Some(new MissingFixtures))
+    stoppedAtEnd += hermetic.imdbIdResolver
+    hermetic.reads(question) shouldBe ((true, true, true))
+    useFreshTree()
+    val recording = new Exposed(None)
+    stoppedAtEnd += recording.imdbIdResolver
+    withClue("a recording reads the question memory, where a question never asked is not attempted: ") {
+      recording.reads(question)._1 shouldBe false
+    }
+  }
+
   it should "refuse an unrecorded enrichment request and name its fixture" in {
     val missing = new MissingFixtures
     val wiring  = hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
