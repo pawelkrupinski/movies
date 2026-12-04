@@ -9836,6 +9836,8 @@ services.cinemas.uk.OriginSiteClient
 services.cinemas.uk.OriginSiteReads
 services.cinemas.uk.PicturehouseClient
 services.cinemas.uk.PicturehouseClient$
+services.cinemas.uk.PicturehouseFilmPage
+services.cinemas.uk.PicturehouseFilmPage$
 services.cinemas.uk.PicturehouseParser
 services.cinemas.uk.PicturehouseParser$
 services.cinemas.uk.PicturehouseParser$ScheduledFilm

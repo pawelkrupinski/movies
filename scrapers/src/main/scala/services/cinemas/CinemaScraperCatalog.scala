@@ -94,10 +94,10 @@ class CinemaScraperCatalog(
    *  residential egress the listings need too. */
   val flicksFilmPages: HttpFetch = chainDetailCache("flicks", flicksFetch, FlicksClient.DetailTtl)
 
-  /** The UK's hand-wired venues. */
   /** Where every Picturehouse venue reads its films' pages: one chain-wide cache (keyed by the one page URL a film has)
    *  serves them all, across worker servers. */
   val picturehouseFilmPages: HttpFetch = chainDetailCache("picturehouse", egress.direct, PicturehouseClient.DetailTtl)
+  /** The UK's hand-wired venues. */
   val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages)
 
   // ── Germany (AlloCiné/Filmstarts website-JSON) ───────────────────────────
