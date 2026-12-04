@@ -99,20 +99,15 @@ class ShareCardBackfill(
       try event
       catch { case scala.util.control.NonFatal(e) => logger.warn(s"share cards backfill: $what failed: ${e.getMessage}", e) })
 
-  /** Enqueue what the last sweep found missing while the render backlog has room. Returns how many
-   *  renders it enqueued. */
+  /** Enqueue what the last sweep found missing while the render backlog has room: the pending films while the room
+   *  lasts, then a retry of the posterless ones in what room is left. Returns how many renders it enqueued. */
   private def topUp(): Int =
-    if (state.get.hasBacklogWork) enqueueWithinBacklog() else 0
-
-  private def enqueueWithinBacklog(): Int =
-    Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.fold(0)(backlog => dripInto(maxBacklog.value - backlog))
-
-  /** Ask for the pending films while `room` lasts, then retry the posterless ones in what room is left. */
-  private def dripInto(room: Int): Int = {
-    val (roomLeft, enqueued) = drain(room, 0)
-    publish()
-    enqueued + retryPosterless(roomLeft)
-  }
+    if (!state.get.hasBacklogWork) 0
+    else Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.fold(0) { backlog =>
+      val (roomLeft, enqueued) = drain(maxBacklog.value - backlog, 0)
+      publish()
+      enqueued + retryPosterless(roomLeft)
+    }
 
   /** One pending film a time, each asked for with the film's latest inputs: the room left and the renders enqueued. */
   @scala.annotation.tailrec

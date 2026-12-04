@@ -100,13 +100,10 @@ object RetiredVenueRows {
 
   def sweep(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
             now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows =
-    if (roster.isEmpty) emptyRoster()
-    else sweepStores(screenings, slots, roster, now.minusMillis(grace.toMillis))
-
-  private def emptyRoster(): RetiredVenueRows = {
-    logger.warn("Retired-venue rows: the roster is EMPTY — refusing to treat any venue as retired.")
-    none
-  }
+    if (roster.isEmpty) {
+      logger.warn("Retired-venue rows: the roster is EMPTY — refusing to treat any venue as retired.")
+      none
+    } else sweepStores(screenings, slots, roster, now.minusMillis(grace.toMillis))
 
   private def sweepStores(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
                           cutoff: Instant): RetiredVenueRows =
@@ -136,16 +133,15 @@ object RetiredVenueRows {
     val slotsDeleted      = deleteFrom(slots, slotRows)
     val perVenue          = (screeningRows.toSeq ++ slotRows.toSeq).groupMapReduce(venueOf)(_ => 1L)(_ + _)
     val removed           = RetiredVenueRows(screeningsDeleted, slotsDeleted, perVenue)
-    if (removed.rows == 0) none else audited(removed)
+    if (removed.rows == 0) none
+    else {
+      RemovalAudit.retiredVenueRowsRemoved("side-rows.retiredVenues", removed.screenings, removed.slots, removed.venues)
+      removed
+    }
   }
 
   private def deleteFrom(store: Option[SlotKeyedRows], rows: Set[String]): Long =
     store.filter(_ => rows.nonEmpty).fold(0L)(_.deleteRows(rows))
-
-  private def audited(removed: RetiredVenueRows): RetiredVenueRows = {
-    RemovalAudit.retiredVenueRowsRemoved("side-rows.retiredVenues", removed.screenings, removed.slots, removed.venues)
-    removed
-  }
 
   /** A store's row ids with their last write — empty when the store is not wired — or None
    *  when its read failed (logged). */

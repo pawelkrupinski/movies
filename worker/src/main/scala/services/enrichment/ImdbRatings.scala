@@ -46,20 +46,18 @@ class ImdbRatings(
   // 2026-07-30 CDN block look like ~47h of films that simply have no rating.
   // A film IMDb genuinely doesn't rate still returns None — see tools.ReadOutcome.
   protected def refreshOne(key: CacheKey): Option[String] =
-    cache.get(key).flatMap(e => e.imdbId.fold(skipWithoutId(key))(id => refreshRow(key, e, id)))
-
-  private def skipWithoutId(key: CacheKey): Option[String] = {
-    logger.info(s"IMDb: ${ImdbRatings.label(key)} → no imdbId yet, skipping rating")
-    None
-  }
-
-  // Write the rating whenever the displayed badge value changed; the details slot writes as soon as its content changes.
-  private def refreshRow(key: CacheKey, e: MovieRecord, id: String): Option[String] = {
-    val update = updates.of(e, imdb.lookup(id), imdb.details(id))
-    logger.info(s"IMDb: ${ImdbRatings.label(key)} $id → ${update.describe(e.imdbRating)}")
-    update.writes.foreach(cache.putIfPresent(key, _))
-    update.badge
-  }
+    cache.get(key).flatMap { e =>
+      e.imdbId.fold {
+        logger.info(s"IMDb: ${ImdbRatings.label(key)} → no imdbId yet, skipping rating")
+        Option.empty[String]
+      } { id =>
+        // Write the rating whenever the displayed badge value changed; the details slot writes as soon as its content changes.
+        val update = updates.of(e, imdb.lookup(id), imdb.details(id))
+        logger.info(s"IMDb: ${ImdbRatings.label(key)} $id → ${update.describe(e.imdbRating)}")
+        update.writes.foreach(cache.putIfPresent(key, _))
+        update.badge
+      }
+    }
 
   // ── Full-corpus walk ───────────────────────────────────────────────────────
 
