@@ -51,8 +51,7 @@ class PicturehouseClient(
    *  A ref off the chain's own site (the flicks.co.uk link a listing kept from the retired source) has no detail: an
    *  empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    if (CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
-    else DetailFetchOutcome.page(detailHttp, ref).map(PicturehouseFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts)(PicturehouseFilmPage.parse)
 }
 
 object PicturehouseClient {

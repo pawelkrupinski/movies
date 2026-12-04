@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -36,8 +36,7 @@ class WtwCinemasClient(
   /** `ref` is the listing's `filmUrl`, the film page ([[JacroFilmPage]]). A ref off the venue's own site (the flicks.co.uk link
    *  a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    if (CinemaScraper.hostsOf(ref) != scrapeHosts) Some(FilmDetail())
-    else DetailFetchOutcome.page(http, ref).map(JacroFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(JacroFilmPage.parse)
 }
 
 object WtwCinemasClient {

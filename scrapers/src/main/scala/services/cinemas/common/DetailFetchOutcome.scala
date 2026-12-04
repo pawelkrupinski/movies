@@ -62,6 +62,12 @@ object DetailFetchOutcome {
    *  loaded is a detail even when it parses to nothing — stamped, not retried. */
   def page(http: HttpFetch, url: String): Option[String] = transientToNone(HttpRead.page(http, url))
 
+  /** A film page of the venue's own site, parsed: a `ref` off `hosts` (the flicks.co.uk link a listing kept from a
+   *  retired source) has no detail to give, so it is an empty one rather than a request that cannot say anything.
+   *  A transient failure is none (retried), a page gone for good escapes ([[page]]). */
+  def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String])(parse: String => FilmDetail): Option[FilmDetail] =
+    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, ref).map(parse)
+
   private def notFoundCode(failure: Throwable): Option[Int] = ReadOutcome.classify(failure) match {
     case Left(notFound: AbsentReason.NotFound) => Some(notFound.code)
     case _                                     => None

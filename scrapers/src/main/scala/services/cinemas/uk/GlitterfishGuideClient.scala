@@ -4,7 +4,7 @@ import java.time.{Instant, LocalDate}
 
 import models.*
 import play.api.libs.json.JsValue
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -57,8 +57,7 @@ class GlitterfishGuideClient(
   /** `ref` is the listing's `filmUrl`, the film page ([[GlitterfishFilmPage]]). A ref off the venue's own site (the
    *  flicks.co.uk link a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    Some(ref).filter(CinemaScraper.hostsOf(_) == scrapeHosts)
-      .fold(Option(FilmDetail()))(url => DetailFetchOutcome.page(http, url).map(GlitterfishFilmPage.parse))
+    DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(GlitterfishFilmPage.parse)
 
   private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
 
