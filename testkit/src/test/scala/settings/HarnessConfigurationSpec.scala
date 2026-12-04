@@ -52,6 +52,10 @@ class HarnessConfigurationSpec extends AnyFlatSpec with Matchers {
     resolvedFrom("KINOWO_HARD_CLUSTERS_DUMP" -> "no").hardClusterDump shouldBe HardClusterDump(false)
     resolvedFrom("KINOWO_E2E_NEWEST_RECORDING" -> "1").newestCachedRecording shouldBe NewestCachedRecording(true)
     resolvedFrom().newestCachedRecording shouldBe NewestCachedRecording(false)
+    resolvedFrom().fetchPinnedCorpus shouldBe FetchPinnedCorpus(true)
+    resolvedFrom("KINOWO_E2E_FETCH_PINNED" -> "0").fetchPinnedCorpus shouldBe FetchPinnedCorpus(false)
+    resolvedFrom("KINOWO_E2E_FETCH_PINNED" -> "Off").fetchPinnedCorpus shouldBe FetchPinnedCorpus(false)
+    resolvedFrom("KINOWO_E2E_FETCH_PINNED" -> "1").fetchPinnedCorpus shouldBe FetchPinnedCorpus(true)
   }
 
   it should "give a capture's live reads four at a time per host, unless the parallel runs split it" in {

@@ -122,7 +122,7 @@ abstract class CorpusShapeSpec extends AnyFlatSpec with Matchers with SuiteConfi
 
   Country.all.foreach { country =>
     lazy val recorded = ListingCorpora.recordedPath(country, harness.identityCorpusDirectory.map(_.value), harness.identityCache.map(_.value),
-      harness.newestCachedRecording.value).map(file => file -> new Checked(ListingCorpora.recorded(country, file.path)))
+      harness.newestCachedRecording.value, if (harness.fetchPinnedCorpus.value) Some(ListingCorpora.fetchPinned(country)) else None).map(file => file -> new Checked(ListingCorpora.recorded(country, file.path)))
     register(ListingCorpora.recordedLabel(country), () => recorded.getOrElse(cancel(ListingCorpora.absent(country)))._2,
       () => recorded.map(_._1.origin).getOrElse(""))
   }

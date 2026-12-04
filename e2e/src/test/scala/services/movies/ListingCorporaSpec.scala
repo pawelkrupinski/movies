@@ -38,4 +38,20 @@ class ListingCorporaSpec extends AnyFlatSpec with Matchers with ScratchDirectori
     corpusIn(cache, "38713274617", "pl")
     ListingCorpora.recordedPath(Country.Poland, None, Some(cache), newestCached = true).map(_.origin).get should include("checked in")
   }
+
+  it should "come from the pinned recording when nothing named or checked in holds it, and never fetch it when something does" in {
+    val pinned = tempDirectory("pinned-corpus")
+    Files.write(pinned.resolve("cinema-scrapes-us.json.gz"), Array.emptyByteArray)
+    Files.write(pinned.resolve("cinema-scrapes-pl.json.gz"), Array.emptyByteArray)
+    val found = ListingCorpora.recordedPath(Country.UnitedStates, None, None, newestCached = false, Some(pinned))
+    found.map(_.path) shouldBe Some(pinned.resolve("cinema-scrapes-us.json.gz"))
+    found.map(_.origin).get should include("pinned recording")
+    // Poland's is checked in, and a named directory wins: the pinned one is asked for in neither case
+    ListingCorpora.recordedPath(Country.Poland, None, None, newestCached = false, fail("fetched though checked in")).map(_.origin).get should include("checked in")
+    val named = tempDirectory("corpora")
+    Files.write(named.resolve("cinema-scrapes-us.json.gz"), Array.emptyByteArray)
+    ListingCorpora.recordedPath(Country.UnitedStates, Some(named), None, newestCached = false, fail("fetched though named")).map(_.origin) shouldBe Some("KINOWO_IDENTITY_CORPUS_DIR")
+    // no pinned corpus for the country: absent, never a silent pass
+    ListingCorpora.recordedPath(Country.Spain, None, None, newestCached = false, Some(pinned)) shouldBe None
+  }
 }

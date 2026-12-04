@@ -238,6 +238,7 @@ scripts/ci/old-ref-deps-key.sh
 scripts/ci/order-passes-present.sh
 scripts/ci/pack_corpus.py
 scripts/ci/pack_corpus_test.py
+scripts/ci/pinned-corpus.sh
 scripts/ci/population-walk-diff
 scripts/ci/population_walk_diff.py
 scripts/ci/pull-pinned-image.sh

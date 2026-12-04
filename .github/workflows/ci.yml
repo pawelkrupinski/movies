@@ -171,6 +171,7 @@ jobs:
             e2e: ${{ steps.scope.outputs.e2e }}
             pages: ${{ steps.scope.outputs.pages }}
             browsers: ${{ steps.scope.outputs.browsers }}
+            corpus-pins: ${{ steps.corpus-pins.outputs.corpus-pins }}
         steps:
             # What the live-script check reads (ci-row-scope.sh), nothing else: no 21k-file checkout for a few seconds' job.
             # build.sbt too, as every file at the root: a sparse checkout holds them all.
@@ -196,6 +197,15 @@ jobs:
                   BEFORE: ${{ github.event.before }}
                   PULL_REQUEST: ${{ github.event.pull_request.number }}
               run: scripts/ci/ci-row-scope.sh --outputs
+            # THE ONE READING OF THE PINS: which recording's corpus each country's `e2e (recorded)` read is decided here,
+            # once, as WorkflowPlanSpec asks of a plan job. FAILS OPEN: unreadable pins leave the output empty and the
+            # row reads them itself (scripts/ci/pinned-corpus.sh).
+            - name: Which recording does each country's corpus come from?
+              id: corpus-pins
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  KINOWO_REPO: ${{ github.repository }}
+              run: scripts/ci/pinned-corpus.sh plan >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -937,6 +947,11 @@ jobs:
     #              auto-rides this shard and can't be silently dropped. See the
     #              `@CorpusReplay` tag annotation in CorpusReplay.java.
     #
+    #   recorded — the corpus-shape specs (CinemaSlotInvariantsSpec, SearchQueryMarkersSpec) over the UK, US and ES
+    #              corpora of the PINNED recording, fetched from the identity-recordings archive (the pin archives
+    #              it), which no checked-in file holds. A failed fetch is INFRASTRUCTURE, a
+    #              `Runner preflight` step, never a test red.
+    #
     # Uses FixtureTestWiring (no Mongo); reports go to the root unit/ dir
     # (unitReportSettings) → a per-shard `e2e tests (<shard>)` check.
     e2e:
@@ -948,12 +963,17 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: [ corpus, rest ]
+                shard: [ corpus, rest, recorded ]
                 include:
                     - { shard: corpus,   cmd: e2eCorpus }
                     - { shard: rest,     cmd: e2eRest }
+                    - { shard: recorded, cmd: corpusShapeRecorded }
         runs-on: ubuntu-26.04
         timeout-minutes: 40 # longest green row 31 min (CiRowTimeoutSpec)
+        env:
+            # Only the `recorded` row reads the pinned recording (KINOWO_IDENTITY_CORPUS_DIR, set by its fetch step); the
+            # others read what is checked in and would otherwise fetch the pinned corpus of the countries it lacks.
+            KINOWO_E2E_FETCH_PINNED: '0'
         permissions:
             contents: read
             checks: write
@@ -1073,6 +1093,24 @@ jobs:
                       'cd "$0" && "$1" worker "$2" "$3"' "$context" "$PWD/scripts/ci/build-image.sh" \
                       ${{ env.IMAGE_REPO }}/movies-worker ${{ github.sha }}
 
+            # A failure here is the runner's or GitHub's, never a test's: the step is named `Runner preflight` for ci-why,
+            # and the tool says INFRASTRUCTURE in its error. Its reads retry with a backoff (gh_download).
+            - name: "Runner preflight: fetch the pinned recording's corpora"
+              if: matrix.shard == 'recorded'
+              timeout-minutes: 25
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  KINOWO_REPO: ${{ github.repository }}
+                  CORPUS_PINS: ${{ needs.scope.outputs.corpus-pins }}
+                  # one asset is at most ~36 MB: a read that moves nothing for 5 minutes is a failed attempt, asked again
+                  KINOWO_IDENTITY_DOWNLOAD_TIMEOUT: '300'
+              run: |
+                  . scripts/ci/bounded-step.sh
+                  corpus=$(scripts/ci/pinned-corpus.sh fetch --pins "$CORPUS_PINS" uk us es)
+                  echo "KINOWO_IDENTITY_CORPUS_DIR=$corpus" >> "$GITHUB_ENV"
+            - name: End what a timed-out step left running
+              if: always()
+              run: scripts/ci/bounded-step.sh --reap
 
             - run: sbt ${{ matrix.cmd }}
               env:

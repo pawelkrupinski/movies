@@ -98,6 +98,11 @@ final class HarnessConfiguration(val env: Env) {
   /** `KINOWO_E2E_NEWEST_RECORDING` (`1` or `true`) — the e2e corpus specs fall back to the newest recording in the identity
    *  cache for a country no corpus directory or checked-in file holds. Off by default: a local run reads what the gate reads. */
   def newestCachedRecording: NewestCachedRecording = NewestCachedRecording(env.flag("KINOWO_E2E_NEWEST_RECORDING"))
+  /** `KINOWO_E2E_FETCH_PINNED` (`0`, `false`, `no` or `off` turn it off) — the e2e corpus specs fetch a country's corpus from the
+   *  PINNED recording (scripts/ci/pinned-corpus.sh) when no corpus directory or checked-in file holds it, so a local run reads
+   *  what Main's `e2e (recorded)` row reads. On by default; Main's other e2e rows switch it off. */
+  def fetchPinnedCorpus: FetchPinnedCorpus =
+    FetchPinnedCorpus(!text("KINOWO_E2E_FETCH_PINNED").exists(value => Set("0", "false", "no", "off")(value.toLowerCase(Locale.ROOT))))
   /** `KINOWO_IDENTITY_GATE=strict` — the identity query-coverage gate fails on any gap, not just reports it. */
   def identityGateStrict: IdentityGateStrict = IdentityGateStrict(text("KINOWO_IDENTITY_GATE").contains("strict"))
   /** `KINOWO_IDENTITY_FULL` — comma-separated codes of the full recorded corpora the identity gate

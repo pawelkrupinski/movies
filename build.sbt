@@ -874,13 +874,17 @@ addCommandAlias("e2eRest",     "e2e/Test/testOnly * -- -l services.movies.Corpus
 // every listing's title search; `-z recorded:<cc>` selects that country's tests alone, so the Polish
 // fixture boot those specs also cover stays in `e2eRest`. A hermetic leg's takes row runs them at the
 // base and the head and a recording's convergence row ahead of its suite, through these aliases.
-def corpusShape(code: String): String =
-  s"e2e/Test/testOnly services.movies.CinemaSlotInvariantsSpec services.movies.SearchQueryMarkersSpec -- -z recorded:$code"
+def corpusShape(codes: String*): String =
+  s"e2e/Test/testOnly services.movies.CinemaSlotInvariantsSpec services.movies.SearchQueryMarkersSpec -- -z recorded:${codes.mkString(" -z recorded:")}"
 addCommandAlias("corpusShapePoland",  corpusShape("pl"))
 addCommandAlias("corpusShapeGermany", corpusShape("de"))
 addCommandAlias("corpusShapeUk",      corpusShape("uk"))
 addCommandAlias("corpusShapeSpain",   corpusShape("es"))
 addCommandAlias("corpusShapeUs",      corpusShape("us"))
+// Main's `e2e (recorded)` row: the UK, US and ES corpus-shape tests in one JVM, over the pinned recording's corpora
+// (scripts/ci/pinned-corpus.sh fetch, KINOWO_IDENTITY_CORPUS_DIR) -- no checked-in file holds them. Poland's and Germany's
+// join once the pinned recording's own corpora pass those specs (the checked-in July ones are what `e2eRest` reads today).
+addCommandAlias("corpusShapeRecorded", corpusShape("uk", "us", "es"))
 addCommandAlias("convergencePolandSample",  "e2e/Test/testOnly services.movies.PolandSampleConvergenceSpec")
 addCommandAlias("convergenceGermanySample", "e2e/Test/testOnly services.movies.GermanySampleConvergenceSpec")
 addCommandAlias("convergenceUkSample",      "e2e/Test/testOnly services.movies.UnitedKingdomSampleConvergenceSpec")
