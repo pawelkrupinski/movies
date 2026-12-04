@@ -190,7 +190,7 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   }
 
   /** `table`, with every listing's venue page stating `page`'s facts. */
-  private final class Paged(page: DetailFacts) extends IdentityLookups {
+  private class Paged(page: DetailFacts) extends IdentityLookups {
     def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(listing.page.map(_ => page))
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
@@ -212,6 +212,27 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     decidedPaged(flicks, stale).film shouldBe Some(metSamson.id)
     // the venue's own page stating it is the venue's fact: it stands against the record
     decidedPaged(flicks.copy(page = Some("https://kino.example/samson")), stale).film shouldBe None
+  }
+
+  // the resolver rule R1 (no temporary wrong resolves): the catalogue-blind read's answers are gathered up front, and a gap
+  // among them takes no film, though the searches answered already find it -- the relay stays undecided until every one
+  // is answered, then takes the production
+  "a relay one of whose catalogue-blind searches is not answered yet" should "take nothing until it is, then the production broadcast on its day" in {
+    val stale   = DetailFacts(Some(2018), Nil, Some(184), None, Seq("USA"))
+    val flicks  = screening("MetOpera: Samson et Dalila", "2026-12-08").copy(page = Some("https://www.flicks.co.uk/movie/met-opera-samson-et-dalila/"))
+    val queried = new java.util.concurrent.atomic.AtomicBoolean(false)
+    val lookups = new Paged(stale) {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
+        case _: CandidateQuery.Imdb if !queried.get => Answer.Unknown
+        case _                                      => table.candidates(query)
+      }
+    }
+    val stage = AgreementStageFixture(silent, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
+      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(lookups))
+    val model = ModelResolution.of(ResolverDecision(Seq(flicks.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)())
+    stage.apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head.film shouldBe None
+    queried.set(true)
+    stage.apply(model, Map(flicks.key -> flicks).get, version = 2).decisions.head.film shouldBe Some(metSamson.id)
   }
 
   /** The model's own take of `film` for `listing`, read by the stage. */

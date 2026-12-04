@@ -76,6 +76,8 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   val recorded: Map[Int, Candidate] = hitsById.map { case (id, hits) => id -> Candidate.of(id, hits, records(id)) }
   /** Whether these listings are part of a larger corpus, read through its context. */
   def partOfCorpus: Boolean = corpus.isDefined
+  /** Is a question the rounds gathered still a gap ([[Answer.Unknown]]): a page, search or record not answered yet? */
+  def gap: Boolean = Iterator(snapshot.searches, snapshot.records, snapshot.pages).exists(_.valuesIterator.contains(Answer.Unknown))
   /** A whole resolve's lookup counts ([[Resolution]]): the film records it looked up, and the questions, venue pages and
    *  records it asked that went unanswered -- a region's records are its corpus's, none looked up here. */
   def filmLookups: Int    = if (partOfCorpus) 0 else records.size

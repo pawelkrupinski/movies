@@ -42,9 +42,8 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  read asks has no answer. */
   private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[Int] =
     if (!listings.exists(ListingShape.stagesAWork) || !listings.exists(_.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry))) Nil
-    else {
-      searchedFilms(listings, new CatalogueBlind(lookups)).getOrElse(Nil)
-    }
+    // the catalogue-blind resolve's answers are read up front, in its rounds: a gap among them reads no film
+    else evidence.knownNodesOf(listings, new CatalogueBlind(lookups)).fold(Seq.empty[Int])(ClusterCandidates.filmsOf)
 
   /** The house productions the families hold of the works the listings bill, as their searches by the listings' own
    *  titles find them — each search's first [[FamilyLookups.Records]] hits whose title bills a house beside a work, their
@@ -76,11 +75,6 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
       decide: (HeldAnswers, Take.Noting) => R): R =
     posters.takeRounds(cluster, showing)(decide)
-
-  /** The TMDB films the listings' own evidence reaches, none denied and no fallback id — None while a search they ask
-   *  has no answer. */
-  private[agreement] def searchedFilms(listings: Seq[Listing], lookups: IdentityLookups): Option[Seq[Int]] =
-    evidence.knownNodesOf(listings, lookups).map(ClusterCandidates.filmsOf)
 
   /** The TMDB films the cluster's own evidence reaches, none denied ([[ClusterCandidates.read]]), what they read noted in
    *  no receipt: as a take reads them. */

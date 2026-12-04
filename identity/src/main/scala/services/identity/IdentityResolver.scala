@@ -101,6 +101,14 @@ object IdentityResolver {
                  decorations: TitleDecorations = TitleDecorations.resolver)(focused: Listing => Boolean): Seq[NodeEvidence] =
     evidenceIn(new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, decorations))(focused)
 
+  /** [[evidenceOf]] every listing, none while a question its rounds gathered up front is a gap ([[CandidateGeneration.gap]]):
+   *  nothing is scored over a gap. */
+  def knownEvidenceOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
+                      calibration: IdentityCalibration): Option[Seq[NodeEvidence]] = {
+    val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, TitleDecorations.resolver)
+    Option.unless(stages.generation.gap)(evidenceIn(stages)(_ => true))
+  }
+
   private def evidenceIn(stages: ResolveStages)(focused: Listing => Boolean): Seq[NodeEvidence] =
     focusedScored(stages)(focused).map { case (node, scored) =>
       NodeEvidence(node.listings.map(_.key), scored.map(s => CandidateEvidence(s.candidate.tmdbId, s.candidate.film, s.probability, s.rank, s.denied,

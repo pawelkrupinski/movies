@@ -145,8 +145,9 @@ questions, wait and a poster's veto, applied by its caller, `AgreementTakes.appl
 decided in rounds over its keys (step 10, 2026-12-04: `TakePosters.takeRounds`): the posters' distances, the agreed and
 filled films' TMDB finds (`HeldAnswers.Found` / `Attempted`, `AgreementEvidence.filmNamed`, the one reader the
 corrections' share) and the poster vote's record (`HeldLookups.Record`);
-`AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`) is a key read by
-`HeldLookups.knownRead`;
+`uncatalogued` (behind `CatalogueBlind`) reads its resolve's answers up front, in the resolver's own rounds, and takes no
+film over a gap among them (`IdentityResolver.knownEvidenceOf`, `CandidateGeneration.gap`: `UnknownNoting` gone,
+2026-12-04, section 7);
 then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`
 off its lock; 5b: the snapshot carrying the record aspects and venue pages' presence for `LookupLedger` and
 `ReplayLookups`; 5c: drift slices stored as snapshots). A decision's cost is its rounds times its own work, so a decision
@@ -508,7 +509,7 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
 | 1 versioned answers | **already built; dropped as a step** | A receipt records each dependency's digest when it is read, and `Memo.clean` already checks it by version: the change feed's filings since the verdict's version (`filedSince`), comparing by value only the keys filed since, so a same-value refiling wakes nothing. Every Nth check reads all again (`stands` / `verified`, full validation), which is the drift detector, not a re-read to compare. Comparing versions alone would re-decide on every same-value refiling: more passes, so it fails R2. A compare-and-set on the stored verdicts closes no race, because the applying thread is their one writer. What is left is a cleanup that rides with item 5: `AgreementEvidence`'s paired overloads (`digestNow` / `readNow` / `answered` / `tried` / `staleOf`, each once over the apply's answers and once over a snapshot, plus `triedNow`) fold into one reader over a snapshot. |
 | 2 live asks out of decisions | **keep, after the R1 audit** | `StoredFirstLookups` (`worker/.../lookupfill/ModelLookups.scala`) asks TMDB live mid-resolve, gated by `QuestionMemory`'s clock. `LookupFill` (model) and `AgreementAsker` (agreement) already fill gaps as jobs, so the live path is a second way to get the same answer. It goes: a gap is `Unknown`, the fill files it, and its filing wakes the next batch. This deletes `StoredFirstLookups`, `LiveAsks` and the clock read inside a decision, and makes the decision's answers the store's alone, which is item 3's precondition. |
 | 3 one batch adapter (stage 5a) | **keep: the core step** | `TrackedLookups` (114 lines: per-kind stopwatches, a lock around `round`), `StoredTmdbLookups`' `Holding`, and `ObservationReads.asking` (the thread-local that attributes store keys to a question) collapse into one adapter. Its `fetch(questions)` returns the answers and the store keys each read, and the commit files those keys. Item 8 is a by-product: the adapter knows what it fetched and the commit knows what was read. |
-| 4 one round engine | **keep, R2-gated** | `HeldAnswers` (`rounds`, `hold`, `afterAsking`), `HeldLookups`, `HeldRoundLookups`, `FamilyLookups` and `KeySource` are five names for one idea: read a round of keys, decide again. Fold them into one small API with one cost model (rounds times the decision's own work) and one generic round-count assertion in `PerformanceBudgets`. It lands only if it deletes more than it adds: no per-part rounds (step 11's `apart` was that, and cost +10%). `AgreementEvidence.knownNodesOf` and `UnknownNoting` go here, as a key the one API reads. |
+| 4 one round engine | **keep, R2-gated** | `HeldAnswers` (`rounds`, `hold`, `afterAsking`), `HeldLookups`, `HeldRoundLookups`, `FamilyLookups` and `KeySource` are five names for one idea: read a round of keys, decide again. Fold them into one small API with one cost model (rounds times the decision's own work) and one generic round-count assertion in `PerformanceBudgets`. It lands only if it deletes more than it adds: no per-part rounds (step 11's `apart` was that, and cost +10%). `UnknownNoting` went without it (2026-12-04, "Step 11 reworked" below). |
 | 5 orchestrators that only dispatch | **keep where item 4 makes it fall out** | `AgreementPipeline.decide`, `AgreementStage.decidedAll`, `AgreementStageComposition.apply`, `ClusterCandidates.read` and `FamilyVerdicts.verdict` shrink as item 4 removes their per-kind round plumbing. No separate pass, and no new "plan" type that only re-describes a call. Item 1's overload fold lands here. |
 | 6 the region resolve's lazy reads | **done already; dropped** | Stage 3 made `CandidateGeneration` a value over its rounds (`CandidateRounds`). `records`, `recorded` and `context` are no longer lazy, and `filedSince` folded into round 3. Only two derived `lazy val`s of its own values are left, which read no lookup. |
 | 7 golden replay (stages 5b-c) | **reshaped** | A decision's rounds already end holding exactly what it read, which is its receipt (`HeldAnswers.rounds`). Replay then reads that receipt: `FamilyIndex.ReplayLookups`, `RecordingLookups` and `LookupLedger` go, and `ReadSetClosureSpec` becomes the strict miss of the one engine (a read outside the receipt throws). Drift slices are stored as those receipts (5c). The fixture-specific specs stay: they state judged behaviour a golden replay cannot. |
@@ -526,8 +527,7 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
 2. **Item 3 + 8, one batch adapter (5a).** Deletes `TrackedLookups`' lock and stopwatches, `StoredTmdbLookups.Holding`,
    and `ObservationReads.asking`. Its fail-before test is `OneVersionPerBatchSpec` with a filing between the fetch and
    the commit. R1: unchanged gaps semantics; the audit spec re-runs.
-3. **Item 4, one round engine.** Deletes the `Held*` / `FamilyLookups` / `KeySource` split, `UnknownNoting` and
-   `knownNodesOf`. R1: a key read as `Unknown` ends in Pending exactly as today (the audit spec).
+3. **Item 4, one round engine.** Deletes the `Held*` / `FamilyLookups` / `KeySource` split. R1: a key read as `Unknown` ends in Pending exactly as today (the audit spec).
 4. **Item 5 (+ item 1's overload fold).** Deletes the orchestrators' per-kind round plumbing and the paired overloads.
 5. **Item 7 (5b-c).** Deletes `RecordingLookups`, `LookupLedger`, `FamilyIndex.ReplayLookups`, and the read-set
    closure's own machinery.
@@ -546,3 +546,27 @@ was +306 / -220 lines: net +86, with four new concepts and a second round loop b
 24.7 to 27.3 MB (+10%). It fails R2 on every count. Its one real gain, `UnknownNoting` gone, comes back in step 3 as a key
 of the one engine. Its `agreedOrFell` fix only repaired a read its own restructuring introduced: main already decides a
 billed piece before the agreed take.
+
+### Step 11 reworked: read first, no rounds (2026-12-04)
+
+The owner asked for step 11 again, "simple and as IO free as possible": each take's reads gathered up front, then a pure
+decision, with at most one explicit second read where a key depends on an answer.
+
+- **Broadcast (`uncatalogued`): done.** Its catalogue-blind resolve already gathers its answers up front, in the
+  resolver's rounds (`CandidateRounds`: pages, then searches, then the records of every hit, the one dependent read).
+  The gap check now reads that gathered value (`CandidateGeneration.gap`, `IdentityResolver.knownEvidenceOf`) instead of
+  wrapping the lookups to watch each answer go by: `UnknownNoting` and `AgreementCandidates.searchedFilms` are gone,
+  `AgreementEvidence.knownNodesOf` is one line, and nothing is scored over a gap. Each round is one batched store read
+  per kind (`StoredTmdbLookups.prefetch`, `$in` per kind); the kinds are dependent (pages, then the searches they shape,
+  then the records the hits name), so none can run beside another. Live TMDB asks on a gap still come from
+  `StoredFirstLookups` below the stage: plan step 1 (item 2) removes them. R1: `AgreementBroadcastSpec`, "a relay
+  one of whose catalogue-blind searches is not answered yet" (no film until every search is answered).
+- **Synopsis (`VenueText.synopsisAgainst`): left as it is.** Its decision is already pure (`SynopsisEvidence.veto`), and
+  it reads the apply's snapshot, each answer once. Its keys chain twice: the film's description gates everything, then
+  the namesakes (the cluster's candidates, else its searches' answers), then their descriptions and records. Read up
+  front, it would either read every namesake's description and record where the venue has no words or the film no
+  description (more reads), or carry the same two branches into a gathering step plus a value of what was read, a
+  second shape of the same code. Neither is simpler.
+- **Catalogue (`CatalogueTake`): left as it is.** Its keys chain three times (the page's linked ids, the films they map
+  to, the family record that must not contradict the listings, TMDB's find of its IMDb id), past the one second read
+  this step allows, and it is already decided over held keys (`CatalogueKeys.decidedOver`) with no IO in `Catalogue.take`.
