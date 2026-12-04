@@ -86,20 +86,20 @@ class Evidence:
 
     def carries(self, old: str, new_base: str, new_head: str) -> bool:
         """Whether a proof made for `old` still stands for `new_head` (based on `new_base`): the lane's own patch is the same
-        (patch-id of its range), and what main gained between the two bases touches none of the lane's paths, nothing its
-        modules' sources hold, and no identity country the lane reaches."""
+        (patch-id of its range), and what main gained between the two bases is out of its scope."""
         old_base = self.repo.merge_base(old, "origin/main")
-        if not old_base:
+        wanted = self.patch_id(old_base, old) if old_base else None
+        if wanted is None or old_base is None or wanted != self.patch_id(new_base, new_head):
             return False
-        wanted = self.patch_id(old_base, old)
-        if wanted is None or wanted != self.patch_id(new_base, new_head):
-            return False
-        mine = set(self.repo.changed(new_base, new_head))
         gained = [p for p in self.repo.changed(old_base, new_base) if not TOOLING_ONLY.search(p)]
-        modules = {p.split("/")[0] for p in mine if p.split("/")[0] not in ROOTLESS}
-        if any(p in mine or (p.split("/")[0] in modules and (PRODUCTION.search(p) or TEST_SIDE.search(p))) for p in gained):
-            return False
-        return not gained or not self.reached(old_base, new_base, gained) & self.reached(new_base, new_head, None)
+        return not gained or not self.in_scope(gained, set(self.repo.changed(new_base, new_head))) \
+            and not self.reached(old_base, new_base, gained) & self.reached(new_base, new_head, None)
+
+    @staticmethod
+    def in_scope(gained: Sequence[str], mine: set[str]) -> bool:
+        """Whether main's gained paths are the lane's own paths or production / test sources of a module the lane works in."""
+        modules = {p.split("/")[0] for p in mine} - ROOTLESS
+        return any(p in mine or (p.split("/")[0] in modules and (PRODUCTION.search(p) or TEST_SIDE.search(p))) for p in gained)
 
     def reached(self, base: str, head: str, paths: Optional[List[str]]) -> set[str]:
         said = self.run("python3", "scripts/ci/identity_impact.py", "countries", base, head, input="".join(f"{p}\n" for p in paths) if paths else None)
@@ -121,12 +121,17 @@ def fail_before_missing(ev: Evidence) -> List[str]:
     proven = fail_before.proven_commits(ev.files, fail_before.proven_path(ev.env))
     if newest in proven:
         return []
-    earlier = next((p for p in sorted(proven) if ev.repo.resolve(p) and ev.carries(p, lane.base, newest)), None)
+    earlier = carried_proof(ev, proven, newest)
     if earlier:
         ev.notes.append(f"fail-before carried from {earlier[:12]} (same patch, main gained nothing in its scope)")
         return []
     return [f"no recorded fail-before yes/yes for the newest test commit {newest[:12]}: run "
             f"`scripts/fail-before {newest[:12]} -- <test command>`"]
+
+
+def carried_proof(ev: Evidence, proven: Sequence[str], newest: str) -> Optional[str]:
+    """The recorded fail-before commit of an earlier head whose proof still stands for `newest`."""
+    return next((p for p in sorted(proven) if ev.repo.resolve(p) and ev.carries(p, ev.lane.base, newest)), None)
 
 
 def verdict_lines(ev: Evidence, head: str) -> Optional[dict[str, List[str]]]:
