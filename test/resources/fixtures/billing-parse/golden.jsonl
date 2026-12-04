@@ -5906,7 +5906,7 @@
 {"text":"Godzilla Minus Zero: Godzilla Day Early Access","subtitle":{"words":["godzilla","early","access"],"spellsNumber":false},"pieces":["Godzilla Minus Zero","Godzilla Day Early Access"],"segments":{"parts":["Godzilla Minus Zero","Godzilla Day Early Access"],"breaks":[":"]},"banner":"Godzilla Minus Zero"}
 {"text":"Godzilla Mystery Movie Marathon","marker":"marathon"}
 {"text":"Godzilla Raids Again"}
-{"text":"Godzilla minimaraton"}
+{"text":"Godzilla minimaraton","marker":"minimaraton"}
 {"text":"Godzilla vs. Hedorah"}
 {"text":"Godzilla vs. Mechagodzilla"}
 {"text":"Godzilla vs. Megalon"}
@@ -9474,7 +9474,7 @@
 {"text":"Mini Maraton Horrorów 2026 / 2D napisy","formatless":"Mini Maraton Horrorów 2026","tokens":["2D","NAP"],"formatWords":["2D","NAP"],"pieces":["Mini Maraton Horrorów 2026","2D napisy"],"marker":"maraton"}
 {"text":"Mini-maraton horrorów - Clayface i Opi","subtitle":{"words":["clayface"],"spellsNumber":false},"pieces":["Mini-maraton horrorów","Clayface i Opi"],"segments":{"parts":["Mini-maraton horrorów","Clayface i Opi"],"breaks":["-"]},"shape":["dashedPair"],"marker":"maraton"}
 {"text":"Mini-maraton horrorów - Inna mamusia i Obsesja","subtitle":{"words":["inna","mamusia","obsesja"],"spellsNumber":false},"pieces":["Mini-maraton horrorów","Inna mamusia i Obsesja"],"segments":{"parts":["Mini-maraton horrorów","Inna mamusia i Obsesja"],"breaks":["-"]},"shape":["dashedPair"],"marker":"maraton"}
-{"text":"Minimaraton Godzilla Minus One i Minus Zero"}
+{"text":"Minimaraton Godzilla Minus One i Minus Zero","marker":"minimaraton"}
 {"text":"Minionki i straszydła"}
 {"text":"Minions"}
 {"text":"Minions & Monster"}
