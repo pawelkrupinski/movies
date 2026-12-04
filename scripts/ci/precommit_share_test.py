@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 from typing import Optional
@@ -21,6 +22,9 @@ COPIED = ("scripts/hooks/pre-push", "scripts/hooks/local-tests.txt", "scripts/ho
           "scripts/hooks/pre-push-files.txt") + tuple(
     line for line in open(os.path.join(cli_harness.ROOT, "scripts/hooks/pre-push-files.txt")).read().splitlines()
     if line and not line.startswith("#"))
+
+
+SBT = "sbt itrest itidentity e2ecorpus"  # the sbt share's checks (precommit_share.SBT_CHECKS)
 
 
 class PrecommitShareTest(cli_harness.ToolCase):
@@ -71,17 +75,19 @@ class PrecommitShareTest(cli_harness.ToolCase):
     def test_an_identity_change_runs_neither_the_area_nor_the_integration_rows(self) -> None:
         # the owner, 2026-12-03: the identity area, itrest, itidentity and the drift guards run after landing, on Main
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("nosync sbt", self.checks("rest"))
+        self.assertEqual("nosync", self.checks("rest"))
+        self.assertEqual("sbt", self.checks("sbt"))
         self.assertEqual("", self.checks("identity"))
         self.assertEqual("nosync sbt", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
-                         "PREPUSH_ELSEWHERE=identity", self.env_of("rest"))
+                         f"PREPUSH_ELSEWHERE=identity {SBT}", self.env_of("rest"))
         self.assertTrue(self.env_of("identity").endswith("PREPUSH_ONLY=identity"))
 
     def test_a_batchs_fast_check_is_all_the_rests(self) -> None:
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("sbt|", f"{self.checks('rest', 'check/fast-ab12')}|{self.checks('identity', 'check/fast-ab12')}")
-        self.assertTrue(self.env_of("rest", "check/fast-ab12").endswith("PREPUSH_ELSEWHERE="))
+        self.assertEqual("|sbt|", f"{self.checks('rest', 'check/fast-ab12')}|{self.checks('sbt', 'check/fast-ab12')}|"
+                                  f"{self.checks('identity', 'check/fast-ab12')}")
+        self.assertTrue(self.env_of("rest", "check/fast-ab12").endswith(f"PREPUSH_ELSEWHERE={SBT}"))
 
     def test_a_combined_tree_verification_and_its_areas(self) -> None:
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
@@ -89,8 +95,8 @@ class PrecommitShareTest(cli_harness.ToolCase):
         self.git(self.checkout, "update-ref", "refs/remotes/origin/main", "HEAD")
         self.change("worker/src/test/resources/fixture.json")
         verify = f"check/verify-{full}-x"
-        self.assertEqual("sbt|", f"{self.checks('rest', verify)}|{self.checks('identity', verify)}")
-        self.assertEqual(f"PREPUSH_MODE=--verify-only PREPUSH_RANGE={full}..HEAD PREPUSH_HEAVY_ROWS=1 PREPUSH_ELSEWHERE=",
+        self.assertEqual("|sbt|", f"{self.checks('rest', verify)}|{self.checks('sbt', verify)}|{self.checks('identity', verify)}")
+        self.assertEqual(f"PREPUSH_MODE=--verify-only PREPUSH_RANGE={full}..HEAD PREPUSH_HEAVY_ROWS=1 PREPUSH_ELSEWHERE={SBT}",
                          self.env_of("rest", verify))
         self.assertEqual(self.env_of("rest", verify), self.env_of("rest", f"check/red-verify-{full}-x"))
         self.assertEqual(self.env_of("rest", "check/fast-ab12"), self.env_of("rest", "check/red-fast-ab12"))
@@ -112,12 +118,34 @@ class PrecommitShareTest(cli_harness.ToolCase):
 
     def test_a_page_change_has_no_share_of_its_own(self) -> None:
         self.change("web/src/main/twirl/views/x.scala.html")
-        self.assertEqual("jsquality configquality sbt|", f"{self.checks('rest')}|{self.checks('identity')}")
+        self.assertEqual("jsquality configquality|sbt|", f"{self.checks('rest')}|{self.checks('sbt')}|{self.checks('identity')}")
 
     def test_a_docs_change_has_no_identity_or_heavy_share(self) -> None:
         self.change("docs/notes.md")
         self.assertEqual("", self.checks("identity"))
         self.assertEqual([], [c for c in self.checks("rest").split(" ") if c in ("itrest", "itidentity", "e2ecorpus")])
+
+    def selection(self) -> list[str]:
+        """What the hook selects for the change with no share at all: the landing check's whole set, the heavy rows in."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PREPUSH_")}
+        env.update(PREPUSH_LIST="1", PREPUSH_HEAVY_ROWS="1")
+        done = subprocess.run([os.path.join(self.checkout, "scripts/hooks/pre-push"), "--checks-only",
+                               f"{self.merge_base()}..HEAD"], cwd=self.checkout, env=env, stdout=subprocess.PIPE, text=True)
+        self.assertEqual(0, done.returncode)
+        return done.stdout.split()
+
+    def test_the_rest_and_the_sbt_share_run_every_check_once_between_them(self) -> None:
+        # THE UNION (landing-time item 3, 2026-12-04): the two jobs of the landing check together run exactly what the one
+        # job ran -- no check twice, none left out -- for a change reaching the linters, the scripts, sbt and the heavy rows
+        for path in ("docs/notes.md", "scripts/ci/x.py", "web/src/main/twirl/views/x.scala.html",
+                     "worker/src/main/scala/services/movies/A.scala", "identity/src/main/scala/services/identity/Resolver.scala",
+                     "build.sbt", "scripts/nosync-report", ".github/workflows/ci.yml"):
+            with self.subTest(path=path):
+                self.change(path)
+                rest, sbt = self.checks("rest").split(), self.checks("sbt").split()
+                self.assertEqual([], [c for c in rest if c in sbt], "a check in both shares")
+                self.assertEqual([], [c for c in sbt if c not in SBT.split()], "a share-sbt check that is no sbt check")
+                self.assertEqual(sorted(self.selection()), sorted(rest + sbt))
 
     def test_unknown_shares_and_commands_are_refused(self) -> None:
         for what, share in (("checks", "oldrefs"), ("checks", "page"), ("checks", "everything"), ("env", "heavy"),

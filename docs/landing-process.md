@@ -447,8 +447,13 @@ added compile, unit and lint plans itself) forces the full round. No shared file
 nothing since the identity area moved to Main (2026-12-03), so such a round is the plain verify round. Disjoint modules
 -> the plain verify round.
 
-**The landing check** (`precommit-check.yml`, agentctl's remote checks) runs the hook's checks in one job, `check
-(rest)`, on ci-runner. `check (identity k/4)` (the identity area's specs, beside the rest since 2026-11-01, in four
+**The landing check** (`precommit-check.yml`, agentctl's remote checks) runs the hook's checks in two jobs of one matrix on
+ci-runner since 2026-12-04 (landing-time item 3: `check (rest)` alone was the longest row, p50 8.1 min, p90 11.3):
+`check (sbt)` runs the checks that run sbt (the sbt check and the heavy rows: `precommit_share.py` SBT_CHECKS, p50 183 s),
+`check (rest)` every other check (the linters, the script self-tests beside them, p50 154 s). They are complements
+(`PREPUSH_ONLY` / `PREPUSH_ELSEWHERE`), so each check runs once, and `precommit_share_test.py` asserts the union. Both
+are verdict jobs and neither cancels the other. Below, "`check (rest)`" says where a check ran before the split; a heavy
+row now runs in `check (sbt)`. `check (identity k/4)` (the identity area's specs, beside the rest since 2026-11-01, in four
 shards on GitHub's hosted runners since 2026-11-21) and the plan job that created them are gone since 2026-12-03: the
 area runs after landing, on Main (stage 1). `check (oldrefs)` is gone (2026-11-21): identity-slice's old-ref compile
 runs after landing, on Main. `check (rest)` runs the script self-tests beside its other checks (`scripts/ci/hook-beside.sh`:

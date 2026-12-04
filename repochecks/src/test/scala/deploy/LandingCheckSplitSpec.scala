@@ -74,7 +74,7 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
    *  runs both, and THE GATE reads their rows (.github/gating-checks.tsv). */
   "the landing check" should "leave the page tests and e2e (rest) to Main, after landing" in {
     jobs.keySet should not contain "check-page"
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""SHARES = ("rest", "identity", "plan")""")
+    RepoFile.read("scripts/ci/precommit_share.py") should include("""SHARES = ("rest", "sbt", "identity", "plan")""")
     RepoFile.read("scripts/hooks/local-tests.txt").linesIterator.filter(_.startsWith("page ")).toSeq shouldBe empty
     // every check is Python's since the hook's stage 6: no `page` or `e2e` check registered, none planned
     val checks = RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_registry.py")
@@ -86,6 +86,21 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     gate should include("main.yml\tpage-tests-chrome (stable)")
     val ci = RepoFile.read(".github/workflows/ci.yml")
     ci should include("cmd: e2eRest")
+  }
+
+  /** The owner, 2026-12-04 (landing-time item 3): `check (rest)` was the landing path's longest row (p50 8.1 min, p90 11.3).
+   *  It is two jobs of one matrix now, `check (sbt)` (the checks that run sbt) and `check (rest)` (every other check, the
+   *  complement by PREPUSH_ONLY / PREPUSH_ELSEWHERE: precommit_share_test.py's union test), each named for its share, each
+   *  verdict job (VERDICT_JOBS: check (*)), neither cancelling the other, the commit-rule ratchet once, in the rest. */
+  "the landing check" should "run its checks as two shards of one matrix, the sbt share and the rest" in {
+    val check = jobs("check")
+    check should include("name: check (${{ matrix.share }})")
+    check should include("share: [rest, sbt]")
+    check should include("fail-fast: false")
+    check should not include "SHARE: rest"
+    check should include("SHARE: ${{ matrix.share }}")
+    RepoFile.step(check, "The change's commits keep the allow-list ratchet") should include("if: matrix.share == 'rest'")
+    RepoFile.read("scripts/ci/precommit_share.py") should include("""SBT_CHECKS = "sbt itrest itidentity e2ecorpus"""")
   }
 
   /** The job sets up sbt, Node and the tools only when the hook would run a check there (the hook's own selection,
@@ -103,6 +118,7 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
   "the landing check" should "run the heavy row the change can move in the rest's job, with no slot of its own" in {
     jobs.keySet should not contain "heavy"
     RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", elsewhere)]""")
+    RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS)]""")
     jobs("check").linesIterator.map(_.trim).filter(_.startsWith("MONGODB_URI:")).toSeq shouldBe empty
   }
 

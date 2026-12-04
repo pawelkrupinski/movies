@@ -64,8 +64,19 @@ jobs:
     # Main since 2026-12-03, above. `check (oldrefs)` too: identity-slice's old-ref compile runs after landing, on Main's
     # `identity-slice old-ref compile` row -- the owner, 2026-11-21, "(5)": 1 catch in 27 landing checks, p90 20 min.)
     # (`check (page)`, the page area alone after all of them, is gone: the page tests run on Main since 2026-11-17.)
+    #
+    # TWO SHARES OF IT (the owner, 2026-12-04, landing-time item 3: `check (rest)` was the longest row of the landing path,
+    # p50 8.1 min, p90 11.3 min): `check (sbt)` runs the checks that run sbt (the sbt check and the heavy rows after it:
+    # scripts/ci/precommit_share.py SBT_CHECKS, p50 183 s, max 487 s), `check (rest)` every other check (the linters, with the
+    # script self-tests beside them, p50 154 s). The two are complements by construction (PREPUSH_ONLY / PREPUSH_ELSEWHERE:
+    # a check runs once, in one of them; precommit_share_test.py's union test), so one matrix names both and the verdict
+    # reads both (VERDICT_JOBS); neither stops the other (fail-fast off), as the identity shards did.
     check:
-        name: check (rest)
+        name: check (${{ matrix.share }})
+        strategy:
+            fail-fast: false
+            matrix:
+                share: [rest, sbt]
         # the check lane (a gate-red fix's, check/red-<id>, the one served first) and this run's pin (OLDEST FIRST),
         # worked out here; on GitHub's runners 22.04, where Main's heavy rows run (MongoServerVersionParitySpec)
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && fromJSON(format('["{0}","movies-run-{1}"]', startsWith(github.ref, 'refs/heads/check/red-') && 'movies-check-red-fix' || 'movies-check', github.run_id)) || 'ubuntu-22.04' }}
@@ -91,7 +102,7 @@ jobs:
             - name: What this job runs
               id: share
               env:
-                  SHARE: rest
+                  SHARE: ${{ matrix.share }}
               run: |
                   scripts/ci/precommit-share.sh env "$SHARE" >> "$GITHUB_ENV"
                   checks="$(scripts/ci/precommit-share.sh checks "$SHARE")"
@@ -124,7 +135,7 @@ jobs:
               env:
                   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
                   TMPDIR: ${{ runner.temp }}/hook
-                  SHARE: rest
+                  SHARE: ${{ matrix.share }}
                   CHECKS: ${{ steps.share.outputs.checks }}
               run: |
                   mkdir -p "$TMPDIR"
@@ -141,6 +152,7 @@ jobs:
             # hook selects it by path; here no selection can leave it out. Not the drift guards: they run after landing, on
             # Main's `commit rules` row, and in scripts/land-precheck (the owner, 2026-12-03).
             - name: The change's commits keep the allow-list ratchet
+              if: matrix.share == 'rest'
               run: scripts/ci/commit-rules-ci.sh --base "$(git merge-base HEAD origin/main)" --rules allowlists
             # A failed check keeps the hook's logs (its temp dir): their failure lines AND their tail here, as agentctl's
             # verdict reads them, so a remote check never fails output-less. Each log's errors first (Playwright's
@@ -167,7 +179,7 @@ jobs:
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
                   overwrite: true
-                  name: precommit-check-logs-rest
+                  name: precommit-check-logs-${{ matrix.share }}
                   path: ${{ runner.temp }}/hook/**/*.log
                   if-no-files-found: ignore
             - uses: ./.github/actions/job-telemetry
