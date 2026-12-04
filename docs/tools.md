@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (315)
+## Landing and CI (314)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -300,7 +300,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/governor/jvm_memory.py` | THE MEMORY GATE and the wait for a JVM slot, for the Python tools (scripts/jvm-gate's memory_gate and | `imported` | 1 tool | - | Python |
 | `scripts/lib/governor/kept_keeper.py` | THE KEEPER of a kept JVM (sbt-warm's server, identity-slice's and identity-what-if's --serve JVM): a process started | `imported` | 1 tool | - | Python |
 | `scripts/lib/governor/tool_pool.py` | THE GOVERNED FAN-OUT FOR A PYTHON TOOL (scripts/lib; stdlib only): a worker pool sized by the governor. | `imported` | skill CLAUDE.md; 1 tool | tool_pool_test.py | Python |
-| `scripts/lib/governor/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | by hand | - | Python |
 | `scripts/lib/pre_push_hook/checks/pre_push_sbt.py` | THE SBT CHECK (scripts/hooks/pre-push's header: `sbt`): a new repo-reading spec needs its lint-registry row, and | `imported` | 1 tool | - | Python |
 | `scripts/lib/sbt_warm/sbt_warm_cache.py` | scripts/sbt-warm's SEEDING and THE SHARED BUILD CACHE (its header says what each copies, from where, and when): a | `imported` | by hand | - | Python |
 | `scripts/lib/sbt_warm/sbt_warm_call.py` | One call of scripts/sbt-warm: its commands run in this checkout's kept server (its header says every rule this | `imported` | by hand | sbt_warm_call_test.py | Python |
@@ -814,7 +813,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (181)
+## Dev (182)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -927,6 +926,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 5 tools | tool_http_test.py | Python |
 | `scripts/lib/seams/tool_locks.py` | LOCKS, INJECTED (scripts/lib; CLAUDE.md, "Design rules": side effects at the leaves): a named lock one holder at a | `imported` | skill CLAUDE.md; 1 tool | tool_locks_test.py | Python |
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md; 2 tools | tool_state_test.py | Python |
+| `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | by hand | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 87 tools | tool_git_test.py | Python |
 | `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 131 tools | tool_process_test.py | Python |
