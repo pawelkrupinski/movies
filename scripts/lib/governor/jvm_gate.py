@@ -26,10 +26,10 @@ from typing import Callable, Dict, List, Mapping, MutableMapping, Optional, Prot
 from processes import machine
 from governor import cpu_meter
 from governor.cpu_meter import CpuMeter
-from governor.wait_notice import WaitNotice
 from governor.jvm_memory import Clock, MemoryGate, SlotWait
 from seams.tool_files import Files, LocalDisk
 from seams.tool_locks import FileLock, write_pid
+from seams.wait_notice import WaitNotice
 from seams.tool_locks import lock_busy as lock_busy  # re-exported: the JVM gate's callers import it from here
 
 SLOT_FD = 7

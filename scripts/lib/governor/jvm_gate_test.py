@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
+import threading
 import unittest
 from typing import Dict, List, Optional, Sequence
 
@@ -239,6 +239,7 @@ class BlockingCommands(FakeCommands):
     def __init__(self, hold: float) -> None:
         super().__init__()
         self.hold = hold
+        self.queue = threading.Event()  # never set: its wait is the governor's queue, bounded
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
                out_to_err: bool = False, timeout: Optional[float] = None) -> int:
@@ -246,9 +247,9 @@ class BlockingCommands(FakeCommands):
             return super().status(argv, pass_fds, quiet, out_to_err, timeout)
         self.calls.append(list(argv))
         if timeout is not None and timeout < self.hold:
-            time.sleep(timeout)
+            self.queue.wait(timeout)
             return 124
-        time.sleep(self.hold)
+        self.queue.wait(self.hold)
         return 0
 
 
