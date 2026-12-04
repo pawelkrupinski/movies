@@ -1060,7 +1060,6 @@ services.cinemas.common.ListingStructure	data
 services.cinemas.common.MultiListingScraper	collaborator
 services.cinemas.common.NearTermProgramme	collaborator
 services.cinemas.common.OnlyMovieEventsFilter	collaborator
-services.cinemas.common.PageReaders	collaborator
 services.cinemas.common.PagedChunkScraper	collaborator
 services.cinemas.common.PreScrapedCinemaScraper	collaborator
 services.cinemas.common.RangesReader	collaborator
@@ -1301,6 +1300,8 @@ services.cinemas.uk.AdmitOnePanelsParser	collaborator
 services.cinemas.uk.AdmitOneScheduleParser	collaborator
 services.cinemas.uk.AdmitOneSlot	data
 services.cinemas.uk.BfiSouthbankClient	collaborator
+services.cinemas.uk.CinesyncClient	collaborator
+services.cinemas.uk.CinesyncParser	collaborator
 services.cinemas.uk.CineworldClient	collaborator
 services.cinemas.uk.CineworldParser	data
 services.cinemas.uk.CurzonClient	collaborator
@@ -1314,6 +1315,7 @@ services.cinemas.uk.OdeonParser	data
 services.cinemas.uk.OmniplexClient	collaborator
 services.cinemas.uk.OmniplexParser	data
 services.cinemas.uk.OriginSiteClient	collaborator
+services.cinemas.uk.OriginSiteReads	collaborator
 services.cinemas.uk.PicturehouseClient	collaborator
 services.cinemas.uk.PicturehouseParser	collaborator
 services.cinemas.uk.PicturehouseSchedule	collaborator
@@ -1321,6 +1323,8 @@ services.cinemas.uk.QuadDerbyClient	collaborator
 services.cinemas.uk.ReelJacroClient	collaborator
 services.cinemas.uk.ReelJacroParser	collaborator
 services.cinemas.uk.SavoyClient	collaborator
+services.cinemas.uk.ScottCinemasClient	collaborator
+services.cinemas.uk.ScottCinemasParser	collaborator
 services.cinemas.uk.SpektrixClient	collaborator
 services.cinemas.uk.TheOldCourtClient	collaborator
 services.cinemas.uk.TicketsolveClient	collaborator
