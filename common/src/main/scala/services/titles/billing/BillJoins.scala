@@ -26,8 +26,8 @@ object BillJoins {
     """(?<=\w\s)triple\b""",
     // a franchise's films together
     Trilogy,
-    // a night of films
-    """\bmarath?on\w*""",
+    // a night of films; PL Cinema City's "Minimaraton Superman i Supergirl" a double feature
+    """\b(?:mini)?marath?on\w*""",
     """\bback\s+to\s+back\b""",
     """\bnoc\s+(?:\w+\s+)?film\w*""",
     // a block of shorts: "Blok filmów krótkometrażowych", "Pokaz shortów", "Shorts Programme", "Kurzfilmprogramm"

@@ -16,6 +16,8 @@ class MultiFilmBillSpec extends AnyFlatSpec with Matchers {
     marker("Maraton Horrorów") shouldBe Some("maraton")
     marker("MARATON HALLOWEEN") shouldBe Some("maraton")
     marker("Inna Mamusia - maraton") shouldBe Some("maraton")
+    // Cinema City's double-feature bundle: once its waits ended (R1) it took Superman (2025) by the venues showing it
+    marker("Minimaraton Superman i Supergirl") shouldBe Some("minimaraton")
     marker("Sylwestrowa noc przebojów filmowych 2026") shouldBe defined
     // U-jazdowski's block of three shorts, its card's subtitle beside its name
     marker("Obcy w domu | Blok filmów krótkometrażowych") shouldBe defined
