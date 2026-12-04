@@ -234,16 +234,17 @@ object ShareCardBackfill {
   /** What drives the backfill, on the task framework's completion event. By name: the backfill is
    *  built at the first event, not when the wiring subscribes. */
   def onTaskFinished(backfill: => ShareCardBackfill): PartialFunction[DomainEvent, Unit] =
-    Function.unlift(trigger).andThen(_.action(backfill))
+    Function.unlift(trigger).andThen(triggered(_, backfill))
+
+  private def triggered(trigger: Trigger, backfill: ShareCardBackfill): Unit = trigger match {
+    case Trigger.Prune(daily)   => backfill.afterPrune(daily)
+    case Trigger.Render(filmId) => backfill.afterRender(filmId)
+  }
 
   /** What a finished prune pass or render asks of the backfill. */
-  sealed trait Trigger {
-    /** The call it makes on the backfill. */
-    def action: ShareCardBackfill => Unit
-  }
-  object Trigger {
-    final case class Prune(daily: Boolean) extends Trigger { def action: ShareCardBackfill => Unit = _.afterPrune(daily) }
-    final case class Render(filmId: String) extends Trigger { def action: ShareCardBackfill => Unit = _.afterRender(filmId) }
+  enum Trigger {
+    case Prune(daily: Boolean)
+    case Render(filmId: String)
   }
 
   /** The backfill's trigger for a task completion, if it is one. */

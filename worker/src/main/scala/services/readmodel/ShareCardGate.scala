@@ -52,7 +52,7 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
   def admit(rowId: String, projected: ResolvedMovie, screened: Boolean, served: Boolean, now: Long): Option[ResolvedMovie] = {
     val id        = projected._id
     val firstOne  = ShareCardGate.firstOne(screened, served, ledger.readyToPublish(projected)) // read before the swap, which may retry
-    val admission = state.modify(GateState.admit(_, id, rowId, firstOne, now, firstCardHold.value.toMillis))
+    val admission = state.modify(_.admit(id, rowId, firstOne, now, firstCardHold.value.toMillis))
     admission match {
       case Admission.Hold(card)       => ledger.requestFirstCard(projected, java.time.Instant.ofEpochMilli(card.until)); None
       case Admission.Publish(expired) => warnWhenExpired(id, expired); Some(withShareCard(projected))
@@ -68,7 +68,7 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
   def withShareCard(projected: ResolvedMovie): ResolvedMovie = {
     val id        = projected._id
     val shareCard = ledger.current(projected)
-    val landed    = state.modify(GateState.landed(_, id, shareCard.nonEmpty))
+    val landed    = state.modify(_.landed(id, shareCard.nonEmpty))
     if (landed.nowLanded) ledger.onPendingCardLanded(id)
     projected.copy(shareCard = shareCard, shareCardPending = landed.stillPending)
   }
@@ -112,6 +112,20 @@ object ShareCardGate {
 
   /** The held cards and the cards published pending: the gate's whole state, changed by pure steps. */
   private[readmodel] final case class GateState(held: Map[String, HeldCard], pending: Set[String]) {
+    /** The decision for card `id`, and the state after it: a first-served card (`firstOne`) is held from `now` for
+     *  `holdMillis`, keeping a hold it already has, and published pending once that hold has run out; any other card is
+     *  published, and any hold it had dropped. */
+    def admit(id: String, rowId: String, firstOne: Boolean, now: Long, holdMillis: Long): (GateState, Admission) = {
+      val card = held.getOrElse(id, HeldCard(rowId, now + holdMillis))
+      if (!firstOne) (copy(held = held - id), Admission.Publish(expired = false))
+      else if (card.until <= now) (copy(held = held - id, pending = pending + id), Admission.Publish(expired = true))
+      else (copy(held = held.updated(id, card)), Admission.Hold(card))
+    }
+    /** The card's pending mark once its share card is (`present`) or is not there: a pending card whose share card has
+     *  landed is cleared. */
+    def landed(id: String, present: Boolean): (GateState, Landing) =
+      if (present && pending(id)) (copy(pending = pending - id), Landing(stillPending = false, nowLanded = true))
+      else (this, Landing(stillPending = pending(id), nowLanded = false))
     def withoutHoldsOf(rowId: String, produced: Set[String]): GateState =
       copy(held = held.filter { case (card, hold) => hold.row != rowId || produced(card) })
     def expiredAt(card: String, now: Long): (GateState, Option[String]) =
@@ -126,35 +140,10 @@ object ShareCardGate {
 
   private[readmodel] object GateState {
     val empty: GateState = GateState(Map.empty, Set.empty)
-
-    /** `state` after the decision for card `id` (see [[admission]]), and that decision. */
-    def admit(state: GateState, id: String, rowId: String, firstOne: Boolean, now: Long, holdMillis: Long): (GateState, Admission) = {
-      val decision = admission(firstOne, state.held.get(id), rowId, now, holdMillis)
-      decision match {
-        case Admission.Hold(card)       => (state.copy(held = state.held.updated(id, card)), decision)
-        case Admission.Publish(expired) => (state.copy(held = state.held - id, pending = if (expired) state.pending + id else state.pending), decision)
-      }
-    }
-
-    /** A card's pending mark once its share card is (`present`) or is not there: a pending card whose share card has landed is cleared. */
-    def landed(state: GateState, id: String, present: Boolean): (GateState, Landing) = {
-      val pending = state.pending(id)
-      if (present && pending) (state.copy(pending = state.pending - id), Landing(stillPending = false, nowLanded = true))
-      else (state, Landing(stillPending = pending, nowLanded = false))
-    }
   }
 
   /** Whether a card is to be served for the first time and has no share card yet. */
   private[readmodel] def firstOne(screened: Boolean, served: Boolean, ready: => Boolean): Boolean = screened && !served && !ready
-
-  /** The decision for one card: a first-served card (`firstOne`) is held from `now` for `holdMillis`, keeping a hold
-   *  it already has, and published once that hold has run out; any other card is published. */
-  private[readmodel] def admission(firstOne: Boolean, current: Option[HeldCard], rowId: String, now: Long, holdMillis: Long): Admission =
-    if (!firstOne) Admission.Publish(expired = false)
-    else {
-      val card = current.getOrElse(HeldCard(rowId, now + holdMillis))
-      if (card.until <= now) Admission.Publish(expired = true) else Admission.Hold(card)
-    }
 
   /** Two minutes: a render is a poster fetch (up to ~35s against a slow cinema origin) plus a
    *  composite, so this covers a cold one with room to spare while keeping a new film's first

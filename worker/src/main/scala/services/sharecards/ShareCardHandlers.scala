@@ -59,22 +59,23 @@ class ShareCardFollowUp(store: ShareCardStore, superseded: ShareCardInputs => Bo
                         refresh: String => Unit, releaseHold: String => Unit) {
   def onTaskFinished: PartialFunction[DomainEvent, Unit] = {
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
-      ShareCardInputs.fromPayload(payload).foreach { inputs =>
-        ShareCardFollowUp.after(store.version(store.cardPath(inputs.filmId)), inputs, RenderMode.fromPayload(payload), superseded(inputs))
-          .dispatch(inputs.filmId, refresh, releaseHold)
-      }
+      ShareCardInputs.fromPayload(payload).foreach(followUp(_, RenderMode.fromPayload(payload)))
+  }
+
+  private def followUp(inputs: ShareCardInputs, mode: RenderMode): Unit = {
+    val next = ShareCardFollowUp.after(store.version(store.cardPath(inputs.filmId)), inputs, mode, superseded(inputs))
+    next match {
+      case ShareCardFollowUp.Next.Refresh     => refresh(inputs.filmId)
+      case ShareCardFollowUp.Next.ReleaseHold => releaseHold(inputs.filmId)
+      case ShareCardFollowUp.Next.Nothing     => ()
+    }
   }
 }
 
 object ShareCardFollowUp {
+  /** What a finished render sets off: re-project its film, end its film's hold, or nothing. */
   enum Next {
     case Refresh, ReleaseHold, Nothing
-    /** Hand `filmId` to the `refresh` or `releaseHold` this step names. */
-    def dispatch(filmId: String, refresh: String => Unit, releaseHold: String => Unit): Unit = this match {
-      case Refresh     => refresh(filmId)
-      case ReleaseHold => releaseHold(filmId)
-      case Nothing     => ()
-    }
   }
 
   /** What a finished render of `inputs` sets off, given `onDisk`, the version of the film's card now: a card of the

@@ -16,10 +16,10 @@ class TmdbDecisionsSpec extends AnyFlatSpec with Matchers {
   "A question's admission" should "hold a poster failed short of its give-up, and admit every other attempted kind" in {
     val poster = Question.Poster(services.identity.vocabulary.PosterQuestion.Film(1))
     val film   = Question.FilmRecord(1)
-    QuestionMemory.admitted(poster, Some(failed)) shouldBe false
-    QuestionMemory.admitted(poster, Some(QuestionMemory.Outcome.Answered)) shouldBe true
-    QuestionMemory.admitted(film, Some(failed)) shouldBe true
-    QuestionMemory.admitted(film, None) shouldBe false
+    QuestionMemory.admits(poster, Some(failed)) shouldBe false
+    QuestionMemory.admits(poster, Some(QuestionMemory.Outcome.Answered)) shouldBe true
+    QuestionMemory.admits(film, Some(failed)) shouldBe true
+    QuestionMemory.admits(film, None) shouldBe false
   }
 
   "A question's give-up" should "read a failure only past its kind's failure count, and every other outcome as given up on or not" in {

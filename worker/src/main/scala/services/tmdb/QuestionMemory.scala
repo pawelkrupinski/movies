@@ -116,7 +116,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
    *  admitted at once, so a broken link holds no re-publish. Every other kind admits on its first attempt, a failure or a
    *  turn-away included (the owner, 2026-11-07): held while a source is broken, every new version of its listings would
    *  stall until it came back. */
-  def admits(question: Question): Boolean = QuestionMemory.admitted(question, outcome(question))
+  def admits(question: Question): Boolean = QuestionMemory.admits(question, outcome(question))
 
   /** Given up on, as the settle rule reads it (`AgreementStage.givenUp`): anything but a failure still inside its
    *  retries -- failed fewer than its kind's [[QuestionPolicies.giveUpFailures]] times in a row, asked again on its
@@ -252,7 +252,7 @@ object QuestionMemory {
   }
 
   /** [[QuestionMemory.admits]] of a question whose last ask is `outcome`. */
-  private[tmdb] def admitted(question: Question, outcome: Option[Outcome]): Boolean = outcome match {
+  private[tmdb] def admits(question: Question, outcome: Option[Outcome]): Boolean = outcome match {
     case Some(failed: Outcome.Failed) if question.kind == QuestionKind.Poster => pastGiveUp(question, failed)
     case known                                                                 => known.isDefined
   }
