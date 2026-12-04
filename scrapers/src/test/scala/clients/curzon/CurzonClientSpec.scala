@@ -56,6 +56,13 @@ class CurzonClientSpec extends AnyFlatSpec with Matchers with OptionValues with 
     buildings.externalIds shouldBe Map("curzon" -> "HO00007416")
   }
 
+  it should "bound each film's year by the release date Curzon states, and state no year of its own" in {
+    movies.map(m => m.movie.title -> m.movie.releaseYearUpperBound).toMap shouldBe Map(
+      "I See Buildings Fall Like Lightning" -> Some(2026), "Minotaur" -> Some(2026),
+      "RFF 2026: 12:08 East of Bucharest" -> Some(2026), "You Can See Everything" -> Some(2026))
+    movies.flatMap(_.movie.releaseYear) shouldBe empty
+  }
+
   it should "give each film its poster on Curzon's Vista CDN and no film page it cannot derive" in {
     val buildings = movies.find(_.movie.title.startsWith("I See Buildings")).value
     buildings.posterUrl.value shouldBe "https://curzn-digital-cdn.app.vista.co/media/entity/get/FilmPosterGraphic/HO00007416?width=480"

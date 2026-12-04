@@ -102,9 +102,12 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     movies.find(_.movie.title == "Obsession").value.ageRating.value shouldBe "18"
   }
 
-  it should "NOT trust the API release year (re-releases are dated to the original year)" in {
-    // We never read `film.releaseDate` — EmbeddedYear / TMDB backfill the year.
+  it should "NOT trust the API release date as the film's year, only as the latest year it can be from" in {
+    // `film.releaseDate` is the chain's own release of the film, a re-release's included: EmbeddedYear / TMDB backfill the year.
     movies.flatMap(_.movie.releaseYear) shouldBe empty
+    movies.find(_.movie.title == "The Super Mario Galaxy Movie").value.movie.releaseYearUpperBound shouldBe Some(2026)   // 2026-07-17
+    movies.find(_.movie.title.startsWith("Bluey")).value.movie.releaseYearUpperBound shouldBe Some(2026)
+    movies.map(_.movie.releaseYearUpperBound) should not contain None
   }
 
   "formatToken" should "recognise screen formats and access features, dropping pricing/promo tags" in {

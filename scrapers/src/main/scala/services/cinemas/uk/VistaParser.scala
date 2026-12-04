@@ -65,9 +65,9 @@ class VistaParser(val chain: VistaChain) {
       when     <- Try(OffsetDateTime.parse(startsAt).toLocalDateTime).toOption
     } yield {
       val siteId = (st \ "siteId").asOpt[String].getOrElse("")
-      // Release year deliberately NOT taken from `film.releaseDate`: Vista
-      // dates a re-release to its ORIGINAL year, so trusting it would misfile
-      // classics. Left to EmbeddedYear / TMDB enrichment downstream.
+      // Release year deliberately NOT taken from `film.releaseDate`: it is the chain's own release of the
+      // film, a re-release's included, so trusting it would misfile classics. It bounds the film's year
+      // instead (`releaseYearUpperBound`); the year is left to EmbeddedYear / TMDB enrichment downstream.
       RawShowtime(
         filmId   = filmId,
         film     = film,
@@ -102,7 +102,8 @@ class VistaParser(val chain: VistaChain) {
       movie       = Movie(
         title          = head.title,
         runtimeMinutes = (film \ "runtimeInMinutes").asOpt[Int].filter(_ > 0),
-        genres         = related.filmGenres(film)
+        genres         = related.filmGenres(film),
+        releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => Try(LocalDate.parse(date.take(10)).getYear).toOption)
       ),
       cinema      = cinema,
       posterUrl   = Some(posterUrl(head.filmId)),
