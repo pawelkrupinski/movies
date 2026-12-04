@@ -20,6 +20,7 @@ object TempDirectories {
 
   private val live = ConcurrentHashMap.newKeySet[Path]()
 
+  // A JVM shutdown hook is a Thread by the JDK's contract.
   Runtime.getRuntime.addShutdownHook(Thread.ofPlatform().name("temp-directories-cleanup").unstarted(() => live.forEach(deleteTree)))
 
   /** A fresh directory `<temp>/<prefix><random>`, deleted by [[delete]] or at the latest when the JVM exits. */

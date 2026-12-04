@@ -1,5 +1,7 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -45,28 +47,28 @@ class ManagedResourcesSpec extends AnyFlatSpec with Matchers {
   // budget for the whole stop, not one per pool: N pools whose tasks ignore their interrupt used to
   // hold the stop N x grace, past the kubelet's SIGKILL and before Mongo was ever closed.
   it should "spend one grace across every stuck executor, not one each" in {
-    @volatile var release = false
+    val release = new AtomicBoolean(false)
     val grace   = scala.concurrent.duration.Duration(400, "millis")
     val managed = new ManagedResources(Stopwatch.System, grace)
     (1 to 3).foreach { n =>
       val pool = managed.executor(s"stuck-$n")(java.util.concurrent.Executors.newSingleThreadExecutor())
-      pool.execute(() => while (!release) Thread.onSpinWait()) // deaf to the interrupt
+      pool.execute(() => while (!release.get) Thread.onSpinWait()) // deaf to the interrupt
     }
     val stopwatch = Stopwatch.System.start()
-    try managed.closeAll() finally release = true
+    try managed.closeAll() finally release.set(true)
     stopwatch.elapsed should be < (grace * 2)
   }
 
   it should "hand a stopping service what is left of the grace, to bound its own drain" in {
-    @volatile var handed = Option.empty[scala.concurrent.duration.FiniteDuration]
+    val handed = new AtomicReference[Option[scala.concurrent.duration.FiniteDuration]](Option.empty[scala.concurrent.duration.FiniteDuration])
     val grace   = scala.concurrent.duration.Duration(3, "seconds")
     val managed = new ManagedResources(new Stopwatch(() => 0L), grace)
     managed.stopping(new tools.Stoppable {
       def stop(): Unit = ()
-      override def stopWithin(budget: scala.concurrent.duration.FiniteDuration): Unit = handed = Some(budget)
+      override def stopWithin(budget: scala.concurrent.duration.FiniteDuration): Unit = handed.set(Some(budget))
     })
     managed.closeAll()
-    handed.exists(budget => budget > scala.concurrent.duration.Duration.Zero && budget <= grace) shouldBe true
+    handed.get.exists(budget => budget > scala.concurrent.duration.Duration.Zero && budget <= grace) shouldBe true
   }
 
   "A resource registered once the stop has begun" should "be closed at once" in {

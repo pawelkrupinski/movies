@@ -44,7 +44,8 @@ class AppliedPrefixSpec extends AnyFlatSpec with Matchers {
   }
 
   extension (fs: Seq[() => Unit]) private def par4(run: (() => Unit) => Unit): Unit = {
-    val threads = fs.grouped(fs.size / 4).toSeq.map(g => new Thread(() => g.foreach(run)))
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val threads = fs.grouped(fs.size / 4).toSeq.map(g => Thread.ofPlatform().unstarted(() => g.foreach(run)))
     threads.foreach(_.start()); threads.foreach(_.join())
   }
 }

@@ -338,8 +338,9 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   private def timedFailure(read: => Any): (Throwable, java.time.Duration) = {
     val started = System.nanoTime()
     // A thread of its own: a read that hangs keeps it, never a pool thread another suite needs.
-    val outcome = java.util.concurrent.CompletableFuture.supplyAsync(() => scala.util.Try(read), (task: Runnable) => new Thread(task).start())
-    val result  = outcome.get(deadline.toMillis * 4, java.util.concurrent.TimeUnit.MILLISECONDS)
+    val reader  = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val result  = try java.util.concurrent.CompletableFuture.supplyAsync(() => scala.util.Try(read), reader).get(deadline.toMillis * 4, java.util.concurrent.TimeUnit.MILLISECONDS)
+                  finally reader.shutdownNow()
     val elapsed = java.time.Duration.ofNanos(System.nanoTime() - started)
     result.failed.getOrElse(fail(s"the read succeeded: $result")) -> elapsed
   }
@@ -408,9 +409,8 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
   "a handshake that never completes" should "be logged as a connect timeout on the connect budget" in {
     val listener = new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress)
     val held     = new java.util.concurrent.ConcurrentLinkedQueue[java.net.Socket]
-    val acceptor = new Thread(() => { scala.util.Try(while (true) held.add(listener.accept())); () })
-    acceptor.setDaemon(true)
-    acceptor.start()
+    val acceptor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    acceptor.execute(() => { scala.util.Try(while (true) held.add(listener.accept())); () })
     try {
       val fetch = new RealHttpFetch(requestTimeoutFor = _ => java.time.Duration.ofSeconds(30),
         connectTimeoutFor = _ => java.time.Duration.ofMillis(300))
@@ -423,6 +423,7 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
       line should not include "30s"
     } finally {
       listener.close()
+      acceptor.shutdownNow()
       held.forEach(_.close())
     }
   }

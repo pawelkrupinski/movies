@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -8,8 +9,8 @@ import java.util.jar.{JarEntry, JarOutputStream}
 import scala.util.Using
 
 object ClassArchiveTrainingSpec {
-  @volatile var tripped = false
-  object Tripwire { tripped = true }
+  val tripped = new AtomicBoolean(false)
+  object Tripwire { tripped.set(true) }
 }
 
 class ClassArchiveTrainingSpec extends AnyFlatSpec with Matchers {
@@ -28,7 +29,7 @@ class ClassArchiveTrainingSpec extends AnyFlatSpec with Matchers {
     val loaded = ClassArchiveTraining.load(
       Seq(classOf[ClassArchiveTrainingSpec].getName + "$Tripwire$", "no.such.Klass"), getClass.getClassLoader)
     loaded shouldBe ClassArchiveTraining.Loaded(classes = 1, failed = 1)
-    tripped shouldBe false
+    tripped.get shouldBe false
   }
 
   it should "read a class list's names, skipping its comments and blank lines" in {

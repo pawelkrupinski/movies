@@ -121,12 +121,13 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val release  = new CountDownLatch(1)
     val order    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val mark     = fence.mark(film.value)
-    val apply = new Thread(() => { fence.ifUndisturbed(film.value, mark) {
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val apply = Thread.ofPlatform().unstarted(() => { fence.ifUndisturbed(film.value, mark) {
       applying.countDown(); release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); order.add("applied")
     }; () })
     apply.start()
     applying.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-    val write = new Thread(() => fence.writing(film) { order.add("wrote"); () })
+    val write = Thread.ofPlatform().unstarted(() => fence.writing(film) { order.add("wrote"); () })
     write.start()
     // The write is parked on the stripe's lock, not running. Bounded by Settle, not a few
     // seconds: on a loaded machine the write thread can sit RUNNABLE, unscheduled, past 5s.

@@ -60,7 +60,8 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
     val underlying = recordingFetch
     val fetch = new MemoizedHttpFetch(underlying)
 
-    val threads = (1 to 8).map(_ => new Thread(() => { fetch.get("a"); () }))
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val threads = (1 to 8).map(_ => Thread.ofPlatform().unstarted(() => { fetch.get("a"); () }))
     threads.foreach(_.start())
     threads.foreach(_.join())
 

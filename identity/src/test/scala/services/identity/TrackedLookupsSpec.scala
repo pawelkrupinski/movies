@@ -1,9 +1,11 @@
 package services.identity
 
+import java.util.concurrent.atomic.AtomicReference
 import services.identity.measures.{Film, Listing}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import _root_.tools.{DaemonExecutors, WhenFull}
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors}
 import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads}
@@ -15,28 +17,28 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
   /** A store: every question reads the key `q:<sortKey>`, on whatever thread asks, and answers
    *  what `answers` says now. */
   private class Store(reads: ObservationReads) extends IdentityLookups {
-    @volatile var answers: Map[CandidateQuery, Seq[Hit]] = Map.empty
+    val answers = new AtomicReference[Map[CandidateQuery, Seq[Hit]]](Map.empty)
     val askedOn = new ConcurrentLinkedQueue[(CandidateQuery, String)]()
     def hasDetail(listing: Listing): Boolean = false
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
       askedOn.add(query -> Thread.currentThread().getName)
       reads.read("q:" + query.sortKey)
-      Answer.Known(answers.getOrElse(query, Nil))
+      Answer.Known(answers.get.getOrElse(query, Nil))
     }
     def film(id: Int): Answer[Option[Film]] = Answer.Known(None)
   }
 
   private val queries = (1 to 20).map(i => CandidateQuery.Title(s"Film $i"))
-  private def pool() = Executors.newFixedThreadPool(4, { (task: Runnable) => new Thread(task, "prefetch") })
+  private def pool() = DaemonExecutors.boundedPool("prefetch", 4, Int.MaxValue, WhenFull.WaitForRoom)
   private def searched(lookups: IdentityLookups, asked: Seq[CandidateQuery]) = lookups.fetch(AnswerSource.Questions(searches = asked)).searches
 
   "a fetch" should "ask its questions on the pool, each once, and answer them all" in {
     val reads  = new ObservationReads
     val store  = new Store(reads)
-    store.answers = queries.zipWithIndex.map { case (q, i) => q -> Seq(Hit(i, s"Film $i", None, None, 1)) }.toMap
+    store.answers.set(queries.zipWithIndex.map { case (q, i) => q -> Seq(Hit(i, s"Film $i", None, None, 1)) }.toMap)
     val lookups = new TrackedLookups(store, reads, Some(pool()))
-    searched(lookups, queries) shouldBe queries.map(q => q -> Answer.Known(store.answers(q))).toMap
+    searched(lookups, queries) shouldBe queries.map(q => q -> Answer.Known(store.answers.get()(q))).toMap
     store.askedOn.asScala.map(_._1).toSeq.sortBy(_.sortKey) shouldBe queries.sortBy(_.sortKey)   // each once
     store.askedOn.asScala.map(_._2).toSet shouldBe Set("prefetch")
   }
@@ -79,7 +81,7 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     val lookups = new TrackedLookups(store, reads, Some(pool()))
     val query   = queries.head
     searched(lookups, Seq(query))
-    store.answers = Map(query -> Seq(Hit(9, "Film 1", None, Some(2026), 5)))   // the fill filed a new answer
+    store.answers.set(Map(query -> Seq(Hit(9, "Film 1", None, Some(2026), 5))))   // the fill filed a new answer
     lookups.candidates(query) shouldBe Answer.Known(Seq(Hit(9, "Film 1", None, Some(2026), 5)))
   }
 

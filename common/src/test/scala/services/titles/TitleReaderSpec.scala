@@ -35,7 +35,8 @@ class TitleReaderSpec extends AnyFlatSpec with Matchers {
     val first, second = new Heard
     val inside  = new java.util.concurrent.CountDownLatch(1)
     val release = new java.util.concurrent.CountDownLatch(1)
-    val holder  = new Thread(() => TitleNormalizer.reading(first) { inside.countDown(); release.await() })
+    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+    val holder  = Thread.ofPlatform().unstarted(() => TitleNormalizer.reading(first) { inside.countDown(); release.await() })
     holder.start(); inside.await()
     val refused = scala.util.Try(TitleNormalizer.reading(second)(())).failed.toOption
     release.countDown(); holder.join()
