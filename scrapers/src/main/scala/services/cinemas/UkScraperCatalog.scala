@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{ElectricCinemaClient, SjtScarboroughClient, CastleCinemaClient, SaffronScreenClient, CapitolHorshamClient, StamfordArtsClient, AdmitOneClient, BfiSouthbankClient, CineworldClient, CurzonClient, GlitterfishGuideClient, IndyClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ImcCinemasClient, KinoDigitalClient, NickelLondonClient, PeckhamplexClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -93,6 +93,11 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.SaffronScreen(origin) => new SaffronScreenClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CastleCinema(origin) => new CastleCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.SjtScarborough(origin) => new SjtScarboroughClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.DiaryProgramme(origin) => new DiaryProgrammeClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.LeighFilmFactory(origin) => new LeighFilmFactoryClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.SherborneCinema(origin) => new SherborneCinemaClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.Fullarton(origin)    => new FullartonClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.SquarespaceCinema(origin, path) => new SquarespaceCinemaClient(http, origin, path, cinema, () => venueClock.instant)
     case UkFeed.Peckhamplex(origin)  => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
   }

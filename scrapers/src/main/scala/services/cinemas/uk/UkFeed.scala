@@ -71,6 +71,16 @@ object UkFeed {
   final case class CastleCinema(origin: String) extends OwnSite
   /** SjtScarborough's own site ([[SjtScarboroughClient]]). */
   final case class SjtScarborough(origin: String) extends OwnSite
+  /** A venue on the Diary programme software (Star and Shadow Newcastle, the Cube Bristol): its film view of the programme and each event's page ([[DiaryProgrammeClient]]). */
+  final case class DiaryProgramme(origin: String) extends OwnSite
+  /** The Fullarton, Castle Douglas: its home page is the programme ([[FullartonClient]]). */
+  final case class Fullarton(origin: String) extends OwnSite
+  /** A cinema whose programme is a Squarespace events collection, by the site's origin and the collection's path ([[SquarespaceCinemaClient]]). */
+  final case class SquarespaceCinema(origin: String, path: String) extends OwnSite
+  /** Leigh Film Factory's own site ([[LeighFilmFactoryClient]]). */
+  final case class LeighFilmFactory(origin: String) extends OwnSite
+  /** The Sherborne Cinema's own site ([[SherborneCinemaClient]]). */
+  final case class SherborneCinema(origin: String) extends OwnSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -138,6 +148,10 @@ object UkFeed {
     "saffronScreen" -> (SaffronScreen(_)),
     "castleCinema" -> (CastleCinema(_)),
     "sjtScarborough" -> (SjtScarborough(_)),
+    "diaryProgramme"  -> (DiaryProgramme(_)),
+    "leighFilmFactory" -> (LeighFilmFactory(_)),
+    "fullarton"      -> (Fullarton(_)),
+    "sherborneCinema" -> (SherborneCinema(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
     "nickelLondon"   -> (NickelLondon(_)),
     "kinoDigital"    -> (KinoDigital(_)),
@@ -156,7 +170,8 @@ object UkFeed {
   private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
     "indy"     -> (Indy(_, _)),
-    "electricCinema" -> (ElectricCinema(_, _))
+    "electricCinema" -> (ElectricCinema(_, _)),
+    "squarespaceCinema" -> (SquarespaceCinema(_, _))
   )
 
   /** [[parse]]'s kinds that take none: a client built for one venue. */

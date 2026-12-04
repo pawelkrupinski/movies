@@ -43,7 +43,7 @@ JamJarCinema	indy	10|https://www.jamjarcinema.com	jam-jar-cinema
 OdeonCinemaMetrocentre	odeon	980	odeon-cinema-tyne-wear-gateshead
 OdeonCinemaSilverlink	odeon	961	odeon-cinema-tyne-wear-wallsend
 OmniplexSunderlandFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/sunderland	empire-cinema-sunderland-tyne-wear
-StarAndShadowCinemaNewcastle	flicks	star-and-shadow-cinema-newcastle	
+StarAndShadowCinemaNewcastle	diaryProgramme	https://starandshadow.org.uk	star-and-shadow-cinema-newcastle
 TynesideNewcastle	flicks	tyneside-newcastle	
 VueCinemasGateshead	vue	10088	vue-cinemas-gateshead-tyne-wear
 CineworldHull	cineworld	x079w-cineworld-cinema-hull	cineworld-hull
@@ -256,9 +256,9 @@ ShowcaseCinemaDeLuxTeesside	showcase	X06JP	showcase-cinema-de-lux-stockton-on-te
 VueCinemasDarlington	vue	10090	vue-cinemas-darlington
 VueCinemasHartlepool	vue	10035	vue-cinemas-hartlepool-county
 LonsdaleCityCinemaAnnan	flicks	lonsdale-city-annan	
-RobertBurnsCentreFilmTheatre	flicks	robert-burns-centre-film-theatre-dumfries	
+RobertBurnsCentreFilmTheatre	squarespaceCinema	https://rbcfilmtheatre.co.uk|/all-listings	robert-burns-centre-film-theatre-dumfries
 TheCinemaNewtonStewart	savoyBoxOffice	https://newtonstewartcinema.savoysystems.co.uk/NewtonStewartCinema.dll/	the-cinema-newton-stewart
-TheFullartonCastleDouglas	flicks	fullarton-castle-douglas	
+TheFullartonCastleDouglas	fullarton	https://thefullarton.co.uk	fullarton-castle-douglas
 CarltonCinemaWestgateOnSea	admitOnePanels	https://westgate-on-sea.picturedromecinemas.co.uk/whatson	carlton-westgate-on-sea
 CinemarshTheMarshAcademy	flicks	cinemarsh-the-marsh-academy	
 CineworldAshford	cineworld	x06wy-cineworld-cinema-ashford	cineworld-ashford
@@ -651,7 +651,7 @@ GuildhallCinemaGloucester	ticketsolve	gloucesterguildhall	guildhall-cinema-glouc
 MerlinStudioColeford	admitOneSchedule	https://coleford.merlincinemas.co.uk/	studio-coleford
 PalaceCinemaCinderford	flicks	palace-cinema-cinderford	
 RosesTheatreTewkesbury	spektrix	rosestheatretewkesbury	roses-theatre-tewksbury
-SherborneCinemaGloucester	flicks	sherborne-gloucester	
+SherborneCinemaGloucester	sherborneCinema	https://www.sherbornecinema.co.uk	sherborne-gloucester
 VueCinemasStroud	vue	10083	vue-cinemas-stroud
 CineworldAshtonUnderLyne	cineworld	x06wz-cineworld-cinema-ashton-under-lyne	cineworld-ashton-under-lyne
 CineworldManchester	cineworld	x079r-cineworld-cinema-didsbury	cineworld-manchester
@@ -659,7 +659,7 @@ CultplexManchester	savoy	https://cultplex.co.uk/Cultplex.dll/	cultplex-mancheste
 EverymanManchesterStJohns	everyman	X11NP	everyman-manchester-st-johns
 FlixTreehouseManchester	flicks	flix-treehouse-manchester	
 HomeManchester	spektrix	home	home-manchester
-LeighFilmFactory	flicks	leigh-film-factory	
+LeighFilmFactory	leighFilmFactory	https://www.leighfilmfactory.com	leigh-film-factory
 NorthernLightSale	indy	135|https://www.tnlcinemasale.co.uk	northern-light-sale
 OdeonCinemaManchesterGreatNorthern	odeon	856	odeon-cinema-manchester-great-northern
 OdeonCinemaManchesterTraffordCentre	odeon	955	odeon-cinema-manchester-trafford-centre
@@ -771,7 +771,7 @@ MovieHouseColeraine	admitOnePanels	https://moviehouse.co.uk/coleraine/whatson	mo
 MovieHouseMaghera	admitOnePanels	https://moviehouse.co.uk/maghera/whatson	movie-house-maghera
 NerveCentreLondonderry	ticketsolve	nervecentre	nerve-centre-londonderry
 OmniplexLondonderry	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/derry	omniplex-londonderry
-CubeCinemaBristol	flicks	cube-bristol	
+CubeCinemaBristol	diaryProgramme	https://www.cubecinema.com	cube-bristol
 EverymanCinemaBristol	everyman	X0X3Q	everyman-cinema-bristol
 OdeonCabotCircus	odeon	315	odeon-cabot-circus
 ScottCinemasBristolWestburyPark	scottCinemas	https://bristolwestburypark.scottcinemas.co.uk	orpheus-bristol

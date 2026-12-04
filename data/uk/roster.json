@@ -54,7 +54,7 @@
    {"object": "OdeonCinemaMetrocentre", "displayName": "Odeon Cinema Metrocentre", "pillName": "Odeon Metrocentre", "flicks": "odeon-cinema-tyne-wear-gateshead", "primary": ["odeon", "980"]},
    {"object": "OdeonCinemaSilverlink", "displayName": "Odeon Cinema Silverlink", "pillName": "Odeon Silverlink", "flicks": "odeon-cinema-tyne-wear-wallsend", "primary": ["odeon", "961"]},
    {"object": "OmniplexSunderlandFormerlyEmpire", "displayName": "Omniplex Sunderland (formerly Empire)", "pillName": "Omniplex Sunderland (formerly Empire)", "flicks": "empire-cinema-sunderland-tyne-wear", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/sunderland"]},
-   {"object": "StarAndShadowCinemaNewcastle", "displayName": "Star and Shadow Cinema Newcastle", "pillName": "Star and Shadow Newcastle", "flicks": "star-and-shadow-cinema-newcastle"},
+   {"object": "StarAndShadowCinemaNewcastle", "displayName": "Star and Shadow Cinema Newcastle", "pillName": "Star and Shadow Newcastle", "flicks": "star-and-shadow-cinema-newcastle", "primary": ["diaryProgramme", "https://starandshadow.org.uk"]},
    {"object": "TynesideNewcastle", "displayName": "Tyneside Newcastle", "pillName": "Tyneside Newcastle", "flicks": "tyneside-newcastle"},
    {"object": "VueCinemasGateshead", "displayName": "Vue Cinemas Gateshead", "pillName": "Vue Gateshead", "flicks": "vue-cinemas-gateshead-tyne-wear", "primary": ["vue", "10088"]}
   ]},
@@ -321,9 +321,9 @@
   ]},
   {"group": "dumfries-and-galloway", "venues": [
    {"object": "LonsdaleCityCinemaAnnan", "displayName": "Lonsdale City Cinema Annan", "pillName": "Lonsdale City Annan", "flicks": "lonsdale-city-annan"},
-   {"object": "RobertBurnsCentreFilmTheatre", "displayName": "Robert Burns Centre Film Theatre", "pillName": "Robert Burns Centre Film Theatre", "flicks": "robert-burns-centre-film-theatre-dumfries"},
+   {"object": "RobertBurnsCentreFilmTheatre", "displayName": "Robert Burns Centre Film Theatre", "pillName": "Robert Burns Centre Film Theatre", "flicks": "robert-burns-centre-film-theatre-dumfries", "primary": ["squarespaceCinema", "https://rbcfilmtheatre.co.uk", "/all-listings"]},
    {"object": "TheCinemaNewtonStewart", "displayName": "The Cinema Newton Stewart", "pillName": "The Newton Stewart", "flicks": "the-cinema-newton-stewart", "primary": ["savoyBoxOffice", "https://newtonstewartcinema.savoysystems.co.uk/NewtonStewartCinema.dll/"]},
-   {"object": "TheFullartonCastleDouglas", "displayName": "The Fullarton Castle Douglas", "pillName": "The Fullarton Castle Douglas", "flicks": "fullarton-castle-douglas"}
+   {"object": "TheFullartonCastleDouglas", "displayName": "The Fullarton Castle Douglas", "pillName": "The Fullarton Castle Douglas", "flicks": "fullarton-castle-douglas", "primary": ["fullarton", "https://thefullarton.co.uk"]}
   ]},
   {"group": "kent", "venues": [
    {"object": "CarltonCinemaWestgateOnSea", "displayName": "Carlton Cinema Westgate-on-Sea", "pillName": "Carlton Westgate-on-Sea", "flicks": "carlton-westgate-on-sea", "primary": ["admitOnePanels", "https://westgate-on-sea.picturedromecinemas.co.uk/whatson"]},
@@ -768,7 +768,7 @@
    {"object": "MerlinStudioColeford", "displayName": "Merlin Studio Coleford", "pillName": "Merlin Studio Coleford", "flicks": "studio-coleford", "primary": ["admitOneSchedule", "https://coleford.merlincinemas.co.uk/"]},
    {"object": "PalaceCinemaCinderford", "displayName": "Palace Cinema Cinderford", "pillName": "Palace Cinderford", "flicks": "palace-cinema-cinderford"},
    {"object": "RosesTheatreTewkesbury", "displayName": "Roses Theatre Tewkesbury", "pillName": "Roses Theatre Tewkesbury", "flicks": "roses-theatre-tewksbury", "primary": ["spektrix", "rosestheatretewkesbury"]},
-   {"object": "SherborneCinemaGloucester", "displayName": "Sherborne Cinema Gloucester", "pillName": "Sherborne Gloucester", "flicks": "sherborne-gloucester"},
+   {"object": "SherborneCinemaGloucester", "displayName": "Sherborne Cinema Gloucester", "pillName": "Sherborne Gloucester", "flicks": "sherborne-gloucester", "primary": ["sherborneCinema", "https://www.sherbornecinema.co.uk"]},
    {"object": "VueCinemasStroud", "displayName": "Vue Cinemas Stroud", "pillName": "Vue Stroud", "flicks": "vue-cinemas-stroud", "primary": ["vue", "10083"]}
   ]},
   {"group": "manchester", "venues": [
@@ -778,7 +778,7 @@
    {"object": "EverymanManchesterStJohns", "displayName": "Everyman Cinema Manchester St John's", "pillName": "Everyman Manchester St John's", "flicks": "everyman-manchester-st-johns", "primary": ["everyman", "X11NP"]},
    {"object": "FlixTreehouseManchester", "displayName": "Flix Treehouse Manchester", "pillName": "Flix Treehouse Manchester", "flicks": "flix-treehouse-manchester"},
    {"object": "HomeManchester", "displayName": "HOME Manchester", "pillName": "HOME Manchester", "flicks": "home-manchester", "primary": ["spektrix", "home"]},
-   {"object": "LeighFilmFactory", "displayName": "Leigh Film Factory", "pillName": "Leigh Film Factory", "flicks": "leigh-film-factory"},
+   {"object": "LeighFilmFactory", "displayName": "Leigh Film Factory", "pillName": "Leigh Film Factory", "flicks": "leigh-film-factory", "primary": ["leighFilmFactory", "https://www.leighfilmfactory.com"]},
    {"object": "NorthernLightSale", "displayName": "Northern Light Sale", "pillName": "Northern Light Sale", "flicks": "northern-light-sale", "primary": ["indy", "135", "https://www.tnlcinemasale.co.uk"]},
    {"object": "OdeonCinemaManchesterGreatNorthern", "displayName": "Odeon Cinema Manchester Great Northern", "pillName": "Odeon Manchester Great Northern", "flicks": "odeon-cinema-manchester-great-northern", "primary": ["odeon", "856"]},
    {"object": "OdeonCinemaManchesterTraffordCentre", "displayName": "Odeon Cinema Manchester Trafford Centre", "pillName": "Odeon Manchester Trafford Centre", "flicks": "odeon-cinema-manchester-trafford-centre", "primary": ["odeon", "955"]},
@@ -910,7 +910,7 @@
    {"object": "OmniplexLondonderry", "displayName": "Omniplex Londonderry", "pillName": "Omniplex Londonderry", "flicks": "omniplex-londonderry", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/derry"]}
   ]},
   {"group": "bristol", "venues": [
-   {"object": "CubeCinemaBristol", "displayName": "Cube Cinema Bristol", "pillName": "Cube Bristol", "flicks": "cube-bristol"},
+   {"object": "CubeCinemaBristol", "displayName": "Cube Cinema Bristol", "pillName": "Cube Bristol", "flicks": "cube-bristol", "primary": ["diaryProgramme", "https://www.cubecinema.com"]},
    {"object": "EverymanCinemaBristol", "displayName": "Everyman Cinema Bristol", "pillName": "Everyman Bristol", "flicks": "everyman-cinema-bristol", "primary": ["everyman", "X0X3Q"]},
    {"object": "OdeonCabotCircus", "displayName": "Odeon Cabot Circus", "pillName": "Odeon Cabot Circus", "flicks": "odeon-cabot-circus", "primary": ["odeon", "315"]},
    {"object": "ScottCinemasBristolWestburyPark", "displayName": "Scott Cinemas Bristol (Westbury Park)", "pillName": "Scott Bristol (Westbury Park)", "flicks": "orpheus-bristol", "primary": ["scottCinemas", "https://bristolwestburypark.scottcinemas.co.uk"]},

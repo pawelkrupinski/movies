@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+  <title>The Fullarton | what&#039;s on</title>
+
+  <link href="https://thefullarton.co.uk/assets/css/tf-base.css" rel="stylesheet">
+<link href="https://thefullarton.co.uk/assets/css/tf-elements.css" rel="stylesheet">
+<link href="https://thefullarton.co.uk/assets/css/tf-nav.css" rel="stylesheet">
+<link href="https://thefullarton.co.uk/assets/css/tf-cards.css" rel="stylesheet">
+<link href="https://thefullarton.co.uk/assets/css/tf-modals.css" rel="stylesheet">
+<link href="https://thefullarton.co.uk/assets/css/tf-productions.css" rel="stylesheet">  
+    
+    <link rel="shortcut icon" type="image/x-icon" href="https://thefullarton.co.uk/assets/favicon.png">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+  <link href="https://fonts.cdnfonts.com/css/anton" rel="stylesheet">
+                
+
+</head>
+<body>
+<!-- Changed variable name to 'open' to match your working test code -->
+<header class="site-header" x-data="{ open: false }">
+  
+  <div class="logo">
+    <a href="https://thefullarton.co.uk">The Fullarton</a>
+  </div>
+
+  <!-- Stripped down button to match your working test code style -->
+  <button class="menu-toggle" @click="open = !open">
+    <span class="hamburger-icon" :class="{ 'is-active': open }"></span>
+  </button>
+
+  <!-- Simplified menu wrapper links -->
+  <nav class="navigation" x-cloak :class="{ 'is-open': open }">
+    <ul>
+              <li><a href="https://thefullarton.co.uk">what's on</a></li>
+              <li><a href="https://thefullarton.co.uk/booking">booking</a></li>
+              <li><a href="https://thefullarton.co.uk/venue">the venue</a></li>
+              <li><a href="https://thefullarton.co.uk/mailinglist">mailinglist</a></li>
+              <li><a href="https://thefullarton.co.uk/contact">contact</a></li>
+              <li><a href="https://thefullarton.co.uk/bbfc">bbfc</a></li>
+            <li><div class="fb-icon"><a href="https://facebook.com/thefullarton" target="_blank" aria-label="The Fullarton Facebook page">
+            
+<svg fill="thistle" width="30px" height="30px" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="icon" stroke="thistle">
+
+<g id="SVGRepo_bgCarrier" stroke-width="0"/>
+
+<g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"/>
+
+<g id="SVGRepo_iconCarrier"> <path d="M880 112H144c-17.7 0-32 14.3-32 32v736c0 17.7 14.3 32 32 32h736c17.7 0 32-14.3 32-32V144c0-17.7-14.3-32-32-32zm-92.4 233.5h-63.9c-50.1 0-59.8 23.8-59.8 58.8v77.1h119.6l-15.6 120.7h-104V912H539.2V602.2H434.9V481.4h104.3v-89c0-103.3 63.1-159.6 155.3-159.6 44.2 0 82.1 3.3 93.2 4.8v107.9z"/> </g>
+
+</svg>        </div></a></li>
+    </ul>
+  </nav>
+
+
+
+</header>
+<main>
+  <section class="page-header">
+  <!--<p>This is the events.php template</p>-->
+  <!-- display active NOTICES -->
+
+<!-- end active NOTICES -->
+    <h1>what's on</h1>
+    <div x-data="{ open: false }" class="event-buttons">
+    <button class="btn1" @click="open = !open">Box Office & Accessibility Information</button>
+    
+    <div x-show="open" x-collapse.duration.500ms>
+        <br />
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+          <div class="card collapse">
+            <h3>Box Office</h3>
+              <ul>        
+                <li>Our box office is open for bookings in person or by telephone on 01556 504506 from 12:00 - 1:30 pm on Monday, Wednesday, Friday and Saturday.</li>
+                <li>A telephone answering machine is available at all times.</li>
+                <li>There is no booking fee on bookings made at our box office.</li>
+              </ul>
+          </div>
+          <div class="card collapse">
+            <h3>Accessibility</h3>
+              <ul>
+                <li>Seating with step-free access is situated in row A, which can also accommodate wheelchairs.</li>
+                <li>These seats are not normally available to book on line, but should instead be booked at our box office.</li>
+                <li>Our Dolby Accessibility System is available on request for films only.&nbsp; This provides Amplified Audio, Audio Description and Subtitles via a personal handset and headphones.
+                </li>
+              </ul>
+          </div><!-- /card -->
+        </div><!-- /grid>-->
+    </div><!-- /collapse div -->
+<br />
+</div><!-- /Alpine.js wrapper -->  </section>
+
+  <div class="grid">
+
+        <!-- / end events page cache routine -->
+    
+      <!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/merry-christmas-aubrey-flint/86441b56ed-1794242143/eventslsc26-cinema-aubreyflint-600x338-crop.jpg" alt="Merry Christmas Aubrey Flint showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_pg.png"
+      alt="BBFC Rating: PG"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  FILM  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Merry Christmas Aubrey Flint</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Sat 5 December 7:00pm</li>
+              <li>Sun 6 December 7:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Cinema - Comedy</p>
+        <p>Tickets: £7.00</p>
+        <p>Run Time:          1h 38m</p>
+                <!-- <p>BBFC Rating: PG </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                              <!-- Clicking TRAILER forces the iframe inside this card to dynamically set its src -->
+                <button class="btn1" @click="modalView = 'video'; modalOpen = true; $nextTick(() => { 
+                    $refs.trailerFrame.src = 'https://youtube.com/embed/tXTjMR-zac0?rel=0&fs=1&loop=0&cc_load_policy=1&muted=0' 
+                })">TRAILER</button>
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/e-rvdobby" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>Merry Christmas Aubrey Flint</h2>
+                  <p>Aubrey Flint, a reclusive man on community service, reluctantly directs an amateur production of `A Christmas Carol' at a struggling retirement home.</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+<!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/ebenezer/b677008ade-1792425222/eventslsc26-cinema-ebenezer-600x338-crop.jpg" alt="Ebenezer showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_12a.png"
+      alt="BBFC Rating: 12A"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  FILM  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Ebenezer</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Fri 11 December 7:00pm</li>
+              <li>Sat 12 December 7:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Cinema - Fantasy/Adventure</p>
+        <p>Tickets: £7.00</p>
+        <p>Run Time:          1h 55m</p>
+                <!-- <p>BBFC Rating: 12A </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                              <!-- Clicking TRAILER forces the iframe inside this card to dynamically set its src -->
+                <button class="btn1" @click="modalView = 'video'; modalOpen = true; $nextTick(() => { 
+                    $refs.trailerFrame.src = 'https://youtube.com/embed/l_Ozo1xUgbU?rel=0&fs=1&loop=0&cc_load_policy=1&muted=0' 
+                })">TRAILER</button>
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/e-pkeaddm" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>Ebenezer</h2>
+                  <p>Miserly businessman Ebenezer Scrooge faces his past, present and future as he fights for a second chance at redemption.</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+<!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/andre-rieu-s-2026-christmas-concert-let-it-snow/90591450cf-1792681382/eventslsc26-cinema-ar-letitsnow-600x338-crop.jpg" alt="Andre Rieu's 2026 Christmas Concert: Let It Snow showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_pg.png"
+      alt="BBFC Rating: PG"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  EVENT  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Andre Rieu's 2026 Christmas Concert: Let It Snow</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Sun 27 December 2:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Music - Filmed Live</p>
+        <p>Tickets: £16.00 (£10.00 u16)</p>
+        <p>Run Time:  To Be Advised<br/>        </p>
+                <!-- <p>BBFC Rating: PG </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                              <!-- Clicking TRAILER forces the iframe inside this card to dynamically set its src -->
+                <button class="btn1" @click="modalView = 'video'; modalOpen = true; $nextTick(() => { 
+                    $refs.trailerFrame.src = 'https://youtube.com/embed/8nDvlpaukxM?rel=0&fs=1&loop=0&cc_load_policy=1&muted=0' 
+                })">TRAILER</button>
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/t-ldvvgmj" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>Andre Rieu&#039;s 2026 Christmas Concert: Let It Snow</h2>
+                  <p>This holiday season, celebrate the most wonderful time of the year on the big screen with André Rieu's 2026 Christmas Concert – Let It Snow. This heartwarming festive spectacular, filled with beloved Christmas classics, enchanting waltzes, and magical surprises, will leave you smiling long after the final encore.<br />
+Joined by his world-famous Johann Strauss Orchestra, exceptional sopranos, and a powerful 100-voice male choir, André brings the spirit of Christmas to life in an unforgettable musical event. Overflowing with music, laughter, and holiday cheer, this concert is perfect for the whole family.<br />
+Whether you're surrounded by snow or simply dreaming of it, experience the magic of Christmas on the big screen with those you love. Wrap up your year with Let It Snow – only in cinemas!</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+<!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/ntlive-hay-fever/4d488926e7-1795014488/2627lsc-ntlive-hayfever-600x338-crop.jpg" alt="NTLive: Hay Fever showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_pg.png"
+      alt="BBFC Rating: PG"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  THEATRE  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Ntlive: Hay Fever</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Thu 14 January 7:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Theatre - Filmed Live</p>
+        <p>Tickets: £16.00 (£10.00 u16)</p>
+        <p>Run Time:          2h 6m (inc Interval)</p>
+                <!-- <p>BBFC Rating: PG </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                              <!-- Clicking TRAILER forces the iframe inside this card to dynamically set its src -->
+                <button class="btn1" @click="modalView = 'video'; modalOpen = true; $nextTick(() => { 
+                    $refs.trailerFrame.src = 'https://youtube.com/embed/v3qFphaSmfM?rel=0&fs=1&loop=0&cc_load_policy=1&muted=0' 
+                })">TRAILER</button>
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/t-zoxmjon" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>NTLive: Hay Fever</h2>
+                  <p>Hay Fever<br />
+by Noël Coward<br />
+directed by Emily Burns</p>
+<p>Emmy and Tony winner Christine Baranski makes her West End debut alongside Academy Award-nominated stage and screen legend Richard E. Grant in Noël Coward’s irresistible comedy.</p>
+<p>Judith Bliss retired from her life-on-stage and she misses the applause. Idling away at their country home, the rest of the family are too self-involved to be a good audience. So, Judith invites a young fan as her guest for the weekend. But unbeknownst to her, each of the Blisses has a guest of their own arriving at the very same time.</p>
+<p>Filmed live from the West End, Emily Burns directs this stinging new production.</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+<!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/jumanji-open-world/1fe8b46a89-1794241183/eventslsc27-cinema-jumanji-600x338-crop.jpg" alt="Jumanji: Open World showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_tba.png"
+      alt="BBFC Rating: To Be Advised"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  FILM  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Jumanji: Open World</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Fri 29 January 7:00pm</li>
+              <li>Sat 30 January 7:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Cinema - Comedy/Adventure</p>
+        <p>Tickets: £8.00</p>
+        <p>Run Time:  To Be Advised<br/>        </p>
+                <!-- <p>BBFC Rating: To Be Advised </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                              <!-- Clicking TRAILER forces the iframe inside this card to dynamically set its src -->
+                <button class="btn1" @click="modalView = 'video'; modalOpen = true; $nextTick(() => { 
+                    $refs.trailerFrame.src = 'https://youtube.com/embed/nIw1O3zvOfE?rel=0&fs=1&loop=0&cc_load_policy=1&muted=0' 
+                })">TRAILER</button>
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/e-bzlxrjr" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>Jumanji: Open World</h2>
+                  <p>The characters from the fantastical realm of Jumanji unleash chaos when they escape into the real world.</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+<!-- Event Card -->
+      <div class="event-card">
+        <!-- IMAGE - BBFC ICON - EVENT CATEGORY LABEL -->
+        <div style="position: relative;">
+ <!-- LANDSCAPE IMAGE -->
+       <img src="https://thefullarton.co.uk/media/pages/events/rbo-gotterdammerung/6df4edc173-1783012640/2627lsc-rbo-gotterdammerung-img-600x338-crop.jpg" alt="RBO: Götterdämmerung showing at The Fullarton, Castle Douglas">
+  
+   <!-- BBFC RATING ICON -->
+   
+  <div class="bbfc-rating-container" style="position: absolute; top: 4px; right: 4px; z-index: 10;">
+    <img
+      src="https://thefullarton.co.uk/assets/images/bbfc/bbfc_15.png"
+      alt="BBFC Rating: 15"
+      width="36"
+      height="36"
+      class="bbfc-rating-icon"
+    />
+  </div>
+  
+  <!-- EVENT CATEGORY LABEL-->
+    <div class="event-category-label">
+  OPERA  </div>
+    
+</div><!-- /wrapper div -->        
+        <h3>Rbo: Götterdämmerung</h3>
+        
+                <!-- Multi-Date Summary & Complete List --> 
+
+ 
+  
+  <!-- All individual dates -->
+    <ul style="list-style:none; margin: 0; padding-inline-start: 0;">
+              <li>Sun 7 February 2:00pm</li>
+          </ul>
+
+                  <p></p>
+                  <p style="color: #ffcc00;"></p>
+    
+        <!-- INFO FIELDS -->
+        <p>Event Type: Opera - Filmed Live</p>
+        <p>Tickets: £16.00 (£10.00 u16)</p>
+        <p>Run Time:          5h 50m (inc. two intervals)</p>
+                <!-- <p>BBFC Rating: 15 </p> -->
+                
+        <!-- Two Modals SYNOPSIS & TRAILER -->
+        <div x-data="{ modalOpen: false, modalView: '' }">
+        
+          <!-- CANCELLED MESSAGE -->
+          <!-- If 'Cancelled' Hide Buttons & Show Message -->
+                  
+            <!-- Triggers inside your event layout -->
+            <!-- BUTTONS -->
+            <div class="event-actions event-buttons">
+              <!-- Trigger 1: Content View -->
+              <button class="btn1" @click="modalView = 'content'; modalOpen = true">SYNOPSIS</button>
+        
+              <!-- Trigger 2: Video View -->
+                            
+              <!-- TicketSource Button -->
+                              <button class="btn1"><a href="https://www.ticketsource.com/thefullarton/t-xdazxeo" target="_blank">BOOK ONLINE</a></button>
+                          </div><!-- /event-buttons -->
+        
+           <!-- / end CANCELLED MESSAGE -->
+          
+        
+          <!-- Shared Modal Backdrop -->
+          <!-- On close, we manually strip the iframe source so it stops playing audio instantly -->
+          <div class="video-modal"
+               x-show="modalOpen"
+               x-transition
+               @click.self="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               @keydown.window.escape="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''"
+               style="display: none;"
+          >
+        
+            <div class="modal-content">
+              <!-- Shared Close Button -->
+              <button class="close-modal-btn" @click="modalOpen = false; modalView = ''; $refs.trailerFrame.src = ''">&times;</button>
+        
+              <!-- VIEW A: Event Content -->
+              <template x-if="modalView === 'content'">
+                <div class="modal-body-text">
+                  <h2>RBO: G&ouml;tterd&auml;mmerung</h2>
+                  <p>An earth in ruin. The twilight of the Gods. </p>
+<p>Deception leads to treachery, then devastation, when Siegfried is tricked into betraying Brünnhilde. Learning the truth of her beloved’s innocence, Brünnhilde at last returns the ring to the Rhinemaidens, before ordering that Valhalla be swallowed in flames. For the long-awaited finale of Wagner’s epic saga, director Barrie Kosky situates the rich apocalyptic drama in a contemporary world of dream-like turmoil. Antonio Pappano, Conductor Laureate of The Royal Opera, returns to take on the impassioned, otherworldly music – including Siegfried’s transporting Funeral March and Brünnhilde’s electrifying Immolation Scene. The brilliant cast is led by Elisabet Strid, Andreas Schager and Mika Kares, who together with the full forces of the Orchestra of the Royal Opera House and the Royal Opera Chorus bring opera’s greatest journey to its shattering end.</p>                </div>
+              </template>
+        
+              <!-- VIEW B: YouTube Video -->
+              <div x-show="modalView === 'video'" x-cloak style="width: 100%;">
+                <div class="video-responsive-container" style="width: 100%; position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                  <!-- Empty src on load so nothing loads in background, uniquely tracked by x-ref -->
+                  <iframe
+                    x-ref="trailerFrame"
+                    src=""
+                    allow="autoplay; encrypted-media; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                    allowfullscreen
+                  >
+                  </iframe>
+                </div>
+              </div>
+              
+        </div><!-- /end modal-content Alpine Container -->
+
+
+        <!--/Two Modals -->         
+      </div><!-- /event-card -->
+				
+          
+        <!-- leave these -->
+      </div>
+    </div><!--/event-card-->
+
+                
+  </div><!-- grid -->
+
+</main>
+<footer>
+	<div class="footer">
+		<div class="footer-item">
+			<p class="text-left">
+					  		<a href="https://thefullarton.co.uk/cookies">Privacy & Cookies</a>
+							</p>
+			
+			<p>This site uses cookies. By continuing to browse the site you are agreeing to our use of cookies.</p>
+			<p class="text-left">&nbsp;
+					  		<a href="https://thefullarton.co.uk/cookies">
+	    		Click here
+	  		</a>
+						&nbsp;to read about our use of Cookies.</p>
+		</div>
+
+		<div class="footer-item">
+			<p class="text-right">&copy; 2004 - 2026  - The Fullarton. All rights reserved.</p>
+			<p>Film images and other content remain copyright of the respective distributor, promoter or artist.
+			</p>
+		</div><!-- /footer-item-->
+	</div><!-- /footer -->
+</footer>
+
+
+
+
+</body>
+</html>

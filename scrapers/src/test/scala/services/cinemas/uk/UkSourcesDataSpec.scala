@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "2c7b53e4c3a84a6d9f9dd1b8760020cfe439ffbb251f945cbb555a164421e55d"
+    digest.map("%02x".format(_)).mkString shouldBe "b75aca60a2da7e18fc2ac6e69015888215cf9399462acf7d2188fb5be148eac3"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -52,6 +52,11 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("castleCinema", Seq("https://castlesidcup.com")) shouldBe UkFeed.CastleCinema("https://castlesidcup.com")
     UkFeed.parse("electricCinema", Seq("603", "https://www.electriccinema.co.uk")) shouldBe UkFeed.ElectricCinema("603", "https://www.electriccinema.co.uk")
     UkFeed.parse("sjtScarborough", Seq("https://sjt.uk.com")) shouldBe UkFeed.SjtScarborough("https://sjt.uk.com")
+    UkFeed.parse("diaryProgramme", Seq("https://starandshadow.org.uk")) shouldBe UkFeed.DiaryProgramme("https://starandshadow.org.uk")
+    UkFeed.parse("fullarton", Seq("https://thefullarton.co.uk")) shouldBe UkFeed.Fullarton("https://thefullarton.co.uk")
+    UkFeed.parse("squarespaceCinema", Seq("https://rbcfilmtheatre.co.uk", "/all-listings")) shouldBe UkFeed.SquarespaceCinema("https://rbcfilmtheatre.co.uk", "/all-listings")
+    UkFeed.parse("leighFilmFactory", Seq("https://www.leighfilmfactory.com")) shouldBe UkFeed.LeighFilmFactory("https://www.leighfilmfactory.com")
+    UkFeed.parse("sherborneCinema", Seq("https://www.sherbornecinema.co.uk")) shouldBe UkFeed.SherborneCinema("https://www.sherbornecinema.co.uk")
     UkFeed.parse("peckhamplex", Seq("https://www.peckhamplex.london")) shouldBe UkFeed.Peckhamplex("https://www.peckhamplex.london")
     UkFeed.parse("nickelLondon", Seq("https://thenickel.co.uk")) shouldBe UkFeed.NickelLondon("https://thenickel.co.uk")
     UkFeed.parse("imc", Seq("https://imc.ie/Schedule/X")) shouldBe UkFeed.Imc("https://imc.ie/Schedule/X")
