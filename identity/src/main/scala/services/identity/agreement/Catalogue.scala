@@ -47,7 +47,13 @@ object Catalogue {
     CatalogueKeys.decided(catalogue)(namedIn(listings, _, asked, attempted))
 
   /** [[named]] over the catalogue's answers `held`. */
-  def namedIn(listings: Seq[Listing], held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Named]] = {
+  def namedIn(listings: Seq[Listing], held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Named]] =
+    // no id and no page to link one: most clusters a catalogue take reads (DE 2026-12-04: 269 pages of 1113 takes a tick)
+    if (listings.forall(listing => listing.catalogueIds.isEmpty && listing.page.isEmpty)) Answer.Known(None)
+    else namedOver(listings, held, asked, attempted)
+
+  /** [[namedIn]] of listings carrying a catalogue id or a page. */
+  private def namedOver(listings: Seq[Listing], held: CatalogueKeys.Held, asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Named]] = {
     var open = false
     def known[A](answer: Answer[A], question: Question): Option[A] = Agreement.settledBy(attempted)(question, answer) match {
       case Answer.Known(value) => Some(value)
@@ -138,8 +144,8 @@ object Catalogue {
   /** Could nothing corroborate what the listings' ids name ([[corroborated]]): every id they carry a feed's, no venue page
    *  to link another, no listing whose venue states a year, and no title search picking a film? */
   private def uncorroborable(listings: Seq[Listing], stated: => Seq[Listing], titlePicks: () => Set[Int]): Boolean = {
-    val ids = listings.flatMap(_.catalogueIds).filter(CatalogueSources.mappable)
-    ids.nonEmpty && ids.forall(id => !SourceReliability.linkDecides(id)) && listings.forall(_.page.isEmpty) &&
+    val ids = listings.iterator.flatMap(_.catalogueIds).filter(CatalogueSources.mappable)
+    ids.hasNext && ids.forall(id => !SourceReliability.linkDecides(id)) && listings.forall(_.page.isEmpty) &&
       stated.forall(listing => SourceReliability.stated(listing, Trust.Decide).year.isEmpty) && titlePicks().isEmpty
   }
 

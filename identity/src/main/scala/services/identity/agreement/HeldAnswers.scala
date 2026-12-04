@@ -7,9 +7,11 @@ import services.identity.vocabulary.{Answer, Question}
 
 /**
  * ONE DECISION'S ANSWERS, GATHERED IN ROUNDS BEFORE IT DECIDES (docs/design/resolver-answer-snapshot.md, stage 4b): a
- * decision of the agreement stage reads its answers through these -- a value, no source behind it -- and a read of one
+ * decision of the agreement stage reads its answers through these -- no source in its reach -- and a read of one
  * not held yet ends the round ([[HeldAnswers.Unheld]]) -- or a round of them the decision knows it reads together
  * ([[HeldAnswers.hold]]). Its orchestrator ([[HeldAnswers.decided]]) then reads those of its source and decides again: compute-then-commit in rounds, as the resolver's own candidate rounds are.
+ * A part of the decision may end its own rounds instead ([[HeldAnswers.apart]]): the orchestrator reads its keys and
+ * decides that part again, not the whole decision.
  *
  * The decision is a function of what it reads, so each round reads the same answers as the last before the one it
  * stopped at: the answers a decision ends holding are exactly the ones it reads -- what reading them on first use read,
@@ -19,17 +21,17 @@ import services.identity.vocabulary.{Answer, Question}
  * catalogue's), [[HeldAnswers.Found]] (TMDB's finds), and a cluster's verdict's and a model take's correction's own
  * ([[VerdictKey]], [[CorrectionKey]]), and TMDB's and the venues' lookups ([[HeldLookups]]).
  */
-final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any], asked: Int) {
+final class HeldAnswers private (holding: HeldAnswers.Holding, asked: Int) {
   /** `key`'s answer as held; one not held yet ends the round. */
   def apply[A](key: HeldAnswers.Key[A]): A = {
     val read = after(key)
-    held.getOrElse(read, throw HeldAnswers.Unheld(Seq(read))).asInstanceOf[A]
+    holding.held.getOrElse(read, throw HeldAnswers.Unheld(Seq(read))).asInstanceOf[A]
   }
 
   /** Each of `keys` held: those not held yet end the round together, read in one round -- a round of questions the
    *  decision knows it reads before it reads any of them (a resolve's searches, then its records). */
   def hold(keys: Iterable[HeldAnswers.Key[?]]): Unit = {
-    val unheld = (if (asked == 0) keys.iterator else keys.iterator.map(after)).filterNot(held.contains).distinct.toSeq
+    val unheld = (if (asked == 0) keys.iterator else keys.iterator.map(after)).filterNot(holding.held.contains).distinct.toSeq
     if (unheld.nonEmpty) throw HeldAnswers.Unheld(unheld)
   }
 
@@ -42,7 +44,18 @@ final class HeldAnswers private (held: Map[HeldAnswers.Key[?], Any], asked: Int)
 
   /** These answers as a decision reads them once an inline ask's round `round` was made ([[InlineAsker]]): what the
    *  ask can change ([[HeldAnswers.AskedAgain]]) read again, the round's own, every other answer as held before. */
-  def afterAsking(round: Int): HeldAnswers = new HeldAnswers(held, round)
+  def afterAsking(round: Int): HeldAnswers = new HeldAnswers(holding, round)
+
+  /** What `part` of the decision comes to, decided in ROUNDS OF ITS OWN: a key it reads not held yet is read by the
+   *  decision's orchestrator at once and `part` alone decided again -- not the whole decision, and every part before it
+   *  (DE 2026-12-04: a take's catalogue reads its venue pages' linked catalogue ids, a round of the take each, 1.02 ->
+   *  1.29 rounds a take and 22.7 -> 27.1 MB a quiet tick). What it read is held for the rest of the decision, its
+   *  every later round and part alike: a part ends no round, so no part before it is decided again. */
+  @tailrec def apart[R](part: => R): R =
+    (try Right(part) catch { case HeldAnswers.Unheld(keys) => Left(keys) }) match {
+      case Right(decided) => decided
+      case Left(keys)     => holding.readIn(keys); apart(part)
+    }
 
   /** `key` as read after the inline ask's rounds made so far: the round's own when an ask can change it. */
   private def after(key: HeldAnswers.Key[?]): HeldAnswers.Key[?] = key match {
@@ -102,15 +115,24 @@ object HeldAnswers {
    *  met in ([[HeldAnswers]]). `K`: the keys `read` reads -- a decision reading another is a fault of the code. */
   def decided[K <: Key[?], R](read: K => Any)(decide: HeldAnswers => R): R = rounds[K, R](_.map(read))(decide)._1
 
+  /** The answers one decision's rounds have read so far, each by its key, a round of keys read by `readRound`: every
+   *  round's and every part's view of them ([[HeldAnswers.apart]]). A decision's own, one thread's: an immutable map. */
+  private final class Holding(readRound: Seq[Key[?]] => Seq[Any]) {
+    private var read = Map.empty[Key[?], Any]
+    def held: Map[Key[?], Any] = read
+    def readIn(keys: Seq[Key[?]]): Unit = read ++= keys.zip(readRound(keys))
+  }
+
   /** [[decided]], each round's keys read by `readRound` together, their answers in the keys' order (a source that answers
    *  a round side by side: [[HeldLookups.fetched]]), with the answers it ended holding: exactly the ones it read, each by
    *  its key -- a decision's receipt. */
   def rounds[K <: Key[?], R](readRound: Seq[K] => Seq[Any])(decide: HeldAnswers => R): (R, Map[Key[?], Any]) = {
-    @tailrec def round(held: Map[Key[?], Any]): (R, Map[Key[?], Any]) = attempt(decide, held) match {
-      case Right(decision) => (decision, held)
-      case Left(keys)      => round(held ++ keys.zip(readRound(keys.map(_.asInstanceOf[K]))))
+    val holding = new Holding(keys => readRound(keys.map(_.asInstanceOf[K])))
+    @tailrec def round(): R = attempt(decide, holding) match {
+      case Right(decision) => decision
+      case Left(keys)      => holding.readIn(keys); round()
     }
-    round(Map.empty)
+    (round(), holding.held)
   }
 
   /** Each of `holds` made ([[HeldAnswers.hold]], or a reader's own holds over it): those not held yet end the round
@@ -121,29 +143,6 @@ object HeldAnswers {
     if (unheld.nonEmpty) throw Unheld(unheld)
   }
 
-  /** A part of one decision decided ONCE however many rounds the decision takes: what it came to the first round it
-   *  ended in, and the questions it noted then, by `K`. A part is a function of the answers it reads, and a later round
-   *  holds each of them as the round it ended in did, so deciding it again comes to the same -- but a key a later part
-   *  reads re-runs the whole decision, and with it each part before it (DE 2026-12-04: a take's synopsis, broadcast and
-   *  catalogue read in its rounds took a quiet tick from 1.02 rounds a take to 1.29, its broadcast join decided 17 times
-   *  a tick to 83, 22.7 MB to 38). Made for one decision, outside its rounds; a part that ends the round keeps nothing. */
-  final class Once[K, A] {
-    // a decision's own, one thread's: an immutable map, none made for a decision whose parts decide nothing
-    private var decided = Map.empty[K, (A, Set[Question])]
-    /** `part`'s answer for `key`, decided the first round it ends in, the questions it noted then noted in `asked` each
-     *  round it is read. */
-    def apply(key: K, asked: scala.collection.mutable.Set[Question])(part: scala.collection.mutable.Set[Question] => A): A = {
-      val (answer, noted) = decided.getOrElse(key, {
-        val noting   = scala.collection.mutable.Set.empty[Question]
-        val decision = (part(noting), noting.toSet)
-        decided += key -> decision
-        decision
-      })
-      asked ++= noted
-      answer
-    }
-  }
-
-  private def attempt[R](decide: HeldAnswers => R, held: Map[Key[?], Any]): Either[Seq[Key[?]], R] =
-    try Right(decide(new HeldAnswers(held, asked = 0))) catch { case Unheld(keys) => Left(keys) }
+  private def attempt[R](decide: HeldAnswers => R, holding: Holding): Either[Seq[Key[?]], R] =
+    try Right(decide(new HeldAnswers(holding, asked = 0))) catch { case Unheld(keys) => Left(keys) }
 }

@@ -235,22 +235,45 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   // stage 4b step 11 (DE 2026-12-04): each key a later part of a take reads re-ran the whole take, and every part before it
-  // -- the agreed take, the poster vote, the broadcast join -- a quiet tick's rounds 1.02 -> 1.29 a take, its broadcast join
-  // decided 17 times a tick to 83 and its allocation 22.7 -> 38 MB. A part is a function of the answers it reads, held
-  // alike by every later round: decided once ([[HeldAnswers.Once]]), its questions noted again each round.
-  "A part of a decision decided once" should "be decided the round it ends in and never again, however many rounds follow, its questions noted each round" in {
-    val once   = new HeldAnswers.Once[String, Int]
-    var starts = 0
-    val noted  = mutable.ArrayBuffer.empty[Set[Question]]
+  // -- the agreed take, the poster vote, the broadcast join -- a quiet tick's rounds 1.02 -> 1.29 a take, its allocation
+  // 22.7 -> 38 MB; memoised a part a take, 27.1 MB, the catalogue's linked ids still a round of the take each. A part is
+  // decided in rounds of its own ([[HeldAnswers.apart]]): what it reads is read for it alone, no part before it decided again.
+  "A part of a decision decided apart" should "read its keys in rounds of its own, the decision around it decided once more, its keys held after it" in {
+    var decisions, parts = 0
     def found(held: HeldAnswers, imdb: String) = held(HeldAnswers.Found(imdb)).answered.flatten.getOrElse(0)
     val (sum, read) = rounds[HeldAnswers.Key[?], Int] { case HeldAnswers.Found(imdb) => Answer.Known(Some(imdb.drop(2).toInt)) } { held =>
-      val asked = mutable.Set.empty[Question]
-      val part  = once("first", asked) { noting => starts += 1; noting += gap; found(held, "tt1") }
-      noted += asked.toSet
-      part + found(held, "tt2") + found(held, "tt3")
+      decisions += 1
+      val first = found(held, "tt1")
+      val part  = held.apart { parts += 1; found(held, "tt2") + found(held, "tt3") }
+      first + part + found(held, "tt2")
     }
-    (sum, read) shouldBe ((6, Seq(HeldAnswers.Found("tt1"), HeldAnswers.Found("tt2"), HeldAnswers.Found("tt3"))))
-    starts shouldBe 2                         // the round it ended (tt1 not held), then the round it was decided in
-    noted.toSeq shouldBe Seq.fill(3)(Set(gap)) // the three rounds after: its question noted in each, the part not run again
+    (sum, read) shouldBe ((8, Seq(HeldAnswers.Found("tt1"), HeldAnswers.Found("tt2"), HeldAnswers.Found("tt3"))))
+    decisions shouldBe 2   // the round tt1 ended, then the one it decided in: the part's keys ended none
+    parts shouldBe 3       // its own rounds: tt2, tt3, then decided
+  }
+
+  "A take's catalogue" should "read the ids its venue page links, their films and the record they name in rounds of its own, its take decided once" in {
+    val page     = "https://kino.example/fantasy"
+    val listing  = services.identity.FilmTable.listing(models.Multikino, "Fantasy", Some(2025)).copy(page = Some(page))
+    val fantasy  = services.identity.vocabulary.CatalogueId("webedia", "325279")
+    val item     = SourceRecord(services.identity.measures.Film("Fantasy", None, Nil, Some(2025), None, Some(Seq("Kukla Kesting")), None),
+      Map("wikidata" -> "Q135441923", "tmdb" -> "1318829", "imdb" -> "tt36112899"))
+    val decision = services.identity.measures.ResolverDecision(Seq(listing.key), None, 0.4, services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()
+    var takes    = 0
+    val (taken, read) = rounds[HeldAnswers.Key[?], Option[services.identity.measures.ResolverDecision]] {
+      case CatalogueKeys.Linked(`page`)                             => Answer.Known(Seq(fantasy))
+      case CatalogueKeys.Mapped(`fantasy`)                          => Answer.Known(Seq(services.identity.vocabulary.CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+      case FamilyKeys.Record(VoterFamily.Wiki, "Q135441923")        => Answer.Known(Some(item))
+      case FamilyKeys.Fresh(VoterFamily.Wiki, "record|Q135441923") => true
+      case HeldLookups.HasPage(Dependency.Via.Venues, `listing`)   => false
+      case HeldAnswers.Found("tt36112899")                          => Answer.Known(Some(1318829))
+    } { held =>
+      takes += 1
+      held.apart(new CatalogueTake(hasTmdb = false).catalogued(decision, Seq(listing), Set(VoterFamily.Wiki), held, mutable.Set.empty))
+    }
+    taken.map(_.film) shouldBe Some(Some(1318829))
+    read shouldBe Seq(CatalogueKeys.Linked(page), CatalogueKeys.Mapped(fantasy), FamilyKeys.Record(VoterFamily.Wiki, "Q135441923"),
+      FamilyKeys.Fresh(VoterFamily.Wiki, "record|Q135441923"), HeldLookups.HasPage(Dependency.Via.Venues, listing), HeldAnswers.Found("tt36112899"))
+    takes shouldBe 1   // six rounds of the catalogue's own, none of its take
   }
 }
