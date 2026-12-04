@@ -9,12 +9,15 @@ that applies and is absent; exit 0 only when none is:
   1. production code (`*/src/main/`, build.sbt, project/) changed: the newest commit touching a test-side file has a
      recorded scripts/fail-before verdict yes/yes (fail-before appends the sha to $KINOWO_FAIL_BEFORE_PROVEN,
      default ~/.cache/kinowo-fail-before-proven.tsv); no test commit at all is missing too;
+     a proof of an earlier head CARRIES (`NOTE: ... carried from <sha>`) when the range's `git patch-id` is the same and the
+     commits main gained since touch none of the lane's paths or modules' sources and reach no country the lane reaches
+     (a commit touching only scripts/hooks, .github, infra, ios, android, docs, .claude or Markdown never does);
   2. identity paths changed (scripts/ci/identity_impact.py names a country): an identity-what-if verdict for the FINAL
      head, done / 0 moved / whole, for every one of pl, de, uk, es, us, each PUBLISHED as an asset of the
      `identity-what-if-verdicts` release (the record is $KINOWO_IDENTITY_CACHE/what-if-verdicts/<head>-<base>.tsv);
   3. a full unit run newer than HEAD: a successful identity-run.yml run (scripts/ci-sbt's measure lane) of the head
-     whose title says testUnit, or a --unit-log FILE (the log of `scripts/sbt-warm testUnit`) written after the head
-     commit that ends `Passed: Total N, Failed 0, Errors 0`;
+     whose title says testUnit, or a --unit-log FILE (the log of `scripts/sbt-warm testUnit`, any module count) written after the head
+     commit whose every summary (`Tests: succeeded N, failed 0`, `Suites: ... aborted 0`, `Passed: Total N, Failed 0, Errors 0`) is clean, at least one;
   4. `scripts/ci/commit_rules.py` (allowlists and driftguards) is clean over the range;
   5. the landing check's cheap gates (the pyquality, jsquality, catalogue, nosync ... ratchets and generated-file checks, selected by
      the changed paths by the pre-push hook's own plan) pass: `scripts/land-precheck --gates-only` over the range (~1 min with a
@@ -42,7 +45,17 @@ import fail_before  # noqa: E402  (this directory: the script's own, first on sy
 PRODUCTION = re.compile(r"(^|/)src/main/|^build\.sbt$|^project/")
 TEST_SIDE = re.compile(r"(^|/)src/(test|it|page)/|_test\.py$|-test\.sh$|^test/resources/")
 COUNTRIES = ("pl", "de", "uk", "es", "us")
-UNIT_PASSED = re.compile(r"Passed: Total \d+, Failed 0, Errors 0")
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+# The summaries the repo's runners print (scripts/sbt-warm, a module's own sbt, the ci-sbt measure lane, each once a module of
+# a multi-module run): ScalaTest's `Tests: succeeded N, failed F, ...` and `Suites: completed N, aborted A`, and sbt's own
+# `Passed: Total N, Failed F, Errors E, Passed P`. A failing run adds `Failed: Total ...`, `Failed tests:` and TestsFailedException.
+SUMMARY_TESTS = re.compile(r"Tests: succeeded \d+, failed (\d+)")
+SUMMARY_SUITES = re.compile(r"Suites: completed \d+, aborted (\d+)")
+SUMMARY_SBT = re.compile(r"Passed: Total \d+, Failed (\d+), Errors (\d+)")
+FAILURE = re.compile(r"Failed: Total \d+|Failed tests:|TestsFailedException|\*\*\* FAILED \*\*\*")
+# What cannot move a take or a test of the code: main's commits touching only these never undo a proof.
+TOOLING_ONLY = re.compile(r"^(scripts/hooks/|\.github/|infra/|ios/|android/|docs/|\.claude/)|\.md$")
+ROOTLESS = {"scripts", ".github", "infra", "ios", "android", "docs", ".claude"}
 RELEASE = "identity-what-if-verdicts"
 GH_TIMEOUT = 60.0
 
@@ -60,9 +73,37 @@ class Evidence:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Disk, lane: Lane,
                  repo: tool_git.GitRepo, gh: tool_github.GitHub) -> None:
         self.runner, self.env, self.files, self.lane, self.repo, self.gh = runner, env, files, lane, repo, gh
+        self.notes: List[str] = []
 
-    def run(self, *argv: str) -> tool_process.Captured:
-        return self.runner.capture(tool_process.Command(list(argv), self.env, cwd=self.lane.root, timeout=300.0))
+    def run(self, *argv: str, input: Optional[str] = None) -> tool_process.Captured:
+        return self.runner.capture(tool_process.Command(list(argv), self.env, cwd=self.lane.root, timeout=300.0, input=input))
+
+    def patch_id(self, base: str, head: str) -> Optional[str]:
+        """`git patch-id --stable` of the diff base..head: the same for the same patch over any parent."""
+        diff = self.run("git", "diff", base, head).stdout
+        said = self.run("git", "patch-id", "--stable", input=diff).stdout.split() if diff else []
+        return said[0] if said else None
+
+    def carries(self, old: str, new_base: str, new_head: str) -> bool:
+        """Whether a proof made for `old` still stands for `new_head` (based on `new_base`): the lane's own patch is the same
+        (patch-id of its range), and what main gained between the two bases touches none of the lane's paths, nothing its
+        modules' sources hold, and no identity country the lane reaches."""
+        old_base = self.repo.merge_base(old, "origin/main")
+        if not old_base:
+            return False
+        wanted = self.patch_id(old_base, old)
+        if wanted is None or wanted != self.patch_id(new_base, new_head):
+            return False
+        mine = set(self.repo.changed(new_base, new_head))
+        gained = [p for p in self.repo.changed(old_base, new_base) if not TOOLING_ONLY.search(p)]
+        modules = {p.split("/")[0] for p in mine if p.split("/")[0] not in ROOTLESS}
+        if any(p in mine or (p.split("/")[0] in modules and (PRODUCTION.search(p) or TEST_SIDE.search(p))) for p in gained):
+            return False
+        return not gained or not self.reached(old_base, new_base, gained) & self.reached(new_base, new_head, None)
+
+    def reached(self, base: str, head: str, paths: Optional[List[str]]) -> set[str]:
+        said = self.run("python3", "scripts/ci/identity_impact.py", "countries", base, head, input="".join(f"{p}\n" for p in paths) if paths else None)
+        return set(said.stdout.strip().split(",")) - {""}
 
     def commit_time(self) -> float:
         done = self.run("git", "log", "-1", "--format=%ct", self.lane.head)
@@ -77,18 +118,23 @@ def fail_before_missing(ev: Evidence) -> List[str]:
     if not tests:
         return ["production code changed but no commit touches a test-side file: the commit gate wants a fail-before test"]
     newest = tests[0]
-    if newest in fail_before.proven_commits(ev.files, fail_before.proven_path(ev.env)):
+    proven = fail_before.proven_commits(ev.files, fail_before.proven_path(ev.env))
+    if newest in proven:
+        return []
+    earlier = next((p for p in sorted(proven) if ev.repo.resolve(p) and ev.carries(p, lane.base, newest)), None)
+    if earlier:
+        ev.notes.append(f"fail-before carried from {earlier[:12]} (same patch, main gained nothing in its scope)")
         return []
     return [f"no recorded fail-before yes/yes for the newest test commit {newest[:12]}: run "
             f"`scripts/fail-before {newest[:12]} -- <test command>`"]
 
 
-def verdict_lines(ev: Evidence) -> Optional[dict[str, List[str]]]:
-    """Each country's newest line of the newest what-if record of the head (any base); None when it has no record."""
+def verdict_lines(ev: Evidence, head: str) -> Optional[dict[str, List[str]]]:
+    """Each country's newest line of the newest what-if record of `head` (any base); None when it has no record."""
     cache = ev.env.get("KINOWO_IDENTITY_CACHE") or os.path.expanduser("~/.cache/kinowo-identity")
     folder = os.path.join(cache, "what-if-verdicts")
     try:
-        names = [n for n in ev.files.names(folder) if n.startswith(f"{ev.lane.head}-")]
+        names = [n for n in ev.files.names(folder) if n.startswith(f"{head}-")]
     except FileNotFoundError:
         return None
     if not names:
@@ -107,12 +153,30 @@ def what_if_missing(ev: Evidence) -> List[str]:
     reached = ev.run("python3", "scripts/ci/identity_impact.py", "countries", lane.base, lane.head)
     if not reached.stdout.strip():
         return []
-    found = verdict_lines(ev)
+    found = verdict_lines(ev, lane.head)
+    if found is None:
+        found = carried_verdicts(ev)
     if found is None:
         return [f"identity paths changed but no identity-what-if verdict is recorded for the final head {lane.head[:12]}: "
                 "run scripts/identity-what-if --all over pl, de, uk, es, us"]
     published = ev.gh.asset_names(RELEASE, GH_TIMEOUT, quiet=True) or []
     return [why for cc in COUNTRIES for why in country_missing(cc, found.get(cc), published, lane.head)]
+
+
+def carried_verdicts(ev: Evidence) -> Optional[dict[str, List[str]]]:
+    """The records of an earlier head of this lane (a rebase moved it) that still stand for the head."""
+    cache = ev.env.get("KINOWO_IDENTITY_CACHE") or os.path.expanduser("~/.cache/kinowo-identity")
+    try:
+        names = ev.files.names(os.path.join(cache, "what-if-verdicts"))
+    except FileNotFoundError:
+        return None
+    for old in sorted({n.split("-")[0] for n in names} - {ev.lane.head}):
+        if ev.repo.resolve(old) and ev.carries(old, ev.lane.base, ev.lane.head):
+            found = verdict_lines(ev, old)
+            if found is not None:
+                ev.notes.append(f"what-if carried from {old[:12]} (same patch, main gained nothing in its footprint)")
+                return found
+    return None
 
 
 def country_missing(cc: str, line: Optional[List[str]], published: Sequence[str], head: str) -> List[str]:
@@ -128,6 +192,17 @@ def country_missing(cc: str, line: Optional[List[str]], published: Sequence[str]
     return []
 
 
+def unit_log_passed(text: str) -> bool:
+    """At least one summary, every summary of every module clean (0 failed, 0 errors, 0 aborted), and no failure line."""
+    text = ANSI.sub("", text)
+    if FAILURE.search(text):
+        return False
+    counts = [int(n) for pattern in (SUMMARY_TESTS, SUMMARY_SUITES) for n in pattern.findall(text)]
+    sbt = SUMMARY_SBT.findall(text)
+    counts += [int(n) for pair in sbt for n in pair]
+    return bool(counts) and not any(counts)
+
+
 def unit_missing(ev: Evidence, logs: Sequence[str]) -> List[str]:
     head = ev.lane.head
     runs = ev.gh.json(["run", "list", "--workflow", "identity-run.yml", "--commit", head, "--json",
@@ -137,7 +212,7 @@ def unit_missing(ev: Evidence, logs: Sequence[str]) -> List[str]:
     committed = ev.commit_time()
     for path in logs:
         try:
-            if ev.files.mtime(path) >= committed and UNIT_PASSED.search(ev.files.read(path).decode(errors="replace")):
+            if ev.files.mtime(path) >= committed and unit_log_passed(ev.files.read(path).decode(errors="replace")):
                 return []
         except FileNotFoundError:
             continue
@@ -202,9 +277,11 @@ def parse(argv: Sequence[str]) -> Optional[tuple[str, List[str]]]:
     return (targets[0], logs) if len(targets) == 1 else None
 
 
-def report(lane: Lane, lacks: Sequence[str]) -> int:
+def report(lane: Lane, lacks: Sequence[str], notes: Sequence[str]) -> int:
     for why in lacks:
         print(f"MISSING: {why}")
+    for note in notes:
+        print(f"NOTE: {note}")
     print(f"lane-handback-check: {lane.head[:12]} over {lane.base[:12]}: " + (f"{len(lacks)} missing" if lacks else "all evidence present"))
     return 1 if lacks else 0
 
@@ -228,7 +305,8 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, lane.root))
     gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
     try:
-        return report(lane, missing(Evidence(runner, env, files, lane, repo, gh), logs))
+        ev = Evidence(runner, env, files, lane, repo, gh)
+        return report(lane, missing(ev, logs), ev.notes)
     except tool_cli.Interrupted as e:
         return 128 + e.signum
 

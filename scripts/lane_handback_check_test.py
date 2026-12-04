@@ -26,7 +26,9 @@ esac
 SBT_WARM = '''#!/bin/sh
 if [ -e "$PWD/.sbt-up" ]; then echo "this checkout ($PWD): server pid 4242"; else echo "this checkout ($PWD): no server"; fi
 '''
-IMPACT = 'import os\nprint("pl,us" if os.path.exists(".impact") else "")\n'
+IMPACT = ("import os, sys\npaths = '' if sys.stdin.isatty() else sys.stdin.read()\n"
+          "if paths.strip():\n    print('pl' if os.path.exists('.gained-reaches') else '')\n"
+          "else:\n    print('pl,us' if os.path.exists('.impact') else '')\n")
 RULES = 'import os, sys\nif os.path.exists(".rules-bad"):\n    print("driftguards: Gauges: trailer missing", file=sys.stderr)\n    sys.exit(1)\n'
 GATES = 'import os, sys\nif os.path.exists(".gates-bad"):\n    print("precheck gates FAIL (3 s)\\n    py quality: a new function past cognitive 10")\n    sys.exit(1)\nif os.path.exists(".gates-slow"):\n    sys.exit(2)\n'
 ASSET = "what-if-verdict-0123456789abcdef0123456789abcdef.json"
@@ -66,6 +68,11 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         text = "".join(f"{cc}\t{fields['verdict']}\t2026-12-03\tdiff.tsv\t{fields['moved']}\t{fields['mode']}\t{fields['asset']}\n"
                        for cc in ("pl", "de", "uk", "es", "us"))
         self.write(f"identity-cache/what-if-verdicts/{self.head}-{'0' * 40}.tsv", text)
+
+    def record_what_if_for(self, head: str) -> None:
+        now, self.head = self.head, head
+        self.record_what_if()
+        self.head = now
 
     def assertMissing(self, done: cli_harness.Done, fragment: str) -> None:
         self.assertEqual(1, done.code, done.output)
@@ -113,6 +120,79 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         os.utime(log, (4102444800, 4102444800))  # 2100: after the commit
         done = self.run_tool(self.checkout, "--unit-log", log, env=self.env_extra, cwd=self.checkout)
         self.assertEqual(0, done.code, done.output)
+
+    def unit_log_verdict(self, text: str) -> int:
+        self.write("runs.json", "[]")
+        log = self.write("unit.log", text)
+        os.utime(log, (4102444800, 4102444800))
+        return self.run_tool(self.checkout, "--unit-log", log, env=self.env_extra, cwd=self.checkout).code
+
+    def test_every_summary_format_the_runners_print_counts_when_clean(self) -> None:
+        modules = ("[info] Suites: completed 141, aborted 0\n[info] Tests: succeeded 1486, failed 0, canceled 0, ignored 0, pending 1\n"
+                   "[info] All tests passed.\n")
+        coloured = "\x1b[0m[\x1b[0m\x1b[0minfo\x1b[0m] \x1b[0mTests: succeeded 25, failed 0, canceled 0, ignored 0, pending 0\x1b[0m\x1b[0m\n"
+        for text in (modules, modules * 4, coloured, "[info] Passed: Total 9, Failed 0, Errors 0, Passed 9\n", modules + coloured + "[info] Passed: Total 2, Failed 0, Errors 0, Passed 2\n"):
+            with self.subTest(text=text[:60]):
+                self.assertEqual(0, self.unit_log_verdict(text))
+
+    def test_a_log_with_any_failing_summary_or_none_is_no_run(self) -> None:
+        clean = "[info] Tests: succeeded 5, failed 0, canceled 0, ignored 0, pending 0\n"
+        for text in ("", "[info] All tests passed.\n", clean + "[info] Tests: succeeded 1, failed 1, canceled 0, ignored 0, pending 0\n",
+                     clean + "[info] Suites: completed 3, aborted 1\n", clean + "[error] Failed: Total 4, Failed 1, Errors 0, Passed 3\n",
+                     clean + "[info] Passed: Total 4, Failed 0, Errors 1, Passed 3\n", clean + "[error] Failed tests:\n[error] \tASpec\n"):
+            with self.subTest(text=text[-60:]):
+                self.assertEqual(1, self.unit_log_verdict(text))
+
+    def rebase_over(self, path: str, text: str) -> str:
+        """Main gains a commit writing `path`; the lane's commit is cherry-picked over it: the new head (the old one stays recorded)."""
+        old = self.head
+        self.git(self.checkout, "checkout", "-q", "--detach", "origin/main")
+        self.write(f"repo/{path}", text)
+        self.commit_tree(self.checkout, "main moves")
+        self.git(self.checkout, "push", "-q", "origin", "HEAD:main")
+        self.git(self.checkout, "fetch", "-q", "origin")
+        self.git(self.checkout, "cherry-pick", old)
+        self.head = self.git(self.checkout, "rev-parse", "HEAD").strip()
+        return old
+
+    def test_a_proof_carries_over_a_rebase_across_commits_outside_its_scope(self) -> None:
+        old = self.rebase_over("scripts/hooks/pre-push", "#!/bin/sh\n")
+        self.write("repo/.impact", "")
+        self.write("repo/.gained-reaches", "")  # what main gained reaches pl, yet it is tooling: never read
+        self.record_what_if_for(old)
+        done = self.check()
+        self.assertEqual(0, done.code, done.output)
+        self.assertIn(f"fail-before carried from {old[:12]}", done.output)
+        self.assertIn(f"what-if carried from {old[:12]}", done.output)
+
+    def assert_no_carry_over_main_change(self, path: str, reaches: bool) -> None:
+        old = self.rebase_over(path, "object Other\n")
+        self.write("repo/.impact", "")
+        if reaches:
+            self.write("repo/.gained-reaches", "")
+        self.record_what_if_for(old)
+        self.assertMissing(self.check(), "no recorded fail-before")
+
+    def test_a_proof_does_not_carry_over_main_changes_in_the_lanes_module(self) -> None:
+        self.assert_no_carry_over_main_change("web/src/main/Other.scala", reaches=False)
+
+    def test_a_proof_does_not_carry_over_main_changes_reaching_the_lanes_countries(self) -> None:
+        self.assert_no_carry_over_main_change("common/data.txt", reaches=True)
+
+    def test_a_what_if_does_not_carry_over_main_changes_reaching_the_lanes_countries(self) -> None:
+        old = self.rebase_over("common/data.txt", "x\n")
+        self.write("repo/.impact", "")
+        self.write("repo/.gained-reaches", "")
+        self.write("proven.tsv", self.head + "\n")
+        self.record_what_if_for(old)
+        self.assertMissing(self.check(), "no identity-what-if verdict is recorded")
+
+    def test_a_changed_lane_patch_is_no_carry(self) -> None:
+        old = self.rebase_over("docs/note.md", "note\n")
+        self.write("repo/web/src/main/Foo.scala", "object Foo2\n")
+        self.git(self.checkout, "commit", "-q", "-a", "--amend", "--no-edit")
+        self.head = self.git(self.checkout, "rev-parse", "HEAD").strip()
+        self.assertMissing(self.check(), "no recorded fail-before")
 
     def test_a_unit_log_older_than_the_head_is_not_a_run_of_it(self) -> None:
         self.write("runs.json", "[]")
