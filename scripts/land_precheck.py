@@ -67,6 +67,8 @@ AFTER_LANDING = "driftguards actionlint"
 GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts"
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
+HOOK_VERDICT = {0: "PASS"}
+BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}
 DETAIL_LINES = 40
 CLUE_LINES = 20
 REAL_FAILURE = re.compile(r"\*\*\* FAILED|Failed tests:|\[error\].*\.scala:[0-9]+")
@@ -212,23 +214,21 @@ class Precheck:
             why = replay.stderr
         self.report("rebase", "FAIL", since, why)
 
-    def rules(self, base_sha: str, head_sha: str) -> None:
-        """The hook's own checks, alone."""
+    def hook_checks(self, step: str, checks: str, extra: Mapping[str, str], bound: str, base_sha: str, head_sha: str) -> None:
+        """The hook's own `checks` alone over the range (PREPUSH_ONLY, --checks-only), the step's verdict from its exit."""
         since = machine.monotonic()
-        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": RULE_CHECKS, "PREPUSH_AFTER_LANDING": AFTER_LANDING}
-        code, text = self.logged("rules", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
-                                 self.bound("PRECHECK_RULES_SECONDS", "300"))
-        self.report("rules", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
-                    "" if code == 0 else text)
+        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": checks, **extra}
+        code, text = self.logged(step, ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
+                                 self.bound(bound, BOUNDS[bound]))
+        self.report(step, HOOK_VERDICT.get(code, "UNCHECKED" if code in BOUND_ENDED else "FAIL"), since, "" if code == 0 else text)
+
+    def rules(self, base_sha: str, head_sha: str) -> None:
+        """The hook's commit-rule and linter checks, alone."""
+        self.hook_checks("rules", RULE_CHECKS, {"PREPUSH_AFTER_LANDING": AFTER_LANDING}, "PRECHECK_RULES_SECONDS", base_sha, head_sha)
 
     def gates(self, base_sha: str, head_sha: str) -> None:
-        """The hook's quality ratchets and generated-file checks alone: it selects them by the pushed paths."""
-        since = machine.monotonic()
-        env = {**self.env, "PREPUSH_NO_REUSE": "1", "PREPUSH_ONLY": GATE_CHECKS}
-        code, text = self.logged("gates", ["scripts/hooks/pre-push", "--checks-only", f"{base_sha}..{head_sha}"], env,
-                                 self.bound("PRECHECK_GATES_SECONDS", "240"))
-        self.report("gates", "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL", since,
-                    "" if code == 0 else text)
+        """The hook's quality ratchets and generated-file checks, alone: it selects them by the pushed paths."""
+        self.hook_checks("gates", GATE_CHECKS, {}, "PRECHECK_GATES_SECONDS", base_sha, head_sha)
 
     def plan_of(self, mode: str, names: str, env: Mapping[str, str]) -> str:
         """What the hook's plan mode selects for the changed paths `names`."""
