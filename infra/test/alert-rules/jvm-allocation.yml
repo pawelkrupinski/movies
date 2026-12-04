@@ -7,6 +7,12 @@
 rule_files:
   - ../../nix/files/monitoring/rules/jvm-heap.rules
 
+# The recording group first, as production sees it: there each 15-second evaluation reads a recording a few seconds old.
+# Here the interval is 10 minutes, past the 5-minute lookback, so an alert group evaluated before the recording one at the
+# same step finds no recording at all and never fires. Without this order promtool takes the groups in Go's map order,
+# which changes from run to run (Stage NixOS closures #190 failed on it, #188 passed on the same rules).
+group_eval_order: [jvm-allocation-recorded, jvm-allocation, jvm-heap]
+
 evaluation_interval: 10m
 
 tests:
