@@ -26,7 +26,7 @@ class GlitterfishGuideClientSpec extends AnyFlatSpec with Matchers with OptionVa
   private val fixtures = new FakeHttpFetch("glitterfish")
 
   private def client(origin: String, venue: String, http: HttpFetch = fixtures) =
-    new GlitterfishGuideClient(http, origin, UkRoster(venue), () => at)
+    new GlitterfishGuideClient(http, origin, UkRoster(venue), () => at, http)
 
   private val walsall = client("https://walsall.thelight.co.uk", "TheLightWalsall").fetch()
   private val louth   = client("https://louth.parkwaycinemas.co.uk", "ParkwayCinemaLouth").fetch()

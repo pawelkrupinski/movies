@@ -20,7 +20,7 @@ import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient,
  * falls back to Flicks.
  */
 final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient,
-                            picturehouseFilmPages: HttpFetch) {
+                            picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch) {
   private val http           = egress.direct
   private val flicksFetch    = egress.flicks
   private val vueFetch       = egress.vue
@@ -73,12 +73,12 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   // A venue's own cinema site answers a direct fetch (2026-12-03). Glitterfish's miniguide script is the venue's whole
   // scrape with a few listing pages beside it; a Reel Jacro site is read from its what's-on, coming-soon and film pages; an Omniplex venue from its calendar's days.
   private def originScraper(site: UkFeed.OriginSite, cinema: Cinema): CinemaScraper = site match {
-    case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant, glitterfishFilmPages)
     case UkFeed.ReelJacro(origin)   => new ReelJacroClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Imc(origin)         => new ImcCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Omniplex(origin)    => new OmniplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Cinesync(origin)    => new CinesyncClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.ScottCinemas(origin) => new ScottCinemasClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.ScottCinemas(origin) => new ScottCinemasClient(http, origin, cinema, () => venueClock.instant, scottFilmPages)
     case UkFeed.WtwCinemas(origin)  => new WtwCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Indy(siteId, origin) => new IndyClient(http, siteId, origin, cinema, () => venueClock.instant)
   }

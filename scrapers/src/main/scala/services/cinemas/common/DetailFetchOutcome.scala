@@ -64,9 +64,11 @@ object DetailFetchOutcome {
 
   /** A film page of the venue's own site, parsed: a `ref` off `hosts` (the flicks.co.uk link a listing kept from a
    *  retired source) has no detail to give, so it is an empty one rather than a request that cannot say anything.
-   *  A transient failure is none (retried), a page gone for good escapes ([[page]]). */
-  def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String])(parse: String => FilmDetail): Option[FilmDetail] =
-    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, ref).map(parse)
+   *  A transient failure is none (retried), a page gone for good escapes ([[page]]).
+   *  `readAt` names the URL actually read: a chain whose sites print the same page for a film whatever the host reads it
+   *  once, at the one URL (through a cache shared by its venues), not once a venue. */
+  def ownSitePage(http: HttpFetch, ref: String, hosts: Set[String], readAt: String => String = identity)(parse: String => FilmDetail): Option[FilmDetail] =
+    if (CinemaScraper.hostsOf(ref) != hosts) Some(FilmDetail()) else page(http, readAt(ref)).map(parse)
 
   private def notFoundCode(failure: Throwable): Option[Int] = ReadOutcome.classify(failure) match {
     case Left(notFound: AbsentReason.NotFound) => Some(notFound.code)

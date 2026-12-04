@@ -29,7 +29,7 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
   private val counting = new FakeHttpFetch("scott-cinemas") {
     override def get(url: String): String = { queue.add(url); super.get(url) }
   }
-  private val films: Seq[CinemaMovie] = new ScottCinemasClient(counting, site, venue, () => at).fetch()
+  private val films: Seq[CinemaMovie] = new ScottCinemasClient(counting, site, venue, () => at, counting).fetch()
   private val asked: Seq[String]      = queue.asScala.toSeq
   private val days: Seq[LocalDate]    = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
 
@@ -89,7 +89,7 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
   it should "read the trailer off a film's page (the og:video of a REAL capture of exmouth.scottcinemas.co.uk/film/hexed, 2026-12-04, head only), one request" in {
     val pageAsked = new ConcurrentLinkedQueue[String]
     val http      = new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }
-    new ScottCinemasClient(http, site, venue, () => at).fetchDetail(s"$site/film/hexed") match {
+    new ScottCinemasClient(http, site, venue, () => at, http).fetchDetail(s"$site/film/hexed") match {
       case DetailFetchOutcome.Fetched(detail) => detail shouldBe FilmDetail(trailerUrl = Some("https://www.youtube.com/embed/mtC4sjABZNw"))
       case other                              => fail(s"expected the page, got $other")
     }
@@ -99,6 +99,17 @@ class ScottCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues
 
   it should "ask for no page off its own site: the flicks.co.uk link a listing kept from the retired source" in {
     val http = new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = throw new java.io.IOException(s"asked for $url") }
-    new ScottCinemasClient(http, site, venue, () => at).fetchDetail("https://www.flicks.co.uk/movie/verity/") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
+    new ScottCinemasClient(http, site, venue, () => at, http).fetchDetail("https://www.flicks.co.uk/movie/verity/") shouldBe DetailFetchOutcome.Fetched(FilmDetail())
+  }
+
+  it should "read a film's page once for every Scott venue, at the one host, through the shared cache" in {
+    val pageAsked = new ConcurrentLinkedQueue[String]
+    val shared    = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("scott-cinemas") { override def get(url: String): String = { pageAsked.add(url); super.get(url) } }, scala.concurrent.duration.DurationInt(2).hours)
+    val details = Seq("exmouth", "sidmouth", "barnstaple").map { town =>
+      val origin = s"https://$town.scottcinemas.co.uk"
+      new ScottCinemasClient(counting, origin, venue, () => at, shared).fetchFilmDetail(s"$origin/film/hexed").value
+    }
+    details.map(_.trailerUrl).distinct shouldBe Seq(Some("https://www.youtube.com/embed/mtC4sjABZNw"))
+    pageAsked.asScala.toSeq shouldBe Seq(s"$site/film/hexed")   // the reading host, once
   }
 }

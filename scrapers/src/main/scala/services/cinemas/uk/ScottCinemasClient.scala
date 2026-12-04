@@ -20,18 +20,28 @@ class ScottCinemasClient(
   source: HttpFetch,
   origin: String,
   venue:  Cinema,
-  clock:  () => Instant
+  clock:  () => Instant,
+  // The film pages' fetch: the catalogue's shared detail cache, so a film's page is fetched once per TTL for every Scott venue.
+  detailHttp: HttpFetch
 ) extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = ScottCinemasParser.films(page("/nowshowing"), base, cinema, today)
 
   // ── deferred detail: the film page's trailer, which the listing lacks ──
 
-  /** One group a venue: a film page is the venue's own link. */
+  /** One group a venue: its listing links its own site's page, which every Scott site prints alike ([[SharedFilmPage]]). */
   override val detailGroup: String = s"scott-cinemas|${cinema.displayName}"
 
   /** `ref` is the listing's `filmUrl`, the film page ([[ScottFilmPage]]). A ref off the venue's own site (the flicks.co.uk link a
    *  listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(ScottFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, SharedFilmPage.at(ScottCinemasClient.ReadingHost))(ScottFilmPage.parse)
+}
+
+object ScottCinemasClient {
+  /** How long the shared detail cache keeps a film page: inside the `DetailEnrich` refresh window (`CinemaScraperCatalogSpec`). */
+  val DetailTtl: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.DurationInt(2).hours
+
+  /** The one host Scott's film pages are read at (every site answers any film's page). */
+  val ReadingHost = "exmouth.scottcinemas.co.uk"
 }

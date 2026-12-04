@@ -2,6 +2,9 @@ package clients.glitterfish
 
 import java.time.Instant
 
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
+
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
 import org.scalatest.OptionValues
@@ -39,8 +42,21 @@ class GlitterfishFilmPageSpec extends AnyFlatSpec with Matchers with OptionValue
   }
 
   "The client's deferred detail" should "read the venue's own film page and leave a foreign link alone" in {
-    val client = new GlitterfishGuideClient(new FakeHttpFetch("glitterfish"), "https://walsall.thelight.co.uk", UkRoster("TheLightWalsall"), () => Instant.parse("2026-12-04T10:00:00Z"))
+    val client = new GlitterfishGuideClient(new FakeHttpFetch("glitterfish"), "https://walsall.thelight.co.uk", UkRoster("TheLightWalsall"), () => Instant.parse("2026-12-04T10:00:00Z"), new FakeHttpFetch("glitterfish"))
     client.fetchFilmDetail("https://walsall.thelight.co.uk/the-nightmare-before-christmas.html").value.director shouldBe Seq("Henry Selick")
     client.fetchFilmDetail("https://www.flicks.co.uk/movie/x/").value.director shouldBe empty
+  }
+
+  it should "read a platform's film page once for every venue, at the one host, through the shared cache" in {
+    val asked  = new java.util.concurrent.ConcurrentLinkedQueue[String]
+    val shared = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("glitterfish") { override def get(url: String): String = { asked.add(url); super.get(url) } }, 2.hours)
+    def venue(origin: String, name: String) = new GlitterfishGuideClient(new FakeHttpFetch("glitterfish"), origin, UkRoster(name), () => Instant.EPOCH, shared)
+    val light   = Seq("walsall" -> "TheLightWalsall", "sheffield" -> "TheLightSheffield", "bolton" -> "TheLightBolton")
+    val details = light.map { case (town, name) => venue(s"https://$town.thelight.co.uk", name).fetchFilmDetail(s"https://$town.thelight.co.uk/the-nightmare-before-christmas.html").value }
+    details.map(_.director).distinct shouldBe Seq(Seq("Henry Selick"))
+    val parkway = Seq("louth" -> "ParkwayCinemaLouth", "cleethorpes" -> "ParkwayCleethorpes").map { case (town, name) =>
+      venue(s"https://$town.parkwaycinemas.co.uk", name).fetchFilmDetail(s"https://$town.parkwaycinemas.co.uk/hunger-games-sunrise-on-the-reaping").value }
+    parkway.map(_.director).distinct shouldBe Seq(Seq("Francis Lawrence"))
+    asked.asScala.toSeq shouldBe Seq("https://walsall.thelight.co.uk/the-nightmare-before-christmas.html", "https://louth.parkwaycinemas.co.uk/hunger-games-sunrise-on-the-reaping")
   }
 }

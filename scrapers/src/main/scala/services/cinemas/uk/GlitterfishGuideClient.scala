@@ -29,7 +29,9 @@ class GlitterfishGuideClient(
   source: HttpFetch,
   origin: String,
   venue:  Cinema,
-  clock:  () => Instant
+  clock:  () => Instant,
+  // The film pages' fetch: the catalogue's shared detail cache, so a film's page is fetched once per TTL for every venue of the platform.
+  detailHttp: HttpFetch
 ) extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher {
 
   /** The script the venue's own site loads its film guide from. */
@@ -51,15 +53,24 @@ class GlitterfishGuideClient(
 
   // ── deferred detail: the film page's synopsis, director, cast, genres, runtime and trailer, which the miniguide lacks ──
 
-  /** One group a venue: a film page is the venue's own. */
+  /** One group a venue: its listing links its own site's page, which the venues of a platform print alike ([[SharedFilmPage]]). */
   override val detailGroup: String = s"glitterfish|${cinema.displayName}"
 
   /** `ref` is the listing's `filmUrl`, the film page ([[GlitterfishFilmPage]]). A ref off the venue's own site (the
    *  flicks.co.uk link a listing kept from the retired source) has no detail: an empty one, not a request that cannot say anything. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(GlitterfishFilmPage.parse)
+    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts, SharedFilmPage.at(GlitterfishGuideClient.readingHost(base)))(GlitterfishFilmPage.parse)
 
   private def urlOf(film: JsValue): Option[String] = (film \ "Url").asOpt[String].filter(_.nonEmpty)
 
   private val ParkwayHost = "parkwaycinemas.co.uk"
+}
+
+object GlitterfishGuideClient {
+  /** How long the shared detail cache keeps a film page: inside the `DetailEnrich` refresh window (`CinemaScraperCatalogSpec`). */
+  val DetailTtl: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.DurationInt(2).hours
+
+  /** The one host a platform's film pages are read at: The Light's, Parkway's. */
+  def readingHost(base: String): String =
+    if (base.contains("parkwaycinemas.co.uk")) "louth.parkwaycinemas.co.uk" else "walsall.thelight.co.uk"
 }

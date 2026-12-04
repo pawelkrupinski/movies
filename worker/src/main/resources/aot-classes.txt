@@ -9809,6 +9809,7 @@ services.cinemas.uk.CurzonParser$
 services.cinemas.uk.GlitterfishFilmPage
 services.cinemas.uk.GlitterfishFilmPage$
 services.cinemas.uk.GlitterfishGuideClient
+services.cinemas.uk.GlitterfishGuideClient$
 services.cinemas.uk.GlitterfishGuideParser
 services.cinemas.uk.GlitterfishGuideParser$
 services.cinemas.uk.GlitterfishGuideParser$Slot
@@ -9873,10 +9874,13 @@ services.cinemas.uk.SavoyClient$Slot
 services.cinemas.uk.SavoyClient$Slot$
 services.cinemas.uk.SavoyClient$WhatsOn$
 services.cinemas.uk.ScottCinemasClient
+services.cinemas.uk.ScottCinemasClient$
 services.cinemas.uk.ScottCinemasParser
 services.cinemas.uk.ScottCinemasParser$
 services.cinemas.uk.ScottFilmPage
 services.cinemas.uk.ScottFilmPage$
+services.cinemas.uk.SharedFilmPage
+services.cinemas.uk.SharedFilmPage$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1
