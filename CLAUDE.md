@@ -232,6 +232,12 @@ purity and effects at the edges, ratchet falls, patterns, micro-optimisations. A
 adds layers, passes, indirection or concepts a reader must hold is redesigned or dropped. A report says concretely what
 got simpler: lines, classes, paths and concepts removed.
 
+**Fetch in parallel when possible** (the owner, 2026-12-04: "I want you to when possible", "make it a rule"; every language
+and layer: store, network, files): reads that do not depend on each other run concurrently -- one batched read per kind of
+key, never N single reads in a loop, the independent kinds at the same time, and a dependent read starts the moment its input
+is in. Reuse the existing executor or pool, never add one. External services keep their rate-limit budgets ("Scripts that hit
+external services" below, the `external-api-rate-limits` skill). It holds even when the measured gain is small.
+
 **Every rule below holds for every language** -- Scala, the Python tools and the production JS/TS (the owner,
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,
 `test/resources/design-rules.tsv` (limits, forbidden suffixes, abbreviations and allowed idioms, effect adapters,
