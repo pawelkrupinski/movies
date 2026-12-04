@@ -9829,6 +9829,11 @@ services.cinemas.uk.IndyShowingsParser$Slot
 services.cinemas.uk.IndyShowingsParser$Slot$
 services.cinemas.uk.JacroFilmPage
 services.cinemas.uk.JacroFilmPage$
+services.cinemas.uk.KinoDigitalClient
+services.cinemas.uk.KinoDigitalParser
+services.cinemas.uk.KinoDigitalParser$
+services.cinemas.uk.KinoDigitalParser$Slot
+services.cinemas.uk.KinoDigitalParser$Slot$
 services.cinemas.uk.NovaCinemaClient
 services.cinemas.uk.NovaCinemaClient$
 services.cinemas.uk.NovaCinemaClient$Slot
@@ -9933,6 +9938,8 @@ services.cinemas.uk.UkFeed$Imc
 services.cinemas.uk.UkFeed$Imc$
 services.cinemas.uk.UkFeed$Indy
 services.cinemas.uk.UkFeed$Indy$
+services.cinemas.uk.UkFeed$KinoDigital
+services.cinemas.uk.UkFeed$KinoDigital$
 services.cinemas.uk.UkFeed$NovaCinema$
 services.cinemas.uk.UkFeed$Odeon
 services.cinemas.uk.UkFeed$Odeon$

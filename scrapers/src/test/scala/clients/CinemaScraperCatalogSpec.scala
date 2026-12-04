@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 150
+    retired should have size 148
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -443,6 +443,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
     indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 28
     indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
+  }
+
+  // Two of those venues are Kino Digital's (Rye, Hawkhurst) and read the API behind the chain's own site: films, sessions and
+  // the CMS config's checkout token (`KinoDigitalClientSpec`).
+  it should "read the Kino Digital venues off the API behind their site, no longer awaiting a source" in {
+    val kino = catalog().all.collect { case client: KinoDigitalClient => client }
+    kino should have size 2
+    kino.foreach(_.awaitingSource shouldBe false)
+    kino.flatMap(_.sourceUrl).toSet shouldBe Set("https://www.kinodigital.co.uk/rye/", "https://www.kinodigital.co.uk/hawkhurst/")
+    kino.flatMap(_.scrapeHosts).toSet shouldBe Set("www.kinodigital.co.uk")
   }
 
   // Four of those venues are IMC Cinemas (Ballymena, Enniskillen, Banbridge, Newtownards) and read the chain's own site, one

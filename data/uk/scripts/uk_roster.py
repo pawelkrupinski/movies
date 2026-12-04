@@ -42,6 +42,7 @@ PRIMARY_ARGS = {
     "reelJacro": ("origin",),
     "omniplex": ("origin",),
     "imc": ("origin",),
+    "kinoDigital": ("origin",),
     "cinesync": ("origin",),
     "scottCinemas": ("origin",),
     "wtwCinemas": ("origin",),

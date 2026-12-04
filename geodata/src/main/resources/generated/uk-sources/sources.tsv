@@ -268,7 +268,7 @@ CurzonCanterburyRiverside	curzon	CAN2	curzon-canterbury-riverside
 EmpireCinemaSandwich	flicks	empire-cinema-sandwich	
 GulbenkianTheatre	flicks	gulbenkian-theatre-canterbury	
 KavanaghCinemaHerneBay	savoy	https://kavanaghcinema.com/KavanaghCinema.dll/	kavanagh-herne-bay
-KinoHawkhurst	flicks	kino-hawkhurst	
+KinoHawkhurst	kinoDigital	https://www.kinodigital.co.uk/hawkhurst	kino-hawkhurst
 OdeonCinemaChatham	odeon	050	odeon-cinema-chatham
 OdeonCinemaMaidstone	odeon	159	odeon-cinema-maidstone
 OdeonCinemaTunbridgeWells	odeon	512	odeon-cinema-tunbridge-wells
@@ -453,7 +453,7 @@ DepotLewes	flicks	depot-lewes
 DukeOfYorkSPicturehouseBrighton	picturehouse	008	duke-of-york-s-picturehouse
 DukeSAtKomediaPicturehouse	picturehouse	019	duke-s-at-komedia-picturehouse
 ElectricPalaceHastings	savoy	https://electricpalacecinema.com/ElectricPalaceHastings.dll/	electric-palace-hastings
-KinoRye	flicks	kino-rye	
+KinoRye	kinoDigital	https://www.kinodigital.co.uk/rye	kino-rye
 KinoTeatr	flicks	kino-teatr-st-leonards-on-sea	
 OdeonCinemaBrighton	odeon	824	odeon-cinema-brighton
 OdeonCinemaHastings	odeon	124	odeon-cinema-hastings
