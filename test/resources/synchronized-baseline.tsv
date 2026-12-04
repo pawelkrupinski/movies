@@ -105,7 +105,7 @@ thread-new	worker/src/test/scala/services/identity/adapters/CachedTmdbDocumentsS
 thread-new	worker/src/test/scala/services/identity/adapters/IdentityStagingPublisherSpec.scala	1
 thread-new	worker/src/test/scala/services/identity/adapters/InlineFamilyAsksSpec.scala	1
 thread-new	worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	1
-thread-new	worker/src/test/scala/services/lookupfill/LookupFillBudgetPaceSpec.scala	2
+thread-new	worker/src/test/scala/services/lookupfill/LookupFillBudgetPaceSpec.scala	1
 thread-new	worker/src/test/scala/services/metrics/worker/MetricsSnapshotCacheSpec.scala	1
 thread-new	worker/src/test/scala/services/movies/ResumeTokenClearOrderSpec.scala	1
 thread-new	worker/src/test/scala/services/movies/TitleLocksSpec.scala	1

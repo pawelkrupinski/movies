@@ -19,14 +19,12 @@ class LookupFillBudgetPaceSpec extends AnyFlatSpec with Matchers {
     budget.acquire("tmdb", "u1") shouldBe true            // the first ask waits for nothing
     val asking  = new Thread(() => { budget.acquire("tmdb", "u2"); () })
     asking.start(); pacing.await()
-    var seen    = -1
-    val reader  = new Thread(() => seen = budget.remaining)
-    reader.start()
-    while (reader.isAlive && reader.getState != Thread.State.WAITING && reader.getState != Thread.State.BLOCKED) Thread.onSpinWait()
-    val answered = !reader.isAlive
-    release.countDown(); asking.join(); reader.join()
-    answered shouldBe true
-    seen shouldBe 3
+    // Answered while the ask still waits its turn. Not read off the reader's Thread.State: a reader BLOCKED or WAITING
+    // for a moment on the JVM's own locks (class loading, thread start and exit) read as the budget held (Main #3277).
+    val reading = java.util.concurrent.CompletableFuture.supplyAsync(() => budget.remaining)
+    val seen    = scala.util.Try(reading.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+    release.countDown(); asking.join()
+    seen shouldBe scala.util.Success(3)
   }
 
   it should "still take one turn before every ask but the first, and stop at the allowance" in {
