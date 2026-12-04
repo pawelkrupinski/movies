@@ -93,7 +93,7 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
     val stamps = Map(id("Gone", "f1") -> T0, id("Live A", "f1") -> T0, id("Live B", "f1") -> T0, id("Live C", "f1") -> T0,
                      id("Live D", "f1") -> T0, id("Live E", "f1") -> T0, id("Live F", "f1") -> T0,
                      id("Live A", "f2") -> T0, id("Live B", "f2") -> T0, id("Live C", "f2") -> T0)
-    RetiredVenueRows.plan(stamps, stamps, roster, cutoff) shouldBe
+    RetiredVenueRows.plan(Some(stamps), Some(stamps), roster, cutoff) shouldBe
       RetiredVenueRows.Plan.Delete(Set(id("Gone", "f1")), Set(id("Gone", "f1")))
   }
 
@@ -102,16 +102,23 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
     val live  = roster.toSeq.map(v => id(v, "f1") -> T0).toMap
     val screenings = live + (id("Gone", "f1") -> T0)
     val slots      = live + (id("Gone", "f1") -> fresh)
-    RetiredVenueRows.plan(screenings, slots, roster, cutoff) shouldBe RetiredVenueRows.Plan.Delete(Set.empty, Set.empty)
+    RetiredVenueRows.plan(Some(screenings), Some(slots), roster, cutoff) shouldBe RetiredVenueRows.Plan.Delete(Set.empty, Set.empty)
   }
 
   it should "do nothing when no venue is retired" in {
     val stamps = roster.toSeq.map(v => id(v, "f1") -> T0).toMap
-    RetiredVenueRows.plan(stamps, stamps, roster, cutoff) shouldBe RetiredVenueRows.Plan.Nothing
+    RetiredVenueRows.plan(Some(stamps), Some(stamps), roster, cutoff) shouldBe RetiredVenueRows.Plan.Nothing
   }
 
   it should "refuse a roster that retires more than the share the stores may lose" in {
     val stamps = Map(id("Gone 1", "f1") -> T0, id("Live A", "f1") -> T0)
-    RetiredVenueRows.plan(stamps, stamps, roster, cutoff) shouldBe RetiredVenueRows.Plan.Refused(Set("Gone 1"), 2)
+    RetiredVenueRows.plan(Some(stamps), Some(stamps), roster, cutoff) shouldBe RetiredVenueRows.Plan.Refused(Set("Gone 1"), 2)
+  }
+
+  it should "refuse an empty roster, and a sweep one of whose stores could not be read" in {
+    val stamps = Map(id("Gone", "f1") -> T0)
+    RetiredVenueRows.plan(Some(stamps), Some(stamps), Set.empty, cutoff) shouldBe RetiredVenueRows.Plan.EmptyRoster
+    RetiredVenueRows.plan(Some(stamps), None, roster, cutoff) shouldBe RetiredVenueRows.Plan.Unreadable
+    RetiredVenueRows.plan(None, Some(stamps), roster, cutoff) shouldBe RetiredVenueRows.Plan.Unreadable
   }
 }

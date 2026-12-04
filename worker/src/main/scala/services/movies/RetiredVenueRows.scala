@@ -75,17 +75,27 @@ object RetiredVenueRows {
   def venueOf(rowId: String): String =
     VenueRoster.venueOf(SlotKeyed.slotKeyOf(rowId))
 
-  /** What a sweep does with the row ids both stores answered: nothing, a refusal (logged), or these rows deleted. */
+  /** What a sweep does with the row ids the two stores answered: nothing, a refusal (logged), or these rows deleted. */
   enum Plan {
     case Nothing
+    case EmptyRoster
+    case Unreadable
     case Refused(retired: Set[String], stored: Int)
     case Delete(screeningRows: Set[String], slotRows: Set[String])
   }
 
-  /** PURE: which rows of the two stores' `(row id -> last write)` a retired venue may be swept from, by rules 3 and
-   *  4 and 6 of the class doc (rule 5, an unread store, is [[sweep]]'s). */
-  def plan(screeningIds: Map[String, Instant], slotIds: Map[String, Instant], roster: Set[String],
-           cutoff: Instant): Plan = {
+  /** PURE: which rows of the two stores' `(row id -> last write)` — None for a store whose read failed — a retired
+   *  venue may be swept from, by rules 3 to 6 of the class doc. */
+  def plan(screeningIds: Option[Map[String, Instant]], slotIds: Option[Map[String, Instant]], roster: Set[String],
+           cutoff: Instant): Plan =
+    (screeningIds, slotIds) match {
+      case _ if roster.isEmpty             => Plan.EmptyRoster
+      case (Some(screenings), Some(slots)) => planRead(screenings, slots, roster, cutoff)
+      case _                               => Plan.Unreadable
+    }
+
+  private def planRead(screeningIds: Map[String, Instant], slotIds: Map[String, Instant], roster: Set[String],
+                       cutoff: Instant): Plan = {
     val stored  = (screeningIds.keySet ++ slotIds.keySet).map(venueOf)
     val retired = stored -- roster
     // A row is as fresh as its freshest twin: `screenings` and `movie_slots` share row ids, and
@@ -98,32 +108,22 @@ object RetiredVenueRows {
     else Plan.Delete(screeningIds.keySet.filter(sweepable), slotIds.keySet.filter(sweepable))
   }
 
+  /** Read both stores' row stamps, [[plan]], and carry the plan out. */
   def sweep(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
             now: Instant, grace: FiniteDuration = Grace): RetiredVenueRows =
-    if (roster.isEmpty) {
-      logger.warn("Retired-venue rows: the roster is EMPTY — refusing to treat any venue as retired.")
-      none
-    } else sweepStores(screenings, slots, roster, now.minusMillis(grace.toMillis))
-
-  private def sweepStores(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], roster: Set[String],
-                          cutoff: Instant): RetiredVenueRows =
-    (stampsOf(screenings, "screenings"), stampsOf(slots, "movie_slots")) match {
-      case (Some(screeningIds), Some(slotIds)) => carryOut(screenings, slots, plan(screeningIds, slotIds, roster, cutoff))
-      case _                                   => none
-    }
-
-  private def carryOut(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], plan: Plan): RetiredVenueRows =
-    plan match {
+    plan(stampsOf(screenings, "screenings"), stampsOf(slots, "movie_slots"), roster, now.minusMillis(grace.toMillis)) match {
       case Plan.Delete(screeningRows, slotRows) => deleteRows(screenings, slots, screeningRows, slotRows)
-      case other                                => logRefusal(other); none
+      case Plan.Refused(retired, stored)        =>
+        warned(s"the roster would retire ${retired.size} of the $stored venue(s) the side collections hold " +
+          s"(over ${(MaxRetiredShare * 100).round}%) — refusing, a roster that short is more likely half-loaded than " +
+          s"pruned. Venues: ${retired.toSeq.sorted.take(20).mkString(", ")}")
+      case Plan.EmptyRoster                     => warned("the roster is EMPTY — refusing to treat any venue as retired.")
+      case Plan.Unreadable | Plan.Nothing       => none   // an unread store was logged by its read
     }
 
-  private def logRefusal(plan: Plan): Unit = plan match {
-    case Plan.Refused(retired, stored) =>
-      logger.warn(s"Retired-venue rows: the roster would retire ${retired.size} of the $stored venue(s) the side " +
-        s"collections hold (over ${(MaxRetiredShare * 100).round}%) — refusing, a roster that short is more likely " +
-        s"half-loaded than pruned. Venues: ${retired.toSeq.sorted.take(20).mkString(", ")}")
-    case _ => ()
+  private def warned(message: String): RetiredVenueRows = {
+    logger.warn(s"Retired-venue rows: $message")
+    none
   }
 
   /** Delete `screeningRows` and `slotRows` from their stores, and audit what went. */
