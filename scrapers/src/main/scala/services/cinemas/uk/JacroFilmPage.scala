@@ -5,7 +5,7 @@ import scala.util.Try
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, FilmDetail}
+import services.cinemas.common.{AgeRating, FilmDetail, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -26,9 +26,9 @@ object JacroFilmPage {
     val facts = page.select("ul.movie-info li").asScala.flatMap(fact).toMap
     FilmDetail(
       synopsis       = synopsis(page),
-      director       = facts.get("Directed by").toSeq.flatMap(people),
-      cast           = facts.get("Starring").toSeq.flatMap(people),
-      genres         = facts.get("Genre").toSeq.flatMap(people),
+      director       = facts.get("Directed by").toSeq.flatMap(ScraperParse.commaItems),
+      cast           = facts.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
+      genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
       runtimeMinutes = facts.get("Running time").flatMap(minutes),
       ageRating      = facts.get("Rating").flatMap(AgeRating.normalize),
       trailerUrl     = trailer(page))
@@ -54,7 +54,6 @@ object JacroFilmPage {
     Option(page.selectFirst("iframe[src*=youtube.com/embed], a[href*=youtube.com/embed]"))
       .map(link => if (link.tagName == "iframe") link.attr("src") else link.attr("href")).map(_.trim).filter(_.nonEmpty)
 
-  private def people(list: String): Seq[String] = list.split(",").toSeq.map(_.collapsedSpaces).filter(_.nonEmpty)
 
   private def minutes(text: String): Option[Int] = Minutes.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 }

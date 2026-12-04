@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -49,8 +49,8 @@ object ImcCinemasParser {
       posterUrl = Option(card.selectFirst("img.poster_image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       synopsis  = Option(card.selectFirst("div.film_card_text")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
       trailerUrl = Option(card.selectFirst("iframe[src*=youtube]")).map(_.attr("src")).filter(_.nonEmpty),
-      cast      = fact(card, "Starring").toSeq.flatMap(people),
-      director  = fact(card, "Director").toSeq.flatMap(people),
+      cast      = fact(card, "Starring").toSeq.flatMap(ScraperParse.commaItems),
+      director  = fact(card, "Director").toSeq.flatMap(ScraperParse.commaItems),
       showtimes = showtimes,
       ageRating = card.select("div.ratings img[src]").asScala.flatMap(img => Rating.findFirstMatchIn(img.attr("src"))).map(_.group(1)).filterNot(_ == "BBFC").flatMap(AgeRating.normalize).headOption)
 
@@ -76,7 +76,6 @@ object ImcCinemasParser {
     card.select("div.film_card_details b").asScala.find(_.text.stripSuffix(":") == label)
       .flatMap(b => Option(b.nextSibling).collect { case text: TextNode => text.text.trim }).filter(_.nonEmpty)
 
-  private def people(list: String): Seq[String] = list.split(",").toSeq.map(_.collapsedSpaces).filter(_.nonEmpty)
 
   private def minutes(text: String): Option[Int] = Minutes.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
 }

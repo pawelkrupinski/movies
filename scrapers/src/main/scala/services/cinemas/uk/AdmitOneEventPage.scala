@@ -4,7 +4,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.FilmDetail
+import services.cinemas.common.{FilmDetail, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -27,9 +27,9 @@ object AdmitOneEventPage {
     val facts = page.select("p:has(> b)").asScala.flatMap(fact).toList.groupBy(_._1).view.mapValues(_.head._2)
     FilmDetail(
       synopsis       = synopsis(page),
-      director       = facts.get("Directed by").toSeq.flatMap(people),
-      cast           = facts.get("Cast").orElse(facts.get("Starring")).toSeq.flatMap(people),
-      genres         = facts.get("Genre").toSeq.flatMap(people),
+      director       = facts.get("Directed by").toSeq.flatMap(ScraperParse.commaItems),
+      cast           = facts.get("Cast").orElse(facts.get("Starring")).toSeq.flatMap(ScraperParse.commaItems),
+      genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
       runtimeMinutes = Runtime.findFirstMatchIn(page.text).map(_.group(1).toInt).filter(_ > 0))
   }
 
@@ -49,5 +49,4 @@ object AdmitOneEventPage {
       .map(_.text.collapsedSpaces)
   }
 
-  private def people(list: String): Seq[String] = list.split(",").toSeq.map(_.collapsedSpaces).filter(_.nonEmpty)
 }
