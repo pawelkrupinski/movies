@@ -76,11 +76,9 @@ final class TakeFlips {
       val takes = changes.getOrElse(key, Vector(only)).map(s => Taken(steps(s.step), s.served, s.moved))
       val films = takes.map(_.served.film)
       def endOf(i: Int) = takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
-      takes.indices.iterator.collect {
-        case i if films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
-                  endOf(i).forall(j => byAnswers(takes(j).step)) =>
-          Wrong(key, takes.lift(i - 1), takes(i), finalTake(key))
-      }
+      def wrong(i: Int) = films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
+        endOf(i).forall(j => byAnswers(takes(j).step))
+      takes.indices.iterator.filter(wrong).map(i => Wrong(key, takes.lift(i - 1), takes(i), finalTake(key)))
     }.toSeq.sortBy(_.key)(using ListingKey.ordering)
 }
 
