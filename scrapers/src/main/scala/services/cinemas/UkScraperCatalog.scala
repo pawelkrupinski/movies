@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, CurzonClient, GlitterfishGuideClient, IndyClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ImcCinemasClient, KinoDigitalClient, NickelLondonClient, PeckhamplexClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{CapitolHorshamClient, StamfordArtsClient, AdmitOneClient, BfiSouthbankClient, CineworldClient, CurzonClient, GlitterfishGuideClient, IndyClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, CinesyncClient, QuadDerbyClient, ImcCinemasClient, KinoDigitalClient, NickelLondonClient, PeckhamplexClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, ScottCinemasClient, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -87,6 +87,8 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private def ownSiteScraper(site: UkFeed.OwnSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.Imc(origin)          => new ImcCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.StamfordArts(origin) => new StamfordArtsClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.CapitolHorsham(origin) => new CapitolHorshamClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Peckhamplex(origin)  => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
   }

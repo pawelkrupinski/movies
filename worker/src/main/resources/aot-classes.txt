@@ -9796,6 +9796,12 @@ services.cinemas.uk.BfiSouthbankClient$Card
 services.cinemas.uk.BfiSouthbankClient$Card$
 services.cinemas.uk.BfiSouthbankClient$Slot
 services.cinemas.uk.BfiSouthbankClient$Slot$
+services.cinemas.uk.CapitolHorshamClient
+services.cinemas.uk.CapitolHorshamClient$
+services.cinemas.uk.CapitolHorshamParser
+services.cinemas.uk.CapitolHorshamParser$
+services.cinemas.uk.CapitolHorshamParser$Slot
+services.cinemas.uk.CapitolHorshamParser$Slot$
 services.cinemas.uk.CinesyncClient
 services.cinemas.uk.CinesyncParser
 services.cinemas.uk.CinesyncParser$
@@ -9910,6 +9916,12 @@ services.cinemas.uk.SpektrixClient$$anon$3
 services.cinemas.uk.SpektrixClient$$anon$4
 services.cinemas.uk.SpektrixClient$Slot
 services.cinemas.uk.SpektrixClient$Slot$
+services.cinemas.uk.StamfordArtsClient
+services.cinemas.uk.StamfordArtsClient$
+services.cinemas.uk.StamfordArtsParser
+services.cinemas.uk.StamfordArtsParser$
+services.cinemas.uk.StamfordArtsParser$Slot
+services.cinemas.uk.StamfordArtsParser$Slot$
 services.cinemas.uk.TheOldCourtClient
 services.cinemas.uk.TheOldCourtClient$
 services.cinemas.uk.TheOldCourtClient$RawSlot
@@ -9937,6 +9949,8 @@ services.cinemas.uk.UkFeed$AdmitOneTimes
 services.cinemas.uk.UkFeed$AdmitOneTimes$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
+services.cinemas.uk.UkFeed$CapitolHorsham
+services.cinemas.uk.UkFeed$CapitolHorsham$
 services.cinemas.uk.UkFeed$Chain
 services.cinemas.uk.UkFeed$Cinesync
 services.cinemas.uk.UkFeed$Cinesync$
@@ -9983,6 +9997,8 @@ services.cinemas.uk.UkFeed$Showcase
 services.cinemas.uk.UkFeed$Showcase$
 services.cinemas.uk.UkFeed$Spektrix
 services.cinemas.uk.UkFeed$Spektrix$
+services.cinemas.uk.UkFeed$StamfordArts
+services.cinemas.uk.UkFeed$StamfordArts$
 services.cinemas.uk.UkFeed$TheOldCourt$
 services.cinemas.uk.UkFeed$Ticketsolve
 services.cinemas.uk.UkFeed$Ticketsolve$

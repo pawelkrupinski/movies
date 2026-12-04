@@ -42,6 +42,8 @@ PRIMARY_ARGS = {
     "reelJacro": ("origin",),
     "omniplex": ("origin",),
     "imc": ("origin",),
+    "stamfordArts": ("origin",),
+    "capitolHorsham": ("origin",),
     "peckhamplex": ("origin",),
     "nickelLondon": ("origin",),
     "kinoDigital": ("origin",),

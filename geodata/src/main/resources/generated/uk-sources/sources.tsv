@@ -5,7 +5,7 @@ OmniplexBangor	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/bango
 OmniplexDownpatrick	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/downpatrick	omniplex-downpatrick
 OmniplexDundonald	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/belfast	omniplex-dundonald
 OmniplexNewry	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/newry	omniplex-newry
-ArtsCentreStamford	flicks	arts-centre-stamford	
+ArtsCentreStamford	stamfordArts	https://www.stamfordartscentre.com	arts-centre-stamford
 EverymanCinemaLincoln	everyman	G004G	everyman-cinema-lincoln
 JunctionGoole	spektrix	junctiongoole	junction-goole
 KinemaInTheWoods	flicks	kinema-in-the-woods-woodhall-spa	
@@ -85,7 +85,7 @@ OdeonLuxeDundee	odeon	044	odeon-luxe-dundee
 PlayhouseCinemaPerth	indy	133|https://www.theperthplayhouse.co.uk	playhouse-perth
 TheMontrosePlayhouse	indy	2|https://tickets.montroseplayhouse.co.uk	the-montrose-playhouse
 AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
-CapitolHorsham	flicks	capitol-horsham	
+CapitolHorsham	capitolHorsham	https://www.thecapitolhorsham.com	capitol-horsham
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
 ConnaughtTheatreStudioWorthing	flicks	connaught-theatre-studio-worthing	
 DomeWorthing	admitOneAllFilms	https://www.domecinema.co.uk/whatson/all	dome-worthing

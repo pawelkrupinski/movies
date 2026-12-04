@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "22e62d074f1d8661c494b5337e113332ac97519aeed61ea6a8fdf07f91dc161e"
+    digest.map("%02x".format(_)).mkString shouldBe "7bfcfc7228535d3be784d50cac379164ad9ac80dddff21c91d6feb1e83451561"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -46,6 +46,8 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("admitOneLatinPanels", Seq("https://x.example/whatson")) shouldBe UkFeed.AdmitOneLatinPanels("https://x.example/whatson")
     UkFeed.parse("admitOneTimes", Seq("https://x.example/whatson/all")) shouldBe UkFeed.AdmitOneTimes("https://x.example/whatson/all")
     UkFeed.parse("kinoDigital", Seq("https://www.kinodigital.co.uk/x")) shouldBe UkFeed.KinoDigital("https://www.kinodigital.co.uk/x")
+    UkFeed.parse("stamfordArts", Seq("https://www.stamfordartscentre.com")) shouldBe UkFeed.StamfordArts("https://www.stamfordartscentre.com")
+    UkFeed.parse("capitolHorsham", Seq("https://www.thecapitolhorsham.com")) shouldBe UkFeed.CapitolHorsham("https://www.thecapitolhorsham.com")
     UkFeed.parse("peckhamplex", Seq("https://www.peckhamplex.london")) shouldBe UkFeed.Peckhamplex("https://www.peckhamplex.london")
     UkFeed.parse("nickelLondon", Seq("https://thenickel.co.uk")) shouldBe UkFeed.NickelLondon("https://thenickel.co.uk")
     UkFeed.parse("imc", Seq("https://imc.ie/Schedule/X")) shouldBe UkFeed.Imc("https://imc.ie/Schedule/X")

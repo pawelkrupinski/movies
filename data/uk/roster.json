@@ -10,7 +10,7 @@
    {"object": "OmniplexNewry", "displayName": "Omniplex Newry", "pillName": "Omniplex Newry", "flicks": "omniplex-newry", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/newry"]}
   ]},
   {"group": "lincolnshire", "venues": [
-   {"object": "ArtsCentreStamford", "displayName": "Arts Centre Stamford", "pillName": "Arts Centre Stamford", "flicks": "arts-centre-stamford"},
+   {"object": "ArtsCentreStamford", "displayName": "Arts Centre Stamford", "pillName": "Arts Centre Stamford", "flicks": "arts-centre-stamford", "primary": ["stamfordArts", "https://www.stamfordartscentre.com"]},
    {"object": "EverymanCinemaLincoln", "displayName": "Everyman Cinema Lincoln", "pillName": "Everyman Lincoln", "flicks": "everyman-cinema-lincoln", "primary": ["everyman", "G004G"]},
    {"object": "JunctionGoole", "displayName": "Junction Goole", "pillName": "Junction Goole", "flicks": "junction-goole", "primary": ["spektrix", "junctiongoole"]},
    {"object": "KinemaInTheWoods", "displayName": "Kinema in the Woods", "pillName": "Kinema in the Woods", "flicks": "kinema-in-the-woods-woodhall-spa"},
@@ -110,7 +110,7 @@
   ]},
   {"group": "west-sussex", "venues": [
    {"object": "AtriumEastGrinstead", "displayName": "Atrium East Grinstead", "pillName": "Atrium East Grinstead", "flicks": "atrium-east-grinstead", "primary": ["spektrix", "electricbirmingham"]},
-   {"object": "CapitolHorsham", "displayName": "Capitol Horsham", "pillName": "Capitol Horsham", "flicks": "capitol-horsham"},
+   {"object": "CapitolHorsham", "displayName": "Capitol Horsham", "pillName": "Capitol Horsham", "flicks": "capitol-horsham", "primary": ["capitolHorsham", "https://www.thecapitolhorsham.com"]},
    {"object": "CineworldCrawley", "displayName": "Cineworld Crawley", "pillName": "Cineworld Crawley", "flicks": "cineworld-crawley", "primary": ["cineworld", "x079c-cineworld-cinema-crawley"]},
    {"object": "ConnaughtTheatreStudioWorthing", "displayName": "Connaught Theatre & Studio Worthing", "pillName": "Connaught Theatre & Studio Worthing", "flicks": "connaught-theatre-studio-worthing"},
    {"object": "DomeWorthing", "displayName": "Dome Worthing", "pillName": "Dome Worthing", "flicks": "dome-worthing", "primary": ["admitOneAllFilms", "https://www.domecinema.co.uk/whatson/all"]},
