@@ -15,15 +15,20 @@ import tools.Whitespace.collapsedSpaces
  * Pure parser for a cinema's full-schedule page on IMC Cinemas' own site (`imc.ie/Schedule/<Town>/`, server-rendered
  * WordPress): a `div.film_card` per film title ("Avengers: Doomsday" and "Avengers: Doomsday LUXX" are two cards), whose
  * `div.film_card_times` is an `h3` per day ("Sat 5 December": no year) followed by the day's `a.times_button` links to
- * the booking site. The card carries the poster, the BBFC certificate (an image named after it), the running time, the
- * director and the cast, and the synopsis. Its "Release Date" is the cinema's own, a re-release's included ("Elf - 2003":
- * 2026-12-05), so it is no film fact and not read.
+ * the booking site. The card carries the poster, the BBFC certificate (an image named after it), the release date, the
+ * running time, the director, the writer (the model has no field for one) and the cast, the synopsis and a YouTube trailer. A time's
+ * classes name its hall (`f_hallCode-2`) and its format (`f_3D`, `f_seating-lux`, `f_screen-galactic`, `f_kidsclub`,
+ * `f_soholounge`). The "Release Date" is the cinema's own: a re-release's is its re-release ("Elf - 2003": 2026-12-05), so its
+ * year is that of the booking, as the source offers it.
  *
  * A day printed without a year is the first date from `today` on that has the weekday ([[AdmitOneScheduleParser.dayOf]]).
  */
 object ImcCinemasParser {
 
   private val Minutes  = """(\d+)\s*minutes?""".r
+  private val Year     = """(\d{4})""".r
+  private val Hall     = """f_hallCode-0*(\d+)""".r
+  private val Formats  = Map("f_3D" -> "3D", "f_seating-lux" -> "LUXX", "f_screen-galactic" -> "Galactic", "f_kidsclub" -> "Kids Club", "f_soholounge" -> "Soho Lounge")
   private val Rating   = """/bbfc/([A-Za-z0-9]+)\.svg""".r
 
   /** The page's films, with their showtimes within the horizon of `today`; a film with none left is no film. */
@@ -39,10 +44,11 @@ object ImcCinemasParser {
       showtimes  = screenings(card, today)
       if showtimes.nonEmpty
     } yield CinemaMovie(
-      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(minutes)),
+      movie     = Movie(title = title, runtimeMinutes = fact(card, "Runtime").flatMap(minutes), releaseYear = fact(card, "Release Date").flatMap(Year.findFirstIn).map(_.toInt)),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img.poster_image[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       synopsis  = Option(card.selectFirst("div.film_card_text")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
+      trailerUrl = Option(card.selectFirst("iframe[src*=youtube]")).map(_.attr("src")).filter(_.nonEmpty),
       cast      = fact(card, "Starring").toSeq.flatMap(people),
       director  = fact(card, "Director").toSeq.flatMap(people),
       showtimes = showtimes,
@@ -60,7 +66,9 @@ object ImcCinemasParser {
 
   private def screening(link: Element, day: LocalDate): Option[Showtime] =
     ScrapeClock.atClock(day, link.text).map { start =>
-      Showtime(dateTime = start, bookingUrl = Some(link.attr("href").trim), format = if (link.hasClass("f_3D")) List("3D") else Nil)
+      Showtime(dateTime = start, bookingUrl = Some(link.attr("href").trim),
+        room = link.classNames.asScala.collectFirst { case Hall(number) => s"Screen $number" },
+        format = link.classNames.asScala.flatMap(Formats.get).toList)
     }
 
   /** A "<b>Label:</b> value<br>" line of the card's details. */

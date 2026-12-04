@@ -52,15 +52,23 @@ class ImcCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     bookings.distinct.size shouldBe bookings.size
   }
 
-  it should "carry the film's runtime, certificate, people, synopsis and poster, and no release year (a re-release's date is no film fact)" in {
+  it should "carry every fact the card offers: runtime, release year, certificate, people, synopsis, poster and trailer" in {
     val buddy = ballymena.find(_.movie.title == "Buddy").value
     buddy.movie.runtimeMinutes shouldBe Some(96)
-    buddy.movie.releaseYear shouldBe None
+    buddy.movie.releaseYear shouldBe Some(2026)
     buddy.ageRating shouldBe Some("15")
     buddy.director shouldBe Seq("Casper Kelly")
     buddy.cast shouldBe Seq("Cristin Milioti", "Delaney Quinn", "Topher Grace")
     buddy.synopsis.value should startWith ("A brave girl")
     buddy.posterUrl.value should startWith ("https://imc.ie/wp-content/uploads/posters/")
+    ballymena.find(_.movie.title == "Avengers Doomsday Galactic").value.trailerUrl.value shouldBe "https://www.youtube.com/embed/irVNGjRFZGk?rel=0"
+  }
+
+  it should "carry each screening's hall and format from its classes" in {
+    val buddyFirst = ballymena.find(_.movie.title == "Buddy").value.showtimes.head
+    buddyFirst.room.value should startWith ("Screen ")
+    val formats = ballymena.flatMap(_.showtimes).flatMap(_.format).toSet
+    formats should contain ("LUXX")
   }
 
   it should "keep a premium screening's card as its own film, as the venue bills it" in {
