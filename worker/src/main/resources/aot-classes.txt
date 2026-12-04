@@ -9815,6 +9815,7 @@ services.cinemas.uk.ImcCinemasClient
 services.cinemas.uk.ImcCinemasParser
 services.cinemas.uk.ImcCinemasParser$
 services.cinemas.uk.ImcCinemasParser$$anon$1
+services.cinemas.uk.ImcCinemasParser$$anon$2
 services.cinemas.uk.IndyClient
 services.cinemas.uk.IndyClient$
 services.cinemas.uk.IndyShowingsParser
