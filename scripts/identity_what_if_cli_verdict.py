@@ -32,6 +32,13 @@ def rows_moved(files: Sequence[str]) -> int:
     return sum(1 for line in lines if not line.startswith("country"))
 
 
+def verdict_of(diff_code: int, transient_failed: bool) -> str:
+    """A finished country's verdict word: the diff's --verify failing first, then the transient's."""
+    if diff_code != 0:
+        return "verify-failed"
+    return "transient-failed" if transient_failed else "done"
+
+
 class Verdicts:
     def __init__(self, ctx: Context, head: str, base: str, out: str) -> None:
         self.ctx, self.base, self.out = ctx, base, out
@@ -47,8 +54,9 @@ class Verdicts:
     def carry(self, command: str, args: Sequence[str]) -> tool_process.Captured:
         return self.ctx.capture(tool_python.isolated("scripts/identity_stamp_carry.py", command, *args), cwd=self.ctx.repo)
 
-    def recorded(self, cc: str, diff_code: int, whole: bool) -> None:
-        """`cc`'s verdict recorded, and published when the run has an asset."""
+    def recorded(self, cc: str, diff_code: int, whole: bool, transient_failed: bool = False) -> None:
+        """`cc`'s verdict recorded, and published when the run has an asset: `done`, `verify-failed`, or
+        `transient-failed` (a listing the head serves more than one value on the way: identity_what_if_transient.py)."""
         if self.head == ".":
             return
         files = [os.path.join(self.out, f"takes-diff-{cc}.tsv")]
@@ -57,7 +65,7 @@ class Verdicts:
         # a diff it did not write counts as unknown, never as none moved
         moved = str(rows_moved(files)) if all(os.path.isfile(f) for f in files) else "-"
         mode = f"{'whole' if whole else 'selected'},{'final' if self.ctx.o.final else 'model-only'}"
-        record(self.ctx, self.head, self.base, cc, "done" if diff_code == 0 else "verify-failed", files[0], moved, mode,
+        record(self.ctx, self.head, self.base, cc, verdict_of(diff_code, transient_failed), files[0], moved, mode,
                self.asset)
         if not self.asset:
             return

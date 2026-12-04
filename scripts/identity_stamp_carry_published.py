@@ -84,6 +84,14 @@ def read_text(path: str) -> str:
         return f.read()
 
 
+def diff_paths(takes: str, mode: str) -> dict[str, str]:
+    """The files a country's verdict publishes: its takes diff, and with a final stage the final diff and the transient's
+    judgement (identity_what_if_transient.py) -- what a carry and the landing tools read."""
+    final = "final" in mode.split(",")
+    return {"takes": takes, "final": takes.replace("takes-diff-", "final-diff-") if final else "",
+            "transient": takes.replace("takes-diff-", "transient-") if final else ""}
+
+
 def publish(head: str, base: str, countries: str, tools: str, run: str) -> int:
     """identity-what-if's step after each country it records: its run's asset, re-uploaded whole (only this run writes
     it: the key holds the run's id) with every line it recorded so far and the takes diffs they name."""
@@ -93,8 +101,7 @@ def publish(head: str, base: str, countries: str, tools: str, run: str) -> int:
     diffs: dict[str, dict[str, str]] = {}
     for line in lines:
         cc, takes, mode = line.split("\t")[0], line.split("\t")[3], line.split("\t")[5]
-        paths = {"takes": takes, "final": takes.replace("takes-diff-", "final-diff-") if "final" in mode.split(",") else ""}
-        diffs[cc] = {kind: read_text(path) for kind, path in paths.items()}
+        diffs[cc] = {kind: read_text(path) for kind, path in diff_paths(takes, mode).items()}
     body = {"name": name, "head": head, "base": base, "patch_id": patch_id, "countries": countries, "tools": tools,
             "run": run, "lines": lines, "diffs": diffs}
     with tempfile.TemporaryDirectory() as tmp:

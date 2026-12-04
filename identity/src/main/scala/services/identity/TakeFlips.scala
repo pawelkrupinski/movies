@@ -80,6 +80,42 @@ final class TakeFlips {
         endOf(i).forall(j => byAnswers(takes(j).step))
       takes.indices.iterator.filter(wrong).map(i => Wrong(key, takes.lift(i - 1), takes(i), finalTake(key)))
     }.toSeq.sortBy(_.key)(using ListingKey.ordering)
+
+  /** THE IN-BETWEEN VALUES DO NOT CHANGE (the owner, 2026-12-04, with R1): while only answers come in -- a cold start's
+   *  applies, the applies after a deploy, a filing -- a listing's served film changes AT MOST ONCE, from what it served
+   *  before (the previous take, or none: nothing served yet) straight to the take the data settles on. A stretch starts
+   *  at a step that moved listings (`byAnswers` false: a boot, a scrape), whose own change counts as that stretch's one.
+   *  Every listing a stretch of which serves a film in between (none -> B -> A), goes back (A -> B -> A, A -> none -> A)
+   *  or changes twice is listed, with the stretch's takes, the take before it first. Films only: a take going Pending on
+   *  the same film serves the same value. THE ONE RULE every replay asserts it by: the what-if's and measure's cold start
+   *  (services.identity.WhatIfResolve), the drift slices and legs (scripts.IdentityDrift). */
+  def unsteady(byAnswers: String => Boolean): Seq[Unsteady] = {
+    val moving = steps.indices.filterNot(i => byAnswers(steps(i))).toSet
+    def taken(s: Seen) = Taken(steps(s.step), s.served, s.moved)
+    last.iterator.flatMap { case (key, only) =>
+      val seen   = changes.getOrElse(key, Vector(only))
+      val starts = seen.indices.filter(i => i == 0 || (seen(i - 1).step + 1 to seen(i).step).exists(moving))
+      starts.zip(starts.drop(1) :+ seen.size).flatMap { case (from, until) =>
+        val before = if (from == 0) Taken("start", Served(NoFilm, "nothing served yet"), moved = true) else taken(seen(from - 1))
+        val takes  = before +: seen.slice(from, until).map(taken)
+        Option.when(Unsteady.films(takes).size > 2)(Unsteady(key, takes))
+      }
+    }.toSeq.sortBy(_.key)(using ListingKey.ordering)
+  }
+
+  /** How many of `keys` served no film at each recorded step where `finalTake` (the settled data's) has one: what R1's
+   *  waits cost while the data comes in. Nothing served yet is no film. */
+  def servedNone(keys: Iterable[ListingKey], finalTake: ListingKey => String): Vector[Int] = {
+    val delta = Array.fill(steps.size + 1)(0)
+    keys.iterator.filter(finalTake(_) != NoFilm).foreach { key =>
+      val seen      = last.get(key).fold(Vector.empty[Seen])(only => changes.getOrElse(key, Vector(only)))
+      val stretches = (0 -> NoFilm) +: seen.map(s => s.step -> s.served.film)
+      stretches.zip(stretches.drop(1).map(_._1) :+ steps.size).foreach { case ((from, film), until) =>
+        if (film == NoFilm && until > from) { delta(from) += 1; delta(until) -= 1 }
+      }
+    }
+    delta.toVector.scanLeft(0)(_ + _).slice(1, steps.size + 1)
+  }
 }
 
 object TakeFlips {
@@ -102,6 +138,19 @@ object TakeFlips {
   final case class Wrong(key: ListingKey, before: Option[Taken], take: Taken, finalFilm: String) {
     def line: String = s"${key.venue} | ${key.rawTitle}: ${before.fold("first take")(_.line)} -> ${take.line}" +
       s"${if (take.served.pending) " (Pending)" else ""}; the full data takes $finalFilm"
+  }
+
+  /** A listing whose served film changed more than once in one stretch of answers coming in ([[TakeFlips.unsteady]]):
+   *  the stretch's takes, the one served before it first. */
+  final case class Unsteady(key: ListingKey, takes: Vector[Taken]) {
+    def films: String = Unsteady.films(takes).mkString(" -> ")
+    def line: String  = s"${key.venue} | ${key.rawTitle}: ${takes.map(_.line).mkString(" -> ")}"
+  }
+
+  object Unsteady {
+    /** The films served one after another, a repeat of the one before dropped. */
+    def films(takes: Vector[Taken]): Vector[String] =
+      takes.map(_.served.film).foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
   }
 
   /** A listing whose take flip-flopped: every take it was served, the first included. */

@@ -927,7 +927,10 @@ object IdentityDrift {
                             /** Each seed's [[Scenario]]. */
                             scenarios: Seq[(Int, Scenario)] = Nil,
                             /** Each take served against R1, no temporary wrong resolves ([[TakeFlips.wrongTakes]]), by its seed. */
-                            wrong: Seq[(Int, TakeFlips.Wrong)] = Nil) {
+                            wrong: Seq[(Int, TakeFlips.Wrong)] = Nil,
+                            /** Each listing whose served film changed more than once while only answers came in
+                             *  ([[TakeFlips.unsteady]]), by its seed. */
+                            unsteady: Seq[(Int, TakeFlips.Unsteady)] = Nil) {
     /** The divergences no `allowed` row names, and the flips no `flipsAllowed` row does: what fails the gate. */
     def open(country: String, allowed: Seq[Allowed], flipsAllowed: Seq[FlipAllowed]): Findings =
       copy(divergences = divergences.filterNot(d => allowed.exists(_.covers(d))),
@@ -947,6 +950,7 @@ object IdentityDrift {
     val spans = Seq.newBuilder[(Int, PendingSpans.Summary)]
     val scenarios = Seq.newBuilder[(Int, Scenario)]
     val wrong = Seq.newBuilder[(Int, TakeFlips.Wrong)]
+    val unsteady = Seq.newBuilder[(Int, TakeFlips.Unsteady)]
     val divergences = seeds.flatMap { seed =>
       val clock  = new MutableClock(recordedAt)
       val replay = sequence(readsAt(clock), listings, seed.toLong, gate, clock, filedDocs, leaveOne)
@@ -967,6 +971,7 @@ object IdentityDrift {
       wholeTakes(seed, reference)
       tally = tally + PendingTally.of(replay.pendingServed, reference)
       wrong ++= replay.flips.wrongTakes(key => reference.get(key).fold(TakeFlips.NoFilm)(_.film), byAnswers).map(seed -> _)
+      unsteady ++= replay.flips.unsteady(byAnswers).map(seed -> _)
       replay.checkpoints.flatMap { case (name, resolution, pending) =>
         val now = takesOf(resolution)
         listings.map(_.key).flatMap { key =>
@@ -977,7 +982,7 @@ object IdentityDrift {
         }
       }
     }
-    Findings(divergences, flips.result(), tally, spans.result(), causes.result(), scenarios.result(), wrong.result())
+    Findings(divergences, flips.result(), tally, spans.result(), causes.result(), scenarios.result(), wrong.result(), unsteady.result())
   }
 
   /** One drift slice replayed (`test/resources/fixtures/drift-slices/<cc>/<name>/`, cut by `scripts/identity-slice
@@ -1161,6 +1166,11 @@ object IdentityDrift {
       println(s"  ${fs.map(_._2.key).distinct.size} listing(s)  flip: $reason")
       fs.distinctBy(_._2.key).sortBy { case (_, f) => (f.key.rawTitle, f.key.venue) }.take(6).foreach { case (seed, f) => println(s"      ${f.line} [seed $seed]${cause(seed, f)}") }
     }
+    // THE IN-BETWEEN VALUES (the owner, 2026-12-04, with R1): MEASURED, not yet held -- main serves a Pending take's
+    // provisional film; the assertion comes with R1's fix (the drift slices' spec says the same)
+    println(s"## ${country.code} unsteady: ${findings.unsteady.size} served film(s) changed more than once while only answers came in " +
+      s"(${findings.unsteady.map(_._2.key).distinct.size} listings; TakeFlips.unsteady, report-only until R1)")
+    findings.unsteady.distinctBy(_._2.key).take(6).foreach { case (seed, u) => println(s"      ${u.line} [seed $seed]") }
     if (lacking.nonEmpty) {
       println(s"## the slice lacks ${lacking.size} answer(s) — cut it again (scripts/identity-slice --emit-drift-slice): ${lacking.take(8).mkString("; ")}")
       sys.exit(3)

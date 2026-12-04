@@ -70,6 +70,10 @@ final take settled again at the head, and it says why.
 WHAT IT IS NOT. prod's current corpus, not a recording: CI's scripts/identity-measure replays a pinned recording
 and stays the verdict of record; the two differ by the corpus (docs: identity-investigation skill).
 
+THE TRANSIENT (2026-12-04): what each side SERVES while its final take settles, apply by apply from a cold start, judged
+by scripts/identity_what_if_transient.py (its header): a listing the head newly serves more than one value on the way fails
+the country (`TRANSIENT FAILED`, verdict `transient-failed`); more listings waiting with no film is flagged, not failed.
+
 Each country it finishes is recorded for scripts/identity-measure's what-if gate (THE VERDICT RECORD, below).
 
 A PURE MOVE (scripts/pure-move-check: files, packages and classes renamed, nothing else) is not resolved at all: it

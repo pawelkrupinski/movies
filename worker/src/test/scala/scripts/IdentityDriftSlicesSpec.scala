@@ -63,6 +63,10 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
       // docs/identity-experiments/2026-12-04-r1-waiting-takes-undecided.md); the assertion comes with the fix
       if (outcome.findings.wrong.nonEmpty) info(s"R1: ${outcome.findings.wrong.size} temporary wrong take(s): " +
         outcome.findings.wrong.map { case (seed, w) => s"${w.line} [seed $seed]" }.mkString("; "))
+      // the in-between values change at most once, straight to the settled take (TakeFlips.unsteady, the one rule the
+      // what-if's cold start judges too): measured beside R1, held with its fix
+      if (outcome.findings.unsteady.nonEmpty) info(s"in-between: ${outcome.findings.unsteady.size} served film(s) changed more than once: " +
+        outcome.findings.unsteady.map { case (seed, u) => s"${u.line} [seed $seed]" }.mkString("; "))
     }
   }
 }

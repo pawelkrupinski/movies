@@ -326,7 +326,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
 | `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 8 tools | wait_for_test.py | KEEP |
 
-## Identity (262)
+## Identity (263)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -546,7 +546,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_tools_cli.py` | WHAT THE LOCAL IDENTITY TOOLS SHARE, AS A COMMAND (scripts/identity-tools runs this; it replaces the sourced | `python3 scripts/identity_tools_cli.py` | wf main; 3 tools | identity_tools_cli_test.py | Python |
 | `scripts/identity_what_if.py` | THE LOCAL WHAT-IF's two judgements (scripts/identity-what-if runs the resolves): which families a change can reach, | `python3 scripts/identity_what_if.py` | skill identity-investigation; 8 tools | identity_what_if_test.py | Python |
 | `scripts/identity_what_if_attribution.py` | WHICH RULES A CHANGE CAN REACH (the SELECT half of scripts/identity_what_if.py, whose header says how the mapping reads): | `imported` | 2 tools | - | Python |
-| `scripts/identity_what_if_cli.py` | A LOCAL WHAT-IF OF A RESOLVER CHANGE over prod's current corpus, in minutes: the base's and the head's model resolve | `scripts/identity_what_if_cli.py` | 11 tools | identity_what_if_cli_test.py | Python |
+| `scripts/identity_what_if_cli.py` | A LOCAL WHAT-IF OF A RESOLVER CHANGE over prod's current corpus, in minutes: the base's and the head's model resolve | `scripts/identity_what_if_cli.py` | 12 tools | identity_what_if_cli_test.py | Python |
 | `scripts/identity_what_if_cli_bisect.py` | --bisect GOOD BAD (scripts/identity_what_if_cli.py): the commit of GOOD..BAD (first parent) whose code moved the take | `imported` | 2 tools | - | Python |
 | `scripts/identity_what_if_cli_context.py` | What every part of identity-what-if (scripts/identity_what_if_cli.py) shares: the options, the environment it runs | `imported` | 9 tools | - | Python |
 | `scripts/identity_what_if_cli_country.py` | ONE COUNTRY'S WHAT-IF (scripts/identity_what_if_cli.py): its mirror fenced and its generation pinned, the base's | `imported` | 1 tool | - | Python |
@@ -558,6 +558,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_what_if_cli_sides.py` | THE KEPT WHOLE SIDES (scripts/identity_what_if_cli.py): a commit's every family resolved at a snapshot -- takes, | `imported` | 3 tools | - | Python |
 | `scripts/identity_what_if_cli_verdict.py` | THE VERDICT RECORD (scripts/identity_what_if_cli.py): a line a country finished, under (head, base), written by | `imported` | 3 tools | - | Python |
 | `scripts/identity_what_if_takes.py` | WHAT A CHANGE'S TAKES DID (the DIFF half of scripts/identity_what_if.py, whose header says how it reads): each listing's base | `imported` | 1 tool | - | Python |
+| `scripts/identity_what_if_transient.py` | THE TRANSIENT (scripts/identity_what_if_cli.py; the owner, 2026-12-04): what a worker booting with nothing kept SERVES | `imported` | 4 tools | identity_what_if_transient_test.py | Python |
 | `scripts/label-lookup` | Every hand judgement touching one listing or one film, with who added it and when, and what prod takes today. | `scripts/label-lookup` | skill CLAUDE.md, identity-investigation; 8 tools | label-lookup-test.sh | Python |
 | `scripts/lib/identity_tooling/base/identity_context.py` | WHAT THE LOCAL IDENTITY TOOLS' CACHE FUNCTIONS SHARE (scripts/lib; scripts/identity-tools's variables, identity_log, | `imported` | by hand | - | Python |
 | `scripts/lib/identity_tooling/base/identity_lock.py` | THE MACHINE-WIDE LOCK OF A DOWNLOAD, A LAYOUT OR A COMPILE (scripts/lib; scripts/identity-tools's identity_locked): one | `imported` | by hand | - | Python |

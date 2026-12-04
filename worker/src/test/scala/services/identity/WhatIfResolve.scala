@@ -126,13 +126,33 @@ object WhatIfResolve {
   /** The FINAL take of `decisions` (the model's, over `listings`): a fresh, unbudgeted agreement stage applied and asked
    *  to its fixpoint ([[scripts.StageAnswers.settle]]) -- what a worker with nothing kept serves, as the CI gate's whole
    *  resolve settles it (`scripts.IdentityDrift.whole`) -- its answers the corpus's ([[Corpus.answers]]). */
-  def settled(decisions: Seq[ResolverDecision], listings: Seq[Listing], corpus: Corpus): Resolution = {
+  def settled(decisions: Seq[ResolverDecision], listings: Seq[Listing], corpus: Corpus, applies: TakeFlips = new TakeFlips): Resolution = {
     val moment  = new tools.MutableClock(corpus.clock.instant())
     val answers = new scripts.StageAnswers(corpus.answers.stage, corpus.answers.docs, moment, _ => None)
     val stage   = answers.stage(corpus.lookups, new services.identity.agreement.InMemoryAgreementVerdicts, budgets = false)
     val byKey   = listings.map(l => l.key -> l).toMap
     val model   = tools.UnmatchedClusters.resolutionOf(decisions.filter(_.members.exists(byKey.contains)))
-    scripts.StageAnswers.settle(stage, () => stage.apply(model, byKey.get, answers.store.version), answers, moment, _ => false, log = true)
+    // THE TRANSIENT: each apply's served films, the cold start a worker booting with nothing kept serves while it settles
+    def apply(): Resolution = {
+      val now = stage.apply(model, byKey.get, answers.store.version)
+      applies.record(s"apply ${applies.recorded + 1}", served(now), _ => false)
+      now
+    }
+    scripts.StageAnswers.settle(stage, () => apply(), answers, moment, _ => false, log = true)
+  }
+
+  /** Each listing's served film in `resolution`, as the drift harness records it ([[scripts.IdentitySlice.filmOf]]). */
+  private def served(resolution: Resolution): Iterator[(ListingKey, TakeFlips.Served)] =
+    resolution.decisions.iterator.flatMap(d => d.members.iterator.map(_ -> TakeFlips.Served(scripts.IdentitySlice.filmOf(d), d.basis.toString)))
+
+  /** THE TRANSIENT's files (scripts/identity_what_if_transient.py judges them): `transient.tsv`, each apply's listings
+   *  served no film where the settled take has one ([[TakeFlips.servedNone]]); `unsteady.tsv`, each listing whose served
+   *  film changed more than once on the way ([[TakeFlips.unsteady]]: every apply is answers alone). */
+  def transientRows(applies: TakeFlips, settledTakes: Resolution, keys: Iterable[ListingKey]): (Seq[Seq[String]], Seq[Seq[String]]) = {
+    val finalTake = served(settledTakes).map { case (key, s) => key -> s.film }.toMap.withDefaultValue(TakeFlips.NoFilm)
+    val none      = applies.servedNone(keys, finalTake).zipWithIndex.map { case (n, i) => Seq((i + 1).toString, n.toString) }
+    val unsteady  = applies.unsteady(_ => true).map(u => Seq(keyOf(u.key), clean(u.films), clean(u.line)))
+    (none, unsteady)
   }
 
   /** A decision's take as the files hold it: its film, `none`, or `None` while Pending -- PopulationMonotonicity.takeOf's,
@@ -276,8 +296,13 @@ object WhatIfResolve {
       def finalOf(families: Seq[IdentityResolver.RegionFamily], file: String, phase: String): Unit = if (withFinal) {
         val members = families.flatMap(_.listings).toSet
         val listed  = corpus.listings.filter(l => members(l.key))
-        val agreed  = timed(phase)(settled(families.flatMap(_.decisions), listed, corpus))
+        val applies = new TakeFlips
+        val agreed  = timed(phase)(settled(families.flatMap(_.decisions), listed, corpus, applies))
         tsv(out.resolve(file), "key\tfinal\tbasis", finalRows(agreed, listed.map(_.key)))
+        val (none, unsteady) = transientRows(applies, agreed, listed.map(_.key))
+        val suffix = file.stripPrefix("final").stripSuffix(".tsv")
+        tsv(out.resolve(s"transient$suffix.tsv"), "apply\tservedNone", none)
+        tsv(out.resolve(s"unsteady$suffix.tsv"), "key\tfilms\ttakes", unsteady)
       }
       select match {
         case None =>

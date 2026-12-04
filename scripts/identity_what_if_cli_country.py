@@ -16,6 +16,7 @@ from identity_what_if_cli_mirror import Mirror
 from identity_what_if_cli_resolve import Resolver, read
 from identity_what_if_cli_sides import SideKey, Sides
 from identity_what_if_cli_verdict import Verdicts, rows_moved
+import identity_what_if_transient as transient
 import tool_process  # (scripts/lib, on the path the context put it on)
 
 Starter = Callable[[tool_process.Command], "subprocess.Popen[bytes]"]
@@ -103,16 +104,41 @@ class Country:
         head_seconds = self.since(head_started)
         rc = self.diff(base_dir, head_dir)
         self.ran.append((cc, self.moved))
-        self.verdicts.recorded(cc, rc, whole)
+        transient_failed = self.transient(base_dir, head_dir, whole)
+        self.verdicts.recorded(cc, rc, whole, transient_failed)
         self.summary(selected, base_dir, head_dir)
         print(f"  snapshot {snapshot}; answers {self.change.answers}; wall: base {base_seconds}s "
               f"({'kept' if kept else 'resolved'}), head {head_seconds}s, total {self.since(started)}s; rows "
               f"{self.change.out}/takes-diff-{cc}.tsv")
-        return rc
+        return max(rc, int(transient_failed))
+
+    def transient(self, base_dir: str, head_dir: str, whole: bool) -> bool:
+        """THE TRANSIENT judged (identity_what_if_transient.py), said and written as transient-<cc>.tsv: whether it fails."""
+        base, head = self.transient_side(base_dir), self.transient_side(head_dir)
+        if base is None:
+            return False
+        # a head that re-resolved nothing serves the base's transient; a selection's, the base's outside it
+        re_resolved = None if whole else {line.split("\t")[0] for line in lines_of(os.path.join(head_dir, "takes.tsv"))[1:]}
+        judged = transient.judge(self.cc, base, head or transient.Side({}, base.served_none), re_resolved if head else set())
+        for line in transient.render(judged):
+            print(line, flush=True)
+        write(os.path.join(self.change.out, f"transient-{self.cc}.tsv"),
+              "".join("\t".join(row) + "\n" for row in transient.rows(judged)))
+        return judged.failed
+
+    @staticmethod
+    def transient_side(directory: str) -> "Optional[transient.Side]":
+        """A side's transient files, or None when it wrote none (--model-only, a head that re-resolved nothing): the
+        side writes unsteady.tsv beside transient.tsv, so the series' presence says both are there."""
+        try:
+            series = lines_of(os.path.join(directory, "transient.tsv"))
+        except FileNotFoundError:
+            return None
+        return transient.side_of(lines_of(os.path.join(directory, "unsteady.tsv")), series)
 
     def base_kept(self, snapshot: str) -> bool:
         side = os.path.join(self.sides.root(self.cc, self.change.base), snapshot)
-        return os.path.isfile(os.path.join(side, "final.tsv")) or (
+        return os.path.isfile(os.path.join(side, "transient.tsv")) or (
             not self.ctx.o.final and os.path.isfile(os.path.join(side, "prod.tsv")))
 
     def unchanged(self, gen: str, when: str, base_dir: str, kept: bool) -> None:

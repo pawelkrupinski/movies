@@ -1059,7 +1059,7 @@ mixed	scripts/identity_slice_refresh.py:pinned_directory	10
 mixed	scripts/identity_stamp_carry_proof.py:covered	10
 mixed	scripts/identity_stamp_carry_proof.py:stamps_of	8
 mixed	scripts/identity_stamp_carry_published.py:fetch_asset	4
-mixed	scripts/identity_stamp_carry_published.py:publish	10
+mixed	scripts/identity_stamp_carry_published.py:publish	9
 mixed	scripts/identity_stamp_carry_published.py:read_text	3
 mixed	scripts/identity_stamp_carry_ranges.py:cited_range	7
 mixed	scripts/identity_stamp_carry_ranges.py:write_ranges	4
@@ -1098,7 +1098,7 @@ mixed	scripts/identity_what_if_cli_sides.py:Sides.lock	8
 mixed	scripts/identity_what_if_cli_sides.py:Sides.produce	5
 mixed	scripts/identity_what_if_cli_sides.py:Sides.whole	4
 mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.__init__	5
-mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.recorded	10
+mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.recorded	9
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
 mixed	scripts/identity_what_if_cli_verdict.py:rows_moved	5
 mixed	scripts/identity_what_if_takes.py:final_rows	5

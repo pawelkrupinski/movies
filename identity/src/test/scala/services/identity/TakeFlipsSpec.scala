@@ -128,4 +128,36 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
       ("3 scrape", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe
       Seq("1 boot")
   }
+
+  /** A cold start's applies, every one answers alone: the transient the what-if replays. */
+  private def applies(takes: Map[ListingKey, TakeFlips.Served]*): TakeFlips =
+    replay(takes.zipWithIndex.map { case (t, i) => (s"apply ${i + 1}", t, Set.empty[ListingKey]) }*)
+  private val waiting = TakeFlips.Served("none", "Pending", pending = true)
+
+  "a cold start's waiting take serving none, then settling" should "change once, and count as served none until it settles" in {
+    val takes = applies(Map(stranger -> waiting, other -> own(1)), Map(stranger -> waiting, other -> own(1)),
+      Map(stranger -> own(3), other -> own(1)))
+    takes.unsteady(byAnswers) shouldBe empty
+    takes.servedNone(Seq(stranger, other), Map(stranger -> "tmdb:3", other -> "tmdb:1")) shouldBe Vector(1, 1, 0)
+  }
+
+  "a provisional film the settled data does not take" should "be unsteady: none -> B -> A" in {
+    val unsteady = applies(Map(stranger -> provisional(2)), Map(stranger -> own(3))).unsteady(byAnswers)
+    unsteady.map(_.films) shouldBe Seq("none -> tmdb:2 -> tmdb:3")
+    unsteady.head.line should include("[apply 1: OwnMatch: own match]")
+  }
+
+  /** Listings move at a boot or a scrape, as the drift harness reads its steps (scripts.IdentityDrift.byAnswers). */
+  private val answersOnly: String => Boolean = step => !step.contains("boot") && !step.contains("scrape")
+
+  "an in-between value going back" should "be unsteady: A -> B -> A, and film -> none -> film" in {
+    replay(("1 boot", Map(stranger -> own(1), other -> own(5)), Set.empty), ("2 fill", Map(stranger -> provisional(2), other -> waiting), Set.empty), ("3 fill", Map(stranger -> own(1), other -> own(5)), Set.empty))
+      .unsteady(answersOnly).map(_.films).shouldBe(Seq("none -> tmdb:1 -> tmdb:2 -> tmdb:1", "none -> tmdb:5 -> none -> tmdb:5"))
+  }
+
+  "a take going Pending on the same film, then moved once after a scrape" should "be steady" in {
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> provisional(1)), Set.empty),
+      ("3 scrape", Map(other -> own(4)), Set(other)), ("4 fill", Map(stranger -> own(2), other -> own(4)), Set.empty))
+      .unsteady(answersOnly) shouldBe empty
+  }
 }

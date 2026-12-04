@@ -655,6 +655,8 @@ Before an ad-hoc test or a full convergence leg (10–90 min), use the local too
 `scripts/label-lookup`, `scripts/identity-ratchet-report`, `scripts/identity-judge-cards`,
 `scripts/identity-measure` (whole-corpus; optional before landing, main's convergence runs it after),
 `scripts/identity-what-if` (a change's model takes over prod's current corpus on the local mirror, base vs head, in minutes,
+and its TRANSIENT -- what a cold start serves apply by apply until it settles: a listing newly served more than one value on the
+way fails it, `TakeFlips.unsteady`, the rule the drift slices and legs report too --
 the mirror's tailer fenced for the run so both sides read one copy;
 `scripts/pure-move-check <base>..<head>` first: a pure code move -- files, packages, classes renamed -- owes no what-if,
 and its commit says `Pure-Move: verified`),
