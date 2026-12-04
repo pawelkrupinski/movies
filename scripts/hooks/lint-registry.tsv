@@ -274,6 +274,7 @@ scrapers:clients.bilety24.Bilety24OrganizerClientSpec	scrapers/src/test/resource
 scrapers:clients.curzon.CurzonClientSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/* test/resources/fixtures/curzon/www.curzon.com/venues/soho/page.html
 scrapers:clients.flicks.FlicksClientSpec	test/resources/fixtures/flicks/*
 scrapers:clients.helios.HeliosNuxtOriginalTitleSpec	test/resources/fixtures/08-06-2026/helios.pl/poznan/kino-helios/repertuar
+scrapers:clients.indy.IndyClientSpec	test/resources/fixtures/indy/*
 scrapers:clients.kino_muza.KinoMuzaClientSpec	test/resources/fixtures/08-06-2026/www.kinomuza.pl/repertuar test/resources/fixtures/kino-muza/www.kinomuza.pl/movie/dziecko-z-pylu test/resources/fixtures/kino-muza/www.kinomuza.pl/movie/pieniadze-to-wszystko test/resources/fixtures/kino-muza/www.kinomuza.pl/repertuar
 scrapers:clients.kinoprogramm.KinoprogrammClientSpec	test/resources/fixtures/kinoprogramm/film_page_andre_rieu_christmas_2026.html test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kino/berlin/* test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kino/hamburg/* test/resources/fixtures/kinoprogramm/www.kinoprogramm.com/kinofilm/*
 scrapers:clients.kinoteka.KinotekaClientSpec	test/resources/fixtures/kinoteka/kinoteka.pl/*
