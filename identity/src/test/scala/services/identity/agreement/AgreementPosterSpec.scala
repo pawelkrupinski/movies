@@ -189,11 +189,13 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3)), 1002 -> Nil))) shouldBe empty
   }
 
+  /** The families take Has's 1968 film; the venue's poster is the 2026 film's. */
+  private val has = SourceRecord(Film("Lalka", None, Nil, Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None), Map("tmdb" -> "1002"))
+  private val agreeing: Map[VoterFamily, FamilyAnswers] =
+    Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(family => family -> new HeldFamilyAnswers(family, Map("x" -> has))).toMap
+
   "a film the families agree on" should "not be taken when the venue's poster matches another candidate and not it" in {
     val listing = lalka()
-    // the families take Has's 1968 film; the venue's poster is the 2026 film's
-    val has = SourceRecord(Film("Lalka", None, Nil, Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None), Map("tmdb" -> "1002"))
-    val agreeing = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(family => family -> new HeldFamilyAnswers(family, Map("x" -> has))).toMap
     def decidedWith(films: Map[Int, Seq[PosterHash]]) =
       stage(new HeldPosters(Map(venuePoster -> Some(shown)), films), silent ++ agreeing)
         .apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head
@@ -207,6 +209,25 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     (passes.last.posterVetoed, passes.last.takenPoster, passes.last.takenTmdb) shouldBe ((1, 1, 0))
     val agreed = decidedWith(Map(1001 -> Seq(PosterHash(0L)), 1002 -> Seq(PosterHash(-1L))))
     (agreed.film, agreed.basis) shouldBe ((Some(1002), ResolverDecision.Basis.Agreed))   // a poster matching no candidate vetoes nothing
+  }
+
+  // stage 4b (compute, then commit): a take returns what it changes as a value -- what it asks, its wait, a poster's veto --
+  // and its caller applies it; deciding it changes neither the stage's waits nor the apply's pass
+  it should "be decided as a value saying a poster vetoed it, changing nothing until its caller applies it" in {
+    val listing = lalka()
+    val s       = stage(new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(2)), 1002 -> Seq(PosterHash(-1L)))), silent ++ agreeing)
+    val model   = resolutionOf(listing)
+    s.apply(model, Map(listing.key -> listing).get, version = 1)
+    val verdict = s.pipeline.heldVerdicts().next()
+    val takes   = s.pipeline.takes
+    takes.takeWaits(verdict.id) = StageWaits.ClusterWait(verdict.listings, Set(Question.Poster(PosterQuestion.Venue(venuePoster))))
+    val took    = takes.verdictTake(model.decisions.head, AgreementEvidence.Cluster(verdict.id, Seq(listing), verdict.listings), Seq(listing),
+      Some(verdict), _ => None)
+    (took.decision.film, took.vetoed, took.waiting) shouldBe ((Some(1001), true, None))
+    takes.takeWaits.keySet shouldBe Set(verdict.id)   // decided, not applied: the wait kept stands
+    val pass    = new AgreementPass(version = 2, corrections = 0)
+    takes.applied(verdict.id, took, pass) shouldBe took.decision
+    (pass.posterVetoed, pass.asked.toSet, takes.takeWaits.keySet) shouldBe ((1, took.asked, Set.empty))
   }
 
   // The one settle rule (docs/design/identity-questions.md, step 4): a poster attempted and not hashed is no evidence —

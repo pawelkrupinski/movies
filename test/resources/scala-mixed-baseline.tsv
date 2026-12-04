@@ -37,7 +37,6 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scal
 mixed	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline.decide	9
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStage.scala:AgreementStage.decidedAll	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementStageComposition.scala:AgreementStageComposition.apply	5
-mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.fellWaiting	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:AgreementTakes.takeOfVerdict	9
 mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scala:ClusterCandidates.read	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4

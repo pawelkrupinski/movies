@@ -74,14 +74,15 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
 
   /** What a model no-match that bills a film is taken as: its cluster read, its families' verdict found or decided
    *  ([[ClusterVerdicts.verdictOf]]), and that verdict's take ([[AgreementTakes.verdictTake]]) — the decision as the model
-   *  left it while there is none. What its take asks is noted in `pass`. */
+   *  left it while there is none. What its take changes, a value, is applied once it is decided ([[AgreementTakes.applied]]). */
   private def unmatched(decision: ResolverDecision, listingOf: ListingKey => Option[Listing], pass: AgreementPass): ResolverDecision = {
     val cluster = caches.clusterOf(decision, pass.keys.get(decision), listingOf)
     import cluster.{id, listings, digest}
     pass.seen += id
     pass.shapes += digest
-    takes.verdictTake(decision, cluster, caches.showing(decision, listings), clusterVerdicts.verdictOf(decision, id, listings, digest, pass),
-      pass, verdict => caches.pieceOf(decision, verdict, listings)(takes.pieceOf))
+    val verdict = clusterVerdicts.verdictOf(decision, id, listings, digest, pass)
+    takes.applied(id, takes.verdictTake(decision, cluster, caches.showing(decision, listings), verdict,
+      verdict => caches.pieceOf(decision, verdict, listings)(takes.pieceOf)), pass)
   }
 
   /** The questions `listing`'s OWN facts lead the stage to ask -- its titles' and directors' searches and the records

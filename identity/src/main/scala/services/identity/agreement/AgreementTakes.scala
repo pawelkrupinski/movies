@@ -43,55 +43,63 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   def filled(decision: ResolverDecision): FillTake.Decide = fills.filled(decision)
 
   /** What `cluster` (its key, its sorted listings and their digest; `showing`, those whose poster speaks for its film),
-   *  a model no-match, is taken as on the families' `verdict` — the decision as the model left it while there is none.
-   *  What its take asks — its posters, its finds — is kept apart, so a take pending on them names them
-   *  ([[takeWaits]]), and noted in `pass`. */
+   *  a model no-match, is taken as on the families' `verdict` — the decision as the model left it while there is none —
+   *  with what taking it changes, as a value ([[AgreementTakes.Took]]): what its take asks — its posters, its finds —,
+   *  the wait a take pending on them keeps, and whether a poster vetoed the agreed film. Changes nothing itself: its
+   *  caller applies it ([[applied]]). */
   def verdictTake(decision: ResolverDecision, cluster: AgreementEvidence.Cluster, showing: Seq[Listing], verdict: Option[StoredVerdict],
-                  pass: AgreementPass, pieceOf: StoredVerdict => Option[String]): ResolverDecision = {
+                  pieceOf: StoredVerdict => Option[String]): AgreementTakes.Took = {
     import cluster.{id, digest, listings}
     val asking = mutable.Set.empty[Question]
-    takeWaits -= id
     // the venue posters' distances to the cluster's candidates and to the film the families agree on, decided in rounds
     // over the apply's answers as keys -- the posters, the candidates, their records -- as a correction's are
     val distances: AgreementTakes.Distances = also => candidates.takeDistances(cluster, showing, also, asking)
     // the posters vote once the families reached a verdict that takes no film: none agreed, or a poster vetoed it
-    val took = verdict.fold(decision)(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pieceOf(v), pass))
-    pass.asked ++= asking
-    took
+    val took = verdict.fold(AgreementTakes.Took(decision))(v => takeOfVerdict(AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking), pieceOf(v)))
+    took.copy(asked = asking.toSet)
+  }
+
+  /** `took`'s changes made for the cluster `id`: its wait kept (or none), what it asks and a poster's veto noted in
+   *  `pass`; its decision. */
+  def applied(id: String, took: AgreementTakes.Took, pass: AgreementPass): ResolverDecision = {
+    took.waiting.fold(takeWaits -= id)(takeWaits(id) = _)
+    pass.asked ++= took.asked
+    if (took.vetoed) pass.posterVetoed += 1
+    took.decision
   }
 
   /** The take of the families' verdict on `cluster` ([[verdictTake]]): the film they agree on, unless its billing names it
    *  as one piece beside another thing, a venue poster vetoes it, the venue's synopsis refuses it, or an answer it waits
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
-  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String], pass: AgreementPass): ResolverDecision = {
+  private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took = {
+    import AgreementTakes.Took
     val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, asking) = cluster
     piece.fold(agreed.agreedTake(decision, id, digest, listings, v, asking, distances) match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) if this.agreed.yieldsToBroadcast(listings) =>
-        ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed)
-      case Take.Taken(agreed) => agreed
-      case Take.Pending       => takeWaits(id) = ClusterWait(digest, asking.toSet); decision
-      case Take.Vetoed        => pass.posterVetoed += 1; fellWaiting(cluster)
+        Took(ruleTake(AgreementTakes.BroadcastTake, cluster).getOrElse(agreed))
+      case Take.Taken(agreed) => Took(agreed)
+      case Take.Pending       => Took(decision, waiting = Some(ClusterWait(digest, asking.toSet)))
+      case Take.Vetoed        => fellWaiting(cluster).copy(vetoed = true)
       // the venue's synopsis naming a namesake's description says why, where nothing else takes one
       case Take.Refused(why)  =>
         val fell = fellWaiting(cluster)
-        if (fell eq decision) taking(decision)(decision.basis, why) else fell
+        if (fell.decision eq decision) fell.copy(decision = taking(decision)(decision.basis, why)) else fell
       // the guard that refused the film the families would agree on says why, where nothing else takes one
       case Take.Untaken       =>
         val fell = fellWaiting(cluster)
-        v.refused.filter(_ => fell eq decision).fold(fell)(why => taking(decision)(decision.basis, why))
-    })(line => taking(decision)(decision.basis, line))
+        v.refused.filter(_ => fell.decision eq decision).fold(fell)(why => fell.copy(decision = taking(decision)(decision.basis, why)))
+    })(line => Took(taking(decision)(decision.basis, line)))
   }
 
   /** The first of the fall-through takes to take a film for `cluster` ([[fellThrough]]) — and where none did while one of
    *  them waits on a question (a find, a poster, a broadcast's record), the cluster pending on it, as an agreed take is
    *  (PL "SEVENTEEN World Tour": filled by IMDb once TMDB's find of its id was filed, read as no film before it; the
    *  property "refine each take as answers are only filed"). */
-  private def fellWaiting(cluster: AgreementTakes.Unagreed): ResolverDecision = {
+  private def fellWaiting(cluster: AgreementTakes.Unagreed): AgreementTakes.Took = {
     val fell = fellThrough(cluster)
-    if ((fell eq cluster.decision) && cluster.asking.nonEmpty) takeWaits(cluster.id) = ClusterWait(cluster.digest, cluster.asking.toSet)
-    fell
+    AgreementTakes.Took(fell, waiting = Option.when((fell eq cluster.decision) && cluster.asking.nonEmpty)(ClusterWait(cluster.digest, cluster.asking.toSet)))
   }
 
   /** The takes a cluster the families' agreement took no film for is read by, by name — in [[AgreementTakes.FallThrough]]'s
@@ -131,6 +139,11 @@ private[identity] object AgreementTakes {
    *  digest, the families' verdict, and its venue posters' distances to its candidates (and to `also`). */
   private[agreement] final case class Unagreed(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
                                    distances: Distances, asking: mutable.Set[Question] = mutable.Set.empty)
+  /** A cluster's take, decided, with what taking it changes ([[AgreementTakes.applied]]): the questions it asks, the wait
+   *  it keeps (`None`: none) and whether a venue poster vetoed the film the families agree on. */
+  private[agreement] final case class Took(decision: ResolverDecision, waiting: Option[ClusterWait] = None, vetoed: Boolean = false,
+                                           asked: Set[Question] = Set.empty)
+
   /** A cluster's venue posters' distances to its candidates and to the film given (an agreed or filled one): what a take
    *  is screened by ([[Take.screened]]). `Unknown` while a poster is not hashed. */
   private[agreement] type Distances = Option[Int] => Answer[Seq[Map[Int, Option[Int]]]]
