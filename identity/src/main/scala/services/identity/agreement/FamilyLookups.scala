@@ -2,7 +2,6 @@ package services.identity.agreement
 
 import scala.collection.mutable
 
-import services.identity.IdentityLookups
 import services.identity.measures.Film
 import services.identity.measures.Listing
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
@@ -12,9 +11,10 @@ import services.titles.TitleContainment
  *  are numbered as this resolve meets them (it asks its questions in one sorted order), so the resolve is a function of
  *  the answers; the venues' own detail pages beside them. Every answer is one `answers` HOLDS ([[FamilyResolveKeys.Held]]):
  *  the resolve is decided over them in rounds ([[FamilyResolveKeys.resolved]]), each of its candidate rounds -- the pages'
- *  presence, the pages, the searches, the records -- held whole before it is asked ([[fetch]], [[prefetch]]), so a round
+ *  presence, the pages, the searches, the records -- held whole before it is asked ([[HeldRoundLookups]]), so a round
  *  not held yet is read in one. */
-final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[String] = Nil) extends IdentityLookups {
+final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[String] = Nil)
+    extends HeldRoundLookups[FamilyResolveKeys.ResolveKey[?]](answers.hold) {
   import FamilyKeys.{Directed, Record, Titled}
   import FamilyResolveKeys.{HasPage, Page}
 
@@ -38,14 +38,10 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
   override def hasDetail(listing: Listing): Boolean                  = answers.hasPage(listing)
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = answers.page(listing)
 
-  /** A round, every page's presence held first: which pages it asks follows from them. */
-  override def fetch(questions: services.identity.AnswerSource.Questions): services.identity.AnswerSnapshot = {
-    answers.hold(questions.pages.map(HasPage(_)))
-    super.fetch(questions)
-  }
-  /** A round's questions, announced: each answer they ask held ([[FamilyResolveKeys.Held.hold]]). */
-  override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit =
-    answers.hold(details.map(Page(_)) ++ queries.flatMap(searchOf) ++ films.flatMap(recordOf))
+  protected def presenceOf(listing: Listing): FamilyResolveKeys.ResolveKey[?] = HasPage(listing)
+  /** A round's keys ([[FamilyResolveKeys.Held.hold]]): only the searches and records the family is asked. */
+  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Iterable[FamilyResolveKeys.ResolveKey[?]] =
+    details.map(Page(_)) ++ queries.flatMap(searchOf) ++ films.flatMap(recordOf)
 
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
     searchOf(query).fold[Answer[Seq[Hit]]](Answer.Known(Nil))(answers(_).map(ranked))
