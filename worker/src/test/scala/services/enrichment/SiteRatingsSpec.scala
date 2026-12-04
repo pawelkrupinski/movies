@@ -142,4 +142,24 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
     SiteRatings.scoreAfter(SiteRatings.PageRead.Scored(Some(64)), stored = Some(70)) shouldBe Some(64)
     SiteRatings.scoreAfter(SiteRatings.PageRead.Scored(None), stored = Some(70)) shouldBe Some(70)
   }
+
+  "A read's verdict" should "drop the link of a denied page, note a shell, and clear a shell sighting only a row carrying one" in {
+    val columns = RatingColumns.Metacritic
+    val bare    = MovieRecord(metacriticUrl = Some(urlA))
+    val seen    = bare.copy(metacriticShellSeenAt = Some(java.time.Instant.EPOCH))
+    val denied  = SiteRatings.verdictOf(columns, bare, SiteRatings.PageRead.Denied("other film"), "mc F")
+    denied.log shouldBe Some("mc F \u2192 other film, not this film \u2014 dropping the URL")
+    denied.kept shouldBe None
+    denied.write.map(_(bare).metacriticUrl) shouldBe Some(None)
+
+    val shell = SiteRatings.verdictOf(columns, bare, SiteRatings.PageRead.Shell(java.time.Instant.EPOCH), "mc F")
+    shell.kept shouldBe Some(SiteRatings.PageRead.Scored(None))
+    shell.write.map(_(bare).metacriticShellSeenAt) shouldBe Some(Some(java.time.Instant.EPOCH))
+
+    val good = SiteRatings.PageRead.Scored(Some(5))
+    SiteRatings.verdictOf(columns, bare, good, "mc F") shouldBe SiteRatings.Verdict(None, None, Some(good))
+    val cleared = SiteRatings.verdictOf(columns, seen, good, "mc F")
+    cleared.kept shouldBe Some(good)
+    cleared.write.map(_(seen).metacriticShellSeenAt) shouldBe Some(None)
+  }
 }

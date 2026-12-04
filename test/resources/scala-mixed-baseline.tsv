@@ -80,7 +80,6 @@ mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.re
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.scoreFrom	3
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.store	4
 mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.take	5
-mixed	worker/src/main/scala/services/enrichment/SiteRatings.scala:SiteRatings.verdict	4
 mixed	worker/src/main/scala/services/facebook/FacebookGraph.scala:HttpFacebookGraph.scrape	3
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	3
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.promoted	3

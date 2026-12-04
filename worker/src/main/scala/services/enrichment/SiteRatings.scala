@@ -75,7 +75,7 @@ class SiteRatings[A](
 
   /** The page at the row's stored `url`, read and written; the badge its score became if it moved. */
   private def scoreFrom(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): Option[String] =
-    verdict(key, url, site.read(key, row, url)).flatMap { read =>
+    verdict(key, row, url, site.read(key, row, url)).flatMap { read =>
       val moved = read match {
         case PageRead.Read(page) =>
           logger.info(s"${site.name}: ${label(key)} $url → page read whole ${columns.noun}=${page.score.getOrElse("—")}")
@@ -90,19 +90,12 @@ class SiteRatings[A](
       moved
     }
 
-  /** A read that denied its page drops what came off it (and answers `None`); any other is handed back. */
-  private def verdict(key: CacheKey, url: String, read: PageRead[A]): Option[PageRead[A]] = read match {
-    case PageRead.Denied(why) =>
-      logger.info(s"${site.name}: ${label(key)} $url → $why, not this film — dropping the URL")
-      cache.putIfPresent(key, columns.cleared)
-      None
-    case PageRead.Shell(since) =>
-      logger.info(s"${site.name}: ${label(key)} $url → page describes no film (shell seen since $since), keeping the URL for now")
-      cache.putIfPresent(key, columns.withShellSeenAt(_, Some(since)))
-      Some(PageRead.Scored(None))
-    case other =>
-      cache.get(key).filter(columns.shellSeenAt(_).isDefined).foreach(_ => cache.putIfPresent(key, columns.withShellSeenAt(_, None)))
-      Some(other)
+  /** A read's verdict, decided by [[SiteRatings.verdictOf]], carried out here: its log line, its one write, the read handed on. */
+  private def verdict(key: CacheKey, row: MovieRecord, url: String, read: PageRead[A]): Option[PageRead[A]] = {
+    val decided = SiteRatings.verdictOf(columns, row, read, s"${site.name}: ${label(key)} $url")
+    decided.log.foreach(line => logger.info(line))
+    decided.write.foreach(write => cache.putIfPresent(key, write))
+    decided.kept
   }
 
   /** A page read whole, written in one write with the link it was found under (if newly found), and the row's other
@@ -187,7 +180,7 @@ class SiteRatings[A](
   private def rescore(key: CacheKey, snapshot: MovieRecord, counts: SiteRatings.WalkCounts)(using services.evidence.LatestTitleYear): Unit = {
     val current = cache.get(key).getOrElse(snapshot)
     columns.url(current).foreach { url =>
-      Try(verdict(key, url, site.walkRead(key, current, url))) match {
+      Try(verdict(key, current, url, site.walkRead(key, current, url))) match {
         case Success(read) =>
           read.foreach(r => rescored(key, snapshot.tmdbId, url, columns.score(current), SiteRatings.scoreAfter(r, columns.score(current)), counts))
         case Failure(exception) =>
@@ -333,6 +326,22 @@ object SiteRatings {
     case Scored(score: Option[A])
     /** The page read whole (a row holding no content slot for its link). */
     case Read(page: Page[A])
+  }
+
+  /** What a page read decides about the row (`row`, the one read of it) and the read: the log line, the one write (none
+   *  when the row needs none) and the read handed on. A read that denied its page drops the link and what came off it
+   *  (nothing is handed on); a shell page keeps the link and notes since when (it is handed on as scoring nothing); any
+   *  other read is handed on, clearing a shell sighting the row still carries. `label` opens the log line. */
+  final case class Verdict[A](log: Option[String], write: Option[MovieRecord => MovieRecord], kept: Option[PageRead[A]])
+
+  def verdictOf[A](columns: Columns[A], row: MovieRecord, read: PageRead[A], label: String): Verdict[A] = read match {
+    case PageRead.Denied(why) =>
+      Verdict(Some(s"$label → $why, not this film — dropping the URL"), Some(columns.cleared), None)
+    case PageRead.Shell(since) =>
+      Verdict(Some(s"$label → page describes no film (shell seen since $since), keeping the URL for now"),
+        Some(columns.withShellSeenAt(_, Some(since))), Some(PageRead.Scored(None)))
+    case other =>
+      Verdict(None, Option.when(columns.shellSeenAt(row).isDefined)(columns.withShellSeenAt(_, None)), Some(other))
   }
 
   /** The score a walk's re-read of a stored link leaves on a row whose score is `stored`: a page read whole's own, a
