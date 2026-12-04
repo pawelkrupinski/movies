@@ -48,9 +48,15 @@ object RecordedCorpus {
   /** What a replay's lookup reads for a question its world -- the recording, and prod's filed answers -- holds no answer
    *  to ([[settled]]): given up on, `Answer.Failed` (fix 4b), as the worker's question memory reads one past its tries.
    *  Read by name because the old refs this file compiles into predate `Answer.Failed`; there it is `Unknown`, as those
-   *  refs read a miss. */
-  def givenUp[A]: Answer[A] =
-    scala.util.Try(Answer.getClass.getField("Failed").get(null)).getOrElse(Answer.Unknown).asInstanceOf[Answer[A]]
+   *  refs read a miss. Their `Answer` is `services.identity`'s (vocabulary's since 2026-11-20), hence the import. */
+  def givenUp[A] = GivenUp.answer[A]
+
+  @nowarn("msg=unused import")
+  private object GivenUp {
+    import services.identity.*
+    def answer[A]: Answer[A] =
+      scala.util.Try(Answer.getClass.getField("Failed").get(null)).getOrElse(Answer.Unknown).asInstanceOf[Answer[A]]
+  }
 
   /** `corpus` (a `cinema-scrapes-<cc>.json.gz`) and the `enrichment-<cc>` tree under `root`; `leafOf` wraps the gap leaf
    *  (a live leaf for the capture; the leaf itself for a hermetic replay). */
