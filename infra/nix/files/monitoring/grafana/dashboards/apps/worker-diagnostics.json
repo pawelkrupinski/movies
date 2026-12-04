@@ -5222,7 +5222,7 @@
     {
       "id": 88,
       "title": "Identity input gate — waits: hold p50 / p99 per hour, the oldest wait, listings taken in at the 10-minute bound; lines at the bound (10 min) and the alert (15 min)",
-      "description": "How long the identity model's input gate holds a new or changed listing on its own questions (family searches, venue page, its venue poster and, since 2026-11-11, the posters of the films its own searches find). Healthy: a hold p99 of seconds to a few minutes, the oldest wait back at 0 between scrapes, no bars. ModelInputGate.MaxHold takes any listing in at 10 min (the orange line): bars are listings taken in there with questions unanswered, and three in an hour fire IdentityInputGateWaitsLong. An oldest wait over the red line (15 min) is the bound itself not holding: IdentityInputGateStuck.",
+      "description": "How long the identity model's input gate holds a new or changed listing on its own questions (family searches, venue page, its venue poster and, since 2026-11-11, the posters of the films its own searches find). Healthy: a hold p99 of seconds to a few minutes, the oldest wait back at 0 between scrapes, no bars. ModelInputGate.MaxHold takes any listing in at 10 min (the orange line): bars are listings taken in there with questions unanswered, and three in an hour fire IdentityInputGateWaitsLong. An oldest wait over the red line (15 min) is the bound itself not holding: IdentityInputGateStuck. Bars of questions given up on (`kinowo_worker_identity_questions_settled_unavailable_total{reason}`, failed or turned away their kind's give-up count in a row): each ends the agreement stage's waits on it, which have no bound since R1 (2026-12-04).",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -5270,7 +5270,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".* taken in at the bound"
+              "options": ".* (taken in at the bound|questions given up on .*)"
             },
             "properties": [
               {
@@ -5354,6 +5354,15 @@
           },
           "expr": "sum by (country) (increase(kinowo_worker_identity_model_promoted_total{country=~\"$country\",at=\"bound\"}[$__interval]))",
           "legendFormat": "{{country}} taken in at the bound"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          },
+          "expr": "sum by (country, reason) (increase(kinowo_worker_identity_questions_settled_unavailable_total{country=~\"$country\"}[$__interval]))",
+          "legendFormat": "{{country}} questions given up on ({{reason}})"
         }
       ]
     },
