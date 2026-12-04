@@ -36,7 +36,7 @@ HEADER = """# THE NO-synchronized BASELINE (scripts/nosync-report --update write
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
-#   volatile-use, thread-new (new Thread()   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
+#   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use rise is refused whatever the commit says (no trailer admits one); a
 # rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block."""

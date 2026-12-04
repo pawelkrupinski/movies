@@ -3,7 +3,7 @@ takes a monitor -- `synchronized` (a Scala block or `.synchronized`, a Kotlin `s
 modifier or block) and `wait` / `notify` / `notifyAll` called on one. Comments and string / character literals are blanked
 first, so a word in prose or a message counts nothing. Four more kinds, each admitted only by
 `Design: <why>`: `lock-use` (locks constructed: for when no atomic structure makes sense), `volatile-use`
-(`@volatile` as hand-rolled coordination), `sleep-use` and `thread-new` (`new Thread(`). The owner's rule (2026-12-01): never `synchronized`; use
+(`@volatile` as hand-rolled coordination), `sleep-use` and `thread-new` (`new Thread(`, `Thread.ofPlatform()`, `Thread.ofVirtual()`, `Thread.startVirtualThread`). The owner's rule (2026-12-01): never `synchronized`; use
 java.util.concurrent structures, a queue drained by one writer, or at the very least a ReentrantLock.
 
 `sleep-use` is THE ONE SLEEP RULE for every JVM source (main, test, it, page, fixtures, testkit, Android, the build):
@@ -27,7 +27,8 @@ KINDS = (KIND,) + DESIGN_KINDS
 VOLATILE = re.compile(r"(?<![\w$])@?[Vv]olatile\b")                                    # @volatile, @Volatile, Java's modifier: hand-rolled coordination
 SLEEP = re.compile(r"(?<![\w$])Thread\s*\.\s*sleep\b"                                    # Thread.sleep, called or passed
                    r"|(?<![\w$])(?:TimeUnit\s*\.\s*)?(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES)\s*\.\s*sleep\s*\(")
-THREAD = re.compile(r"(?<![\w$.])(?:new\s+)?Thread\s*\(")                              # a hand-managed thread (an executor owns them)
+THREAD = re.compile(r"(?<![\w$.])(?:new\s+)?Thread\s*\("                                 # a hand-managed thread (an executor owns them): new Thread(...),
+                    r"|(?<![\w$])Thread\s*\.\s*(?:ofPlatform|ofVirtual|startVirtualThread)\b")  # or the builders that make one just the same
 LOCK = re.compile(r"(?<![\w$])(?:ReentrantReadWriteLock|ReentrantLock|StampedLock)\s*\(")  # a lock CONSTRUCTED: one row per lock, not per .lock() call
 PATTERNS = {LOCK_KIND: LOCK, VOLATILE_KIND: VOLATILE, SLEEP_KIND: SLEEP, THREAD_KIND: THREAD}
 USE = re.compile(

@@ -68,6 +68,11 @@ class NosyncMeasureTest(unittest.TestCase):
     def test_a_thread_factory_is_no_thread(self) -> None:
         self.assertEqual(0, measure.count_of("thread-new", "x/src/main/A.scala", "Executors.newThread(r); Thread.currentThread(); MyThread(r)"))
 
+    def test_the_thread_builders_count_like_new_thread(self) -> None:
+        text = ("Thread.ofPlatform().daemon().name(n).start(r)\nThread.ofVirtual().unstarted(r)\nThread.startVirtualThread(r)\n"
+                "Thread . ofPlatform()\n// Thread.ofPlatform()\nval s = \"Thread.ofVirtual()\"\nmyThread.ofPlatform()\n")
+        self.assertEqual(4, measure.count_of("thread-new", "x/src/test/A.scala", text))
+
     def test_every_jvm_suffix_is_held(self) -> None:
         self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])
 
