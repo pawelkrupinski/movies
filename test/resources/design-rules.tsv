@@ -162,6 +162,12 @@ adapter	scala	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	
 # the share-card directory: the leaf that reads, lists, stamps, locks, renames and deletes a country's card, base and poster files
 # (its ask check is ShareCardStore.refusal, its version the stamp it writes); what a render or a prune DECIDES is outside it
 adapter	scala	worker/src/main/scala/services/sharecards/ShareCardStore.scala	files
+# the Telegram page: the leaf that sends one message over the Bot API and answers its own call's result (counts it, logs it);
+# whether an alert is due, and its text, are decided outside it
+adapter	scala	worker/src/main/scala/services/alerts/TelegramNotifier.scala	network
+# the heap dump: the leaf that writes an HPROF file through the JVM's diagnostic bean and answers its own call's result (logs it,
+# Some(path) or None); when a dump is wanted is the watchdog's and the endpoint's, outside it
+adapter	scala	worker/src/main/scala/tools/HeapDumper.scala	files process
 #
 # Distance D: where abstractions exist (the owner, 2026-11-26): the Python library packages and the TypeScript
 # dashboard. Plain browser JS (web/src/main/assets/js) has none, so D measures nothing there: cycles and layers hold it.

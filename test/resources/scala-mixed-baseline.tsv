@@ -66,7 +66,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:Agre
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
 mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
-mixed	worker/src/main/scala/services/alerts/TelegramNotifier.scala:TelegramNotifier.send	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	3
 mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.publishTmdbOutcome	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
@@ -125,7 +124,6 @@ mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSp
 mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	3
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
-mixed	worker/src/main/scala/tools/HeapDumper.scala:HeapDumper.dump	3
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
 clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	2
 clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
