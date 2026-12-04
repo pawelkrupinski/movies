@@ -120,7 +120,7 @@ class DesignCheckMutationTest(unittest.TestCase):
         survivors = []
         js_here = js_quality_tools.ready(os.path.join(SCRIPTS, "js-quality-report"), tool_git.shared_runner(), os.environ)
         for name, (path, old, new) in MUTANTS.items():
-            if name.startswith("js ") and not js_here:
+            if path.endswith(".js") and not js_here:
                 continue  # only the JS extractor's test catches it, and that test needs the JS tools (skipped here)
             with tempfile.TemporaryDirectory() as root:
                 core = scratch_core(root)
@@ -137,6 +137,16 @@ class DesignCheckMutationTest(unittest.TestCase):
         self.assertEqual(0, rc, out)
         with self.assertRaisesRegex(mutant_verdict.UnjudgedMutant, "skipped"):
             mutant_verdict.survived("js clock not read", rc, out)
+
+    def test_where_node_is_missing_no_mutant_reads_as_survived(self) -> None:
+        # the --linux container has node and no npm tools: every mutant only the JS leg catches (a .js file's, however it
+        # is named) is left out, and no other one survives on the skipped leg's account
+        with tempfile.TemporaryDirectory() as bin_dir:
+            os.symlink(sys.executable, os.path.join(bin_dir, "python3"))
+            os.symlink(shutil.which("git") or "/usr/bin/git", os.path.join(bin_dir, "git"))
+            done = subprocess.run([sys.executable, __file__, "DesignCheckMutationTest.test_the_core_test_fails_against_every_mutant"],
+                                  env={**os.environ, "PATH": bin_dir}, capture_output=True, text=True, timeout=600)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
 
     def test_the_core_test_passes_against_the_unmutated_copy(self) -> None:
         with tempfile.TemporaryDirectory() as root:
