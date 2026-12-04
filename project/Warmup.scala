@@ -23,6 +23,7 @@ import scala.util.Try
 object Warmup {
   def apply(): PlayRunHook = new PlayRunHook {
     override def afterStarted(): Unit = {
+      // The sbt build has no executor adapter; one daemon thread fires a single warm-up request.
       Thread.ofPlatform().daemon().name("play-eager-warmup").start(() => {
         // Give the listener a moment to be fully ready (small race
         // against the `Listening for HTTP` log line).
