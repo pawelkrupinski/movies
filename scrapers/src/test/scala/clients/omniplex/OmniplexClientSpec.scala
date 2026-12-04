@@ -62,6 +62,7 @@ class OmniplexClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     focker.filmUrl shouldBe Some("https://www.omniplexcinemas.co.uk/cinema/movie/focker-in-law")
     focker.posterUrl.value should startWith ("https://www.omniplexcinemas.co.uk/cms/")
     focker.synopsis.value should include ("Ben Stiller")
+    focker.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=vyISuWUWcFs")
     focker.showtimes.map(_.dateTime.toLocalDate).distinct.size should be > 5
     val first = focker.showtimes.minBy(_.dateTime)
     first.dateTime shouldBe LocalDateTime.of(2026, 12, 4, 13, 0)

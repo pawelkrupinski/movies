@@ -20,7 +20,7 @@ import tools.Whitespace.collapsedSpaces
  *  - `allowedDatesTimestamps` is the site's own calendar: the local midnight (epoch milliseconds) of EVERY day the venue
  *    has a screening on, event cinema months ahead included (Sunderland's ends 2027-05-25, a Royal Ballet relay), the
  *    list the date picker enables and nothing else;
- *  - a film is a block with its poster, certificate, genres, running time and synopsis, then a `showTimeBox` per screening:
+ *  - a film is a block with its poster (its play button names the YouTube trailer), certificate, genres, running time and synopsis, then a `showTimeBox` per screening:
  *    time, booking link, room and, on a subtitled screening, a label.
  */
 object OmniplexParser {
@@ -31,6 +31,7 @@ object OmniplexParser {
   private val Runtime    = """(?:(\d+)\s*hrs?)?\s*(?:(\d+)\s*mins?)?""".r
   private val BookingLink = "a[href*=/booking/seats/]"
   private val Labelled    = Map("Subtitled" -> "Subtitled")
+  private val Trailer     = """playYoutubeVideo\('([^']+)'\)""".r
 
   /** The day the page prints. */
   def shownDay(html: String): LocalDate =
@@ -61,6 +62,7 @@ object OmniplexParser {
       posterUrl = Option(block.selectFirst("img[data-eventcode]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl   = Some(link.attr("abs:href")),
       synopsis  = Option(block.selectFirst(".synopsis-short")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
+      trailerUrl = trailerOf(block),
       showtimes = block.select(BookingLink).asScala.toSeq.flatMap(screening(_, day)),
       ageRating = Option(block.selectFirst("img[src*=/images/ratings/]")).flatMap(rating))
     SlotsToMovies.mergeMovies(perDay, _.filmUrl)
@@ -69,6 +71,11 @@ object OmniplexParser {
   /** A film's block: the nearest element around its title that holds its screenings. */
   private def blockOf(title: Element): Option[Element] =
     title.parents.asScala.find(!_.select(BookingLink).isEmpty)
+
+  /** The trailer the poster's play button opens: `playYoutubeVideo('<id>')`. */
+  private def trailerOf(block: Element): Option[String] =
+    block.select("img[onclick*=playYoutubeVideo]").asScala.flatMap(img => Trailer.findFirstMatchIn(img.attr("onclick"))).headOption
+      .map(id => s"https://www.youtube.com/watch?v=${id.group(1)}")
 
   private def rating(img: Element): Option[String] =
     Certificate.findFirstMatchIn(img.attr("src")).flatMap(m => AgeRating.normalize(m.group(1)))
