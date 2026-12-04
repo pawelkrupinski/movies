@@ -226,13 +226,14 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 
 ## Design rules
 
-**Simplicity first** (the owner, 2026-12-04: "maintainability and code simplicity, easy to reason is paramount"; "it's
-simplicity of reasoning rather than lines of code that we're after"; every language, every change): maintainability,
-simplicity of reasoning outrank every other design goal below -- purity and effects at the edges, ratchet falls, patterns,
-micro-optimisations. The measure is how much a reader must hold to understand the code: concepts, places to look, hops of
-indirection, hidden state, orderings -- not the line count; code that reads straight through in one place beats fewer lines
-spread across helpers. A change that satisfies another rule but adds layers, passes, indirection or concepts a reader must
-hold is redesigned or dropped. A report says concretely what a reader no longer has to hold.
+**Pure and simple** (the owner, 2026-12-04: "I don't want to revert any pure functions, just simplify the code"; "so pure and
+simple code is the rule"; "no reverts or mixed logic unless it saves a lot of complexity"; every language, every change): decisions stay pure functions with effects at the edges; no reverting
+a pure function and no new mixed decide-and-IO logic, unless that saves a lot of complexity, and then the commit says what it
+saves (an exception to justify, never a default trade); the code around them is made as simple to reason about as possible. The measure
+is how much a reader must hold to understand the code: concepts, places to look, hops of indirection, hidden state,
+orderings -- not the line count. Neither is traded for the other by default: when they seem to conflict, find the shape that gives both.
+A change that adds layers, passes, indirection or concepts a reader must hold is redesigned. A report says concretely what a
+reader no longer has to hold.
 
 **Batch reads; parallelise only when measured faster** (the owner, 2026-12-04: "parallel fetch only if it's faster -- measure in
 real-ish conditions ideally"; every language and layer: store, network, files): always one batched read per kind of key,
@@ -638,8 +639,8 @@ shards); the rest of the landing check and every measurement run on ci-runner.
 **Resolver rules** (the owner, 2026-12-04; binding on every identity change, `docs/design/resolver-answer-snapshot.md`
 section 7): (R1) **no temporary wrong resolves** -- missing data never produces a take the full data would not: on a gap
 the listing keeps its previous take or stays undecided until the data is there, and a change touching gaps proves it with
-a test. (R2) **purity and rounds only where they simplify**, as "Simplicity first" (Design rules) says: a step adding
-passes, rounds, allocation or a layer over the old one is redesigned or dropped.
+a test. (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,
+allocation or a layer over the old one is redesigned to a simpler shape, never by dropping purity without that justification.
 
 **Writing a workflow (WorkflowPlanSpec):** inputs, refs, run ids and skip decisions are evaluated in ONE plan job (a
 root: `preflight`/`plan`) and every other job reads `needs.<plan>.outputs.<name>`. A step with its own `timeout-minutes` starts `. scripts/ci/bounded-step.sh`
