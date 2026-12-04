@@ -561,9 +561,7 @@ object IdentityDrift {
       val indexed  = new SearchReads(gate, index, language)
       val searched = new agreement.SearchFilings(index, query => { val _ = indexed.candidates(query) }, answers.store.fileSearch)
       val made = answers.stage(indexed, verdicts, budgets = true, keys, askNow = answers.inline(releaseFamily), changes = searched.over(answers.store))
-      answers.store.awaitedBy(question => made.wanted.contains(question))
-      answers.store.readBy(made.reads)
-      answers.store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, searched.searchesReading, made.reads))
+      answers.store.follow(FamilyAnswerStore.Followed(question => made.wanted.contains(question), made.reads, searched.searchesReading))
       made
     }
     var stage: AgreementStage = newStage()

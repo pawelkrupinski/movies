@@ -1,6 +1,7 @@
 package services.tmdb
 
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
@@ -27,12 +28,10 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
     extends services.identity.agreement.AnswerChanges {
   import FamilyAnswerStore._
 
-  /** Which TMDB finds and records the agreement stage waits on ([[awaitedBy]]): none until a stage says. */
-  @volatile private var awaited: Question => Boolean = _ => false
-  /** Which TMDB records and searches a verdict the stage keeps read, by the ids its receipts file them as ([[readBy]]). */
-  @volatile private var read: String => Boolean = _ => false
-  /** Told of every filing, naming the searches it files ([[searchFiledBy]]): none until the stage's wiring says. */
-  @volatile private var searchFiled: String => Set[CandidateQuery] = _ => Set.empty
+  /** The agreement stage this store's [[changes]] follow ([[follow]]): none until a stage's wiring says. Set there, after
+   *  the stage is built -- the stage reads this store (its version, its `fileSearch`), so it cannot be a constructor
+   *  parameter -- and read on every filing thread: one value, so a filing sees one whole stage, never half of two. */
+  private val stage = new AtomicReference(Followed.NoStage)
 
   /** The agreement's view of the feed ([[agreementKeyOf]]): every answer this store files, every other one an agreement
    *  question names that is published there, and the TMDB store's filing of a find or a record the stage waits on, or of
@@ -40,19 +39,16 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
    *  or the last apply read read -- its root, a hit's film, a person, a suggestion's find -- or a search filed itself
    *  ([[fileSearch]]), under each such search's own id ([[filingIds]]) — the stage's verdicts hold while its version
    *  does not move. */
-  val changes: AnswerFeed.View = feed.view(key => filingIds(agreementKeyOf(key, awaited, read), searchFiled(key)))
+  val changes: AnswerFeed.View = feed.view { key =>
+    val followed = stage.get
+    filingIds(agreementKeyOf(key, followed.awaited, followed.read), searchFilingsOf(key, followed.reading, followed.read))
+  }
   /** How many agreement answers were filed since this store was made. */
   def version: Long = changes.version
 
-  /** The agreement stage whose waits decide which TMDB finds and records move [[changes]]: `waitsOn` asked of each
-   *  find or record the TMDB store files, on the filing thread. Set once by the live stage's wiring. */
-  def awaitedBy(waitsOn: Question => Boolean): Unit = awaited = waitsOn
-  /** The agreement stage whose kept verdicts' receipts decide which TMDB records and searches move [[changes]]
-   *  ([[services.identity.agreement.AgreementStage.reads]]), on the filing thread. Set once by the live stage's wiring. */
-  def readBy(reads: String => Boolean): Unit = read = reads
-  /** Who names the searches every filing's key files ([[searchFilingsOf]]): the stage's index of what each of its
-   *  searches read. Set by the stage's wiring. */
-  def searchFiledBy(filed: String => Set[CandidateQuery]): Unit = searchFiled = filed
+  /** Follow the agreement stage `followed` describes: its waits, its kept verdicts' reads and its searches' index decide
+   *  which TMDB filings move [[changes]], asked on the filing thread. Set by the stage's wiring: once in a worker, anew with each stage a replay makes. */
+  def follow(followed: Followed): Unit = stage.set(followed)
 
   /** Announces a filing under `id` that another store made: counted only when an agreement question names `id`. */
   def noteFiled(id: String): Unit = feed.publish(id)
@@ -100,6 +96,16 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
 }
 
 object FamilyAnswerStore {
+  /** What an agreement stage says of a TMDB filing ([[follow]]): `awaited`, the finds and records it waits on
+   *  ([[services.identity.agreement.AgreementStage.wanted]]); `read`, the records and searches a verdict it keeps, or its
+   *  last apply, read, by the ids its receipts file them as ([[services.identity.agreement.AgreementStage.reads]]);
+   *  `reading`, the searches whose asks read a TMDB store document (its index, [[SearchFilings.searchesReading]]). */
+  final case class Followed(awaited: Question => Boolean, read: String => Boolean, reading: String => Set[CandidateQuery])
+  object Followed {
+    /** No stage: no TMDB filing moves [[changes]]. */
+    val NoStage: Followed = Followed(_ => false, _ => false, _ => Set.empty)
+  }
+
   private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(""))
   private val FilmPrefix = TmdbStore.keyOf(TmdbKind.Film, "")
   private val QueryPrefix = TmdbStore.keyOf(TmdbKind.Query, "")
@@ -109,7 +115,7 @@ object FamilyAnswerStore {
    *  its root, a film hit, a person, a suggestion's find below it — that a kept verdict or the last apply's takes read
    *  (`read`, by each search's own id: [[Dependency.searchId]]); and a search filed itself, by its id ([[fileSearch]]).
    *  A find or a film's filing can name both its own question ([[agreementKeyOf]]) and searches. */
-  def searchFilingsOf(key: String, reading: String => Set[CandidateQuery], read: String => Boolean): Set[CandidateQuery] =
+  private def searchFilingsOf(key: String, reading: String => Set[CandidateQuery], read: String => Boolean): Set[CandidateQuery] =
     (if (TmdbStore.isKey(key)) reading(key) else Dependency.searchOf(key).toSet).filter(query => read(Dependency.searchId(query)))
 
   /** A filing's agreement id (`own`, [[agreementKeyOf]]), and the own id of each search it files that a kept verdict or

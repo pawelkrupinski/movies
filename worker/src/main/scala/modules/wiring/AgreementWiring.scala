@@ -34,9 +34,8 @@ trait AgreementWiring { self: WorkerWiring =>
           threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom, virtual = true)),
         stopwatch = stopwatch, metrics = agreementQuestionMetrics),
       staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
-    familyAnswerStore.awaitedBy(question => stage.wanted.contains(question))
-    familyAnswerStore.readBy(stage.reads)
-    familyAnswerStore.searchFiledBy(services.tmdb.FamilyAnswerStore.searchFilingsOf(_, agreementSearchFilings.searchesReading, stage.reads))
+    familyAnswerStore.follow(services.tmdb.FamilyAnswerStore.Followed(question => stage.wanted.contains(question), stage.reads,
+      agreementSearchFilings.searchesReading))
     stage
   }
   /** The live stage's own index of which TMDB store documents each search it asks read: each document's filing files the
@@ -150,7 +149,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  cluster's family questions inline ([[agreementStage]]'s `askNow`). */
   lazy val agreementAsker: services.agreementasks.AgreementAsker =
     new services.agreementasks.AgreementAsker(familyAnswerStore, familySources,
-      // what they file reaches the stage through the TMDB store's own filings ([[familyAnswerStore]]'s `awaitedBy`)
+      // what they file reaches the stage through the TMDB store's own filings ([[familyAnswerStore]]'s `follow`)
       find = imdbId => { tmdbClient.findByImdbId(imdbId); () }, reread = film => { tmdbClient.readRecordAgain(film); () },
       new services.agreementasks.AgreementPosterQuestions(posterAnswerStore, posterHashing),
       new services.agreementasks.AgreementCatalogueQuestions(catalogueAnswerStore, catalogueMapping, catalogueLinkReader),

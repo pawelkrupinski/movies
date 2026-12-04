@@ -2,6 +2,7 @@ package services.lookupfill
 
 import services.tmdb.{TmdbKind, TmdbStore}
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
 
@@ -35,11 +36,11 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   // the release one made cleared the maps the other's prefetch was loading: an id it had just held was gone by the
   // time it read it back (worker-uk 2026-11-16, Sentry KINOWO-35, the drain failing and the model rebuilt). A holding
   // replaced under an ask only sends that ask to the store, as any document not held does.
-  @volatile private var holding = new Holding
+  private val holdingNow = new AtomicReference(new Holding)
 
   override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], pages: Iterable[Listing]): Unit = {
     val mine = new Holding
-    holding = mine
+    holdingNow.set(mine)
     def load(kind: TmdbKind, ids: Seq[String], readThrough: Boolean = false): Unit = mine.load(store, kind, ids, readThrough)
     def heldDocument(kind: TmdbKind, id: String): Option[BsonDocument] = mine.document(kind, id)
     val asked = queries.toSeq
@@ -79,7 +80,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   override def prefetchAnswered(): Unit = { release(); details.prefetchAnswered() }
 
   /** Let go of every document, film and hit the last prefetch holds. */
-  private def release(): Unit = holding = new Holding
+  private def release(): Unit = holdingNow.set(new Holding)
 
   /** Its films are TMDB's (a fallback source's aside, [[FallbackIds]]), however `details` numbers its own. */
   override def numbersFilmsByTmdbId: Boolean = true
@@ -122,7 +123,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
 
   override def film(tmdbId: Int): Answer[Option[Film]] =
     if (FallbackIds.isFallback(tmdbId)) fallbackFilm(tmdbId)
-    else { val now = holding; Option(now.held(TmdbKind.Film).get(tmdbId.toString)) match {
+    else { val now = holdingNow.get; Option(now.held(TmdbKind.Film).get(tmdbId.toString)) match {
       // One record object per film a prefetch holds: decoded again for every listing a family weighs against it, each
       // copy worked its titles, tokens and credits out afresh (worker-pl's identity model, JFR 2026-10-05). The document is
       // the prefetch's, unchanged until the next one, so its record is too.
@@ -208,7 +209,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
     // held would answer the question that filed it from before its own filing. So no negative memo, not even per
     // instance: `StoredFirstLookups.storedFirst` asks here, on a gap asks live (filing into this store), then asks
     // here AGAIN to answer as the store holds it — a remembered absence would hand it the unbucketed live answer.
-    holding.document(kind, id).orElse(store.answers(kind, Seq(id)).get(id))
+    holdingNow.get.document(kind, id).orElse(store.answers(kind, Seq(id)).get(id))
   }
 
   /** The document as the store holds it now, never as a prefetch held it -- filed with `reads` as [[document]]'s is. */
@@ -234,7 +235,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   private def hit(id: Int): Option[Hit] = {
     val key = id.toString
     reads.read(TmdbStore.keyOf(TmdbKind.Film, key))
-    Option(holding.hits.get(key)).flatten.orElse(store.filmHits(Seq(key)).get(key)) // an absent one read again, as `document`'s
+    Option(holdingNow.get.hits.get(key)).flatten.orElse(store.filmHits(Seq(key)).get(key)) // an absent one read again, as `document`'s
   }
 }
 

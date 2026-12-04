@@ -60,9 +60,7 @@ final class LiveAgreementStage(db: MongoDatabase, country: Country, world: Mirro
     catalogue = new services.agreementasks.CatalogueAnswerStore(families, world.clock, tools.UnmatchedClusters.CataloguePages),
     attempted = _ => false, givenUp = _ => true, attemptsMarked = Some(() => 0L), keys = new InMemoryAgreementKeys),
     AgreementStageComposition.Effects())
-  families.readBy(stage.reads)
-  families.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, stage.reads))
-  families.awaitedBy(question => stage.wanted.contains(question))
+  families.follow(FamilyAnswerStore.Followed(question => stage.wanted.contains(question), stage.reads, index.searchesReading))
   val byKey: Map[models.ListingKey, Listing] = world.listings.map(listing => listing.key -> listing).toMap
 
   /** One apply of `model` at the answers' version now. */

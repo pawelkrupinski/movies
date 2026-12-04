@@ -86,7 +86,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val tmdb     = new TmdbStore(docs, clock, feed)
     val families = new FamilyAnswerStore(docs, clock, feed)
     val awaited  = mutable.Set[Question](Question.Find("tt2"), Question.Record(7))
-    families.awaitedBy(awaited.contains)
+    families.follow(FamilyAnswerStore.Followed(awaited.contains, _ => false, _ => Set.empty))
     def film(id: Int, year: Int): Unit = TmdbStoreWrites.film(tmdb, id, year)
     // a take-up's filings: finds and records none waits on move nothing
     (1 to 50).foreach { id =>
@@ -116,7 +116,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val tmdb     = new TmdbStore(docs, clock, feed)
     val families = new FamilyAnswerStore(docs, clock, feed)
     val read     = mutable.Set[String](AgreementStage.recordReadId(7))
-    families.readBy(read.contains)
+    families.follow(FamilyAnswerStore.Followed(_ => false, read.contains, _ => Set.empty))
     def film(id: Int, year: Int): Unit = TmdbStoreWrites.film(tmdb, id, year)
     film(8, 2000)
     tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1968), 1.0)))
@@ -159,7 +159,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     val index    = new services.identity.agreement.SearchFilings(reads, _ => (), families.fileSearch)
     val (lalka, akira) = (CandidateQuery.Title("lalka"), CandidateQuery.Title("akira"))
     val read     = mutable.Set[String](Dependency.searchId(lalka))
-    families.readBy(read.contains); families.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, read.contains))
+    families.follow(FamilyAnswerStore.Followed(_ => false, read.contains, index.searchesReading))
     def film(id: Int, year: Int): Unit = TmdbStoreWrites.film(tmdb, id, year, Some("Lalka"))
     tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1968), 1.0)))
     tmdb.question(TmdbStore.titleSearchId("pl", "akira"), Seq(Hit(10, "Akira", None, Some(1988), 1.0)))

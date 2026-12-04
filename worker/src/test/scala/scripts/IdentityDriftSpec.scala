@@ -195,9 +195,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     // replay's index is filed by its own id; the record waited on by its own
     val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
     new IdentityDrift.SearchReads(swanLakeLookups(), index.reads, "en").candidates(swanLake)
-    store.readBy(_ == Dependency.searchId(swanLake))
-    store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, _ == Dependency.searchId(swanLake)))
-    store.awaitedBy(_ == Question.Record(1702782))
+    store.follow(FamilyAnswerStore.Followed(_ == Question.Record(1702782), _ == Dependency.searchId(swanLake), index.searchesReading))
     keys.foreach(store.noteFiled)
     // the hit's film names its record and, a document below the search, the search again
     store.version shouldBe before + 3
@@ -216,7 +214,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       val index = new services.identity.agreement.SearchFilings(new ObservationReads, _ => (), store.fileSearch)
       val asked = lookups(index.reads)
       Seq(swanLake, giselle).foreach(asked.candidates)
-      store.readBy(read); store.searchFiledBy(FamilyAnswerStore.searchFilingsOf(_, index.searchesReading, read))
+      store.follow(FamilyAnswerStore.Followed(_ => false, read, index.searchesReading))
     }
     // the worker: its TMDB store's documents, each search asked through its stored lookups into the stage's index
     val docs   = new InMemoryTmdbDocuments
