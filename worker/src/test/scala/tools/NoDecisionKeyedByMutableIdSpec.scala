@@ -77,8 +77,6 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${A}StandingTakes.scala#holds"           -> Digested("members", "Hold.members: outcomeOf and waitingOn read a hold only for the members it was made for; standing drops a reshaped one"),
     s"${A}AgreementCorrections.scala#correctionWaits" -> Digested("listings", "Waiting.listings: a correction's waits for another shape of its take are dropped (corrected)"),
     s"${A}AgreementTakes.scala#takeWaits"       -> Digested("listings", "Waiting.listings: what an agreed take pending asked, read only for the cluster shape it was asked for (outcomeOf compares the decision's digest)"),
-    s"${A}TmdbReadTracking.scala#recordsReading" -> Content("TMDB ids the apply read"),
-    s"${A}TmdbReadTracking.scala#findsReading"   -> Content("the IMDb ids whose TMDB finds the apply read"),
     s"${A}AgreementPass.scala#seen"            -> Pass(PerApply),
     s"${A}AgreementPass.scala#correcting"      -> Pass(PerApply),
     s"${A}AgreementPass.scala#inline"          -> Pass(PerApply),

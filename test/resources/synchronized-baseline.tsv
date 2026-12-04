@@ -23,7 +23,6 @@ volatile-use	common/src/test/scala/tools/RequestLoggingHttpFetch.scala	1
 volatile-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	2
 volatile-use	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala	2
 volatile-use	e2e/src/test/scala/services/movies/SharedFixtureBoot.scala	1
-volatile-use	identity/src/main/scala/services/identity/agreement/TmdbReadTracking.scala	3
 volatile-use	identity/src/test/scala/services/identity/TrackedLookupsSpec.scala	1
 volatile-use	scrapers/src/test/scala/clients/vue/VueCinemasPlatformClientSpec.scala	1
 volatile-use	web/src/page/scala/tools/CdpDriver.scala	1
