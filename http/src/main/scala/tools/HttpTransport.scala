@@ -113,13 +113,12 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     val started = addresses.now()
     withinDeadline(url, clientFor(url).sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()))
       .exceptionallyCompose { failure =>
-        val cause = unwrap(failure)
-        HttpTransport.connectFailure(cause, viaProxy = proxy.nonEmpty, tried)
-          .filter(_ => addresses.connectFailed(request.uri().getHost, started))
-          .fold[CompletableFuture[HttpResponse[Array[Byte]]]](CompletableFuture.failedFuture(cause)) { connect =>
-            logger.info(s"${RedactedUrl(url)}: connect to one of its host's addresses failed (${connect.getClass.getSimpleName}), trying the next")
-            toNextAddress(request, tried + 1)
-          }
+        val cause   = unwrap(failure)
+        val curable = HttpTransport.curableByNextAddress(cause, viaProxy = proxy.nonEmpty, tried)   // decide
+        if (addresses.retryNext(curable, request.uri().getHost, started)) {
+          logger.info(s"${RedactedUrl(url)}: connect to one of its host's addresses failed (${cause.getClass.getSimpleName}), trying the next")
+          toNextAddress(request, tried + 1)
+        } else CompletableFuture.failedFuture[HttpResponse[Array[Byte]]](cause)
       }
   }
 
@@ -154,13 +153,12 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
 }
 
 object HttpTransport {
-  /** `failure` when it is a connect failure the next address may cure: no proxy (it resolves the host itself) and
+  /** Whether `failure` is a connect failure the next address may cure: no proxy (it resolves the host itself) and
    *  fewer than [[AddressFailover.MostAddressesTried]] addresses tried so far. */
-  def connectFailure(failure: Throwable, viaProxy: Boolean, tried: Int): Option[Throwable] =
-    Option(failure).filter {
-      case _: java.net.ConnectException | _: HttpConnectTimeoutException => !viaProxy && tried < AddressFailover.MostAddressesTried
-      case _ => false
-    }
+  def curableByNextAddress(failure: Throwable, viaProxy: Boolean, tried: Int): Boolean = failure match {
+    case _: java.net.ConnectException | _: HttpConnectTimeoutException => !viaProxy && tried < AddressFailover.MostAddressesTried
+    case _ => false
+  }
 
   // Async failures come wrapped in `CompletionException`; unwrap so the
   // log line names the real cause (`HttpTimeoutException`, …) rather than

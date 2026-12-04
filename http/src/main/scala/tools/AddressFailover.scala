@@ -67,6 +67,10 @@ final class AddressFailover(clock: Clock, val active: Boolean, remember: Duratio
    *  [[remember]]. Whether another of the host's addresses is still to be tried. */
   def connectFailed(host: String, startedAt: Instant): Boolean = active && blamed(host.toLowerCase(Locale.ROOT), startedAt)
 
+  /** Whether to send a failed request again, to `host`'s next address: only for a failure the next address may cure
+   *  (`curable`, decided by the caller), which then blames the address the connect begun at `startedAt` went to. */
+  def retryNext(curable: Boolean, host: String, startedAt: Instant): Boolean = curable && connectFailed(host, startedAt)
+
   private def blamed(name: String, startedAt: Instant): Boolean = {
     val addresses = knownAddresses(name)
     val at        = now()

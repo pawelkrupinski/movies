@@ -50,7 +50,16 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     failover.connectFailed("one.example", t0) shouldBe false // never resolved here: nothing known to try next
   }
 
-  it should "not blame the next address for a connect begun before the order moved" in {
+  "retryNext" should "blame nothing and send nothing again for a failure the next address cannot cure" in {
+    val failover = new AddressFailover(new MutableClock(t0), active = true)
+    failover.lookup("tickets.ocinegavarres.es", policy, both)
+    failover.retryNext(curable = false, "tickets.ocinegavarres.es", t0) shouldBe false
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
+    failover.retryNext(curable = true, "tickets.ocinegavarres.es", t0) shouldBe true
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
+  }
+
+  "connectFailed" should "not blame the next address for a connect begun before the order moved" in {
     val clock    = new MutableClock(t0)
     val failover = new AddressFailover(clock, active = true)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
