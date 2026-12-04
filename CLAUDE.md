@@ -226,6 +226,12 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
 
 ## Design rules
 
+**Simplicity first** (the owner, 2026-12-04: "maintainability and code simplicity, easy to reason is paramount"; every
+language, every change): maintainability, code simplicity and ease of reasoning outrank every other design goal below --
+purity and effects at the edges, ratchet falls, patterns, micro-optimisations. A change that satisfies another rule but
+adds layers, passes, indirection or concepts a reader must hold is redesigned or dropped. A report says concretely what
+got simpler: lines, classes, paths and concepts removed.
+
 **Every rule below holds for every language** -- Scala, the Python tools and the production JS/TS (the owner,
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,
 `test/resources/design-rules.tsv` (limits, forbidden suffixes, abbreviations and allowed idioms, effect adapters,
@@ -605,6 +611,12 @@ the end. Per-service limits: `external-api-rate-limits` skill.
 
 CI runs on GitHub's hosted runners (Main, convergence on main, and since 2026-11-21 the landing check's identity
 shards); the rest of the landing check and every measurement run on ci-runner.
+
+**Resolver rules** (the owner, 2026-12-04; binding on every identity change, `docs/design/resolver-answer-snapshot.md`
+section 7): (R1) **no temporary wrong resolves** -- missing data never produces a take the full data would not: on a gap
+the listing keeps its previous take or stays undecided until the data is there, and a change touching gaps proves it with
+a test. (R2) **purity and rounds only where they simplify**, as "Simplicity first" (Design rules) says: a step adding
+passes, rounds, allocation or a layer over the old one is redesigned or dropped.
 
 **Writing a workflow (WorkflowPlanSpec):** inputs, refs, run ids and skip decisions are evaluated in ONE plan job (a
 root: `preflight`/`plan`) and every other job reads `needs.<plan>.outputs.<name>`. A step with its own `timeout-minutes` starts `. scripts/ci/bounded-step.sh`

@@ -156,6 +156,9 @@ read a question a round, they re-parsed every hit before it each round, and the 
 (2026-12-01) to 105 MB; 28.6 MB after (`AgreementSearchFilingCost`; held by `PerformanceBudgets.AgreementProductionRounds`). The cost of re-evaluating identity (stamp bumps, re-resolves on boot)
 is not a concern (the owner, 2026-11-30), so the stages below are not shaped around carrying stamps.
 
+**From 2026-12-04 the order of work is section 7's plan**, under the owner's two resolver rules (no temporary wrong
+resolves; purity and rounds only where they simplify). Stage 4b step 11 was dropped (section 7).
+
 ## 1. The problem, with evidence
 
 ### How the resolver reads answers today
@@ -480,3 +483,66 @@ mainly on a fresh corpus does not justify a stateful cache across the decision's
 to rounds. Section 2's snapshot, which holds a cluster's answers before it decides, is the route that could
 remove it: with a cluster's detail pages held before it decides, each listing's Evidence is one value for all its
 attempts.
+
+## 7. Resolver rules and the simplification plan (2026-12-04)
+
+The owner, 2026-12-04: "Do 1-8 as long as wrong movies are not resolved temporarily (when data missing), make that a
+rule - no temporary wrong resolves, also function purity is not useful if it increases complexity or introduces extra
+passes unnecesarily, so only apply if things are made simpler and more maintainable"; and "maintainability and code
+simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity first").
+
+### The rules
+
+- **R1: no temporary wrong resolves.** Missing data never produces a take the full data would not. On a gap a listing
+  keeps its previous take or stays undecided (Pending) until the data is there. Every step that touches gaps carries a
+  test showing one of the two.
+- **R2: purity and rounds only where they simplify.** A step lands only when the result has fewer lines, classes and
+  paths, easier tests, and no extra passes, rounds or allocation, with no new layer left over an old one. Each step's
+  report gives lines, classes and paths removed and its `scripts/ratchet-diff` rows; a step that fails this is
+  redesigned or dropped, whatever `mixed` rows it would take down.
+
+### Items 1-8 against stages 5a-c, under R2
+
+| Item | Verdict | Why |
+|---|---|---|
+| 1 versioned answers | **already built; dropped as a step** | A receipt records each dependency's digest when it is read, and `Memo.clean` already checks it by version: the change feed's filings since the verdict's version (`filedSince`), comparing by value only the keys filed since, so a same-value refiling wakes nothing. Every Nth check reads all again (`stands` / `verified`, full validation), which is the drift detector, not a re-read to compare. Comparing versions alone would re-decide on every same-value refiling: more passes, so it fails R2. A compare-and-set on the stored verdicts closes no race, because the applying thread is their one writer. What is left is a cleanup that rides with item 5: `AgreementEvidence`'s paired overloads (`digestNow` / `readNow` / `answered` / `tried` / `staleOf`, each once over the apply's answers and once over a snapshot, plus `triedNow`) fold into one reader over a snapshot. |
+| 2 live asks out of decisions | **keep, after the R1 audit** | `StoredFirstLookups` (`worker/.../lookupfill/ModelLookups.scala`) asks TMDB live mid-resolve, gated by `QuestionMemory`'s clock. `LookupFill` (model) and `AgreementAsker` (agreement) already fill gaps as jobs, so the live path is a second way to get the same answer. It goes: a gap is `Unknown`, the fill files it, and its filing wakes the next batch. This deletes `StoredFirstLookups`, `LiveAsks` and the clock read inside a decision, and makes the decision's answers the store's alone, which is item 3's precondition. |
+| 3 one batch adapter (stage 5a) | **keep: the core step** | `TrackedLookups` (114 lines: per-kind stopwatches, a lock around `round`), `StoredTmdbLookups`' `Holding`, and `ObservationReads.asking` (the thread-local that attributes store keys to a question) collapse into one adapter. Its `fetch(questions)` returns the answers and the store keys each read, and the commit files those keys. Item 8 is a by-product: the adapter knows what it fetched and the commit knows what was read. |
+| 4 one round engine | **keep, R2-gated** | `HeldAnswers` (`rounds`, `hold`, `afterAsking`), `HeldLookups`, `HeldRoundLookups`, `FamilyLookups` and `KeySource` are five names for one idea: read a round of keys, decide again. Fold them into one small API with one cost model (rounds times the decision's own work) and one generic round-count assertion in `PerformanceBudgets`. It lands only if it deletes more than it adds: no per-part rounds (step 11's `apart` was that, and cost +10%). `AgreementEvidence.knownNodesOf` and `UnknownNoting` go here, as a key the one API reads. |
+| 5 orchestrators that only dispatch | **keep where item 4 makes it fall out** | `AgreementPipeline.decide`, `AgreementStage.decidedAll`, `AgreementStageComposition.apply`, `ClusterCandidates.read` and `FamilyVerdicts.verdict` shrink as item 4 removes their per-kind round plumbing. No separate pass, and no new "plan" type that only re-describes a call. Item 1's overload fold lands here. |
+| 6 the region resolve's lazy reads | **done already; dropped** | Stage 3 made `CandidateGeneration` a value over its rounds (`CandidateRounds`). `records`, `recorded` and `context` are no longer lazy, and `filedSince` folded into round 3. Only two derived `lazy val`s of its own values are left, which read no lookup. |
+| 7 golden replay (stages 5b-c) | **reshaped** | A decision's rounds already end holding exactly what it read, which is its receipt (`HeldAnswers.rounds`). Replay then reads that receipt: `FamilyIndex.ReplayLookups`, `RecordingLookups` and `LookupLedger` go, and `ReadSetClosureSpec` becomes the strict miss of the one engine (a read outside the receipt throws). Drift slices are stored as those receipts (5c). The fixture-specific specs stay: they state judged behaviour a golden replay cannot. |
+| 8 fetched-but-never-read counter | **folded into item 3** | One budget assertion in the batch adapter's spec and one worker gauge. It is not a standalone wrapper: a read-tracking layer of its own on the hot path would add allocation for a diagnostic. |
+
+### The order, what each step deletes, and what R1 needs
+
+0. **R1 audit spec** (first, before anything touches gaps). Over the drift slices' gated replays (`IdentityDrift`: the
+   `Gate` withholds a share of answers), assert that every intermediate take is the full data's take, the previous
+   take, or undecided. It measures today's state first. A violation found is a bug fixed on its own, under "a rule
+   change is identity design", before step 1.
+1. **Item 2, live asks out.** Deletes `StoredFirstLookups`, `LiveAsks`, the model's `HttpPath` for take-up asks, and the
+   clock read in the decision path. R1: the audit spec stays green with live asks off, and a spec shows a listing whose
+   best candidate's record is a gap keeps its previous take (or is Pending), never the runner-up.
+2. **Item 3 + 8, one batch adapter (5a).** Deletes `TrackedLookups`' lock and stopwatches, `StoredTmdbLookups.Holding`,
+   and `ObservationReads.asking`. Its fail-before test is `OneVersionPerBatchSpec` with a filing between the fetch and
+   the commit. R1: unchanged gaps semantics; the audit spec re-runs.
+3. **Item 4, one round engine.** Deletes the `Held*` / `FamilyLookups` / `KeySource` split, `UnknownNoting` and
+   `knownNodesOf`. R1: a key read as `Unknown` ends in Pending exactly as today (the audit spec).
+4. **Item 5 (+ item 1's overload fold).** Deletes the orchestrators' per-kind round plumbing and the paired overloads.
+5. **Item 7 (5b-c).** Deletes `RecordingLookups`, `LookupLedger`, `FamilyIndex.ReplayLookups`, and the read-set
+   closure's own machinery.
+
+Every landing: fail-before, the R1 spec where gaps are touched, DE allocation with no growth
+(`AgreementSearchFilingCost` on the DE mirror), `scripts/identity-what-if` over pl us uk de es with 0 takes moved, and
+the report's lines, classes and paths removed.
+
+### Stage 4b step 11: dropped
+
+Step 11 (branch `snapshot-4b11`, tag `experiment/snapshot-4b-step11`, 0d4b41b2c7; entry
+`docs/identity-experiments/2026-12-04-snapshot-step-11-parts-in-rounds.md`) decided a take's synopsis, broadcast and
+catalogue parts over held answers, each part in rounds of its own (`HeldAnswers.apart`, an immutable `Holding`,
+`holdTogether`, `AgreementTakes.Once`). It removed `knownNodesOf` and `UnknownNoting` (18 lines). Its production diff
+was +306 / -220 lines: net +86, with four new concepts and a second round loop beside `rounds`. A DE quiet tick went from
+24.7 to 27.3 MB (+10%). It fails R2 on every count. Its one real gain, `UnknownNoting` gone, comes back in step 3 as a key
+of the one engine. Its `agreedOrFell` fix only repaired a read its own restructuring introduced: main already decides a
+billed piece before the agreed take.
