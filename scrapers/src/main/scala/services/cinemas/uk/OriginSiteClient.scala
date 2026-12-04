@@ -28,11 +28,11 @@ abstract class OriginSiteClient(
   protected final def ownSiteDetail(ref: String)(parse: String => FilmDetail): Option[FilmDetail] = DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(parse)
 }
 
-/** What every venue read off its own site shares: the origin as the base URL, its host and the pages read from it. */
 /** An [[OriginSiteClient]] whose films' pages are read afterwards, one film at a time ([[DetailEnricher]]). */
 abstract class OriginSiteDetailClient(source: HttpFetch, origin: String, venue: Cinema, clock: () => Instant)
   extends OriginSiteClient(source, origin, venue, clock) with DetailEnricher
 
+/** What every venue read off its own site shares: the origin as the base URL, its host and the pages read from it. */
 trait OriginSiteReads(protected val http: HttpFetch, origin: String) extends CinemaScraper {
 
   protected val base: String = origin.stripSuffix("/")
