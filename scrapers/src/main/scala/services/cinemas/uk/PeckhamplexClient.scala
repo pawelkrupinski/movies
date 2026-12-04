@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{DetailEnricher, FilmDetail}
 import tools.HttpFetch
 
 /**
@@ -33,6 +33,6 @@ class PeckhamplexClient(
 
   override val detailGroup: String = s"peckhamplex|${cinema.displayName}"
 
-  /** `ref` is the listing's `filmUrl`; a ref off the venue's own site has no detail ([[DetailFetchOutcome.ownSitePage]]). */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] = DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(PeckhamplexFilmPage.parse)
+  /** `ref` is the listing's `filmUrl`; a ref off the venue's own site has no detail ([[OriginSiteClient.ownSiteDetail]]). */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] = ownSiteDetail(ref)(PeckhamplexFilmPage.parse)
 }

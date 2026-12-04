@@ -49,16 +49,18 @@ object UkFeed {
   final case class AdmitOneTimes(url: String) extends AdmitOne { def layout: AdmitOneLayout = AdmitOneLayout.TimesTable }
   /** A venue read off its own cinema site, by the site's origin (the venue's base URL). */
   sealed trait OriginSite extends BoxOffice { def origin: String }
+  /** An origin site that is one venue's own (or a small platform) with a client of its own, built by `UkScraperCatalog.ownSiteScraper`. */
+  sealed trait OwnSite extends OriginSite
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
   final case class Glitterfish(origin: String) extends OriginSite
   /** An IMC Cinemas venue's full-schedule page on the chain's site (`imc.ie/Schedule/<Town>/`) ([[ImcCinemasClient]]). */
-  final case class Imc(origin: String) extends OriginSite
+  final case class Imc(origin: String) extends OwnSite
   /** A Kino Digital venue's page (`kinodigital.co.uk/<town>`), read off the API behind it ([[KinoDigitalClient]]). */
-  final case class KinoDigital(origin: String) extends OriginSite
+  final case class KinoDigital(origin: String) extends OwnSite
   /** Peckhamplex's own site ([[PeckhamplexClient]]). */
-  final case class Peckhamplex(origin: String) extends OriginSite
+  final case class Peckhamplex(origin: String) extends OwnSite
   /** The Nickel's own site, Clerkenwell ([[NickelLondonClient]]). */
-  final case class NickelLondon(origin: String) extends OriginSite
+  final case class NickelLondon(origin: String) extends OwnSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */

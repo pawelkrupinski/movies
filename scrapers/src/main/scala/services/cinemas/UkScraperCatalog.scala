@@ -74,16 +74,21 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   // scrape with a few listing pages beside it; a Reel Jacro site is read from its what's-on, coming-soon and film pages; an Omniplex venue from its calendar's days.
   private def originScraper(site: UkFeed.OriginSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.Glitterfish(origin) => new GlitterfishGuideClient(http, origin, cinema, () => venueClock.instant, glitterfishFilmPages)
+    case own: UkFeed.OwnSite        => ownSiteScraper(own, cinema)
     case UkFeed.ReelJacro(origin)   => new ReelJacroClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.KinoDigital(origin) => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.Peckhamplex(origin) => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.Imc(origin)         => new ImcCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Omniplex(origin)    => new OmniplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Cinesync(origin)    => new CinesyncClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.ScottCinemas(origin) => new ScottCinemasClient(http, origin, cinema, () => venueClock.instant, scottFilmPages)
     case UkFeed.WtwCinemas(origin)  => new WtwCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Indy(siteId, origin) => new IndyClient(http, siteId, origin, cinema, () => venueClock.instant)
+  }
+
+  // A venue's (or a small platform's) own site, read by a client of its own.
+  private def ownSiteScraper(site: UkFeed.OwnSite, cinema: Cinema): CinemaScraper = site match {
+    case UkFeed.Imc(origin)          => new ImcCinemasClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.Peckhamplex(origin)  => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // UK independents read off their own box office (Savoy Systems, Spektrix, Ticketsolve — and

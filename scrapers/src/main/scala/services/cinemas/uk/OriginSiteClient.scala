@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{CinemaScraper, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -23,6 +23,9 @@ abstract class OriginSiteClient(
 
   /** The venue's films with their showtimes from `today` on. */
   protected def films(today: LocalDate): Seq[CinemaMovie]
+
+  /** A film page of the venue's own site, parsed ([[DetailFetchOutcome.ownSitePage]]): a `ref` off the site has no detail. */
+  protected final def ownSiteDetail(ref: String)(parse: String => FilmDetail): Option[FilmDetail] = DetailFetchOutcome.ownSitePage(http, ref, scrapeHosts)(parse)
 }
 
 /** What every venue read off its own site shares: the origin as the base URL, its host and the pages read from it. */
