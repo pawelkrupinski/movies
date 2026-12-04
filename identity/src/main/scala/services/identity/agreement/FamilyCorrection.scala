@@ -61,7 +61,7 @@ private[agreement] final class FamilyCorrection(records: CorrectionRecords) {
     }
   }
 
-  /** The TMDB film a family's `pick` is: its record's TMDB or IMDb id ([[AgreementEvidence.tmdbFilmOf]]) — a record
+  /** The TMDB film a family's `pick` is: its record's TMDB or IMDb id ([[AgreementEvidence.filmNamed]]) — a record
    *  linking none (Filmweb's) the one film the take's evidence reaches (`reached`) that its facts are. */
   private def pickedFilm(pick: FamilyPick, reached: => Seq[Int], asked: mutable.Set[Question]): Answer[Option[Int]] =
     records.tmdbFilmOf(pick.record.crossIds.get("tmdb").flatMap(_.toIntOption), pick.record.crossIds.get("imdb"), asked) match {

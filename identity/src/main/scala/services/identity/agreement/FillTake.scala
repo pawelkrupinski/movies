@@ -44,12 +44,13 @@ private[agreement] final class FillTake(evidence: AgreementEvidence, rules: serv
   /** The decision of the cluster `id` (its `listings` digesting to `digest`) with the film a fill rule took on its
    *  families' `verdict` — pending while TMDB was not asked about its IMDb id yet or the venue posters are not all hashed,
    *  and not taken when a venue poster names another candidate ([[services.identity.measures.PosterEvidence.veto]]) or
-   *  the venue's synopsis another's description. */
+   *  the venue's synopsis another's description. TMDB's find of its IMDb id read as its take's rounds hold it (`held`,
+   *  [[AgreementEvidence.filmNamed]]). */
   def filledTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-           finding: mutable.Set[Question], distances: AgreementTakes.Distances): Option[ResolverDecision] =
+           held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Option[ResolverDecision] =
     verdict.filled.flatMap { fill =>
       // a find given up on (Failed) names no TMDB film: the fill stands on its IMDb id (fix 4: decided on, never awaited)
-      evidence.tmdbFilmOf(fill.tmdb, fill.imdb, finding).failedAs(None) match {
+      AgreementEvidence.filmNamed(held)(fill.tmdb, fill.imdb, finding).failedAs(None) match {
         case Answer.Unknown => None
         case Answer.Failed  => None // failedAs leaves none
         case Answer.Known(tmdbFilm) => Take.screened(tmdbFilm, distances, film => venueText.synopsisAgainst(id, digest, listings, film))(()) match {

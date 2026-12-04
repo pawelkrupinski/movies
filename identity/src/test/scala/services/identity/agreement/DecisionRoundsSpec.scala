@@ -174,4 +174,40 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     asked shouldBe empty
     distances shouldBe Answer.Known(Seq(Map(1001 -> Some(0), 1002 -> Some(shown.distance(far)))))
   }
+
+  // stage 4b step 10: a take is decided in rounds over its keys -- TMDB's find of the fill's (or the agreed film's) IMDb
+  // id and the record the poster vote names among them -- before, read live through the stage's evidence and its tracked
+  // lookups, outside any round
+  private val find = Question.Find("tt0062982")
+
+  "A take's agreed or filled film" should "read TMDB's find of its IMDb id as a key, then the question memory's say while it is not answered" in {
+    val ((film, finding), read) = rounds[HeldAnswers.Key[?], (Answer[Option[Int]], Set[Question])] {
+      case HeldAnswers.Found("tt0062982") => Answer.Unknown
+      case HeldAnswers.Attempted(`find`)  => true
+    } { held =>
+      val finding = mutable.Set.empty[Question]
+      (AgreementEvidence.filmNamed(held)(None, Some("tt0062982"), finding), finding.toSet)
+    }
+    read shouldBe Seq(HeldAnswers.Found("tt0062982"), HeldAnswers.Attempted(find))
+    (film, finding) shouldBe ((Answer.Failed, Set(find)))   // attempted and not answered: decided on as naming none
+  }
+
+  it should "read nothing where its record names its TMDB id" in {
+    val (film, read) = rounds[HeldAnswers.Key[?], Answer[Option[Int]]](PartialFunction.empty)(
+      AgreementEvidence.filmNamed(_)(Some(1002), Some("tt0062982"), mutable.Set.empty))
+    (film, read) shouldBe ((Answer.Known(Some(1002)), Nil))
+  }
+
+  "A take's poster vote" should "name the film it takes by TMDB's record as a key of its take's rounds" in {
+    val record   = HeldLookups.Record(Dependency.Via.Tmdb, 1001)
+    val lalka    = services.identity.measures.Film("Lalka", None, Nil, Some(2026), None, None, None, None)
+    val decision = services.identity.measures.ResolverDecision(Nil, None, 0.5, services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()
+    val distances: Answer[Seq[Map[Int, Option[Int]]]] = Answer.Known(Seq(Map(1001 -> Some(2), 1002 -> Some(40))))
+    val (voted, read) = rounds[HeldAnswers.Key[?], Option[services.identity.measures.ResolverDecision]] {
+      case `record` => Answer.Known(Some(lalka))
+    }(new PosterVoteTake(hasTmdb = true).voted(decision, distances, _))
+    read shouldBe Seq(record)
+    voted.map(v => (v.film, v.explanation.last)) shouldBe
+      Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
+  }
 }

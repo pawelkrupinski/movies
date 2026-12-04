@@ -139,11 +139,12 @@ listing's searched films (`HeldLookups.knownIn`, which replaced `searchedFilms` 
 candidates, held a round at once (`PosterReading.distances` takes the candidates and a records reader alone);
 `FamilyLookups`' and `HeldLookups`' round holding is one base, `HeldRoundLookups` (each names its keys: `presenceOf`,
 `roundOf`). Measured over the DE mirror (`AgreementSearchFilingCost`, medians of 30 ticks, 2026-12-04, base 6ace3fc7b1 vs head): a quiet tick 22.5 MB at the base, 23.2 / 23.2 MB at the head (two runs); a search filed 20.7 MB at the base, 21.3 / 21.2 MB at the head; the first apply 9792 MB at the base, 9823 / 9788 MB at the head. A steady +0.5 to +0.7 MB (about 3%) a tick, a little past the runs' own noise (0.5 MB) and far inside the budget's 1.5x ceilings; wall time unchanged (31-35 ms). Its cause (2026-12-04): the distances read TMDB's records through a `HeldLookups` made for each round, which noted every record's digest into a receipt no one read; read as held (`PosterReading.distancesOver`, a take notes no receipt of them), a quiet tick is 22.4 / 22.7 MB and a search filed 20.5 / 21.0 MB, the base's again, and `TakePosters`' fan-out 11 -> 9 (its exemption gone). What is left, in order:
-(1) the takes (`AgreementTakes.verdictTake`, `takeOfVerdict`, `FillTake.filledTake`, `BroadcastTake` with
-`uncatalogued`, `VenueText.synopsisAgainst` with `titledFilms`, `PosterVoteTake`'s record, `AgreedTake`'s find), which
-read through the tracked lookups outside any decision's rounds -- what a take changes is a value already (step 9,
-2026-12-04: `AgreementTakes.Took`, its questions, wait and a poster's veto, applied by its caller, `AgreementTakes.applied`,
-as the verdicts' and corrections' are), so each take may now be decided in rounds of its own;
+(1) the takes' remaining reads outside their rounds: `BroadcastTake` with `uncatalogued`, `VenueText.synopsisAgainst`
+with `titledFilms`, and `CatalogueTake` -- what a take changes is a value (step 9, 2026-12-04: `AgreementTakes.Took`, its
+questions, wait and a poster's veto, applied by its caller, `AgreementTakes.applied`), and the whole `verdictTake` is
+decided in rounds over its keys (step 10, 2026-12-04: `TakePosters.takeRounds`): the posters' distances, the agreed and
+filled films' TMDB finds (`HeldAnswers.Found` / `Attempted`, `AgreementEvidence.filmNamed`, the one reader the
+corrections' share) and the poster vote's record (`HeldLookups.Record`);
 `AgreementEvidence.knownNodesOf` and `UnknownNoting` stay until `uncatalogued` (behind `CatalogueBlind`) is a key read by
 `HeldLookups.knownRead`;
 then stage 5 (5a: the stores' keys filed at commit and `TrackedLookups.round`

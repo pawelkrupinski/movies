@@ -8,16 +8,18 @@ import services.identity.vocabulary.{Answer, Question, VoterFamily}
 
 /** The AGREED take of a cluster the model left unmatched ([[AgreementTakes]]): the film its families agree on — unless
  *  its billing names that film as one piece beside another thing ([[pieceOf]]), a venue poster vetoes it, the venue's
- *  synopsis refuses it (`venueText`, [[VenueText.synopsisAgainst]]), or an answer it waits on is not in. Read through
- *  `evidence` ([[AgreementEvidence]]); a film TMDB holds no record of stands on the first of `identities` that names it. */
-private[agreement] final class AgreedTake(evidence: AgreementEvidence, venueText: VenueText, identities: Seq[VoterFamily]) {
+ *  synopsis refuses it (`venueText`, [[VenueText.synopsisAgainst]]), or an answer it waits on is not in. TMDB's find of
+ *  its IMDb id read as its take's rounds hold it ([[AgreementEvidence.filmNamed]]); a film TMDB holds no record of stands on the
+ *  first of `identities` that names it. */
+private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[VoterFamily]) {
   import AgreementTakes.taking
 
   /** What became of the film the families agree on for the cluster `id` (its `listings` digesting to `digest`) on their
-   *  `verdict` ([[taken]]): none to take where they agree on none. What it waits on is noted in `finding`. */
+   *  `verdict` ([[taken]]), over what its take's rounds hold (`held`): none to take where they agree on none. What it
+   *  waits on is noted in `finding`. */
   def agreedTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-         finding: mutable.Set[Question], distances: AgreementTakes.Distances): Take[ResolverDecision] =
-    verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(decision, _, finding, distances,
+         held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Take[ResolverDecision] =
+    verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(decision, _, held, finding, distances,
       film => venueText.synopsisAgainst(id, digest, listings, film)))
 
   /** Does a listing of the cluster bill a stage work ([[services.identity.measures.ListingShape.stagesAWork]])? Then a screen
@@ -39,11 +41,11 @@ private[agreement] final class AgreedTake(evidence: AgreementEvidence, venueText
    *  are not all hashed, and not taken when they VETO it ([[services.identity.measures.PosterEvidence.veto]]): a venue
    *  poster names another candidate; nor when the venue's synopsis names another's description (`synopsis`): REFUSED,
    *  saying why. */
-  private def taken(decision: ResolverDecision, agreed: AgreedFilm, finding: mutable.Set[Question],
+  private def taken(decision: ResolverDecision, agreed: AgreedFilm, held: HeldAnswers, finding: mutable.Set[Question],
                     distances: AgreementTakes.Distances, synopsis: Int => Option[String]): Take[ResolverDecision] = {
     val imdb = agreed.crossId("imdb")
     // read only for a film the families' take may stand on: a find only review sites' agreement waits on is none to ask
-    lazy val tmdb = evidence.tmdbFilmOf(agreed.crossId("tmdb").flatMap(_.toIntOption), imdb, finding)
+    lazy val tmdb = AgreementEvidence.filmNamed(held)(agreed.crossId("tmdb").flatMap(_.toIntOption), imdb, finding)
     val leaning = Option.when(agreed.leaning.nonEmpty)(s", ${agreed.leaning.toSeq.map(_.label).sorted.mkString(", ")} leaning to it").getOrElse("") +
       Option.when(agreed.corroborated.nonEmpty)(s", corroborated by ${agreed.corroborated.toSeq.sorted.mkString(", ")}").getOrElse("")
     val line = s"${agreed.families.toSeq.map(_.label).sorted.mkString(", ")}$leaning agree on ${agreed.record.film.titled}${imdb.fold("")(id => s" $id")}"

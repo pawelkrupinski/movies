@@ -6,7 +6,7 @@ import services.identity.measures.{Listing, PosterEvidence}
 import services.identity.vocabulary.{Answer, Question}
 
 /** The venue posters' reading of the stage's takes, decided in rounds over keys: the posters a listing ALONE leads to ask
- *  ([[postersOf]]) and the distances of a take's posters to a cluster's candidates ([[takeDistances]]). */
+ *  ([[postersOf]]), and a take's rounds with its posters' distances to the cluster's candidates ([[takeRounds]]). */
 private[agreement] final class TakePosters(evidence: AgreementEvidence, candidates: AgreementCandidates) {
 
   /** The posters `listing` ALONE leads the stage to ask while they are not hashed, noted in `asked`: its venue poster,
@@ -24,16 +24,19 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
   /** Where a take reads its keys: the stage's shared ones, and the clusters' candidates ([[CorrectionKeySource.Candidates]]). */
   private lazy val takeKeys = new CorrectionKeySource(evidence, candidates)
 
-  /** The nearest each of the `cluster`'s candidates (and `also`, the film the families agree on) comes to each of its
-   *  venue posters ([[PosterReading.distances]]), decided in rounds over its keys as the apply's answers hold them
-   *  ([[PosterReading.distancesOver]]): the posters, the cluster's candidates and TMDB's records of them. */
-  def takeDistances(cluster: AgreementEvidence.Cluster, showing: Seq[Listing], also: Option[Int],
-                    asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val (distances, asking) = HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
-      PosterReading.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
+  /** What `decide` comes to for a take of `cluster`, decided in rounds over its keys as the apply's answers hold them
+   *  ([[HeldAnswers.rounds]]): given what it holds and the nearest each of the cluster's candidates (and the film given,
+   *  `also`) comes to each of its venue posters (those `showing` show), over the same keys -- the posters, the cluster's
+   *  candidates and TMDB's records of them ([[PosterReading.distancesOver]]) -- the posters they ask noted in the set
+   *  given. A function of what it reads: each key read once, however many rounds the take takes. */
+  def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
+      decide: (HeldAnswers, (Option[Int], mutable.Set[Question]) => Answer[Seq[Map[Int, Option[Int]]]]) => R): R =
+    HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
+      decide(held, (also, asked) => {
+        val (distances, asking) = PosterReading.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
+        asked ++= asking
+        distances
+      })
     }._1
-    asked ++= asking
-    distances
-  }
 }
 

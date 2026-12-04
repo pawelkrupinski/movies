@@ -70,11 +70,12 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  its families' over it alone, then its posters ([[TakePosters.postersOf]]). */
   private[agreement] def questionsOf(listing: Listing): Set[Question] = evidence.questionsOf(listing, posters.postersOf)
 
-  /** The venue posters' reading in rounds over keys: a listing's alone ([[TakePosters.postersOf]]), a take's distances ([[TakePosters.takeDistances]]). */
+  /** The venue posters' reading in rounds over keys: a listing's alone ([[TakePosters.postersOf]]), a take's rounds ([[TakePosters.takeRounds]]). */
   private lazy val posters = new TakePosters(evidence, this)
-  /** [[TakePosters.takeDistances]]. */
-  private[agreement] def takeDistances(cluster: AgreementEvidence.Cluster, showing: Seq[Listing], also: Option[Int],
-                                       asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = posters.takeDistances(cluster, showing, also, asked)
+  /** [[TakePosters.takeRounds]]. */
+  private[agreement] def takeRounds[R](cluster: AgreementEvidence.Cluster, showing: Seq[Listing])(
+      decide: (HeldAnswers, (Option[Int], mutable.Set[Question]) => Answer[Seq[Map[Int, Option[Int]]]]) => R): R =
+    posters.takeRounds(cluster, showing)(decide)
 
   /** The TMDB films the listings' own evidence reaches, none denied and no fallback id — None while a search they ask
    *  has no answer. */

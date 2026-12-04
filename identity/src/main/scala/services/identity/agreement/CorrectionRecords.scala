@@ -52,11 +52,9 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
   /** Has `question` been attempted: the question memory's say ([[HeldAnswers.Attempted]]). */
   def attempted(question: Question): Boolean = held(HeldAnswers.Attempted(question))
 
-  /** The TMDB film a family's record names: its TMDB id, else the film TMDB finds by its IMDb id
-   *  ([[HeldAnswers.Found]]) -- `Unknown` while that find is not answered yet, the IMDb id then noted in `finding`;
-   *  `Failed` once it was attempted and not answered ([[Agreement.tmdbFound]]). */
+  /** The TMDB film a family's record names, as the correction's rounds hold it ([[AgreementEvidence.filmNamed]]). */
   def tmdbFilmOf(tmdbId: Option[Int], imdb: Option[String], finding: mutable.Set[Question]): Answer[Option[Int]] =
-    AgreementEvidence.filmNamed(tmdbId, imdb, finding, attempted)(found => held(HeldAnswers.Found(found)))
+    AgreementEvidence.filmNamed(held)(tmdbId, imdb, finding)
 
   /** TMDB's record of `id` ([[record]]) — one not answered yet met [[blind]]. */
   def named(id: Int): Option[Film] = {
