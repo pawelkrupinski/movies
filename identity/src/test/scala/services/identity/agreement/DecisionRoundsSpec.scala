@@ -146,4 +146,32 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val waiting = StoredCorrection(None, None, waiting = true)
     outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))))
   }
+
+  // stage 4b: a take's venue poster distances read the cluster's candidates and their TMDB records as keys of the posters'
+  // rounds -- before, through the tracked lookups inside those rounds, each record read on first use
+  "A take's venue poster distances" should "read the cluster's candidates and their records as keys, the records in one round" in {
+    val url        = "https://kino.example/lalka.jpg"
+    val shown      = services.identity.vocabulary.PosterHash(0x5a5a5a5a5a5aL)
+    val far        = services.identity.vocabulary.PosterHash(-1L)
+    val listing    = services.identity.FilmTable.listing(models.KinoMuza, "Lalka").copy(poster = Some(url))
+    val cluster    = AgreementEvidence.Cluster("7", Seq(listing), 42L)
+    val venue      = services.identity.vocabulary.PosterQuestion.Venue(url)
+    def film(id: Int) = services.identity.vocabulary.PosterQuestion.Film(id)
+    def posterKeys(question: services.identity.vocabulary.PosterQuestion, answer: PosterKeys.PosterKey[?]) =
+      Seq(answer, PosterKeys.Fresh(question), HeldAnswers.Attempted(Question.Poster(question)))
+    val records    = Seq(1001, 1002).map(HeldLookups.Record(Dependency.Via.Tmdb, _))
+    val ((distances, asked), read) = rounds[HeldAnswers.Key[?], (Answer[Seq[Map[Int, Option[Int]]]], Set[Question])] {
+      case PosterKeys.Venue(`url`)                    => Answer.Known(Some(shown))
+      case PosterKeys.Film(1001)                      => Answer.Known(Seq(shown))
+      case PosterKeys.Film(1002)                      => Answer.Known(Seq(far))
+      case PosterKeys.Fresh(_)                        => true
+      case HeldAnswers.Attempted(_)                   => false
+      case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(1001, 1002), None, Map.empty)
+      case HeldLookups.Record(Dependency.Via.Tmdb, _) => Answer.Known(None)
+    }(held => AgreementCandidates.distancesOver(held, hasTmdb = true, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
+    read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
+      posterKeys(film(1001), PosterKeys.Film(1001)) ++ posterKeys(film(1002), PosterKeys.Film(1002))
+    asked shouldBe empty
+    distances shouldBe Answer.Known(Seq(Map(1001 -> Some(0), 1002 -> Some(shown.distance(far)))))
+  }
 }

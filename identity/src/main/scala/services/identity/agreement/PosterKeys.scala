@@ -5,7 +5,7 @@ import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQu
 /** The posters' hashes as a decision reads them in rounds ([[HeldAnswers]]): each a key of the apply's answers
  *  ([[AgreementSnapshot.posters]]), beside the question memory's say on each (the
  *  settle rule, [[HeldAnswers.Attempted]]), read through a [[PosterReading]]. What a model take's correction's posters read ([[PosterCorrection]]), and a
- *  take's distances ([[AgreementCandidates.lookedPosterDistances]]), as [[PosterReading.distances]] reads them. */
+ *  take's distances ([[AgreementCandidates.takeDistances]]), as [[PosterReading.distances]] reads them. */
 object PosterKeys {
   /** One poster answer ([[PosterAnswers]]). */
   sealed trait PosterKey[A] extends HeldAnswers.SnapshotKey[A] {

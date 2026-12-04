@@ -31,14 +31,14 @@ final class PosterReading(val held: HeldAnswers) {
     settled(Question.Poster(question), answer).failedAs(absent)
   }
 
-  /** The nearest each of the cluster's candidates (named by `candidates`) and `also`, the film the families agree on,
-   *  comes to each of its venue posters -- none where no listing shows one, or there is no TMDB (`hasTmdb`); `Unknown`,
-   *  each poster not hashed yet noted in `asked`, while one is not. Read over the posters held, each round of them held
-   *  at once ([[hold]]). A candidate numbering another edition than a listing showing a poster is
-   *  not compared ([[PosterEvidence.editionsApart]]), its record read by `recordOf`. */
-  def distances(hasTmdb: Boolean, recordOf: Int => Option[services.identity.measures.Film])(
-      id: String, digest: Long, listings: Seq[Listing], showing: Seq[Listing], also: Option[Int], asked: mutable.Set[Question],
-      candidates: (String, Long, Seq[Listing]) => Seq[Int]): Answer[Seq[Map[Int, Option[Int]]]] = {
+  /** The nearest each of the cluster's candidates (`candidates`, read only where a venue poster is shown) and `also`, the
+   *  film the families agree on, comes to each of its venue posters (those `showing` show) -- none where no listing shows
+   *  one, or there is no TMDB (`hasTmdb`); `Unknown`, each poster not hashed yet noted in `asked`, while one is not. Read
+   *  over the posters held, each round of them held at once ([[hold]]). A candidate numbering another edition than a
+   *  listing showing a poster is not compared ([[PosterEvidence.editionsApart]]), its record read by `records`, given the
+   *  candidates first: what reads them holds them a round at once. */
+  def distances(hasTmdb: Boolean, records: Seq[Int] => Int => Option[services.identity.measures.Film])(
+      showing: Seq[Listing], also: Option[Int], asked: mutable.Set[Question], candidates: => Seq[Int]): Answer[Seq[Map[Int, Option[Int]]]] = {
     val urls = PosterEvidence.urlsShown(showing)
     if (urls.isEmpty || !hasTmdb) Answer.Known(Nil)
     else {
@@ -48,20 +48,20 @@ final class PosterReading(val held: HeldAnswers) {
       else {
         val shown: Seq[PosterHash] = venue.flatMap(_._2.answered.flatten)
         if (shown.isEmpty) Answer.Known(Nil)
-        else filmDistances(id, digest, listings, showing, also, shown, asked, candidates, recordOf)
+        else filmDistances(showing, also, shown, asked, candidates, records)
       }
     }
   }
 
-  /** The nearest each candidate of the cluster `id` (at `digest`) and `also` come to each venue poster `shown`
-   *  -- a candidate numbering another edition than a listing showing a poster left out; `Unknown`, each poster not hashed
-   *  yet noted in `asked`, while one is not. */
-  private def filmDistances(id: String, digest: Long, listings: Seq[Listing], shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash],
-                            asked: mutable.Set[Question], candidates: (String, Long, Seq[Listing]) => Seq[Int],
-                            recordOf: Int => Option[services.identity.measures.Film]): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val showing = shows.filter(_.poster.isDefined)
+  /** The nearest each of `candidates` and `also` come to each venue poster `shown` -- a candidate numbering another
+   *  edition than a listing showing a poster left out; `Unknown`, each poster not hashed yet noted in `asked`, while one
+   *  is not. */
+  private def filmDistances(shows: Seq[Listing], also: Option[Int], shown: Seq[PosterHash], asked: mutable.Set[Question],
+                            candidates: Seq[Int], records: Seq[Int] => Int => Option[services.identity.measures.Film]): Answer[Seq[Map[Int, Option[Int]]]] = {
+    val showing  = shows.filter(_.poster.isDefined)
+    val recordOf = records(candidates)
     def apart(film: Int) = recordOf(film).exists(record => showing.exists(PosterEvidence.editionsApart(_, record)))
-    val films  = (candidates(id, digest, listings).filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
+    val films  = (candidates.filterNot(apart) ++ also.filterNot(FallbackIds.isFallback)).distinct
     hold(films.map(PosterQuestion.Film(_)))
     val filmHashes = films.map(film => film -> read(PosterQuestion.Film(film), this.film(film), Nil, asked))
     if (filmHashes.exists(_._2 == Answer.Unknown)) Answer.Unknown

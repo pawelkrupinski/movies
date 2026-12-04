@@ -95,11 +95,11 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]]): its families' verdicts
    *  over it alone, then the posters `posters` reads (its venue poster, the films its searches find) -- one unit of work,
    *  read through a snapshot of its own, never the apply's under way. */
-  def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], AgreementSnapshot, Option[IdentityLookups]) => Unit): Set[Question] = {
+  def questionsOf(listing: Listing, posters: (Listing, mutable.Set[Question], AgreementSnapshot) => Unit): Set[Question] = {
     val gaps    = mutable.Set.empty[Question]
     val alone   = snapshot()
     verdictsOf(Seq(listing), gaps, mutable.Map.empty, alone)
-    posters(listing, gaps, alone, lookedIn(alone))
+    posters(listing, gaps, alone)
     gaps.toSet
   }
 
