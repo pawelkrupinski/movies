@@ -233,7 +233,8 @@ AND simple code is how we get there. Decisions stay pure functions with effects 
 simple to reason about as possible, measured by what a reader must hold (concepts, places to look, hops of indirection,
 hidden state, orderings), not by line count. Never revert a pure function and never add mixed decide-and-IO logic, unless
 that saves a lot of complexity -- then the commit says what it saves: an exception to justify, never a default trade. When
-the two seem to conflict, find the shape that gives both. A change adding layers, passes, indirection or concepts a reader
+the two seem to conflict, find the shape that gives both; when none exists, simplicity wins over purity (the owner, 2026-12-04:
+"simple is more important than pure"). A change adding layers, passes, indirection or concepts a reader
 must hold is redesigned. A report says what a reader no longer has to hold.
 
 **Batch reads; parallelise only when measured faster** (the owner, 2026-12-04: "parallel fetch only if it's faster -- measure in
@@ -641,7 +642,7 @@ shards); the rest of the landing check and every measurement run on ci-runner.
 section 7): (R1) **no temporary wrong resolves** -- missing data never produces a take the full data would not: on a gap
 the listing keeps its previous take or stays undecided until the data is there, and a change touching gaps proves it with
 a test. (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,
-allocation or a layer over the old one is redesigned to a simpler shape, never by dropping purity without that justification.
+allocation or a layer over the old one is redesigned to a simpler shape; where the two conflict, simple wins, and a dropped purity carries that justification in the commit.
 
 **Writing a workflow (WorkflowPlanSpec):** inputs, refs, run ids and skip decisions are evaluated in ONE plan job (a
 root: `preflight`/`plan`) and every other job reads `needs.<plan>.outputs.<name>`. A step with its own `timeout-minutes` starts `. scripts/ci/bounded-step.sh`
