@@ -154,10 +154,14 @@ object TakeFlips {
     def line: String  = s"${key.venue} | ${key.rawTitle}: ${takes.map(_.line).mkString(" -> ")}"
   }
 
+  /** `films` with each film that repeats the one before it dropped. */
+  def withoutRepeats(films: Seq[String]): Vector[String] =
+    films.foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
+
   object Unsteady {
     /** The films served one after another, a repeat of the one before dropped. */
     def films(takes: Vector[Taken]): Vector[String] =
-      takes.map(_.served.film).foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
+      withoutRepeats(takes.map(_.served.film))
   }
 
   /** A listing whose take flip-flopped: every take it was served, the first included. */
@@ -171,10 +175,9 @@ object TakeFlips {
     def reasons(takes: Vector[Taken]): Seq[String] = {
       // a take an answer was pending for -- a film or none -- is provisional, no take; a none with nothing pending is a take
       // given up, kept in the sequence
-      val sequence  = takes.map(_.served).filterNot(_.pending).map(_.film)
-        .foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
+      val sequence  = withoutRepeats(takes.map(_.served).filterNot(_.pending).map(_.film))
       val back      = sequence.indices.exists(i => sequence(i) != NoFilm && sequence.indexOf(sequence(i)) < i)
-      val films     = sequence.filter(_ != NoFilm).foldLeft(Vector.empty[String])((seen, film) => if (seen.lastOption.contains(film)) seen else seen :+ film)
+      val films     = withoutRepeats(sequence.filter(_ != NoFilm))
       // a step served Pending is skipped (a provisional take is no take): neither a take left nor a change with inputs
       // unchanged; nor is a step that only decided the film it served provisionally, nor one ending a wait with no film
       // (R1: a cluster waits undecided, [[agreement.StandingTakes]])

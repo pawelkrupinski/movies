@@ -43,12 +43,9 @@ object PopulationMonotonicity {
 
   /** Does a take sequence go back to a value it left? Pending steps (`None`) are skipped; repeats collapse. */
   def returns(takes: Seq[Option[String]]): Boolean = {
-    val decided = collapsed(takes.flatten)
+    val decided = TakeFlips.withoutRepeats(takes.flatten)
     decided.indices.exists(i => decided.indexOf(decided(i)) < i)
   }
-
-  private def collapsed(takes: Seq[String]): Vector[String] =
-    takes.foldLeft(Vector.empty[String])((seen, take) => if (seen.lastOption.contains(take)) seen else seen :+ take)
 
   /** A listing whose take went back to a value it left along arrival chain `chain`: (prefix size, take) at each step. */
   final case class Flip(key: ListingKey, chain: Int, takes: Seq[(Int, Option[String])]) {
@@ -58,7 +55,7 @@ object PopulationMonotonicity {
       .map { case (n, take) => s"$take@$n" }.mkString(" -> ")
     /** Its shape: between two films, or a film dropped to none and given back, or none taken a film and dropped again. */
     def shape: String = {
-      val decided = collapsed(takes.flatMap(_._2))
+      val decided = TakeFlips.withoutRepeats(takes.flatMap(_._2))
       val back    = decided.indices.find(i => decided.indexOf(decided(i)) < i).map(decided).getOrElse("")
       if (back == TakeFlips.NoFilm) "none-film-none"
       else if (decided.contains(TakeFlips.NoFilm)) "film-none-film"

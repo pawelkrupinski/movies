@@ -53,10 +53,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
     // the stage serves it; typed as what it is. A film taken while its correction still waits is Pending too: the
     // correction may move it (the property "refine each take as answers are only filed": Lalka 1001 -> 1002)
     val stage = if (decision.members.isEmpty) Set.empty[Question] else stageWaits(keyOf(decision), decision, evidence.snapshot())
-    decision.outcome match {
-      case taken: services.identity.measures.TakeOutcome.Taken => if (stage.isEmpty) taken else services.identity.measures.TakeOutcome.Pending(stage)
-      case model                                  => if (stage.isEmpty) model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
-    }
+    StageWaits.typed(decision, stage)
   }
 
   /** Every question the stage holds `decision`'s take of cluster `id` pending on ([[outcomeOf]]): a previous take's standing
@@ -71,11 +68,15 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
    *  serves while a take waits ([[StandingTakes.served]], over the apply's answers) and for what it types Pending
    *  ([[outcomeOf]]): a take the stage serves as settled is never one it types Pending. A verdict stored and trusted at
    *  boot waits on the questions its receipt asked unanswered, so a restart serves it as it served it before (R1). */
-  def waitsOf(id: String, decision: ResolverDecision, now: AgreementSnapshot): Set[Question] =
+  private def waitsOf(id: String, decision: ResolverDecision, now: AgreementSnapshot): Set[Question] =
     unsettled(waiting.get(id).fold(Set.empty[Question])(_.gaps) ++ correctionWaits.get(AgreementStage.correctionId(id)).fold(Set.empty[Question])(_.gaps) ++
       takeWaits.get(id).filter(w => Option(digested.get(decision)).forall(_.digest == w.listings)).fold(Set.empty[Question])(_.gaps),
       evidence.tried(_, now)) ++
       correctionRereads(id, now) ++ settledUnanswered(id, decision)
+
+  /** [[waitsOf]] over the answers the apply under way reads: what the stage serves a cluster as while it applies
+   *  ([[StandingTakes.served]]). */
+  def waitsDuringApply(id: String, decision: ResolverDecision): Set[Question] = waitsOf(id, decision, evidence.answers)
 
   /** `gaps` without the questions SETTLED -- tried and given up on ([[givenUp]]: answered, a durable non-answer, or failed
    *  its kind's tries in a row, `QuestionPolicies.giveUpFailures`), each `tried` as the reader's answers hold it. Every
@@ -126,6 +127,14 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
 }
 
 object StageWaits {
+  /** `decision`'s outcome with the questions the stage holds it pending on: as it stands when none, else Pending on them
+   *  (a model's own awaited ones beside, for a take the model did not make). Pure: [[StageWaits.outcomeOf]] reads, this decides. */
+  private def typed(decision: ResolverDecision, stage: Set[Question]): services.identity.measures.TakeOutcome =
+    decision.outcome match {
+      case taken: services.identity.measures.TakeOutcome.Taken => if (stage.isEmpty) taken else services.identity.measures.TakeOutcome.Pending(stage)
+      case model                                  => if (stage.isEmpty) model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
+    }
+
   /** A cluster (or a take's correction) waiting on answers: its listings' digest and the questions it waits on — none where
    *  only its fill's TMDB answers were missing (`blindAt`), resolved again once something is filed, and until then read as
    *  the verdict that resolve gave (`read`). */

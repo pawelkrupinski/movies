@@ -232,7 +232,7 @@ final class AgreementStage private[agreement] (
   private def servedAll(resolution: Resolution, took: Seq[ResolverDecision], pass: AgreementPass): Seq[ResolverDecision] = {
     clusterKeys.publish(pass.keys)
     pipeline.forgetGone(resolution, pass)
-    standingTakes.served(resolution, took, pass, waits.waitsOf(_, _, pipeline.evidence.answers))
+    standingTakes.served(resolution, took, pass, waits.waitsDuringApply)
   }
 
   /** The apply ends: what it read of TMDB published, what it met unanswered handed to the queue, whether its budget left
