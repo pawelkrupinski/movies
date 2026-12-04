@@ -1,11 +1,14 @@
 package services.readmodel
 
-import tools.SpecTimeouts
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
+import tools.{DedicatedThreads, SpecTimeouts}
 
 import models.{City, CityScreening, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.concurrent.Await
 import scala.concurrent.duration.{Duration, DurationInt, FiniteDuration}
 
 /**
@@ -185,10 +188,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // movie a stream had just applied, as absent from its older read.
   "reload" should "keep what a stream applied during it when another reload ran meanwhile" in {
     final class ActingOnFirstRead extends InMemoryReadModelRepository {
-      @volatile var duringFirstReload: Option[() => Unit] = None
+      val duringFirstReload = new AtomicReference[Option[() => Unit]](None)
       override def findAllMovies(): Seq[ResolvedMovie] = {
         val snapshot = super.findAllMovies()
-        duringFirstReload.foreach { act => duringFirstReload = None; act() }
+        duringFirstReload.get.foreach { act => duringFirstReload.set(None); act() }
         snapshot
       }
     }
@@ -197,13 +200,14 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.start()
     val second = new java.util.concurrent.atomic.AtomicReference[Thread]()
-    repository.duringFirstReload = Some { () =>
-      val other = new Thread(() => { rm.reload(); () })
+    repository.duringFirstReload.set(Some { () =>
+      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
+      val other = Thread.ofPlatform().unstarted(() => { rm.reload(); () })
       second.set(other)
       other.start()
       other.join(_root_.tools.SpecTimeouts.quiet(1.second).toMillis)   // runs to its end unless reloads take turns
       repository.upsertMovie(movie("late|2026"))    // a stream applies it after this reload's read
-    }
+    })
 
     rm.reload()
     second.get.join(_root_.tools.SpecTimeouts.Io.toMillis)
@@ -359,14 +363,14 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   it should "reopen on the first tick after Mongo recovers, however long the backoff grew before the checkpoint failed" in {
     val checkpointsTried = new java.util.concurrent.atomic.AtomicInteger(0)
     class FlappingRepository extends UnreadableReadModelRepository {
-      @volatile var dying = false
+      val dying = new AtomicBoolean(false)
       override def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] = {
         checkpointsTried.incrementAndGet()
         super.streamCheckpoint()
       }
       override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
         val opened = super.watchMovies(onUpsert, onDelete, from)
-        if (dying) failMovieStream()   // a flapping Mongo: the stream dies as soon as it opens
+        if (dying.get) failMovieStream()   // a flapping Mongo: the stream dies as soon as it opens
         opened
       }
     }
@@ -374,7 +378,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.healReads()
     val rm = started(repository)
 
-    repository.dying = true
+    repository.dying.set(true)
     repository.failMovieStream()
     (1 to 10).foreach(_ => rm.coldRetryTick())   // reopened on ticks 1, 3 and 7: the next waits 7 more
     repository.failingCheckpoint.set(true)           // Mongo down altogether: not even a `hello` answers
@@ -382,7 +386,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     (1 to 10).foreach(_ => rm.coldRetryTick())   // the backoff runs out into the outage
     checkpointsTried.get() should be >= 1
 
-    repository.dying = false
+    repository.dying.set(false)
     repository.healReads()
     rm.coldRetryTick()
 
@@ -629,11 +633,11 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // new row screens must still name that row's city, or its next metadata change leaves that
   // city's validator — and its cached page — where it was.
   it should "keep what the change streams apply while its scan runs" in {
-    @volatile var during: () => Unit = () => ()
+    val during = new AtomicReference[() => Unit](() => ())
     val repository = new InMemoryReadModelRepository {
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome = {
         val read = super.findAllScreenings()
-        val now = during; during = () => (); now()
+        val now = during.get; during.set(() => ()); now()
         read.foreach(f); tools.ScanOutcome.complete
       }
     }
@@ -641,7 +645,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
     repository.upsertScreening(screening("s2", "belle|2021", "wroclaw"))
     val rm = started(repository)
-    during = () => { repository.upsertScreening(screening("new", "belle|2021", "krakow")); repository.deleteScreening("s2") }
+    during.set(() => { repository.upsertScreening(screening("new", "belle|2021", "krakow")); repository.deleteScreening("s2") })
 
     rm.reload()
 
@@ -655,14 +659,14 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // An incomplete keyset scan hands back only the pages it reached. Evicting against that
   // would drop every row past the failure from a model that was serving them correctly.
   it should "keep the rows it holds when the screenings read comes back incomplete" in {
-    @volatile var screeningsFail = false
+    val screeningsFail = new AtomicBoolean(false)
     // Both read shapes fail the way `MongoReadModelRepository`'s do: the buffered one empty,
     // the streamed one partway through and reporting it.
     val repository = new InMemoryReadModelRepository {
       override def findAllScreenings(): Seq[CityScreening] =
-        if (screeningsFail) Seq.empty else super.findAllScreenings()
+        if (screeningsFail.get) Seq.empty else super.findAllScreenings()
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (!screeningsFail) super.foreachScreening(f)
+        if (!screeningsFail.get) super.foreachScreening(f)
         else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
     }
     repository.upsertMovie(movie("belle|2021"))
@@ -671,17 +675,17 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
 
-    screeningsFail = true
+    screeningsFail.set(true)
     rm.reload()
 
     rm.allScreenings().map(_._id) should contain theSameElementsAs Seq("s1", "s2")
   }
 
   "backstopTick" should "complete its tick only when its reload read the corpus whole" in {
-    @volatile var screeningsFail = false
+    val screeningsFail = new AtomicBoolean(false)
     val repository = new InMemoryReadModelRepository {
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (!screeningsFail) super.foreachScreening(f)
+        if (!screeningsFail.get) super.foreachScreening(f)
         else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
     }
     repository.upsertMovie(movie("belle|2021"))
@@ -691,10 +695,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     // No stream was opened, so every backstop reloads.
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("read-model-backstop", scala.concurrent.duration.FiniteDuration(30, "minutes"), play.api.Logger(getClass), ticks)(
       rm.backstopTick())
-    screeningsFail = true
+    screeningsFail.set(true)
     tick()
     ticks.completedRuns shouldBe empty   // an incomplete read: logged, and not a completed run
-    screeningsFail = false
+    screeningsFail.set(false)
     tick()
     ticks.completedRuns should have size 1
   }
@@ -749,10 +753,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // and `movies` is not empty, so a cold retry gated on "no films" never looked again — the
   // site stayed showtime-less until the 30-minute backstop. Cold is "no complete read yet".
   it should "re-read when the boot read the films but not the screenings" in {
-    @volatile var screeningsFail = true
+    val screeningsFail = new AtomicBoolean(true)
     val repository = new InMemoryReadModelRepository {
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
-        if (screeningsFail) tools.ScanOutcome.of(whole = false, "screenings fail on purpose") else super.foreachScreening(f)
+        if (screeningsFail.get) tools.ScanOutcome.of(whole = false, "screenings fail on purpose") else super.foreachScreening(f)
     }
     repository.upsertMovie(movie("belle|2021"))
     repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
@@ -761,7 +765,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.allMovies().map(_._id) shouldBe Seq("belle|2021")
     rm.hydrated shouldBe false
 
-    screeningsFail = false
+    screeningsFail.set(false)
     rm.coldRetryTick()
 
     rm.screeningsForCity("wroclaw").map(_._id) shouldBe Seq("s1")
@@ -909,24 +913,22 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(titled("belle|2021", "Belle", Some(2021)))
     val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = clock)
     rm.start()
-    @volatile var racing = true
+    val racing = new AtomicBoolean(true)
     val backwards = new java.util.concurrent.atomic.AtomicReference[Option[(java.time.Instant, java.time.Instant)]](None)
-    val requests = new Thread(() => {
+    val requests = DedicatedThreads.future {
       var seen = rm.lastModifiedFor("warszawa")
-      while (racing && backwards.get.isEmpty) {
+      while (racing.get && backwards.get.isEmpty) {
         val now = rm.lastModifiedFor("warszawa")
         if (now.isBefore(seen)) backwards.set(Some(seen -> now)) else seen = now
       }
-    })
-    requests.setDaemon(true)
-    requests.start()
+    }
     val deadline = System.nanoTime() + 2_000_000_000L
     var n = 0
     try while (System.nanoTime() < deadline && backwards.get.isEmpty) {
       repository.upsertScreening(screening(s"s-waw-$n", "belle|2021", "warszawa"))
       rm.reload()
       n += 1
-    } finally { racing = false; requests.join(SpecTimeouts.Io.toMillis); rm.stop() }
+    } finally { racing.set(false); Await.ready(requests, SpecTimeouts.Io); rm.stop() }
     backwards.get shouldBe None
   }
 
@@ -1100,7 +1102,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   //
   // The two change streams deliver on DIFFERENT threads, and the backstop
   // scheduler and /rehydrate touch the model too. A stamp advanced with
-  // `x = advance(x)` is a read-modify-write, and @volatile buys visibility, not
+  // `x = advance(x)` is a read-modify-write, and a plain field buys visibility at best, not
   // atomicity — so an interleaving can lose an update and move the stamp
   // BACKWARDS. That is not cosmetic: once it regresses, a later advance can
   // re-issue a value some client already holds, which is a 304 for changed
@@ -1120,18 +1122,17 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
     // A sampler is the cleanest detector: it only ever reads, so any decrease it
     // sees is the model's own doing.
-    val sampler = new Thread(() => {
+    val sampler = DedicatedThreads.future {
       var previous = rm.lastModified
       while (!stop.get()) {
         val now = rm.lastModified
         if (now.isBefore(previous)) regressions.incrementAndGet()
         previous = now
       }
-    })
-    sampler.start()
+    }
 
     val workers = (1 to threads).map { t =>
-      val th = new Thread(() => {
+      DedicatedThreads.future {
         var i = 0
         while (i < perThread) {
           // Alternate the two streams and mix floor-bumping with city-scoped
@@ -1142,11 +1143,10 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
             repository.upsertScreening(screening(s"s-$t-$i", "belle|2021", "warszawa"))
           i += 1
         }
-      })
-      th.start(); th
+      }
     }
-    workers.foreach(_.join())
-    stop.set(true); sampler.join()
+    workers.foreach(Await.result(_, SpecTimeouts.Io))
+    stop.set(true); Await.result(sampler, SpecTimeouts.Io)
 
     regressions.get() shouldBe 0
     rm.stop()

@@ -9,7 +9,7 @@ import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.auth.{MongoAuthExchangeCodeStore, PendingExchangeCode}
-import tools.{Eventually, IsolatedMongoDatabase, MongoTtlSpecClock}
+import tools.{DedicatedThreads, Eventually, IsolatedMongoDatabase, MongoTtlSpecClock}
 
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Promise}
@@ -73,12 +73,12 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
     // pool busy, a queued release never lets go, and the redeem then outlasts its
     // own 60s budget waiting on a transaction nobody is left to abort.
     val release = Promise[Boolean]()
-    new Thread(() => { release.complete(Try {
+    DedicatedThreads.execute(() => { release.complete(Try {
       val outwaitedBudget = Eventually.poll()(
         redeemWaitingMicros(slow.code).exists(_ > MongoAuthExchangeCodeStore.Timeout.toMicros))
       Await.result(ToSingleObservableUnit(session.abortTransaction()).toFuture(), SpecTimeouts.Io)
       outwaitedBudget
-    }); ()}, "auth-code-release").start()
+    }); ()})
     try store.remove(slow.code).value shouldBe slow
     finally session.close()
     withClue("the redeem was never seen waiting on the held document past the budget: ") {

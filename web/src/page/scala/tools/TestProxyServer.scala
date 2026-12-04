@@ -23,18 +23,14 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
 
   val port: Int = serverSocket.getLocalPort
 
-  private val acceptThread = new Thread(() => {
+  DedicatedThreads.execute(() => {
     while (running.get()) {
       try {
         val client = serverSocket.accept()
-        val t = new Thread(() => handle(client))
-        t.setDaemon(true)
-        t.start()
+        DedicatedThreads.execute(() => handle(client))
       } catch { case NonFatal(_) => () } // includes the accept() that throws on close()
     }
-  }, "test-proxy-accept")
-  acceptThread.setDaemon(true)
-  acceptThread.start()
+  })
 
   private def handle(client: Socket): Unit = {
     try {

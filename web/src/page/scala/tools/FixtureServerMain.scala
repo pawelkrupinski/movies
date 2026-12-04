@@ -285,12 +285,13 @@ object FixtureServerMain {
     // server cleanly so the embedded `HttpServer` doesn't keep the
     // process alive after Ctrl-C / CI kill.
     val shutdown = new CountDownLatch(1)
-    Runtime.getRuntime.addShutdownHook(new Thread(() => {
+    // A JVM shutdown hook is a Thread by the JDK's contract.
+    Runtime.getRuntime.addShutdownHook(Thread.ofPlatform().name("fixture-server-shutdown").unstarted(() => {
       System.err.println("[FixtureServerMain] shutting down")
       try server.close() catch { case NonFatal(_) => () }
       try Files.deleteIfExists(portFile) catch { case NonFatal(_) => () }
       shutdown.countDown()
-    }, "fixture-server-shutdown"))
+    }))
 
     shutdown.await()
   }

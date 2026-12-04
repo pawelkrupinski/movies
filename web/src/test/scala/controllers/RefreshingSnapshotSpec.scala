@@ -1,5 +1,7 @@
 package controllers
 
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import tools.SpecTimeouts
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,11 +25,11 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
   /** A read the spec can hold open, counting how often it ran and answering 1, 2, 3… */
   private final class GatedRead {
     val reads = new AtomicInteger(0)
-    @volatile var gate: CountDownLatch = new CountDownLatch(0)
-    @volatile var failNext = false
+    val gate = new AtomicReference[CountDownLatch](new CountDownLatch(0))
+    val failNext = new AtomicBoolean(false)
     def apply(): Int = {
-      gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-      if (failNext) { failNext = false; throw new IllegalStateException("mirror went away") }
+      gate.get.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+      if (failNext.get) { failNext.set(false); throw new IllegalStateException("mirror went away") }
       reads.incrementAndGet()
     }
   }
@@ -36,7 +38,7 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
   /** What `get` answers while `read` is still held: at once, never after the read ([[tools.Answered]]). */
   private def answeredWhileHeld[A](read: GatedRead)(get: => A): A = {
     val got = tools.Answered.at("a get while the read hangs")(get)
-    read.gate.getCount shouldBe 1
+    read.gate.get.getCount shouldBe 1
     got
   }
 
@@ -71,11 +73,11 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val snapshot = snapshotOf(read, clock)
     snapshot.get()
     clock.advanceSeconds(16)
-    read.gate = new CountDownLatch(1)   // the re-read hangs until released
+    read.gate.set(new CountDownLatch(1))   // the re-read hangs until released
 
     answeredWhileHeld(read)(snapshot.get()).value shouldBe 1
 
-    read.gate.countDown()
+    read.gate.get.countDown()
     eventually(snapshot.get().value == 2)
   }
 
@@ -85,9 +87,9 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val snapshot = snapshotOf(read, clock)
     snapshot.get()
     clock.advanceSeconds(16)
-    read.gate = new CountDownLatch(1)
+    read.gate.set(new CountDownLatch(1))
     (1 to 20).foreach(_ => snapshot.get())
-    read.gate.countDown()
+    read.gate.get.countDown()
     eventually(snapshot.get().value == 2)
     read.reads.get() shouldBe 2
   }
@@ -98,17 +100,17 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val snapshot = snapshotOf(read, clock)
     snapshot.get()
     clock.advanceSeconds(16)
-    read.failNext = true
+    read.failNext.set(true)
     snapshot.get().value shouldBe 1
     // The failed re-read has finished: the next stale get may try again, and still shows 1 until it lands.
-    eventually(!read.failNext)
+    eventually(!read.failNext.get)
     snapshot.get().value shouldBe 1
     eventually(snapshot.get().value == 2)
   }
 
   it should "throw when the FIRST read fails, so the page shows an error, not an empty table" in {
     val read = new GatedRead
-    read.failNext = true
+    read.failNext.set(true)
     an[IllegalStateException] should be thrownBy snapshotOf(read, new MutableClock(Start)).get()
   }
 
@@ -121,12 +123,12 @@ class RefreshingSnapshotSpec extends AnyFlatSpec with Matchers {
     val store = new MapStore
     store.saved("spec") = DebugSnapshot(41, None, Some(Start.minusSeconds(3600)))
     val read     = new GatedRead
-    read.gate    = new CountDownLatch(1)          // the fresh read hangs until released
+    read.gate.set(new CountDownLatch(1))          // the fresh read hangs until released
     val snapshot = snapshotOf(read, new MutableClock(Start), store = store)
 
     answeredWhileHeld(read)(snapshot.get()).value shouldBe 41
 
-    read.gate.countDown()
+    read.gate.get.countDown()
     eventually(snapshot.get().value == 1)
   }
 

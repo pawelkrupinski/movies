@@ -1,5 +1,6 @@
 package services.readmodel
 
+import java.util.concurrent.atomic.AtomicReference
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,10 +14,10 @@ class WebReadModelStreamMetricsSpec extends AnyFlatSpec with Matchers {
   "the read-model stream metrics" should "show an ended stream as 0 and count its reopen, per collection" in {
     val registry   = new PrometheusRegistry()
     val repository = new InMemoryReadModelRepository
-    @volatile var model: KeptReadModel = null
-    val metrics = new WebReadModelStreamMetrics(registry, "pl", collection => model.streamLive(collection))
-    model = TestReadModel.kept(repository, streamMetrics = metrics, clock = _root_.tools.SpecClock.Pinned)
-    model.start()
+    val model = new AtomicReference[KeptReadModel](null)
+    val metrics = new WebReadModelStreamMetrics(registry, "pl", collection => model.get.streamLive(collection))
+    model.set(TestReadModel.kept(repository, streamMetrics = metrics, clock = _root_.tools.SpecClock.Pinned))
+    model.get.start()
     try {
       PrometheusExposition.render(registry) should include ("""kinowo_web_readmodel_stream_live{collection="web_movies",country="pl"} 1""")
 
@@ -25,11 +26,11 @@ class WebReadModelStreamMetricsSpec extends AnyFlatSpec with Matchers {
       down should include ("""kinowo_web_readmodel_stream_live{collection="web_movies",country="pl"} 0""")
       down should include ("""kinowo_web_readmodel_stream_live{collection="web_screenings",country="pl"} 1""")
 
-      model.coldRetryTick()
+      model.get.coldRetryTick()
       val reopened = PrometheusExposition.render(registry)
       reopened should include ("""kinowo_web_readmodel_stream_live{collection="web_movies",country="pl"} 1""")
       reopened should include ("""kinowo_web_readmodel_stream_reopens_total{collection="web_movies",country="pl"} 1""")
       reopened should include ("""kinowo_web_readmodel_stream_reopens_total{collection="web_screenings",country="pl"} 0""")
-    } finally model.stop()
+    } finally model.get.stop()
   }
 }

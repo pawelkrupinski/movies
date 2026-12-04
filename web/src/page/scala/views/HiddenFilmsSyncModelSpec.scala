@@ -1,5 +1,6 @@
 package views
 
+import java.util.concurrent.atomic.AtomicBoolean
 import com.sun.net.httpserver.HttpExchange
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -250,10 +251,9 @@ object HiddenFilmsSyncModelSpec {
     private val buckets = mutable.Map.empty[String, Set[String]].withDefaultValue(Set.empty)
     private var language: Option[String] = None
     private val account = new tools.concurrent.SerialRunner // the account's one writer: a request is served whole, in turn
-    @volatile var signedIn = false
-    @volatile var offline  = false
-    @volatile var lagging  = false
-
+    val signedIn = new AtomicBoolean(false)
+    val offline = new AtomicBoolean(false)
+    val lagging = new AtomicBoolean(false)
     def bucket(country: String): Set[String] = account.run(buckets(country))
     def update(country: String)(f: Set[String] => Set[String]): Unit = account.run(buckets(country) = f(buckets(country)))
     def accountLanguage: Option[String] = account.run(language)
@@ -265,7 +265,7 @@ object HiddenFilmsSyncModelSpec {
     def route(exchange: HttpExchange): Boolean = {
       // In transit, before the account sees it: a lagging whole-bucket clear
       // arrives after whatever was sent just behind it.
-      if (lagging && exchange.getRequestMethod == "DELETE" && exchange.getRequestURI.getPath.endsWith("/hidden-films"))
+      if (lagging.get && exchange.getRequestMethod == "DELETE" && exchange.getRequestURI.getPath.endsWith("/hidden-films"))
         Thread.sleep(400)
       serve(exchange)
     }
@@ -292,8 +292,8 @@ object HiddenFilmsSyncModelSpec {
           Seq("ETag" -> etag(country)))
 
       if (!path.startsWith("/api/me")) false
-      else if (offline) reply(503)
-      else if (!signedIn) reply(401, """{"error":"not logged in"}""")
+      else if (offline.get) reply(503)
+      else if (!signedIn.get) reply(401, """{"error":"not logged in"}""")
       else (method, path) match {
         case ("GET", "/api/me") =>
           reply(200, """{"displayName":"Model","email":"model@example.com","avatarUrl":null,"provider":"google"}""")
@@ -390,12 +390,12 @@ object HiddenFilmsSyncModelSpec {
       case ClearThenHide =>
         apply(Clear)
         apply(Hide)
-      case Lag => account.lagging = true
+      case Lag => account.lagging.set(true)
       // Signing in or out is a round trip to the server on the web (the OAuth
       // redirect chain, the sign-out POST): offline, neither happens.
-      case Login | Logout if account.offline => ()
+      case Login | Logout if account.offline.get => ()
       case Login =>
-        account.signedIn = true; signedIn = true; load()
+        account.signedIn.set(true); signedIn = true; load()
       case Logout =>
         // What the account is still owed is forgotten with the session.
         if (signedIn) {
@@ -407,7 +407,7 @@ object HiddenFilmsSyncModelSpec {
           }
           if (expectedLanguage.exists(l => !account.accountLanguage.contains(l))) expectedLanguage = None
         }
-        account.signedIn = false; signedIn = false; load()
+        account.signedIn.set(false); signedIn = false; load()
       case Resume => load()
       case RemoteHide(c) =>
         minted += 1
@@ -423,8 +423,8 @@ object HiddenFilmsSyncModelSpec {
           // A first sync's union may legitimately bring it back.
           unconstrain(c, title)
         }
-      case NetworkDown => account.offline = true
-      case Reconnect   => account.offline = false; load()
+      case NetworkDown => account.offline.set(true)
+      case Reconnect   => account.offline.set(false); load()
       case PickLanguage(l) =>
         // Picking the language already on screen changes nothing.
         if (page.evalString("localStorage.getItem('kinowo_lang') || document.documentElement.lang") != l) {
@@ -471,8 +471,8 @@ object HiddenFilmsSyncModelSpec {
     /** Network up, signed in, every country's page reconciled — twice, so a
      *  first sync's union pushes have landed — then compare, page by page. */
     private def settle(): Option[String] = {
-      account.offline = false
-      account.lagging = false
+      account.offline.set(false)
+      account.lagging.set(false)
       load()
       if (!signedIn) apply(Login)
       (1 to 2).foreach(_ => Countries.foreach(c => apply(SwitchCountry(c))))

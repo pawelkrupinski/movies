@@ -10,7 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers._
 import services.users.{InMemoryUserRepository, UserStateRepository}
-import tools.ConcurrentInstances
+import tools.{ConcurrentInstances, DedicatedThreads}
 import tools.ConcurrentInstances.{matchesSomeSerialOrder, race, rounds, successes}
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -123,9 +123,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
     val hold: AutoCloseable = () => if (released.compareAndSet(false, true)) {
       try await(ToSingleObservableUnit(session.abortTransaction()).toFuture()) finally session.close()
     }
-    val timer = new Thread(() => { Thread.sleep(duration.toMillis); hold.close() }, "userstate-hold")
-    timer.setDaemon(true)
-    timer.start()
+    DedicatedThreads.execute(() => { Thread.sleep(duration.toMillis); hold.close() })
     hold
   }
 

@@ -1,5 +1,6 @@
 package controllers
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -502,10 +503,10 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
   // version the row holds now, or the fresh sign-in is dead on arrival.
   "A sign-in racing a logout elsewhere" should "get a session that is valid after it" in {
     class RevokedMidSignIn extends InMemoryUserRepository {
-      @volatile var revokeOnNextRead = false
+      val revokeOnNextRead = new AtomicBoolean(false)
       override def findById(id: String): Option[models.User] = {
         val read = super.findById(id)
-        if (revokeOnNextRead) { revokeOnNextRead = false; revokeSessions(id): Unit }
+        if (revokeOnNextRead.get) { revokeOnNextRead.set(false); revokeSessions(id): Unit }
         read
       }
     }
@@ -514,7 +515,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
       repository, new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk), models.Country.Poland, clock = fixedClk)
     signedIn(repository, "alice@example.com", Now)
     val started = session(ctl.web.start("google")(FakeRequest("GET", "/auth/google/start")))
-    repository.revokeOnNextRead = true
+    repository.revokeOnNextRead.set(true)
     val back = ctl.web.callback("google")(FakeRequest("GET", s"/auth/google/callback?code=C&state=${started.get("oauthState").value}")
       .withSession(started.data.toSeq*))
     repository.findById("alice@example.com").value.sessionVersion shouldBe 1

@@ -59,10 +59,9 @@ class CdpWaitForSpec extends AnyFlatSpec with Matchers with SuiteConfiguration {
     // wait raced the budget: on a loaded runner its `kill` landed after the 2000 ms were spent on a page that was
     // never frozen, and the wait timed out on a freeze that had not happened yet (Main #2249).
     signal("STOP", renderers)
-    val thaw = new Thread(() => { try Thread.sleep(2500) finally signal("CONT", renderers) })
-    thaw.start()
+    val thaw = DedicatedThreads.future { try Thread.sleep(2500) finally signal("CONT", renderers) }
     try page.waitFor("window.settled === true", timeoutMs = 2000)
-    finally thaw.join()
+    finally scala.concurrent.Await.ready(thaw, SpecTimeouts.Io)
   }
 
   it should "still time out on a state the running page never reaches" in withPage { (_, page) =>

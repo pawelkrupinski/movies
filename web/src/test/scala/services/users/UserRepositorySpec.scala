@@ -1,6 +1,7 @@
 package services.users
 
 import models.User
+import tools.{DedicatedThreads, SpecTimeouts}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -89,21 +90,21 @@ class UserRepositorySpec extends AnyFlatSpec with Matchers with UserSessionVersi
     val done       = new java.util.concurrent.ConcurrentLinkedQueue[User]()
     val missed     = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val start      = new java.util.concurrent.CyclicBarrier(5)
-    val writers    = (0 until 4).map { w => new Thread(() => {
+    val writers    = (0 until 4).map { w => DedicatedThreads.future {
       start.await()
       (0 until 500).foreach { n =>
         val user = Alice.copy(id = s"u-$w-$n", providerSub = s"sub-$w-$n")
         repository.upsert(user); done.add(user)
       }
-    }) }
-    val reader = new Thread(() => {
+    } }
+    val reader = DedicatedThreads.future {
       start.await()
-      while (writers.exists(_.isAlive)) done.forEach { user =>
+      while (!writers.forall(_.isCompleted)) done.forEach { user =>
         if (!repository.findById(user.id).contains(user)) missed.add(s"id ${user.id}")
         if (!repository.findByProviderSub(user.provider, user.providerSub).contains(user)) missed.add(s"sub ${user.providerSub}")
       }
-    })
-    (writers :+ reader).foreach(_.start()); (writers :+ reader).foreach(_.join())
+    }
+    (writers :+ reader).foreach(scala.concurrent.Await.result(_, SpecTimeouts.Io))
     missed.size shouldBe 0
   }
 

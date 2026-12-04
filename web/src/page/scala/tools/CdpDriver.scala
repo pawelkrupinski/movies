@@ -1,5 +1,6 @@
 package tools
 
+import java.util.concurrent.atomic.AtomicReference
 import tools.concurrent.SerialRunner
 
 import play.api.libs.json.{JsValue, Json}
@@ -137,14 +138,13 @@ object Chrome {
     // Drain stdout/stderr so the buffer never fills up and blocks Chrome, keeping its last lines: a browser that
     // dies mid-suite says why in them (see `Chrome.gone`).
     val output = new OutputTail(OutputTailLines)
-    val drain = new Thread(() => {
+    val drain = DedicatedThreads.future {
       val in = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream))
       try {
         var line = in.readLine()
         while (line != null) { output.add(line); line = in.readLine() }
       } catch { case NonFatal(_) => () }
-    }, "chrome-stdout-drain")
-    drain.start()
+    }
     activePort(process, userDirectory) match {
     case Some(port) =>
       // Print the Chrome version + binary path to the test log so any
@@ -168,7 +168,7 @@ object Chrome {
       // What Chrome printed is why it died: an exit 133 (its own CHECK crash) once failed Main #2146 with no word.
       // Read to its EOF BEFORE `destroyForcibly`, which closes the process's stdout even when it has already exited:
       // whatever the drain had not read yet was lost, and the failure quoted nothing (Main #2155, #2164).
-      if (exited.isDefined) drain.join(SpecTimeouts.Io.toMillis)
+      if (exited.isDefined) scala.util.Try(scala.concurrent.Await.ready(drain, SpecTimeouts.Io))
       process.destroyForcibly()
       deleteProfile(userDirectory)
       val printed = output.text
@@ -430,7 +430,7 @@ object CdpPage {
 class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   /** Why Chrome's end of this connection went away, once it has: every later call
    *  fails naming it (see [[send]]). */
-  @volatile private var lostBecause: Option[String] = None
+  private val lostBecause = new AtomicReference[Option[String]](None)
   private val idGen = new AtomicInteger(0)
   private val pending = new ConcurrentHashMap[Int, CompletableFuture[JsValue]]()
   private val eventHandlers = new ConcurrentHashMap[String, JsValue => Unit]()
@@ -444,7 +444,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   // blank-poster bug this pool was first credited with fixing (2026-09-15,
   // ~1/3 of a regen PR's cards shipping blank) was NOT thread-creation
   // overhead or GH Actions' 2-core runners having less headroom to service
-  // the spawned threads — swapping per-event `new Thread(...)` for this pool
+  // the spawned threads — swapping a thread per event for this pool
   // shipped and, per fdb7299de's commit message, made no measurable
   // difference to the failure rate. The real cause was `send`'s WebSocket
   // race (see sendLock below): whichever thread ran a Fetch.requestPaused
@@ -530,7 +530,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   /** Issue a CDP method call and return the `result` field of the reply.
    *  Blocks the caller until the reply arrives or 30s elapses. */
   def send(method: String, parameters: JsValue = Json.obj()): JsValue = {
-    lostBecause.foreach(why => throw lost(method, why))
+    lostBecause.get.foreach(why => throw lost(method, why))
     val id  = idGen.incrementAndGet()
     val fut = new CompletableFuture[JsValue]()
     pending.put(id, fut)
@@ -540,8 +540,8 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
         sendLock.run { ws.sendText(message, true).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
         fut.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       } catch {
-        case e: java.util.concurrent.ExecutionException if lostBecause.isDefined || ws.isOutputClosed =>
-          throw lost(method, lostBecause.getOrElse(String.valueOf(e.getCause)))
+        case e: java.util.concurrent.ExecutionException if lostBecause.get.isDefined || ws.isOutputClosed =>
+          throw lost(method, lostBecause.get.getOrElse(String.valueOf(e.getCause)))
       }
     (reply \ "error").asOpt[JsValue].foreach { err =>
       throw new RuntimeException(s"CDP error from $method: ${Json.stringify(err)}")
@@ -550,7 +550,7 @@ class CdpPage private[tools] (uri: URI) extends AutoCloseable {
   }
 
   private def connectionLost(why: String): Unit = {
-    if (lostBecause.isEmpty) lostBecause = Some(why)
+    if (lostBecause.get.isEmpty) lostBecause.set(Some(why))
     // Every call still waiting on a reply fails now, not at its 30s timeout.
     pending.values.forEach(_.completeExceptionally(new java.io.IOException(why)))
     pending.clear()

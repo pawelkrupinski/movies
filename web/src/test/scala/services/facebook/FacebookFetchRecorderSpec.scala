@@ -1,5 +1,6 @@
 package services.facebook
 
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.MutableClock
@@ -80,10 +81,10 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
   }
 
   "A flush" should "complete the flush tick only when its write landed" in {
-    @volatile var down = true
+    val down = new AtomicBoolean(true)
     val store = new FacebookFetches {
       private val inner = new InMemoryFacebookFetches
-      def record(fetched: Map[String, Instant]): Unit = if (down) throw new IllegalStateException("fleet database unreachable") else inner.record(fetched)
+      def record(fetched: Map[String, Instant]): Unit = if (down.get) throw new IllegalStateException("fleet database unreachable") else inner.record(fetched)
       def fetchedSince(urls: Seq[String], since: Instant): Set[String] = inner.fetchedSince(urls, since)
     }
     val rig   = new Rig(store)
@@ -93,7 +94,7 @@ class FacebookFetchRecorderSpec extends AnyFlatSpec with Matchers {
     rig.recorder.served(Crawler, Page)
     tick()
     ticks.completedRuns shouldBe empty   // the write failed: logged, and not a completed run
-    down = false
+    down.set(false)
     tick()
     ticks.completedRuns should have size 1
   }
