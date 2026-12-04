@@ -131,6 +131,15 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   "a decided take a listing's arrival put to wait" should "be the population's, though answers decide the next" in {
     replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 scrape", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
       ("3 fill", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
+    // its film standing through the wait (DE Filmwelt Grünstadt's "Titans"): the arrival ended it all the same
+    val standing = TakeFlips.Served("tmdb:1", "OwnMatch: own match", pending = true)
+    val none     = TakeFlips.Served("none", "Pending", pending = true)
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 scrape", Map(stranger -> standing), Set(stranger)),
+      ("3 fill", Map(stranger -> none), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
+    // answers putting it to wait end it as answers
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> standing), Set(stranger)),
+      ("3 scrape", Map(stranger -> none), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe
+      Seq("1 boot")
   }
 
   "a take the listings moving took away" should "be the population's, no wrong take" in {

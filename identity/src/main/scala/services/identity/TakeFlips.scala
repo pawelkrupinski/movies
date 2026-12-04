@@ -76,11 +76,13 @@ final class TakeFlips {
     last.iterator.flatMap { case (key, only) =>
       val takes = changes.getOrElse(key, Vector(only)).map(s => Taken(steps(s.step), s.served, s.moved))
       val films = takes.map(_.served.film)
-      // a provisional film's stretch runs on through a wait with no film; a decided film's ends where it was left, a wait
-      // included: a listing arriving that reopens the cluster took it away (UK Nerve Centre's "The Ladykillers": decided
-      // 2004's alone, the 1955 one once Keighley's "(1955)" listing joined it)
-      def endOf(i: Int) = takes.indices.find(j => j > i && films(j) != films(i) &&
-        !(films(j) == NoFilm && takes(j).served.pending && takes(i).served.pending))
+      // a provisional film's stretch runs on through a wait with no film; a decided film's ends at its next take, a wait
+      // included, its film standing or none: a listing arriving that reopens the cluster took it away (UK Nerve Centre's
+      // "The Ladykillers": decided 2004's alone, the 1955 one once Keighley's "(1955)" listing joined it; DE Filmwelt
+      // Grünstadt's "Titans": decided alone, put to wait with its film standing when Luxor Heidelberg's was admitted)
+      def endOf(i: Int) =
+        if (!takes(i).served.pending) Option.when(i + 1 < takes.size)(i + 1)
+        else takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
       def wrong(i: Int) = films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
         endOf(i).forall(j => byAnswers(takes(j).step))
       takes.indices.iterator.filter(wrong).map(i => Wrong(key, takes.lift(i - 1), takes(i), finalTake(key)))
