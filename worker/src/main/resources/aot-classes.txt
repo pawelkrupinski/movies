@@ -10031,6 +10031,7 @@ services.cinemas.uk.UkFeed$Fullarton
 services.cinemas.uk.UkFeed$Fullarton$
 services.cinemas.uk.UkFeed$Glitterfish
 services.cinemas.uk.UkFeed$Glitterfish$
+services.cinemas.uk.UkFeed$HtmlSite
 services.cinemas.uk.UkFeed$Imc
 services.cinemas.uk.UkFeed$Imc$
 services.cinemas.uk.UkFeed$Indy
@@ -10077,6 +10078,7 @@ services.cinemas.uk.UkFeed$SquarespaceCinema$
 services.cinemas.uk.UkFeed$StamfordArts
 services.cinemas.uk.UkFeed$StamfordArts$
 services.cinemas.uk.UkFeed$TheOldCourt$
+services.cinemas.uk.UkFeed$TicketedSite
 services.cinemas.uk.UkFeed$Ticketsolve
 services.cinemas.uk.UkFeed$Ticketsolve$
 services.cinemas.uk.UkFeed$Vue
