@@ -179,9 +179,11 @@ class ClonesTest(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         origins = {}
-        for name, files in (("movies", {"test/resources/py-quality-baseline.tsv": "cognitive\tscripts/a.py:f\t14\n",
-                                         "test/resources/fixtures/big.json": "{}\n", "scripts/a.py": "print(1)\n"}),
-                            ("agentctl", {"quality/types-baseline.tsv": "mypy-errors\talpha\t20\n"})):
+        # agentctl first: the payload reads agentctl at its last commit at or before the movies commit's second, so an
+        # agentctl commit made after it -- one second later when the two straddle a second -- would not be read at all.
+        for name, files in (("agentctl", {"quality/types-baseline.tsv": "mypy-errors\talpha\t20\n"}),
+                            ("movies", {"test/resources/py-quality-baseline.tsv": "cognitive\tscripts/a.py:f\t14\n",
+                                        "test/resources/fixtures/big.json": "{}\n", "scripts/a.py": "print(1)\n"})):
             origin = scratch_repo(os.path.join(work.name, name))
             commit_files(origin, files, "baselines")
             scratch_git(origin, "config", "uploadpack.allowFilter", "true")
