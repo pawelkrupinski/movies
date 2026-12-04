@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.Try
 
-import models.{CacheKey, MovieRecord}
+import models.CacheKey
 import services.movies.MovieCache
 import services.tasks.BulkRefreshResult
 
@@ -73,25 +73,21 @@ class ImdbRatings(
     val changed = new AtomicInteger(0)
     val failed  = new AtomicInteger(0)
     walkEach("IMDb-refresh", withImdb) { case (key, enrichment, id) =>
-      val count = refreshWalked(key, enrichment, id)
+      // A failed read is counted, never thrown: the walk goes on to the next row.
+      val ratingResult  = Try(imdb.lookup(id))
+      val detailsResult = Try(imdb.details(id))
+      ratingResult.failed.foreach(exception => logger.debug(s"IMDb refresh: $id lookup failed: ${exception.getMessage}"))
+      val update = updates.of(enrichment, ratingResult.toOption.flatten, detailsResult.toOption.flatten)
+      update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
+      update.writes.foreach(cache.putIfPresent(key, _))
+      update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
+      val count = ImdbRatings.count(ratingResult, update)
       changed.addAndGet(count.changed)
       failed.addAndGet(count.failed)
     }
     val message = ImdbRatings.doneMessage(startedAt.millis, withImdb.size, changed.get, failed.get)
     logger.info(s"IMDb refresh: $message")
     BulkRefreshResult.counts(walked = withImdb.size, changed = changed.get, discovered = 0, failed = failed.get, message = message)
-  }
-
-  // A failed read is counted, never thrown: the walk goes on to the next row.
-  private def refreshWalked(key: CacheKey, enrichment: MovieRecord, id: String): ImdbRatings.RowCount = {
-    val ratingResult  = Try(imdb.lookup(id))
-    val detailsResult = Try(imdb.details(id))
-    ratingResult.failed.foreach(exception => logger.debug(s"IMDb refresh: $id lookup failed: ${exception.getMessage}"))
-    val update = updates.of(enrichment, ratingResult.toOption.flatten, detailsResult.toOption.flatten)
-    update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
-    update.writes.foreach(cache.putIfPresent(key, _))
-    update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
-    ImdbRatings.count(ratingResult, update)
   }
 }
 
