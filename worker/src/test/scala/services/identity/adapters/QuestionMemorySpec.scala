@@ -192,6 +192,26 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.givenUp(record) shouldBe false                                        // counted afresh after an answer
   }
 
+  // R1, every wait ends (the owner, 2026-12-04: "make sure all waits end - by retrying etc and failing if actually
+  // unavailable (after several tries)"): a question is retried on its backoff, then SETTLED unavailable, told by reason
+  it should "settle a question unavailable on its kind's give-up count in a row, told once by reason: failed or turned away" in {
+    val clock   = at
+    val settled = scala.collection.mutable.ArrayBuffer.empty[String]
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL", settled += _)
+    val (record, find) = (Question.Record(7), Question.Find("tt1"))
+    (1 until QuestionPolicies.SettleGiveUpFailures).foreach { _ => memory.failed(Seq(record), clock.instant()); clock.advance(Duration.ofHours(7)) }
+    settled shouldBe empty                                                       // retried on its backoff: still awaited
+    memory.givenUp(record) shouldBe false
+    memory.failed(Seq(record), clock.instant())
+    memory.givenUp(record) shouldBe true
+    memory.failed(Seq(record), clock.instant())                                 // asked again on its backoff, failing: counted once
+    memory.turnedAway(Seq(find), clock.instant())
+    clock.advance(QuestionPolicies.TurnAwayGiveUp.toJava)
+    memory.turnedAway(Seq(find), clock.instant()); memory.turnedAway(Seq(find), clock.instant())
+    memory.givenUp(find) shouldBe true
+    settled.toSeq shouldBe Seq(QuestionMemory.Unavailable.Failed, QuestionMemory.Unavailable.TurnedAway)
+  }
+
   // The agreement stage's quiet apply reads none of the questions it waits on while this count stands still: it must move
   // on every write of a marker, and on no read.
   it should "count its writes, each answer, non-answer and failure marked, and no read" in {

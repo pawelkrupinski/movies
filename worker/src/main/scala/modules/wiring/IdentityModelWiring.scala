@@ -172,7 +172,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
   /** What was asked and left unanswered, and when it is due again: one memory for the fill, the model's live asks and
    *  the agreement's questions ([[services.tmdb.QuestionMemory]]). */
   lazy val identityQuestionMemory: services.tmdb.QuestionMemory =
-    new services.tmdb.QuestionMemory(identityTmdbDocuments, country.language.toLanguageTag)
+    new services.tmdb.QuestionMemory(identityTmdbDocuments, country.language.toLanguageTag,
+      workerMetrics.identityModel.settledUnavailable(country.code))
 
   /** `venue_pages`: every venue detail page read, written once by page (`VenuePageReader`). */
   lazy val venuePageStore: services.venuepages.VenuePageStore =

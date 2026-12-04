@@ -70,6 +70,7 @@
     {"name": "kinowo_worker_identity_projection_seconds", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_projection_seconds", "boot": "NaN", "labels": {}},
     {"name": "kinowo_worker_identity_regroupings", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_regroupings_total", "boot": "0", "labels": {"kind": ["fresh", "merge", "move", "retire", "split"]}},
     {"name": "kinowo_worker_identity_relay_days_unread", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_relay_days_unread_total", "boot": "0", "labels": {"archive": ["accepted", "archive"]}},
+    {"name": "kinowo_worker_identity_questions_settled_unavailable", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_questions_settled_unavailable_total", "boot": "0", "labels": {"reason": ["failed", "turned-away"]}},
     {"name": "kinowo_worker_identity_rule_counted_listings", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_rule_counted_listings_total", "boot": "0", "labels": {}},
     {"name": "kinowo_worker_identity_rule_fires", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_rule_fires_total", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_identity_shadow_lookups", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_shadow_lookups", "boot": "NaN", "labels": {"outcome": ["answered", "asked", "deferred", "failed", "rate"]}},

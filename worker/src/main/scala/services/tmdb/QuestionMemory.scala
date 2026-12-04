@@ -42,7 +42,11 @@ import services.identity.vocabulary.{AnswersChanged, BsonFields, Question, Quest
  * Read as an answer is ([[TmdbDocuments.answers]]): the worker's document cache keeps a marker, or its absence, until a
  * write of it — the agreement's open questions are checked here on every hand-over to the queue.
  */
-final class QuestionMemory(docs: TmdbDocuments, language: String) {
+final class QuestionMemory(docs: TmdbDocuments, language: String,
+                           /** Told, by reason ([[QuestionMemory.Unavailable]]), of each question that SETTLED UNAVAILABLE
+                            *  just now: failed, or turned away, its kind's give-up count in a row
+                            *  ([[QuestionPolicies.giveUpFailures]]) -- final data, decided without, its waits ended. */
+                           settledUnavailable: String => Unit = _ => ()) {
   import QuestionMemory._
 
   private val written = new java.util.concurrent.atomic.AtomicLong
@@ -132,7 +136,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
    *  row each has failed now (counted since the last answer or durable non-answer). `host`: where the failing request
    *  went, when the asker knows it. */
   def failed(questions: Iterable[Question], now: Instant, host: Option[String] = None): Map[Question, Int] =
-    failing(questions, host, now)((_, previous, _) => (previous.fold(1)(failuresOf(_) + 1), None))
+    failing(questions, host, now, Unavailable.Failed)((_, previous, _) => (previous.fold(1)(failuresOf(_) + 1), None))
 
   /** The questions whose ask was TURNED AWAY just now -- the host's breaker open, or the fleet's pace refusing it
    *  (`CircuitOpenException`): a WAIT, not a failure. Held back on the failure backoff (and released at once when the
@@ -143,7 +147,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
    *  failure as [[givenUp]] and [[failedPastGiveUp]] read it. The run's start is kept on the marker, so a restart ends no run early or late.
    *  Returns how many failures each counts now. */
   def turnedAway(questions: Iterable[Question], now: Instant, host: Option[String] = None): Map[Question, Int] =
-    failing(questions, host, now) { (question, previous, now) =>
+    failing(questions, host, now, Unavailable.TurnedAway) { (question, previous, now) =>
       val since   = previous.flatMap(doc => BsonFields.int64(doc.get(TurnedAwaySince))).getOrElse(now)
       val counted = previous.fold(0)(failuresOf)
       val times   = if (now - since >= QuestionPolicies.TurnAwayGiveUp.toMillis) counted.max(QuestionPolicies.giveUpFailures(question.kind)) else counted
@@ -152,8 +156,8 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
 
   /** Marks `questions` failing on their kind's backoff (doubled from the last failure's wait), each counting the failures
    *  `count` says of it -- given its last failure's marker, if any, and now -- and, for a turn-away, when its run of
-   *  turn-aways began. */
-  private def failing(questions: Iterable[Question], host: Option[String], now: Instant)
+   *  turn-aways began; each that reaches its kind's give-up count told to `settledUnavailable` as `reason`. */
+  private def failing(questions: Iterable[Question], host: Option[String], now: Instant, reason: String)
                      (count: (Question, Option[BsonDocument], Long) => (Int, Option[Long])): Map[Question, Int] = {
     val asked = QuestionMemory.failureAsks(questions, markerOf)
     if (asked.isEmpty) Map.empty
@@ -161,6 +165,7 @@ final class QuestionMemory(docs: TmdbDocuments, language: String) {
       val held   = markers(asked.map(ask => ask.question -> ask.marker))
       val marked = QuestionMemory.markFailing(asked, held, count, host, now.toEpochMilli)
       write(marked.map(failure => failure.marker -> failure.doc))
+      marked.filter(_.settled).foreach(_ => settledUnavailable(reason))
       marked.map(failure => failure.question -> failure.times).toMap
     }
   }
@@ -217,8 +222,15 @@ object QuestionMemory {
   /** A question that can fail on a backoff: its marker and its first and longest wait. */
   private[tmdb] final case class FailureAsk(question: Question, marker: String, firstWait: Long, maxWait: Long)
 
-  /** What a question's failure marked: its marker's new document and how many failures in a row it counts now. */
-  private[tmdb] final case class MarkedFailure(question: Question, marker: String, doc: BsonDocument, times: Int)
+  /** Why a question settled unavailable: its asks failed, or were turned away, its kind's give-up count in a row. */
+  object Unavailable {
+    val Failed = "failed"; val TurnedAway = "turned-away"
+    val Reasons: Seq[String] = Seq(Failed, TurnedAway)
+  }
+
+  /** What a question's failure marked: its marker's new document, how many failures in a row it counts now, and whether
+   *  that reached its kind's give-up count just now (`settled`: given up on, [[QuestionMemory.givenUp]]). */
+  private[tmdb] final case class MarkedFailure(question: Question, marker: String, doc: BsonDocument, times: Int, settled: Boolean)
 
   /** The distinct questions that wait on a failure backoff and have a marker. */
   private[tmdb] def failureAsks(questions: Iterable[Question], markerOf: Question => Option[String]): Seq[FailureAsk] =
@@ -233,7 +245,9 @@ object QuestionMemory {
     asked.map { ask =>
       val previous        = held.get(ask.marker).filter(failureWaitOf(_).isDefined)
       val (times, turned) = count(ask.question, previous, now)
-      MarkedFailure(ask.question, ask.marker, failureMarker(previous, ask.firstWait, ask.maxWait, times, turned, host, now), times)
+      val giveUp          = QuestionPolicies.giveUpFailures(ask.question.kind)
+      MarkedFailure(ask.question, ask.marker, failureMarker(previous, ask.firstWait, ask.maxWait, times, turned, host, now), times,
+        settled = previous.fold(0)(failuresOf) < giveUp && times >= giveUp)
     }
 
   /** The markers of model questions not held in the markers' own collection: still to look for in `tmdb_queries`. */

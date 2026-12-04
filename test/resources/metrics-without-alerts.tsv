@@ -77,6 +77,7 @@ kinowo_worker_identity_model_largest_family_nodes	dashboard only: identity-model
 kinowo_worker_identity_model_resolved	dashboard only: identity-model size, drain and hold telemetry; held/kept/present listings and promotions are the alerted series	identity
 kinowo_worker_identity_model_retained_twins_deleted	dashboard only: identity-model size, drain and hold telemetry; held/kept/present listings and promotions are the alerted series	identity
 kinowo_worker_identity_projection_reconciles	dashboard only: hourly reconcile count, the denominator of identity_projection_drift	identity
+kinowo_worker_identity_questions_settled_unavailable	dashboard only: a source failing for good surfaces in kinowo_worker_http's error rates and the host breaker alerts; this counts the waits those failures ended	identity
 kinowo_worker_identity_regroupings	dashboard only: regrouping churn; the published effect is alerted via identity_take_changes / take_reversals	identity
 kinowo_worker_identity_relay_days_unread	dashboard only: relay days unread make the broadcast take wait for a next read; a transient by design	identity
 kinowo_worker_identity_rule_counted_listings	dashboard only: rule-firing shares (fires over counted listings), an identity-design signal	identity
