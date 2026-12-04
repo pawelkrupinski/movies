@@ -64,6 +64,10 @@ trait AgreementWiring { self: WorkerWiring =>
       services.tmdb.OutstandingQuestions.Interval, services.tmdb.OutstandingQuestions.Interval, scheduledRunStore, clock, ticks, threadPools = threadPools))
   /** How many of a new cluster's family questions are asked inline at once: one per family and kind, roughly. */
   private val InlineFamilyAskThreads = 16
+  /** Has a question been attempted, and given up on, as the agreement stage reads it: the question memory's. A replay,
+   *  whose world is its recording, reads every question both (`tools.RecordedCorpus.settled`, FixtureTestWiring). */
+  protected def questionAttempted: services.identity.vocabulary.Question => Boolean = identityQuestionMemory.attempted
+  protected def questionGivenUp: services.identity.vocabulary.Question => Boolean   = identityQuestionMemory.givenUp
   /** An agreement stage over this country's answers: the live one ([[agreementStage]]), and the drift check's, which keeps
    *  nothing, asks nothing and reads every take at once. Both read what was attempted from the one memory
    *  ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
@@ -88,7 +92,7 @@ trait AgreementWiring { self: WorkerWiring =>
         normalizer = titleNormalizer, identities = AgreementWiring.identities(country.code),
         listedOn = filmwebProgrammes.flatMap(_ => AgreementWiring.listedOn(country.code)),
         changes = searchFilings.fold(familyAnswerStore.changes)(_.over(familyAnswerStore.changes)), posters = posterAnswerStore, catalogue = catalogueAnswerStore,
-        attempted = identityQuestionMemory.attempted, givenUp = identityQuestionMemory.givenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
+        attempted = questionAttempted, givenUp = questionGivenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
       services.identity.agreement.AgreementStageComposition.Effects(ask = ask, metrics = metrics, askNow = askNow, staging = staging,
         pressed = () => tools.HeapPressure.pressed()),
       overrides = if (budgets) Set.empty else Set(services.identity.agreement.AgreementStageComposition.Override.Unbudgeted))

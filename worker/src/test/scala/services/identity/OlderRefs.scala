@@ -163,13 +163,6 @@ object OlderRefs {
     }
   }
 
-  /** What a replay reads for a question its world -- the recording, and prod's filed answers -- holds no answer to: GIVEN
-   *  UP ON, `Answer.Failed` (fix 4b), as the worker's question memory settles one past its tries. The recording is all the
-   *  world a replay has, so its first try is its last (R1, the owner, 2026-12-04: every wait ends). Read by name because
-   *  the old refs this file compiles into predate `Answer.Failed`; there it is `Unknown`, as those refs read a miss. */
-  def givenUp[A]: Answer[A] =
-    scala.util.Try(Answer.getClass.getField("Failed").get(null)).getOrElse(Answer.Unknown).asInstanceOf[Answer[A]]
-
   /** The lookups added after the oldest ref a tool runs under, which its wrappers pass to their source ([[passing]]). */
   val NewerLookups: Set[String] = Set("overview", "numbersFilmsByTmdbId")
 

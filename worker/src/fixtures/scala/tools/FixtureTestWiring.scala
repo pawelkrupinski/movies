@@ -43,6 +43,14 @@ class FixtureTestWiring(val fixture: String) extends TestWiring {
   override lazy val scrapeArchive: services.scrapes.ScrapeArchiveRepository     = new services.scrapes.InMemoryScrapeArchiveRepository
   override lazy val acceptedListings: services.scrapes.VersionedScrapeArchive  = new services.scrapes.InMemoryScrapeArchiveRepository
 
+  // The recording is the fixture's whole world: every question had its one try when it was recorded, and one it holds
+  // no answer to is given up on, never waited on -- the slices' rule (RecordedCorpus.settled). The harness runs no
+  // TaskWorker, so the agreement's questions are never asked again here: read through the memory, each would wait for good.
+  override protected def questionAttempted: services.identity.vocabulary.Question => Boolean = RecordedCorpus.settled
+  override protected def questionGivenUp: services.identity.vocabulary.Question => Boolean   = RecordedCorpus.settled
+  override protected def identityLiveAsks: services.lookupfill.LiveAsks =
+    services.lookupfill.LiveAsks.remembered(identityQuestionMemory, RecordedCorpus.settled)
+
   // The fixture's capture day, parsed from a `dd-MM-yyyy` directory name (e.g.
   // "08-06-2026" → 2026-06-08). `None` for fixtures named for something else
   // ("multikino"), which aren't date-keyed. MUST be `lazy` — the super

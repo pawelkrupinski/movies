@@ -196,8 +196,8 @@ object IdentitySlice {
     // capture's fill read them
     lazy val lookups: IdentityLookups = OlderRefs.passing(classOf[IdentityLookups], asking, recorded, OlderRefs.NewerLookups)
     /** [[asking]] as a slice's decisions read it: the recording and prod's filed answers are all the world a replay has,
-     *  so a question neither answers is GIVEN UP ON ([[OlderRefs.givenUp]]), decided without, never waited on (R1). */
-    lazy val settling = new Asking(filedLookups.getOrElse(recorded), OlderRefs.givenUp)
+     *  so a question neither answers is GIVEN UP ON ([[tools.RecordedCorpus.givenUp]]), decided without, never waited on (R1). */
+    lazy val settling = new Asking(filedLookups.getOrElse(recorded), tools.RecordedCorpus.givenUp)
     lazy val settled: IdentityLookups = OlderRefs.passing(classOf[IdentityLookups], settling, recorded, OlderRefs.NewerLookups)
     /** The filed IMDb finds read ([[filedFind]]): a drift slice keeps them as it keeps every other filed answer it read. */
     val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
@@ -284,7 +284,7 @@ object IdentitySlice {
     val findsRead = new java.util.concurrent.ConcurrentHashMap[String, Option[Int]]()
     // the recording's find first; one it does not hold, prod's filed one where there is; else given up on
     def tmdbOf(imdb: String): Answer[Option[Int]] = reads.gaps.answered(reads.tmdb.findByImdbId(imdb).map(_.id)) match {
-      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[Int]]](OlderRefs.givenUp) { found => findsRead.put(imdb, found); Answer.Known(found) }
+      case Answer.Unknown => reads.filed.finds.get(imdb).fold[Answer[Option[Int]]](tools.RecordedCorpus.givenUp) { found => findsRead.put(imdb, found); Answer.Known(found) }
       case known          => known
     }
     val periodic = OlderRefs.agreementStage(reads.families.map(f => f -> store.answers(f)).toMap, reads.settled, reads.normalizer, IdentityCalibration.resolver,
@@ -293,8 +293,8 @@ object IdentitySlice {
       catalogue = catalogue.answers, listedOn = OlderRefs.call(OlderRefs.projectionWiring, "listedOn", reads.country.code).get,
       correctionPostersAtOnce = Int.MaxValue, correctionsPerApply = Int.MaxValue,
       // the recording and prod's filed answers are the replay's whole world, and the rounds below file every answer it
-      // holds, each filing reading its takes again: so no question is waited on, each counts as attempted (R1)
-      attempted = Some((_: Any) => true))
+      // holds, each filing reading its takes again: so no question is waited on (R1)
+      attempted = Some(tools.RecordedCorpus.settled))
     val byKey      = core.map(l => l.key -> l).toMap
     val resolution = UnmatchedClusters.resolutionOf(model)
     // a periodic projection: every listing read, nothing to build on

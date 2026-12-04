@@ -86,6 +86,36 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     lookups.candidates(lalka) shouldBe Answer.Failed
   }
 
+  private val page = {
+    val title = "Lalka"
+    Listing(models.KinoMuza, models.ListingKey.Published(models.KinoMuza.displayName, title, None, Nil), title, title, title, None, Nil, None, None, None)
+  }
+
+  // A replay's world is its recording (RecordedCorpus.settled): a venue page it never read is given up on, and the model
+  // decides without it instead of waiting on a page no reader will file.
+  it should "read a venue page given up on as Failed, and every other page as its store holds it" in {
+    val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val other   = page.copy(key = models.ListingKey.Published(models.KinoMuza.displayName, "Faraon", None, Nil))
+    val lookups = new StoredFirstLookups(RefusingLookups, RefusingLookups, clock,
+      LiveAsks.remembered(memory, _ == Question.VenuePage(page.key)))
+    lookups.detail(page) shouldBe Answer.Failed
+    lookups.detail(other) shouldBe Answer.Unknown
+    new StoredFirstLookups(UnansweredTmdbLookups, RefusingLookups, clock, LiveAsks.remembered(memory, _ => true))
+      .detail(page) shouldBe Answer.Known(None)                                 // a page the store holds is never given up
+  }
+
+  // Production's memory keeps no venue page (its reader files gone pages itself), so a page gap stays a gap there: the
+  // model waits for venue_pages as it did.
+  it should "never give a venue page up through production's memory, however often its read failed" in {
+    val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val lookups = new StoredFirstLookups(RefusingLookups, RefusingLookups, clock, LiveAsks.remembered(memory))
+    (1 to QuestionPolicies.giveUpFailures(Question.VenuePage(page.key).kind) + 1)
+      .foreach(_ => memory.failed(Seq(Question.VenuePage(page.key)), clock.instant()))
+    lookups.detail(page) shouldBe Answer.Unknown
+  }
+
   it should "remember nothing of a question answered, and ask every gap without a memory" in {
     val clock    = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val docs     = new InMemoryTmdbDocuments

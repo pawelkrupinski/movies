@@ -32,6 +32,10 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  */
 final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, clock: java.time.Clock, asks: LiveAsks = LiveAsks.Always)
     extends ForwardingIdentityLookups(stored) {
+  /** A venue's page is never asked here, only read off venue_pages as its reader files it: a gap given up on reads
+   *  `Failed` (a replay's world is its recording; the memory keeps no page). */
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] =
+    unlessGivenUp(Question.VenuePage(listing.key), stored.detail(listing))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
     storedFirst(Question.Candidate(query), stored.candidates(query), live.candidates(query))
   override def film(tmdbId: Int): Answer[Option[Film]] =
@@ -96,12 +100,18 @@ object LiveAsks {
     def givenUp(question: Question): Boolean = false
   }
 
-  /** The one memory ([[QuestionMemory]]): one backoff for a gap, whoever asked it. */
-  def remembered(memory: QuestionMemory): LiveAsks = new LiveAsks {
-    def due(question: Question, now: java.time.Instant): Boolean = memory.due(Set(question), now).nonEmpty
-    def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit =
-      if (failed) { memory.failed(Seq(question), now, host); () } else memory.unanswered(Seq(question), now)
-    def givenUp(question: Question): Boolean = memory.failedPastGiveUp(question)
+  /** The one memory ([[QuestionMemory]]): one backoff for a gap, whoever asked it, given up on past its give-up count. */
+  def remembered(memory: QuestionMemory): LiveAsks = remembered(memory, memory.failedPastGiveUp)
+
+  /** [[remembered]], a gap given up on by `givenUp`: a replay's, whose world is its recording, at its first try. */
+  def remembered(memory: QuestionMemory, givenUp: Question => Boolean): LiveAsks = {
+    val settled = givenUp
+    new LiveAsks {
+      def due(question: Question, now: java.time.Instant): Boolean = memory.due(Set(question), now).nonEmpty
+      def unanswered(question: Question, failed: Boolean, host: Option[String], now: java.time.Instant): Unit =
+        if (failed) { memory.failed(Seq(question), now, host); () } else memory.unanswered(Seq(question), now)
+      def givenUp(question: Question): Boolean = settled(question)
+    }
   }
 
   private val failed      = ThreadLocal.withInitial[java.lang.Long](() => 0L)

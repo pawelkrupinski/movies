@@ -166,8 +166,10 @@ trait IdentityModelWiring { self: WorkerWiring =>
     val counted = new services.lookupfill.LiveAsks.Counted(identityLookupFetch)
     new services.lookupfill.StoredFirstLookups(storedLookups(reads),
       new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil), clock,
-      services.lookupfill.LiveAsks.remembered(identityQuestionMemory))
+      identityLiveAsks)
   }
+  /** Which of the model's gaps are asked live, and when one is given up on: the question memory's. */
+  protected def identityLiveAsks: services.lookupfill.LiveAsks = services.lookupfill.LiveAsks.remembered(identityQuestionMemory)
 
   /** What was asked and left unanswered, and when it is due again: one memory for the fill, the model's live asks and
    *  the agreement's questions ([[services.tmdb.QuestionMemory]]). */

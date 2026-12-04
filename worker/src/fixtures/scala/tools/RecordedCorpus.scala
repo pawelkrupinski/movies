@@ -39,6 +39,19 @@ object RecordedCorpus {
     }
   }
 
+  /** A replay's world is its recording (R1, the owner, 2026-12-04: every wait ends): each question had its one try when
+   *  the recording was made, so every question counts as ATTEMPTED and, unless the recording answers it, GIVEN UP ON --
+   *  decided without, never waited on. The settle rule's reads of a question (the agreement stage's `attempted` and
+   *  `givenUp`) in every replay: the identity slices' (scripts.IdentitySlice) and the fixture boots' (FixtureTestWiring). */
+  val settled: Any => Boolean = _ => true
+
+  /** What a replay's lookup reads for a question its world -- the recording, and prod's filed answers -- holds no answer
+   *  to ([[settled]]): given up on, `Answer.Failed` (fix 4b), as the worker's question memory reads one past its tries.
+   *  Read by name because the old refs this file compiles into predate `Answer.Failed`; there it is `Unknown`, as those
+   *  refs read a miss. */
+  def givenUp[A]: Answer[A] =
+    scala.util.Try(Answer.getClass.getField("Failed").get(null)).getOrElse(Answer.Unknown).asInstanceOf[Answer[A]]
+
   /** `corpus` (a `cinema-scrapes-<cc>.json.gz`) and the `enrichment-<cc>` tree under `root`; `leafOf` wraps the gap leaf
    *  (a live leaf for the capture; the leaf itself for a hermetic replay). */
   def open(country: Country, corpus: Path, root: settings.FixtureRoot, leafOf: GapLeaf => HttpFetch = identity): Opened = {
