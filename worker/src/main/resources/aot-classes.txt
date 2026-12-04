@@ -8656,13 +8656,11 @@ services.cinemas.CinemaEgress$
 services.cinemas.CinemaScraperCatalog
 services.cinemas.CinemaScraperCatalog$
 services.cinemas.CinemaScraperCatalog$$anon$1
-services.cinemas.CinemaScraperCatalog$$anon$2
 services.cinemas.CinemaScraperCatalog$Filed
 services.cinemas.CinemaScraperCatalog$Filed$
 services.cinemas.PolishScraperCatalog
 services.cinemas.UkScraperCatalog
 services.cinemas.UkScraperCatalog$
-services.cinemas.UkScraperCatalog$$anon$1
 services.cinemas.common.AdaptiveTimeoutScraper
 services.cinemas.common.AdaptiveTimeoutScraper$
 services.cinemas.common.AdaptiveTimeoutScraper$$anon$1
@@ -8811,7 +8809,6 @@ services.cinemas.common.MultiListingScraper
 services.cinemas.common.NearTermProgramme
 services.cinemas.common.NearTermProgramme$
 services.cinemas.common.OnlyMovieEventsFilter
-services.cinemas.common.PageReaders
 services.cinemas.common.PagedChunkScraper
 services.cinemas.common.PreScrapedCinemaScraper
 services.cinemas.common.PreScrapedCinemaScraper$

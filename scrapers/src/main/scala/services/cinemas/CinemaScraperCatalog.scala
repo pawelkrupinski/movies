@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import models.*
 import services.cinemas.common.{CineamoClient, FlicksClient, FlicksMarket, KinoheldClient, KinoprogrammClient, SecondFeedFacts, WixEventsClient}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, GatsbyBoxOfficeClient, WebediaMarket, WebediaShowtimesClient}
+import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexSchifferstadtClient}
 import services.cinemas.es.{ArtesieteClient, OcineClient, SpanishOwnSourcesData, TaquillaClient, TaquillaVenue}
 import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues}
@@ -292,14 +292,6 @@ class CinemaScraperCatalog(
   /** Every raw scraper across every city, in city order. */
   val all: Seq[CinemaScraper] =
     City.all.flatMap(c => byCity.getOrElse(c, Nil))
-
-  /** The page readers of `scrapers`' venues: each scraper reading its own pages, and for a venue whose scraper reads
-   *  none, the reader kept for the pages of the source it moved off ([[UkScraperCatalog.keptPageReaders]]). */
-  def detailReaders(scrapers: Seq[CinemaScraper]): Seq[DetailEnricher] = {
-    val own = scrapers.collect { case reader: DetailEnricher => reader }.distinct
-    val unread = scrapers.map(_.cinema).toSet -- own.map(_.cinema)
-    own ++ uk.keptPageReaders.filter(reader => unread(reader.cinema))
-  }
 
   /** US chain venues whose own-site client is the catalogue's primary and that keep
    *  flicks.us as their aggregator FALLBACK — the mirror of the Polish own-site→Filmweb

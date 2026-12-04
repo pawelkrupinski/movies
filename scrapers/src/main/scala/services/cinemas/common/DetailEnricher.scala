@@ -175,11 +175,6 @@ trait DetailEnricher {
    *  correct, just noisier. */
   def fetchFilmDetail(ref: String): Option[FilmDetail]
 
-  /** Is `page` one this enricher reads? Every page its venue's listings name, by default; a reader kept for the pages of
-   *  a source the venue moved off (`CinemaScraperCatalog.detailReaders`: Flicks' film pages) reads only those, so the
-   *  venue's new listings, naming pages of their own, are neither asked of it nor awaited from it. */
-  def reads(page: String): Boolean = true
-
   /** [[fetchFilmDetail]] as the enrichment handler needs to hear it: a failure
    *  that describes the URL (404/410) told apart from one that describes the
    *  moment. See [[DetailFetchOutcome]] for why the difference matters — the
@@ -212,7 +207,7 @@ trait DetailEnricher {
    *  loop runs every 60s in [[services.venuepages.DetailReaper]] and was 7.93cc of the UK
    *  worker's 12.46cc, 64% of its CPU, to produce 0.3 EnrichDetails/min. */
   final def nativeDetailRefIn(cinemaData: Map[Cinema, SourceData]): Option[String] =
-    cinemaData.get(cinema).flatMap(DetailEnricher.nativeRefOf).filter(reads)
+    cinemaData.get(cinema).flatMap(DetailEnricher.nativeRefOf)
 }
 
 object DetailEnricher {

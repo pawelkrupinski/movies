@@ -184,11 +184,8 @@ object IdentitySlice {
       val catalog = new services.cinemas.CinemaScraperCatalog(fetch, venueClock, clock, normalizer)
       // filed by City since 89fc69800, by the city's slug before it: this file is dropped into refs from either side
       def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug; case other => other == city }
-      val scrapers = country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
-      // the catalog's page readers since 2026-12-04 (a venue moved off Flicks keeps reading the Flicks pages it holds), by
-      // name: an older ref has only the scrapers that read their own pages
-      services.identity.OlderRefs.call(catalog, "detailReaders", scrapers).map(_.asInstanceOf[Seq[services.cinemas.common.DetailEnricher]])
-        .getOrElse(scrapers.collect { case de: services.cinemas.common.DetailEnricher => de }.distinct)
+      country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
+        .collect { case de: services.cinemas.common.DetailEnricher => de }.distinct
     }
     private lazy val recorded = new TmdbIdentityLookups(tmdb, new services.enrichment.ImdbClient(fetch), enrichers, gaps)
     /** The recording's answers, and the filed ones where it has none — each filed one read noted. */

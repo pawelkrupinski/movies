@@ -26,13 +26,12 @@ class VenuePageWaitSpec extends AnyFlatSpec with Matchers {
   private val listing = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(Page),
     synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
 
-  private final class World(defers: Boolean, readPages: String => Boolean = _ => true) {
-    val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", defersTmdb = defers, pages = readPages)
-    val queue     = new InMemoryTaskQueue
+  private final class World(defers: Boolean) {
+    val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", defersTmdb = defers)
     val pages     = new InMemoryVenuePageStore
     val index     = new VenuePageIndex(pages)
     val freshness = new InMemoryFreshnessStore
-    val pageWait  = new VenuePageWait(Seq(enricher), index, queue, freshness, _root_.tools.SpecClock.Pinned)
+    val pageWait  = new VenuePageWait(Seq(enricher), index, new InMemoryTaskQueue, freshness, _root_.tools.SpecClock.Pinned)
     def attempted(): Unit = freshness.markFresh(EnrichDetailsTasks.pageAttempted("kino-apollo", Page), FreshnessKind.DetailEnrich, now)
     def read(): Unit = { pages.put(VenuePage(VenuePageKey("kino-apollo", Page), VenuePage.Read(FilmDetail()), now)); index.pageRead("kino-apollo", Page); index.settle() }
   }
@@ -51,15 +50,5 @@ class VenuePageWaitSpec extends AnyFlatSpec with Matchers {
     world.pageWait.awaiting(listing) shouldBe true
     world.attempted()
     world.pageWait.awaiting(listing) shouldBe false
-  }
-
-  // A venue moved off a source keeps that source's reader for the pages its held listings name, and only those
-  // (CinemaScraperCatalog.detailReaders): a listing naming a page no reader of its venue reads has no page to wait for.
-  "A listing whose page its venue's reader does not read" should "wait for nothing and ask for no read" in {
-    val world = new World(defers = true, readPages = _.startsWith("https://www.flicks.co.uk/movie/"))
-    world.pageWait.awaiting(listing) shouldBe false
-    world.pageWait.unattempted(listing) shouldBe false
-    world.pageWait.request(listing)
-    world.queue.waitingCount(services.tasktypes.TaskType.ReadVenuePage) shouldBe 0
   }
 }

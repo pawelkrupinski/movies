@@ -1,6 +1,6 @@
 package services.identityvenuepages
 
-import services.cinemas.common.{DetailEnricher, PageReaders}
+import services.cinemas.common.DetailEnricher
 
 /**
  * venue_pages as a venue slot is built from it ([[services.movies.VenuePageFacts]]): the index's answer for the listing's
@@ -10,13 +10,13 @@ import services.cinemas.common.{DetailEnricher, PageReaders}
 final class IndexedVenuePageFacts(enrichers: Seq[DetailEnricher], index: VenuePageIndex, enrichmentLanguage: java.util.Locale,
                                   feed: services.identity.agreement.AnswerFeed)
     extends services.movies.VenuePageFacts {
-  private val ownSlot: Seq[DetailEnricher] = enrichers.filter(e => e.detailTarget == e.cinema)
-  private val readers = new PageReaders(ownSlot)
+  private val ownSlot: Map[models.Cinema, DetailEnricher] =
+    enrichers.iterator.filter(e => e.detailTarget == e.cinema).map(e => e.cinema -> e).toMap
 
-  private val cinemasOf: Map[String, Seq[models.Cinema]] = ownSlot.groupMap(_.detailGroup)(_.cinema).view.mapValues(_.distinct).toMap
+  private val cinemasOf: Map[String, Seq[models.Cinema]] = ownSlot.toSeq.groupMap(_._2.detailGroup)(_._1)
 
   def of(cinema: models.Cinema, page: String): Option[models.SourceData] =
-    readers.of(cinema, page).flatMap(index.answer(_, page)).flatten.map(_.landed(enrichmentLanguage).pageFields)
+    ownSlot.get(cinema).flatMap(index.answer(_, page)).flatten.map(_.landed(enrichmentLanguage).pageFields)
 
   /** The venue pages' filings on the ONE feed every input's change comes on ([[VenuePageIndex]] files there each page
    *  whose answer a settle moved, as the model and the agreement stage read their own): the projection's view of them

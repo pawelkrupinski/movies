@@ -28,7 +28,6 @@ final class RetiredSourceScraper(retired: CinemaScraper, details: DetailEnricher
   override def defersTmdbResolution: Boolean = details.defersTmdbResolution
   override def pagesSharedAcrossVenues: Boolean = details.pagesSharedAcrossVenues
   def fetchFilmDetail(ref: String): Option[FilmDetail] = details.fetchFilmDetail(ref)
-  override def reads(page: String): Boolean  = details.reads(page)
 }
 
 object RetiredSourceScraper {
