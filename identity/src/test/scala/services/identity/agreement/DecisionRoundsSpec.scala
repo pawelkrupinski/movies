@@ -121,6 +121,16 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     rounds shouldBe 3
   }
 
+  // DE mirror 2026-12-04: each hit's title parsed for a house's banner once a search finding it, +2 MB a quiet tick
+  it should "parse each hit's title once, however many families' searches find it" in {
+    val parsed = mutable.ArrayBuffer.empty[String]
+    val found  = AgreementCandidates.productionsIn(queries, families,
+      [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => keys.map(key => key.readFrom(produced(key.family))), mutable.Set.empty, None,
+      title => { parsed += title; Broadcast.billsAProduction(title) })
+    found.films.map(_.title).distinct.sorted shouldBe queries.sorted
+    parsed.sorted shouldBe queries.sorted
+  }
+
   // stage 4b's fold of the inline ask into the correction's own rounds: before, the ask read the whole correction again
   // of its source -- TMDB's records, the posters, the candidates -- though an ask asks only the families
   "A model take's correction met in a new shape" should "ask inline in its own rounds, reading again after each only what an ask can change" in {

@@ -125,9 +125,10 @@ private[agreement] object AgreementCandidates {
     val searches = families.flatMap(family =>
       queries.filterNot(text => family.latinTitlesOnly && !tools.LatinScript.hasLetter(text)).map(FamilyKeys.Titled(family, _)))
     val searched = searches.zip(read(searches))
-    val records  = searched.flatMap { case (search, answer) =>
-      answer.answered.toSeq.flatMap(_.take(FamilyLookups.Records)).filter(hit => billsAProduction(hit.title)).map(hit => FamilyKeys.Record(search.family, hit.id))
-    }.distinct
+    val hits     = searched.flatMap { case (search, answer) => answer.answered.toSeq.flatMap(_.take(FamilyLookups.Records)).map(search.family -> _) }
+    // each title parsed once, however many searches find it (DE 2026-12-04: parsed once a hit, +2 MB a quiet tick)
+    val billing  = hits.map(_._2.title).distinct.filter(billsAProduction).toSet
+    val records  = hits.collect { case (family, hit) if billing(hit.title) => FamilyKeys.Record(family, hit.id) }.distinct
     val recorded = records.zip(read(records))
     val answers  = searched ++ recorded
     // a verdict's fill reads them: in its receipt, answered or not
