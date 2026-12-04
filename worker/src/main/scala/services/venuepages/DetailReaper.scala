@@ -176,7 +176,7 @@ object DetailPages {
         for {
           cinema <- Source.cinemaOf(source).toSeq
           e      <- enrichersByCinema.getOrElse(cinema, Nil)
-          ref    <- DetailEnricher.nativeRefOf(slot).toSeq
+          ref    <- DetailEnricher.nativeRefOf(slot).filter(e.reads).toSeq
         } yield Ask(e, ref, EnrichDetailsTasks.pageDedupKey(e.detailGroup, ref))
       }.distinctBy(_.dedupKey)
   }

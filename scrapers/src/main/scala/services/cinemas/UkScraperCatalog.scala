@@ -3,7 +3,7 @@ package services.cinemas
 import java.time.LocalDate
 
 import models.*
-import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
 import services.cinemas.uk.{AdmitOneClient, BfiSouthbankClient, CineworldClient, GlitterfishGuideClient, NovaCinemaClient, OdeonClient, PicturehouseClient, PicturehouseSchedule, OmniplexClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources}
 
 /**
@@ -33,6 +33,15 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   /** Every UK venue's scraper, in roster.json's order — its groups' order is each page's scrape
    *  order, so moving a group reorders the scrapers of every page it shares. */
   val scrapers: Seq[CinemaScraper] = UkSourcesData.venues.map(scraper)
+
+  /** The Flicks client of each venue that moved off flicks.co.uk to a source reading no page of its own (a box office, a
+   *  chain's own site): the reader of the Flicks film pages the listings it still holds name, whose year and directors
+   *  identity decides on — those pages stay read, as a retired venue's do ([[RetiredSourceScraper]]), until the listings
+   *  naming them pass. It reads Flicks' film pages only ([[FlicksClient.reads]]), and is never scraped. */
+  val keptPageReaders: Seq[DetailEnricher] = UkSourcesData.venues.zip(scrapers).collect {
+    case (UkVenueSources(cinema, primary, Some(slug)), own) if !primary.isInstanceOf[UkFeed.Flicks] && !own.isInstanceOf[DetailEnricher] =>
+      flicks(slug, cinema)
+  }
 
   private def scraper(venue: UkVenueSources): CinemaScraper = venue.primary match {
     case UkFeed.Flicks(slug)         => RetiredSourceScraper.of(flicks(slug, venue.cinema), UkScraperCatalog.FlicksRetired)

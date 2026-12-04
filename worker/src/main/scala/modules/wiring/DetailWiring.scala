@@ -30,8 +30,9 @@ trait DetailWiring { self: WorkerWiring =>
   // (confirmed live via /metrics: `country="pl"` recording real successes/
   // failures for a UK-only chain) even though no Polish cinema is a Cineworld
   // venue.
-  lazy val detailEnrichers: Seq[DetailEnricher] =
-    countryScrapers.collect { case de: DetailEnricher => de }
+  // With them, a venue that moved off a source to one reading no page of its own keeps that source's reader for the
+  // pages its held listings name (`CinemaScraperCatalog.detailReaders`).
+  lazy val detailEnrichers: Seq[DetailEnricher] = cinemaScraperCatalog.detailReaders(countryScrapers)
 
   /** Each detail enricher by the detail group a task names. */
   lazy val detailEnrichersByGroup: Map[String, DetailEnricher] = detailEnrichers.map(de => de.detailGroup -> de).toMap

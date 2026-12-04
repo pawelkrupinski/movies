@@ -97,7 +97,7 @@ object ProdLookupInputs {
    *  read from venue_pages alone ([[lookups]]); none is ever fetched ([[NoFetch]]). */
   def enrichersOf(country: Country, clock: Clock): Seq[services.cinemas.common.DetailEnricher] = {
     val catalog = new services.cinemas.CinemaScraperCatalog(NoFetch, new models.VenueClock(clock), clock, TitleNormalizer.forCountry(country))
-    country.cities.flatMap(city => catalog.byCity.getOrElse(city, Nil)).collect { case e: services.cinemas.common.DetailEnricher => e }.distinct
+    catalog.detailReaders(country.cities.flatMap(city => catalog.byCity.getOrElse(city, Nil)))
   }
 
   private def venuePages(database: MongoDatabase, pages: Seq[String]): Seq[BsonDocument] =

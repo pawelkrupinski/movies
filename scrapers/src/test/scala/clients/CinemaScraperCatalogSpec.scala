@@ -368,6 +368,26 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
   }
 
+  // A venue moved off flicks.co.uk to a source that reads no page of its own (HOME Manchester to its Spektrix box
+  // office, a5add0283a) still holds the listings Flicks gave it, each naming its Flicks film page, whose year and
+  // directors identity decides on: it keeps its Flicks client as the reader of those pages, and of no other. Without
+  // it HOME's held "Summer of Soul" lost its 2021, and with it its film (Identity takes #624).
+  it should "keep a UK venue moved off Flicks reading the Flicks film pages its held listings name" in {
+    val c       = catalog()
+    val home    = UkRoster("HomeManchester")
+    c.all.filter(_.cinema == home).map(_.getClass) shouldBe Seq(classOf[SpektrixClient])
+    val readers = c.detailReaders(c.all.filter(_.cinema == home))
+    readers.map(_.cinema) shouldBe Seq(home)
+    readers.head.detailGroup shouldBe FlicksClient.detailGroupOf(FlicksMarket.UnitedKingdom)
+    readers.head.reads("https://www.flicks.co.uk/movie/summer-of-soul/") shouldBe true
+    readers.head.reads("https://homemcr.org/film/summer-of-soul/") shouldBe false
+    // a venue whose own client reads its pages has that client alone as its reader; a Flicks-only venue its retired client
+    val sheffield = c.all.filter(_.cinema == UkRoster("CineworldSheffield"))
+    c.detailReaders(sheffield) shouldBe sheffield.collect { case reader: services.cinemas.common.DetailEnricher => reader }
+    val newtownards = c.all.filter(_.cinema == UkRoster("IMCNewtownardsMovieland"))
+    c.detailReaders(newtownards) shouldBe newtownards
+  }
+
   // Seventeen of those venues run on the Glitterfish cinema-site platform and read their own site: The Light Cinemas
   // (`<town>.thelight.co.uk`) and Parkway Cinemas (`<town>.parkwaycinemas.co.uk`), each one miniguide script for the
   // whole programme (`GlitterfishGuideClientSpec`).
