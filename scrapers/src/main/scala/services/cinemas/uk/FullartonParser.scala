@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, SlotsToMovies}
-import services.cinemas.uk.UkText.plain
+import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
  * Pure reading of The Fullarton's own site (`thefullarton.co.uk`, captured 2026-12-04): its home page holds a card for each
@@ -22,8 +22,6 @@ object FullartonParser {
   private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening { def format: List[String] = Nil }
 
   private val Trailer  = """https://(?:www\.)?youtube\.com/embed/[\w-]+""".r
-  private val Hours    = """(\d+)\s*h""".r
-  private val Minutes  = """(\d+)\s*m\b""".r
   private val EventDir = """/events/([^/]+)/""".r
 
   /** The home page's events from `today` on. */
@@ -50,7 +48,7 @@ object FullartonParser {
     val facts  = card.select("p").asScala.toSeq.map(_.text.plain)
     def fact(label: String) = facts.collectFirst { case line if line.startsWith(label) => line.stripPrefix(label).trim }
     CinemaMovie(
-      movie      = Movie(title = title, runtimeMinutes = fact("Run Time:").flatMap(runtime), genres = fact("Event Type:").toSeq.flatMap(genres)),
+      movie      = Movie(title = title, runtimeMinutes = fact("Run Time:").flatMap(_.hoursAndMinutes), genres = fact("Event Type:").toSeq.flatMap(genres)),
       cinema     = cinema,
       posterUrl  = poster,
       filmUrl    = poster.flatMap(EventDir.findFirstMatchIn(_)).map(slug => s"$origin/events/${slug.group(1)}"),
@@ -58,12 +56,6 @@ object FullartonParser {
       showtimes  = showtimes,
       trailerUrl = Trailer.findFirstIn(card.outerHtml),
       ageRating  = Option(card.selectFirst("img.bbfc-rating-icon")).map(_.attr("alt").stripPrefix("BBFC Rating:").trim).flatMap(AgeRating.normalize))
-  }
-
-  /** "1h 38m", "2h 6m (inc Interval)", "3h (inc interval) TBC": the hours and minutes; none for "To Be Advised". */
-  private def runtime(text: String): Option[Int] = {
-    val total = Hours.findFirstMatchIn(text).map(_.group(1).toInt * 60).getOrElse(0) + Minutes.findFirstMatchIn(text).map(_.group(1).toInt).getOrElse(0)
-    Some(total).filter(_ > 0)
   }
 
   /** "Cinema - Sci-fi/Action": a film's genres; a live broadcast's type ("Opera - Filmed Live") names none. */

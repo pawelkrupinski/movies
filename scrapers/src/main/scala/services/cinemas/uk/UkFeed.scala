@@ -51,6 +51,8 @@ object UkFeed {
   sealed trait OriginSite extends BoxOffice { def origin: String }
   /** An origin site that is one venue's own (or a small platform) with a client of its own, built by `UkScraperCatalog.ownSiteScraper`. */
   sealed trait OwnSite extends OriginSite
+  /** An own site that sells through TicketSource, which is blocked to us: its pages are the programme and the booking links stay TicketSource's. */
+  sealed trait TicketedSite extends OwnSite
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
   final case class Glitterfish(origin: String) extends OriginSite
   /** An IMC Cinemas venue's full-schedule page on the chain's site (`imc.ie/Schedule/<Town>/`) ([[ImcCinemasClient]]). */
@@ -72,15 +74,15 @@ object UkFeed {
   /** SjtScarborough's own site ([[SjtScarboroughClient]]). */
   final case class SjtScarborough(origin: String) extends OwnSite
   /** A venue on the Diary programme software (Star and Shadow Newcastle, the Cube Bristol): its film view of the programme and each event's page ([[DiaryProgrammeClient]]). */
-  final case class DiaryProgramme(origin: String) extends OwnSite
+  final case class DiaryProgramme(origin: String) extends TicketedSite
   /** The Fullarton, Castle Douglas: its home page is the programme ([[FullartonClient]]). */
-  final case class Fullarton(origin: String) extends OwnSite
+  final case class Fullarton(origin: String) extends TicketedSite
   /** A cinema whose programme is a Squarespace events collection, by the site's origin and the collection's path ([[SquarespaceCinemaClient]]). */
-  final case class SquarespaceCinema(origin: String, path: String) extends OwnSite
+  final case class SquarespaceCinema(origin: String, path: String) extends TicketedSite
   /** Leigh Film Factory's own site ([[LeighFilmFactoryClient]]). */
-  final case class LeighFilmFactory(origin: String) extends OwnSite
+  final case class LeighFilmFactory(origin: String) extends TicketedSite
   /** The Sherborne Cinema's own site ([[SherborneCinemaClient]]). */
-  final case class SherborneCinema(origin: String) extends OwnSite
+  final case class SherborneCinema(origin: String) extends TicketedSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */

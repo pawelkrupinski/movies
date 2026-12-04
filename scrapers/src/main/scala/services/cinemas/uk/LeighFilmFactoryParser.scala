@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse}
-import services.cinemas.uk.UkText.plain
+import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
  * Pure reading of Leigh Film Factory's own site (`leighfilmfactory.com`, captured 2026-12-04):
@@ -27,8 +27,6 @@ object LeighFilmFactoryParser {
 
   private val Trailer  = """https://www\.youtube\.com/embed/[\w-]+""".r
   private val Heading  = """^(.*?)\s*(?:\((\d{4})\))?$""".r
-  private val Hours    = """(?i)(\d+)\s*hours?""".r
-  private val Minutes  = """(?i)(\d+)\s*minutes?""".r
 
   /** The page the listing names next. */
   def nextPage(listing: String): Option[String] =
@@ -68,7 +66,7 @@ object LeighFilmFactoryParser {
     val fields   = right.map(labelled).getOrElse(Map.empty)
     val booked   = card.showtimes
     CinemaMovie(
-      movie      = Movie(title = card.title, runtimeMinutes = fields.get("duration").flatMap(runtime), releaseYear = year, genres = fields.get("genre").toSeq.flatMap(ScraperParse.commaItems)),
+      movie      = Movie(title = card.title, runtimeMinutes = fields.get("duration").flatMap(_.hoursAndMinutes), releaseYear = year, genres = fields.get("genre").toSeq.flatMap(ScraperParse.commaItems)),
       cinema     = cinema,
       posterUrl  = card.posterUrl,
       filmUrl    = card.detailUrl,
@@ -88,11 +86,6 @@ object LeighFilmFactoryParser {
         case _              => None
       }
     }.reverse.toMap
-
-  private def runtime(text: String): Option[Int] = {
-    val total = Hours.findFirstMatchIn(text).map(_.group(1).toInt * 60).getOrElse(0) + Minutes.findFirstMatchIn(text).map(_.group(1).toInt).getOrElse(0)
-    Some(total).filter(_ > 0)
-  }
 
   /** The description: the text after the certificate's guidance line. */
   private def synopsis(right: Element): Option[String] =

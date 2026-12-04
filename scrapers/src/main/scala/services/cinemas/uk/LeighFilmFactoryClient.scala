@@ -25,15 +25,15 @@ class LeighFilmFactoryClient(
     cards(today).map(card => LeighFilmFactoryParser.withDetail(card, card.detailUrl.map(url => page(url.stripPrefix(base))), cinema))
 
   /** Every listing page's cards, page by page: each page read once, the next one named by its own link (bounded). */
-  @scala.annotation.tailrec
-  private def cards(today: LocalDate, next: Option[String] = Some(LeighFilmFactoryClient.BoxOffice), found: Seq[LeighFilmFactoryParser.Card] = Nil, round: Int = 0)
-    : Seq[LeighFilmFactoryParser.Card] =
-    next.filter(_ => round < LeighFilmFactoryClient.MaxPages) match {
-      case None       => found
-      case Some(path) =>
-        val listing = page(path)
-        cards(today, LeighFilmFactoryParser.nextPage(listing), found ++ LeighFilmFactoryParser.cards(listing, base, today), round + 1)
-    }
+  private def cards(today: LocalDate): Seq[LeighFilmFactoryParser.Card] =
+    listings.flatMap(LeighFilmFactoryParser.cards(_, base, today))
+
+  private def listings: Seq[String] = LazyList.unfold((Option(LeighFilmFactoryClient.BoxOffice), 0))(readNext).toList
+
+  private def readNext(state: (Option[String], Int)): Option[(String, (Option[String], Int))] =
+    state._1.filter(_ => state._2 < LeighFilmFactoryClient.MaxPages).map(path => nextOf(page(path), state._2))
+
+  private def nextOf(listing: String, round: Int): (String, (Option[String], Int)) = (listing, (LeighFilmFactoryParser.nextPage(listing), round + 1))
 }
 
 object LeighFilmFactoryClient {
