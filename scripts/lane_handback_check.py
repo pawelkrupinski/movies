@@ -17,7 +17,7 @@ that applies and is absent; exit 0 only when none is:
      `identity-what-if-verdicts` release (the record is $KINOWO_IDENTITY_CACHE/what-if-verdicts/<head>-<base>.tsv);
   3. a full unit run newer than HEAD: a successful identity-run.yml run (scripts/ci-sbt's measure lane) of the head
      whose title says testUnit, or a --unit-log FILE (the log of `scripts/sbt-warm testUnit`, any module count) written after the head
-     commit whose every summary (`Tests: succeeded N, failed 0`, `Suites: ... aborted 0`, `Passed: Total N, Failed 0, Errors 0`) is clean, at least one;
+     commit (or after an earlier head whose proof carries, rule 1) whose every summary (`Tests: succeeded N, failed 0`, `Suites: ... aborted 0`, `Passed: Total N, Failed 0, Errors 0`) is clean, at least one;
   4. `scripts/ci/commit_rules.py` (allowlists and driftguards) is clean over the range;
   5. the landing check's cheap gates (the pyquality, jsquality, catalogue, nosync ... ratchets and generated-file checks, selected by
      the changed paths by the pre-push hook's own plan) pass: `scripts/land-precheck --gates-only` over the range (~1 min with a
@@ -44,6 +44,8 @@ import fail_before  # noqa: E402  (this directory: the script's own, first on sy
 
 PRODUCTION = re.compile(r"(^|/)src/main/|^build\.sbt$|^project/")
 TEST_SIDE = re.compile(r"(^|/)src/(test|it|page)/|_test\.py$|-test\.sh$|^test/resources/")
+# The sources a fail-before test lives in: a commit touching only baselines or other generated test/resources files is no test commit.
+TEST_SOURCE = re.compile(r"(^|/)src/(test|it|fixtures|page)/|_test\.py$|-test\.sh$")
 COUNTRIES = ("pl", "de", "uk", "es", "us")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # The summaries the repo's runners print (scripts/sbt-warm, a module's own sbt, the ci-sbt measure lane, each once a module of
@@ -109,14 +111,23 @@ class Evidence:
         done = self.run("git", "log", "-1", "--format=%ct", self.lane.head)
         return float(done.stdout.strip() or 0)
 
+    def ran_for_head(self, written: float) -> bool:
+        """Whether a run finished at `written` is of the head: after its commit, or after an earlier head (the reflog's)
+        whose proof carries over the rebase (`carries`)."""
+        if written >= self.commit_time():
+            return True
+        lines = self.run("git", "reflog", "-n", "50", "--format=%H %ct").stdout.splitlines()
+        earlier = {sha for sha, ct in (l.split() for l in lines if l.strip()) if float(ct) <= written} - {self.lane.head}
+        return any(self.carries(old, self.lane.base, self.lane.head) for old in sorted(earlier))
+
 
 def fail_before_missing(ev: Evidence) -> List[str]:
     lane = ev.lane
     if not any(PRODUCTION.search(p) for p in ev.repo.changed(lane.base, lane.head)):
         return []
-    tests = [c for c in ev.repo.commits(f"{lane.base}..{lane.head}") if any(TEST_SIDE.search(p) for p in ev.repo.changed_in(c))]
+    tests = [c for c in ev.repo.commits(f"{lane.base}..{lane.head}") if any(TEST_SOURCE.search(p) for p in ev.repo.changed_in(c))]
     if not tests:
-        return ["production code changed but no commit touches a test-side file: the commit gate wants a fail-before test"]
+        return ["production code changed but no commit touches a test source: the commit gate wants a fail-before test"]
     newest = tests[0]
     proven = fail_before.proven_commits(ev.files, fail_before.proven_path(ev.env))
     if newest in proven:
@@ -214,10 +225,9 @@ def unit_missing(ev: Evidence, logs: Sequence[str]) -> List[str]:
                        "conclusion,displayTitle", "--limit", "30"], GH_TIMEOUT, quiet=True) or []
     if any(r.get("conclusion") == "success" and "testUnit" in r.get("displayTitle", "") for r in runs):
         return []
-    committed = ev.commit_time()
     for path in logs:
         try:
-            if ev.files.mtime(path) >= committed and unit_log_passed(ev.files.read(path).decode(errors="replace")):
+            if ev.ran_for_head(ev.files.mtime(path)) and unit_log_passed(ev.files.read(path).decode(errors="replace")):
                 return []
         except FileNotFoundError:
             continue

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from typing import Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -92,7 +93,7 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         self.git(self.checkout, "reset", "-q", "--hard", "origin/main")
         self.write("repo/web/src/main/Bar.scala", "object Bar\n")
         self.head = self.commit_tree(self.checkout, "Bar, untested")
-        self.assertMissing(self.check(), "no commit touches a test-side file")
+        self.assertMissing(self.check(), "no commit touches a test source")
 
     def test_identity_paths_without_a_what_if_verdict_are_missing(self) -> None:
         self.write("repo/.impact", "")
@@ -143,7 +144,7 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
             with self.subTest(text=text[-60:]):
                 self.assertEqual(1, self.unit_log_verdict(text))
 
-    def rebase_over(self, path: str, text: str) -> str:
+    def rebase_over(self, path: str, text: str, **git_env: dict[str, str]) -> str:
         """Main gains a commit writing `path`; the lane's commit is cherry-picked over it: the new head (the old one stays recorded)."""
         old = self.head
         self.git(self.checkout, "checkout", "-q", "--detach", "origin/main")
@@ -151,7 +152,7 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         self.commit_tree(self.checkout, "main moves")
         self.git(self.checkout, "push", "-q", "origin", "HEAD:main")
         self.git(self.checkout, "fetch", "-q", "origin")
-        self.git(self.checkout, "cherry-pick", old)
+        self.git_dated(old, git_env.get("extra"))
         self.head = self.git(self.checkout, "rev-parse", "HEAD").strip()
         return old
 
@@ -164,6 +165,9 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         self.assertEqual(0, done.code, done.output)
         self.assertIn(f"fail-before carried from {old[:12]}", done.output)
         self.assertIn(f"what-if carried from {old[:12]}", done.output)
+
+    def git_dated(self, old: str, extra: Optional[dict[str, str]]) -> None:
+        cli_harness.scratch_git(self.checkout, "cherry-pick", old, extra=extra)
 
     def assert_no_carry_over_main_change(self, path: str, reaches: bool) -> None:
         old = self.rebase_over(path, "object Other\n")
@@ -200,6 +204,22 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         os.utime(log, (1, 1))
         done = self.run_tool(self.checkout, "--unit-log", log, env=self.env_extra, cwd=self.checkout)
         self.assertMissing(done, "no full unit run")
+
+    def test_a_unit_log_written_before_a_rebased_head_stands_when_the_patch_carries(self) -> None:
+        old = self.head
+        self.write("runs.json", "[]")
+        self.rebase_over("scripts/hooks/pre-push", "#!/bin/sh\n", extra={"GIT_COMMITTER_DATE": "2099-01-01T00:00:00"})
+        log = self.write("unit.log", "[info] Passed: Total 9, Failed 0, Errors 0, Passed 9\n")
+        written = int(self.git(self.checkout, "log", "-1", "--format=%ct", old)) + 5
+        os.utime(log, (written, written))  # after the old head, before the rebased one
+        done = self.run_tool(self.checkout, "--unit-log", log, env=self.env_extra, cwd=self.checkout)
+        self.assertEqual(0, done.code, done.output)
+
+    def test_the_newest_test_commit_is_the_newest_touching_test_sources_not_a_baseline(self) -> None:
+        self.write("repo/test/resources/py-quality-baseline.tsv", "row\n")
+        self.commit_tree(self.checkout, "baseline only")
+        done = self.check()
+        self.assertEqual(0, done.code, done.output)
 
     def test_commit_rules_that_refuse_the_range_are_missing(self) -> None:
         self.write("repo/.rules-bad", "")
