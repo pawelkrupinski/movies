@@ -87,7 +87,7 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** The questions `listing`'s OWN facts lead the stage to ask -- its titles' and directors' searches and the records
    *  their hits name, as the stage asks them of any cluster holding it (the family verdicts over the listing alone, every
    *  gap they meet), and the posters the poster vote and veto read of it while they are not hashed: its venue poster
-   *  ([[PosterEvidence.urls]]), then those of the films its own searches find ([[AgreementCandidates.postersOf]] over the listing
+   *  ([[PosterEvidence.urls]]), then those of the films its own searches find ([[TakePosters.postersOf]] over the listing
    *  alone). None for an event no film database holds ([[NonFilmEvents]]), whose families are never asked nor its poster
    *  hashed -- a title shaped as a franchise's marathon reads as one here, the model's searches that may make it a film's
    *  ([[ResolverDecision.filmTitled]]) not read yet: its families are asked once its decision says so. What the model's

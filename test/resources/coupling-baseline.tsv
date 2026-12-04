@@ -150,7 +150,7 @@ fanout	services.identity.ResolverRun	13
 fanout	services.identity.SourceCannotLinks	11
 fanout	services.identity.VenueSlots	11
 fanout	services.identity.agreement.Agreement	17
-fanout	services.identity.agreement.AgreementCandidates	18
+fanout	services.identity.agreement.AgreementCandidates	17
 fanout	services.identity.agreement.AgreementEvidence	16
 fanout	services.identity.agreement.AgreementPipeline	19
 fanout	services.identity.agreement.AgreementSources	11

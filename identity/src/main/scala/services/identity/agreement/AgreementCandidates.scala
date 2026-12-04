@@ -4,7 +4,7 @@ import scala.collection.mutable
 
 import services.identity.IdentityLookups
 import services.identity.measures.MeasuredListing
-import services.identity.measures.{Evidence, FallbackIds, Listing, ListingShape, PosterEvidence}
+import services.identity.measures.{Evidence, FallbackIds, Listing, ListingShape}
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Question, VoterFamily}
 
 /** The TMDB films a cluster's own evidence reaches, as the stage's takes and corrections read them: its candidates, its
@@ -67,35 +67,14 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
   private[agreement] def waitsOn(film: Int): Boolean = !evidence.attempted(Question.Record(film))
 
   /** The questions `listing`'s own facts lead the stage to ask ([[AgreementPipeline.questionsOf]], [[AgreementEvidence.questionsOf]]):
-   *  its families' over it alone, then its posters ([[postersOf]]). */
-  private[agreement] def questionsOf(listing: Listing): Set[Question] = evidence.questionsOf(listing, postersOf)
+   *  its families' over it alone, then its posters ([[TakePosters.postersOf]]). */
+  private[agreement] def questionsOf(listing: Listing): Set[Question] = evidence.questionsOf(listing, posters.postersOf)
 
-  /** The posters `listing` ALONE leads the stage to ask while they are not hashed, noted in `asked`: its venue poster,
-   *  then those of the films its own searches find ([[AgreementPipeline.questionsOf]]), as `alone` holds them -- decided
-   *  in rounds over its keys ([[AgreementCandidates.distancesOver]]), the films its searches find read as the model's
-   *  resolver reads them, over TMDB's lookups as keys ([[HeldLookups.knownIn]]). None of the films while a search is
-   *  unanswered: the search is a question already, and the posters its answer leads to are asked once it is
-   *  (ModelInputGate's askLedTo). */
-  private[agreement] def postersOf(listing: Listing, asked: mutable.Set[Question], alone: AgreementSnapshot): Unit =
-    asked ++= HeldAnswers.rounds(KeySource.read(evidence.over(alone))) { held =>
-      AgreementCandidates.distancesOver(held, evidence.hasTmdb, Seq(listing).filter(PosterEvidence.shows), also = None)(
-        HeldLookups.knownIn(held)(tmdb => ClusterCandidates.filmsOf(evidence.nodesOf(Seq(listing), tmdb))).value.getOrElse(Nil))._2
-    }._1
-
-  /** Where a take reads its keys: the stage's shared ones, and the clusters' candidates ([[CorrectionKeySource.Candidates]]). */
-  private lazy val takeKeys = new CorrectionKeySource(evidence, this)
-
-  /** The nearest each of the `cluster`'s candidates (and `also`, the film the families agree on) comes to each of its
-   *  venue posters ([[PosterReading.distances]]), decided in rounds over its keys as the apply's answers hold them
-   *  ([[AgreementCandidates.distancesOver]]): the posters, the cluster's candidates and TMDB's records of them. */
+  /** The venue posters' reading in rounds over keys: a listing's alone ([[TakePosters.postersOf]]), a take's distances ([[TakePosters.takeDistances]]). */
+  private lazy val posters = new TakePosters(evidence, this)
+  /** [[TakePosters.takeDistances]]. */
   private[agreement] def takeDistances(cluster: AgreementEvidence.Cluster, showing: Seq[Listing], also: Option[Int],
-                              asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = {
-    val (distances, asking) = HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
-      AgreementCandidates.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
-    }._1
-    asked ++= asking
-    distances
-  }
+                                       asked: mutable.Set[Question]): Answer[Seq[Map[Int, Option[Int]]]] = posters.takeDistances(cluster, showing, also, asked)
 
   /** The TMDB films the listings' own evidence reaches, none denied and no fallback id — None while a search they ask
    *  has no answer. */
@@ -121,21 +100,6 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
 }
 
 private[agreement] object AgreementCandidates {
-  /** The nearest each of a cluster's `candidates` (read only where a venue poster is shown) and `also` come to each of the
-   *  venue posters `showing` show ([[PosterReading.distances]]), over what `held` holds: the posters, the question memory's
-   *  say on them, and TMDB's records of the candidates ([[HeldLookups.Record]], all held a round at once) -- a function of
-   *  `held`, with the posters it asks. */
-  private[agreement] def distancesOver(held: HeldAnswers, hasTmdb: Boolean, showing: Seq[Listing], also: Option[Int])(
-      candidates: => Seq[Int]): (Answer[Seq[Map[Int, Option[Int]]]], Set[Question]) = {
-    val asking = mutable.Set.empty[Question]
-    val tmdb   = new HeldLookups(held, Dependency.Via.Tmdb, mutable.Map.empty)
-    val records: Seq[Int] => Int => Option[services.identity.measures.Film] = films => {
-      held.hold(films.map(HeldLookups.Record(Dependency.Via.Tmdb, _)))
-      tmdb.record(_).answered.flatten
-    }
-    (new PosterReading(held).distances(hasTmdb, records)(showing, also, asking, candidates), asking.toSet)
-  }
-
   /** The TMDB films the `listings`' own title searches find by `search` ([[titleQueries]]) — the candidates a
    *  poster may name against a model take, read off the answers the model already holds without scoring them again: a
    *  resolver pass per take cost a cold projection 10 GB of allocation over the five corpora (2026-10-06). None while

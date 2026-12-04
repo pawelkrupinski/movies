@@ -1694,6 +1694,7 @@ services.identity.agreement.FillAnswers	collaborator
 services.identity.agreement.FillTake	collaborator
 services.identity.agreement.HeldAnswers	data
 services.identity.agreement.HeldLookups	collaborator
+services.identity.agreement.HeldRoundLookups	collaborator
 services.identity.agreement.InMemoryAgreementKeys	collaborator
 services.identity.agreement.InMemoryAgreementVerdicts	collaborator
 services.identity.agreement.InlineAsker	collaborator
@@ -1725,6 +1726,7 @@ services.identity.agreement.StoredVerdict	data
 services.identity.agreement.SuspectTakes	collaborator
 services.identity.agreement.SynopsisEvidence	data
 services.identity.agreement.Take	data
+services.identity.agreement.TakePosters	collaborator
 services.identity.agreement.TmdbReadTracking	collaborator
 services.identity.agreement.UnifiedEvidence	collaborator
 services.identity.agreement.UnifiedRules	collaborator
