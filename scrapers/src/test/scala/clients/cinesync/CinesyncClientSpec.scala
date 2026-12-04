@@ -97,4 +97,11 @@ class CinesyncClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     an [IllegalArgumentException] should be thrownBy CinesyncParser.moviePaths("<html></html>")
     an [IllegalStateException] should be thrownBy CinesyncParser.film("<html></html>", s"$site/movies/x", UkRoster("TheOxfordCinemaCafe"), today)
   }
+
+  // 2026-12-04 captures of the Rio Burnham-on-Crouch's site (`www.rioburnham.co.uk`): its sitemap and four of its eleven film pages, each cut like the Oxford's.
+  "the Rio Burnham-on-Crouch" should "read its films off the sitemap and film pages, to the last screening it sells" in {
+    val rio = new CinesyncClient(new FakeHttpFetch("cinesync"), "https://www.rioburnham.co.uk", UkRoster("RioBurnhamOnCrouch"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+    rio should have size 4
+    rio.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be >= LocalDate.of(2026, 12, 20)
+  }
 }

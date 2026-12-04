@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 174
+    retired should have size 167
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -459,10 +459,10 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // Aberystwyth, Scala Ilkeston) and read their own: the sitemap and each film page's JSON-LD (`CinesyncClientSpec`).
   it should "read the CINEsync venues off their own sites, no longer awaiting a source" in {
     val cinesync = catalog().all.collect { case client: CinesyncClient => client }
-    cinesync should have size 6
+    cinesync should have size 7
     cinesync.foreach(_.awaitingSource shouldBe false)
-    cinesync.flatMap(_.sourceUrl).distinct should have size 6
-    cinesync.flatMap(_.scrapeHosts).toSet shouldBe Set("www.lumiereromford.com", "www.oxfordcinema.co.uk", "www.fakenhamcinema.co.uk", "www.haverfordwestcinema.co.uk", "www.commodorecinema.com", "www.scalailkeston.co.uk")
+    cinesync.flatMap(_.sourceUrl).distinct should have size 7
+    cinesync.flatMap(_.scrapeHosts).toSet shouldBe Set("www.lumiereromford.com", "www.oxfordcinema.co.uk", "www.fakenhamcinema.co.uk", "www.haverfordwestcinema.co.uk", "www.commodorecinema.com", "www.scalailkeston.co.uk", "www.rioburnham.co.uk")
     cinesync.find(_.cinema == UkRoster("TheOxfordCinemaCafe")).value.sourceUrl.value shouldBe "https://www.oxfordcinema.co.uk/"
   }
 
@@ -504,7 +504,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.sourceUrl.value shouldBe "https://book.ilkleycinema.co.uk/IlkleyCinema.dll/"
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
-    savoyVenues should have size 69
+    savoyVenues should have size 71
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months
@@ -522,7 +522,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // Derby QUAD's box office files its films bare; its own pages carry the rest.
     c.all.find(_.cinema == UkRoster("QuadDerby")).value shouldBe a [QuadDerbyClient]
     val spektrixVenues = c.all.collect { case s: SpektrixClient => s.cinema }
-    spektrixVenues should have size 46
+    spektrixVenues should have size 48
   }
 
   // Theatr Mwldan's three screens never had a Flicks showtime; its Ticketsolve feed sells
@@ -535,7 +535,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     mwldan.fetch().flatMap(_.showtimes) should have size 238
     c.all.find(_.cinema == UkRoster("NerveCentreLondonderry")).value.fetch().flatMap(_.showtimes) should have size 14
     val ticketsolveVenues = c.all.collect { case t: TicketsolveClient => t.cinema }
-    ticketsolveVenues should have size 23
+    ticketsolveVenues should have size 25
   }
 
   // Nova Cinema Woking's seven screens never had a Flicks showtime; its own home page

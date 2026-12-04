@@ -49,7 +49,7 @@ VueCinemasGateshead	vue	10088	vue-cinemas-gateshead-tyne-wear
 CineworldHull	cineworld	x079w-cineworld-cinema-hull	cineworld-hull
 ForumBridlington	flicks	forum-bridlington	
 OdeonLuxeHull	odeon	440	odeon-luxe-hull
-PalaceCinemaMalton	flicks	palace-cinema-malton	
+PalaceCinemaMalton	savoyBoxOffice	https://book.palacemalton.info/PalaceMalton.dll/	palace-cinema-malton
 ParkwayBeverley	glitterfish	https://beverley.parkwaycinemas.co.uk	parkway-beverley
 ReelCinemaHull	admitOneAdvance	https://hull.reelcinemas.co.uk/hull/whatson	reel-cinema-hull
 VueCinemasHull	vue	10065	vue-cinemas-hull
@@ -140,7 +140,7 @@ MovieStarrCanveyIsland	flicks	movie-starr-canvey-island
 OdeonCinemaChelmsford	odeon	498	odeon-cinema-chelmsford
 OdeonCinemaColchester	odeon	515	odeon-cinema-colchester
 OdeonCinemaSouthendOnSea	odeon	500	odeon-cinema-southend-on-sea
-RioBurnhamOnCrouch	flicks	rio-burnham-on-crouch	
+RioBurnhamOnCrouch	cinesync	https://www.rioburnham.co.uk	rio-burnham-on-crouch
 RoxyMoviesBishopSStortford	flicks	empire-cinema-bishops	
 SaffronScreen	flicks	saffron-screen	
 VueCinemasBasildon	vue	10099	vue-cinemas-basildon
@@ -216,7 +216,7 @@ VueCinemasLeicester	vue	10026	vue-cinemas-leicester
 OmniplexDungannon	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/dungannon	omniplex-dungannon
 OmniplexOmagh	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/omagh	omniplex-omagh
 RitzMultiplexCookstown	indy	29|https://www.ritzmultiplex.com	ritz-multiplex-cookstown
-AberystwythArtsCentre	flicks	aberystwyth-arts-centre	
+AberystwythArtsCentre	ticketsolve	aberystwythartscentre-tickets	aberystwyth-arts-centre
 CommodoreCinemaAberystwyth	cinesync	https://www.commodorecinema.com	commodore-aberystwyth
 CrossHandsHallCinema	flicks	public-hall-cinema-cross-hands	
 Libanus1877	flicks	libanus-1877-borth	
@@ -239,7 +239,7 @@ CineworldHuntingdon	cineworld	x06xc-cineworld-cinema-huntingdon	cineworld-huntin
 CineworldStNeots	cineworld	x0tvc-cineworld-cinema-st-neots	cineworld-st-neots
 ElyCommunityCinema	savoy	https://elycinema.org.uk/ElyCommunityCinema.dll/	ely-community-cinema
 EverymanCinemaCambridge	everyman	G02AM	everyman-cinema-cambridge
-KeyTheatrePeterborough	flicks	key-theatre-peterborough	
+KeyTheatrePeterborough	spektrix	selladoor|Key Theatre Peterborough	key-theatre-peterborough
 LuxeWisbech	admitOnePanels	https://wisbech.picturedromecinemas.co.uk/whatson	luxe-wisbech
 OdeonLuxePeterborough	odeon	998	odeon-luxe-peterborough
 ShowcaseDeLuxPeterborough	showcase	X06JO	cinema-de-lux-peterborough
@@ -503,7 +503,7 @@ RegalCinemaEvesham	flicks	regal-evesham
 RegalCinemaTenburyWells	ticketsolve	regaltenbury	regal-tenbury-wells
 VueCinemasRedditch	vue	10081	vue-cinemas-redditch
 VueCinemasWorcester	vue	10017	vue-cinemas-worcester
-CourtyardHereford	flicks	courtyard-hereford	
+CourtyardHereford	spektrix	courtyardhereford	courtyard-hereford
 GatewayCinemaRossOnWye	flicks	gateway-ross-on-wye	
 OdeonCinemaHereford	odeon	848	odeon-cinema-hereford
 RichardBoothSBookshopHayOnWye	flicks	richard-booth-s-cinema-hay-on-wye	
@@ -750,7 +750,7 @@ CineworldQueensLinkAberdeen	cineworld	x079z-cineworld-cinema-aberdeen-queens-lin
 CineworldUnionSquareAberdeen	cineworld	x0fr5-cineworld-cinema-aberdeen-union-square	cineworld-union-square-aberdeen
 MorayPlayhouse	savoy	https://caledoniancinemas.co.uk/MorayPlayhouse.dll/	moray-playhouse-elgin
 Number30Huntly	indy	128|https://number30.org	number-30-huntly
-TheBarnBanchory	flicks	the-barn-banchory	
+TheBarnBanchory	ticketsolve	thebarnarts	the-barn-banchory
 VictoriaHallEllon	flicks	victoria-hall-ellon	
 CineworldSpeke	cineworld	x11bh-cineworld-cinema-speke	cineworld-speke
 CineworldStHelens	cineworld	x06xm-cineworld-cinema-st-helens	cineworld-st-helens
@@ -782,7 +782,7 @@ WatershedBristol	ticketsolve	watershed	watershed-bristol
 AbbeyCinemaAbingdon	flicks	abbey-cinema-abingdon	
 CineworldDidcot	cineworld	x083o-cineworld-cinema-didcot	cineworld-didcot
 CineworldWitney	cineworld	x0fr6-cineworld-cinema-witney	cineworld-witney
-CornExchangeCinemaWallingford	flicks	corn-exchange-cinema-wallingford	
+CornExchangeCinemaWallingford	savoyBoxOffice	https://cornexchangewallingford.savoysystems.co.uk/CornExchangeWallingford.dll/	corn-exchange-cinema-wallingford
 CurzonCinemaOxford	curzon	OXF1	curzon-cinema-oxford
 PhoenixPicturehouseOxford	picturehouse	014	phoenix-picturehouse-oxford
 RegalPicturehouseHenley	picturehouse	011	regal-picturehouse-henley

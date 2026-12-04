@@ -220,4 +220,15 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     watermark.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min should be >= onDec3
     all(watermark.flatMap(_.showtimes).map(_.bookingUrl.value)) should startWith("https://ivybridgewatermark.ticketsolve.com/shows/")
   }
+
+  // 2026-12-03 captures of two more rostered feeds (whole shows removed, nothing else altered): Aberystwyth Arts Centre files its films as
+  // "Sinema/Cinema" beside music, theatre and dance; The Barn Banchory as "Film", "Live Screening" and "Recorded Screening" beside workshops and music.
+  it should "read Aberystwyth Arts Centre's and The Barn Banchory's films by their own filing, to the last day each feed prints" in {
+    val aberystwyth = films("aberystwythartscentre-tickets", "AberystwythArtsCentre")
+    aberystwyth should have size 33
+    aberystwyth.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 1, 1)
+    val barn = films("thebarnarts", "TheBarnBanchory")
+    barn should have size 12
+    barn.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > onDec3
+  }
 }

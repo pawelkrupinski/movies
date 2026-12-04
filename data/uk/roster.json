@@ -62,7 +62,7 @@
    {"object": "CineworldHull", "displayName": "Cineworld Hull", "pillName": "Cineworld Hull", "flicks": "cineworld-hull", "primary": ["cineworld", "x079w-cineworld-cinema-hull"]},
    {"object": "ForumBridlington", "displayName": "Forum Bridlington", "pillName": "Forum Bridlington", "flicks": "forum-bridlington"},
    {"object": "OdeonLuxeHull", "displayName": "Odeon Luxe Hull", "pillName": "Odeon Luxe Hull", "flicks": "odeon-luxe-hull", "primary": ["odeon", "440"]},
-   {"object": "PalaceCinemaMalton", "displayName": "Palace Cinema Malton", "pillName": "Palace Malton", "flicks": "palace-cinema-malton"},
+   {"object": "PalaceCinemaMalton", "displayName": "Palace Cinema Malton", "pillName": "Palace Malton", "flicks": "palace-cinema-malton", "primary": ["savoyBoxOffice", "https://book.palacemalton.info/PalaceMalton.dll/"]},
    {"object": "ParkwayBeverley", "displayName": "Parkway Beverley", "pillName": "Parkway Beverley", "flicks": "parkway-beverley", "primary": ["glitterfish", "https://beverley.parkwaycinemas.co.uk"]},
    {"object": "ReelCinemaHull", "displayName": "Reel Cinema Hull", "pillName": "Reel Hull", "flicks": "reel-cinema-hull", "primary": ["admitOneAdvance", "https://hull.reelcinemas.co.uk/hull/whatson"]},
    {"object": "VueCinemasHull", "displayName": "Vue Cinemas Hull", "pillName": "Vue Hull", "flicks": "vue-cinemas-hull", "primary": ["vue", "10065"]}
@@ -177,7 +177,7 @@
    {"object": "OdeonCinemaChelmsford", "displayName": "Odeon Cinema Chelmsford", "pillName": "Odeon Chelmsford", "flicks": "odeon-cinema-chelmsford", "primary": ["odeon", "498"]},
    {"object": "OdeonCinemaColchester", "displayName": "Odeon Cinema Colchester", "pillName": "Odeon Colchester", "flicks": "odeon-cinema-colchester", "primary": ["odeon", "515"]},
    {"object": "OdeonCinemaSouthendOnSea", "displayName": "Odeon Cinema Southend-on-Sea", "pillName": "Odeon Southend-on-Sea", "flicks": "odeon-cinema-southend-on-sea", "primary": ["odeon", "500"]},
-   {"object": "RioBurnhamOnCrouch", "displayName": "Rio Burnham-on-Crouch", "pillName": "Rio Burnham-on-Crouch", "flicks": "rio-burnham-on-crouch"},
+   {"object": "RioBurnhamOnCrouch", "displayName": "Rio Burnham-on-Crouch", "pillName": "Rio Burnham-on-Crouch", "flicks": "rio-burnham-on-crouch", "primary": ["cinesync", "https://www.rioburnham.co.uk"]},
    {"object": "RoxyMoviesBishopSStortford", "displayName": "Roxy Movies Bishop’s Stortford", "pillName": "Roxy Movies Bishop’s Stortford", "flicks": "empire-cinema-bishops"},
    {"object": "SaffronScreen", "displayName": "Saffron Screen", "pillName": "Saffron Screen", "flicks": "saffron-screen"},
    {"object": "VueCinemasBasildon", "displayName": "Vue Cinemas Basildon", "pillName": "Vue Basildon", "flicks": "vue-cinemas-basildon", "primary": ["vue", "10099"]},
@@ -273,7 +273,7 @@
    {"object": "RitzMultiplexCookstown", "displayName": "Ritz Multiplex Cookstown", "pillName": "Ritz Multiplex Cookstown", "flicks": "ritz-multiplex-cookstown", "primary": ["indy", "29", "https://www.ritzmultiplex.com"]}
   ]},
   {"group": "dyfed", "venues": [
-   {"object": "AberystwythArtsCentre", "displayName": "Aberystwyth Arts Centre", "pillName": "Aberystwyth Arts Centre", "flicks": "aberystwyth-arts-centre"},
+   {"object": "AberystwythArtsCentre", "displayName": "Aberystwyth Arts Centre", "pillName": "Aberystwyth Arts Centre", "flicks": "aberystwyth-arts-centre", "primary": ["ticketsolve", "aberystwythartscentre-tickets"]},
    {"object": "CommodoreCinemaAberystwyth", "displayName": "Commodore Cinema Aberystwyth", "pillName": "Commodore Aberystwyth", "flicks": "commodore-aberystwyth", "primary": ["cinesync", "https://www.commodorecinema.com"]},
    {"object": "CrossHandsHallCinema", "displayName": "Cross Hands Hall & Cinema", "pillName": "Cross Hands Hall &", "flicks": "public-hall-cinema-cross-hands"},
    {"object": "Libanus1877", "displayName": "Libanus 1877", "pillName": "Libanus 1877", "flicks": "libanus-1877-borth"},
@@ -300,7 +300,7 @@
    {"object": "CineworldStNeots", "displayName": "Cineworld St Neots", "pillName": "Cineworld St Neots", "flicks": "cineworld-st-neots", "primary": ["cineworld", "x0tvc-cineworld-cinema-st-neots"]},
    {"object": "ElyCommunityCinema", "displayName": "Ely Community Cinema", "pillName": "Ely Community", "flicks": "ely-community-cinema", "primary": ["savoy", "https://elycinema.org.uk/ElyCommunityCinema.dll/"]},
    {"object": "EverymanCinemaCambridge", "displayName": "Everyman Cinema Cambridge", "pillName": "Everyman Cambridge", "flicks": "everyman-cinema-cambridge", "primary": ["everyman", "G02AM"]},
-   {"object": "KeyTheatrePeterborough", "displayName": "Key Theatre Peterborough", "pillName": "Key Theatre Peterborough", "flicks": "key-theatre-peterborough"},
+   {"object": "KeyTheatrePeterborough", "displayName": "Key Theatre Peterborough", "pillName": "Key Theatre Peterborough", "flicks": "key-theatre-peterborough", "primary": ["spektrix", "selladoor", "Key Theatre Peterborough"]},
    {"object": "LuxeWisbech", "displayName": "Luxe Wisbech", "pillName": "Luxe Wisbech", "flicks": "luxe-wisbech", "primary": ["admitOnePanels", "https://wisbech.picturedromecinemas.co.uk/whatson"]},
    {"object": "OdeonLuxePeterborough", "displayName": "Odeon Luxe Peterborough", "pillName": "Odeon Luxe Peterborough", "flicks": "odeon-luxe-peterborough", "primary": ["odeon", "998"]},
    {"object": "ShowcaseDeLuxPeterborough", "displayName": "Showcase de Lux Peterborough", "pillName": "Showcase de Lux Peterborough", "flicks": "cinema-de-lux-peterborough", "primary": ["showcase", "X06JO"]},
@@ -592,7 +592,7 @@
    {"object": "VueCinemasWorcester", "displayName": "Vue Cinemas Worcester", "pillName": "Vue Worcester", "flicks": "vue-cinemas-worcester", "primary": ["vue", "10017"]}
   ]},
   {"group": "herefordshire", "venues": [
-   {"object": "CourtyardHereford", "displayName": "Courtyard Hereford", "pillName": "Courtyard Hereford", "flicks": "courtyard-hereford"},
+   {"object": "CourtyardHereford", "displayName": "Courtyard Hereford", "pillName": "Courtyard Hereford", "flicks": "courtyard-hereford", "primary": ["spektrix", "courtyardhereford"]},
    {"object": "GatewayCinemaRossOnWye", "displayName": "Gateway Cinema Ross-on-Wye", "pillName": "Gateway Ross-on-Wye", "flicks": "gateway-ross-on-wye"},
    {"object": "OdeonCinemaHereford", "displayName": "Odeon Cinema Hereford", "pillName": "Odeon Hereford", "flicks": "odeon-cinema-hereford", "primary": ["odeon", "848"]},
    {"object": "RichardBoothSBookshopHayOnWye", "displayName": "Richard Booth's Bookshop Hay-on-Wye", "pillName": "Richard Booth's Bookshop Hay-on-Wye", "flicks": "richard-booth-s-cinema-hay-on-wye"}
@@ -883,7 +883,7 @@
    {"object": "CineworldUnionSquareAberdeen", "displayName": "Cineworld (Union Square) Aberdeen", "pillName": "Cineworld (Union Square) Aberdeen", "flicks": "cineworld-union-square-aberdeen", "primary": ["cineworld", "x0fr5-cineworld-cinema-aberdeen-union-square"]},
    {"object": "MorayPlayhouse", "displayName": "Moray Playhouse", "pillName": "Moray Playhouse", "flicks": "moray-playhouse-elgin", "primary": ["savoy", "https://caledoniancinemas.co.uk/MorayPlayhouse.dll/"]},
    {"object": "Number30Huntly", "displayName": "Number 30 Huntly", "pillName": "Number 30 Huntly", "flicks": "number-30-huntly", "primary": ["indy", "128", "https://number30.org"]},
-   {"object": "TheBarnBanchory", "displayName": "The Barn Banchory", "pillName": "The Barn Banchory", "flicks": "the-barn-banchory"},
+   {"object": "TheBarnBanchory", "displayName": "The Barn Banchory", "pillName": "The Barn Banchory", "flicks": "the-barn-banchory", "primary": ["ticketsolve", "thebarnarts"]},
    {"object": "VictoriaHallEllon", "displayName": "Victoria Hall Ellon", "pillName": "Victoria Hall Ellon", "flicks": "victoria-hall-ellon"}
   ]},
   {"group": "liverpool", "venues": [
@@ -923,7 +923,7 @@
    {"object": "AbbeyCinemaAbingdon", "displayName": "Abbey Cinema Abingdon", "pillName": "Abbey Abingdon", "flicks": "abbey-cinema-abingdon"},
    {"object": "CineworldDidcot", "displayName": "Cineworld Didcot", "pillName": "Cineworld Didcot", "flicks": "cineworld-didcot", "primary": ["cineworld", "x083o-cineworld-cinema-didcot"]},
    {"object": "CineworldWitney", "displayName": "Cineworld Witney", "pillName": "Cineworld Witney", "flicks": "cineworld-witney", "primary": ["cineworld", "x0fr6-cineworld-cinema-witney"]},
-   {"object": "CornExchangeCinemaWallingford", "displayName": "Corn Exchange Cinema Wallingford", "pillName": "Corn Exchange Wallingford", "flicks": "corn-exchange-cinema-wallingford"},
+   {"object": "CornExchangeCinemaWallingford", "displayName": "Corn Exchange Cinema Wallingford", "pillName": "Corn Exchange Wallingford", "flicks": "corn-exchange-cinema-wallingford", "primary": ["savoyBoxOffice", "https://cornexchangewallingford.savoysystems.co.uk/CornExchangeWallingford.dll/"]},
    {"object": "CurzonCinemaOxford", "displayName": "Curzon Cinema Oxford", "pillName": "Curzon Oxford", "flicks": "curzon-cinema-oxford", "primary": ["curzon", "OXF1"]},
    {"object": "PhoenixPicturehouseOxford", "displayName": "Phoenix Picturehouse Oxford", "pillName": "Phoenix Picturehouse Oxford", "flicks": "phoenix-picturehouse-oxford", "primary": ["picturehouse", "014"]},
    {"object": "RegalPicturehouseHenley", "displayName": "Regal Picturehouse Henley", "pillName": "Regal Picturehouse Henley", "flicks": "regal-picturehouse-henley", "primary": ["picturehouse", "011"]},

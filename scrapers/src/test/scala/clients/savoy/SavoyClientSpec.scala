@@ -240,4 +240,15 @@ class SavoyBoxOfficeSpec extends AnyFlatSpec with Matchers with OptionValues {
     kent.flatMap(_.showtimes) should have size 40
     all(kent.flatMap(_.showtimes).map(_.bookingUrl.value)) should include("TcsPerformance_")
   }
+
+  // 2026-12-03 captures of the Corn Exchange Wallingford's (`cornexchangewallingford.savoysystems.co.uk`) and the Palace Malton's (`book.palacemalton.info`) box offices:
+  // booking-only hosts again, the root page lists every film.
+  it should "read the Wallingford and Malton box offices' root pages to the last day each sells" in {
+    val wallingford = boxOffice("https://cornexchangewallingford.savoysystems.co.uk/CornExchangeWallingford.dll/", "CornExchangeCinemaWallingford")
+    wallingford should have size 21
+    wallingford.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 5, 1)
+    val malton = boxOffice("https://book.palacemalton.info/PalaceMalton.dll/", "PalaceCinemaMalton")
+    malton should have size 13
+    all(malton.flatMap(_.showtimes).map(_.bookingUrl.value)) should include("TcsPerformance_")
+  }
 }

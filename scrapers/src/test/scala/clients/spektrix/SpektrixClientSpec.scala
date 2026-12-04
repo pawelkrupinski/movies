@@ -272,4 +272,16 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     marina.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min should be >= onDec3
     marina.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 6, 1)   // no near-term-only cut
   }
+
+  // 2026-12-03 captures of Courtyard Hereford (`courtyardhereford`: genre "Cinema" / "Live Screenings" and a film sub-genre beside classes, music and comedy) and of
+  // Selladoor's client, which sells Key Theatre Peterborough, the New Theatre Peterborough and North Devon Theatres (films filed "Film and Cinema"): events and
+  // instances of the films kept, three other events each.
+  it should "read the Courtyard's films, and only the Key Theatre's films of the client that sells three buildings" in {
+    val courtyard = scrape("courtyardhereford", "CourtyardHereford")
+    courtyard should have size 54
+    courtyard.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max should be > LocalDate.of(2027, 5, 1)
+    val key = new SpektrixClient(new FakeHttpFetch("spektrix"), "selladoor", UkRoster("KeyTheatrePeterborough"), onDec3, Some("Key Theatre Peterborough")).fetch()
+    key should have size 12
+    key.flatMap(_.showtimes) should have size 12
+  }
 }
