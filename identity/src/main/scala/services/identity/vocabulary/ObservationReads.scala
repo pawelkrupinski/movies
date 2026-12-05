@@ -102,11 +102,14 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
    *  model holds a question's answer in more than one place: a family's resolve asks a film's record for itself
    *  (`CandidateGeneration.records`) while the corpus holds the record it read before, and the family's live ask filing
    *  it left the corpus's gap open for good -- every later filing of it the same content, announced to no one (Main
-   *  #2712, #2716, #2717: 359 UK records, the 2013 "Catching Fire" among them, never read after a TMDB outage). */
+   *  #2712, #2716, #2717: 359 UK records, the 2013 "Catching Fire" among them, never read after a TMDB outage). A question
+   *  the model holds open is woken whatever its position: its read here can be newer than the model's copy (the batch
+   *  adapter reads a gap back after its live ask filed it, `StoredFirstLookups.fetch`; Main #3325). */
   def changedBy(changes: Map[String, Change], holdsOpen: Question => Boolean = _ => false): AnswersChanged =
     answersOf(changes.toSeq.flatMap { case (key, change) =>
       readersOf(key).filter(question =>
-        !change.filed || (Option(keysOf.get(question)).forall(_.at < change.at) && (!change.newestFiler.contains(question) || holdsOpen(question))))
+        !change.filed || holdsOpen(question) ||
+          (Option(keysOf.get(question)).forall(_.at < change.at) && !change.newestFiler.contains(question)))
     }.toSet)
 
   private def answersOf(questions: Set[Question]): AnswersChanged =

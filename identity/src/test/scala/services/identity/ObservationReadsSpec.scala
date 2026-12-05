@@ -35,6 +35,20 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     reads.changedBy(Map("k" -> second.get.merge(first.get))).queries shouldBe Set(earlier)
   }
 
+  // The batch adapter (StoredFirstLookups.fetch) reads a gap back from the store after its live ask filed it, as a fetch
+  // of its own: the question's position moves past its own filing. The model's corpus still holds the record it read
+  // before -- Failed, its 503 given up on -- so the question it holds open is woken whatever its position: the outage
+  // pass's 2013 "Catching Fire" left Odeon's listing on Sunrise on the Reaping after TMDB came back (Main #3325).
+  "a change a question filed" should "wake it while the model holds it open, though it was read again after its filing" in {
+    val reads = new ObservationReads
+    var change = Option.empty[ObservationReads.Change]
+    asked(reads, filer) { change = Some(reads.changed()) }
+    asked(reads, filer)() // read back after its own filing
+    asked(reads, later)()
+    reads.changedBy(Map("k" -> change.get), holdsOpen = Set(Question.Candidate(filer), Question.Candidate(later))).queries shouldBe Set(filer, later)
+    reads.changedBy(Map("k" -> change.get)).queries shouldBe empty
+  }
+
   "a change no question filed" should "wake every question that reads the key" in {
     val reads = new ObservationReads
     asked(reads, earlier)()
