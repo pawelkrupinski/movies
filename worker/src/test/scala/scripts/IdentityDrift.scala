@@ -1173,17 +1173,23 @@ object IdentityDrift {
       println(s"  ${fs.map(_._2.key).distinct.size} listing(s)  flip: $reason")
       fs.distinctBy(_._2.key).sortBy { case (_, f) => (f.key.rawTitle, f.key.venue) }.take(6).foreach { case (seed, f) => println(s"      ${f.line} [seed $seed]${cause(seed, f)}") }
     }
-    // THE IN-BETWEEN VALUES (the owner, 2026-12-04, with R1): MEASURED, not yet held -- main serves a Pending take's
-    // provisional film; the assertion comes with R1's fix (the drift slices' spec says the same)
+    // THE IN-BETWEEN VALUES (the owner, 2026-12-04, with R1), HELD since 2026-12-05: a value served in between on the way
+    // to the settled take fails, whatever the base did; R1's waits with no film alone are counted, the one known cause
+    // (TakeFlips.Unsteady.inBetween)
+    val inBetween = findings.unsteady.filter(_._2.inBetween)
     println(s"## ${country.code} unsteady: ${findings.unsteady.size} served film(s) changed more than once while only answers came in " +
-      s"(${findings.unsteady.map(_._2.key).distinct.size} listings; TakeFlips.unsteady, report-only until R1)")
-    findings.unsteady.distinctBy(_._2.key).take(6).foreach { case (seed, u) => println(s"      ${u.line} [seed $seed]") }
+      s"(${findings.unsteady.map(_._2.key).distinct.size} listings; TakeFlips.unsteady), ${findings.unsteady.size - inBetween.size} " +
+      "only R1's waits with no film (known: StandingTakes holds no take across a change of its listings)")
+    findings.unsteady.filterNot(_._2.inBetween).distinctBy(_._2.key).take(3).foreach { case (seed, u) => println(s"      waits: ${u.line} [seed $seed]") }
+    println(s"## ${country.code} in-between: ${inBetween.size} value(s) served in between on the way to the settled take " +
+      s"(${inBetween.map(_._2.key).distinct.size} listings)")
+    inBetween.distinctBy(_._2.key).take(6).foreach { case (seed, u) => println(s"      ${u.line} [seed $seed]") }
     if (lacking.nonEmpty) {
       println(s"## the slice lacks ${lacking.size} answer(s) — cut it again (scripts/identity-slice --emit-drift-slice): ${lacking.take(8).mkString("; ")}")
       sys.exit(3)
     }
     // the explicit verdict line scripts/identity-slice reads: a crash prints none, so it is never read as red or clean
-    val red = open.divergences.nonEmpty || verdict.fresh.nonEmpty
+    val red = open.divergences.nonEmpty || verdict.fresh.nonEmpty || inBetween.nonEmpty
     println(verdictLine(red))
     if (red) sys.exit(1)
   }

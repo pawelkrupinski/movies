@@ -143,10 +143,12 @@ class Judge:
 
     # ── the verdict, the reproducer, the summary ────────────────────────────────────────────
 
-    def conclude(self, open_divergences: int, result: Differential, seed_said: str) -> None:
-        self.verdict(f"{open_divergences} divergence(s) from a whole resolve and {result.new} flip(s) on the way the "
-                     f"change adds over its base, beyond the allow-lists; {result.pre} pre-existing (backlog) flip(s) not "
-                     f"failed -- seed(s) {seed_said}")
+    def conclude(self, open_divergences: int, in_between: int, result: Differential, seed_said: str) -> None:
+        """`in_between`: the values the head served in between on the way to a settled take (TakeFlips.Unsteady.inBetween),
+        failed whatever the base did, as a divergence is."""
+        self.verdict(f"{open_divergences} divergence(s) from a whole resolve, {in_between} value(s) served in between on the "
+                     f"way to a settled take, and {result.new} flip(s) on the way the change adds over its base, beyond the "
+                     f"allow-lists; {result.pre} pre-existing (backlog) flip(s) not failed -- seed(s) {seed_said}")
         judged = " ".join(result.red) or seed_said
         repro = self.reproducer(judged.replace(" ", ","))
         with open(self.path("reproduce.txt"), "w") as f:
@@ -155,7 +157,7 @@ class Judge:
             f"### identity drift ({self.cc}, seed(s) {seed_said}): incremental vs whole, and the flips the change adds "
             f"over its base\n**{read(self.path('verdict.txt')).rstrip()}**\n```\n{read(self.path('diff.txt'))}```\n"
             f"<details><summary>the head's full report</summary>\n\n```\n{read(self.path('report.txt'))}```\n</details>\n")
-        if open_divergences + result.new > 0:
+        if open_divergences + in_between + result.new > 0:
             print(f"identity drift ({self.cc}): red on seed(s) {judged} -- reproduce: {repro}", flush=True)
             self.actions.summary(f"**red on seed(s) {judged}** -- reproduce: `{repro}`\n")
 

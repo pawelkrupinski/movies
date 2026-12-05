@@ -152,6 +152,12 @@ object TakeFlips {
   final case class Unsteady(key: ListingKey, takes: Vector[Taken]) {
     def films: String = Unsteady.films(takes).mkString(" -> ")
     def line: String  = s"${key.venue} | ${key.rawTitle}: ${takes.map(_.line).mkString(" -> ")}"
+    /** Whether a VALUE came in between -- a film, or a decided none: a take dropped and given back -- rather than only
+     *  R1's waits with no film (a Pending none), the stretch changing at most once without them. Those waits are the one
+     *  known cause the gates let pass (2026-12-05): [[agreement.StandingTakes]] holds no settled take across a change of
+     *  its cluster's listings, so a cluster a listing joins mid-wait shows no film until it settles (A -> none -> A); the
+     *  hold for the listings already there is R1 identity design, owner `identity`. Every in-between value fails. */
+    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(t => t.served.pending && t.served.film == NoFilm)).size > 2
   }
 
   /** `films` with each film that repeats the one before it dropped. */

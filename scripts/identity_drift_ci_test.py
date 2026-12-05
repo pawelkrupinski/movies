@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import unittest
 from typing import Any, Dict, Optional
 
@@ -272,6 +273,22 @@ class IdentityDriftCiTest(cli_harness.ToolCase):
         self.assertNotIn("-f lane=", self.dispatches())
         self.assertEqual(2, self.drift("badlane", "--lane", "urgent"))
 
+
+class OpenFindingsTest(unittest.TestCase):
+    """A row's open findings, read off its verdict line: the values served in between count as divergences and flips do."""
+
+    def test_the_values_served_in_between_count_and_a_verdict_from_before_them_reads_alike(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from identity_drift_ci_runs import open_findings
+        with tempfile.TemporaryDirectory() as directory:
+            verdict = os.path.join(directory, "verdict.txt")
+            for line, found in (("1 divergence(s) from a whole resolve, 2 value(s) served in between on the way to a settled "
+                                 "take, and 3 flip(s) on the way the change adds over its base, beyond the allow-lists; 4 "
+                                 "pre-existing (backlog) flip(s) not failed -- seed(s) 1", "6"),
+                                ("1 divergence(s) from a whole resolve and 3 flip(s) on the way, beyond the allow-lists", "4")):
+                with open(verdict, "w") as f:
+                    f.write(line + "\n")
+                self.assertEqual(found, open_findings(verdict))
 
 if __name__ == "__main__":
     unittest.main()
