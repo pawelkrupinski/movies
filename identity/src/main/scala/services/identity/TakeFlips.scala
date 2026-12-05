@@ -21,8 +21,8 @@ import models.ListingKey
  * 2026-10-31 (identity-flips-structural step 6), "decide from the inputs as they stand, unanswered questions treated as
  * unknown", never a previous take substituted -- but for one trigger the owner since approved (2026-11-13): a cluster whose
  * listings stand still and whose take loses its film to questions an answer filed since opened is served its last settled
- * take, Pending, until its wait ends -- and since R1 (2026-12-04) no film found while answers are missing at all
- * (`agreement.StandingTakes`). Either way the step is
+ * take, Pending, until its wait ends -- and since R1 (2026-12-04) no film found while answers are missing at all, and
+ * since 2026-12-05 the same for a cluster listings joined, the newcomers included (`agreement.StandingTakes`). Either way the step is
  * provisional and no take here. How often a provisional take differs from the final one is measured
  * (IdentityDrift's pending tally), not failed. A first take of none is no film left, so it counts only where no input
  * moved it. A `none` with nothing pending is a take dropped and given back: A -> none -> A leaves A and goes back to it
@@ -69,7 +69,8 @@ final class TakeFlips {
   /** R1, NO TEMPORARY WRONG RESOLVES (the owner, 2026-12-04; docs/design/resolver-answer-snapshot.md section 7): every
    *  film a listing was served, provisional or decided, that is not its `finalTake` (the full data's) and that answers
    *  alone took away -- the step it ended at moved no listing (`byAnswers`), or it never ended: a take made while data
-   *  was missing that the full data does not make. A film the listings moving took away is the population's, not a gap's.
+   *  was missing that the full data does not make. A cluster's settled film standing while it waits ([[Served.standing]])
+   *  is none: the owner, 2026-12-05, "keep current take for everyone including new one until it changes". A film the listings moving took away is the population's, not a gap's.
    *  No film is always allowed (the listing waits; a wait with no film does not end a provisional film's stretch), and the film served
    *  before it may stand again: each wrong stretch counts once. Each with the take served just before it. */
   def wrongTakes(finalTake: ListingKey => String, byAnswers: String => Boolean): Seq[Wrong] =
@@ -83,7 +84,7 @@ final class TakeFlips {
       def endOf(i: Int) =
         if (!takes(i).served.pending) Option.when(i + 1 < takes.size)(i + 1)
         else takes.indices.find(j => j > i && films(j) != films(i) && !(films(j) == NoFilm && takes(j).served.pending))
-      def wrong(i: Int) = films(i) != NoFilm && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
+      def wrong(i: Int) = films(i) != NoFilm && !takes(i).served.standing && films(i) != finalTake(key) && !films.take(i).findLast(_ != NoFilm).contains(films(i)) &&
         endOf(i).forall(j => byAnswers(takes(j).step))
       takes.indices.iterator.filter(wrong).map(i => Wrong(key, takes.lift(i - 1), takes(i), finalTake(key)))
     }.toSeq.sortBy(_.key)(using ListingKey.ordering)
@@ -131,8 +132,11 @@ object TakeFlips {
   val NoFilm = "none"
 
   /** A listing's served take: its film (`tmdb:<id>`, `<source>:<id>` or `none`) and the path that decided it; `pending`,
-   *  whether an answer its decision reads was still pending then: a provisional take, film or none, and no take. */
-  final case class Served(film: String, path: String, pending: Boolean = false) {
+   *  whether an answer its decision reads was still pending then: a provisional take, film or none, and no take;
+   *  `standing`, whether it is Pending on its cluster's last settled film, kept while the cluster waits for every listing
+   *  in it, one that joined included (`agreement.StageWaits.standing`; the owner, 2026-12-05: "keep current take for
+   *  everyone including new one until it changes"). */
+  final case class Served(film: String, path: String, pending: Boolean = false, standing: Boolean = false) {
     /** R1's wait with no film: Pending, serving none. */
     def waiting: Boolean = pending && film == NoFilm
   }
@@ -155,12 +159,19 @@ object TakeFlips {
   final case class Unsteady(key: ListingKey, takes: Vector[Taken]) {
     def films: String = Unsteady.films(takes).mkString(" -> ")
     def line: String  = s"${key.venue} | ${key.rawTitle}: ${takes.map(_.line).mkString(" -> ")}"
-    /** Whether a VALUE came in between -- a film, or a decided none: a take dropped and given back -- rather than only
-     *  R1's waits with no film (a Pending none), the stretch changing at most once without them. Those waits are the one
-     *  known cause the gates let pass (2026-12-05): [[agreement.StandingTakes]] holds no settled take across a change of
-     *  its cluster's listings, so a cluster a listing joins mid-wait shows no film until it settles (A -> none -> A); the
-     *  hold for the listings already there is R1 identity design, owner `identity`. Every in-between value fails. */
-    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(_.served.waiting)).size > 2
+    /** Whether a VALUE came in between -- a film, or no film -- the stretch changing more than once but for two things.
+     *  A cluster's settled film standing while it waits ([[Served.standing]]) is kept by the owner's decision
+     *  (2026-12-05, "keep current take for everyone including new one until it changes"), for a listing that joined too.
+     *  And a wait with no film a RESTART began (`restarted`, its step: a deploy), the waits on from it included, is the
+     *  one known cause the gates let pass: [[agreement.StandingTakes]] keeps nothing over a restart (A -> none -> A),
+     *  identity design, owner `identity`. Every other in-between value fails. */
+    def inBetween(restarted: String => Boolean): Boolean = {
+      val counted = takes.tail.foldLeft((Vector(takes.head), false)) { case ((kept, waitingSinceRestart), t) =>
+        val restartWait = t.served.waiting && (waitingSinceRestart || restarted(t.step))
+        (if (t.served.standing || restartWait) kept else kept :+ t, restartWait)
+      }._1
+      Unsteady.films(counted).size > 2
+    }
   }
 
   /** `films` with each film that repeats the one before it dropped. */

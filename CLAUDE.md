@@ -652,6 +652,10 @@ allocation or a layer over the old one is redesigned to a simpler shape; where t
 director, an original title, a year, an id, a venue's title) is a new question with its own bounded budget, never held
 back by an old one's not-found or give-up; a lookup that reads a fact outside a question's key (`ImdbIdQuery`) is
 re-asked when it changes (`MergeRetrigger`), and a change adding an input to a lookup adds it to its key or retrigger.
+a test; a listing JOINING a cluster with a settled take is served that take with the whole cluster until the agreement
+settles, every listing then changing once (the owner, 2026-12-05: "keep current take for everyone including new one until
+it changes"; `StandingTakes`). (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,
+allocation or a layer over the old one is redesigned to a simpler shape; where the two conflict, simple wins, and a dropped purity carries that justification in the commit.
 
 **Writing a workflow (WorkflowPlanSpec):** inputs, refs, run ids and skip decisions are evaluated in ONE plan job (a
 root: `preflight`/`plan`) and every other job reads `needs.<plan>.outputs.<name>`. A step with its own `timeout-minutes` starts `. scripts/ci/bounded-step.sh`

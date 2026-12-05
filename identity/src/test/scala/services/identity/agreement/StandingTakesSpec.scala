@@ -1,7 +1,7 @@
 package services.identity.agreement
 
 import services.identity.ModelResolution
-import models.{KinoMuza, Multikino}
+import models.{Helios, KinoMuza, KinoPalacowe, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
@@ -16,6 +16,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
 
   private val (muza, multikino) = (listing(KinoMuza, "Klondike", year = Some(2022)), listing(Multikino, "Klondike", year = Some(2022)))
   private val record            = Question.Record(913760)
+  private val helios            = listing(Helios, "Klondike", year = Some(2022))
 
   private def took(film: Option[Int], listings: Listing*) =
     ResolverDecision(listings.map(_.key), film, 0.9, ResolverDecision.Basis.Agreed, Nil)()
@@ -69,7 +70,53 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(fresh, provisional, provisional)._1 shouldBe theSameInstanceAs (provisional)   // its wait ended: decided
   }
 
-  "A cluster whose listings moved" should "be served its take as it stands, nothing held" in {
+  // the owner, 2026-12-05: "keep current take for everyone including new one until it changes" -- a listing joining a
+  // settled cluster showed every listing in it no film until the agreement settled again, and then the same film
+  // (es "Cars: 20 aniversario" across the Abc venues, pl "Pojedynek" when a Helios listing joined)
+  "A settled cluster a listing joins" should "serve its take to every listing, the newcomer included, until it settles" in {
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, agreed, agreed)
+    val waiting  = took(None, muza, multikino, helios)
+    val (got, pass) = served(standing, waiting, waiting, Set(record))
+    (got.film, got.members) shouldBe ((Some(913760), waiting.members))
+    pass.keys.get(got) shouldBe "7"
+    standing.holdOf("7", waiting.members).map(_.waits) shouldBe Some(Set(record))
+    served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (got)   // the same take, apply after apply
+    val provisional = took(Some(1), muza, multikino, helios)
+    served(standing, provisional, provisional, Set(record))._1 shouldBe theSameInstanceAs (got)   // R1: no film found meanwhile
+    val settled  = took(Some(913760), muza, multikino, helios)
+    served(standing, settled, settled)._1 shouldBe theSameInstanceAs (settled)
+  }
+
+  it should "change every listing once, straight to the take it settles on" in {
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, agreed, agreed)
+    val waiting  = took(None, muza, multikino, helios)
+    served(standing, waiting, waiting, Set(record))._1.film shouldBe Some(913760)
+    val other    = took(Some(2), muza, multikino, helios)
+    served(standing, other, other)._1 shouldBe theSameInstanceAs (other)
+    standing.holdOf("7", other.members) shouldBe None
+  }
+
+  // R1: a joiner another cluster serves another film is never served this one's meanwhile
+  it should "hold nothing when a joiner is served another film settled in another cluster" in {
+    val standing = new StandingTakes
+    val palacowe = listing(KinoPalacowe, "Klondike", year = Some(2022))
+    val (ours, theirs) = (took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))
+    def apply(decisions: ResolverDecision*)(waits: Set[Question]) = {
+      val pass = new AgreementPass(1L, 1)
+      decisions.zip(Seq("7", "8")).foreach { case (d, id) => pass.keys.put(d, id) }
+      standing.served(ModelResolution.of(decisions*), decisions, pass, (id, _) => if (id == "7") waits else Set.empty)
+    }
+    apply(ours, theirs)(Set.empty)
+    val (grown, left) = (took(None, muza, multikino, helios), took(Some(2), palacowe))
+    val got = apply(grown, left)(Set(record)).head
+    (got.film, got.members) shouldBe ((None, grown.members))
+  }
+
+  "A cluster a listing left" should "be served its take as it stands, nothing held" in {
     val standing = new StandingTakes
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)

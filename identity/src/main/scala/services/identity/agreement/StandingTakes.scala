@@ -11,9 +11,12 @@ import services.identity.vocabulary.Question
  * a film early. R1, no temporary wrong resolves (the owner, 2026-12-04: "keep the last good take or show none, and make
  * every wait end"): a cluster whose take waits on a question -- a candidate's poster or record, a family's answer, a
  * search, opened by an answer filed since (US Alamo "Game" x12, 2026-11-09 and 11-12) -- is served its LAST SETTLED take
- * over the same listings, typed Pending ([[StageWaits.outcomeOf]]), until its answers are in; with none, no film. A take
- * whose film is the settled one, or none, is served as it stands. Never a film the cluster was not served settled, and
- * never across a change of its listings. No bound: the hold ends when its waits do, and every wait does (a question
+ * over its listings, typed Pending ([[StageWaits.outcomeOf]]), until its answers are in; with none, no film. A take
+ * whose film is the settled one, or none, is served as it stands. Never a film the cluster was not served settled. A
+ * listing JOINING a settled cluster is served its take too (the owner, 2026-12-05: "keep current take for everyone
+ * including new one until it changes"): the take stands over the grown cluster until the agreement settles, and every
+ * listing then changes once, straight to the settled take -- unless a joiner was served another film settled in another
+ * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles. No bound: the hold ends when its waits do, and every wait does (a question
  * tried and given up on is settled, [[StageWaits.waitsOf]]); past a bound R1 could serve only none, never the new film.
  * A restart holds nothing: what stood before it is not kept.
  *
@@ -29,6 +32,10 @@ final class StandingTakes {
   /** The previous take standing for cluster `id`, one made for `members`. */
   def holdOf(id: String, members: Seq[models.ListingKey]): Option[StandingTakes.Hold] =
     holds.get(id).filter(_.members == members)
+
+  /** Whether `decision`, served for cluster `id`, takes the film the cluster last settled on: while it waits, the take
+   *  standing for every listing in it, one that joined since included. */
+  def stands(id: String, decision: ResolverDecision): Boolean = settledTakes.get(id).exists(sameFilm(_, decision))
 
   /** The takes served of `took`, the model's `resolution` as the apply decided it: each keyed decision whose take waits
    *  (`waitsOf` its cluster key and take: [[StageWaits.waitsOf]]) and would take a film other than the cluster's last
@@ -63,7 +70,7 @@ final class StandingTakes {
    *  film; else the last settled take over the same listings stands in its place, or with none the cluster is served no
    *  film ([[undecided]]) until its answers are in. */
   private def standing(id: String, take: ResolverDecision, waits: Set[Question], pass: AgreementPass): ResolverDecision = {
-    val before = settledTakes.get(id).filter(_.members == take.members)
+    val before = standingOver(id, take.members)
     if (before.fold(!filmed(take))(sameFilm(_, take))) { holds -= id; take }
     else before match {
       case None         => holds -= id; undecided(id, take, pass)
@@ -75,6 +82,21 @@ final class StandingTakes {
   }
 
   private def sameFilm(a: ResolverDecision, b: ResolverDecision) = a.film == b.film && a.fallback == b.fallback
+
+  /** Cluster `id`'s settled take over `members`: its own, or -- listings having joined it, none left -- the same take
+   *  over them all, now its settled one, unless a joiner is another cluster's with another film settled. */
+  private def standingOver(id: String, members: Seq[models.ListingKey]): Option[ResolverDecision] =
+    settledTakes.get(id).flatMap { before =>
+      val joined = members.filterNot(before.listings).toSet
+      if (joined.isEmpty) Option.when(before.members == members)(before)
+      else if (!before.members.forall(members.contains) || settledTakes.exists { case (other, theirs) =>
+          other != id && !sameFilm(theirs, before) && theirs.members.exists(joined) }) None
+      else {
+        val grown = before.copy(members = members)(before.trace)
+        settledTakes(id) = grown
+        Some(grown)
+      }
+    }
 
   /** `take` with no film, keyed as its cluster: what a cluster waiting on answers is served when no settled take can stand
    *  for it -- Pending on what it waits ([[StageWaits.outcomeOf]]), never a film the full data may not take. */

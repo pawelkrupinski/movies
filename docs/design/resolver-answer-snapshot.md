@@ -496,7 +496,10 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
 
 - **R1: no temporary wrong resolves.** Missing data never produces a take the full data would not. On a gap a listing
   keeps its previous take or stays undecided (Pending) until the data is there. Every step that touches gaps carries a
-  test showing one of the two.
+  test showing one of the two. **Cluster joiners** (the owner, 2026-12-05: "keep current take for everyone including new
+  one until it changes"): a listing the resolver admits to a cluster with a settled take is served that take with the
+  rest of the cluster until the agreement settles; every listing then changes once, straight to the settled take. A
+  listing with no settled cluster take still shows none while data is missing, never a provisional film.
 - **R2: purity and rounds only where they simplify.** A step lands only when the result has fewer lines, classes and
   paths, easier tests, and no extra passes, rounds or allocation, with no new layer left over an old one. Each step's
   report gives lines, classes and paths removed and its `scripts/ratchet-diff` rows; a step that fails this is
@@ -618,13 +621,27 @@ then the same film again -- not one serves a film in between. So the gates now H
 on any value served in between -- a film, or a decided none -- whatever the base did, and the takes rows fail on a
 listing the head newly serves more than one value at all (the what-if's judge, `identity_what_if_transient.py`).
 
-The shape left is R1's own gap, identity design, owner `identity`: `StandingTakes` holds a settled take only over the
-same listings, so when a listing joins a cluster mid-wait (the input gate admitting it at a settle, `admit+settle`;
-es "Cars: 20 aniversario" over ~190 Abc venues, pl "Pojedynek" when Helios Jurowiecka joins) the whole cluster shows
-no film until it settles, the listings that had the film included. Holding the film for those listings alone needs the
-stage to serve a cluster's listings apart (the newcomer none, the others their settled film), since serving the grown
-cluster its settled film would give the newcomer a film the full data may not take (R1). One deploy case (de Metropolis
-"NUR EINE FRAU") is the same rule's other edge: a restart holds nothing.
+The shape left was R1's own gap: `StandingTakes` held a settled take only over the same listings, so when a listing
+joined a cluster mid-wait (the input gate admitting it at a settle, `admit+settle`; es "Cars: 20 aniversario" over ~190
+Abc venues, pl "Pojedynek" when Helios Jurowiecka joins) the whole cluster showed no film until it settled, the listings
+that had the film included.
+
+### Cluster joiners keep the take (2026-12-05)
+
+The owner, 2026-12-05: "keep current take for everyone including new one until it changes". `StandingTakes` keeps a
+cluster's settled take when listings JOIN it (none left): the take stands over the grown cluster, the newcomer included,
+until the agreement settles, and every listing then changes once, straight to the settled take. Two edges keep R1: a
+joiner another cluster serves another settled film holds nothing (the merged cluster waits with no film), and a cluster
+a listing LEFT holds nothing either. The newcomer's film while the cluster waits is the owner's accepted exception to
+R1 (UK Keighley's "The Ladykillers (1955)" joins Nerve Centre's 2004 cluster and is served 5516 until it settles on
+5506): `TakeFlips.Served.standing` marks a take Pending on its cluster's settled film, which neither the R1 audit
+(`wrongTakes`) nor the in-between rule (`Unsteady.inBetween`) counts.
+
+The in-between gate now fails a wait with no film too, but for one known cause, `Unsteady.inBetween(restarted)`: a wait
+a RESTART began (a deploy, `IdentityDrift.restarted`), since `StandingTakes` is memory and keeps nothing over a restart
+(film -> none from the deploy -> film). Over the drift slices that is every in-between case left (1158 at
+`deploy-rules`, 6 at `deploy`); keeping the take over a deploy needs the settled takes to outlive the process (a store,
+or seeding from the projection at boot), identity design still open, owner `identity`.
 
 ### Step 1 audited: not a deletion, folded into step 2 (2026-12-05)
 
