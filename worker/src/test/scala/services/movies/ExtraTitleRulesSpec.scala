@@ -393,7 +393,7 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     "K-Popowe Łowczynie Demonów (seans z napisami karaoke)"    -> "K-Popowe Łowczynie Demonów",
     // Quoted FILM whose tail is a banner — the inverse of the cycle-dash shape.
     "\"Backrooms. Bez wyjścia\" - UROCZYSTA POLSKA PREMIERA"   -> "Backrooms. Bez wyjścia",
-    "\"Drugie życie\" | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM" -> "Drugie życie",
+    "\"Drugie życie\" | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM" -> "\"Drugie życie\"",  // quotes kept, as "Naza" - pokaz specjalny: the search issues the bare form too
     "\"Wędrówka na północ\" pokaz przedpremierowy w ramach cyklu Spotkania Filozoficzne" -> "Wędrówka na północ",
     // Tenth-wave (2026-06-23) programme/cycle prefixes + decoration suffixes.
     "LATO’26. Wakacje z Klasyką Kina - Casablanca"            -> "Casablanca",

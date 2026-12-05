@@ -4536,7 +4536,7 @@
 {"text":"Dwadzieścia lat MET w kinach – uroczysty jubileusz"}
 {"text":"Dylematy – pasmo filmów krótkometrażowych"}
 {"text":"Dymkowski. Najważniejszy mecz"}
-{"text":"Dymkowski. Najważniejszy mecz. Pokaz Specjalny"}
+{"text":"Dymkowski. Najważniejszy mecz. Pokaz Specjalny","pl,uk,de,us,es":{"query":"Dymkowski. Najważniejszy mecz"}}
 {"text":"Dyrygent"}
 {"text":"Dyrygent + prelekcja Julii Palmowskiej z portalu Pełna Sala","pl,uk,de,us,es":{"query":"Dyrygent"}}
 {"text":"Dyskusyjny Klub Bajkowy: Tajemnica śpiewających ptaków","pl,uk,de,us,es":{"query":"Tajemnica śpiewających ptaków","programme":"Dyskusyjny Klub Bajkowy: ","bannerEnd":25}}
@@ -8378,7 +8378,7 @@
 {"text":"L'ÂGE D'OR"}
 {"text":"L.A. Confidential"}
 {"text":"LA BOLA NEGRA"}
-{"text":"LA BOLA NEGRA - Cineville-Preview","pl,uk,de,us,es":{"query":"LA BOLA NEGRA - Cineville"}}
+{"text":"LA BOLA NEGRA - Cineville-Preview","pl,uk,us,es":{"query":"LA BOLA NEGRA - Cineville"},"de":{"query":"LA BOLA NEGRA"}}
 {"text":"LA BOUM - Die FeteZum 60. Geb. von Sophie Marceau!"}
 {"text":"LA CLAVE - DAS GEHEIMNIS DER KUBANISCHEN MUSIK"}
 {"text":"LA DANSE DES RENARDS"}
@@ -17584,7 +17584,7 @@
 {"text":"Zmiennokształtni 2"}
 {"text":"Zmierzch bogďż˝w"}
 {"text":"Zmęczona śmierć (Destiny)"}
-{"text":"Znachor. Pokaz w ramach Akademii Filmu Polskiego","pl":{"query":"Znachor"}}
+{"text":"Znachor. Pokaz w ramach Akademii Filmu Polskiego","pl,uk,de,us,es":{"query":"Znachor"}}
 {"text":"Znajdź swoich znajomych | Splat!FilmFest","pl,uk,de,us,es":{"venue":{"bok":"Znajdź swoich znajomych: Splat!FilmFest"}}}
 {"text":"Znaki Pana ďż˝liwki"}
 {"text":"Znaki Pana Śliwki"}
@@ -17799,7 +17799,7 @@
 {"text":"„Baranek Shaun i kudłata bestia” Rodzinne Poranki Filmowe","pl,uk,de,us,es":{"query":"\"Baranek Shaun i kudłata bestia\" Rodzinne Poranki Filmowe","venue":{"kino-alternatywy":"Baranek Shaun i kudłata bestia Rodzinne Poranki Filmowe"}}}
 {"text":"„Die Shoah und die DDR: Jüdische Stimmen im staatlichen Antifaschismus“","pl,uk,de,us,es":{"query":"\"Die Shoah und die DDR: Jüdische Stimmen im staatlichen Antifaschismus“","venue":{"kino-alternatywy":"Die Shoah und die DDR: Jüdische Stimmen im staatlichen Antifaschismus"}}}
 {"text":"„Drabina Jakubowa” + wstęp Roberta Ziębińskiego","pl,uk,de,us,es":{"query":"\"Drabina Jakubowa\"","venue":{"kino-alternatywy":"Drabina Jakubowa + wstęp Roberta Ziębińskiego"}}}
-{"text":"„Drugie życie” | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM","pl,uk,de,us,es":{"query":"Drugie życie","bannerEnd":76,"venue":{"bok":"„Drugie życie”: specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM","kino-alternatywy":"Drugie życie | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM"}}}
+{"text":"„Drugie życie” | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM","pl,uk,de,us,es":{"query":"\"Drugie życie\"","bannerEnd":76,"venue":{"bok":"„Drugie życie”: specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM","kino-alternatywy":"Drugie życie | specjalny pokaz w ramach cyklu dziewiarskiego OCZKO NA FILM"}}}
 {"text":"„Dziki Zachód Calamity Jane”","pl,uk,de,us,es":{"query":"\"Dziki Zachód Calamity Jane\"","venue":{"kino-alternatywy":"Dziki Zachód Calamity Jane"}}}
 {"text":"„FLOTTER DDREIER“","pl,uk,de,us,es":{"query":"\"FLOTTER DDREIER“","venue":{"kino-alternatywy":"FLOTTER DDREIER"}}}
 {"text":"„Foragers” + „Kobiety z Gazy”","pl,uk,de,us,es":{"query":"\"Foragers\" + \"Kobiety z Gazy\"","venue":{"kino-alternatywy":"Foragers + Kobiety z Gazy"}}}

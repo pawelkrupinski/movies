@@ -19,6 +19,9 @@ class TitleFactsSpec extends AnyFlatSpec with Matchers {
       TitleFacts.Peeled("PLAC ZABAW PUTINA | Październik z DKF \"Bariera\"", TitleFacts.Facts(directors = Seq("Konrad Szołajski")))
     // a bracket holding the credit goes whole
     peel(Country.Poland, "Obcy (reż. Ozon)") shouldBe TitleFacts.Peeled("Obcy", TitleFacts.Facts(directors = Seq("Ozon")))
+    // the guest a meeting is with, not the film's director (Bałtyk on bilety24, 2026-12-05: the title was cut to "+ spotkanie z")
+    peel(Country.Poland, "35 lat Śląskiego Oddziału Straży Granicznej + spotkanie z reż. A. Szczypińskim") shouldBe
+      TitleFacts.Peeled("35 lat Śląskiego Oddziału Straży Granicznej + spotkanie z reż. A. Szczypińskim", TitleFacts.Facts())
     peel(Country.Germany, "Alpha (dir. Ducournau)") shouldBe TitleFacts.Peeled("Alpha", TitleFacts.Facts(directors = Seq("Ducournau")))
     peel(Country.Germany, "Alte Liebe (Der neue Film von Andreas Dresen mit Dagmar Manzel und Joachim Król)") shouldBe
       TitleFacts.Peeled("Alte Liebe", TitleFacts.Facts(directors = Seq("Andreas Dresen")))

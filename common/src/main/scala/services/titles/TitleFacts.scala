@@ -113,9 +113,13 @@ object TitleFacts {
     }
 
     // a lone surname is a credit only after a marked word — "reż. Ozon", "dir. Ducournau", "Regie: Petzold" — so
-    // "Heimat (Regie Gespräch im Anschluss)" and "Film von Studierenden der Filmhochschule" credit nobody
+    // "Heimat (Regie Gespräch im Anschluss)" and "Film von Studierenden der Filmhochschule" credit nobody; and a credit a
+    // preposition governs is the billing's own words, the guest it meets ("+ spotkanie z reż. A. Szczypińskim"), never
+    // the film's director: taken, it cut the title to "+ spotkanie z" (Bałtyk, 2026-12-05)
     private def credits(m: scala.util.matching.Regex.Match): Boolean =
-      Joined.split(m.group("names")).headOption.exists(_.trim.contains(' ')) || m.group("gap").contains(':') || m.group("word").endsWith(".")
+      !Governed.findFirstIn(m.source.subSequence(0, m.start)).isDefined &&
+        (Joined.split(m.group("names")).headOption.exists(_.trim.contains(' ')) || m.group("gap").contains(':') || m.group("word").endsWith("."))
+    private val Governed = """(?iU)(?:^|\s)(?:z|ze|with|mit|con|avec)\s*$""".r
 
     /** `title` without the credit at `start`–`end`: inside brackets, the comma-separated piece holding it (the bracket
      *  goes when nothing else is in it: "(reż. Ozon)", "(Der neue Film von Andreas Dresen mit …)"), else the credit and

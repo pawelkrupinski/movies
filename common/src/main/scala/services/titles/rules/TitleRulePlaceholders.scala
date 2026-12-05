@@ -37,13 +37,13 @@ object TitleRulePlaceholders {
    *  it — never the word "send" a title opens on ("Send Help"). */
   private val AudienceStrand = """(?:Parents?\s*(?:&|and)\s*Bab(?:y|ies)|\p{L}+[-\s]Friendly|Silver\s+Screen|send(?=\s*:))"""
   /** What names a screening note outright: an audience (the seniors' "Silver Screen" too, a film's title only once
-   *  set off), a Q&A, a restored print. */
-  private val NoteMarker = s"""(?:$BareAudience|silver\\s+screen|q\\s*&\\s*a|4k\\s+(?:restoration|remaster(?:ed)?))"""
+   *  set off), a Q&A, a restored print, "Subs Not Dubs", "Bring Your Own Baby". */
+  private val NoteMarker = s"""(?:$BareAudience|silver\\s+screen|q\\s*&\\s*a|4k\\s+(?:restoration|remaster(?:ed)?)|subs\\s+not\\s+dubs|bring\\s+your\\s+own\\s+bab(?:y|ies))"""
   /** Every word a screening note is made of — its markers (an audience whole, in any language) and the words a venue
    *  strings them together with. */
   private val NoteWord =
     s"""(?:$BareAudience|""" + """relaxed|dementia|autism|friendly|parents?|bab(?:y|ies)|toddlers?|silver|screen\p{L}*|club|q\s*&\s*a|""" +
-      """intro(?:duction)?|panel|live|subtitled|dubbed|dub|subs?|english|captioned|captions?|4k|35mm|70mm|""" +
+      """intro(?:duction)?|panel|live|subtitled|dubbed|dubs?|subs?|english|captioned|captions?|4k|35mm|70mm|only|show|not|bring|your|own|""" +
       """restoration|remaster(?:ed)?|with|and|plus|&|\+)"""
   /** A run of nothing but note words that names at least one note. */
   private val NoteSegment = s"""(?=(?:$NoteWord[\\s,/]*)*?$NoteMarker)$NoteWord(?:[\\s,/]+$NoteWord)*(?![\\p{L}\\p{N}])"""
