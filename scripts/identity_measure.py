@@ -180,7 +180,7 @@ def _read_transient(files: Files, root: str, cc: str) -> Optional[Dict[str, Any]
     (a row that moved nothing). A side that wrote none -- a base from before `--transient` -- is not judged."""
     def side(name: str) -> Optional[transient.Side]:
         path = files.path(root, name, "ratchet-transient.tsv")
-        return transient.side_of_ratchet(files.read_text(path).splitlines(), cc) if files.exists(path) else None
+        return transient.side_of_ratchet(files.read_text(path), cc) if files.exists(path) else None
     base, head = side("base"), side("head")
     if head is None:
         return None
