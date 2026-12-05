@@ -33,6 +33,7 @@ class State:
     model: int = 0
     final: int = 0
     shape: int = 0
+    transient: int = 0        # THE TRANSIENT's verdict (identity_takes_check_verdict.Verdict.judge_transient)
 
 
 class Base:
