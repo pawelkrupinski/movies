@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "8b4b84064139fc9d7a8a6355fce7172c2d63e6d9203336e98c999f2ffef1511d"
+    digest.map("%02x".format(_)).mkString shouldBe "733746a385ebbc7b91e4e8f11e1cfd539b4af36b8842fbe97743190b5725b96a"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -48,6 +48,8 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("holyheadCinema", Seq("https://www.holyheadcinema.co.uk")) shouldBe UkFeed.HolyheadCinema("https://www.holyheadcinema.co.uk")
     UkFeed.parse("bridlingtonForum", Seq("https://www.bridforum.com")) shouldBe UkFeed.BridlingtonForum("https://www.bridforum.com")
     UkFeed.parse("veeziSessions", Seq("https://ticketing.eu.veezi.com", "a,b")) shouldBe UkFeed.VeeziSessions("https://ticketing.eu.veezi.com", "a,b")
+    UkFeed.parse("eventsCalendarCinema", Seq("https://totnescinema.co.uk/03")) shouldBe UkFeed.EventsCalendarCinema("https://totnescinema.co.uk/03")
+    UkFeed.parse("admitOneDetails", Seq("https://brunswickmoviebowl.admit-one.eu")) shouldBe UkFeed.AdmitOneDetails("https://brunswickmoviebowl.admit-one.eu")
     UkFeed.parse("spektrixCinema", Seq("tynesidecinema")) shouldBe UkFeed.Spektrix("tynesidecinema", None, wholeProgramme = true)
     UkFeed.parse("ticketsolveLayout", Seq("davidleancinema", "David Lean Cinema")) shouldBe
       UkFeed.Ticketsolve("davidleancinema", TicketsolveClient.Programme.InLayout("David Lean Cinema"))

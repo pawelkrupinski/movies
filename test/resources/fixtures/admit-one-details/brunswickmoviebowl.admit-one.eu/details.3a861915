@@ -1,0 +1,375 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"  lang="en-GB">
+<head>
+<title>Brunswick Moviebowl (Arthur Christmas 15th Anniversary)</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+<meta name="keywords" content="Admit One," />
+<meta name="description" content="" />
+<meta name="author" content="Admit One - www.admit-one.eu" />
+<meta data-a1serv="A1WEB-FE4" />
+<meta data-a1php="8.5.12" />
+<meta data-a1phptime="20261205 11:10:40" />
+<meta data-a1mysqltime="20261205 11:10:40" />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow" />  <link rel="shortcut icon" href="/favicon.ico" />
+  <link href="https://images.admit-one.eu//script/jQueryUI/shadowbox-3.0.3/shadowbox.css?v=20261205" rel="stylesheet" type="text/css">
+<link href="https://images.admit-one.eu//css/datetimepicker.css?v=20261205" rel="stylesheet" type="text/css">
+
+ 
+
+
+  
+
+
+
+
+
+<link rel="stylesheet" href="/css-v2/engine.css?v=1793185654" type="text/css" media="screen" />
+    <link rel="stylesheet" href="/sites/brunswick/stylesheet.css?v=20261205" type="text/css" media="screen" />
+    
+  
+
+
+
+</head>
+  
+  <header id="a1web-header" class="sticky top-0 border-b z-10 bg-secondary  border-gray-300 ">
+      <div class="container mx-auto px-6">
+          <nav class="flex justify-between items-center py-4 md:py-6">
+              <div class="flex flex-grow justify-start items-center">
+                <div class=" mr-6">
+                  <a href="https://www.brunswickmoviebowl.com">
+                    <img class="w-auto sm:h-[4rem] h-6" src="/sites/BRUNSWICK/assets/images/logo_large.png" alt="Site Logo">
+                  </a>
+                </div>
+                                              </div>
+                                          <div class="flex justify-end">
+                                  <div id="timer_container" class="hide countdown_timer flex items-center rounded-xl font-display text-center text-white text-sm px-4 py-1 hidden bg-accent text-white">
+                    <i class="flex a1-common-a1-common-time text-sm mr-2"></i>
+                                        </div>
+                              </div>
+                                                                      <div class="flex-initial ml-4">
+                  <div class="flex items-center justify-end">
+                                                                  <span id="openMenu" class="toggleMenu cursor-pointer">
+                          <i class="icon a1-common-a1-common-menu-dots text-white"></i>
+                      </span>
+                                        </div>
+              </div>
+          </nav>
+      </div>
+                  
+                  
+      </div>
+      <NOSCRIPT class="bg-white text-black">Your browser requires Javascript to be enabled to book tickets</NOSCRIPT>
+  </header>
+      <aside id="menuAside" class="transform top-0 right-0 lg:w-1/3 md:w-1/2 w-5/6 fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full bg-white">
+    <div class="flex flex-col h-full">
+      <div class="toggleMenu sticky top-0 border-b-2 px-8 py-4 cursor-pointer bg-white">
+        <span id="closeMenu" class="flex justify-between items-center font-display mt-1 text-black">
+          <div> </div>
+          <div>Menu</div>
+          <i class="icon a1-common-a1-common-cross flex text-sm align-bottom text-black"></i>
+        </span>
+      </div>
+            <div class="flex flex-grow w-full px-8 py-4">
+        <ul class="list-none font-display w-full">
+                      <li class="mb-6 "><a href="https://www.brunswickmoviebowl.com/" target="_BLANK" class="text-sm text-secondary">Home</a></li><li class="mb-6 "><a href="https://brunswickmoviebowl.admit-one.eu/giftcard/" target="_BLANK" class="text-sm text-secondary">E-GiftCards</a></li><li class="mb-6 "><a href="https://brunswickmoviebowl.admit-one.eu/giftcard/" target="_BLANK" class="text-sm text-secondary">Gift Vouchers</a></li><li class="mb-6 "><a href="https://brunswickmoviebowl.admit-one.eu/giftcardbalance/" target="_BLANK" class="text-sm text-secondary">Gift Card Balance</a></li>        </ul>
+      </div>
+          </div>
+  </aside>
+      <aside id="basketAside" class="flex flex-col transform top-0 right-0 lg:w-1/3 md:w-1/2 w-5/6 fixed h-full overflow-auto ease-in-out transition-all duration-300 z-30 translate-x-full bg-white">
+    <div class="flex border-b-2 py-4 px-5 bg-white">
+      <span id="closeBasketSlider" class="toggleBasketSlider flex items-center mt-1 text-black">
+        <i class="icon a1-common-a1-common-cross flex cursor-pointer text-sm align-bottom mr-4 text-black"></i>
+        My Basket      </span>
+    </div>
+    <div class="flex flex-col flex-grow pt-4 pb-8 px-5">
+      
+<div id="a1web-basket" class="a1web-basket flex flex-col flex-grow">
+                  </div>
+</div> 
+
+<div class="col-span-4 md:col-start-2 px-5 pt-3 pb-4 flex w-full items-center border border-r-0 border-b-0 border-l-0 border-gray-200">
+      <p class="flex w-full justify-start text-gray-600">Total</p>
+    <div class="flex justify-end items-center">
+      <p id="a1web-basketSliderSubTotal" class="a1web-basketSliderSubTotal flex font-display font-semibold text-sm text-gray-600">&pound;0.00</p>
+                <button id="proceedToCheckoutButton" class="inline-block  font-display font-semibold text-center text-sm px-5 py-2 ml-5 btn-disabled cursor-not-allowed">
+            Checkout          </button>
+                  </div>
+  </div> 
+
+    </div>
+  </aside>
+    
+      <aside class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+      <div id="modalOverlay" class="modal-overlay absolute w-full h-full bg-gray-900 opacity-75"></div>
+      <div class="modal-container max-h-4/5 w-4/5 md:w-1/2 lg:w-1/3 mx-auto shadow-lg z-50 overflow-y-auto bg-white       ">
+          
+          <div id="modal-content" class="modal-content text-left">
+              
+              <div id="default" class="modal-body-header hidden">
+                  <div class="flex flex-col">
+                    <div class="modal-close flex self-end cursor-pointer mt-2">
+                        <i class="icon a1-common-a1-common-cross text-sm align-bottom"></i>
+                    </div>
+                    <i class="icon a1-common-a1-common-contactless text-6xl mx-auto"></i>
+                    <div class="flex justify-between items-center pb-3 mx-auto">
+                        <p id="" class="font-display text-2xl font-bold">Default Title</p>
+                    </div>
+                    <div>
+                      <p class="font-display my-4">Default body text</p>
+                      
+                      <div class="flex pt-2">
+                          
+                          <button class="btn-primary w-full font-display font-semibold px-4 p-3 mr-2">Continue</button>
+                      </div>
+                    </div>
+                  </div>
+              </div>
+              
+                            
+              <div id="a1web-modal-login" class="modal-body-header  hidden pt-4">
+                <div class="flex flex-col">
+                                      <div class="modal-close flex self-end cursor-pointer z-50 px-6">
+                        <i class="icon a1-common-a1-common-cross text-sm align-bottom"></i>
+                    </div>
+                                    <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto px-6">
+                      <p id="" class="font-display text-2xl font-bold text-primary">Welcome Back</p>
+                  </div>
+                  <div class="py-4 px-6">
+                    
+                                          
+                      <p class="flex justify-center text-center font-display pb-2">Please enter your email address and password to log in to your account.</p>
+                    
+                                        <form name="signin" id="loginForm" action="https://brunswickmoviebowl.admit-one.eu/login/" method="post">
+
+                      <input type="hidden" name="loginAction" id="loginAction" value=""/>
+
+                      <div id="loginFormEmail">
+                        <label class="block my-3">
+                          <span class="input-label text-gray-600">Email Address</span>
+                          <input id="email_login" name="email_login" value="" autocomplete="email" class="input-text bg-white text-gray-600 border-gray-400 focus:ring-gray-400 ">
+                        </label>
+                        <label class="block my-3">
+                          <span class="input-label text-gray-600">Password</span>
+                          <input id="password_login" name="password_login" type="password" class="input-text bg-white text-gray-600 border-gray-400 focus:ring-gray-400 ">
+                        </label>
+                      </div>
+
+                      <div id="loginFormCard" class="hidden">
+                        <label class="block my-3">
+                          <span class="input-label text-gray-600">Card Number</span>
+                          <input id="card_number" name="loyaltynumber" value="" autocomplete="" class="input-text bg-white text-gray-600 border-gray-400 focus:ring-gray-400 ">
+                        </label>
+                        <label class="block my-3">
+                          <span class="input-label text-gray-600">Last Name</span>
+                          <input id="last_name" name="lastname" type="text" class="input-text bg-white text-gray-600 border-gray-400 focus:ring-gray-400 ">
+                        </label>
+                      </div>
+
+                      <div class="flex items-center">
+                        <input onclick="addRemoveHiddenInput('rememberMe-input', 'rememberMe-input', 'rememeber');" type="checkbox" name="rememberMe" id="rememberMe" value="" class="mr-2" />
+                        <label class="OMP_alignRight OMP_margin10-t rememberMe text-gray-600" for="rememberMe">Stay logged in.</label>
+                      </div>
+                        
+                      <div style="clear:both"></div>
+                      <input type="hidden" name="_p" value="">
+                      <input type="hidden" id="loginModalReturnPageInput" name="returnPage" value="">
+                      <input type="hidden" id="loginModalReturnParamsInput" name="returnParams" value="">
+                      <div class="col-span-4 md:col-start-2 mt-4">
+                        <button type="submit" id="general-submit-btn" onclick="submitLoginForm('email');" class="w-full inline-block  font-body text-center font-semibold px-5 py-2 ">Sign In</button>
+                                              </div>
+                    </form>
+                    
+                  </div>
+                  <div class="w-100 text-center py-4 px-6">
+                    <p><b>
+                      <a class="text-sm text-gray-600" href="https://brunswickmoviebowl.admit-one.eu/resetpassword/">Forgot Password?</a>
+                    </b></p>
+                  </div>
+                                  </div>
+              </div>
+              
+                            														                            
+                <div id="a1web-modal-alwaysDisplayBookingFee" class="modal-body-header hidden py-4 px-6">
+                  <div class="flex flex-col">
+                    <div class="modal-close flex self-end cursor-pointer z-50">
+                        <i class="icon a1-common-a1-common-cross text-sm align-bottom"></i>
+                    </div>
+                    <i class="icon a1-common-a1-common-price text-6xl mx-auto text-primary"></i>
+                    <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                        <p id="" class="font-display text-2xl font-bold text-primary">Booking Fee Transparency</p>
+                    </div>
+                    <div>
+                      <p class="font-display text-center my-4 text-gray-700">Your booking fee is calculated as 90% of the total cost of all tickets in your order, up to a maximum value of &pound;0.90</p>
+                                            <div class="flex pt-2">
+                        <button class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Close</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              
+              
+                            <div id="a1web-modal-salesRestricted" class="modal-body-header modal-prevent-close hidden py-4 px-6">
+                <div class="flex flex-col">
+                  <i class="icon a1-common-a1-common-time text-6xl mx-auto text-primary"></i>
+                  <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                    <p id="" class="font-display text-2xl font-bold text-primary">Tickets Not Yet Available                    </p>
+                  </div>
+                  <hr class="border-secondary"/>
+                  <div id="a1web-modal-salesRestricted-bodyContainer" class="flex flex-col justify-center font-display text-5xl text-black">
+                    <div id="a1web-modal-salesRestricted-membersContainer" class="hidden">
+                      <p id="a1web-modal-salesRestricted-membersBodyText-preTimer" class="font-display text-center my-4 "></p>
+                      <div id="a1web-modal-salesRestricted-membersTimerContainer" class="flex justify-center font-display text-center text-5xl text-primary"></div>
+                      <p id="a1web-modal-salesRestricted-membersBodyText-postTimer" class="font-display text-center my-4 "></p>
+                      <hr class="text-primary"/>
+                    </div>
+                    <div id="a1web-modal-salesRestricted-generalContainer" class="hidden">
+                      <p id="a1web-modal-salesRestricted-generalBodyText-preTimer" class="font-display text-center my-4 "></p>
+                      <div id="a1web-modal-salesRestricted-generalTimerContainer" class="flex justify-center font-display text-center text-5xl text-primary"></div>
+                      <p id="a1web-modal-salesRestricted-generalBodyText-postTimer" class="font-display text-center my-4 "></p>
+                      <hr class="text-primary"/>
+                    </div>
+										<div id="a1web-modal-salesRestricted-membersOnlyContainer" class="hidden">
+                      <p id="a1web-modal-salesRestricted-membersOnlyBodyText" class="font-display text-center my-4 ">
+                                              </p>
+                      <ul id="a1web-modal-salesRestricted-membersOnlySchemeList" class="list-disc list-inside font-display text-center">
+                                              </ul>
+                      
+                      
+                      <hr class="text-primary"/>
+                    </div>
+                  </div>
+                  <div class="flex pt-2">
+                    <button class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 " onclick="history.back()">Back</button>
+                  </div>
+                </div>
+              </div>
+              
+                            <div id="a1web-modal-shopExpiringOrder" class="modal-body-header hidden py-4 px-6">
+                <div class="flex flex-col">
+                  <div class="modal-close flex self-end cursor-pointer z-50">
+                      <i class="icon a1-common-a1-common-cross text-sm align-bottom"></i>
+                  </div>
+                  <i class="icon a1-common-a1-common-time text-6xl mx-auto text-black"></i>
+                  <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                      <p id="" class="font-display text-2xl font-bold ">Order Cut-Off Approaching</p>
+                  </div>
+                  <div>
+                    <p class="font-display text-center my-4 text-black">The cut off time for your order is approaching.<br /><br />You have...</p>
+                  </div>
+                  <div id="a1web-modal-shopExpiringOrder-timerContainer" class="flex justify-center font-display text-5xl text-accent"></div>
+                  <div>
+                    <p class="font-display text-center my-4 text-black">...to complete your purchase.<br /><br />When the timer expires you will have the opportunity to select an alternative delivery/collection method.</p>
+                    <div class="flex pt-2">
+                      <button class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 ">Continue</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+                                          <div id="a1web-modal-shopExpiredOrder" class="modal-body-header modal-prevent-close hidden py-4 px-6">
+                <div class="flex flex-col">
+                  
+                  <i class="icon a1-common-a1-common-time text-6xl mx-auto text-black"></i>
+                  <div class="flex justify-center w-4/5 items-center text-center pb-3 mt-4 mx-auto">
+                      <p id="" class="font-display text-2xl font-bold ">Order Expired</p>
+                  </div>
+                  <div id="a1web-modal-shopExpiredOrder-timerContainer" class="flex justify-center font-display text-5xl text-primary"></div>
+                  <div>
+                    <p class="font-display text-center my-4 text-black">The cut-off time for delivery to your screening has now been reached. You will automatically be redirected to select an alternative delivery/collection method in 30 seconds.<br /><br />To proceed immediately, please select the Continue button.</p>
+                    <div class="flex pt-2">
+                      <button class="modal-close btn-primary w-full font-display font-semibold px-4 p-3 " onclick="A1Shop_redirectToShopDeliveryPage();">Continue</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+                        </div>
+      </div>
+  </aside>
+  <div id="menuOverlay" class="toggleMenu hidden fixed inset-0 bg-black/50 transition-opacity z-20"></div>
+  <div id="basketOverlay" class="toggleBasketSlider hidden fixed inset-0 bg-black/50 transition-opacity z-20"></div>
+
+    <div class="hidden items-stretch rounded-l-none border-dotted"></div>
+  
+  
+  
+  
+  
+
+  
+
+<div class="hidden md:block border-b px-6
+    bg-gray-100 border-primary"><div class="container mx-auto py-2 sm:py-4"><div class="flex flex-wrap justify-between items-center md:flex-nowrap"><h3 class="text-lg font-bold leading-tight uppercase text-black">Details</h3><div class="flex justify-around items-center"></div></div></div></div><div class="md:hidden block border-b px-6
+    bg-white border-primary"><div class="container mx-auto py-2 sm:py-4"><div class="flex items-center"><i class="icon a1-common-a1-common-back text-sm mr-3 text-accent" onclick="window.history.go(-1); return false;"></i></div></div></div>
+<div class="flex-grow bg-gray-100">
+  <div class="container mx-auto px-6 py-4 md:px-0">
+            <div class="grid grid-cols-4 grid md:hidden">
+      <div class="col-span-3 py-2">
+        <h1 class="text-black">Arthur Christmas 15th Anniversary</h1>
+      </div>
+      <div class="col-span-1">
+        <img src="/ratings/UK/Ulrg.png" alt="Rating U" class="OLCT_eventLargeRating float-right" width="50" height="50" />
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-4">
+      <div class="col-span-1  p-4">
+        <img src="https://images.admit-one.eu//filmimages/small/116467.jpg" alt="Arthur Christmas 15th Anniversary" class="w-auto max-h-[300px] mx-auto" />
+              </div>
+      <div class="col-span-3  p-4">
+        <div class="grid grid-cols-4 hidden md:grid pb-4">
+          <div class="col-span-3  py-2">
+            <h1 translate="no" class="text-black">Arthur Christmas 15th Anniversary</h1>
+          </div>
+          <div class="col-span-1">
+            <img src="/ratings/UK/Ulrg.png" alt="Rating U" class="OLCT_eventLargeRating float-right" width="50"
+              height="50" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+                              <p class="text-black"><b>Directed by:</b> Sarah Smith, Barry Cook</p>
+                              <p class="text-black"><b>Release Date:</b> 11/11/2026</p>
+                    
+                              <p class="text-black"><b>Genre:</b> Comedy/Family</p>
+                              <p class="text-black"><b>Run Time:</b> 107</p>
+                    
+                              <p class="col-span-2 text-black"><b>Rating Advice:</b> Contains very mild language and mild comic threat</p>
+                              <p class="col-span-2 text-black"><b>Synopsis:</b> Take a trip to the North Pole and discover exactly how Santa Claus makes Christmas magic happen every year in this imaginative comedy for the entire family. Produced by Aardman Features in association with Sony Pictures Animation, this fun-filled holiday film introduces viewers to Santa's mischievous son Arthur, who races to complete an important mission in time to ensure that this years Christmas celebrations will go off without a hitch.</p>
+                  </div>
+        <br>
+        <hr><br> 
+        <h1 class="text-black">SHOWTIMES</h1><div class="my-4"><h3 class="text-black pb-1">Sunday 06 December 2026</h3><div class="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 mt-3 mb-5"><a class="btn-primary text-center py-1  grid" href="https://brunswickmoviebowl.admit-one.eu/seats/?perfCode=186741"> <span class="border-primary border-solid border-2 items-center grid"><div class="">11:20</div></span></a></div></div>      </div>
+    </div>
+  </div>
+</div>
+    </div>
+        <footer id="a1web-footer" class="footer relative pt-1 hidden md:block px-6 bg-gray-100">
+        <div class="container mx-auto">
+            <div class="flex gap-x-2 my-8">
+                <div class="flex flex-col flex-grow justify-start w-4/5">
+                                        <div class="flex flex-row justify-start mt-6 gap-x-6">
+                        <div class="flex flex-col">
+                            <a href="https://www.brunswickmoviebowl.com/cookies" target="_BLANK" class="my-2 text-md text-secondary">Cookies</a><a href="https://www.brunswickmoviebowl.com/terms" target="_BLANK" class="my-2 text-md text-secondary">Terms & Conditions</a><a href="https://www.brunswickmoviebowl.com/privacy" target="_BLANK" class="my-2 text-md text-secondary">Privacy Policy</a></div><div class="flex flex-col"><a href="https://brunswickmoviebowl.admit-one.eu/giftcardbalance/" target="_BLANK" class="my-2 text-md text-secondary">Gift Card Balance</a>                        </div>
+                    </div>
+
+                                    </div>
+                            </div>
+        </div>
+        <div class="container mx-auto px-4 md:px-0">
+            <div class="border-t-2 flex flex-col items-left border-white">
+                                <div class="sm:w-2/3 text-left py-6">
+                    <p class="text-sm mb-2 text-secondary">
+                        Brunswick Lane, Pennyburn Industrial Estate, BT48 0LU                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+        
+    
+    
+
+    
+    
+    </div>
+    </body>
+    </html>
+    <iframe id="movieFrame" src="https://brunswickmoviebowl.admit-one.eu/nomovie.html" style="display:none; width:100%; height:100%; top:0px; left:0px; position:fixed; overflow:hidden; border:0;'background:transparent;" allowTransparency="true" backgroundColor="transparent" frameborder="0" scrolling="no" title="no movie"></iframe>
+  </html>

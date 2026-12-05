@@ -630,7 +630,7 @@ TheBeehiveHoniton	savoyBoxOffice	http://thebeehive.savoysystems.co.uk/TheBeehive
 TheFlavel	savoy	https://theflavel.org.uk/TheFlavel.dll/	flavel-dartmouth
 TheWatermarkIvybridge	ticketsolve	ivybridgewatermark	the-watermark-ivybridge
 TivoliTiverton	admitOneSchedule	https://tiverton.merlincinemas.co.uk/	tivoli-tiverton
-TotnesCinema	flicks	totnes-cinema	
+TotnesCinema	eventsCalendarCinema	https://totnescinema.co.uk/03	totnes-cinema
 VueCinemasExeter	vue	10059	vue-cinemas-exeter
 VueCinemasTorbayPaignton	vue	10084	vue-cinemas-paignton
 ArcCinemaAtTheByronHucknall	admitOnePanels	https://hucknall.arccinema.co.uk/	arc-cinema-at-the-byron-hucknall
@@ -766,7 +766,7 @@ TheLightNewBrighton	glitterfish	https://newbrighton.thelight.co.uk	the-light-cin
 VueCinemasBirkenhead	vue	10055	vue-cinemas-birkenhead
 VueCinemasSouthport	vue	10004	vue-cinemas-southport
 WooltonPictureHouse	flicks	woolton-picture-house	
-BrunswickMoviebowlLondonderry	flicks	brunswick-moviebowl-londonderry	
+BrunswickMoviebowlLondonderry	admitOneDetails	https://brunswickmoviebowl.admit-one.eu	brunswick-moviebowl-londonderry
 MovieHouseColeraine	admitOnePanels	https://moviehouse.co.uk/coleraine/whatson	movie-house-coleraine
 MovieHouseMaghera	admitOnePanels	https://moviehouse.co.uk/maghera/whatson	movie-house-maghera
 NerveCentreLondonderry	ticketsolve	nervecentre	nerve-centre-londonderry

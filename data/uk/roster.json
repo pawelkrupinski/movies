@@ -743,7 +743,7 @@
    {"object": "TheFlavel", "displayName": "The Flavel", "pillName": "The Flavel", "flicks": "flavel-dartmouth", "primary": ["savoy", "https://theflavel.org.uk/TheFlavel.dll/"]},
    {"object": "TheWatermarkIvybridge", "displayName": "The Watermark Ivybridge", "pillName": "The Watermark Ivybridge", "flicks": "the-watermark-ivybridge", "primary": ["ticketsolve", "ivybridgewatermark"]},
    {"object": "TivoliTiverton", "displayName": "Tivoli Tiverton", "pillName": "Tivoli Tiverton", "flicks": "tivoli-tiverton", "primary": ["admitOneSchedule", "https://tiverton.merlincinemas.co.uk/"]},
-   {"object": "TotnesCinema", "displayName": "Totnes Cinema", "pillName": "Totnes", "flicks": "totnes-cinema"},
+   {"object": "TotnesCinema", "displayName": "Totnes Cinema", "pillName": "Totnes", "flicks": "totnes-cinema", "primary": ["eventsCalendarCinema", "https://totnescinema.co.uk/03"]},
    {"object": "VueCinemasExeter", "displayName": "Vue Cinemas Exeter", "pillName": "Vue Exeter", "flicks": "vue-cinemas-exeter", "primary": ["vue", "10059"]},
    {"object": "VueCinemasTorbayPaignton", "displayName": "Vue Cinemas Torbay (Paignton)", "pillName": "Vue Torbay (Paignton)", "flicks": "vue-cinemas-paignton", "primary": ["vue", "10084"]}
   ]},
@@ -903,7 +903,7 @@
    {"object": "WooltonPictureHouse", "displayName": "Woolton Picture House", "pillName": "Woolton Picture House", "flicks": "woolton-picture-house"}
   ]},
   {"group": "londonderry", "venues": [
-   {"object": "BrunswickMoviebowlLondonderry", "displayName": "Brunswick Moviebowl Londonderry", "pillName": "Brunswick Moviebowl Londonderry", "flicks": "brunswick-moviebowl-londonderry"},
+   {"object": "BrunswickMoviebowlLondonderry", "displayName": "Brunswick Moviebowl Londonderry", "pillName": "Brunswick Moviebowl Londonderry", "flicks": "brunswick-moviebowl-londonderry", "primary": ["admitOneDetails", "https://brunswickmoviebowl.admit-one.eu"]},
    {"object": "MovieHouseColeraine", "displayName": "Movie House Coleraine", "pillName": "Movie House Coleraine", "flicks": "movie-house-coleraine", "primary": ["admitOnePanels", "https://moviehouse.co.uk/coleraine/whatson"]},
    {"object": "MovieHouseMaghera", "displayName": "Movie House Maghera", "pillName": "Movie House Maghera", "flicks": "movie-house-maghera", "primary": ["admitOnePanels", "https://moviehouse.co.uk/maghera/whatson"]},
    {"object": "NerveCentreLondonderry", "displayName": "Nerve Centre Londonderry", "pillName": "Nerve Centre Londonderry", "flicks": "nerve-centre-londonderry", "primary": ["ticketsolve", "nervecentre"]},

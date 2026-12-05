@@ -46,6 +46,8 @@ PRIMARY_ARGS = {
     "lewesDepot": ("origin",),
     "holyheadCinema": ("origin",),
     "bridlingtonForum": ("origin",),
+    "eventsCalendarCinema": ("origin",),
+    "admitOneDetails": ("origin",),
     "omniplex": ("origin",),
     "imc": ("origin",),
     "stamfordArts": ("origin",),

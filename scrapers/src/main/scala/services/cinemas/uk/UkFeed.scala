@@ -105,6 +105,10 @@ object UkFeed {
   final case class HolyheadCinema(origin: String) extends FilmPageSite
   /** The Forum Bridlington: its cinema page, the box office's start page and each film's page ([[BridlingtonForumClient]]). */
   final case class BridlingtonForum(origin: String) extends FilmPageSite
+  /** A cinema on a WordPress "The Events Calendar" calendar, by the site's origin with its WordPress path ([[EventsCalendarCinemaClient]]). */
+  final case class EventsCalendarCinema(origin: String) extends FilmPageSite
+  /** A venue on the newer Admit One site template: its home page's films and each film's details page ([[AdmitOneDetailsClient]]). */
+  final case class AdmitOneDetails(origin: String) extends FilmPageSite
   /** A venue on Veezi's own sessions pages: Veezi's origin and the venue's site tokens, comma-separated ([[VeeziSessionsClient]]). */
   final case class VeeziSessions(origin: String, siteTokens: String) extends FilmPageSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -175,6 +179,8 @@ object UkFeed {
     "lewesDepot"     -> (LewesDepot(_)),
     "holyheadCinema" -> (HolyheadCinema(_)),
     "bridlingtonForum" -> (BridlingtonForum(_)),
+    "eventsCalendarCinema" -> (EventsCalendarCinema(_)),
+    "admitOneDetails" -> (AdmitOneDetails(_)),
     "stamfordArts" -> (StamfordArts(_)),
     "capitolHorsham" -> (CapitolHorsham(_)),
     "saffronScreen" -> (SaffronScreen(_)),

@@ -9769,6 +9769,10 @@ services.cinemas.uk.AdmitOneAllFilmsParser
 services.cinemas.uk.AdmitOneAllFilmsParser$
 services.cinemas.uk.AdmitOneClient
 services.cinemas.uk.AdmitOneClient$
+services.cinemas.uk.AdmitOneDetailsClient
+services.cinemas.uk.AdmitOneDetailsClient$
+services.cinemas.uk.AdmitOneDetailsParser
+services.cinemas.uk.AdmitOneDetailsParser$
 services.cinemas.uk.AdmitOneEventPage
 services.cinemas.uk.AdmitOneEventPage$
 services.cinemas.uk.AdmitOneLayout
@@ -9839,6 +9843,12 @@ services.cinemas.uk.ElectricCinemaParser
 services.cinemas.uk.ElectricCinemaParser$
 services.cinemas.uk.ElectricCinemaParser$Slot
 services.cinemas.uk.ElectricCinemaParser$Slot$
+services.cinemas.uk.EventsCalendarCinemaClient
+services.cinemas.uk.EventsCalendarCinemaClient$
+services.cinemas.uk.EventsCalendarCinemaParser
+services.cinemas.uk.EventsCalendarCinemaParser$
+services.cinemas.uk.EventsCalendarCinemaParser$Screening
+services.cinemas.uk.EventsCalendarCinemaParser$Screening$
 services.cinemas.uk.FullartonClient
 services.cinemas.uk.FullartonParser
 services.cinemas.uk.FullartonParser$
@@ -10038,6 +10048,8 @@ services.cinemas.uk.UkFeed$AdmitOneAdvance
 services.cinemas.uk.UkFeed$AdmitOneAdvance$
 services.cinemas.uk.UkFeed$AdmitOneAllFilms
 services.cinemas.uk.UkFeed$AdmitOneAllFilms$
+services.cinemas.uk.UkFeed$AdmitOneDetails
+services.cinemas.uk.UkFeed$AdmitOneDetails$
 services.cinemas.uk.UkFeed$AdmitOneLatinPanels
 services.cinemas.uk.UkFeed$AdmitOneLatinPanels$
 services.cinemas.uk.UkFeed$AdmitOnePanels
@@ -10065,6 +10077,8 @@ services.cinemas.uk.UkFeed$DiaryProgramme
 services.cinemas.uk.UkFeed$DiaryProgramme$
 services.cinemas.uk.UkFeed$ElectricCinema
 services.cinemas.uk.UkFeed$ElectricCinema$
+services.cinemas.uk.UkFeed$EventsCalendarCinema
+services.cinemas.uk.UkFeed$EventsCalendarCinema$
 services.cinemas.uk.UkFeed$Everyman
 services.cinemas.uk.UkFeed$Everyman$
 services.cinemas.uk.UkFeed$FilmPageSite
