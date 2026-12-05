@@ -58,7 +58,7 @@ def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Mo
         names=tuple(Name(str(n["kind"]), str(n["name"]), int(n["publicDefs"]), int(n["line"])) for n in row["names"]),
         effects={str(k): int(v) for k, v in row["effects"].items()}, import_io=int(row["importIo"]),
         state=tuple(row["state"]), stateful_types=tuple(row["statefulTypes"]),
-        abstract_types=int(row["abstractTypes"]),
+        abstract_types=int(row["abstractTypes"]), optional_booleans=int(row.get("optionalBooleans", 0)),
         imports=frozenset(t for t in row["imports"] if t in known), new=path in added,
         functions=tuple(js_function(f) for f in row.get("functions", ())),
         references=frozenset((str(m), str(n)) for m, n in row.get("references", ())))

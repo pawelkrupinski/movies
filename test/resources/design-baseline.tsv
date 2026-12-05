@@ -2,7 +2,8 @@
 # quality checks hold every push to it). Every module, name and directory of the Scala, Python and JS/TS past a
 # general rule (test/resources/design-rules.tsv), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
-#   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>   Design:
+#   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
+#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 # A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer.
@@ -12,6 +13,7 @@ limit	effect	0
 limit	state	0
 limit	import-io	0
 limit	mixed	0
+limit	optional-boolean	0
 limit	fanout	9
 limit	distance	0.2
 limit	layer	0
@@ -1335,6 +1337,39 @@ mixed	scripts/unmatched_census.py:write_clusters	6
 mixed	scripts/venue_replay.py:Options.word	8
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
+optional-boolean	common/src/main/scala/models/MovieRecord.scala	1
+optional-boolean	common/src/main/scala/services/titles/YearWindow.scala	3
+optional-boolean	common/src/main/scala/tools/Versioned.scala	1
+optional-boolean	identity/src/main/scala/services/identity/AnswerSnapshot.scala	1
+optional-boolean	identity/src/main/scala/services/identity/TakeJudgements.scala	2
+optional-boolean	identity/src/main/scala/services/identity/agreement/AgreementSnapshot.scala	1
+optional-boolean	identity/src/main/scala/services/identity/agreement/Correction.scala	2
+optional-boolean	identity/src/main/scala/services/identity/agreement/CorrectionRecords.scala	1
+optional-boolean	identity/src/main/scala/services/identity/measures/Film.scala	1
+optional-boolean	identity/src/main/scala/services/identity/measures/IdentityMeasures.scala	1
+optional-boolean	infra/nix/files/nixos_auto_apply/applier_verdict.py	1
+optional-boolean	infra/version-dashboard/src/mobile-release/plan.ts	1
+optional-boolean	infra/version-dashboard/src/mobile-release/release.ts	1
+optional-boolean	infra/version-dashboard/src/shared/exec.ts	1
+optional-boolean	scripts/ci/archive_recording.py	1
+optional-boolean	scripts/ci/drift_debounce.py	2
+optional-boolean	scripts/ci/identity_takes_check_runs.py	1
+optional-boolean	scripts/ci/identity_takes_check_store.py	1
+optional-boolean	scripts/ci/python_floor_lint.py	1
+optional-boolean	scripts/ci_wait.py	3
+optional-boolean	scripts/identity_landing_check.py	1
+optional-boolean	scripts/identity_measure_cli_footprint.py	1
+optional-boolean	scripts/identity_measure_cli_paths.py	1
+optional-boolean	scripts/lib/pre_push_hook/pre_push_push.py	1
+optional-boolean	scripts/lib/pre_push_hook/pre_push_reuse.py	1
+optional-boolean	web/src/main/scala/models/ClientSupport.scala	1
+optional-boolean	worker/src/main/scala/services/enrichment/CacheRefresher.scala	2
+optional-boolean	worker/src/main/scala/services/identitymodel/Holding.scala	1
+optional-boolean	worker/src/main/scala/services/identityprojection/IdentityProjection.scala	1
+optional-boolean	worker/src/main/scala/services/readmodel/ReadModelProjector.scala	2
+optional-boolean	worker/src/main/scala/services/readmodel/SweepCatchUp.scala	1
+optional-boolean	worker/src/main/scala/services/readmodel/SweptProjection.scala	1
+optional-boolean	worker/src/main/scala/services/tasks/ProxyParking.scala	1
 fanout	scripts/design-rules/design_check.py	10
 distance	scripts/ci	0.45
 dircycle	scripts|scripts/ci	2

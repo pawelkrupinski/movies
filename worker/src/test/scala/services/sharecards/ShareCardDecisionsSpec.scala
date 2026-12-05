@@ -73,9 +73,10 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
     ShareCardPosters.cachedUrl(Some(ShareCardPosters.key("u2")), Seq("u1", "u2")) shouldBe Some("u2")
     ShareCardPosters.cachedUrl(Some("x"), Seq("u1")) shouldBe None
     ShareCardPosters.cachedUrl(None, Seq("u1")) shouldBe None
-    ShareCardPosters.loadResult(hit = true, anyCandidate = true, loaded = true) shouldBe None
-    ShareCardPosters.loadResult(hit = false, anyCandidate = false, loaded = false) shouldBe None
-    ShareCardPosters.loadResult(hit = false, anyCandidate = true, loaded = false) shouldBe Some(false)
+    ShareCardPosters.loadResult(hit = true, anyCandidate = true, loaded = true) shouldBe PosterLoadResult.NotAttempted
+    ShareCardPosters.loadResult(hit = false, anyCandidate = false, loaded = false) shouldBe PosterLoadResult.NotAttempted
+    ShareCardPosters.loadResult(hit = false, anyCandidate = true, loaded = false) shouldBe PosterLoadResult.Failed
+    ShareCardPosters.loadResult(hit = false, anyCandidate = true, loaded = true) shouldBe PosterLoadResult.Succeeded
   }
 
   "The first working rendition" should "stop at the first success, else give the last reason" in {

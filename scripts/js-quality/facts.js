@@ -403,6 +403,23 @@ function moduleReferences(file, program, known) {
   return [...found].sort().map((pair) => JSON.parse(pair));
 }
 
+// THE OPTIONAL BOOLEANS (the owner, 2026-12-05: "no optional booleans if possible ... use enums"): a TS union of `boolean`
+// with `null` or `undefined`, and an optional `?: boolean` property or parameter -- a three-state value that wants a
+// named enum. JS has no types to read, so only TS files hold any.
+const absent = new Set(['TSNullKeyword', 'TSUndefinedKeyword']);
+const isBooleanType = (annotation) => Boolean(annotation) && annotation.typeAnnotation && annotation.typeAnnotation.type === 'TSBooleanKeyword';
+
+function optionalBooleans(program) {
+  let count = 0;
+  walk(program, (node) => {
+    if (node.type === 'TSUnionType') {
+      const kinds = node.types.map((t) => t.type);
+      if (kinds.includes('TSBooleanKeyword') && kinds.some((k) => absent.has(k))) count += 1;
+    } else if (node.optional && /^(TSPropertySignature|PropertyDefinition|Identifier)$/.test(node.type) && isBooleanType(node.typeAnnotation)) count += 1;
+  });
+  return count;
+}
+
 // A file's facts, the shape model.Module reads.
 function factsOf(file, program, known = new Set()) {
   const { names: found, classes } = names(file, program);
@@ -411,6 +428,7 @@ function factsOf(file, program, known = new Set()) {
     names: found,
     effects: countEffects(program, { intoFunctions: true }),
     importIo: importIo(program),
+    optionalBooleans: optionalBooleans(program),
     state: moduleState(program),
     statefulTypes: classes.filter((c) => c.stateful).map((c) => c.name),
     abstractTypes: classes.filter((c) => c.abstract).length + (exportsOnlyTypes(program) ? 1 : 0),

@@ -2,3 +2,6 @@
 # <kind>	<key>	<added YYYY-MM-DD>	<role>: <what it does, and why it needs the exemption>	<limit: the value it measured when
 # exempted -- a rise past it is refused, a raise needs the kind's trailer, a fall is recorded by lowering it>
 effect	scripts/e2e/e2e_world.py:files	2026-11-27	test-world builder: makes each scenario's temp root (tempfile.mkdtemp) and removes it whole (shutil.rmtree) -- tool_files has no temp directory or tree removal; every other file it touches goes through tool_files	2
+optional-boolean	common/src/main/scala/services/scrapes/ScrapeArchiveCodecs.scala	2026-12-05	scrape archive wire codec: its DTOs are the JSON fields of the archived scrape (an absent flag reads as unknown), converted at this adapter edge to the domain value; the field shapes are the stored format	3
+optional-boolean	web/src/main/scala/controllers/ApiPayloads.scala	2026-12-05	client API wire payloads: the optional flags are omitted-when-false JSON fields the iOS, Android and web clients decode, so the wire shape stays and the enum is converted at the controller edge	2
+optional-boolean	common/src/main/scala/services/movies/StoredMovieDto.scala	2026-12-05	stored movie document codec: its fields are the BSON shape of the movie collection (absent on older documents), converted to the domain model by the reader that holds it	2

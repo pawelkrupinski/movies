@@ -21,6 +21,8 @@ import quality_ratchet
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
+DESIGN_BASELINE = "test/resources/design-baseline.tsv"
+DESIGN_KINDS = ("optional-boolean",)  # the general rule core's rows the diff shows (scripts/design-rules/optional_booleans.py)
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
 
 
@@ -60,6 +62,7 @@ def build() -> List[Family]:
         *[Family(language, config_quality_ratchet.BASELINES[language], _frozen(config_quality_ratchet.KINDS),
                  config_quality_ratchet.SPECS[language]) for language in sorted(config_quality_ratchet.BASELINES)],
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
+        Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=DESIGN_KINDS, measured=False),
         Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
     ]
 

@@ -277,6 +277,18 @@ name a module, type or top-level function) are allowed idioms; Python is typed b
 `docs/type-checker-choice.md`), JS gets no typing lane; identity stamps, zinc/TASTy and point-free `map` are Scala-only, and shell (being migrated) only takes
 shellcheck and bash 3.2.
 
+**No optional booleans; a three-state value is an enum** (the owner, 2026-12-05: "no optional booleans if possible (unless
+for serialization / wire format) - use enums"; every language). A value with three states (yes / no / unknown) is a named
+enum whose cases say what they mean, never `Option[Boolean]` (Scala), `Optional[bool]` / `bool | None` (Python),
+`boolean | null | undefined` or `flag?: boolean` (TS) or `Bool?` (Swift) / `Boolean?` (Kotlin). The one exception is a
+serialization or wire format -- a JSON or BSON field, a codec, an external API's shape --, where the enum is converted at
+the adapter edge. Good: `enum PosterLoadResult { case Succeeded, Failed, NotAttempted }`, a reader matches the three cases.
+Bad: `Option[Boolean]` where `Some(true)` is "succeeded", `Some(false)` "failed" and `None` "not attempted", which every reader
+must know by heart. Ratcheted (`scripts/design-rules/optional_booleans.py`; Scala by text, Python by `ast`, TS by
+`facts.js`; Swift and Kotlin are not measured yet): rows `optional-boolean <file>` of `design-baseline.tsv`, frozen and only
+falling; a new one needs `Design: <why>` naming the wire case, and a codec or DTO file whose whole job is the wire shape takes
+a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
+
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,
 a worker-pool scaffold, a `NFD → strip diacritics → ł→l → lowercase` chain, a JSON-LD-block idiom — gets extracted

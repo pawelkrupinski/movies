@@ -29,6 +29,7 @@ import extractors  # noqa: E402
 from code_tools import js_quality_tools  # noqa: E402
 import tool_git  # noqa: E402
 import naming  # noqa: E402
+import optional_booleans  # noqa: E402
 import packages  # noqa: E402
 import python_facts  # noqa: E402
 import rules_table  # noqa: E402
@@ -82,6 +83,36 @@ class NamingTest(unittest.TestCase):
         rows = kinds(naming.rows([m], RULES))
         self.assertIn(("suffix", "worker/src/main/scala/a/A.scala:FooImpl"), rows)
         self.assertIn(("abbreviation", "worker/src/main/scala/a/A.scala:readCfg"), rows)
+
+
+class OptionalBooleanTest(unittest.TestCase):
+    """The owner's "no optional booleans if possible (unless for serialization / wire format) - use enums", 2026-12-05."""
+
+    def test_scala_counts_each_option_boolean_in_code_but_not_in_comments_or_strings(self) -> None:
+        text = ("object A {\n  def a(): Option[Boolean] = None\n  val b: Map[String, Option[ Boolean ]] = Map.empty\n"
+                "  def c: Option[java.lang.Boolean] = None\n  // def d: Option[Boolean]\n  /* Option[Boolean] */\n"
+                '  val e = "Option[Boolean]"\n  val f = """Option[Boolean]\n  more"""\n  def g: Option[Boolean] = None\n'
+                "  def h: Option[String] = None\n  def i: Boolean = true\n}\n")
+        self.assertEqual(4, optional_booleans.scala_count(text))
+        self.assertEqual(4, scala_names.module("w/src/main/scala/A.scala", text).optional_booleans)
+
+    def test_python_counts_each_three_state_boolean_form_once(self) -> None:
+        source = ("from typing import Optional, Union\nimport typing\n"
+                  "def a(x: Optional[bool]) -> bool | None: ...\n"
+                  "def b(x: Union[bool, None], y: typing.Optional[bool] = None): ...\n"
+                  "def c(x: None | bool | int): ...\n"
+                  "def d(x: bool, y: Optional[str], z: int | None, w: bool | int): ...\n"
+                  "# def e(x: Optional[bool])\nNOTE = 'bool | None'\n")
+        self.assertEqual(5, py("tools/t.py", source).optional_booleans)
+
+    def test_a_file_with_one_is_a_row_and_a_clean_one_is_none(self) -> None:
+        dirty = py("tools/t.py", "def a(x: bool | None): ...\n")
+        self.assertEqual({("optional-boolean", "tools/t.py"): 1}, kinds(optional_booleans.rows([dirty, py("tools/u.py", PURE)])))
+
+    def test_a_wire_format_file_is_an_exemption_row_not_a_baseline_row(self) -> None:
+        held = exemptions.keys(ROOT)
+        self.assertIn(("optional-boolean", "common/src/main/scala/services/scrapes/ScrapeArchiveCodecs.scala"), held)
+        self.assertEqual([], [p for p in exemptions.row_problems(exemptions.read(ROOT)) if "optional-boolean" in p])
 
 
 class CollaboratorTest(unittest.TestCase):
@@ -466,6 +497,21 @@ class JsFactsTest(unittest.TestCase):
                           ("effect", "src/page.js:storage"): 1, ("import-io", "src/page.js"): 1,
                           ("state", "src/page.js"): 2}, kinds(design_lint.rows([m], RULES)))
         self.assertIn(("abbreviation", "src/page.js:readCfg"), kinds(naming.rows([m], RULES)))
+
+    def test_the_js_extractor_counts_a_boolean_that_may_be_null_undefined_or_optional(self) -> None:
+        source = ("export function a(x: boolean | null): boolean | undefined { return x ?? undefined; }\n"
+                  "export interface Opts { flag?: boolean; on: boolean; name: string | null }\n"
+                  "export function b(y?: boolean, z: boolean = false) { return y; }\n"
+                  "// const c: boolean | null\nconst s = 'boolean | null';\n")
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "src"))
+            with open(os.path.join(root, "src", "opts.ts"), "w") as f:
+                f.write(source)
+            out = os.path.join(root, "out")
+            subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
+                            "--out", out], check=True, stdout=subprocess.DEVNULL)
+            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/opts.ts"]
+        self.assertEqual(4, m.optional_booleans)
 
     def test_the_js_extractor_reads_each_functions_effects_adapter_calls_and_decisions(self) -> None:
         sources = {"src/exec.ts": "export function run(argv: string[]): string { return argv.join(' '); }\n",

@@ -18,6 +18,10 @@
 #                                                       only from its own rank or a lower one; a directory with no row
 #                                                       places nothing (a new directory takes its row in its commit)
 #
+# The optional-boolean rule (the owner, 2026-12-05: "no optional booleans if possible (unless for serialization / wire
+# format) - use enums") has no row here: its limit is 0 and its rows are the baseline's `optional-boolean <file>` and the
+# exemptions' (design-exemptions.tsv: a file whose whole job is a wire format or codec), scripts/design-rules/optional_booleans.py.
+#
 # The limits (the Scala quality module's and project/Coupling.scala's own; 2026-11-20 tightening):
 limit	cognitive	10	scala py js
 limit	cyclomatic	10	scala py js

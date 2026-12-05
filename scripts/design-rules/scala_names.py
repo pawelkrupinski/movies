@@ -8,6 +8,7 @@ import os
 import re
 from typing import List, Tuple
 
+import optional_booleans
 from model import Module, Name
 
 MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
@@ -47,4 +48,5 @@ def module(path: str, text: str, new: bool = False) -> Module:
         members = PUBLIC_DEF.findall(body)
         names.append(Name("type", name, len(members), line))
         names += [Name("function", d, 0, line) for d in sorted(set(members))]
-    return Module(language="scala", path=path, package=package_of(text, path), names=tuple(names), new=new)
+    return Module(language="scala", path=path, package=package_of(text, path), names=tuple(names), new=new,
+                  optional_booleans=optional_booleans.scala_count(text))

@@ -403,7 +403,11 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
     val hit    = cached(filmId, candidates)
     val loaded = hit.orElse(candidates.iterator.flatMap(url => fetchAndCache(filmId, url).map(url -> _)).nextOption())
     metrics.posterCache(hit = hit.isDefined)
-    ShareCardPosters.loadResult(hit.isDefined, candidates.nonEmpty, loaded.isDefined).foreach(ok => metrics.posterLoad(ok, retry))
+    ShareCardPosters.loadResult(hit.isDefined, candidates.nonEmpty, loaded.isDefined) match {
+      case PosterLoadResult.Succeeded    => metrics.posterLoad(ok = true, retry)
+      case PosterLoadResult.Failed       => metrics.posterLoad(ok = false, retry)
+      case PosterLoadResult.NotAttempted => ()
+    }
     loaded
   }
 
@@ -454,15 +458,21 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   }
 }
 
+/** What one poster load came to: only a load that went to the origin counts as `Succeeded` or `Failed`. */
+enum PosterLoadResult {
+  case Succeeded, Failed, NotAttempted
+}
+
 object ShareCardPosters {
   /** The cached poster's URL: the first of `candidates` whose key is the `version` the poster file carries. */
   private[sharecards] def cachedUrl(version: Option[String], candidates: Seq[String]): Option[String] =
     version.flatMap(key => candidates.find(ShareCardPosters.key(_) == key))
 
-  /** Whether a load counts as a success (Some(true)), a failure (Some(false)) or nothing at all (None: a cache hit, or
-   *  a film with no candidate to try). */
-  private[sharecards] def loadResult(hit: Boolean, anyCandidate: Boolean, loaded: Boolean): Option[Boolean] =
-    Option.when(!hit && anyCandidate)(loaded)
+  /** Whether a load counts as a success, a failure or nothing at all (a cache hit, or a film with no candidate to try). */
+  private[sharecards] def loadResult(hit: Boolean, anyCandidate: Boolean, loaded: Boolean): PosterLoadResult =
+    if (hit || !anyCandidate) PosterLoadResult.NotAttempted
+    else if (loaded) PosterLoadResult.Succeeded
+    else PosterLoadResult.Failed
 
   /** The first of the lazily made `attempts` that worked, else the last one's reason (a decode error when there is none).
    *  Stops pulling at the first success. */
