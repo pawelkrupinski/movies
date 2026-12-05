@@ -166,11 +166,16 @@ object TakeFlips {
      *  one known cause the gates let pass: [[agreement.StandingTakes]] keeps nothing over a restart (A -> none -> A),
      *  identity design, owner `identity`. Every other in-between value fails. */
     def inBetween(restarted: String => Boolean): Boolean = {
-      val counted = takes.tail.foldLeft((Vector(takes.head), false)) { case ((kept, waitingSinceRestart), t) =>
-        val restartWait = t.served.waiting && (waitingSinceRestart || restarted(t.step))
-        (if (t.served.standing || restartWait) kept else kept :+ t, restartWait)
-      }._1
-      Unsteady.films(counted).size > 2
+      var kept = Vector(takes.head)
+      var restartWait = false
+      var i = 1   // a loop, not a fold or foreach: a lambda here is compiled into TakeFlips' object and would weigh it as logic
+      while (i < takes.size) {
+        val t = takes(i)
+        restartWait = t.served.waiting && (restartWait || restarted(t.step))
+        if (!t.served.standing && !restartWait) kept :+= t
+        i += 1
+      }
+      Unsteady.films(kept).size > 2
     }
     /** [[inBetween]] with every wait with no film let pass: what a ref before 2026-12-05 asks (the what-if lays this file
      *  into every ref it compiles, scripts/identity_what_if_cli_context.py's TOOL_FILES). */
