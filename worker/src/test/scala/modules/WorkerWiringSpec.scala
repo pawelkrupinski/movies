@@ -214,6 +214,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     override lazy val mongoConnection: MongoConnection =
       new MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("unused")), services.MongoRequirement.Optional)
     def detailEnricherClassNames: Set[String] = detailEnrichers.map(_.getClass.getSimpleName).toSet
+    def fetchingGroups: Set[String] = pageFetchingEnrichers.map(_.detailGroup).toSet
+    def readableGroups: Set[String] = detailEnrichers.map(_.detailGroup).toSet
   }
 
   // Cineworld is a UK-only chain (see CineworldClient), so its chain-wide
@@ -232,6 +234,17 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
 
   it should "include it for the country that actually has that chain" in {
     new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should contain ("CineworldClient")
+  }
+
+  // flicks.co.uk is retired: its venues' stored film pages stay readable to the identity (`detailEnrichers`), but no
+  // task or reaper asks flicks.co.uk for a page (the owner, 2026-12-05: 970 of 970 reads were a Cloudflare challenge).
+  "pageFetchingEnrichers" should "leave out the retired UK Flicks venues' pages, which the identity still reads" in {
+    val uk     = new DetailProbe(Country.UnitedKingdom)
+    val flicks = services.cinemas.common.FlicksClient.detailGroupOf(services.cinemas.common.FlicksMarket.UnitedKingdom)
+    uk.readableGroups should contain (flicks)
+    uk.fetchingGroups should not contain flicks
+    uk.detailEnrichersByGroup.keySet should not contain flicks
+    uk.fetchingGroups should contain ("cineworld")
   }
 
   // The phase split: cinema-site HTTP (`httpFetch`) and third-party metadata/rating

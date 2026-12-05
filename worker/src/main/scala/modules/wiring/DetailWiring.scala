@@ -33,8 +33,14 @@ trait DetailWiring { self: WorkerWiring =>
   lazy val detailEnrichers: Seq[DetailEnricher] =
     countryScrapers.collect { case de: DetailEnricher => de }
 
-  /** Each detail enricher by the detail group a task names. */
-  lazy val detailEnrichersByGroup: Map[String, DetailEnricher] = detailEnrichers.map(de => de.detailGroup -> de).toMap
+  /** The enrichers that still ask for pages: every one but a retired source's (`awaitingSource`), whose pages are no
+   *  longer requested (the owner, 2026-12-05, flicks.co.uk: 970 of 970 reads a Cloudflare challenge). A retired
+   *  source's enricher stays in [[detailEnrichers]], which the identity reads its stored pages through. */
+  lazy val pageFetchingEnrichers: Seq[DetailEnricher] =
+    countryScrapers.filterNot(_.awaitingSource).collect { case de: DetailEnricher => de }
+
+  /** Each page-fetching enricher by the detail group a task names: a task of a retired source's group is dropped. */
+  lazy val detailEnrichersByGroup: Map[String, DetailEnricher] = pageFetchingEnrichers.map(de => de.detailGroup -> de).toMap
   // The shared detail due schedule over `detailDueWindow`, an eager member of the root: the SAME instance backs the
   // reaper (enqueue gate) and the handler (pickup gate) so they agree on "due" — see [[services.tasks.DueWindow]].
   lazy val detailSchedule = new DetailSchedule(taskQueue, freshnessStore, detailDueWindow)
@@ -57,11 +63,11 @@ trait DetailWiring { self: WorkerWiring =>
     configuration.detailTickInterval(DetailTickInterval(DetailReaper.DefaultTickInterval))
   lazy val detailReaper = new DetailReaper(movieCache, detailSchedule,
     // The model reads every listing's page.
-    new DetailPages.PerPage(detailEnrichers), maxEnqueuePerTick = maxDetailEnqueuePerTick, clock = clock)
+    new DetailPages.PerPage(pageFetchingEnrichers), maxEnqueuePerTick = maxDetailEnqueuePerTick, clock = clock)
   // Its schedule, only for a country with a deferred cinema: a tick every `detailTickInterval`, one machine a window,
   // held until the detail stamps hydrated.
   lazy val detailReaperSchedule: Option[ClaimedEnqueueReaper] = managedResources.stoppingEach(
-    Option.when(detailEnrichers.nonEmpty)(new ClaimedEnqueueReaper(DetailReaper.Occurrence, () => detailReaper.run(),
+    Option.when(pageFetchingEnrichers.nonEmpty)(new ClaimedEnqueueReaper(DetailReaper.Occurrence, () => detailReaper.run(),
       detailTickInterval.value, initialDelay = 0.seconds, scheduledRunStore, clock, ticks = ticks, threadPools = threadPools,
       ready = () => detailReaper.ready, recordedAs = Some(DetailReaper.Tick))))
 }
