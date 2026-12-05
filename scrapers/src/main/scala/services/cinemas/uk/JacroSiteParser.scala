@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
@@ -15,7 +16,9 @@ import play.api.libs.json.Json
  *    screenings on sale, each linking the film's own page (`/<venue>/film/<id>/<slug>`, printed `http://`);
  *  - each film page holds every screening and the film's facts ([[JacroFilmPage]]).
  *
- * The site has no coming-soon page: a film with nothing on sale is not in the answer.
+ * The site has no coming-soon page: a film with nothing on sale is not in the answer. Baker Street Abergavenny and the Coliseum
+ * Brecon's plugin answers that request with a PHP critical error (HTTP 500, 2026-12-05); their home page lists the films now
+ * showing, and each film's page every screening, so a failed answer falls back to the home page's film links.
  */
 object JacroSiteParser {
 
@@ -26,11 +29,17 @@ object JacroSiteParser {
     AjaxUrl.findFirstMatchIn(home).map(_.group(1).replace("\\/", "/"))
       .getOrElse(throw new IllegalStateException("no 'ajax_url' on the Jacro home page — the plugin changed"))
 
-  /** The film pages the full schedule links, once each, as the site serves them (`https`). */
-  def filmUrls(answer: String): Seq[String] = {
-    val html  = (Json.parse(answer) \ "html").asOpt[String].getOrElse(throw new IllegalStateException("no 'html' in the Jacro full-schedule answer — the plugin changed"))
-    val links = Jsoup.parse(html).select("a[href*=/film/]").asScala.map(_.attr("href").trim.replaceFirst("^http://", "https://")).filter(_.nonEmpty).toSeq.distinct
-    require(links.nonEmpty, "no film link in the Jacro full-schedule answer — the plugin changed")
-    links
+  /** The film pages the full schedule links, once each, as the site serves them (`https`); the home page's own links when the plugin's answer failed. */
+  def filmUrls(answer: Try[String], home: String): Seq[String] = answer.map(filmUrls).getOrElse(links(home, "the Jacro home page"))
+
+  private def filmUrls(answer: String): Seq[String] = {
+    val html = (Json.parse(answer) \ "html").asOpt[String].getOrElse(throw new IllegalStateException("no 'html' in the Jacro full-schedule answer — the plugin changed"))
+    links(html, "the Jacro full-schedule answer")
+  }
+
+  private def links(html: String, where: String): Seq[String] = {
+    val found = Jsoup.parse(html).select("a[href*=/film/]").asScala.map(_.attr("href").trim.replaceFirst("^http://", "https://")).filter(_.nonEmpty).toSeq.distinct
+    require(found.nonEmpty, s"no film link in $where — the plugin changed")
+    found
   }
 }

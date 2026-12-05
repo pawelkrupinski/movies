@@ -43,7 +43,7 @@
    {"object": "TheRitzCinemaWorkington", "displayName": "The Ritz Cinema Workington", "pillName": "The Ritz Workington", "flicks": "the-ritz-cinema-workington", "primary": ["savoy", "https://theritzcinema.co.uk/TheRitzWorkington.dll/"]},
    {"object": "VueCinemasBarrow", "displayName": "Vue Cinemas Barrow", "pillName": "Vue Barrow", "flicks": "vue-cinemas-barrow", "primary": ["vue", "10078"]},
    {"object": "VueCinemasCarlisle", "displayName": "Vue Cinemas Carlisle", "pillName": "Vue Carlisle", "flicks": "vue-cinemas-carlisle", "primary": ["vue", "10056"]},
-   {"object": "ZeffirellisCinemaAmbleside", "displayName": "Zeffirellis Cinema Ambleside", "pillName": "Zeffirellis Ambleside", "flicks": "zeffirellis-by-the-park-ambleside"}
+   {"object": "ZeffirellisCinemaAmbleside", "displayName": "Zeffirellis Cinema Ambleside", "pillName": "Zeffirellis Ambleside", "flicks": "zeffirellis-by-the-park-ambleside", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "tmXGcJSozkuxxsrBX8TcaA==,+dYYSiUw0kuy2rq7OoBSzw==,IKbeIqNpxkaSNzpRcuEPSA=="]}
   ]},
   {"group": "tyne-and-wear", "venues": [
    {"object": "CineworldBoldonTyneWear", "displayName": "Cineworld Boldon Tyne & Wear", "pillName": "Cineworld Boldon Tyne & Wear", "flicks": "cineworld-boldon-tyne-wear", "primary": ["cineworld", "x079v-cineworld-cinema-boldon-tyne-and-wear"]},
@@ -60,7 +60,7 @@
   ]},
   {"group": "east-yorkshire", "venues": [
    {"object": "CineworldHull", "displayName": "Cineworld Hull", "pillName": "Cineworld Hull", "flicks": "cineworld-hull", "primary": ["cineworld", "x079w-cineworld-cinema-hull"]},
-   {"object": "ForumBridlington", "displayName": "Forum Bridlington", "pillName": "Forum Bridlington", "flicks": "forum-bridlington"},
+   {"object": "ForumBridlington", "displayName": "Forum Bridlington", "pillName": "Forum Bridlington", "flicks": "forum-bridlington", "primary": ["bridlingtonForum", "https://www.bridforum.com"]},
    {"object": "OdeonLuxeHull", "displayName": "Odeon Luxe Hull", "pillName": "Odeon Luxe Hull", "flicks": "odeon-luxe-hull", "primary": ["odeon", "440"]},
    {"object": "PalaceCinemaMalton", "displayName": "Palace Cinema Malton", "pillName": "Palace Malton", "flicks": "palace-cinema-malton", "primary": ["savoyBoxOffice", "https://book.palacemalton.info/PalaceMalton.dll/"]},
    {"object": "ParkwayBeverley", "displayName": "Parkway Beverley", "pillName": "Parkway Beverley", "flicks": "parkway-beverley", "primary": ["glitterfish", "https://beverley.parkwaycinemas.co.uk"]},
@@ -213,7 +213,7 @@
    {"object": "TauntonBrewhouse", "displayName": "Taunton Brewhouse", "pillName": "Taunton Brewhouse", "flicks": "taunton-brewhouse", "primary": ["spektrix", "brewhousetaunton"]},
    {"object": "TheAvenueCinemaMinehead", "displayName": "The Avenue Cinema Minehead", "pillName": "The Avenue Minehead", "flicks": "the-avenue-cinema-minehead", "primary": ["jacroSite", "https://sandbcinemas.co.uk/minehead"]},
    {"object": "TheWellsFilmCentre", "displayName": "The Wells Film Centre", "pillName": "The Wells Film Centre", "flicks": "the-wells-film-centre"},
-   {"object": "WestwayCinemaFrome", "displayName": "Westway Cinema Frome", "pillName": "Westway Frome", "flicks": "westway-frome"}
+   {"object": "WestwayCinemaFrome", "displayName": "Westway Cinema Frome", "pillName": "Westway Frome", "flicks": "westway-frome", "primary": ["jacroSite", "https://sandbcinemas.co.uk/frome"]}
   ]},
   {"group": "isle-of-wight", "venues": [
    {"object": "CineworldNewportIsleOfWight", "displayName": "Cineworld Newport, Isle of Wight", "pillName": "Cineworld Newport, Isle of Wight", "flicks": "cineworld-newport-isle-of-wight", "primary": ["cineworld", "x07ad-cineworld-cinema-isle-of-wight"]},
@@ -327,7 +327,7 @@
   ]},
   {"group": "kent", "venues": [
    {"object": "CarltonCinemaWestgateOnSea", "displayName": "Carlton Cinema Westgate-on-Sea", "pillName": "Carlton Westgate-on-Sea", "flicks": "carlton-westgate-on-sea", "primary": ["admitOnePanels", "https://westgate-on-sea.picturedromecinemas.co.uk/whatson"]},
-   {"object": "CinemarshTheMarshAcademy", "displayName": "Cinemarsh, The Marsh Academy", "pillName": "Cinemarsh, The Marsh Academy", "flicks": "cinemarsh-the-marsh-academy"},
+   {"object": "CinemarshTheMarshAcademy", "displayName": "Cinemarsh, The Marsh Academy", "pillName": "Cinemarsh, The Marsh Academy", "flicks": "cinemarsh-the-marsh-academy", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "h4vz0kx6psvp67fk3d8s3175fw"]},
    {"object": "CineworldAshford", "displayName": "Cineworld Ashford", "pillName": "Cineworld Ashford", "flicks": "cineworld-ashford", "primary": ["cineworld", "x06wy-cineworld-cinema-ashford"]},
    {"object": "CineworldDover", "displayName": "Cineworld Dover", "pillName": "Cineworld Dover", "flicks": "cineworld-dover", "primary": ["cineworld", "x10r9-cineworld-cinema-dover"]},
    {"object": "CineworldRochester", "displayName": "Cineworld Rochester", "pillName": "Cineworld Rochester", "flicks": "cineworld-rochester", "primary": ["cineworld", "x079e-cineworld-cinema-rochester"]},
@@ -343,7 +343,7 @@
    {"object": "RoyalCinemaFaversham", "displayName": "Royal Cinema Faversham", "pillName": "Royal Faversham", "flicks": "royal-faversham"},
    {"object": "ShowcaseDeLuxBluewater", "displayName": "Showcase de Lux Bluewater", "pillName": "Showcase de Lux Bluewater", "flicks": "showcase-cinema-de-lux-dartford", "primary": ["showcase", "X06JR"]},
    {"object": "SilverScreenFolkestone", "displayName": "Silver Screen Folkestone", "pillName": "Silver Screen Folkestone", "flicks": "silver-screen-folkestone", "primary": ["savoyBoxOffice", "https://silverscreenfolkestone.savoysystems.co.uk/SilverScreenFolkestone.dll/"]},
-   {"object": "StagSevenoaks", "displayName": "Stag Sevenoaks", "pillName": "Stag Sevenoaks", "flicks": "stag-sevenoaks"},
+   {"object": "StagSevenoaks", "displayName": "Stag Sevenoaks", "pillName": "Stag Sevenoaks", "flicks": "stag-sevenoaks", "primary": ["jacroSite", "https://stagsevenoaks.co.uk"]},
    {"object": "TheAshfordCinemaFormerlyPicturehouse", "displayName": "The Ashford Cinema (formerly Picturehouse)", "pillName": "The Ashford (formerly Picturehouse)", "flicks": "picturehouse-ashford"},
    {"object": "TheLightSittingbourne", "displayName": "The Light Sittingbourne", "pillName": "The Light Sittingbourne", "flicks": "the-light-cinemas-sittingbourne", "primary": ["glitterfish", "https://sittingbourne.thelight.co.uk"]},
    {"object": "TheWoodvilleGravesend", "displayName": "The Woodville Gravesend", "pillName": "The Woodville Gravesend", "flicks": "the-woodville-gravesend", "primary": ["ticketsolve", "woodville"]},
@@ -542,7 +542,7 @@
   ]},
   {"group": "cheshire", "venues": [
    {"object": "BuxtonCinemaPavilionArtsCentre", "displayName": "Buxton Cinema, Pavilion Arts Centre", "pillName": "Buxton , Pavilion Arts Centre", "flicks": "buxton-cinema", "primary": ["spektrix", "buxtonoperahouse", "Pavilion Arts Centre"]},
-   {"object": "CinemacMacclesfield", "displayName": "Cinemac Macclesfield", "pillName": "Cinemac Macclesfield", "flicks": "cinemac-macclesfield"},
+   {"object": "CinemacMacclesfield", "displayName": "Cinemac Macclesfield", "pillName": "Cinemac Macclesfield", "flicks": "cinemac-macclesfield", "primary": ["jacroSite", "https://cinemac.org.uk"]},
    {"object": "CineworldWarrington", "displayName": "Cineworld Warrington", "pillName": "Cineworld Warrington", "flicks": "cineworld-warrington", "primary": ["cineworld", "x12iv-cineworld-cinema-warrington"]},
    {"object": "CurzonCinemaKnutsford", "displayName": "Curzon Cinema Knutsford", "pillName": "Curzon Knutsford", "flicks": "curzon-cinema-knutsford", "primary": ["curzon", "KNU1"]},
    {"object": "EverymanCinemaAltrincham", "displayName": "Everyman Cinema Altrincham", "pillName": "Everyman Altrincham", "flicks": "everyman-cinema-altrincham", "primary": ["everyman", "X11DP"]},
@@ -558,7 +558,7 @@
   ]},
   {"group": "gwynedd", "venues": [
    {"object": "CellBBlaenauFfestiniog", "displayName": "Cell B Blaenau Ffestiniog", "pillName": "Cell B Blaenau Ffestiniog", "flicks": "cellb-blaenau-ffestiniog"},
-   {"object": "EmpireCinemaHolyhead", "displayName": "Empire Cinema Holyhead", "pillName": "Empire Holyhead", "flicks": "empire-cinema-holyhead"},
+   {"object": "EmpireCinemaHolyhead", "displayName": "Empire Cinema Holyhead", "pillName": "Empire Holyhead", "flicks": "empire-cinema-holyhead", "primary": ["holyheadCinema", "https://www.holyheadcinema.co.uk"]},
    {"object": "GaleriCaenarfon", "displayName": "Galeri Caenarfon", "pillName": "Galeri Caenarfon", "flicks": "galeri-caenarfon", "primary": ["ticketsolve", "galericaernarfon"]},
    {"object": "MagicLanternTywyn", "displayName": "Magic Lantern Tywyn", "pillName": "Magic Lantern Tywyn", "flicks": "magic-lantern-llansern-hud-tywyn", "primary": ["savoy", "https://tywyncinema.co.uk/MagicLantern.dll/"]},
    {"object": "NeuaddDwyforPwllheli", "displayName": "Neuadd Dwyfor Pwllheli", "pillName": "Neuadd Dwyfor Pwllheli", "flicks": "neuadd-dwyfor-pwllheli", "primary": ["ticketsolve", "neuadddwyfor"]},
@@ -593,7 +593,7 @@
   ]},
   {"group": "herefordshire", "venues": [
    {"object": "CourtyardHereford", "displayName": "Courtyard Hereford", "pillName": "Courtyard Hereford", "flicks": "courtyard-hereford", "primary": ["spektrix", "courtyardhereford"]},
-   {"object": "GatewayCinemaRossOnWye", "displayName": "Gateway Cinema Ross-on-Wye", "pillName": "Gateway Ross-on-Wye", "flicks": "gateway-ross-on-wye"},
+   {"object": "GatewayCinemaRossOnWye", "displayName": "Gateway Cinema Ross-on-Wye", "pillName": "Gateway Ross-on-Wye", "flicks": "gateway-ross-on-wye", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "8m5mjt7qktk3rm7rn58bpvqm8m"]},
    {"object": "OdeonCinemaHereford", "displayName": "Odeon Cinema Hereford", "pillName": "Odeon Hereford", "flicks": "odeon-cinema-hereford", "primary": ["odeon", "848"]},
    {"object": "RichardBoothSBookshopHayOnWye", "displayName": "Richard Booth's Bookshop Hay-on-Wye", "pillName": "Richard Booth's Bookshop Hay-on-Wye", "flicks": "richard-booth-s-cinema-hay-on-wye"}
   ]},
@@ -657,7 +657,7 @@
    {"object": "VueCinemasBedford", "displayName": "Vue Cinemas Bedford", "pillName": "Vue Bedford", "flicks": "vue-cinemas-bedford", "primary": ["vue", "10092"]}
   ]},
   {"group": "powys", "venues": [
-   {"object": "ColiseumCinemaBrecon", "displayName": "Coliseum Cinema Brecon", "pillName": "Coliseum Brecon", "flicks": "coliseum-brecon"},
+   {"object": "ColiseumCinemaBrecon", "displayName": "Coliseum Cinema Brecon", "pillName": "Coliseum Brecon", "flicks": "coliseum-brecon", "primary": ["jacroSite", "https://coliseumbrecon.co.uk"]},
    {"object": "OdeonCinemaWrexham", "displayName": "Odeon Cinema Wrexham", "pillName": "Odeon Wrexham", "flicks": "odeon-cinema-wrexham", "primary": ["odeon", "598"]},
    {"object": "WyesideArtsCentreBuilthWells", "displayName": "Wyeside Arts Centre Builth Wells", "pillName": "Wyeside Arts Centre Builth Wells", "flicks": "wyeside-arts-centre-builth-wells", "primary": ["ticketsolve", "wyeside"]}
   ]},
@@ -766,7 +766,7 @@
    {"object": "EverymanCheltenham", "displayName": "Everyman Cheltenham", "pillName": "Everyman Cheltenham", "flicks": "tivoli-cheltenham", "primary": ["everyman", "G01VU"]},
    {"object": "GuildhallCinemaGloucester", "displayName": "Guildhall Cinema Gloucester", "pillName": "Guildhall Gloucester", "flicks": "guildhall-cinema-gloucester", "primary": ["ticketsolve", "gloucesterguildhall"]},
    {"object": "MerlinStudioColeford", "displayName": "Merlin Studio Coleford", "pillName": "Merlin Studio Coleford", "flicks": "studio-coleford", "primary": ["admitOneSchedule", "https://coleford.merlincinemas.co.uk/"]},
-   {"object": "PalaceCinemaCinderford", "displayName": "Palace Cinema Cinderford", "pillName": "Palace Cinderford", "flicks": "palace-cinema-cinderford"},
+   {"object": "PalaceCinemaCinderford", "displayName": "Palace Cinema Cinderford", "pillName": "Palace Cinderford", "flicks": "palace-cinema-cinderford", "primary": ["jacroSite", "https://cinderpal.com"]},
    {"object": "RosesTheatreTewkesbury", "displayName": "Roses Theatre Tewkesbury", "pillName": "Roses Theatre Tewkesbury", "flicks": "roses-theatre-tewksbury", "primary": ["spektrix", "rosestheatretewkesbury"]},
    {"object": "SherborneCinemaGloucester", "displayName": "Sherborne Cinema Gloucester", "pillName": "Sherborne Gloucester", "flicks": "sherborne-gloucester", "primary": ["sherborneCinema", "https://www.sherbornecinema.co.uk"]},
    {"object": "VueCinemasStroud", "displayName": "Vue Cinemas Stroud", "pillName": "Vue Stroud", "flicks": "vue-cinemas-stroud", "primary": ["vue", "10083"]}
@@ -844,7 +844,7 @@
    {"object": "VueCinemasPoole", "displayName": "Vue Cinemas Poole", "pillName": "Vue Poole", "flicks": "vue-poole", "primary": ["vue", "20000"]}
   ]},
   {"group": "gwent", "venues": [
-   {"object": "BakerStreetCinemaAbergavenny", "displayName": "Baker Street Cinema Abergavenny", "pillName": "Baker Street Abergavenny", "flicks": "baker-street-cinema-abergavenny"},
+   {"object": "BakerStreetCinemaAbergavenny", "displayName": "Baker Street Cinema Abergavenny", "pillName": "Baker Street Abergavenny", "flicks": "baker-street-cinema-abergavenny", "primary": ["jacroSite", "https://abergavennycinema.co.uk"]},
    {"object": "CineworldSpyttyParkNewport", "displayName": "Cineworld (Spytty Park) Newport", "pillName": "Cineworld (Spytty Park) Newport", "flicks": "cineworld-spytty-park-newport", "primary": ["cineworld", "x078t-cineworld-cinema-newport-wales-spytty-park"]},
    {"object": "MarketHallCinemaBrynmawr", "displayName": "Market Hall Cinema Brynmawr", "pillName": "Market Hall Brynmawr", "flicks": "market-hall-cinema-brynmawr"},
    {"object": "MaximeCinemaBlackwood", "displayName": "Maxime Cinema Blackwood", "pillName": "Maxime Blackwood", "flicks": "maxime-blackwood", "primary": ["admitOnePanels", "https://blackwood.picturedromecinemas.co.uk/whatson"]},

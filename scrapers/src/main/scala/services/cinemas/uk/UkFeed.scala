@@ -101,6 +101,12 @@ object UkFeed {
   final case class GwynHall(origin: String) extends FilmPageSite
   /** The Depot, Lewes: its listings and each film's page ([[LewesDepotClient]]). */
   final case class LewesDepot(origin: String) extends FilmPageSite
+  /** The Empire Cinema Holyhead's own site: its listing pages and each film's page ([[HolyheadCinemaClient]]). */
+  final case class HolyheadCinema(origin: String) extends FilmPageSite
+  /** The Forum Bridlington: its cinema page, the box office's start page and each film's page ([[BridlingtonForumClient]]). */
+  final case class BridlingtonForum(origin: String) extends FilmPageSite
+  /** A venue on Veezi's own sessions pages: Veezi's origin and the venue's site tokens, comma-separated ([[VeeziSessionsClient]]). */
+  final case class VeeziSessions(origin: String, siteTokens: String) extends FilmPageSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
   final case class Cinesync(origin: String) extends OriginSite
   /** A Scott Cinemas site (`<town>.scottcinemas.co.uk`): its `/nowshowing` page ([[ScottCinemasClient]]). */
@@ -165,6 +171,8 @@ object UkFeed {
     "taposProgramme" -> (TaposProgramme(_)),
     "gwynHall"       -> (GwynHall(_)),
     "lewesDepot"     -> (LewesDepot(_)),
+    "holyheadCinema" -> (HolyheadCinema(_)),
+    "bridlingtonForum" -> (BridlingtonForum(_)),
     "stamfordArts" -> (StamfordArts(_)),
     "capitolHorsham" -> (CapitolHorsham(_)),
     "saffronScreen" -> (SaffronScreen(_)),
@@ -195,7 +203,8 @@ object UkFeed {
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
     "indy"     -> (Indy(_, _)),
     "electricCinema" -> (ElectricCinema(_, _)),
-    "squarespaceCinema" -> (SquarespaceCinema(_, _))
+    "squarespaceCinema" -> (SquarespaceCinema(_, _)),
+    "veeziSessions" -> (VeeziSessions(_, _))
   )
 
   /** [[parse]]'s kinds that take none: a client built for one venue. */

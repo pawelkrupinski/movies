@@ -31,7 +31,9 @@ import tools.Whitespace.collapsedSpaces
  */
 object AdmitOneScheduleParser {
 
-  private val Heading = """(?i)(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\p{L}+)(?:\s+(\d{4}))?""".r
+  private val Heading    = """(?i)(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)?\s+(\p{L}+)(?:\s+(\d{4}))?""".r
+  /** "Saturday December 5th": a Jacro site that prints the month before the day (the Stag Sevenoaks). */
+  private val MonthFirst = """(?i)(\p{L}+)\s+(\p{L}+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(\d{4}))?""".r
 
   /** The full schedule's films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
@@ -50,15 +52,20 @@ object AdmitOneScheduleParser {
 
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */
   def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
-    Heading.findFirstMatchIn(heading).flatMap { m =>
+    words(heading).flatMap { (weekdayWord, dayDigits, monthWord, yearDigits) =>
       for {
-        weekday <- DayOfWeek.values.find(named(_, m.group(1)))
-        month   <- Month.values.find(named(_, m.group(3)))
-        day     <- Try(m.group(2).toInt).toOption
-        date    <- Option(m.group(4)).fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
+        weekday <- DayOfWeek.values.find(named(_, weekdayWord))
+        month   <- Month.values.find(named(_, monthWord))
+        day     <- Try(dayDigits.toInt).toOption
+        date    <- yearDigits.fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
                      Try(LocalDate.of(year.toInt, month, day)).toOption) if date.getDayOfWeek == weekday
       } yield date
     }
+
+  /** A heading's weekday, day, month and year words, whichever of the day and the month it prints first. */
+  private def words(heading: String): Option[(String, String, String, Option[String])] =
+    Heading.findFirstMatchIn(heading).map(m => (m.group(1), m.group(2), m.group(3), Option(m.group(4))))
+      .orElse(MonthFirst.findFirstMatchIn(heading).map(m => (m.group(1), m.group(3), m.group(2), Option(m.group(4)))))
 
   /** Whether `word` is the constant's English name, or its first three letters or more ("Sat", "Dec"). */
   private def named(constant: Enum[?], word: String): Boolean =

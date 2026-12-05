@@ -15,7 +15,8 @@ import tools.Whitespace.collapsedSpaces
  * `wtwcinemas.co.uk/<town>/film/<id>/<slug>`: the Jacro WordPress cinema plugin on Tapos ticketing). Both print the same
  * block: `ul.movie-info` of `<li>`s, a label in an `i` (Reel) or a `strong` (WTW) then the value — Directed by, Starring,
  * Rating (Reel), Running time, Genre (Reel) — the synopsis in `div.plot`, and a YouTube trailer (an `iframe` or the
- * `a#trailerbtn` link). A film states the facts the venue filled in.
+ * `a#trailerbtn` link). A film states the facts the venue filled in; a site that prints its rating as the certificate's picture
+ * (Brecon, Abergavenny) still states it in the page's `span.certificate` badge.
  *
  * The page states no year, country or original title. A site's own film page ([[film]]: East Coast Cinema, Strand Belfast, The
  * Avenue Minehead) also holds the film's every screening, a `div.date-row` a day of time buttons ("Saturday, 5th December",
@@ -84,7 +85,7 @@ object JacroFilmPage {
       cast           = facts.get("Starring").toSeq.flatMap(ScraperParse.creditItems),
       genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.creditItems).filterNot(_ == "None"),
       runtimeMinutes = facts.get("Running time").flatMap(Digits.findFirstIn(_)).map(_.toInt).filter(_ > 0),
-      ageRating      = facts.get("Rating").flatMap(AgeRating.normalize),
+      ageRating      = facts.get("Rating").flatMap(AgeRating.normalize).orElse(Option(page.selectFirst("span.certificate")).flatMap(badge => AgeRating.normalize(badge.text))),
       trailerUrl     = trailer(page))
   }
 
@@ -114,7 +115,7 @@ object JacroFilmPage {
 
   private def trailer(page: Document): Option[String] =
     Option(page.selectFirst("iframe[src*=youtube.com/embed], a[href*=youtube.com/embed]"))
-      .map(link => if (link.tagName == "iframe") link.attr("src") else link.attr("href")).map(_.trim).filter(_.nonEmpty)
+      .map(link => if (link.tagName == "iframe") link.attr("src") else link.attr("href")).map(_.trim.replaceFirst("%20title=.*$", "")).filter(_.nonEmpty)   // the Stag's link runs its `title` attribute into the address
 
 
 }

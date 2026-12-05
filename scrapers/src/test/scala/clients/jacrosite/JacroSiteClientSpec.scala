@@ -23,11 +23,14 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
 
-  private def read(origin: String, venue: String): (Seq[CinemaMovie], Seq[String]) = {
+  private def read(origin: String, venue: String, answerFails: Boolean = false): (Seq[CinemaMovie], Seq[String]) = {
     val asked = new ConcurrentLinkedQueue[String]
     val http = new FakeHttpFetch("jacro-sites") {
       override def get(url: String): String = { asked.add(url); super.get(url) }
-      override def post(url: String, body: String, contentType: String): String = { asked.add(s"POST $url"); super.post(url, body, contentType) }
+      override def post(url: String, body: String, contentType: String): String = {
+        asked.add(s"POST $url")
+        if (answerFails) throw new java.io.IOException(s"HTTP 500 for $url") else super.post(url, body, contentType)   // Brecon and Abergavenny's plugin: a PHP critical error
+      }
     }
     (new JacroSiteClient(http, origin, UkRoster(venue), () => at).fetch(), asked.asScala.toSeq)
   }
@@ -35,6 +38,12 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val (eastCoast, eastCoastAsked) = read("https://eastcoastcinema.co.uk", "EastCoastCinemaLowestoft")
   private val (strand, strandAsked)       = read("https://strandartscentre.com", "StrandArtsCentreBelfast")
   private val (avenue, avenueAsked)       = read("https://sandbcinemas.co.uk/minehead", "TheAvenueCinemaMinehead")
+  private val (stag, stagAsked)           = read("https://stagsevenoaks.co.uk", "StagSevenoaks")
+  private val (cinemac, cinemacAsked)     = read("https://cinemac.org.uk", "CinemacMacclesfield")
+  private val (cinderford, _)               = read("https://cinderpal.com", "PalaceCinemaCinderford")
+  private val (westway, westwayAsked)     = read("https://sandbcinemas.co.uk/frome", "WestwayCinemaFrome")
+  private val (brecon, breconAsked)       = read("https://coliseumbrecon.co.uk", "ColiseumCinemaBrecon", answerFails = true)
+  private val (abergavenny, abergavennyAsked) = read("https://abergavennycinema.co.uk", "BakerStreetCinemaAbergavenny", answerFails = true)
 
   "a Jacro-plugin site" should "be read as its home page, the plugin's full schedule and each film's page, never a request for a day" in {
     eastCoastAsked shouldBe Seq(
@@ -90,5 +99,56 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     christmas.trailerUrl shouldBe None   // the page prints "http://None" behind a hidden button
     christmas.movie.genres shouldBe Seq("Musical")
     strand.map(_.movie.title).distinct should have size strand.size
+  }
+
+  "the Stag Sevenoaks" should "print its days month first and its trailer link with the title attribute run into it" in {
+    stag.map(_.movie.title) shouldBe Seq("André Rieu’s 2026 Christmas Concert: Let it Snow", "Hexed")
+    val hexed = stag.last
+    hexed.showtimes should have size 10
+    hexed.showtimes.head.dateTime shouldBe LocalDateTime.of(2026, 12, 5, 16, 30)
+    hexed.showtimes.head.room.value shouldBe "Screen 2"
+    hexed.showtimes.last.dateTime shouldBe LocalDateTime.of(2026, 12, 10, 16, 30)
+    hexed.trailerUrl.value shouldBe "https://www.youtube.com/embed/UzCSjtS8RgU?si=CCSSjIgCj-H3Va45"
+    hexed.ageRating.value shouldBe "PG"   // the page's certificate badge: the facts list shows a picture
+    hexed.movie.runtimeMinutes shouldBe Some(109)
+    stagAsked.take(2) shouldBe Seq("https://stagsevenoaks.co.uk/", "POST https://stagsevenoaks.co.uk/wp-admin/admin-ajax.php")
+  }
+
+  "Cinemac Macclesfield and the Palace Cinderford" should "read the venue's films, genre, runtime, credits and the screen each time names" in {
+    cinemacAsked.take(2) shouldBe Seq("https://cinemac.org.uk/", "POST https://cinemac.org.uk/wp-admin/admin-ajax.php")
+    cinemac.map(_.movie.title) shouldBe Seq("Hexed", "Focker-In-Law")
+    cinemac.head.movie.genres shouldBe Seq("Childrens Action")
+    cinemac.last.ageRating.value shouldBe "12A"
+    cinemac.head.showtimes.head.room.value shouldBe "Screen 1"
+    val ebenezer = cinderford.find(_.movie.title == "Ebenezer").value
+    ebenezer.director shouldBe Seq("Ti West")
+    ebenezer.cast shouldBe Seq("Johnny Depp", "Rupert Grint", "Daisy Ridley")
+    ebenezer.movie.genres shouldBe Seq("Fantasy")
+    ebenezer.movie.releaseYear shouldBe None
+    ebenezer.movie.releaseYearUpperBound shouldBe Some(2026)
+    ebenezer.showtimes should have size 3
+  }
+
+  "Westway Frome, a site of the Avenue's multisite" should "read through the host's one admin-ajax address with its own cinema id" in {
+    westwayAsked.take(2) shouldBe Seq("https://sandbcinemas.co.uk/frome/", "POST https://sandbcinemas.co.uk/wp-admin/admin-ajax.php")
+    westway.map(_.movie.title) shouldBe Seq("The Cat in the Hat", "Hexed")
+    westway.head.showtimes should have size 10
+    westway.head.director shouldBe Seq("Erica Rivinoja", "Alessandro Carloni")
+    westway.head.trailerUrl.value shouldBe "https://www.youtube.com/embed/tkZpcypT8Z4"
+  }
+
+  "the Coliseum Brecon and Baker Street Abergavenny, whose plugin answers the schedule with a server error" should "read the films the home page lists, each film's page giving every screening" in {
+    breconAsked shouldBe Seq(
+      "https://coliseumbrecon.co.uk/", "POST https://coliseumbrecon.co.uk/wp-admin/admin-ajax.php", "https://coliseumbrecon.co.uk/coliseum-cinema/film/333/avengers-doomsday",
+      "https://coliseumbrecon.co.uk/coliseum-cinema/film/334/focker-inlaw", "https://coliseumbrecon.co.uk/coliseum-cinema/film/332/ebenezer")
+    brecon.map(_.movie.title) shouldBe Seq("Avengers: Doomsday", "Focker In-Law", "Ebenezer")
+    abergavenny.map(_.movie.title) shouldBe brecon.map(_.movie.title)
+    abergavennyAsked.drop(2).forall(_.startsWith("https://abergavennycinema.co.uk/baker-street-cinema/film/")) shouldBe true
+    brecon.head.showtimes.map(_.dateTime.toLocalDate.toString) shouldBe Seq("2026-12-16", "2026-12-17")   // an advance booking, a fortnight on
+    brecon.head.ageRating.value shouldBe "12A"   // the page's certificate badge: the facts list shows a picture
+    brecon.head.movie.runtimeMinutes shouldBe Some(165)
+    brecon.head.movie.releaseYear shouldBe None
+    brecon.head.movie.releaseYearUpperBound shouldBe Some(2026)
+    abergavenny.last.showtimes.head.room.value shouldBe "RED SCREEN"
   }
 }

@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 122
+    retired should have size 111
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -545,7 +545,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // (`LewesDepotClientSpec`).
   it should "read the Jacro and Tapos family venues off their own sites, no longer awaiting a source" in {
     val all = catalog().all
-    val jacro = all.collect { case client: JacroSiteClient => client }
+    val jacro = all.collect { case client: JacroSiteClient => client }.filter(c => Seq("EastCoastCinemaLowestoft", "StrandArtsCentreBelfast", "TheAvenueCinemaMinehead").map(UkRoster(_)).contains(c.cinema))
     jacro should have size 3
     jacro.flatMap(_.scrapeHosts).toSet shouldBe Set("eastcoastcinema.co.uk", "strandartscentre.com", "sandbcinemas.co.uk")
     jacro.find(_.cinema == UkRoster("TheAvenueCinemaMinehead")).value.sourceUrl.value shouldBe "https://sandbcinemas.co.uk/minehead/"
@@ -556,6 +556,25 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     others should have size 2
     (jacro ++ tapos ++ others).foreach(_.awaitingSource shouldBe false)
     others.flatMap(_.scrapeHosts).toSet shouldBe Set("gwynhall.com", "lewesdepot.org")
+  }
+
+  // Eleven more: six on the Jacro plugin (Stag Sevenoaks, Baker Street Abergavenny, Coliseum Brecon, Cinemac Macclesfield, Palace
+  // Cinderford, Westway Frome: `JacroSiteClientSpec`) and three on Veezi's sessions pages (Cinemarsh, Gateway Ross-on-Wye,
+  // Zeffirellis Ambleside: `VeeziSessionsClientSpec`), the Empire Holyhead (`HolyheadCinemaClientSpec`) and the Forum Bridlington
+  // (`BridlingtonForumClientSpec`).
+  it should "read the small-platform venues off their own sites, no longer awaiting a source" in {
+    val all = catalog().all
+    val jacro = all.collect { case client: JacroSiteClient => client }.filter(c => Seq("StagSevenoaks", "BakerStreetCinemaAbergavenny", "ColiseumCinemaBrecon", "CinemacMacclesfield", "PalaceCinemaCinderford", "WestwayCinemaFrome").map(UkRoster(_)).contains(c.cinema))
+    jacro should have size 6
+    jacro.find(_.cinema == UkRoster("WestwayCinemaFrome")).value.sourceUrl.value shouldBe "https://sandbcinemas.co.uk/frome/"
+    val veezi = all.collect { case client: VeeziSessionsClient => client }
+    veezi should have size 3
+    veezi.flatMap(_.scrapeHosts).toSet shouldBe Set("ticketing.eu.veezi.com")
+    veezi.flatMap(_.sourceUrl).distinct should have size 3   // one host, a sessions page of each venue's own
+    val own = all.filter(c => c.isInstanceOf[HolyheadCinemaClient] || c.isInstanceOf[BridlingtonForumClient])
+    own should have size 2
+    own.find(_.cinema == UkRoster("ForumBridlington")).value.scrapeHosts shouldBe Set("www.bridforum.com", "eu.internet-ticketing.com")
+    (jacro ++ veezi ++ own).foreach(_.awaitingSource shouldBe false)
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

@@ -212,6 +212,8 @@ class AdmitOneClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     AdmitOneScheduleParser.dayOf("Thursday 14th January 2027", today) shouldBe Some(LocalDate.of(2027, 1, 14))
     AdmitOneScheduleParser.dayOf("Sat 05 Dec", today) shouldBe Some(LocalDate.of(2026, 12, 5))   // Parkway Barnsley's tabs: abbreviated, no ordinal
     AdmitOneScheduleParser.dayOf("Sat 17 Jul", today) shouldBe Some(LocalDate.of(2027, 7, 17))
+    AdmitOneScheduleParser.dayOf("Saturday December 5th", today) shouldBe Some(LocalDate.of(2026, 12, 5))   // the Stag Sevenoaks prints the month first
+    AdmitOneScheduleParser.dayOf("Sunday December 5th", today) shouldBe None
   }
 
   "every layout" should "drop the days before today, and a page past the horizon" in {

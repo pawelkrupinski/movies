@@ -9796,6 +9796,14 @@ services.cinemas.uk.BfiSouthbankClient$Card
 services.cinemas.uk.BfiSouthbankClient$Card$
 services.cinemas.uk.BfiSouthbankClient$Slot
 services.cinemas.uk.BfiSouthbankClient$Slot$
+services.cinemas.uk.BridlingtonForumClient
+services.cinemas.uk.BridlingtonForumClient$
+services.cinemas.uk.BridlingtonForumParser
+services.cinemas.uk.BridlingtonForumParser$
+services.cinemas.uk.BridlingtonForumParser$Card
+services.cinemas.uk.BridlingtonForumParser$Card$
+services.cinemas.uk.BridlingtonForumParser$Page
+services.cinemas.uk.BridlingtonForumParser$Page$
 services.cinemas.uk.CapitolHorshamClient
 services.cinemas.uk.CapitolHorshamClient$
 services.cinemas.uk.CapitolHorshamParser
@@ -9849,6 +9857,9 @@ services.cinemas.uk.GwynHallClient
 services.cinemas.uk.GwynHallClient$
 services.cinemas.uk.GwynHallParser
 services.cinemas.uk.GwynHallParser$
+services.cinemas.uk.HolyheadCinemaClient
+services.cinemas.uk.HolyheadCinemaParser
+services.cinemas.uk.HolyheadCinemaParser$
 services.cinemas.uk.ImcCinemasClient
 services.cinemas.uk.ImcCinemasParser
 services.cinemas.uk.ImcCinemasParser$
@@ -10028,6 +10039,8 @@ services.cinemas.uk.UkFeed$AdmitOneTimes
 services.cinemas.uk.UkFeed$AdmitOneTimes$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
+services.cinemas.uk.UkFeed$BridlingtonForum
+services.cinemas.uk.UkFeed$BridlingtonForum$
 services.cinemas.uk.UkFeed$CapitolHorsham
 services.cinemas.uk.UkFeed$CapitolHorsham$
 services.cinemas.uk.UkFeed$CastleCinema
@@ -10054,6 +10067,8 @@ services.cinemas.uk.UkFeed$Glitterfish
 services.cinemas.uk.UkFeed$Glitterfish$
 services.cinemas.uk.UkFeed$GwynHall
 services.cinemas.uk.UkFeed$GwynHall$
+services.cinemas.uk.UkFeed$HolyheadCinema
+services.cinemas.uk.UkFeed$HolyheadCinema$
 services.cinemas.uk.UkFeed$HtmlSite
 services.cinemas.uk.UkFeed$Imc
 services.cinemas.uk.UkFeed$Imc$
@@ -10110,6 +10125,8 @@ services.cinemas.uk.UkFeed$TheOldCourt$
 services.cinemas.uk.UkFeed$TicketedSite
 services.cinemas.uk.UkFeed$Ticketsolve
 services.cinemas.uk.UkFeed$Ticketsolve$
+services.cinemas.uk.UkFeed$VeeziSessions
+services.cinemas.uk.UkFeed$VeeziSessions$
 services.cinemas.uk.UkFeed$Vue
 services.cinemas.uk.UkFeed$Vue$
 services.cinemas.uk.UkFeed$WixEventsCinema
@@ -10126,6 +10143,10 @@ services.cinemas.uk.UkText
 services.cinemas.uk.UkText$
 services.cinemas.uk.UkVenueSources
 services.cinemas.uk.UkVenueSources$
+services.cinemas.uk.VeeziSessionsClient
+services.cinemas.uk.VeeziSessionsClient$
+services.cinemas.uk.VeeziSessionsParser
+services.cinemas.uk.VeeziSessionsParser$
 services.cinemas.uk.VistaAuthHarvester
 services.cinemas.uk.VistaAuthHarvester$
 services.cinemas.uk.VistaBearer
