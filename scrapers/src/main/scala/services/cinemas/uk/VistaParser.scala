@@ -15,9 +15,13 @@ import services.cinemas.common.AgeRating
  * auth). Three shapes, one per endpoint the client touches:
  *
  *   - `sites`                                   → [[parseSites]]      (roster self-check)
- *   - `film-screening-dates?siteIds=<id>`       → [[parseScreeningDates]] (the horizon)
- *   - `showtimes/by-business-date/<date>?siteIds=<id>` → [[parseShowtimes]] (a day's films)
+ *   - `film-screening-dates?siteIds=<id>...`       → [[parseScreeningDates]] (the horizon)
+ *   - `showtimes/by-business-date/<date>?siteIds=<id>...` → [[parseShowtimes]] (a day's films)
  *
+ * Both date and showtimes answers may span several venues (`siteIds` repeated: Curzon asks for its whole estate in
+ * one call); each parse keeps the one venue's `siteId` it is asked for, so a venue-only answer and the estate's
+ * answer give that venue the same rows.
+
  * The showtimes payload is self-contained: `showtimes[]` reference films,
  * screens and attributes by id, resolved against the `relatedData` blocks in the
  * same response — so one call yields fully-formed [[CinemaMovie]]s.
@@ -35,21 +39,27 @@ class VistaParser(val chain: VistaChain) {
       } yield VistaParser.VistaSite(id, name)
     }.toSeq
 
-  /** The business dates a venue has a programme on — the client's horizon. Each
-   *  `filmScreeningDates[]` entry is one date; deduped + sorted. */
-  def parseScreeningDates(json: String): Seq[LocalDate] =
+  /** The business dates venue `siteId` has a programme on — the client's horizon. Each `filmScreeningDates[]` entry
+   *  is one date, kept when a film screening of it names the venue; deduped + sorted. */
+  def parseScreeningDates(json: String, siteId: String): Seq[LocalDate] =
     arrayAt(Json.parse(json) \ "filmScreeningDates")
+      .filter(namesSite(_, siteId))
       .flatMap(d => (d \ "businessDate").asOpt[String])
       .flatMap(s => Try(LocalDate.parse(s)).toOption)
       .distinct.sorted.toSeq
 
-  /** A day's showtimes → one [[CinemaMovie]] per film, showtimes deduped by
+  private def namesSite(date: JsValue, siteId: String): Boolean =
+    arrayAt(date \ "filmScreenings").exists(screening =>
+      arrayAt(screening \ "sites").exists(site => (site \ "siteId").asOpt[String].contains(siteId)))
+
+  /** A day's showtimes at venue `siteId` → one [[CinemaMovie]] per film, showtimes deduped by
    *  (time, booking, room, format) and time-ordered. Films/screens/attributes
    *  are resolved out of `relatedData`. */
-  def parseShowtimes(json: String, cinema: Cinema): Seq[CinemaMovie] = {
+  def parseShowtimes(json: String, cinema: Cinema, siteId: String): Seq[CinemaMovie] = {
     val root    = Json.parse(json)
     val related = new RelatedData(root \ "relatedData")
-    arrayAt(root \ "showtimes").flatMap(showtimeRow(_, related)).toSeq
+    arrayAt(root \ "showtimes").filter(st => (st \ "siteId").asOpt[String].contains(siteId))
+      .flatMap(showtimeRow(_, related)).toSeq
       .groupBy(_.filmId).toSeq.sortBy(_._1)
       .map { case (_, group) => cinemaMovie(group, related, cinema) }
   }
@@ -64,7 +74,6 @@ class VistaParser(val chain: VistaChain) {
       startsAt <- (st \ "schedule" \ "startsAt").asOpt[String]
       when     <- Try(OffsetDateTime.parse(startsAt).toLocalDateTime).toOption
     } yield {
-      val siteId = (st \ "siteId").asOpt[String].getOrElse("")
       // Release year deliberately NOT taken from `film.releaseDate`: it is the chain's own release of the
       // film, a re-release's included, so trusting it would misfile classics. It bounds the film's year
       // instead (`releaseYearUpperBound`); the year is left to EmbeddedYear / TMDB enrichment downstream.
@@ -72,7 +81,7 @@ class VistaParser(val chain: VistaChain) {
         filmId   = filmId,
         film     = film,
         title    = title,
-        filmUrl  = chain.filmUrl(title, filmId, siteId),
+        filmUrl  = chain.filmUrl(title, filmId, (st \ "siteId").asOpt[String].getOrElse("")),
         showtime = Showtime(
           dateTime   = when,
           bookingUrl = (st \ "id").asOpt[String].map(chain.bookingUrl),

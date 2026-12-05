@@ -38,7 +38,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "parseScreeningDates" should "read the venue's business dates, deduped + sorted" in {
-    val dates = OdeonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"))
+    val dates = OdeonParser.parseScreeningDates(FixtureFile.read(s"$fixtureBase/film-screening-dates.json"), siteId)
     dates.size shouldBe 29
     dates.head shouldBe LocalDate.of(2026, 7, 27)
     dates.last shouldBe LocalDate.of(2026, 12, 13)   // ~4.5 months out — event/advance dates
@@ -46,7 +46,7 @@ class OdeonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   private val movies =
-    OdeonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-07-27.json"), cinema)
+    OdeonParser.parseShowtimes(FixtureFile.read(s"$fixtureBase/showtimes/by-business-date/2026-07-27.json"), cinema, siteId)
 
   "parseShowtimes" should "produce one row per film on the day" in {
     movies.map(_.movie.title).distinct.size shouldBe 7

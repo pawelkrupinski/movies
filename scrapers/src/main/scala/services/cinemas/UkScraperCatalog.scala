@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiSouthbankClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, WtwCinemasClient}
+import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiSouthbankClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -27,6 +27,9 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   private val vistaFetch     = egress.vista
   private val odeonBearer    = egress.odeonBearer
   private val curzonBearer   = egress.curzonBearer
+  /** Curzon's one estate-wide ocapi answer a day (and one for its days), shared by every Curzon venue. */
+  private val curzon         = new CurzonSharedOcapi(new VistaOcapi(VistaChain.Curzon, vistaFetch, curzonBearer),
+    UkSourcesData.venues.collect { case UkVenueSources(_, UkFeed.Curzon(id), _) => id }, () => venueClock.instant)
   /** Picturehouse's one chain-wide schedule, fetched once for all its venues. */
   private val picturehouse   = new PicturehouseSchedule(http)
 
@@ -64,7 +67,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Odeon(id) => new OdeonClient(vistaFetch, id, cinema, odeonBearer, today = today)
     // Curzon's Vista ocapi (`digital-api.curzon.com`) is the same API behind the same Cloudflare, with its own token
     // harvested from its own page (one harvester a chain): same route, same failure behaviour.
-    case UkFeed.Curzon(id) => new CurzonClient(vistaFetch, id, cinema, curzonBearer, today = today)
+    case UkFeed.Curzon(id) => new CurzonClient(curzon, id, cinema, today = today)
     // Picturehouse's own endpoint answered a direct fetch (2026-12-03), so it rides `http`; a challenge on our
     // egress throws: the scrape fails and the venue keeps its last listing.
     case UkFeed.Picturehouse(id) => new PicturehouseClient(picturehouse, id, cinema, () => venueClock.instant, picturehouseFilmPages)
