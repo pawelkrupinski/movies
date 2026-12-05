@@ -29,15 +29,17 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
   /** Nothing written to build on: the next scope is read afresh. */
   def reset(): Unit = { index = new LiveProjectionIndex(normalizer); carried = ProjectionScope.Changes.none }
 
-  /** The index moved under `venues` as the resolution decided them (`decisions`, of the listings `held`), and — when
+  /** The index moved under `venues` as the resolution decided them (`decisions`, of the listings `held`; a waiting take of
+   *  no film of a cluster `unsettled` since the worker started held on the film the store shows, [[BlankHolds]]), and — when
    *  `building` on what the last projection wrote — the scope what moved reaches, closed over every film a moved one's
    *  draft can move. Exactly the listings the resolution decided: one that reached the intake after the model's snapshot
    *  is projected by the next tick, never left out of its film by this one. `at`: the projection's one read of the clock,
    *  which the latest year a title may name is read off. */
   def apply(venues: Seq[(Cinema, Seq[ProjectedListing])], byVenue: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey],
             decisions: Seq[ResolverDecision], stored: Seq[StoredMovieRecord], counters: FilmIdCounters, building: Boolean,
-            phases: ProjectionPhases, at: java.time.Instant): ProjectionScoping.Scoped = {
-    val updated = phases("index")(index.update(byVenue, held, decisions, stored, LatestTitleYear.at(at).value) ++ pageChanges(venues))
+            phases: ProjectionPhases, at: java.time.Instant,
+            unsettled: ResolverDecision => Boolean = _ => false): ProjectionScoping.Scoped = {
+    val updated = phases("index")(index.update(byVenue, held, decisions, stored, LatestTitleYear.at(at).value, unsettled) ++ pageChanges(venues))
     val now     = index.index(counters)
     // None when the last projection did not write all it planned, the FilmId map is not the one it left, or a stored
     // film is not numbered yet — each re-decided only by projecting the whole corpus.

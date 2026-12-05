@@ -19,7 +19,8 @@ import services.identity.vocabulary.Question
  * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles. No bound: the
  * hold ends when its waits do, and every wait does (a question tried and given up on is settled, [[StageWaits.waitsOf]]);
  * past a bound R1 could serve only none, never the new film.
- * A restart holds nothing: what stood before it is not kept.
+ * A restart holds nothing: what stood before it is not kept -- which cluster has settled since is ([[settledSinceBoot]]), so
+ * the projection never writes a waiting cluster's no film over the film the site shows before it settles.
  *
  * Concurrency: [[served]] runs on the applying thread (the stage's applies run on one thread: AgreementStage.apply), the one writer. [[holdOf]]
  * is read from any thread: both maps are concurrent, each entry replaced whole.
@@ -29,6 +30,13 @@ final class StandingTakes {
   private val settledTakes = TrieMap.empty[String, ResolverDecision]
   /** The clusters whose last settled take stands while their take waits, and on what. */
   private val holds = TrieMap.empty[String, StandingTakes.Hold]
+  /** The clusters served a take with nothing open since this worker started, by cluster key: one not in it waiting with
+   *  no film keeps the film the site shows (the projection's [[services.identity.BlankHolds]]). */
+  private val settledOnce = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
+
+  /** Whether cluster `id` has been served a take with nothing open since this worker started: its take of no film is a
+   *  settled one, written over the film the site shows; until then the projection holds that write. */
+  def settledSinceBoot(id: String): Boolean = settledOnce.contains(id)
 
   /** The previous take standing for cluster `id`, one made for `members`. */
   def holdOf(id: String, members: Seq[models.ListingKey]): Option[StandingTakes.Hold] =
@@ -55,6 +63,7 @@ final class StandingTakes {
     }.toVector
     settledTakes.filterInPlace((id, _) => live(id))
     holds.filterInPlace((id, _) => live(id))
+    settledOnce.removeIf(id => !live(id))
     served
   }
 
@@ -63,6 +72,7 @@ final class StandingTakes {
   /** `take`, of cluster `id`, waits on nothing: its hold ends, and a filmed take is the cluster's settled one. */
   private def settled(id: String, take: ResolverDecision): ResolverDecision = {
     holds -= id
+    settledOnce.add(id)
     if (!filmed(take)) settledTakes -= id else if (!settledTakes.get(id).exists(_ eq take)) settledTakes(id) = take
     take
   }

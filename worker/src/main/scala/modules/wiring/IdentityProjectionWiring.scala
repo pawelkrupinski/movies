@@ -91,6 +91,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       agreement   = (resolution, listingOf, republished) =>
         services.identity.TakeJudgements.withdraw(agreementStage.apply(resolution, listingOf, familyAnswerStore.version, republished), judged),
       suspects    = (resolution, listings) => { suspectTakeCount.submit(resolution, listings); ruleFiringCount.submit(resolution, listings) },
+      unsettledSinceBoot = agreementStage.unsettledSinceBoot,
       runner      = threadPools.singleThreadExecutor(s"identity-projection-run-${country.code}", queueCapacity = 16))
   }
 

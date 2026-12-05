@@ -43,6 +43,23 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     standing.holdOf("7", agreed.members) shouldBe None
   }
 
+  // The owner, 2026-12-05 ("hold only the blanking writes, per cluster"): a worker that starts holds no settled take, so
+  // the projection must know which clusters have settled since -- until one has, its waiting take's no film is no write
+  "A cluster" should "be settled since boot once served a take with nothing open, and only while it is live" in {
+    val standing = new StandingTakes
+    val waiting  = took(None, muza, multikino)
+    served(standing, waiting, waiting, Set(record))
+    standing.settledSinceBoot("7") shouldBe false
+    served(standing, waiting, waiting)                    // settled on no film: a settled take all the same
+    standing.settledSinceBoot("7") shouldBe true
+    served(standing, waiting, waiting, Set(record))       // waiting again after it settled: settled since boot still
+    standing.settledSinceBoot("7") shouldBe true
+    val pass = new AgreementPass(1L, 1)                   // an apply no longer holding cluster 7
+    standing.served(ModelResolution.of(), Nil, pass, (_, _) => Set.empty)
+    standing.settledSinceBoot("7") shouldBe false
+    new StandingTakes().settledSinceBoot("7") shouldBe false // a restart: nothing settled yet
+  }
+
   // R1 (the owner, 2026-12-04): the hold has no bound -- every wait ends as its questions are answered or given up on,
   // and past a bound R1 could serve only no film
   it should "stand however long the take waits, until its wait ends" in {

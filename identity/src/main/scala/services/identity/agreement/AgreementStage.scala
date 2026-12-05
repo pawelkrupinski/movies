@@ -124,6 +124,12 @@ final class AgreementStage private[agreement] (
   /** `decision`'s cluster key ([[StableNames]]) as the last apply left it ([[ClusterKeys.keyOf]]): read from any thread. */
   def keyOf(decision: ResolverDecision): String = clusterKeys.keyOf(decision)
 
+  /** Whether `decision`, a take the last [[apply]] served, is of a cluster not served a settled take since this worker
+   *  started ([[StandingTakes.settledSinceBoot]]): the projection holds its take of no film off the film the site shows
+   *  ([[services.identity.BlankHolds]]). A decision the stage did not serve (a hand judgement's withdrawal) is no wait. */
+  def unsettledSinceBoot(decision: ResolverDecision): Boolean =
+    clusterKeys.servedKeyOf(decision).exists(id => !standingTakes.settledSinceBoot(id))
+
   /** Does a verdict the stage keeps read the TMDB record or search a filing under `id` comes as? Then that filing must
    *  reach the stage, as every answer it read does: the verdict is a cache of what it read — each kept verdict a cache of
    *  its receipt ([[AgreementPipeline.held]]), indexed by every TMDB record and search it read. Read from any thread. */

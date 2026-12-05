@@ -162,6 +162,10 @@ final class IdentityProjection(
   /** Handed each WRITTEN projection of the whole corpus's resolution, as projected, and every listing it decided: what
    *  counts its suspect takes (`SuspectTakeCount.submit`), which must return at once — the count is no part of a projection. */
   suspects:    (Resolution, Seq[Listing]) => Unit = (_, _) => (),
+  /** Whether a take the agreement serves is of a cluster that has not settled since this worker started
+   *  (`agreement.AgreementStage.unsettledSinceBoot`): a take with no film of one is never written over the film the
+   *  store shows ([[BlankHolds]]). */
+  unsettledSinceBoot: services.identity.measures.ResolverDecision => Boolean = _ => false,
   /** The projection's one writer thread: every projection runs on it, one at a time, in the order asked (the trigger's,
    *  the reconcile's, an operator's settle), each caller waiting on its own run's future -- no monitor held across a
    *  projection's minutes of archive reads, resolve and Mongo writes. */
@@ -289,7 +293,7 @@ final class IdentityProjection(
     val at          = run.at
     if (!run.previous.hasBuiltOn) { scoping.reset(); drafter.forget() }
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
-      building = run.previous.buildsOn(counters.size), phases, at)
+      building = run.previous.buildsOn(counters.size), phases, at, unsettledSinceBoot)
     val reconciling = run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole)
     val reconcile   = scoped.reconciles(reconciling)
     val drafted     = drafter.drafted(scoped.draftScope(reconcile), scoped.freed,

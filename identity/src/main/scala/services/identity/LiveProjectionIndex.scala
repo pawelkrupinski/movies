@@ -112,9 +112,11 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     }
 
   /** Move the index to what these inputs say, and say what moved. `held`: the keys of the listings the model holds;
-   *  `latestYear`: the latest year a title may name, as the projection read it once. */
+   *  `latestYear`: the latest year a title may name, as the projection read it once; `unsettled`: whether a take with no
+   *  film is of a cluster not settled since the worker started, its listings kept on the film the store shows ([[BlankHolds]]). */
   def update(venues: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey], resolved: Seq[ResolverDecision],
-             stored: Seq[StoredMovieRecord], latestYear: Int): ProjectionScope.Changes = {
+             stored: Seq[StoredMovieRecord], latestYear: Int,
+             unsettled: ResolverDecision => Boolean = _ => false): ProjectionScope.Changes = {
     val keys = mutable.HashSet.empty[ListingKey]   // whose published listing (or whether it is published) moved
     val heldUnindexed = markHeld(held, keys)
     val byKeyAt = mutable.HashMap.empty[String, Map[ListingKey, ProjectedListing]]
@@ -127,7 +129,10 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     // 3. Previous films: of every listing whose publication, slot or film moved.
     val moved = repoint(republished.iterator ++ reslot.iterator, latestYear)
 
-    val regrouped = recluster(resolved, republished)
+    // 4. Clusters: of the decisions as they are served, a waiting take of no film held on the film the store shows (3.)
+    val shown = (k: ListingKey) => entries.previousAt(k).flatMap(ref =>
+      BlankHolds.shownOn(ref.tmdbId, storedById.get(ref.id).map(_.record)))
+    val regrouped = recluster(BlankHolds.held(resolved, unsettled, shown), republished)
     val changed = ProjectionScope.Changes((republished ++ moved ++ regrouped ++ afterWrites).toSet, films.toSet, freed.toSet)
     afterWrites.clear()
     changed

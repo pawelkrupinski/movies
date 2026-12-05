@@ -29,6 +29,10 @@ final class ClusterKeys(store: AgreementKeys) {
   private val firsts  = mutable.HashMap.empty[Long, String]
   private var nextKey = 0L
 
+  /** `decision`'s cluster key when the last apply that read anything served it: none for a decision made after it (a hand
+   *  judgement's withdrawal). */
+  def servedKeyOf(decision: ResolverDecision): Option[String] = Option(published.get().keyed.get(decision))
+
   /** `decision`'s cluster key as the last apply left it: of a model decision it was handed, or of what it took one as.
    *  Read from any thread, allocating nothing; a decision no apply was handed is keyed by its first listing
    *  ([[StoredFamily.idOf]]), as nothing the stage keeps is. */
