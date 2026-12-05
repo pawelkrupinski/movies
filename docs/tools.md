@@ -712,7 +712,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_clock.py` | The alert backtest's clock (infra/bin/backtest-alerts): the one module that reads the time or waits, handed to whoever | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_local_binary.py` | The Prometheus binary the local backtest replays on (infra/bin/backtest-alerts-local, step 2): the override, the movies | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_prometheus.py` | Prometheus's HTTP API for the alert backtest (infra/bin/backtest-alerts): `curl` for the transport, because only | `imported` | 4 tools | - | Python |
-| `infra/bin/backtest_replay.py` | WHERE the alert backtest's history comes from (infra/bin/backtest-alerts): production's own Prometheus (`LiveSource`), | `imported` | 1 tool | - | Python |
+| `infra/bin/backtest_replay.py` | WHERE the alert backtest's history comes from (infra/bin/backtest-alerts): production's own Prometheus (`LiveSource`), | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 3 tools | - | Python |
