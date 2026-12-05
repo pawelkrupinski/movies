@@ -12,7 +12,7 @@ import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexS
 import services.cinemas.es.{ArtesieteClient, OcineClient, SpanishOwnSourcesData, TaquillaClient, TaquillaVenue}
 import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues}
 import services.titles.TitleNormalizer
-import tools.{CachingDetailFetch, HttpFetch}
+import tools.{CachingDetailFetch, HttpFetch, StoredOnlyFetch}
 
 /**
  * The single place that constructs every cinema's live scraper and files them under
@@ -93,6 +93,10 @@ class CinemaScraperCatalog(
    *  by the page URL (market host + slug) serves them all, across worker servers. Through `flicksFetch`, the
    *  residential egress the listings need too. */
   val flicksFilmPages: HttpFetch = chainDetailCache("flicks", flicksFetch, FlicksClient.DetailTtl)
+
+  /** [[flicksFilmPages]]' stored pages and nothing more (the owner, 2026-12-05): Flicks answers every request with a
+   *  Cloudflare challenge, so the identity agreement reads the pages already stored and never fetches one. */
+  val flicksStoredPages: HttpFetch = chainDetailCache("flicks", StoredOnlyFetch, FlicksClient.DetailTtl)
 
   /** Where every Picturehouse venue reads its films' pages: one chain-wide cache (keyed by the one page URL a film has)
    *  serves them all, across worker servers. */

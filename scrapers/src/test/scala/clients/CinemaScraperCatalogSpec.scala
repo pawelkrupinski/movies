@@ -1297,7 +1297,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val caches      = scala.collection.mutable.Map.empty[String, HttpFetch]
     val built = new CinemaScraperCatalog(
       CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { caches(chain) = h; new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
+      chainDetailCache = (chain, h, ttl) => { if (h ne _root_.tools.StoredOnlyFetch) caches(chain) = h; new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
       lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
     val usVenues = built.all.collect { case f: FlicksClient if f.detailGroup == FlicksClient.detailGroupOf(FlicksMarket.UnitedStates) => f }
     usVenues.size should be > 1
@@ -1306,6 +1306,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val page = "https://www.flicks.us/movie/minions-3/"
     usVenues.take(2).foreach(_.fetchFilmDetail(page) should not be empty)
     egressReads.toSeq shouldBe Seq(page)
+  }
+
+  it should "give the identity agreement the Flicks pages' stored copies only: a page not stored is no request" in {
+    val egressReads = scala.collection.mutable.Buffer.empty[String]
+    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
+    val built = new CinemaScraperCatalog(
+      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
+      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
+      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    an[_root_.tools.PageNotStored] should be thrownBy built.flicksStoredPages.get("https://www.flicks.co.uk/movie/minions-3/")
+    egressReads shouldBe empty
   }
 
   it should "expose only bare lower-case hosts (no scheme, port or path)" in {
