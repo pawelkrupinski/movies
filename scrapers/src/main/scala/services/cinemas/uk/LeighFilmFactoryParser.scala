@@ -1,13 +1,13 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -22,8 +22,6 @@ object LeighFilmFactoryParser {
 
   /** One film card of the box office: its showings and what the listing says of it, and the page holding the rest. */
   final case class Card(title: String, posterUrl: Option[String], ageRating: Option[String], trailer: Option[String], detailUrl: Option[String], showtimes: Seq[Showtime])
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening { def format: List[String] = Nil }
 
   private val Trailer  = """https://www\.youtube\.com/embed/[\w-]+""".r
   private val Heading  = """^(.*?)\s*(?:\((\d{4})\))?$""".r
@@ -43,7 +41,7 @@ object LeighFilmFactoryParser {
     val slots = right.select("a.btn-primary[href]").asScala.toSeq.flatMap { link =>
       UkPrintedDay.Pattern.findFirstMatchIn(link.text.plain).flatMap(m => UkPrintedDay.date(m, today).zip(ScrapeClock.meridiemClockIn(link.text.plain.substring(m.end))).headOption)
         .filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
-        .map { case (day, time) => Slot(day.atTime(time), Some(link.attr("abs:href"))) }
+        .map { case (day, time) => BookedSlot(day.atTime(time), Some(link.attr("abs:href"))) }
     }
     val poster = Option(right.previousElementSibling).flatMap(left => Option(left.selectFirst("img"))).map(_.attr("abs:src")).filter(_.nonEmpty)
     val trailer = Option(right.selectFirst("a:containsOwn(Watch Trailer)")).map(_.attr("abs:href")).filter(_.nonEmpty)

@@ -1,13 +1,13 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -26,10 +26,6 @@ object QftBelfastParser {
 
   /** One film of the programme: its page's path, its card's title and poster, and the last day of its runs. */
   final case class Card(path: String, title: String, posterUrl: Option[String], lastDay: LocalDate)
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
-    override def format: List[String] = Nil
-  }
 
   private val Day     = """(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})""".r
   private val Runtime = """(?i)(?:(\d+)\s*HR)?\s*(?:(\d+)\s*MINS?)?""".r
@@ -56,9 +52,8 @@ object QftBelfastParser {
       day  <- row.select("div.col-xs-6").asScala.headOption.flatMap(cell => days(cell.text).headOption).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a.timeTag").asScala
       time <- ScrapeClock.meridiemClockIn(link.text).toSeq
-    } yield Slot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
-    if (slots.isEmpty) None
-    else SlotsToMovies.fold(slots, _ => card.title, _.showtime)((_, _, showtimes) => movie(card, doc, showtimes, cinema)).headOption
+    } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
+    SlotsToMovies.oneFilm(slots, card.title)(movie(card, doc, _, cinema))
   }
 
   private def movie(card: Card, doc: Document, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

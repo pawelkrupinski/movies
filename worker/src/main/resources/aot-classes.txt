@@ -8675,6 +8675,8 @@ services.cinemas.common.AgeRating$
 services.cinemas.common.AggregatorUrls
 services.cinemas.common.AggregatorUrls$
 services.cinemas.common.BookedScreening
+services.cinemas.common.BookedSlot
+services.cinemas.common.BookedSlot$
 services.cinemas.common.ChunkPlan
 services.cinemas.common.ChunkPlan$
 services.cinemas.common.ChunkedCinemaScraper
@@ -9836,8 +9838,6 @@ services.cinemas.uk.DiaryProgrammeClient$
 services.cinemas.uk.DiaryProgrammeParser
 services.cinemas.uk.DiaryProgrammeParser$
 services.cinemas.uk.DiaryProgrammeParser$$anon$1
-services.cinemas.uk.DiaryProgrammeParser$Slot
-services.cinemas.uk.DiaryProgrammeParser$Slot$
 services.cinemas.uk.ElectricCinemaClient
 services.cinemas.uk.ElectricCinemaParser
 services.cinemas.uk.ElectricCinemaParser$
@@ -9853,8 +9853,6 @@ services.cinemas.uk.FullartonClient
 services.cinemas.uk.FullartonParser
 services.cinemas.uk.FullartonParser$
 services.cinemas.uk.FullartonParser$$anon$1
-services.cinemas.uk.FullartonParser$Slot
-services.cinemas.uk.FullartonParser$Slot$
 services.cinemas.uk.GlitterfishFilmPage
 services.cinemas.uk.GlitterfishFilmPage$
 services.cinemas.uk.GlitterfishGuideClient
@@ -9901,8 +9899,6 @@ services.cinemas.uk.LeighFilmFactoryParser$
 services.cinemas.uk.LeighFilmFactoryParser$$anon$1
 services.cinemas.uk.LeighFilmFactoryParser$Card
 services.cinemas.uk.LeighFilmFactoryParser$Card$
-services.cinemas.uk.LeighFilmFactoryParser$Slot
-services.cinemas.uk.LeighFilmFactoryParser$Slot$
 services.cinemas.uk.LewesDepotClient
 services.cinemas.uk.LewesDepotParser
 services.cinemas.uk.LewesDepotParser$
@@ -9955,8 +9951,6 @@ services.cinemas.uk.QftBelfastParser
 services.cinemas.uk.QftBelfastParser$
 services.cinemas.uk.QftBelfastParser$Card
 services.cinemas.uk.QftBelfastParser$Card$
-services.cinemas.uk.QftBelfastParser$Slot
-services.cinemas.uk.QftBelfastParser$Slot$
 services.cinemas.uk.QuadDerbyClient
 services.cinemas.uk.QuadDerbyClient$
 services.cinemas.uk.QuadDerbyClient$$anon$1
@@ -10006,8 +10000,6 @@ services.cinemas.uk.SjtScarboroughParser
 services.cinemas.uk.SjtScarboroughParser$
 services.cinemas.uk.SjtScarboroughParser$Card
 services.cinemas.uk.SjtScarboroughParser$Card$
-services.cinemas.uk.SjtScarboroughParser$Slot
-services.cinemas.uk.SjtScarboroughParser$Slot$
 services.cinemas.uk.SpektrixClient
 services.cinemas.uk.SpektrixClient$
 services.cinemas.uk.SpektrixClient$$anon$1
@@ -10026,8 +10018,6 @@ services.cinemas.uk.StamfordArtsClient
 services.cinemas.uk.StamfordArtsClient$
 services.cinemas.uk.StamfordArtsParser
 services.cinemas.uk.StamfordArtsParser$
-services.cinemas.uk.StamfordArtsParser$Slot
-services.cinemas.uk.StamfordArtsParser$Slot$
 services.cinemas.uk.TaposProgrammeClient
 services.cinemas.uk.TaposProgrammeParser
 services.cinemas.uk.TaposProgrammeParser$

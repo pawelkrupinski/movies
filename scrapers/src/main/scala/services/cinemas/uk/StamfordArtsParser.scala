@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime, Period}
+import java.time.{LocalDate, Period}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -24,10 +24,6 @@ import tools.Whitespace.collapsedSpaces
  *    It offers no genre and no original title.
  */
 object StamfordArtsParser {
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
-    override def format: List[String] = Nil
-  }
 
   private val Day      = """(\d{1,2})\s+([A-Za-z]+)""".r
   private val HoursMin = """(\d+)\s*h\s*(\d+)\s*min""".r
@@ -54,7 +50,7 @@ object StamfordArtsParser {
       row  <- doc.select("ul.list_ticket > li").asScala.toSeq
       date <- day(row, today).toSeq if ScrapeHorizon.includes(today)(date)
       time <- row.select("span.TimeSpan").asScala.flatMap(span => ScrapeClock.meridiemClockIn(span.text)).headOption.toSeq
-    } yield Slot(date.atTime(time), Some(row.select("div.bookBtn_RT a[href]").attr("abs:href")).filter(_.nonEmpty))
+    } yield BookedSlot(date.atTime(time), Some(row.select("div.bookBtn_RT a[href]").attr("abs:href")).filter(_.nonEmpty))
     val title = Option(doc.selectFirst("div.sliderTitle h2")).map(_.ownText.collapsedSpaces).filter(_.nonEmpty)
     title.filter(_ => slots.nonEmpty).flatMap(name => SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, doc, url, showtimes, cinema)).headOption)
   }

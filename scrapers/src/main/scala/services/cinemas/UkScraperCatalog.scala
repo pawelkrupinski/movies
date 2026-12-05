@@ -104,7 +104,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.HolyheadCinema(origin) => new HolyheadCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.BridlingtonForum(origin) => new BridlingtonForumClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.EventsCalendarCinema(origin) => new EventsCalendarCinemaClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.QftBelfast(origin) => new QftBelfastClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.AdmitOneDetails(origin) => new AdmitOneDetailsClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.VeeziSessions(origin, siteTokens) => new VeeziSessionsClient(http, origin, siteTokens, cinema, () => venueClock.instant)
   }
@@ -117,6 +116,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Peckhamplex(origin)  => new PeckhamplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.WooCommerceCinema(origin) => new WooCommerceCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.QftBelfast(origin) => new QftBelfastClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // An own site of a venue that sells through TicketSource (blocked to us), read off its own pages.

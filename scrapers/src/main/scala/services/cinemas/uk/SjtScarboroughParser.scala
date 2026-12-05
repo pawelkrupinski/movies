@@ -1,12 +1,12 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime, LocalTime}
+import java.time.{LocalDate, LocalTime}
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -23,10 +23,6 @@ object SjtScarboroughParser {
 
   /** One cinema event of the programme: its page's path, title (certificate removed), certificate and featured image. */
   final case class Card(path: String, title: String, certificate: Option[String], posterUrl: Option[String])
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
-    override def format: List[String] = Nil
-  }
 
   /** The trailing certificate of a card's title, with the year a repertory title may put before it: "(PG)", "(U)", "(1990, PG)". */
   private val Certified = """\s*\((?:(\d{4}),\s*)?(U|PG|12A?|15|18)\)\s*$""".r
@@ -59,9 +55,8 @@ object SjtScarboroughParser {
       link <- doc.select("a[data-analytics-showing-date]").asScala.toSeq
       day  <- scala.util.Try(LocalDate.parse(link.attr("data-analytics-showing-date"))).toOption.toSeq if ScrapeHorizon.includes(today)(day)
       time <- scala.util.Try(LocalTime.parse(link.attr("data-analytics-showing-time"))).toOption.toSeq
-    } yield Slot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
-    if (slots.isEmpty) None
-    else SlotsToMovies.fold(slots, _ => card.title, _.showtime)((_, _, showtimes) => movie(card, doc, url, showtimes, cinema)).headOption
+    } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
+    SlotsToMovies.oneFilm(slots, card.title)(movie(card, doc, url, _, cinema))
   }
 
   private def movie(card: Card, doc: org.jsoup.nodes.Document, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

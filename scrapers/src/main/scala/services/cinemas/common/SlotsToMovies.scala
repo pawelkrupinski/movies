@@ -38,6 +38,11 @@ private[cinemas] final case class FilmPageCard(
   year:      Option[Int]    = None
 )
 
+/** A screening of a film page that lists its days: its time and booking link, in no format ([[SlotsToMovies.oneFilm]]). */
+private[cinemas] final case class BookedSlot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
+  def format: List[String] = Nil
+}
+
 /** One screening of a listing that keys its films by their page's slug and prints each film's genres beside it, with
   * its booking link, its poster and, where the venue says, its room: folded by [[SlotsToMovies.bySlug]]. */
 private[cinemas] final case class SluggedScreening(
@@ -85,6 +90,10 @@ private[cinemas] final case class CreditedScreening(
   * @tparam S the scraper's own raw-slot type (one per screening).
   * @tparam K the grouping key: one film per distinct key. */
 private[cinemas] object SlotsToMovies {
+
+  /** The one film a page of its own lists: `slots` folded under `title` into the film `build` makes of its showtimes, none with no slot. */
+  def oneFilm(slots: Seq[BookedSlot], title: String)(build: Seq[Showtime] => CinemaMovie): Option[CinemaMovie] =
+    fold(slots, _ => title, _.showtime)((_, _, showtimes) => build(showtimes)).headOption
 
   /** The dedup key most scrapers use: a screening is the same showing iff it
     * has the same wall-clock time AND the same booking link. */

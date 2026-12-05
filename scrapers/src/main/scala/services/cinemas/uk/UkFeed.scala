@@ -110,7 +110,7 @@ object UkFeed {
   /** A venue on the newer Admit One site template: its home page's films and each film's details page ([[AdmitOneDetailsClient]]). */
   final case class AdmitOneDetails(origin: String) extends FilmPageSite
   /** Queen's Film Theatre Belfast's own site: its all-films page and each film's page ([[QftBelfastClient]]). */
-  final case class QftBelfast(origin: String) extends FilmPageSite
+  final case class QftBelfast(origin: String) extends HtmlSite
   /** A venue on Veezi's own sessions pages: Veezi's origin and the venue's site tokens, comma-separated ([[VeeziSessionsClient]]). */
   final case class VeeziSessions(origin: String, siteTokens: String) extends FilmPageSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -157,22 +157,8 @@ object UkFeed {
     case _                                        => None
   }).getOrElse(throw new IllegalArgumentException(s"no UK feed $kind(${args.mkString(", ")})"))
 
-  /** [[parse]]'s kinds that take one argument: the venue's handle on that source. */
-  private val OneArgument: Map[String, String => UkFeed] = Map(
-    "flicks"         -> (Flicks(_)),
-    "cineworld"      -> (Cineworld(_)),
-    "vue"            -> (Vue(_)),
-    "showcase"       -> (Showcase(_)),
-    "everyman"       -> (Everyman(_)),
-    "odeon"          -> (Odeon(_)),
-    "curzon"         -> (Curzon(_)),
-    "picturehouse"   -> (Picturehouse(_)),
-    "admitOnePanels"   -> (AdmitOnePanels(_)),
-    "admitOneSchedule" -> (AdmitOneSchedule(_)),
-    "admitOneAdvance"  -> (AdmitOneAdvance(_)),
-    "admitOneAllFilms" -> (AdmitOneAllFilms(_)),
-    "admitOneLatinPanels" -> (AdmitOneLatinPanels(_)),
-    "admitOneTimes"    -> (AdmitOneTimes(_)),
+  /** The one-argument kinds of a venue read off its own site. */
+  private val OwnSiteKinds: Map[String, String => UkFeed] = Map(
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
     "jacroSite"      -> (JacroSite(_)),
@@ -196,7 +182,25 @@ object UkFeed {
     "wixEventsCinema" -> (WixEventsCinema(_)),
     "sherborneCinema" -> (SherborneCinema(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
-    "nickelLondon"   -> (NickelLondon(_)),
+    "nickelLondon"   -> (NickelLondon(_))
+  )
+
+  /** [[parse]]'s kinds that take one argument: the venue's handle on that source. */
+  private val OneArgument: Map[String, String => UkFeed] = OwnSiteKinds ++ Map(
+    "flicks"         -> (Flicks(_)),
+    "cineworld"      -> (Cineworld(_)),
+    "vue"            -> (Vue(_)),
+    "showcase"       -> (Showcase(_)),
+    "everyman"       -> (Everyman(_)),
+    "odeon"          -> (Odeon(_)),
+    "curzon"         -> (Curzon(_)),
+    "picturehouse"   -> (Picturehouse(_)),
+    "admitOnePanels"   -> (AdmitOnePanels(_)),
+    "admitOneSchedule" -> (AdmitOneSchedule(_)),
+    "admitOneAdvance"  -> (AdmitOneAdvance(_)),
+    "admitOneAllFilms" -> (AdmitOneAllFilms(_)),
+    "admitOneLatinPanels" -> (AdmitOneLatinPanels(_)),
+    "admitOneTimes"    -> (AdmitOneTimes(_)),
     "kinoDigital"    -> (KinoDigital(_)),
     "imc"            -> (Imc(_)),
     "omniplex"       -> (Omniplex(_)),

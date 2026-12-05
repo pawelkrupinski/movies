@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import services.cinemas.uk.UkText.plain
 
 /**
@@ -22,10 +22,6 @@ import services.cinemas.uk.UkText.plain
  *    It offers no cast, genre or original title.
  */
 object DiaryProgrammeParser {
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
-    def format: List[String] = Nil
-  }
 
   private val Showing  = (UkPrintedDay.Pattern.regex + raw"""\s*//\s*${ScrapeClock.ClockParts}""").r
   private val Trailer  = """https://www\.youtube\.com/embed/[\w-]+""".r
@@ -48,7 +44,7 @@ object DiaryProgrammeParser {
     val heading = main.flatMap(m => Option(m.selectFirst("h3"))).map(_.text.plain).filter(_.nonEmpty)
     val booking = main.flatMap(m => Option(m.selectFirst("p.action a[href]"))).map(_.attr("abs:href"))
     val days    = main.toSeq.flatMap(showings(_, today))
-    val slots   = days.map(day => Slot(day, booking.filter(_ => days.size == 1)))
+    val slots   = days.map(day => BookedSlot(day, booking.filter(_ => days.size == 1)))
     for { m <- main; name <- heading; if slots.nonEmpty } yield
       SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, url, showtimes, cinema)).head
   }

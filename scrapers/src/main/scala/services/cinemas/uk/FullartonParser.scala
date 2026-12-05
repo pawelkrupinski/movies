@@ -1,13 +1,13 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, SlotsToMovies}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -18,8 +18,6 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
  * ballet. It offers no cast, director, year or country.
  */
 object FullartonParser {
-
-  private final case class Slot(dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening { def format: List[String] = Nil }
 
   private val Trailer  = """https://(?:www\.)?youtube\.com/embed/[\w-]+""".r
   private val EventDir = """/events/([^/]+)/""".r
@@ -34,7 +32,7 @@ object FullartonParser {
 
   private def card(card: Element, origin: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val booking = Option(card.selectFirst("a[href*=ticketsource]")).map(_.attr("abs:href"))
-    val days    = card.select("ul > li").asScala.toSeq.flatMap(item => slotOf(item.text.plain, today)).map { case (day, time) => Slot(day.atTime(time), booking) }
+    val days    = card.select("ul > li").asScala.toSeq.flatMap(item => slotOf(item.text.plain, today)).map { case (day, time) => BookedSlot(day.atTime(time), booking) }
     val title   = Option(card.selectFirst("h3")).map(_.text.plain).filter(_.nonEmpty)
     title.filter(_ => days.nonEmpty).flatMap(name => SlotsToMovies.fold(days, _ => name, _.showtime)((_, _, showtimes) => movie(name, card, origin, showtimes, cinema)).headOption)
   }
