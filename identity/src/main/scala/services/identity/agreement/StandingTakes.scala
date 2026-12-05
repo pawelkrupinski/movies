@@ -16,8 +16,9 @@ import services.identity.vocabulary.Question
  * listing JOINING a settled cluster is served its take too (the owner, 2026-12-05: "keep current take for everyone
  * including new one until it changes"): the take stands over the grown cluster until the agreement settles, and every
  * listing then changes once, straight to the settled take -- unless a joiner was served another film settled in another
- * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles. No bound: the hold ends when its waits do, and every wait does (a question
- * tried and given up on is settled, [[StageWaits.waitsOf]]); past a bound R1 could serve only none, never the new film.
+ * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles. No bound: the
+ * hold ends when its waits do, and every wait does (a question tried and given up on is settled, [[StageWaits.waitsOf]]);
+ * past a bound R1 could serve only none, never the new film.
  * A restart holds nothing: what stood before it is not kept.
  *
  * Concurrency: [[served]] runs on the applying thread (the stage's applies run on one thread: AgreementStage.apply), the one writer. [[holdOf]]

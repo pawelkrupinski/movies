@@ -172,6 +172,9 @@ object TakeFlips {
       }._1
       Unsteady.films(counted).size > 2
     }
+    /** [[inBetween]] with every wait with no film let pass: what a ref before 2026-12-05 asks (the what-if lays this file
+     *  into every ref it compiles, scripts/identity_what_if_cli_context.py's TOOL_FILES). */
+    def inBetween: Boolean = inBetween(_ => true)
   }
 
   /** `films` with each film that repeats the one before it dropped. */

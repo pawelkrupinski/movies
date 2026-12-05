@@ -204,6 +204,8 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
       .unsteady(answersOnly)
     deployed.map(_.films) shouldBe Seq("none -> tmdb:5 -> none -> tmdb:5")
     deployed.head.inBetween(restarted) shouldBe false
+    // an older ref's question, every wait let pass (the what-if lays this file into every ref): the one-wait listing too
+    takes.unsteady(answersOnly).filter(_.key == other).map(_.inBetween) shouldBe Seq(false)
   }
 
   "a take going Pending on the same film, then moved once after a scrape" should "be steady" in {
